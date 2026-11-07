@@ -25,3 +25,7 @@ temp/
 *.swo
 *~
 nohup.out
+
+# python caches
+__pycache__/
+*.py[cod]
