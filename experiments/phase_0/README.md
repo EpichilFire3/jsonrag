@@ -15,7 +15,7 @@ only with the code that produced it.
 | experiment | question | outcome | spend |
 |---|---|---|---|
 | P0-llm-screen | Do LLMs of different capability respond to the reference policy (C1) and serialisation (C2) the same way? | C1 positive for every model (+5.0 to +12.5 points), C2 flat; models at 90-97.5 percent validity, spread not significant. Carried: DeepSeek V4.1 Flash + Gemma 4 31B (see `DECISION.md`). | USD 0.29 |
-| P0-llm-frontier | Does a frontier model (Claude Sonnet 5) agree with the carried pair? | Inconclusive under the card's rule: C1 agrees (+5.0); C2 is -2.5 points, one task of 40. Decision pending. | USD 1.12 |
+| P0-llm-frontier | Does a frontier model (Claude Sonnet 5) agree with the carried pair? | Card's rule gave "neither": C1 agrees (+5.0); C2 is -2.5 points, one task of 40. Decided as agreement: phases 2-3 keep the pair, Sonnet 5 re-checks the final configuration (see `DECISION.md`). | USD 1.12 |
 | P0-embed-screen | Does the embedding model change which chunk unit wins? | Running; added when its verdict is decided. | pending |
 
 ## Layout of one experiment
