@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sys
+from dataclasses import asdict, dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
@@ -12,7 +13,55 @@ LOCK = os.path.join(HERE, "sources.lock.json")
 SUMS = os.path.join(HERE, "SHA256SUMS")
 WORKLOADS = ("w-rest", "w-soc", "w-big", "w-guru", "w-pm")
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-QUERY_KEYS = ["id", "workload", "doc", "style", "query", "gold_ops", "gold_pointer"]
+
+
+@dataclass(frozen=True)
+class LockEntry:
+    """One sources.lock.json entry. Every key is a field, so LockEntry(**entry) rejects an unknown key."""
+    workload: str
+    target: str
+    raw_url: str
+    repo: str
+    commit: str
+    path: str
+    licence: str
+    holder: str
+    licence_source: str
+    sha256: str
+    bytes: int
+    transform: str
+    commit_date: str | None = None
+    inputs_to: list[str] = field(default_factory=list)
+    fetch_only: bool = False
+    note: str | None = None
+
+
+@dataclass(frozen=True)
+class Query:
+    """One queries.jsonl row; field order is the key order written and checked."""
+    id: str
+    workload: str
+    doc: str
+    style: str
+    query: str
+    gold_ops: list[list[str]]
+    gold_pointer: str | None
+
+
+@dataclass(frozen=True)
+class CollectionStats:
+    """Shape of one Postman collection; field order is the key order in w-pm/sources.json."""
+    requests: int
+    folders: int
+    depth: int
+    coll_vars: int
+    folder_vars: int
+    coll_auth: str | None
+    folder_auth: int
+    req_inherit_or_absent: int
+    req_explicit_inherit: int
+    req_noauth: int
+    has_ids: int
 
 
 def hash_file(path):
@@ -178,24 +227,24 @@ def derive_gold_key(it, path):
     return "/".join(s.replace("~", "~0").replace("/", "~1") for s in list(path) + [it.get("name", "")])
 
 
-def measure_collection(c):
+def measure_collection(c) -> CollectionStats:
     reqs = list(walk(c.get("item")))
     fl = list(_iter_folders(c.get("item")))
     inherit = sum(1 for it, _, _ in reqs
                   if get_request_auth(it) is None or (get_request_auth(it) or {}).get("type") == "inherit")
-    return {
-        "requests": len(reqs), "folders": len(fl), "depth": _measure_depth(c.get("item")),
-        "coll_vars": len(c.get("variable") or []), "folder_vars": sum(len(f.get("variable") or []) for f in fl),
-        "coll_auth": (c.get("auth") or {}).get("type"),
-        "folder_auth": sum(1 for f in fl if (f.get("auth") or {}).get("type")),
-        "req_inherit_or_absent": inherit,
-        "req_explicit_inherit": sum(1 for it, _, _ in reqs if (get_request_auth(it) or {}).get("type") == "inherit"),
-        "req_noauth": sum(1 for it, _, _ in reqs if (get_request_auth(it) or {}).get("type") == "noauth"),
-        "has_ids": sum(1 for it, _, _ in reqs if it.get("id")),
-    }
+    return CollectionStats(
+        requests=len(reqs), folders=len(fl), depth=_measure_depth(c.get("item")),
+        coll_vars=len(c.get("variable") or []), folder_vars=sum(len(f.get("variable") or []) for f in fl),
+        coll_auth=(c.get("auth") or {}).get("type"),
+        folder_auth=sum(1 for f in fl if (f.get("auth") or {}).get("type")),
+        req_inherit_or_absent=inherit,
+        req_explicit_inherit=sum(1 for it, _, _ in reqs if (get_request_auth(it) or {}).get("type") == "inherit"),
+        req_noauth=sum(1 for it, _, _ in reqs if (get_request_auth(it) or {}).get("type") == "noauth"),
+        has_ids=sum(1 for it, _, _ in reqs if it.get("id")),
+    )
 
 
-def write_jsonl(path, rows):
+def write_jsonl(path, rows: list[Query]):
     with open(path, "w", encoding="utf-8") as f:
         for r in rows:
-            f.write(json.dumps({k: r[k] for k in QUERY_KEYS}, ensure_ascii=False) + "\n")
+            f.write(json.dumps(asdict(r), ensure_ascii=False) + "\n")

@@ -15,9 +15,10 @@ import os
 import shutil
 import stat
 import sys
+from dataclasses import asdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (ANN, CACHE, DATA, LOCK, SUMS, WORKLOADS, count_cyclic_schemas,  # noqa: E402
+from corpuslib import (ANN, CACHE, DATA, LOCK, SUMS, WORKLOADS, LockEntry, Query, count_cyclic_schemas,  # noqa: E402
                        derive_gold_key, detect_spec_version, find_schemas, hash_file, list_data_files,
                        list_operations, load_doc, measure_collection, walk, write_jsonl)
 
@@ -42,8 +43,8 @@ def build_rest():
                     sys.exit(f"w-rest: {api} query {i}: {s2} not in spec and no correction recorded")
                 if [m, p] not in gold:
                     gold.append([m, p])
-            rows.append({"id": f"rest-{api}-{i:03d}", "workload": "w-rest", "doc": f"{api}_oas.json", "style": "benchmark",
-                         "query": q["query"].strip(), "gold_ops": gold, "gold_pointer": None})
+            rows.append(Query(id=f"rest-{api}-{i:03d}", workload="w-rest", doc=f"{api}_oas.json", style="benchmark",
+                              query=q["query"].strip(), gold_ops=gold, gold_pointer=None))
     write_jsonl(os.path.join(out, "queries.jsonl"), rows)
 
 
@@ -74,8 +75,8 @@ def build_soc():
                 if [m, p] not in gold:
                     gold.append([m, p])
                     res.append({"op": [m, p], "service_files": by_op.get((m, p), [])})
-            rows.append({"id": qid, "workload": "w-soc", "doc": dom_dir, "style": "benchmark",
-                         "query": q["query"].strip(), "gold_ops": gold, "gold_pointer": None})
+            rows.append(Query(id=qid, workload="w-soc", doc=dom_dir, style="benchmark",
+                              query=q["query"].strip(), gold_ops=gold, gold_pointer=None))
             resolved.append({"id": qid, "gold": res})
             stats["queries"] += 1
     write_jsonl(os.path.join(out, "queries.jsonl"), rows)
@@ -85,49 +86,49 @@ def build_soc():
     json.dump(stats, open(os.path.join(out, "stats.json"), "w"), indent=1)
 
 
-def build_big(lock):
+def build_big(lock: list[LockEntry]):
     stats = {}
-    for e in (e for e in lock if e["workload"] == "w-big"):
-        name = os.path.basename(e["target"])
-        path = os.path.join(DATA, e["target"])
+    for e in (e for e in lock if e.workload == "w-big"):
+        name = os.path.basename(e.target)
+        path = os.path.join(DATA, e.target)
         doc = load_doc(path)
-        repo = e["repo"].split("github.com/")[1]
-        stats[name] = {"source": e["repo"], "commit": e["commit"], "commit_date": e["commit_date"], "path": e["path"],
-                       "licence": e["licence"],
-                       "raw_url": f"https://raw.githubusercontent.com/{repo}/{e['commit']}/{e['path']}",
+        repo = e.repo.split("github.com/")[1]
+        stats[name] = {"source": e.repo, "commit": e.commit, "commit_date": e.commit_date, "path": e.path,
+                       "licence": e.licence,
+                       "raw_url": f"https://raw.githubusercontent.com/{repo}/{e.commit}/{e.path}",
                        "spec_version": detect_spec_version(doc), "paths": len(doc.get("paths") or {}),
                        "operations": len(list_operations(doc)), "component_schemas": len(find_schemas(doc)[0]),
                        "schemas_on_ref_cycles": count_cyclic_schemas(doc), "bytes": os.path.getsize(path)}
     json.dump(stats, open(os.path.join(DATA, "w-big", "stats.json"), "w"), indent=1)
 
 
-def build_pm(lock):
+def build_pm(lock: list[LockEntry]):
     sources = []
-    for e in (e for e in lock if e["workload"] == "w-pm"):
-        c = json.load(open(os.path.join(DATA, e["target"]), encoding="utf-8-sig"))
+    for e in (e for e in lock if e.workload == "w-pm"):
+        c = json.load(open(os.path.join(DATA, e.target), encoding="utf-8-sig"))
         keys = [derive_gold_key(it, path) for it, path, _ in walk(c.get("item"))]
         dup = {k for k in keys if keys.count(k) > 1}
-        repo = e["repo"].split("github.com/")[1]
-        sources.append({"doc": os.path.basename(e["target"]), "repo": e["repo"], "commit": e["commit"],
-                        "commit_date": e["commit_date"], "path": e["path"], "licence": e["licence"],
-                        "raw_url": f"https://raw.githubusercontent.com/{repo}/{e['commit']}/{e['path'].replace(' ', '%20')}",
+        repo = e.repo.split("github.com/")[1]
+        sources.append({"doc": os.path.basename(e.target), "repo": e.repo, "commit": e.commit,
+                        "commit_date": e.commit_date, "path": e.path, "licence": e.licence,
+                        "raw_url": f"https://raw.githubusercontent.com/{repo}/{e.commit}/{e.path.replace(' ', '%20')}",
                         "collection_name": c["info"].get("name"), "schema": c["info"].get("schema"),
-                        "ambiguous_keys": len(dup), **measure_collection(c)})
+                        "ambiguous_keys": len(dup), **asdict(measure_collection(c))})
     json.dump(sources, open(os.path.join(DATA, "w-pm", "sources.json"), "w"), indent=1)
 
 
 def main():
-    lock = json.load(open(LOCK, encoding="utf-8"))["entries"]
-    missing = [e["target"] for e in lock if not os.path.exists(os.path.join(CACHE, e["sha256"]))]
+    lock = [LockEntry(**e) for e in json.load(open(LOCK, encoding="utf-8"))["entries"]]
+    missing = [e.target for e in lock if not os.path.exists(os.path.join(CACHE, e.sha256))]
     if missing:
         sys.exit(f"{len(missing)} cache files missing (run fetch.py first), e.g. {missing[:3]}")
     for w in WORKLOADS:
         shutil.rmtree(os.path.join(DATA, w), ignore_errors=True)
     for e in lock:
-        src = os.path.join(CACHE, e["sha256"])
-        if hash_file(src) != e["sha256"]:
-            sys.exit(f"cache file for {e['target']} does not match its sha256; re-run fetch.py")
-        dest = os.path.join(DATA, e["target"])
+        src = os.path.join(CACHE, e.sha256)
+        if hash_file(src) != e.sha256:
+            sys.exit(f"cache file for {e.target} does not match its sha256; re-run fetch.py")
+        dest = os.path.join(DATA, e.target)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copyfile(src, dest)
     for w in WORKLOADS:

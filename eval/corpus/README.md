@@ -45,7 +45,7 @@ eval/corpus/
                        licence_source, sha256 and size of the raw download, target path under data/, transform
                        ("copy"), and which derived files it feeds (inputs_to); fetch_only/note where restricted
   SHA256SUMS           sha256 of every built file under data/ (paths relative to data/)
-  corpuslib.py         shared helpers (parsing, operations, Postman walk and auth rule)
+  corpuslib.py         shared types (LockEntry, Query, CollectionStats) and helpers (parsing, Postman walk, auth rule)
   fetch.py build.py verify.py
   annotations/         what we authored or derived (NOTICE lists the source licences)
     w-rest/gold_corrections.json   6 corrections to upstream RestBench gold calls

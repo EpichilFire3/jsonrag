@@ -13,11 +13,12 @@ import glob
 import json
 import os
 import sys
+from dataclasses import asdict, dataclass, fields
 
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, QUERY_KEYS, SUMS, WORKLOADS, derive_gold_key, detect_spec_version,  # noqa: E402
+from corpuslib import (DATA, SUMS, WORKLOADS, Query, derive_gold_key, detect_spec_version,  # noqa: E402
                        hash_file, list_data_files, list_operations, load_doc, resolve_auth, walk)
 
 failures = []
@@ -28,25 +29,37 @@ def fail(w, msg):
     failures.append(f"{w}: {msg}")
 
 
-def check_sums():
+@dataclass(frozen=True)
+class SumsReport:
+    """data/ against SHA256SUMS; field order is the key order in VALIDATION.json."""
+    listed: int
+    present: int
+    matched: int
+    missing: list[str]
+    extra: list[str]
+    changed: list[str]
+
+
+def check_sums() -> SumsReport:
     expected = {}
     for line in open(SUMS):
         h, p = line.rstrip("\n").split("  ", 1)
         expected[p] = h
     actual = set(list_data_files())
-    res = {"listed": len(expected), "present": len(actual), "matched": 0, "missing": [], "extra": [], "changed": []}
+    matched, missing, changed = 0, [], []
     for p, h in expected.items():
         if p not in actual:
-            res["missing"].append(p)
+            missing.append(p)
         elif hash_file(os.path.join(DATA, p)) != h:
-            res["changed"].append(p)
+            changed.append(p)
         else:
-            res["matched"] += 1
-    res["extra"] = sorted(actual - set(expected))
-    for k in ("missing", "extra", "changed"):
-        for p in res[k]:
+            matched += 1
+    extra = sorted(actual - set(expected))
+    for k, paths in (("missing", missing), ("extra", extra), ("changed", changed)):
+        for p in paths:
             fail("SHA256SUMS", f"{k}: {p}")
-    return res
+    return SumsReport(listed=len(expected), present=len(actual), matched=matched, missing=missing, extra=extra,
+                      changed=changed)
 
 
 def list_docs(w, wd):
@@ -61,7 +74,9 @@ def list_docs(w, wd):
 
 
 def main():
-    report["SHA256SUMS"] = check_sums()
+    sums = check_sums()
+    report["SHA256SUMS"] = asdict(sums)
+    query_keys = [f.name for f in fields(Query)]
     pm_docs = {}
     for w in WORKLOADS:
         wd = os.path.join(DATA, w)
@@ -96,7 +111,7 @@ def main():
             ids = set()
             for n, line in enumerate(open(qf, encoding="utf-8"), 1):
                 q = json.loads(line)
-                if list(q) != QUERY_KEYS:
+                if list(q) != query_keys:
                     fail(w, f"line {n}: keys {list(q)}")
                     continue
                 if q["workload"] != w or q["style"] not in ("llm", "human", "benchmark") or not q["query"].strip():
@@ -152,9 +167,8 @@ def main():
 
     report["failures"] = failures
     json.dump(report, open(os.path.join(DATA, "VALIDATION.json"), "w"), indent=1)
-    s = report["SHA256SUMS"]
-    print(f"SHA256SUMS: {s['matched']}/{s['listed']} matched, {len(s['missing'])} missing, "
-          f"{len(s['extra'])} extra, {len(s['changed'])} changed")
+    print(f"SHA256SUMS: {sums.matched}/{sums.listed} matched, {len(sums.missing)} missing, "
+          f"{len(sums.extra)} extra, {len(sums.changed)} changed")
     for w in WORKLOADS:
         r = report[w]
         print(f"{w}: {r['docs_parsed']} docs ({r['docs_failed']} failed), {r['queries']} queries, "

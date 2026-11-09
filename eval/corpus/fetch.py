@@ -15,21 +15,21 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import CACHE, LOCK, hash_file  # noqa: E402
+from corpuslib import CACHE, LOCK, LockEntry, hash_file  # noqa: E402
 
 
-def fetch(e):
-    dest = os.path.join(CACHE, e["sha256"])
-    if os.path.exists(dest) and hash_file(dest) == e["sha256"]:
+def fetch(e: LockEntry):
+    dest = os.path.join(CACHE, e.sha256)
+    if os.path.exists(dest) and hash_file(dest) == e.sha256:
         return "cached", e
     try:
-        with urllib.request.urlopen(e["raw_url"], timeout=120) as r:
+        with urllib.request.urlopen(e.raw_url, timeout=120) as r:
             body = r.read()
     except Exception as exc:  # report, keep going
         return f"download failed: {exc}", e
     got = hashlib.sha256(body).hexdigest()
-    if got != e["sha256"]:
-        return f"SHA256 MISMATCH: expected {e['sha256']}, got {got}", e
+    if got != e.sha256:
+        return f"SHA256 MISMATCH: expected {e.sha256}, got {got}", e
     tmp = dest + ".part"
     with open(tmp, "wb") as f:
         f.write(body)
@@ -39,14 +39,14 @@ def fetch(e):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
-    entries = json.load(open(LOCK, encoding="utf-8"))["entries"]
+    entries = [LockEntry(**e) for e in json.load(open(LOCK, encoding="utf-8"))["entries"]]
     counts, bad = {}, []
     with ThreadPoolExecutor(8) as pool:
         for status, e in pool.map(fetch, entries):
             key = status if status in ("cached", "fetched") else "failed"
             counts[key] = counts.get(key, 0) + 1
             if key == "failed":
-                bad.append(f"{e['target']} <- {e['raw_url']}: {status}")
+                bad.append(f"{e.target} <- {e.raw_url}: {status}")
     print(f"{len(entries)} lock entries: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     if bad:
         print("FETCH FAILED:", *bad, sep="\n  ", file=sys.stderr)
