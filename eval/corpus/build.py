@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["ruamel.yaml==0.19.1", "ruamel.yaml.clib==0.2.15", "jsonpointer==3.10"]
+# dependencies = ["ruamel.yaml==0.19.1", "ruamel.yaml.clib==0.2.15"]
 # ///
 """Lay out data/ deterministically from data/.cache (filled by fetch.py) plus annotations/.
 
