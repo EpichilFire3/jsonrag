@@ -657,7 +657,9 @@ Feel, judged, tiebreak only: maintainability.
 ## Correctness
 
 Every emitted pointer resolves (RFC 6901) and the union of units covers every operation; for
-window-512 and recursive-json the pointer is the deepest node whose span contains the chunk;
+window-512 and recursive-json the hit carries the minimal set of pointers the chunk's content covers
+(not the deepest node containing the chunk, which for a window straddling two operations is /paths
+and would credit every operation);
 breadcrumbs match the unit pointer exactly; every returned id exists; the filter excludes the gold
 operation on under 2 percent of queries that contain no filterable term.
 
