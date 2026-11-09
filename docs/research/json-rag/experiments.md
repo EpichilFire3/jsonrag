@@ -510,8 +510,10 @@ The environment factor L, frontier bucket only, on the same two contrasts as P0-
   /home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
   runs/medium.tsv (Gemma).
 - naive: none separate.
-- frontier: anthropic/claude-sonnet-5.5 through OpenRouter, `provider: {"data_collection": "deny"}`,
-  `usage: {"include": true}`, reasoning disabled, max output 1,024 tokens. No endpoint of this model
+- frontier: anthropic/claude-sonnet-5 through OpenRouter, `provider: {"data_collection": "deny"}`,
+  `usage: {"include": true}`, reasoning effort "none", max output 1,024 tokens. (claude-sonnet-5.5
+  was the first choice; OpenRouter makes reasoning mandatory for it, which the 2026-11-09 run hit on
+  its first call, so the card moved to the newest Sonnet whose reasoning can be off.) No endpoint of this model
   accepts a temperature, so OpenRouter drops the harness's temperature 0 and the model samples at its
   default; the A/A cell measures that noise, and the verdict states the departure from section 3.
 
@@ -521,7 +523,9 @@ Cells: 40 tasks x 5 calls (4 renders + the stub-minified A/A repeat) = 200 calls
 
 The harness, copied verbatim from /home/sahil/projects/json-rag/.experiment/P0-llm-screen at its tag
 `harness-lock` (`git archive harness-lock harness/`), including tasks.json (sha256 must match the
-source), the prompt template, the renders and the grader. Only arms/frontier/arm.json is new.
+source), the prompt template, the renders and the grader. New files may be added beside the copy
+(arms/frontier/arm.json, a spend-cap launcher, the agree/diverge comparison) but no copied file
+changes.
 
 ## Measured
 
