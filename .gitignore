@@ -1,0 +1,31 @@
+# epf3 working files
+.brainstorm/
+.research/
+.experiment/
+.recon/
+.spec/
+.implement/
+.implement-tests/
+.run-tests/
+.wizard/
+.devops/
+.ship/
+.diagnose/
+.worktrees/
+.trail/
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+
+# temp files
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+nohup.out
+
+# python caches
+__pycache__/
+*.py[cod]
