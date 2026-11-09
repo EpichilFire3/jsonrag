@@ -1,384 +1,551 @@
-# Experiment cards: schema-aware retrieval over OpenAPI and Postman
+# Experiment plan: schema-aware retrieval over OpenAPI and Postman
 
-Companion to [paper.md](paper.md). Drafted 2026-11-07 by the research run. Each card asks one question
-that the literature leaves open and that a measurement can settle. Cards follow the `experiment`
-skill's format and still need Gate 1 (user approval) before any run. No card has been run.
+Companion to [paper.md](paper.md). Drafted 2026-11-07 by the research run as ten single-question
+cards; restructured 2026-11-09 into a screen-then-converge plan. No card has been run. Every card
+still needs Gate 1 (user approval) of the `experiment` skill before it runs.
 
 There is no code in this repository yet, so every "control" arm is the strongest existing baseline
 named in the paper, not current repo code. Reference numbers in square brackets point to the
 paper's reference list.
 
-Shared workloads used by several cards:
-
-- W-REST: RestBench Spotify (40 endpoints, 57 queries) and TMDB (54 endpoints, 100 queries), the
-  benchmark used by Pesl et al. [21].
-- W-SOC: SOCBench-D (550 LLM-generated queries) [22], data at DOI 10.21227/vdm4-k186.
-- W-GURU: a pinned sample of 50 OpenAPI documents from the APIs.guru directory [138], stratified by
-  size (operation count quartiles), with 10 queries per document. Queries are written in two styles:
-  LLM-generated, and human-like via the persona method of HumanMCP [61]. Ground truth is the set of
-  (method, path) operations, plus a JSON Pointer for field-level questions.
-- W-BIG: Stripe spec3.json, GitHub api.github.com.json and the Kubernetes swagger.json, pinned to a
-  commit [137]. Stripe has 120 component schemas in reference cycles; GitHub has none [T6 census in
-  claims.md].
-- W-PM: 20 public Postman Collection v2.1 files with folders, variables and inherited auth, plus 10
-  queries each. No public Postman retrieval benchmark exists (paper section 7.1), so this set must be
-  built.
-
-Default budget for every card: 5 minutes per run, 60 minutes wall clock, 1 fix attempt per failing
-arm, unless the card says otherwise. Out of bounds for every card: production services, secrets,
-paid API calls beyond embedding a fixed corpus once (cache embeddings to disk and reuse them across
-arms), and any network access other than package installs and the pinned corpora.
+The ten design questions keep the slugs the paper cites (chunk-unit, embed-fields, ref-render,
+hybrid-filter, render-format, injection-mode, path-header, enum-guard, postman-normalise,
+mvp-store). They are now answered by eight phase cards rather than by ten cards run one after
+another. The mapping is in "Questions and cards" below.
 
 ---
 
-# Experiment: Which chunk unit gives the best endpoint recall per injected token?
+## 1. Strategy: screen, then converge
 
-Slug: chunk-unit
+### 1.1 Why not one question at a time
+
+The first draft ran each question alone and passed its winner to the next card (chunk unit, then
+embedded text, then retriever, then breadcrumb). That is a one-factor-at-a-time chain. It finds the
+best design only if the factors do not interact, and the most likely interactions here are
+first-order:
+
+- chunk unit x embedding model: a 512-token model truncates long operation units but not leaf
+  records, so the model can decide which unit "wins";
+- embedded text x retriever and breadcrumb x retriever: identifier-heavy text helps BM25 and may
+  dilute dense vectors (paper section 5, [135]);
+- reference policy x serialisation x LLM: inlined schemas multiply the overhead of a verbose
+  format, and small models lose accuracy on compact notations [53][54][55];
+- injection mode x LLM: weaker models decide worse when to call a tool.
+
+### 1.2 Why not the full Cartesian product
+
+Crossing every factor and every level gives tens of thousands of cells, most of them LLM-bound.
+Most of those cells cannot change a decision.
+
+### 1.3 The approach
+
+Divergent, then convergent, under a value-of-information rule: run a measurement only when its
+outcome could change a decision, and stop widening a dimension when its next level could not.
+
+1. Classify every dimension (section 2): a design factor we choose, an environment factor we do not
+   choose but must be robust to, a blocking factor we stratify by, or a separable decision that
+   cannot plausibly interact with quality.
+2. Split by cost. Retrieval quality needs no LLM: only index-time factors cost anything (each
+   combination is re-embedded), and query-time factors are free once embeddings are cached. LLM-bound
+   factors (assembly accuracy, agent behaviour) cost per cell.
+3. Screen environment factors cheaply first (phase 0). A screen asks whether the factor changes the
+   ranking of contrasting design choices, not whether it changes absolute scores. If the ranking is
+   stable across buckets, collapse the factor to one level and re-check the final design on a second
+   level at the end. If it is unstable, carry the two most divergent levels, never more.
+4. Choose levels by maximal marginal relevance. A level stays only if it is expected to behave
+   differently from levels already kept, with a stated theoretical reason. A level judged redundant
+   is dropped and listed with the reason. A conditional level (for example a short breadcrumb)
+   enters only if the extremes around it differ.
+5. Where cells are cheap (phase 1, retrieval), cross the design factors fully and estimate main
+   effects and two-way interactions. Where cells are expensive (phases 2 and 3), first prune for free
+   on token measurements, then spend LLM calls only on the survivors.
+6. Converge: carry at most two configurations out of each phase. Confirm on workloads that were not
+   used to choose (externally authored benchmarks).
+7. Decide separable questions last, one at a time, which is legitimate because they do not interact
+   with retrieval quality.
+
+Classical fractional designs (Plackett-Burman, orthogonal arrays) were considered and not used: the
+retrieval block is cheap enough to cross fully, the LLM blocks have two or three factors after
+screening, fractional designs confound exactly the two-way interactions suspected above, and
+conditional factors (embedded text exists only for operation-level units) break their structure.
+
+### 1.4 Questions and cards
+
+| question (slug cited by the paper) | answered by | phase |
+|---|---|---|
+| (environment) embedding model | P0-embed-screen | 0 |
+| (environment) LLM | P0-llm-screen | 0 |
+| chunk-unit | P1-retrieval | 1 |
+| embed-fields | P1-retrieval (non-LLM views); LLM views gated | 1 |
+| path-header | P1-retrieval | 1 |
+| hybrid-filter | P1-retrieval | 1 |
+| ref-render | P2-assembly (pointer+tool variant in P3-agent) | 2 |
+| render-format | P2-assembly | 2 |
+| injection-mode | P3-agent | 3 |
+| enum-guard | P4-enum-guard | 4 |
+| postman-normalise | P4-postman-normalise | 4 |
+| mvp-store | P4-mvp-store | 4 |
+
+Phases run in order. Within phase 4 the three cards may run in parallel.
+
+---
+
+## 2. Dimensions
+
+### 2.1 Design factors (we choose)
+
+| stage | factor | levels, and why each is there | dropped, and why |
+|---|---|---|---|
+| index | P partition unit | window-512: fixed 512-token windows over minified JSON (naive floor); recursive-json: LangChain RecursiveJsonSplitter, max_chunk_size 2000, convert_lists True (what practitioners use [90]); operation: one unit per method + path, $refs as pointers, path-level parameters copied in (Pesl endpoint split [21]); operation+component: operation units plus one unit per component schema with typed ref edges, a component hit returns its referencing operations; leaf: one record per JSON leaf with its RFC 9535 Normalized Path, grouped to the owning operation at assembly. The levels span unit granularity from coarse to fine and cover the coherent and incoherent cuts. | llamaindex-leaf ("path words value" lines [96]): same granularity and mechanism as leaf, so it adds no new behaviour |
+| index | E embedded text (only for P in operation, operation+component) | terse: method + path + summary; descriptive: service title + method + path + summary + description + parameter names (Pesl relevant fields plus names [21]); full: whole operation minus examples and requestBody (Pesl best single key [21]); multi-view: max score over terse, descriptive and full (Maninger [23]). An ordinal information axis plus the test of whether one key must be chosen. | augmented (LLM questions appended [32]) and summary-key (LLM summary [21]): gated; enter only if an LLM budget exists and the non-LLM views plateau; description augmentation is risky [62] |
+| index | H breadcrumb in embedded and BM25 text | none; long (method + path + full pointer + parent titles). Extremes first. | short (method + path): conditional, enters only if none and long differ |
+| query | R retriever | bm25-default (naive floor); bm25-ident (identifier-aware tokenizer splitting camelCase, snake_case, kebab-case and path segments [126]); dense (exact cosine); hybrid (dense + bm25-ident by reciprocal rank fusion, constant 60) | none |
+| query | F structured pre-filter | off; on (rule-based extraction from the query: HTTP method words, tag names, enum values present in the index, path fragments) | none |
+| assembly | X reference policy | deref-control: langchain-core dereference_refs, cycles become {} (known defect, baseline only [90]); pointers: no expansion; inline-stub: full inline, revisits as {"$circular": pointer} [101]; budgeted: one ref level per pass, deepest pass under budget, $circular and $omitted markers [126] | pointer+tool: needs a tool loop, so it is tested in P3-agent as part of the explicit modes |
+| assembly | B budget (only for X = budgeted) | 1k, 4k, 16k tokens (log scale) | none |
+| assembly | T serialisation | pretty JSON (indent 2); minified JSON; YAML block style (ruamel, YAML 1.2); ts-like (Maninger format [23]); flat-paths ("pointer: value" per leaf); compact (TSCG [63]). All six enter the free token screen; only survivors get accuracy runs. | none at screen time |
+| agent | I injection mode | whole-spec (reduce_openapi_spec style [93], specs up to about 30k tokens only); retriever-tool (LangChain create_retriever_tool, one free-text query [90], the practitioner baseline); implicit (before_model middleware injects a spec card plus top-k operations); explicit (typed tools find_operations, get_operation, expand_ref, search_text); hybrid (spec card injected plus the explicit tools) | none |
+| agent | G enum guard | none (plain str argument); validate (Literal enum in args_schema, validation error returned to the model [91]); strict (provider grammar-constrained tool use [74]) | retry-mw (ToolRetryMiddleware): same mechanism as validate with a retry wrapper |
+
+### 2.2 Environment factors (we do not choose; screened in phase 0)
+
+| factor | buckets and candidate per bucket | screen |
+|---|---|---|
+| M embedding model | small open: BAAI/bge-small-en-v1.5 (384 dims, 512-token input); long-context open: nomic-ai/nomic-embed-text-v1.5 (8192-token input; bge-m3 as fallback); code-aware open: jinaai/jina-embeddings-v2-base-code (8192-token input); frontier API: a Gemini embedding model on the free tier | P0-embed-screen |
+| L LLM | frontier: a Gemini model on the free tier; mid open: a 30-70B open-weights model on a free hosted tier (Groq, OpenRouter, Cerebras); small open: a 7-8B instruct model (free hosted tier, or vLLM on a Kaggle or Colab GPU) | P0-llm-screen |
+
+Exact model versions are pinned in each run's record, not here, because free-tier catalogues change.
+
+### 2.3 Blocking factors (stratified, never screened away)
+
+- Q query style: llm-style versus human-persona style (LLM-authored with the HumanMCP persona method
+  [61], not human-validated). Always reported separately, because synthetic queries overstate
+  retrieval quality [61].
+- Z workload and spec size: per workload and per operation-count quartile of W-GURU.
+
+### 2.4 Separable decisions (decided last, one at a time)
+
+- Store (mvp-store): with exact search every store returns the same ids, so the store cannot change
+  quality; only latency, size and operational burden differ.
+- Postman adapter (postman-normalise): a separate input branch, measured with the winning retrieval
+  configuration.
+- Enum guard (enum-guard): acts after retrieval on tool arguments; measured with the winning agent
+  configuration.
+
+---
+
+## 3. Invariants (every card)
+
+- Corpus: the pinned corpus (section 4), rebuilt by `eval/corpus/` scripts, read-only, verified by
+  `verify.py` before and after each run. Corpus files are never committed or redistributed.
+- Data routing: the Spotify and TMDB specs and the W-PM Twitter API v2 collection never go to a
+  hosted service that may train on inputs (section 5). Every hosted open-weights model is cited with
+  its model licence and follows that licence's naming and attribution rules.
+- Token accounting: o200k_base via tiktoken for budgets and injected tokens; each LLM's own counter
+  additionally where reported per model.
+- Exact (brute-force) vector search in every quality run, so approximate-search noise cannot enter
+  quality results. Approximate indexes appear only in P4-mvp-store.
+- LLM calls at temperature 0, fixed seeds where offered, pinned model versions, a fixed tool-call
+  limit of 8.
+- Embeddings and LLM responses cached on disk keyed by (model version, input hash) and reused across
+  cells and runs.
+- One operation-attribution rule for all retrieval cells: a retrieved unit counts for operation X if
+  its source span overlaps X's subtree (/paths/<path>/<method>); for window-512 and recursive-json
+  the span comes from the chunk's JSON content or character offsets in the minified text; component
+  units count for the operations that reference them (transitively); duplicates in the top k count
+  once.
+- Deterministic graders only: schema validators for requests, exact match for ids and pointers.
+- Statistics: retrieval is deterministic, so its noise is query sampling; use paired bootstrap
+  confidence intervals over queries (10,000 resamples) and paired permutation tests, and report
+  effect sizes. LLM cells add an A/A floor by re-running one reference cell. Report per workload and
+  per query style, not only means.
+- Margins: 3 points recall or MRR; 3 points task success or request validity; 2 percent tokens.
+- Budgets default to 5 minutes per run and 60 minutes wall clock unless a card says otherwise; one
+  fix attempt per failing arm.
+- Out of bounds for every card: production services, secrets, paid API calls (free tiers only), HTTP
+  calls to the real APIs described by the specs, and network access other than package and model
+  downloads, the pinned corpora and the named free-tier endpoints.
+
+---
+
+## 4. Workloads
+
+The corpus is not stored in git. `eval/corpus/` holds the tooling: a README with every source link,
+pinned commit, licence and copyright holder; `sources.lock.json` with the raw URL and sha256 of every
+fetched file; `SHA256SUMS` for the built data; and our own annotations (queries, gold labels,
+effective-auth fixtures, gold corrections). `uv run eval/corpus/fetch.py`, then `build.py`, then
+`verify.py` rebuild the corpus into the gitignored `eval/corpus/data/` and check every hash, that
+every document parses, that every gold operation exists and that every gold pointer resolves.
+
+| workload | source and pin | licence | docs | operations | queries |
+|---|---|---|---|---|---|
+| W-REST | RestBench via RestGPT, commit d9901286, as used by Pesl et al. [21] | queries and gold: MIT (RestGPT). Specs: Spotify's and TMDB's own, under their developer terms; fetch-only, never redistributed | 2 | 94 | 157 (benchmark) |
+| W-SOC | SOCBench-D [22] via the authors' repository IAAS/SOCBench, commit 88ad5a94 (the DOI copy 10.21227/vdm4-k186 on IEEE DataPort needs a subscription) | MIT | 275 specs in 55 domain directories | 2,750 | 550 (benchmark) |
+| W-GURU | 50 OpenAPI documents from APIs.guru [138], commit f04b8d0b, rank-based operation-count quartiles 13/13/12/12, seed 20261109 | open licences only, recorded per document (APIs.guru's CC0 covers only its own contributions, not provider specs) | 50 | 1,004 | 500 (250 llm-style, 250 human-persona style; 100 field-level with a gold pointer; 42 need two operations) |
+| W-BIG | Stripe spec3.json (commit 6360907c), GitHub api.github.com.json (2f8f80e4), Kubernetes swagger.json (324e2833) [137] | MIT; MIT; Apache-2.0 | 3 | 3,056 | none (documents only) |
+| W-PM | 20 public Postman Collection v2.1 files with nested folders, collection variables and inherited auth; plus effective-auth fixtures for every request | MIT, Apache-2.0, BSD-3-Clause, UPL-1.0, per collection (all vendor- or author-owned repositories) | 20 | 1,762 requests | 200 (100 llm-style, 100 human-persona style) |
+
+Notes that bear on validity:
+
+- W-GURU and W-PM queries and gold labels were written by an AI agent (Claude, no LLM API), with
+  target operations drawn by seeded random choice before any query text was written. "Human-persona
+  style" queries are LLM-authored with the HumanMCP persona method [61] and have not been validated
+  by people; they must not be described as human-written. To guard against authoring bias, phase 1
+  tunes on W-GURU and confirms on W-REST and W-SOC, which other authors wrote, and the model that
+  wrote the queries is not the only LLM under test.
+- Licence screening: 20 of the first 50 W-GURU documents carried no licence (19) or a copyleft
+  licence (1) and were replaced by openly licensed documents from the same size quartiles, drawn by a
+  recorded seeded rule, with 200 new queries written the same way.
+- Stripe has 120 component schemas on reference cycles, GitHub none, Kubernetes 5.
+- Six RestBench gold calls that did not match the spec were corrected and logged.
+- In W-SOC a query spans the five services of one domain, so its document is the domain directory;
+  116 gold operations share a method and path across services of the same domain.
+- No collection in W-PM uses folder-level variables (none found in about 640 candidates).
+- Eight W-GURU documents have a single operation, so their queries share one gold operation.
+- Task sets for P0-llm-screen, P2-assembly and P3-agent (request construction and factual
+  questions) are derived from W-GURU queries whose gold operation has required parameters or a
+  request body. The 200 enum queries of P4-enum-guard are built from spec enum sets before that run.
+
+---
+
+## 5. Resources
+
+Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Free tiers for
+the rest (check current limits before each run; they change often):
+
+- Gemini API free tier: the frontier LLM bucket and the frontier embedding bucket. The provider may
+  use free-tier inputs and outputs to improve its products and humans may review them, and public
+  does not mean licensed. So the Spotify and TMDB specs (their terms restrict copying and AI
+  ingestion) and the Twitter API v2 collection in W-PM (it contains real tweets, which are personal
+  data) are never sent to a free hosted tier that may train on inputs. They go to a provider whose
+  terms exclude training on inputs (Groq) or to a self-hosted model.
+- Groq, OpenRouter free models, Cerebras: mid and small open-weights LLMs.
+- Kaggle notebooks (GPU) or Google Colab (GPU): long-context open embedding models and a self-hosted
+  7-8B model under vLLM.
+
+---
+
+## 6. Cards
+
+# Experiment: Does the embedding model change which chunk unit wins?
+
+Slug: P0-embed-screen
 Mode: implementation
-Caller: research, docs/research/json-rag/paper.md section 11.2
-Drafted: 2026-11-07
+Caller: research, paper.md section 13; experiments.md section 1
+Drafted: 2026-11-09
 
 ## Question
 
-Decide the partition unit of the MVP. If operation-level units with separate component-schema units
-win, the partitioner emits two unit kinds with parent pointers. If path-flattened leaf records win,
-the index is leaf-granular and assembly rebuilds objects.
+Decide whether phase 1 runs with one embedding model or two. If the ranking of contrasting chunk
+units is the same under every model bucket, phase 1 uses the small open model and the final
+configuration is re-checked on the frontier model. Otherwise phase 1 carries two models.
 
 ## What varies
 
-The partition function: spec document -> list of (unit text, unit metadata, unit pointer).
+The environment factor M (section 2.2), crossed with three probe partitions that span unit size.
 
 ## Arms
 
-- control: LangChain RecursiveJsonSplitter (langchain-text-splitters 1.1.3, max_chunk_size 2000,
-  convert_lists True) over the whole document [90].
-- naive: fixed 512-token windows over the minified JSON.
-- llamaindex-leaf: LlamaIndex JSONNodeParser style "path words value" lines, one node per top-level
-  object [96].
-- operation: one unit per operation (method + path), $refs left as pointers, path-level parameters
-  copied in (Pesl "endpoint split" [21]).
-- operation+component: operation units plus one unit per component schema, with typed ref edges
-  between them; retrieval hits on a component return its referencing operations as parents.
-- leaf-records: one record per JSON leaf with its RFC 9535 Normalized Path [2], grouped back to the
-  owning operation at assembly time.
+- control: bge-small-en-v1.5 (fastembed, ONNX, CPU).
+- naive: none separate; the control is the cheapest model.
+- long-context: nomic-embed-text-v1.5 with its search_document / search_query prefixes (bge-m3 if
+  it fails to run).
+- code-aware: jina-embeddings-v2-base-code.
+- frontier: a Gemini embedding model on the free tier.
+
+Each model indexes three probe partitions: window-512, operation (E = full), leaf. 12 index builds.
 
 ## Held fixed
 
-Embedding model (one open model, for example bge-m3, plus text-embedding-3-large as a second
-column), k in {5, 10, 20}, dense retrieval only (no BM25, no filters), the same ref policy
-(pointers, no inlining) for every arm that can use it, workloads W-REST, W-SOC and W-GURU.
+Dense exact cosine; H = none; k in {5, 10, 20}; workloads W-REST and W-GURU (both styles reported
+separately); the partitioner output is byte-identical across models (hash checked).
 
 ## Measured
 
-Performance: operation-level recall@k and MRR (higher is better), and tokens injected per query at
-k=10 (lower is better), reported as recall@10 per 1k injected tokens. This decides the question
-because the MVP's goal is right operation in context at minimum token cost.
-Support: none beyond package health already in matrix.md.
-Complexity: lines of partition code, new dependencies.
+Performance: recall@10 and MRR per (model, partition); the order of the three partitions per model;
+Kendall tau between models' orders; per-query hit agreement between models; truncation rate per
+(model, partition).
+Support: free-tier availability and rate limits of the frontier model.
+Complexity: none (no design code varies).
+Feel, judged, tiebreak only: none.
+
+## Correctness
+
+Every pointer resolves; the union of units covers every operation; identical unit sets across
+models.
+
+## Hypothesis
+
+bge-small penalises operation units relative to long-context models because of truncation; the
+order of window-512 and leaf is stable; the frontier model has higher absolute recall but the same
+order.
+
+## Decision rule
+
+- Stable means: under every model, every pair of probe partitions whose difference exceeds the
+  margin keeps the same sign.
+- Stable: carry bge-small-en-v1.5 only.
+- Unstable: carry bge-small-en-v1.5 plus the model whose order disagrees most with it (largest
+  Kendall distance; tie goes to higher absolute recall@10). Never more than two.
+
+## Budget
+
+90 minutes wall clock; frontier calls within one day's free-tier quota, cached.
+
+## Out of bounds
+
+Default (section 3).
+
+---
+
+# Experiment: Do LLMs of different capability respond to assembly choices the same way?
+
+Slug: P0-llm-screen
+Mode: implementation
+Caller: research, paper.md section 13; experiments.md section 1
+Drafted: 2026-11-09
+
+## Question
+
+Decide whether phases 2 and 3 run with one LLM or two. If the effect of the reference policy and of
+the serialisation has the same sign and similar size across capability buckets, one model is
+carried.
+
+## What varies
+
+The environment factor L (section 2.2), crossed with two contrasts: C1 reference policy (pointers
+versus inline-stub, both minified JSON) and C2 serialisation (pretty JSON versus compact, both
+inline-stub).
+
+## Arms
+
+- control: the frontier bucket.
+- naive: none separate.
+- mid: a 30-70B open model on a free hosted tier.
+- small: a 7-8B open model on a free hosted tier or self-hosted.
+
+Cells: 3 models x 4 renders (pointers-minified, stub-minified, stub-pretty, stub-compact) x 40
+request-construction tasks = 480 calls, plus one repeated reference cell for the A/A floor.
+
+## Held fixed
+
+The 40 tasks and their rendered operations; the prompt template; temperature 0.
+
+## Measured
+
+Performance: schema-valid request rate (the planned request validates against the operation and
+hits the gold method and path); the C1 and C2 effects per model with paired bootstrap intervals.
+Support: free-tier rate limits and model availability.
+Complexity: none.
+Feel, judged, tiebreak only: none.
+
+## Correctness
+
+The grader validates against the source operation schema; renders are those of P2-assembly's
+definitions.
+
+## Hypothesis
+
+C1 favours inline-stub for every model; C2 costs the small model accuracy but not the frontier
+model (Notation Matters [55]).
+
+## Decision rule
+
+- Stable means: the C1 and C2 effects have the same sign in every bucket and differ by no more than
+  the margin.
+- Stable: carry one model, the one with the most free-tier throughput, and re-check the final
+  configuration on the frontier bucket.
+- Unstable: carry the frontier model plus the bucket that diverges most from it.
+
+## Budget
+
+90 minutes wall clock; free tiers only.
+
+## Out of bounds
+
+Default (section 3).
+
+---
+
+# Experiment: Which retrieval configuration gives the best operation recall per injected token?
+
+Slug: P1-retrieval
+Mode: implementation
+Caller: research, paper.md sections 5, 11.2 and 11.3; answers chunk-unit, embed-fields,
+path-header and hybrid-filter
+Drafted: 2026-11-07 as four cards; merged 2026-11-09
+
+## Question
+
+Decide the partition unit, the embedded text, the breadcrumb and the retriever of the MVP together,
+and learn which of them matter and which interact. The answer fixes what the partitioner emits,
+which fields the dense index reads, whether a BM25 index and a filter planner are needed, and
+whether units carry a breadcrumb.
+
+## What varies
+
+Design factors P, E, H, R and F (section 2.1). The components are five partitioners, four
+embedded-text builders, a breadcrumb toggle, four retrievers and a filter toggle; a cell is one
+combination of components inside one harness.
+
+## Arms
+
+Index builds per carried embedding model: 22.
+- window-512, recursive-json, leaf, each with H in {none, long}: 6.
+- operation and operation+component, each with E in {terse, descriptive, full, multi-view} and H in
+  {none, long}: 16.
+Query configurations per index: 7 (bm25-default with F off; bm25-ident, dense and hybrid, each with
+F off and on).
+Cells: 154 per carried model.
+Conditional: if H none and long differ outside the margin, add H = short for the affected cells.
+Control cell: recursive-json + dense + F off + H none. Naive cell: window-512 + dense.
+
+## Held fixed
+
+Embedding model(s) carried from P0-embed-screen; exact search; the attribution rule; k in
+{5, 10, 20}; injected tokens counted at k = 10. Tuning workload: W-GURU (both styles separately).
+Confirmation workloads: W-REST and W-SOC, used only to confirm.
+
+## Measured
+
+Performance: operation-level recall@k and MRR; tokens injected at k = 10; recall@10 per 1k injected
+tokens; pointer recall on the 100 W-GURU field-level queries; p50 and p95 query latency per
+retriever; filter false-negative rate; truncation rate.
+Analysis: mixed-effects logistic regression of hit@10 on the factors and all two-way interactions,
+with query (and document) as random effects. A factor or level is inert when its effect interval
+lies inside the margin.
+Support: maintenance of the BM25 library and splitters (matrix.md).
+Complexity: lines of code per component; new dependencies; number of indexes required.
 Feel, judged, tiebreak only: maintainability.
 
 ## Correctness
 
-Every arm must yield units whose pointers resolve in the source document (RFC 6901 resolve of every
-emitted pointer succeeds) and whose union covers every operation at least once.
+Every emitted pointer resolves (RFC 6901) and the union of units covers every operation; for
+window-512 and recursive-json the pointer is the deepest node whose span contains the chunk;
+breadcrumbs match the unit pointer exactly; every returned id exists; the filter excludes the gold
+operation on under 2 percent of queries that contain no filterable term.
 
 ## Hypothesis
 
-operation+component wins recall per token on W-GURU and W-BIG. operation ties it on W-REST, where
-specs are small. Leaf records win precision on field-level questions but lose on operation recall.
-The control and naive arms are last on precision, as Pesl et al. found for naive chunking [21].
+- operation+component wins recall per token on W-GURU; operation ties it on W-REST, where specs are
+  small; leaf wins pointer recall on field-level questions but loses operation recall;
+  window-512 and recursive-json are last on precision, as Pesl et al. found for naive chunking [21].
+- multi-view beats full by 3-10 points on human-style queries; terse loses on long operations.
+- bm25-ident is competitive on queries naming paths or identifiers; hybrid with filters wins on
+  human-style queries; bm25-default loses.
+- breadcrumbs help BM25 and are neutral to slightly negative for dense on short units.
+- the strongest interactions are P x E and H x R.
 
 ## Decision rule
 
-- Disqualified: any arm that fails the correctness gate.
-- A difference counts only outside the A/A noise floor and above 3 recall@10 points.
-- An arm beaten or tied on every measured axis by another arm is eliminated.
-- Among the rest, priority: recall@10 per 1k tokens, then recall@10, then complexity.
-- Ties within noise go to the lower-complexity arm.
+- Disqualified: correctness failures, including a filter false-negative rate above 2 percent; any
+  retriever with p95 latency above 200 ms.
+- Primary: recall@10 per 1k injected tokens among cells whose recall@10 is within the margin of the
+  best cell; then recall@5 on human-style queries; then complexity (fewer indexes, no breadcrumb,
+  one view, dense-only, in that order of preference).
+- Carry at most two configurations into phases 2 and 3.
+- Confirmation: on W-REST and W-SOC the carried configurations must beat or tie the control cell
+  and operation + full + dense. If the order flips on confirmation, report it and carry both.
+- Breadcrumb fallback: if no H value beats or ties none on confirmation, use none for the dense text
+  and keep the breadcrumb only in the BM25 field.
 
 ## Budget
 
-Default.
+240 minutes wall clock; embedding builds may run on a Kaggle or Colab GPU; one fix per failing
+component.
 
 ## Out of bounds
 
-Default.
+Default (section 3). This card exceeds the `experiment` skill's usual two to five arms: its arms
+are components, and its cells are combinations evaluated by one harness.
 
 ---
 
-# Experiment: What text of an operation should be embedded?
+# Experiment: Which reference policy and serialisation should assembly use?
 
-Slug: embed-fields
+Slug: P2-assembly
 Mode: implementation
-Caller: research, paper.md section 11.2
-Drafted: 2026-11-07
+Caller: research, paper.md sections 6, 10 and 11.5; answers ref-render and render-format
+Drafted: 2026-11-07 as two cards; merged 2026-11-09
 
 ## Question
 
-Decide the embedding key of an operation unit. The answer fixes which fields the dense index reads
-and whether the ingest step needs an LLM.
+Decide the result-assembly reference policy, its budget, and the default serialisation. This fixes
+token cost per result and whether agents need an expand_ref tool.
 
 ## What varies
 
-The function from an operation unit to the text (or texts) embedded for it.
+Design factors X, B and T (section 2.1).
 
 ## Arms
 
-- control: whole operation minus examples and requestBody, the best single-key recall in Pesl et al.
-  (TMDB recall 75 at k=10) [21].
-- naive: summary + description only.
-- relevant-fields: service title + verb + path + summary + description (Pesl "relevant fields",
-  TMDB recall 58) [21].
-- multi-view: up to five vectors per operation from field subsets (path+description; +parameters;
-  +response schema), max-score per operation (Maninger et al., 95.2% top-5) [23].
-- augmented: control text + 10 LLM-generated user questions appended (ScaleMCP style, Recall@5
-  0.83 -> 0.91) [32].
-- summary-key: LLM summary as the key, raw operation returned (Pesl "summary") [21].
+Stage 2a, free (no LLM): X in {deref-control, pointers, inline-stub, budgeted-1k, budgeted-4k,
+budgeted-16k} x T in {pretty, minified, yaml, ts-like, flat-paths, compact} = 36 cells.
+Stage 2b, LLM: the cells that survive 2a (at most six) x the LLM(s) carried from P0-llm-screen x 100
+tasks.
+Control cell: deref-control + pretty. Naive cell: pointers + minified.
 
 ## Held fixed
 
-Partition = operation units from card chunk-unit; one embedding model; k in {5, 10}; workloads
-W-REST, W-GURU (both query styles).
+Workload for 2a: every operation of W-BIG plus every W-GURU gold operation. Workload for 2b: 100
+tasks, half request construction (graded by schema validation) and half factual questions about the
+operation (graded by exact match against the value at a gold pointer). Retrieval is not involved:
+each task receives its gold operation.
 
 ## Measured
 
-Performance: recall@5 and recall@10 (higher is better), index-time LLM tokens (lower is better),
-index size in vectors.
-Support: none.
-Complexity: lines of code; whether an LLM is needed at ingest.
-Feel, judged, tiebreak only: maintainability.
-
-## Correctness
-
-Each arm returns operation ids that exist in the document; every operation gets at least one vector.
-
-## Hypothesis
-
-multi-view and augmented beat control by 3-10 recall points on W-GURU human-style queries.
-summary-key ties control. naive and relevant-fields lose on long operations.
-
-## Decision rule
-
-- Disqualified: correctness failures.
-- A difference counts above 3 recall@5 points, outside noise.
-- Among the rest, priority: recall@5 on human-style queries, then index-time cost, then complexity.
-- Ties go to arms that need no LLM at ingest.
-
-## Budget
-
-Default; the augmented and summary-key arms may use 30 extra minutes for one-time LLM generation,
-cached.
-
-## Out of bounds
-
-Default.
-
----
-
-# Experiment: How should $ref be represented in what the retriever returns?
-
-Slug: ref-render
-Mode: implementation
-Caller: research, paper.md sections 6 and 11.4
-Drafted: 2026-11-07
-
-## Question
-
-Decide the result-assembly ref policy: eager inline, inline with cycle stubs, lazy budgeted
-expansion, or pointers only plus an expand tool. This decides token cost and whether agents need an
-expand_ref tool.
-
-## What varies
-
-The render function: (operation unit, ref graph, budget) -> serialised text handed to the LLM.
-
-## Arms
-
-- control: langchain-core dereference_refs (full inline; cycles become {}) [90].
-- naive: no expansion; $ref strings left as-is.
-- inline-stub: full inline, revisits rendered as a named stub {"$circular": pointer} (prance
-  permissive/keep-ref style) [101].
-- budgeted-deepening: expand one ref level per pass, keep the deepest pass under a node or token
-  budget, emit $circular and $omitted markers (min-mcp policy) [126].
-- pointer+tool: render depth 1, children as pointers; the agent may call expand_ref(pointer).
-
-## Held fixed
-
-Workload W-BIG (Stripe, GitHub, Kubernetes, pinned commits) plus the operations named by W-GURU
-queries; the same tokenizer (o200k_base via tiktoken) for all counts; budgets 1k, 4k, 16k tokens.
-
-## Measured
-
-Performance: tokens per rendered operation (median, p95, max; lower is better); fraction of
-operations whose render fits each budget; downstream call-argument correctness on 100 W-GURU
-"construct the request body" tasks with one fixed model (higher is better).
+Performance (2a): tokens per rendered operation (median, p95, max) under o200k_base and the
+Qwen2.5 tokenizer; fraction fitting 1k, 4k and 16k (the Qwen2.5 tokenizer is the one shipped with
+Qwen2.5-7B-Instruct, Apache-2.0; other Qwen2.5 sizes carry different licences); inlined coverage (of the distinct schema nodes
+reachable from parameters, request body and 2xx responses, each cycle traversed once, the fraction
+present inline); round-trip fidelity.
+Performance (2b): request validity and factual accuracy per cell and model.
 Support: none.
 Complexity: lines of code; new dependencies.
-Feel, judged, tiebreak only: maintainability.
+Feel, judged, tiebreak only: maintainability; readability of traces for humans.
 
 ## Correctness
 
-No arm may emit {} or an unconstrained schema in place of a recursive reference (the control's
-known defect is measured and reported, not disqualified). Every rendered pointer resolves.
+No policy other than deref-control may emit {} or an unconstrained schema in place of a recursive
+reference (the control's defect is measured and reported). Every rendered pointer resolves. Every
+serialisation round-trips to the same data (flat-paths and compact: to the same set of (pointer,
+value) pairs).
 
 ## Hypothesis
 
-control and inline-stub blow up on Stripe (p95 above 16k tokens). budgeted-deepening fits every
-operation under 4k with small accuracy loss. pointer+tool is cheapest but costs extra LLM round trips.
+deref-control and inline-stub exceed 16k tokens at p95 on Stripe; budgeted fits every operation
+under 4k with small accuracy loss; minified JSON and ts-like save 25-45 percent against pretty JSON
+with no accuracy loss on the larger model; compact saves most but loses accuracy on the smaller
+model; yaml is dominated on tokens by minified JSON.
 
 ## Decision rule
 
-- Disqualified: any arm other than control that emits a silently weakened schema.
-- Priority: argument correctness, then p95 tokens, then complexity.
-- A correctness difference counts above 3 points outside noise.
+- Disqualified: silently weakened schemas (other than the control) and round-trip failures.
+- 2a pruning: keep the cells on the Pareto frontier of p95 tokens (o200k_base) versus inlined
+  coverage; if more than six, pick six spread along the frontier by maximal marginal relevance
+  (greedy, maximising the minimum distance in normalised tokens and coverage); always include the
+  chosen policy rendered as pretty JSON as a reference.
+- 2b: priority request validity, then factual accuracy, then p95 tokens, then complexity. An
+  accuracy difference counts above the margin. A cell losing accuracy is eliminated unless it saves
+  more than 40 percent tokens and the loss is under 2 points.
 
 ## Budget
 
-Default.
+2a: 60 minutes. 2b: 120 minutes wall clock, free tiers only.
 
 ## Out of bounds
 
-Default.
-
----
-
-# Experiment: Does hybrid retrieval with structured pre-filters beat dense retrieval on specs?
-
-Slug: hybrid-filter
-Mode: implementation
-Caller: research, paper.md section 11.3
-Drafted: 2026-11-07
-
-## Question
-
-Decide whether the MVP needs a BM25 index and a filter planner on top of dense search. No OpenAPI
-paper tested hybrid or filtered retrieval (paper section 7.1), and ScaleMCP found hybrid below dense
-for MCP tools [32].
-
-## What varies
-
-The retrieval function over a fixed set of operation units.
-
-## Arms
-
-- control: dense only (best embed-fields arm).
-- naive: BM25 only with default tokenizer.
-- bm25-ident: BM25 with an identifier-aware tokenizer that splits camelCase, snake_case, kebab-case
-  and path segments (min-mcp tokenizer idea) [126].
-- hybrid-rrf: dense + bm25-ident fused by reciprocal rank fusion.
-- hybrid-rrf+filter: hybrid-rrf with a rule-based pre-filter extracted from the query (HTTP method
-  words, tag names, enum values present in the index, path fragments).
-
-## Held fixed
-
-Partition and embedding key from earlier cards; k in {5, 10}; workloads W-REST, W-GURU (both query
-styles).
-
-## Measured
-
-Performance: recall@5, MRR, p50 and p95 query latency on one machine.
-Support: none.
-Complexity: lines of code; new dependencies (BM25 library, store features).
-Feel, judged, tiebreak only: maintainability.
-
-## Correctness
-
-All arms return only existing operation ids; filters never exclude the gold operation when the query
-contains no filterable term (measured as filter false-negative rate, must be under 2 percent).
-
-## Hypothesis
-
-bm25-ident is competitive on queries naming paths or identifiers; hybrid-rrf+filter wins on W-GURU
-human-style queries; plain BM25 loses.
-
-## Decision rule
-
-- Disqualified: correctness failures, including filter false-negative rate above 2 percent.
-- Priority: recall@5, then p95 latency (must stay under 200 ms), then complexity.
-- Ties go to dense-only (fewer moving parts).
-
-## Budget
-
-Default.
-
-## Out of bounds
-
-Default.
-
----
-
-# Experiment: Which serialisation of retrieved units costs fewest tokens without losing accuracy?
-
-Slug: render-format
-Mode: implementation
-Caller: research, paper.md section 10
-Drafted: 2026-11-07
-
-## Question
-
-Decide the default output format of assembled results. Published work disagrees: format has no
-significant aggregate accuracy effect (p=0.484) [54], token-optimised notations cost 9-14 accuracy
-points [55], and compact tool-schema compilation saves 52-57 percent tokens [63].
-
-## What varies
-
-The serialiser applied to the same assembled result.
-
-## Arms
-
-- control: pretty-printed JSON (indent 2).
-- naive: minified JSON.
-- yaml: YAML block style (ruamel, YAML 1.2).
-- ts-like: TypeScript-interface-like rendering (Maninger et al. format) [23].
-- flat-paths: one "pointer: value" line per leaf.
-- compact: TSCG-style compiled text [63].
-
-## Held fixed
-
-The same 200 assembled results from W-GURU (operation + depth-2 refs), one tokenizer per model
-family (o200k_base and the Anthropic token counter), two models, temperature 0.
-
-## Measured
-
-Performance: tokens per result (lower is better); downstream accuracy on two tasks: answer a factual
-question about the operation, and construct a valid request (validated against the schema).
-Support: none.
-Complexity: lines of code.
-Feel, judged, tiebreak only: readability for humans debugging traces.
-
-## Correctness
-
-Every serialisation must round-trip to the same data (except flat-paths and compact, which must
-round-trip to the same set of (pointer, value) pairs).
-
-## Hypothesis
-
-minified JSON and ts-like save 25-45 percent against pretty JSON with no accuracy loss on the larger
-model; compact saves most but loses accuracy on the smaller model.
-
-## Decision rule
-
-- Disqualified: round-trip failures.
-- Accuracy differences count above 2 points outside noise; any arm losing accuracy is eliminated
-  unless it saves above 40 percent tokens and the loss is under 2 points.
-- Priority: accuracy, then tokens, then complexity.
-
-## Budget
-
-Default.
-
-## Out of bounds
-
-Default.
+Default (section 3).
 
 ---
 
 # Experiment: Implicit context injection, explicit retrieval tools, or both?
 
-Slug: injection-mode
+Slug: P3-agent
 Mode: implementation
-Caller: research, paper.md section 9
-Drafted: 2026-11-07
+Caller: research, paper.md section 9; answers injection-mode (and the pointer+tool variant of
+ref-render)
+Drafted: 2026-11-07; amended 2026-11-09
 
 ## Question
 
@@ -388,27 +555,31 @@ percent but lost recall [21].
 
 ## What varies
 
-The agent configuration around a fixed retrieval core.
+Design factor I (section 2.1), around the retrieval and assembly configurations carried from
+phases 1 and 2.
 
 ## Arms
 
-- control: LangChain create_agent with one create_retriever_tool (single free-text query) [90].
-- naive: whole reduced spec in the system prompt (LangChain reduce_openapi_spec style) [93].
+- control: retriever-tool (create_agent with one create_retriever_tool, single free-text query).
+- naive: whole-spec in the system prompt, specs up to about 30k tokens only.
 - implicit: before_model middleware injects a compact spec card plus top-k retrieved operations for
   the last user message; no retrieval tools.
-- explicit: typed tool set (find_operations with Literal filters, get_operation, expand_ref,
-  search_text); no injection.
-- hybrid: spec card injected implicitly plus the explicit tool set.
+- explicit: typed tools find_operations (Literal filters), get_operation, expand_ref, search_text;
+  no injection. Renders use the pointers policy at depth 1 with expand_ref available (the
+  pointer+tool variant).
+- hybrid: spec card injected implicitly plus the explicit tools.
+
+Cells: 5 arms x 1-2 retrieval configurations x 1-2 LLMs x 100 tasks (500 to 2,000 tasks).
 
 ## Held fixed
 
-One model (and a second as a column), temperature 0, tool call limit 8, workload: 100 W-GURU tasks
-that need 1-3 operations, each graded by a schema validator on the final planned request(s).
+Temperature 0; tool-call limit 8; 100 W-GURU tasks needing 1-3 operations, graded by a schema
+validator on the final planned request(s); no HTTP calls to the real APIs (planning only).
 
 ## Measured
 
-Performance: task success rate (higher is better), LLM calls per task, input tokens per task, p50
-and p95 wall-clock latency.
+Performance: task success rate; LLM calls per task; input tokens per task; p50 and p95 wall-clock
+latency.
 Support: none.
 Complexity: lines of code.
 Feel, judged, tiebreak only: debuggability of traces.
@@ -419,90 +590,31 @@ Every arm uses the same retrieval core; graders are deterministic schema validat
 
 ## Hypothesis
 
-hybrid wins success; implicit wins latency on single-operation tasks; naive fails on specs above
-about 30k tokens; control is worst on multi-hop tasks.
+hybrid wins success; implicit wins latency on single-operation tasks; whole-spec fails on specs
+above about 30k tokens; retriever-tool is worst on multi-hop tasks.
 
 ## Decision rule
 
-- Disqualified: arms that exceed the tool call limit on more than 10 percent of tasks.
-- Success differences count above 3 points outside noise.
+- Disqualified: arms that exceed the tool-call limit on more than 10 percent of tasks.
+- Success differences count above the margin.
 - Priority: success, then p95 latency, then tokens, then complexity.
 
 ## Budget
 
-Total 120 minutes (LLM calls dominate).
+180 minutes wall clock (LLM calls dominate); free tiers only.
 
 ## Out of bounds
 
-Default; no HTTP calls to the real APIs (planning only).
+Default (section 3).
 
 ---
 
-# Experiment: Should units carry a path breadcrumb in their embedded text?
+# Experiment: Strict tool schemas or validate-and-return against enum hallucination?
 
-Slug: path-header
-Mode: parameter
-Caller: research, paper.md section 5
-Drafted: 2026-11-07
-
-## Question
-
-Decide whether to prepend a breadcrumb (method, path, JSON Pointer) to embedded text. The only data
-point is a secondary source reporting a small loss for dense retrieval on short JSON chunks [135];
-contextual prefixes help on prose [70].
-
-## What varies
-
-Breadcrumb length: none, short (method + path), long (method + path + full pointer + parent titles).
-Current value: none (no code). Range from the two sources above.
-
-## Arms
-
-- control: none.
-- naive: short.
-- long: long.
-
-## Held fixed
-
-Best partition and embedding key; dense and bm25-ident retrieval reported separately. Tuning
-workload W-REST, held-out workload W-GURU.
-
-## Measured
-
-Performance: recall@5 and MRR per retriever.
-Support: none.
-Complexity: trivial.
-Feel, judged, tiebreak only: none.
-
-## Correctness
-
-Breadcrumbs must match the unit pointer exactly.
-
-## Hypothesis
-
-Breadcrumbs help BM25 and are neutral to slightly negative for dense on short units.
-
-## Decision rule
-
-- Recommend a value only if it beats or ties none on the held-out workload; otherwise keep none for
-  the dense index and use breadcrumbs only in the BM25 field.
-
-## Budget
-
-Default.
-
-## Out of bounds
-
-Default.
-
----
-
-# Experiment: Strict tool schemas or validate-and-retry against enum hallucination?
-
-Slug: enum-guard
+Slug: P4-enum-guard
 Mode: implementation
-Caller: research, paper.md section 9.4
-Drafted: 2026-11-07
+Caller: research, paper.md section 9.4; answers enum-guard
+Drafted: 2026-11-07; amended 2026-11-09
 
 ## Question
 
@@ -511,19 +623,19 @@ tool use constrains sampling to the schema [74]; LangChain validates after emiss
 
 ## What varies
 
-The enum guard on the find_operations tool.
+Design factor G (section 2.1).
 
 ## Arms
 
-- control: plain str argument, no guard.
-- naive: Literal enum in args_schema, ToolNode validation error returned to the model.
-- strict: provider strict mode (grammar-constrained) with the same Literal schema.
-- retry-mw: Literal schema plus ToolRetryMiddleware.
+- control: none (plain str argument).
+- validate: Literal enum in args_schema, validation error returned to the model.
+- strict: provider grammar-constrained tool use with the same Literal schema; not runnable if the
+  carried LLM's provider does not offer it, which is reported as a support result.
 
 ## Held fixed
 
-Explicit-arm agent from card injection-mode; 200 queries that mention enum values, 20 percent with
-values absent from the spec.
+The explicit-arm agent from P3-agent with the carried LLM; 200 queries that mention enum values, 20
+percent with values absent from the spec, built from spec enum sets before the run.
 
 ## Measured
 
@@ -538,8 +650,8 @@ Graders check argument membership in the spec's enum sets.
 
 ## Hypothesis
 
-strict drives invalid arguments to zero at no extra calls; naive and retry-mw reach near zero at
-1-2 extra calls on the affected queries.
+strict drives invalid arguments to zero at no extra calls; validate reaches near zero at 1-2 extra
+calls on the affected queries.
 
 ## Decision rule
 
@@ -548,24 +660,24 @@ strict drives invalid arguments to zero at no extra calls; naive and retry-mw re
 
 ## Budget
 
-Default.
+Default; free tiers only.
 
 ## Out of bounds
 
-Default.
+Default (section 3).
 
 ---
 
 # Experiment: Normalise Postman collections natively or via conversion to OpenAPI-like records?
 
-Slug: postman-normalise
+Slug: P4-postman-normalise
 Mode: implementation
-Caller: research, paper.md section 11.1
-Drafted: 2026-11-07
+Caller: research, paper.md section 11.1; answers postman-normalise
+Drafted: 2026-11-07; amended 2026-11-09
 
 ## Question
 
-Decide the Postman adapter. No maintained Postman v2.1 -> OpenAPI converter exists (paper section
+Decide the Postman adapter. No maintained Postman v2.1 to OpenAPI converter exists (paper section
 7.2), so the choice is between a native adapter and a custom converter feeding the OpenAPI pipeline.
 
 ## What varies
@@ -584,7 +696,7 @@ The Postman adapter: collection file -> units.
 
 ## Held fixed
 
-Workload W-PM; best embedding key and retriever.
+Workload W-PM; the retrieval configuration carried from P1-retrieval (embedded text and retriever).
 
 ## Measured
 
@@ -595,8 +707,8 @@ Feel, judged, tiebreak only: maintainability.
 
 ## Correctness
 
-Every request in a collection appears in exactly one unit; effective auth matches Postman's
-inheritance rule on a fixture set.
+Every request in a collection appears in exactly one unit; effective auth matches the corpus
+fixtures (Postman's inheritance rule) for every request.
 
 ## Hypothesis
 
@@ -612,16 +724,16 @@ Default.
 
 ## Out of bounds
 
-Default.
+Default (section 3).
 
 ---
 
 # Experiment: Which store for the MVP index?
 
-Slug: mvp-store
+Slug: P4-mvp-store
 Mode: implementation
-Caller: research, paper.md section 11.2
-Drafted: 2026-11-07
+Caller: research, paper.md section 11.2; answers mvp-store
+Drafted: 2026-11-07; amended 2026-11-09
 
 ## Question
 
@@ -636,23 +748,25 @@ The index backend behind one interface: upsert(units), query(vector, text, filte
 
 - control: in-process (numpy cosine + a Python BM25 + dict filters).
 - naive: Chroma (flat metadata; nested fields flattened to dotted keys).
-- qdrant: Qdrant with payload indexes and named vectors.
-- pgvector: Postgres + pgvector + jsonb GIN.
+- qdrant: Qdrant in local mode (qdrant-client, no service) with payload indexes and named vectors.
+- pgvector: Postgres + pgvector + jsonb GIN through an embedded Postgres wheel (no Docker on the
+  machine); not runnable if the wheel will not install, which is reported.
 
 ## Held fixed
 
-The same 50 W-GURU documents and query set; filters from card hybrid-filter.
+The 50 W-GURU documents and query set; filters and indexes from P1-retrieval's carried
+configuration.
 
 ## Measured
 
-Performance: p50/p95 query latency, index size on disk, ingest time.
+Performance: p50 and p95 query latency, index size on disk, ingest time.
 Support: maintenance (matrix.md), licence.
 Complexity: lines of adapter code, services required.
 Feel, judged, tiebreak only: operational burden.
 
 ## Correctness
 
-All arms return identical top-k ids for exact (non-ANN) queries.
+All arms return identical top-k ids for exact (non-approximate) queries.
 
 ## Hypothesis
 
@@ -668,4 +782,4 @@ Default.
 
 ## Out of bounds
 
-Default.
+Default (section 3).

@@ -27,7 +27,7 @@ Companion to [paper.md](paper.md) (section 8 condenses this into one capability-
 | OpenAPI typed models | openapi-pydantic 0.6.0 | release 2026-10-02 | MIT | 3.0 and 3.1, no resolver |
 | JSONPath / JSON Pointer | python-jsonpath 2.2.2; jsonpointer 3.10 | releases 2026-10-17; 2026-11-06 | MIT; BSD | RFC 9535 compliant |
 | operation-to-tool, BM25 tool search | FastMCP 4.1.6 | release 2026-11-03; 28+ committers | Apache-2.0 | local refs only |
-| store with nested filters and named vectors | Qdrant (qdrant-client 1.20.0) or PostgreSQL jsonb + pgvector | active | Apache-2.0; PostgreSQL / MIT | experiment card mvp-store |
+| store with nested filters and named vectors | Qdrant (qdrant-client 1.20.0) or PostgreSQL jsonb + pgvector | active | Apache-2.0; PostgreSQL / MIT | experiment question mvp-store |
 | agent surface | langchain 1.4.9 create_agent and middleware | release 2026-11-04 | MIT | no retrieval middleware built in |
 | design references to port | libopenapi (Go), min-mcp (Rust), json-schema-ref-parser (TS), openapi-format (TS) | active; min-mcp young (2 stars) | MIT; Apache-2.0; MIT; MIT | cycle classes, budgeted expansion, policy surface, slicing |
 

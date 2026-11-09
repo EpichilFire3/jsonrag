@@ -24,8 +24,8 @@ natural-language retrieval with bounded reference expansion. The only OpenAPI ch
 favour endpoint-level units and fetch-on-demand agents, and no study tests reference handling,
 structured filters or Postman. We collate the best parts of the reviewed systems into a reference
 design with a multi-index layout, a query planner, budgeted assembly and a LangChain surface. We
-give an MVP cut, an adapter interface for new families, an evaluation method and ten experiment
-cards.
+give an MVP cut, an adapter interface for new families, an evaluation method, and a staged
+screen-then-converge experiment plan for ten open design questions.
 
 Keywords: retrieval-augmented generation; semi-structured documents; JSON Schema; OpenAPI; Postman;
 chunking; reference resolution; tool retrieval; LLM agents; LangChain; Model Context Protocol.
@@ -92,8 +92,9 @@ tree it fails in six ways, each documented below:
   cut, a LangChain/LangGraph surface and an adapter interface (section 11).
 - C6. A classification of 28 other fixed-schema document families or family groups and a ranked list of next targets
   (section 12).
-- C7. An evaluation methodology and ten experiment cards for the open design questions (section 13,
-  experiments.md).
+- C7. An evaluation methodology, pinned workloads, and a screen-then-converge experiment plan that
+  answers ten open design questions with eight phase cards, screening environment factors before
+  crossing design factors (section 13, experiments.md).
 
 ### 1.4 Method
 
@@ -106,7 +107,9 @@ access date, the source's publication or update date, an evidence type (paper re
 code run, docs, vendor claim, inference, secondary lead) and a confidence level. Library behaviour
 was established from source code where documentation was vague; ambiguous resolver behaviour was
 settled by small capability probes on synthetic fixtures (evidence type code-run). No design choice
-was settled by measurement in this run; those questions are written as experiment cards. In prose,
+was settled by measurement in this run; those questions are written as a staged experiment plan, in
+which cheap screens decide which factors and levels to carry before a converged design measures only
+those (section 13). In prose,
 "measured" means a paper result or code-run probe, "claimed" means vendor or author claim without
 reproducible method, and "inferred" means the authors' reasoning. Claim identifiers such as T6-064
 refer to rows of claims.md; bracketed numbers refer to section 16.
@@ -480,7 +483,7 @@ fields did not beat plain concatenation [32] (T2-073). NL-field quality is itsel
 of 856 MCP tools, 97.1 percent of descriptions had at least one defect, and automatically
 augmenting them raised median task success by 5.85 points but made 16.7 percent of cases worse
 [62] (V2, abstract-level). The design consequence is the multi-view T(u) in the unit record and an
-optional, measured augmentation step (experiment card embed-fields).
+optional, measured augmentation step (experiment question embed-fields).
 
 ### 5.5 Partition-rule configuration
 
@@ -557,7 +560,7 @@ charge schema visited more than 20 million nodes, against 64,415 after sharing f
 [136] (T6-107, secondary). A Rust MCP server's source comment reports that path-only cycle cutting on
 the Microsoft Graph description reached a 165 GB footprint, which motivated a node budget [126]
 (T4-045, one author's claim). No systematic published measurement of dereferenced size on real specs
-was found; experiment card ref-render proposes one.
+was found; experiment question ref-render proposes one.
 
 ### 6.4 Resolver behaviour
 
@@ -956,7 +959,7 @@ filters, get_operation, expand_ref by JSON Pointer, search_text, get_fragment wi
 tool schemas where the provider supports them. Keep the tool list static. Add an MCP server (tools
 plus resource templates) as a second channel later, using the in-core `langchain.mcp` client or the
 mcp SDK directly, because langchain-mcp-adapters is archived and cannot reach templates. Skip the
-community toolkits and langgraph-bigtool. Experiment cards injection-mode and enum-guard test the two
+community toolkits and langgraph-bigtool. Experiment questions injection-mode and enum-guard test the two
 choices that evidence does not settle.
 
 ## 10. Efficiency analysis (RQ8)
@@ -994,19 +997,19 @@ Pretty-printing adds whitespace and newline tokens; YAML drops braces and most q
 indentation; both repeat keys, which a columnar study identifies as the dominant overhead [56]. The
 magnitudes are inferred, not measured here. Because format effects on accuracy are mixed (no
 aggregate effect [54], but losses for aggressive notations [55] and for small models [53][54]), the
-choice is left to experiment card render-format.
+choice is left to experiment question render-format.
 
 Flattened paths versus nested subtrees. Flattened leaf text packs more content per chunk, which is
 why JSON split reaches recall 95-100 on a compact spec while precision falls to 5 percent [21] (V1
 C03). Per chunk, flattened endpoint text is smaller (131.85 versus 155.31 tokens [22]), but the
 retrieval unit is what matters for injected tokens: an endpoint-level unit injects one complete
-operation per hit, while packed leaf chunks inject several partial operations. Experiment card
+operation per hit, while packed leaf chunks inject several partial operations. Experiment question
 chunk-unit measures recall per injected token directly.
 
 Reference inlining. Inlining cost is a property of the reference graph: linear for trees,
 exponential for diamonds, unbounded for cycles (section 6.3). Lazy rendering with a node or token
 budget bounds injected tokens per result independently of graph shape; the budget becomes the
-explicit knob (min-mcp uses 10,000 nodes [126]). Card ref-render measures median and p95 rendered
+explicit knob (min-mcp uses 10,000 nodes [126]). Question ref-render measures median and p95 rendered
 size per operation on Stripe, GitHub and Kubernetes under each policy.
 
 Summary nodes versus raw subtrees. Summaries used as embedding keys do not shrink the index when the
@@ -1129,7 +1132,7 @@ in the parent (section 5.2).
 ### 11.3 Multi-index layout
 
 The MVP keeps five logical indexes over one unit store. They can live in one engine (Qdrant payload
-plus named vectors, or PostgreSQL with jsonb and pgvector) or in-process; card mvp-store decides.
+plus named vectors, or PostgreSQL with jsonb and pgvector) or in-process; question mvp-store decides.
 
 1. Unit store. Unit records keyed by id, with parent and child pointers and source positions. This is
    the object/subtree store: every hit in any other index resolves to a unit id here, and assembly
@@ -1145,7 +1148,7 @@ plus named vectors, or PostgreSQL with jsonb and pgvector) or in-process; card m
 4. Dense index. One or more vectors per unit from T views: (a) summary plus description plus method
    plus templated path; (b) view (a) plus parameter names and descriptions; (c) view (b) plus response
    schema property names and descriptions; optionally (d) synthetic user questions. Views follow
-   Maninger [23] and ScaleMCP [32]; card embed-fields picks the default set. Unit-level score is the
+   Maninger [23] and ScaleMCP [32]; question embed-fields picks the default set. Unit-level score is the
    maximum over views.
 5. Sparse index. BM25 over identifiers and text with an identifier-aware tokenizer, because exact
    identifiers (`operationId`, path segments, parameter names) carry signal that dense models blur
@@ -1177,7 +1180,7 @@ leaves zero candidates, rerun without it and say so in the result.
 
 ### 11.5 Result assembly and token budgeting
 
-Assembly renders a ranked list of units into text under a token budget B (default chosen by card
+Assembly renders a ranked list of units into text under a token budget B (default chosen by question
 ref-render; illustrative 4,000 tokens for implicit injection and 8,000 for a tool result).
 
 1. Parent and child context. Every rendered unit carries a one-line breadcrumb: method, templated
@@ -1191,7 +1194,7 @@ ref-render; illustrative 4,000 tokens for implicit injection and 8,000 for a too
    required-only cycles are flagged as such in the render.
 3. Minimal serialisation. Drop `example`/`examples` by default for retrieval-oriented results (they
    did not help retrieval [21]) and keep them for code-generation-oriented results (they help
-   generation [51]); render in a compact format chosen by card render-format; strip vendor extensions
+   generation [51]); render in a compact format chosen by question render-format; strip vendor extensions
    that are not LLM-facing.
 4. Continuation. If the budget cuts the list, return a continuation token and the pointers of what was
    omitted, so an explicit-mode agent can fetch more. Two small public repositories illustrate the
@@ -1275,15 +1278,15 @@ MVP (OpenAPI 3.0/3.1 and Postman v2.1, one document at a time):
 
 Deferred, with the condition that brings each back:
 
-- extra embedding views and synthetic questions (if card embed-fields shows a gain);
+- extra embedding views and synthetic questions (if question embed-fields shows a gain);
 - external and remote references (when a real multi-file spec needs them; allowlist only);
 - OpenAPI 2.0 and 3.2-specific features (3.2 `$self`, `query` method, `mediaTypes`) once the 3.x
   core is stable; 2.0 via an upgrade step;
-- model-tier planner and strict schemas (card enum-guard);
+- model-tier planner and strict schemas (question enum-guard);
 - MCP server and resource templates;
 - multi-document registry level (APIs.guru scale, CloudFormation and CRD catalogs);
 - allOf effective-property views and per-variant oneOf units beyond the basic rule;
-- persistent store (card mvp-store);
+- persistent store (question mvp-store);
 - Arazzo workflow edges (a spec-only graph gave no gain without workflow edges [66]);
 - description augmentation (risky per [62]; measure first).
 
@@ -1297,7 +1300,7 @@ Deferred, with the condition that brings each back:
 | identifier resolution | referencing 0.37.0 [102] | 2020-12 anchors, no network | lookup API; renderer is ours |
 | path queries | python-jsonpath 2.2.2 (RFC 9535), jsonpointer 3.10 [106] | standards-compliant | none |
 | BM25 | any small BM25 package or the store's own | identifier tokenizer is ours | none |
-| store | in-process first; Qdrant or pgvector + jsonb later [107][111] | nested filters, named vectors | card mvp-store |
+| store | in-process first; Qdrant or pgvector + jsonb later [107][111] | nested filters, named vectors | question mvp-store |
 | tokenizer | tiktoken 0.14.0 or the provider's counter [T3-098] | budget accounting | provider-specific counts differ |
 | agent surface | langchain 1.4.9 create_agent and middleware [90] | current API | MCP client path is beta |
 | design references (port ideas, not code) | libopenapi, min-mcp, json-schema-ref-parser, openapi-format [119][126][121][124] | cycle classes, budgeted expansion, policy surface, slicing | other languages |
@@ -1396,11 +1399,18 @@ Datasets.
 - RestBench Spotify and TMDB, the only benchmark with published OpenAPI chunking results [21][28].
 - SOCBench-D (550 LLM-generated queries; data DOI 10.21227/vdm4-k186) [22].
 - WAPIIBench (395 synthetic and 28 real-world tasks over 15 APIs) for invocation correctness [23].
-- A pinned stratified sample of the APIs.guru directory (3,992 specs, 108,837 endpoints in the
-  metrics on 2026-11-07) with LLM-generated and human-style queries [138]; HumanMCP's persona method
-  for human-style queries [61].
+- A pinned stratified sample of openly licensed documents from the APIs.guru directory (3,992 specs,
+  108,837 endpoints in the metrics on 2026-11-07) with LLM-style and human-persona-style queries
+  [138]. Human-persona queries follow HumanMCP's persona method [61] but are LLM-authored and not
+  human-validated, and are reported as such.
 - Stripe, GitHub and Kubernetes descriptions for reference-heavy and cyclic cases [137].
 - A newly built Postman set, since none exists (experiments.md, W-PM).
+
+Corpus handling. No third-party document is redistributed. The repository ships `eval/corpus/`:
+pinned source URLs and hashes, fetch, build and verify scripts, and the annotations written for
+this work. Documents whose licence does not permit redistribution (the Spotify and TMDB specs in
+RestBench) are obtained only by the fetch script; APIs.guru documents without an open licence were
+excluded at sampling time. Sources, licences and holders are listed in Appendix B.
 - ToolRet and HumanMCP for tool-catalog retrieval once the MCP adapter exists [24][61].
 
 Tasks.
@@ -1424,9 +1434,32 @@ library found [98]; (g) flat-text tool search in the style of Anthropic's BM25 v
 
 Protocol. Pin corpus commits and embedding model versions; cache embeddings; report A/A noise by
 re-running the control; report per-dataset results, not only means; use paired tests across queries
-and report effect sizes; separate synthetic from human-style queries, because synthetic queries
-overstate retrieval quality [61]. The experiment cards in experiments.md instantiate this protocol
-for the ten open design questions.
+and report effect sizes; separate LLM-style from human-persona-style queries, because synthetic queries
+overstate retrieval quality [61]. Use exact (brute-force) vector search in quality runs, so
+approximate-search noise cannot enter results; since retrieval is then deterministic, its noise is
+query sampling, estimated by paired bootstrap over queries.
+
+Design: screen, then converge. The ten open design questions are not run one at a time, because the
+likely interactions are first-order (chunk unit x embedding model through truncation, embedded text
+and breadcrumb x retriever, reference policy x serialisation x model size, injection mode x model
+capability), and the full Cartesian product is unaffordable and mostly cannot change a decision.
+The plan in experiments.md proceeds in phases under a value-of-information rule:
+
+0. Screen the environment factors (embedding model, LLM) on a few contrasting design choices. A
+   factor whose buckets rank those choices the same is collapsed to one level and re-checked on a
+   second level at the end; otherwise the two most divergent levels are carried.
+1. Cross the retrieval factors fully (partition unit, embedded text, breadcrumb, retriever, filter;
+   154 cells per embedding model). This is affordable because retrieval needs no LLM and only
+   index-time factors cost an embedding pass. Estimate main effects and two-way interactions with a
+   mixed-effects model, tune on W-GURU and confirm on the externally authored W-REST and W-SOC.
+2. Prune the assembly factors (reference policy, budget, serialisation; 36 cells) for free on token
+   counts and inlined coverage, then spend LLM calls only on the Pareto survivors.
+3. Compare injection modes with the carried retrieval and assembly configurations.
+4. Decide separable questions (enum guard, Postman adapter, store) one at a time.
+
+Levels are kept by maximal marginal relevance: each has a stated reason to behave differently from
+the levels already kept, redundant levels are dropped with the reason, and conditional levels enter
+only when the extremes around them differ. At most two configurations leave each phase.
 
 ## 14. Threats to validity and limitations
 
@@ -1452,23 +1485,31 @@ for the ten open design questions.
   Java resolvers were read, not run. Cycle census counts cover component-schema references only.
 - Inference in the design. The partition model, planner and assembly policy are design inference
   assembled from evidence about parts; their combined effectiveness is untested until the experiment
-  cards run.
+  plan runs.
+- Experiment design. Collapsing an environment factor after a screen assumes that the probe choices
+  represent the rest; a re-check of the final configuration on a second level of each collapsed
+  factor bounds this risk but does not remove it. Phase 1 estimates two-way interactions only.
+- Benchmark provenance. The W-GURU and W-PM queries and gold labels were written by an AI agent
+  (Claude) from seeded target operations, and no person has validated them; "human-persona" queries
+  imitate human phrasing but are not human-written. They may share the authoring model's phrasing, which is why phase 1 confirms on
+  externally authored benchmarks and the authoring model is not the only LLM under test. SOCBench-D
+  was taken from the authors' public repository rather than the IEEE DataPort copy.
 - Measurement exclusions. By design, no measurement in this run settled a design choice; token costs
   of serialisations and ref policies are therefore open (section 10).
 
 ## 15. Open questions and future work
 
 1. Does schema-guided partitioning beat endpoint-level chunking and recursive splitting on recall per
-   injected token? (card chunk-unit)
+   injected token? (question chunk-unit)
 2. Which embedding views of an operation matter, and do synthetic questions pay for their ingest cost
-   on human-style queries? (card embed-fields)
+   on human-persona-style queries? (question embed-fields)
 3. What is the real size distribution of rendered operations under each reference policy on large,
-   cyclic specs, and how does it affect call correctness? (card ref-render)
+   cyclic specs, and how does it affect call correctness? (question ref-render)
 4. Do identifier-aware BM25 and vocabulary-grounded filters help on OpenAPI, given that hybrid search
-   underperformed dense retrieval for MCP tools [32]? (card hybrid-filter)
+   underperformed dense retrieval for MCP tools [32]? (question hybrid-filter)
 5. Which serialisation of injected results minimises tokens without accuracy loss for small and large
-   models? (card render-format)
-6. When does implicit injection beat explicit retrieval for a single known schema? (card
+   models? (question render-format)
+6. When does implicit injection beat explicit retrieval for a single known schema? (question
    injection-mode)
 7. Is the 2505.19310 significance result "no difference" or "difference"? Needs the authors' data or
    a re-analysis (DOI 10.21227/vdm4-k186).
@@ -1687,3 +1728,30 @@ Corpora and other document families
 | Collate the best parts of all systems | Table 13 maps each design element to its source system and evidence. | 11 |
 | Generic solutions must not be discouraged | Schema-agnostic techniques are surveyed first and kept as the fallback; a generic JSON Schema adapter covers SchemaStore families. | 4, 11.11 |
 | Extensibility to other fixed-schema documents | 28 families classified; next targets Kubernetes, MCP tool catalogs, CloudFormation then Terraform, SARIF or CycloneDX, FHIR. | 12 |
+
+## Appendix B. Evaluation corpus: sources, licences and attribution
+
+The corpus is rebuilt from the pinned sources below by the scripts in `eval/corpus/`; no
+third-party file is committed or redistributed. Per-file URLs, commits, licences, holders and hashes
+are in `eval/corpus/sources.lock.json` and `eval/corpus/README.md`. Licences were read at the pinned
+commits on 2026-11-09. This table records licences; it is not legal advice.
+
+| workload | source | commit | licence | copyright holder | conditions |
+|---|---|---|---|---|---|
+| W-REST queries and gold solutions | RestGPT, github.com/Yifan-Song793/RestGPT [28] | d9901286 | MIT | Yifan Song | keep the MIT notice; six gold calls corrected (logged in the annotations) |
+| W-REST Spotify spec | Spotify's published OpenAPI description, as packaged in RestGPT | d9901286 | Spotify Developer Terms (not covered by RestGPT's MIT licence) | Spotify AB | fetch-only, never redistributed; never sent to a service that may train on inputs |
+| W-REST TMDB spec | TMDB API description, as packaged in RestGPT | d9901286 | TMDB API Terms of Use (non-commercial) | TMDB | fetch-only; never sent to a service that may train on inputs. This work uses the TMDB API description but is not endorsed or certified by TMDB. |
+| W-SOC | SOCBench-D, github.com/IAAS/SOCBench [22]; also DOI 10.21227/vdm4-k186 | 88ad5a94 | MIT | Robin D. Pesl | keep the MIT notice |
+| W-GURU | APIs.guru openapi-directory [138] | f04b8d0b | directory CC0-1.0; each document under its provider's open licence, recorded per document (MIT, Apache-2.0, CC BY 3.0 and others) | each API provider | documents without an open licence excluded; Google API descriptions are CC BY 3.0, credit Google |
+| W-BIG | github.com/stripe/openapi [137] | 6360907c | MIT | Stripe | keep the MIT notice |
+| W-BIG | github.com/github/rest-api-description [137] | 2f8f80e4 | MIT | GitHub | keep the MIT notice |
+| W-BIG | github.com/kubernetes/kubernetes, api/openapi-spec [137] | 324e2833 | Apache-2.0 | The Kubernetes Authors | include the Apache-2.0 text |
+| W-PM | 20 Postman collections from the vendors' or authors' own repositories | per collection | MIT, Apache-2.0, BSD-3-Clause or UPL-1.0, per collection (one is MIT text under an "Apache 2.0" heading) | each vendor or author | keep each notice; the Twitter API v2 collection embeds real public tweets and is never sent to a service that may train on inputs |
+| W-GURU and W-PM queries, gold labels, effective-auth fixtures | written for this work by an AI agent (Claude) | n/a | CC BY 4.0 | the authors | disclose AI authorship; not human-validated |
+
+Models and libraries used by the experiments are all openly licensed: bge-small-en-v1.5 and bge-m3
+(MIT); nomic-embed-text-v1.5 and jina-embeddings-v2-base-code (Apache-2.0); the Qwen2.5-7B-Instruct
+tokenizer (Apache-2.0); fastembed, qdrant-client and chromadb (Apache-2.0); langchain-text-splitters,
+llama-index-core, tiktoken, pgvector-python and the TSCG package (MIT); pgvector (PostgreSQL
+License). Hosted LLMs are used under their providers' terms; none found restricts publishing
+benchmark results.
