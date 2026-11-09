@@ -29,3 +29,6 @@ nohup.out
 # python caches
 __pycache__/
 *.py[cod]
+
+# evaluation corpus data (third-party files; rebuild with eval/corpus scripts)
+eval/corpus/data/

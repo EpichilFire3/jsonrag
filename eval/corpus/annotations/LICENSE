@@ -1,0 +1,17 @@
+The annotations in this directory authored by the json-rag project (queries, query metadata, sampling
+and licence records, Postman effective-auth fixtures, and gold corrections) are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+  https://creativecommons.org/licenses/by/4.0/
+  Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+You may share and adapt them for any purpose, provided you give appropriate credit, link to the
+licence, and indicate if changes were made.
+
+Material derived from third-party sources keeps its original licence; see NOTICE in this directory.
+The documents these annotations refer to are not included; they are fetched from their pinned
+sources and remain under their owners' terms (see ../sources.lock.json).
+
+Disclosure: the W-GURU and W-PM queries and gold labels were written by an AI agent (Claude) from
+seeded target operations. "Human-persona" queries imitate human phrasing using the HumanMCP persona
+method; they are LLM-authored and have not been validated by people.

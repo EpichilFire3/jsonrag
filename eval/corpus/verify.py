@@ -1,0 +1,167 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["ruamel.yaml==0.19.1", "ruamel.yaml.clib==0.2.15", "jsonpointer==3.10"]
+# ///
+"""Check the built corpus and write data/VALIDATION.json. Exits non-zero on any failure.
+
+Checks: data/ matches SHA256SUMS exactly (no missing, extra or changed files); every doc parses (YAML with
+ruamel.yaml typ='safe', JSON with json) and is OpenAPI 3.x / Swagger 2.0 or a Postman v2.1 collection; every
+query has the shared schema; every gold op exists in its doc; every gold pointer resolves (jsonpointer);
+auth_fixtures.json equals the fixtures recomputed by the documented rule; every w-guru doc has a licence record.
+"""
+import glob
+import json
+import os
+import sys
+
+import jsonpointer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from corpuslib import (DATA, QUERY_KEYS, SUMS, WORKLOADS, data_files, effective_auth, gold_key,  # noqa: E402
+                       is_v21, load_doc, operations, sha256_file, spec_version, walk)
+
+failures = []
+report = {}
+
+
+def fail(w, msg):
+    failures.append(f"{w}: {msg}")
+
+
+def check_sums():
+    expected = {}
+    for line in open(SUMS):
+        h, p = line.rstrip("\n").split("  ", 1)
+        expected[p] = h
+    actual = set(data_files())
+    res = {"listed": len(expected), "present": len(actual), "matched": 0, "missing": [], "extra": [], "changed": []}
+    for p, h in expected.items():
+        if p not in actual:
+            res["missing"].append(p)
+        elif sha256_file(os.path.join(DATA, p)) != h:
+            res["changed"].append(p)
+        else:
+            res["matched"] += 1
+    res["extra"] = sorted(actual - set(expected))
+    for k in ("missing", "extra", "changed"):
+        for p in res[k]:
+            fail("SHA256SUMS", f"{k}: {p}")
+    return res
+
+
+def doc_files(w, wd):
+    if w == "w-pm":
+        return sorted(glob.glob(os.path.join(wd, "*.postman_collection.json")))
+    if w == "w-soc":
+        return sorted(glob.glob(os.path.join(wd, "socbenchd_*", "*", "*", "openapi.json")))
+    skip = ("queries_upstream.json", "stats.json", "sample.json", "gold_corrections.json", "sources.json",
+            "auth_fixtures.json", "licences.json")
+    return sorted(f for f in glob.glob(os.path.join(wd, "*")) if f.endswith((".yaml", ".json"))
+                  and not os.path.basename(f).endswith(skip))
+
+
+def main():
+    report["SHA256SUMS"] = check_sums()
+    pm_docs = {}
+    for w in WORKLOADS:
+        wd = os.path.join(DATA, w)
+        rep = {"docs_parsed": 0, "docs_failed": 0, "operations": 0, "queries": 0, "by_style": {},
+               "gold_ops_checked": 0, "gold_ops_missing": 0, "gold_pointers_checked": 0,
+               "gold_pointers_unresolved": 0, "multi_op_queries": 0}
+        docs, ops_of = {}, {}
+        for f in doc_files(w, wd):
+            rel = os.path.relpath(f, wd)
+            try:
+                if w == "w-pm":
+                    d = json.load(open(f, encoding="utf-8-sig"))
+                    assert is_v21(d), "not a Postman v2.1 collection"
+                    ops_of[rel] = {("REQUEST", gold_key(it, p)) for it, p, _ in walk(d.get("item"))}
+                    pm_docs[rel] = d
+                else:
+                    d = load_doc(f)
+                    assert spec_version(d), "not OpenAPI 3.x / Swagger 2.0"
+                    ops_of[rel] = set(operations(d))
+                rep["operations"] += len(ops_of[rel])
+                docs[rel] = d
+                rep["docs_parsed"] += 1
+            except Exception as e:
+                rep["docs_failed"] += 1
+                fail(w, f"doc {rel} does not parse: {e}")
+        if w == "w-soc":
+            for rel in list(ops_of):
+                ops_of.setdefault(os.path.dirname(os.path.dirname(rel)), set()).update(ops_of[rel])
+        qf = os.path.join(wd, "queries.jsonl")
+        if os.path.exists(qf):
+            ids = set()
+            for n, line in enumerate(open(qf, encoding="utf-8"), 1):
+                q = json.loads(line)
+                if list(q) != QUERY_KEYS:
+                    fail(w, f"line {n}: keys {list(q)}")
+                    continue
+                if q["workload"] != w or q["style"] not in ("llm", "human", "benchmark") or not q["query"].strip():
+                    fail(w, f"{q['id']}: bad workload, style or query")
+                if q["id"] in ids:
+                    fail(w, f"duplicate id {q['id']}")
+                ids.add(q["id"])
+                rep["queries"] += 1
+                rep["by_style"][q["style"]] = rep["by_style"].get(q["style"], 0) + 1
+                rep["multi_op_queries"] += len(q["gold_ops"]) > 1
+                if q["doc"] not in ops_of:
+                    fail(w, f"{q['id']}: doc {q['doc']} not found")
+                    continue
+                if not q["gold_ops"]:
+                    fail(w, f"{q['id']}: empty gold_ops")
+                for op in q["gold_ops"]:
+                    rep["gold_ops_checked"] += 1
+                    if tuple(op) not in ops_of[q["doc"]]:
+                        rep["gold_ops_missing"] += 1
+                        fail(w, f"{q['id']}: gold op {op} not in {q['doc']}")
+                if q["gold_pointer"] is not None:
+                    rep["gold_pointers_checked"] += 1
+                    try:
+                        jsonpointer.resolve_pointer(docs[q["doc"]], q["gold_pointer"])
+                    except jsonpointer.JsonPointerException as e:
+                        rep["gold_pointers_unresolved"] += 1
+                        fail(w, f"{q['id']}: pointer {q['gold_pointer']} unresolved: {e}")
+        report[w] = rep
+
+    fx = json.load(open(os.path.join(DATA, "w-pm", "auth_fixtures.json")))
+    n = 0
+    for doc, rows in fx["collections"].items():
+        c = pm_docs[doc]
+        reqs = list(walk(c.get("item")))
+        keys = [gold_key(it, p) for it, p, _ in reqs]
+        dup = {k for k in keys if keys.count(k) > 1}
+        want = []
+        for (it, p, chain), k in zip(reqs, keys):
+            t, src = effective_auth(it, chain, c)
+            want.append({"request": k, "ambiguous_key": k in dup, "effective_auth": t, "from": src})
+        if rows != want:
+            fail("w-pm", f"auth_fixtures for {doc} differ from the rule")
+        n += len(rows)
+    report["w-pm"]["auth_fixture_collections"] = len(fx["collections"])
+    report["w-pm"]["auth_fixture_requests"] = n
+
+    lic = json.load(open(os.path.join(DATA, "w-guru", "licences.json")))
+    guru_docs = {os.path.basename(f) for f in doc_files("w-guru", os.path.join(DATA, "w-guru"))}
+    if set(lic) != guru_docs:
+        fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
+    report["w-guru"]["licence_records"] = len(lic)
+    report["w-guru"]["licence_unverified"] = sorted(k for k, v in lic.items() if not v["verified"])
+
+    report["failures"] = failures
+    json.dump(report, open(os.path.join(DATA, "VALIDATION.json"), "w"), indent=1)
+    s = report["SHA256SUMS"]
+    print(f"SHA256SUMS: {s['matched']}/{s['listed']} matched, {len(s['missing'])} missing, "
+          f"{len(s['extra'])} extra, {len(s['changed'])} changed")
+    for w in WORKLOADS:
+        r = report[w]
+        print(f"{w}: {r['docs_parsed']} docs ({r['docs_failed']} failed), {r['queries']} queries, "
+              f"{r['gold_ops_checked']} gold ops ({r['gold_ops_missing']} missing), "
+              f"{r['gold_pointers_checked']} pointers ({r['gold_pointers_unresolved']} unresolved)")
+    print(f"{len(failures)} failures" + ("" if not failures else ":\n  " + "\n  ".join(failures[:50])))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()
