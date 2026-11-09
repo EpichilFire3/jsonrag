@@ -1,8 +1,11 @@
 # Experiment plan: schema-aware retrieval over OpenAPI and Postman
 
 Companion to [paper.md](paper.md). Drafted 2026-11-07 by the research run as ten single-question
-cards; restructured 2026-11-09 into a screen-then-converge plan. No card has been run. Every card
-still needs Gate 1 (user approval) of the `experiment` skill before it runs.
+cards; restructured 2026-11-09 into a screen-then-converge plan. Phase 0 ran on 2026-11-09 (outcomes
+in section 2.2, code as it ran in experiments/phase_0/). Every later card still needs Gate 1 (user
+approval) before it runs. From phase 1 on, an approved card is built through the ticket pipeline as
+research code in experiments/phase_<n>/<card>/, not in a throwaway subrepo (see each card's
+Execution section).
 
 There is no code in this repository yet, so every "control" arm is the strongest existing baseline
 named in the paper, not current repo code. Reference numbers in square brackets point to the
@@ -168,7 +171,7 @@ experiments/phase_0/.
 - Spend: free first (Groq free tier, OpenRouter ":free" variants where the data allows); cheap
   open-weights providers only where no free variant exists; paid frontier models only for the
   frontier bucket, and only after the user approves a costed design. Every paid call's cost (the
-  `usage.cost` OpenRouter returns) is logged to `costs.tsv` in the subrepo; the OpenRouter credit
+  `usage.cost` OpenRouter returns) is logged to `costs.tsv` in the experiment's directory; the OpenRouter credit
   balance (`GET /api/v1/credits`) is read before and after each run and both numbers go in the
   verdict. A card states a hard spend cap; the run stops when the logged total reaches it.
 - Token accounting: o200k_base via tiktoken for budgets and injected tokens; each LLM's own counter
@@ -609,27 +612,41 @@ combination of components inside one harness.
 
 ## Arms
 
-Index builds per carried embedding model: 22.
+Index builds: 22, under the one carried embedding model (bge-small-en-v1.5).
 - window-512, recursive-json, leaf, each with H in {none, long}: 6.
 - operation and operation+component, each with E in {terse, descriptive, full, multi-view} and H in
   {none, long}: 16.
 Query configurations per index: 7 (bm25-default with F off; bm25-ident, dense and hybrid, each with
 F off and on).
-Cells: 154 per carried model.
+Cells: 154.
 Conditional: if H none and long differ outside the margin, add H = short for the affected cells.
 Control cell: recursive-json + dense + F off + H none. Naive cell: window-512 + dense.
 
 ## Held fixed
 
-Embedding model(s) carried from P0-embed-screen; exact search; the attribution rule; k in
-{5, 10, 20}; injected tokens counted at k = 10. Tuning workload: W-GURU (both styles separately).
-Confirmation workloads: W-REST and W-SOC, used only to confirm.
+Embedding model: BAAI/bge-small-en-v1.5 (512-token input), carried from P0-embed-screen; exact
+search; the attribution rule; k in {5, 10, 20}; injected tokens counted at k = 10. Tuning workload:
+W-GURU (both styles separately). Confirmation workloads: W-REST and W-SOC, used only to confirm.
+
+Window size: as in P0-embed-screen, window-512 is cut in o200k_base tokens at the largest size W, in
+steps of 32, for which at most 5 percent of W-GURU windows exceed 512 tokens in the bge-small-en-v1.5
+tokenizer; the partition keeps its name. P0 measured W = 224 (a 512-token o200k_base window is 525
+to 1,101 bge tokens, and bge-small truncated 98-100 percent of them). recursive-json uses the same W
+as its maximum chunk size, so neither baseline is cut off by the model.
+
+Size bound: off. Segments are embedded raw and the model truncates at 512 tokens; P0 measured that
+bge-small truncates 66.6 percent of W-GURU and 38.3 percent of W-REST operation segments (E = full,
+H = none) and found no penalty to operation against long-context models. The size bound becomes a
+later sweep on the P1 winner. The embedding re-check (Decision rule) covers what P0 did not test:
+embedded text and breadcrumb compete for the same 512 tokens.
 
 ## Measured
 
 Performance: operation-level recall@k and MRR; tokens injected at k = 10; recall@10 per 1k injected
 tokens; pointer recall on the 100 W-GURU field-level queries; p50 and p95 query latency per
-retriever; filter false-negative rate; truncation rate.
+retriever; filter false-negative rate; truncation rate per (partition, embedded text, breadcrumb),
+counted in the embedding model's own tokenizer with special tokens and any prefix included (o200k_base
+counts cannot show it).
 Analysis: mixed-effects logistic regression of hit@10 on the factors and all two-way interactions,
 with query (and document) as random effects. A factor or level is inert when its effect interval
 lies inside the margin.
@@ -667,11 +684,34 @@ operation on under 2 percent of queries that contain no filterable term.
   and operation + full + dense. If the order flips on confirmation, report it and carry both.
 - Breadcrumb fallback: if no H value beats or ties none on confirmation, use none for the dense text
   and keep the breadcrumb only in the BM25 field.
+- Embedding re-check: P0-embed-screen screened partitions under one embedded text, so the decision to
+  carry one model does not cover E or H. Re-embed on W-GURU and W-REST under
+  openai/text-embedding-3-large: the carried configurations, the best cell with E = full and the best
+  cell with H = long (dense retrieval, F as carried). If under text-embedding-3-large a carried E or H
+  level loses to the alternative beyond the margin, the verdict reports an E x M or H x M interaction
+  and Gate 2 decides whether the affected factor is rerun with a second model.
+
+## Spend
+
+Everything except the embedding re-check is free: bge-small runs on this machine and on a Kaggle GPU.
+The re-check calls text-embedding-3-large through OpenRouter with data_collection "deny" on every
+request (W-REST is restricted). Hard cap USD 2.00. A dry run on the first configuration projects the
+total before the rest; every call's cost goes to costs.tsv and the credit balance is read before and
+after. Frontier embeddings are released by the user under their cap (P0: USD 0.63 for three
+partitions of both workloads).
+
+## Execution
+
+Gate 1: the user approves this card. The build goes through the ticket pipeline (/to-tickets,
+/implement, /ship) as research code in experiments/phase_1/P1-retrieval/, against the base package's
+provisional Protocols. A recorded run starts from a clean tree at a commit reachable from
+development and writes its results and VERDICT.md there; a --scratch run writes neither. Gate 2: the
+user rules on VERDICT.md.
 
 ## Budget
 
-240 minutes wall clock; embedding builds may run on a Kaggle or Colab GPU; one fix per failing
-component.
+240 minutes wall clock; embedding builds may run on a Kaggle or Colab GPU (open data class workloads
+only); one fix per failing component.
 
 ## Out of bounds
 
