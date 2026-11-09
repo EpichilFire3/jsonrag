@@ -30,7 +30,10 @@ Modules are listed at module level, not file level.
 
 ## Boundaries and entry points
 
-None yet.
+No product code yet. The entry points are the corpus scripts
+`eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
+(each declares its dependencies inline), and each experiment's
+harness, whose commands are in its `harness/README.md`.
 
 ## Invariants
 
