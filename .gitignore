@@ -32,3 +32,8 @@ __pycache__/
 
 # evaluation corpus data (third-party files; rebuild with eval/corpus scripts)
 eval/corpus/data/
+
+# local credentials (keys live in ~/.config/json-rag/, never in the repo)
+.config/
+*.env
+.env*

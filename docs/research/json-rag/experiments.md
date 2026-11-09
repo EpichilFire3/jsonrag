@@ -111,10 +111,10 @@ Phases run in order. Within phase 4 the three cards may run in parallel.
 
 | factor | buckets and candidate per bucket | screen |
 |---|---|---|
-| M embedding model | small open: BAAI/bge-small-en-v1.5 (384 dims, 512-token input); long-context open: nomic-ai/nomic-embed-text-v1.5 (8192-token input; bge-m3 as fallback); code-aware open: jinaai/jina-embeddings-v2-base-code (8192-token input); frontier API: a Gemini embedding model on the free tier | P0-embed-screen |
-| L LLM | frontier: a Gemini model on the free tier; mid open: a 30-70B open-weights model on a free hosted tier (Groq, OpenRouter, Cerebras); small open: a 7-8B instruct model (free hosted tier, or vLLM on a Kaggle or Colab GPU) | P0-llm-screen |
+| M embedding model | small open: BAAI/bge-small-en-v1.5 (384 dims, 512-token input); long-context open: nomic-ai/nomic-embed-text-v1.5 (8192-token input; bge-m3 as fallback); code-aware open: jinaai/jina-embeddings-v2-base-code (8192-token input); frontier API: OpenAI text-embedding-3-large via OpenRouter (paid, approved, capped) | P0-embed-screen |
+| L LLM | small open: openai/gpt-oss-20b on Groq's free tier (21B MoE, about 3.6B active; Groq has no 7-8B Llama any more); medium open: google/gemma-4-31b-it (dense 31B; OpenRouter, free variant first); large open: DeepSeek and Kimi (cheapest OpenRouter provider that accepts data_collection "deny"; no free variant exists); frontier: a GPT or Claude model, paid, chosen by the user from cost estimates built on the open arms' measured token usage, and run only after approval | P0-llm-screen |
 
-Exact model versions are pinned in each run's record, not here, because free-tier catalogues change.
+Exact model versions are pinned in each run's record, not here, because hosted catalogues change.
 
 ### 2.3 Blocking factors (stratified, never screened away)
 
@@ -139,8 +139,19 @@ Exact model versions are pinned in each run's record, not here, because free-tie
 - Corpus: the pinned corpus (section 4), rebuilt by `eval/corpus/` scripts, read-only, verified by
   `verify.py` before and after each run. Corpus files are never committed or redistributed.
 - Data routing: the Spotify and TMDB specs and the W-PM Twitter API v2 collection never go to a
-  hosted service that may train on inputs (section 5). Every hosted open-weights model is cited with
-  its model licence and follows that licence's naming and attribution rules.
+  hosted endpoint that may log or train on inputs (section 5). Allowed: this machine, Groq, and
+  OpenRouter only with provider routing `{"data_collection": "deny"}` on the request (most ":free"
+  endpoints and some cheap providers are excluded by that). W-GURU, W-SOC, W-BIG and the other W-PM
+  collections may go anywhere, including free endpoints that log inputs; a card that sends any data
+  through OpenRouter without "deny" names the endpoint and states that only openly licensed data
+  goes there. Every hosted open-weights model is cited with its model
+  licence and follows that licence's naming and attribution rules.
+- Spend: free first (Groq free tier, OpenRouter ":free" variants where the data allows); cheap
+  open-weights providers only where no free variant exists; paid frontier models only for the
+  frontier bucket, and only after the user approves a costed design. Every paid call's cost (the
+  `usage.cost` OpenRouter returns) is logged to `costs.tsv` in the subrepo; the OpenRouter credit
+  balance (`GET /api/v1/credits`) is read before and after each run and both numbers go in the
+  verdict. A card states a hard spend cap; the run stops when the logged total reaches it.
 - Token accounting: o200k_base via tiktoken for budgets and injected tokens; each LLM's own counter
   additionally where reported per model.
 - Exact (brute-force) vector search in every quality run, so approximate-search noise cannot enter
@@ -162,9 +173,10 @@ Exact model versions are pinned in each run's record, not here, because free-tie
 - Margins: 3 points recall or MRR; 3 points task success or request validity; 2 percent tokens.
 - Budgets default to 5 minutes per run and 60 minutes wall clock unless a card says otherwise; one
   fix attempt per failing arm.
-- Out of bounds for every card: production services, secrets, paid API calls (free tiers only), HTTP
-  calls to the real APIs described by the specs, and network access other than package and model
-  downloads, the pinned corpora and the named free-tier endpoints.
+- Out of bounds for every card: production services, printing, logging or copying any secret, paid
+  API calls beyond what the card names and caps, any frontier-model call before the user approves
+  it, HTTP calls to the real APIs described by the specs, and network access other than package and
+  model downloads, the pinned corpora and the endpoints the card names.
 
 ---
 
@@ -210,18 +222,24 @@ Notes that bear on validity:
 
 ## 5. Resources
 
-Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Free tiers for
-the rest (check current limits before each run; they change often):
+Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Hosted services
+for the rest (check current limits and prices before each run; they change often). Credentials are
+in /home/sahil/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
+OPENROUTER_API_KEY. There is no Gemini key.
 
-- Gemini API free tier: the frontier LLM bucket and the frontier embedding bucket. The provider may
-  use free-tier inputs and outputs to improve its products and humans may review them, and public
-  does not mean licensed. So the Spotify and TMDB specs (their terms restrict copying and AI
-  ingestion) and the Twitter API v2 collection in W-PM (it contains real tweets, which are personal
-  data) are never sent to a free hosted tier that may train on inputs. They go to a provider whose
-  terms exclude training on inputs (Groq) or to a self-hosted model.
-- Groq, OpenRouter free models, Cerebras: mid and small open-weights LLMs.
-- Kaggle notebooks (GPU) or Google Colab (GPU): long-context open embedding models and a self-hosted
-  7-8B model under vLLM.
+- Public does not mean licensed, and many hosted endpoints log or train on inputs. So the Spotify
+  and TMDB specs (their terms restrict copying and AI ingestion) and the Twitter API v2 collection in
+  W-PM (it contains real tweets, which are personal data) go only to this machine, to Groq, or to
+  OpenRouter with data_collection "deny" (section 3).
+- Groq free tier: the small open floor (gpt-oss-20b) and other free open-weights models.
+- OpenRouter: about USD 10 of credit for the whole plan. Open-weights models with no free variant
+  (DeepSeek, Kimi) at the cheapest provider that accepts data_collection "deny"; ":free" variants
+  where the data allows; paid frontier models only after the user approves a costed design (the
+  frontier embedding arm of P0-embed-screen is approved; frontier LLM calls are not yet).
+- Kaggle notebooks (GPU), driven from this machine with the Kaggle CLI (auth: the KAGGLE_API_TOKEN
+  environment variable), for open embedding models. GPU and internet in a kernel need a
+  phone-verified account; an unverified account's kernel runs silently on CPU with no network.
+  Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.
 
 ---
 
@@ -251,21 +269,56 @@ The environment factor M (section 2.2), crossed with three probe partitions that
 - long-context: nomic-embed-text-v1.5 with its search_document / search_query prefixes (bge-m3 if
   it fails to run).
 - code-aware: jina-embeddings-v2-base-code.
-- frontier: a Gemini embedding model on the free tier.
+- frontier: openai/text-embedding-3-large through OpenRouter with `provider: {"data_collection":
+  "deny"}` (it routes to OpenAI; checked 2026-11-09), full 3072 dimensions, on both workloads.
 
-Each model indexes three probe partitions: window-512, operation (E = full), leaf. 12 index builds.
+Each model indexes three probe partitions: window-512, operation (E = full), leaf, on both
+workloads. 12 (model, partition) indexes per workload.
 
 ## Held fixed
 
-Dense exact cosine; H = none; k in {5, 10, 20}; workloads W-REST and W-GURU (both styles reported
-separately); the partitioner output is byte-identical across models (hash checked).
+Dense exact cosine; H = none; k in {5, 10, 20}; workloads W-REST and W-GURU for every arm (both
+query styles reported separately). The partitioner output is byte-identical across models (hash
+checked).
+
+Window size: window-512 is cut in o200k_base tokens at the largest size W, in steps of 32, for which
+at most 5 percent of W-GURU windows exceed 512 tokens in the bge-small-en-v1.5 tokenizer. W is
+measured once before any embedding and recorded; the partition keeps its name.
+
+Input cap: every model truncates at its own limit or 2,048 tokens, whichever is lower. Truncation
+rates are reported at 512 and 2,048 tokens per (model, partition).
+
+## Compute
+
+- W-GURU: embedded on a Kaggle notebook GPU driven from this machine with the Kaggle CLI, run as
+  `uvx --from kaggle==2.2.5 --with six kaggle` (2.2.5 imports six without declaring it). Auth is the
+  KAGGLE_API_TOKEN environment variable, exported from keys.env into the CLI's environment only;
+  there is no kaggle.json and none is written. Unit texts go up as a private Kaggle dataset; a
+  private kernel (metadata `enable_gpu: true`, `enable_internet: true`) embeds them with pinned model
+  revisions; the vectors come back as kernel output and are cached in the subrepo. The dataset and
+  kernel are deleted once the vectors are verified (one vector of the right dimension per unit id).
+- GPU precondition: before uploading anything, push a smoke kernel that prints
+  `torch.cuda.is_available()` and fetches one Hugging Face model card. Kaggle runs an unverified
+  account's kernel on CPU with no network and says nothing, so if either check fails, stop and report
+  it; do not fall back to CPU for W-GURU.
+- W-REST: embedded locally on CPU, because the Spotify and TMDB specs never leave this machine
+  (94 operations; about 97 minutes for the three models at the measured throughput). This may run in
+  parallel with the Kaggle job.
+- Equivalence check: a 200-unit W-GURU sample is embedded both locally and on Kaggle with the same
+  model revision and pooling; per-unit cosine similarity must be at least 0.999 (fp16 versus fp32
+  tolerance), or the run stops and reports it.
+- Frontier arm: embedded from this machine through the OpenRouter embeddings endpoint, batched,
+  responses cached. If a request returns no eligible provider under "deny", the arm runs on W-GURU
+  only (no "deny" needed there) and the verdict says so; W-REST never goes without "deny".
 
 ## Measured
 
 Performance: recall@10 and MRR per (model, partition); the order of the three partitions per model;
 Kendall tau between models' orders; per-query hit agreement between models; truncation rate per
 (model, partition).
-Support: free-tier availability and rate limits of the frontier model.
+Support: none for the open arms (pinned revisions); for the frontier arm, the provider OpenRouter
+routed to and any rate limit met.
+Cost: frontier arm tokens and USD from the logged `usage.cost`; credit balance before and after.
 Complexity: none (no design code varies).
 Feel, judged, tiebreak only: none.
 
@@ -282,19 +335,30 @@ order.
 
 ## Decision rule
 
-- Stable means: under every model, every pair of probe partitions whose difference exceeds the
-  margin keeps the same sign.
+- Stable means: on W-GURU and on W-REST, under every model that ran on that workload, every pair of
+  probe partitions whose difference exceeds the margin keeps the same sign.
 - Stable: carry bge-small-en-v1.5 only.
 - Unstable: carry bge-small-en-v1.5 plus the model whose order disagrees most with it (largest
-  Kendall distance; tie goes to higher absolute recall@10). Never more than two.
+  Kendall distance on W-GURU; tie goes to higher absolute recall@10). Never more than two.
+
+## Spend
+
+Frontier arm only. Estimate: about 4.1M tokens for W-GURU and 1.1M for W-REST (the open models'
+tokenizer counts scaled by the BPE-to-WordPiece ratio measured on jina, about 0.6), so about
+USD 0.70 at USD 0.13 per million tokens. Hard cap: USD 1.50 of logged cost. Embed W-GURU's
+window-512 and operation units first and project the total from their logged cost; if the
+projection exceeds the cap, stop the arm and report it.
 
 ## Budget
 
-90 minutes wall clock; frontier calls within one day's free-tier quota, cached.
+Index builds are one-time and are not runs; each must finish within 45 minutes, on Kaggle, locally
+or through the API. Scoring runs: 5 minutes each. Total: 240 minutes wall clock, at most 4 hours of
+Kaggle GPU quota, spend cap above.
 
 ## Out of bounds
 
-Default (section 3).
+Default (section 3). Kaggle datasets and kernels are private and contain only W-GURU unit texts; no
+W-REST or W-PM content is uploaded to Kaggle. No LLM call.
 
 ---
 
@@ -308,8 +372,8 @@ Drafted: 2026-11-09
 ## Question
 
 Decide whether phases 2 and 3 run with one LLM or two. If the effect of the reference policy and of
-the serialisation has the same sign and similar size across capability buckets, one model is
-carried.
+the serialisation has the same sign and similar size across the open buckets, one model is carried,
+and the frontier model re-checks the final configuration later (frontier arm, below).
 
 ## What varies
 
@@ -319,51 +383,97 @@ inline-stub).
 
 ## Arms
 
-- control: the frontier bucket.
-- naive: none separate.
-- mid: a 30-70B open model on a free hosted tier.
-- small: a 7-8B open model on a free hosted tier or self-hosted.
+Model ids are those current on 2026-11-09; the run pins the exact id and provider it used.
 
-Cells: 3 models x 4 renders (pointers-minified, stub-minified, stub-pretty, stub-compact) x 40
-request-construction tasks = 480 calls, plus one repeated reference cell for the A/A floor.
+- control: large, DeepSeek, deepseek/deepseek-v4.1-flash on OpenRouter.
+- naive: none separate.
+- kimi: large, moonshotai/kimi-k2.6 on OpenRouter (kimi-k3 excluded: USD 16 per million output
+  tokens).
+- medium: google/gemma-4-31b-it on OpenRouter. The ":free" variant if it sustains the 5-task dry
+  run without a persistent 429 (its pool was rate-limited upstream on 2026-11-09); otherwise the paid
+  variant with "deny" for the whole arm. One endpoint per arm, never mixed; if the free variant fails
+  mid-arm, the arm restarts on the paid one.
+- small: openai/gpt-oss-20b on Groq's free tier, reasoning_effort "low". The capability floor:
+  without it the screen cannot see an effect that only weaker models show (the C2 hypothesis below).
+- frontier: not run in this dispatch (see "Frontier arm, after this verdict").
+
+Routing: OpenRouter requests to paid endpoints carry `provider: {"data_collection": "deny", "sort":
+"price"}`; the gemma ":free" endpoint is used without "deny", which is allowed because only W-GURU
+content is sent. Every OpenRouter request carries `usage: {"include": true}`. Reasoning is disabled,
+or set to the lowest effort the model allows, for every arm; max output 1,024 tokens; reasoning
+tokens count toward cost.
+
+Cells: 4 models x 4 renders (pointers-minified, stub-minified, stub-pretty, stub-compact) x 40
+request-construction tasks = 640 calls, plus an A/A floor per model (the stub-minified cell re-run
+with the response cache bypassed, 40 calls per model): 800 calls in all.
 
 ## Held fixed
 
-The 40 tasks and their rendered operations; the prompt template; temperature 0.
+The 40 tasks (W-GURU only, drawn by seed from the 172 single-operation llm-style queries whose gold
+operation has required parameters or a request body, restricted to those whose largest render,
+stub-pretty, is at most 6,000 o200k_base tokens: Groq's free tier allows 8,000 tokens per minute, so
+a larger request cannot run on the small arm) and their rendered operations; the prompt template;
+temperature 0. The size restriction is reported as a caveat: the screen says nothing about very
+large operations.
 
 ## Measured
 
 Performance: schema-valid request rate (the planned request validates against the operation and
 hits the gold method and path); the C1 and C2 effects per model with paired bootstrap intervals.
-Support: free-tier rate limits and model availability.
+Support: rate limits met, provider chosen under data_collection "deny", model availability.
+Cost: USD per arm from the logged `usage.cost`, and the credit balance before and after.
+Token usage, for pricing the frontier arm: per arm and per render, mean and p90 input, output and
+reasoning tokens per call, and the share of calls that hit the 1,024-token output cap.
 Complexity: none.
 Feel, judged, tiebreak only: none.
 
 ## Correctness
 
 The grader validates against the source operation schema; renders are those of P2-assembly's
-definitions.
+definitions. An unparseable response counts as invalid and is not retried.
 
 ## Hypothesis
 
-C1 favours inline-stub for every model; C2 costs the small model accuracy but not the frontier
-model (Notation Matters [55]).
+C1 favours inline-stub for every model; C2 costs the small model accuracy, the medium model less,
+and the large ones none (Notation Matters [55]); DeepSeek and Kimi agree with each other.
 
 ## Decision rule
 
-- Stable means: the C1 and C2 effects have the same sign in every bucket and differ by no more than
-  the margin.
-- Stable: carry one model, the one with the most free-tier throughput, and re-check the final
-  configuration on the frontier bucket.
-- Unstable: carry the frontier model plus the bucket that diverges most from it.
+- Stable means: the C1 and C2 effects have the same sign in every bucket that ran and differ by no
+  more than the margin.
+- Stable: carry one model, the cheapest per task among the large open models, and re-check the final
+  configuration on the frontier bucket once it is approved.
+- Unstable: carry the control plus the bucket that diverges most from it (largest absolute
+  difference in the C1 or C2 effect). Never more than two.
+- If the Groq daily limit stops the small arm, report it as partial, apply the rule to the arms that
+  finished, and say what the small arm would add.
+
+## Spend
+
+Estimate from the corpus (o200k_base): rendered operations average 495 tokens as pointers, 1,856
+as stub-minified and 2,683 as stub-pretty, so about 2,100 input tokens per call with the prompt.
+Per model (200 calls, about 0.42M input and at most 0.12M output tokens): DeepSeek about
+USD 0.06-0.15, Kimi about USD 0.60-0.75, Gemma free (paid fallback about USD 0.13), small (Groq)
+free. Total about USD 1.00 (an upper bound: the size restriction lowers the averages). Hard cap:
+USD 2.00 of logged cost. A 5-task dry run per model comes first; if it projects more than the cap,
+stop and report.
+
+## Frontier arm, after this verdict
+
+Not run here. The user chooses the frontier model (a GPT or Claude model) from cost estimates built
+on the token usage this run measures, and approves it before a follow-up card runs the same 200
+calls on it. Drafting estimate, to be replaced by the measured one: openai/gpt-6.1-sol or
+anthropic/claude-sonnet-5.5 (USD 2 in / USD 10 out per million) about USD 2-3; batch variants about
+USD 1; openai/gpt-6.1-terra about USD 1.
 
 ## Budget
 
-90 minutes wall clock; free tiers only.
+120 minutes wall clock (the small arm is throttled to 8,000 tokens per minute, about 60 minutes for
+its 200 calls; the other arms run alongside it); spend cap above.
 
 ## Out of bounds
 
-Default (section 3).
+Default (section 3). No frontier call. Only W-GURU content is sent anywhere.
 
 ---
 
