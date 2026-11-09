@@ -1,0 +1,574 @@
+{
+ "seed": 20261109,
+ "rule": [
+  "Population: W-GURU llm-style queries with exactly one gold operation whose operation (path-level parameters",
+  "copied in) has at least one required parameter other than a path parameter, or a request body (OAS3",
+  "requestBody; Swagger 2.0 a body or formData parameter). This reading reproduces the card's 172 exactly (see",
+  "notes.md ruling); counting path parameters as well gives 215. Restricted to tasks whose stub-pretty render is at most 6,000 o200k_base tokens. 40 drawn",
+  "with random.Random(SEED).sample over the eligible ids sorted. Writes harness/tasks.json (ids and gold ops only,"
+ ],
+ "population": 172,
+ "eligible": 153,
+ "tasks": [
+  {
+   "id": "guru-01-06",
+   "doc": "adyen.com__TestCardService__1__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/createTestCardRanges"
+   ],
+   "tokens": {
+    "pointers-minified": 299,
+    "stub-minified": 1536,
+    "stub-pretty": 2344,
+    "stub-compact": 1406
+   }
+  },
+  {
+   "id": "guru-08-06",
+   "doc": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/providers/Microsoft.AzureStack/operations"
+   ],
+   "tokens": {
+    "pointers-minified": 698,
+    "stub-minified": 948,
+    "stub-pretty": 1444,
+    "stub-compact": 922
+   }
+  },
+  {
+   "id": "guru-09-03",
+   "doc": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml",
+   "gold_op": [
+    "POST",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Sql/servers/{serverName}/tdeCertificates"
+   ],
+   "tokens": {
+    "pointers-minified": 2674,
+    "stub-minified": 2981,
+    "stub-pretty": 3321,
+    "stub-compact": 2911
+   }
+  },
+  {
+   "id": "guru-10-04",
+   "doc": "cybertaxonomy.eu__1.0__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/search"
+   ],
+   "tokens": {
+    "pointers-minified": 552,
+    "stub-minified": 2044,
+    "stub-pretty": 3037,
+    "stub-compact": 1869
+   }
+  },
+  {
+   "id": "guru-13-04",
+   "doc": "twilio.com__twilio_flex_v2__1.55.0__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/WebChats"
+   ],
+   "tokens": {
+    "pointers-minified": 289,
+    "stub-minified": 401,
+    "stub-pretty": 575,
+    "stub-compact": 379
+   }
+  },
+  {
+   "id": "guru-13-05",
+   "doc": "twilio.com__twilio_flex_v2__1.55.0__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/WebChats"
+   ],
+   "tokens": {
+    "pointers-minified": 289,
+    "stub-minified": 401,
+    "stub-pretty": 575,
+    "stub-compact": 379
+   }
+  },
+  {
+   "id": "guru-13-06",
+   "doc": "twilio.com__twilio_flex_v2__1.55.0__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/WebChats"
+   ],
+   "tokens": {
+    "pointers-minified": 289,
+    "stub-minified": 401,
+    "stub-pretty": 575,
+    "stub-compact": 379
+   }
+  },
+  {
+   "id": "guru-15-07",
+   "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+   "gold_op": [
+    "POST",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Media/mediaServices/{accountName}/assets/{assetName}/getEncryptionKey"
+   ],
+   "tokens": {
+    "pointers-minified": 270,
+    "stub-minified": 483,
+    "stub-pretty": 763,
+    "stub-compact": 433
+   }
+  },
+  {
+   "id": "guru-15-10",
+   "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+   "gold_op": [
+    "PUT",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Media/mediaServices/{accountName}/assets/{assetName}"
+   ],
+   "tokens": {
+    "pointers-minified": 656,
+    "stub-minified": 2058,
+    "stub-pretty": 3151,
+    "stub-compact": 1796
+   }
+  },
+  {
+   "id": "guru-16-04",
+   "doc": "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/providers/Microsoft.MixedReality/spatialAnchorsAccounts"
+   ],
+   "tokens": {
+    "pointers-minified": 559,
+    "stub-minified": 909,
+    "stub-pretty": 1358,
+    "stub-compact": 834
+   }
+  },
+  {
+   "id": "guru-16-10",
+   "doc": "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.MixedReality/spatialAnchorsAccounts/{accountName}/keys"
+   ],
+   "tokens": {
+    "pointers-minified": 592,
+    "stub-minified": 592,
+    "stub-pretty": 877,
+    "stub-compact": 538
+   }
+  },
+  {
+   "id": "guru-17-01",
+   "doc": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Sql/instancePools/{instancePoolName}/managedInstances"
+   ],
+   "tokens": {
+    "pointers-minified": 818,
+    "stub-minified": 2236,
+    "stub-pretty": 3197,
+    "stub-compact": 2045
+   }
+  },
+  {
+   "id": "guru-18-01",
+   "doc": "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+   "gold_op": [
+    "PATCH",
+    "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/Microsoft.StreamAnalytics/streamingjobs/{jobName}/functions/{functionName}"
+   ],
+   "tokens": {
+    "pointers-minified": 968,
+    "stub-minified": 1482,
+    "stub-pretty": 2160,
+    "stub-compact": 1358
+   }
+  },
+  {
+   "id": "guru-18-02",
+   "doc": "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/Microsoft.StreamAnalytics/streamingjobs/{jobName}/functions"
+   ],
+   "tokens": {
+    "pointers-minified": 651,
+    "stub-minified": 1025,
+    "stub-pretty": 1493,
+    "stub-compact": 942
+   }
+  },
+  {
+   "id": "guru-18-04",
+   "doc": "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/Microsoft.StreamAnalytics/streamingjobs/{jobName}/functions"
+   ],
+   "tokens": {
+    "pointers-minified": 651,
+    "stub-minified": 1025,
+    "stub-pretty": 1493,
+    "stub-compact": 942
+   }
+  },
+  {
+   "id": "guru-18-08",
+   "doc": "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+   "gold_op": [
+    "PUT",
+    "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/Microsoft.StreamAnalytics/streamingjobs/{jobName}/functions/{functionName}"
+   ],
+   "tokens": {
+    "pointers-minified": 1528,
+    "stub-minified": 2233,
+    "stub-pretty": 3299,
+    "stub-compact": 2044
+   }
+  },
+  {
+   "id": "guru-23-02",
+   "doc": "googleapis.com__language__v2__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/documents:analyzeEntities"
+   ],
+   "tokens": {
+    "pointers-minified": 294,
+    "stub-minified": 1517,
+    "stub-pretty": 2255,
+    "stub-compact": 1421
+   }
+  },
+  {
+   "id": "guru-23-06",
+   "doc": "googleapis.com__language__v2__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/documents:moderateText"
+   ],
+   "tokens": {
+    "pointers-minified": 276,
+    "stub-minified": 961,
+    "stub-pretty": 1455,
+    "stub-compact": 903
+   }
+  },
+  {
+   "id": "guru-23-09",
+   "doc": "googleapis.com__language__v2__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/v2/documents:analyzeSentiment"
+   ],
+   "tokens": {
+    "pointers-minified": 276,
+    "stub-minified": 1237,
+    "stub-pretty": 1850,
+    "stub-compact": 1161
+   }
+  },
+  {
+   "id": "guru-27-04",
+   "doc": "amazonaws.com__rbin__2021-06-15__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/list-rules"
+   ],
+   "tokens": {
+    "pointers-minified": 574,
+    "stub-minified": 1293,
+    "stub-pretty": 1956,
+    "stub-compact": 1220
+   }
+  },
+  {
+   "id": "guru-28-02",
+   "doc": "azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ApiManagement/service/{serviceName}/groups"
+   ],
+   "tokens": {
+    "pointers-minified": 1524,
+    "stub-minified": 1524,
+    "stub-pretty": 2185,
+    "stub-compact": 1410
+   }
+  },
+  {
+   "id": "guru-31-08",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "gold_op": [
+    "DELETE",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.MachineLearningServices/workspaces/{workspaceName}"
+   ],
+   "tokens": {
+    "pointers-minified": 233,
+    "stub-minified": 443,
+    "stub-pretty": 710,
+    "stub-compact": 398
+   }
+  },
+  {
+   "id": "guru-32-03",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "gold_op": [
+    "DELETE",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}"
+   ],
+   "tokens": {
+    "pointers-minified": 266,
+    "stub-minified": 540,
+    "stub-pretty": 792,
+    "stub-compact": 503
+   }
+  },
+  {
+   "id": "guru-32-06",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "gold_op": [
+    "POST",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}/restart"
+   ],
+   "tokens": {
+    "pointers-minified": 293,
+    "stub-minified": 567,
+    "stub-pretty": 828,
+    "stub-compact": 530
+   }
+  },
+  {
+   "id": "guru-39-02",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/#X-Amz-Target=DirectoryService_20150416.CreateAlias"
+   ],
+   "tokens": {
+    "pointers-minified": 458,
+    "stub-minified": 750,
+    "stub-pretty": 1184,
+    "stub-compact": 695
+   }
+  },
+  {
+   "id": "guru-40-08",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/#X-Amz-Target=GameLift.CreatePlayerSessions"
+   ],
+   "tokens": {
+    "pointers-minified": 729,
+    "stub-minified": 2118,
+    "stub-pretty": 2914,
+    "stub-compact": 2029
+   }
+  },
+  {
+   "id": "guru-43-02",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/#X-Amz-Target=AWSWAF_Regional_20161128.ListSubscribedRuleGroups"
+   ],
+   "tokens": {
+    "pointers-minified": 480,
+    "stub-minified": 1338,
+    "stub-pretty": 1818,
+    "stub-compact": 1277
+   }
+  },
+  {
+   "id": "guru-43-04",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/#X-Amz-Target=AWSWAF_Regional_20161128.CreateRegexMatchSet"
+   ],
+   "tokens": {
+    "pointers-minified": 960,
+    "stub-minified": 4526,
+    "stub-pretty": 5201,
+    "stub-compact": 4446
+   }
+  },
+  {
+   "id": "guru-44-01",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/PutResourcePolicy"
+   ],
+   "tokens": {
+    "pointers-minified": 804,
+    "stub-minified": 1019,
+    "stub-pretty": 1502,
+    "stub-compact": 960
+   }
+  },
+  {
+   "id": "guru-45-06",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "gold_op": [
+    "POST",
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Devices/IotHubs/{iotHubName}/failover"
+   ],
+   "tokens": {
+    "pointers-minified": 333,
+    "stub-minified": 482,
+    "stub-pretty": 754,
+    "stub-compact": 423
+   }
+  },
+  {
+   "id": "guru-51-06",
+   "doc": "bintable.com__1.0.0-oas3__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/balance"
+   ],
+   "tokens": {
+    "pointers-minified": 153,
+    "stub-minified": 186,
+    "stub-pretty": 335,
+    "stub-compact": 167
+   }
+  },
+  {
+   "id": "guru-51-07",
+   "doc": "bintable.com__1.0.0-oas3__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/{bin}"
+   ],
+   "tokens": {
+    "pointers-minified": 208,
+    "stub-minified": 241,
+    "stub-pretty": 417,
+    "stub-compact": 215
+   }
+  },
+  {
+   "id": "guru-54-07",
+   "doc": "codesearch.debian.net__1.4.0__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/search"
+   ],
+   "tokens": {
+    "pointers-minified": 338,
+    "stub-minified": 638,
+    "stub-pretty": 894,
+    "stub-compact": 604
+   }
+  },
+  {
+   "id": "guru-56-09",
+   "doc": "sheetlabs.com__vedic-society__1.2__swagger.yaml",
+   "gold_op": [
+    "GET",
+    "/resources"
+   ],
+   "tokens": {
+    "pointers-minified": 97,
+    "stub-minified": 97,
+    "stub-pretty": 145,
+    "stub-compact": 92
+   }
+  },
+  {
+   "id": "guru-57-01",
+   "doc": "byautomata.io__1.0.1__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/search"
+   ],
+   "tokens": {
+    "pointers-minified": 883,
+    "stub-minified": 999,
+    "stub-pretty": 1378,
+    "stub-compact": 951
+   }
+  },
+  {
+   "id": "guru-58-03",
+   "doc": "carbone.io__1.2.0__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/render/{renderId}"
+   ],
+   "tokens": {
+    "pointers-minified": 215,
+    "stub-minified": 357,
+    "stub-pretty": 576,
+    "stub-compact": 339
+   }
+  },
+  {
+   "id": "guru-60-04",
+   "doc": "eos.local__1.0.0__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/net/disconnect"
+   ],
+   "tokens": {
+    "pointers-minified": 117,
+    "stub-minified": 117,
+    "stub-pretty": 207,
+    "stub-compact": 110
+   }
+  },
+  {
+   "id": "guru-60-06",
+   "doc": "eos.local__1.0.0__openapi.yaml",
+   "gold_op": [
+    "POST",
+    "/net/connect"
+   ],
+   "tokens": {
+    "pointers-minified": 112,
+    "stub-minified": 112,
+    "stub-pretty": 202,
+    "stub-compact": 104
+   }
+  },
+  {
+   "id": "guru-67-02",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/PayrollCalendars"
+   ],
+   "tokens": {
+    "pointers-minified": 527,
+    "stub-minified": 974,
+    "stub-pretty": 1383,
+    "stub-compact": 901
+   }
+  },
+  {
+   "id": "guru-67-03",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "gold_op": [
+    "GET",
+    "/SuperfundProducts"
+   ],
+   "tokens": {
+    "pointers-minified": 304,
+    "stub-minified": 588,
+    "stub-pretty": 872,
+    "stub-compact": 536
+   }
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+{"name": "small", "bucket": "small", "endpoint": "groq", "model": "openai/gpt-oss-20b", "seed": 20261109,
+ "params": {"max_completion_tokens": 1024, "reasoning_effort": "low"}}
