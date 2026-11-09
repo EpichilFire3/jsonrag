@@ -1,7 +1,8 @@
 Annotations for the json-rag retrieval evaluation corpus.
 
-The project-authored annotations are licensed CC BY 4.0 (see LICENSE). This file lists the notices
-of third-party sources that some annotations derive from.
+The project has not chosen a licence for the annotations it authored; until it does, no licence is granted
+for them. This file lists the notices of third-party sources that some annotations derive from, which
+apply to those derived files whatever the project chooses.
 
 The queries, query metadata, sampling and licence records, and Postman auth fixtures in this directory were
 authored or derived by the json-rag project. They reference third-party documents (operation paths, request names,

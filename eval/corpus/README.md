@@ -47,7 +47,7 @@ eval/corpus/
   SHA256SUMS           sha256 of every built file under data/ (paths relative to data/)
   corpuslib.py         shared helpers (parsing, operations, Postman walk and auth rule)
   fetch.py build.py verify.py
-  annotations/         what we authored or derived and may redistribute (NOTICE lists the source licences)
+  annotations/         what we authored or derived (NOTICE lists the source licences)
     w-rest/gold_corrections.json   6 corrections to upstream RestBench gold calls
     w-guru/queries.jsonl           500 queries (ours)
     w-guru/query_meta.jsonl        slot kind (op / field / two-op) and persona per query
@@ -218,10 +218,10 @@ text was written and never changed by the authors. No query has been validated b
 
 ## Licence of the annotations
 
-Everything in `annotations/` that this project authored (queries, query metadata, sampling and licence
-records, auth fixtures, gold corrections) is licensed under CC BY 4.0 (`annotations/LICENSE`). Files derived from
-third-party sources keep those sources' licences, listed in `annotations/NOTICE`. The scripts in this directory are
-part of the json-rag repository.
+Not chosen yet. The annotations this project authored (queries, query metadata, sampling and licence records, auth
+fixtures, gold corrections) will take a licence when the repository's code licence is chosen; until then none is
+granted. Files derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and
+those notices travel with the files.
 
 ## Validation
 

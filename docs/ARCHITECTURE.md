@@ -17,9 +17,9 @@ Modules are listed at module level, not file level.
   plan (`experiments.md`).
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
-  written for this work (queries, gold labels, fixtures), licensed
-  CC BY 4.0. The built corpus goes to `eval/corpus/data/`, which is
-  gitignored.
+  written for this work (queries, gold labels, fixtures; no licence
+  chosen yet, third-party notices in `annotations/NOTICE`). The built
+  corpus goes to `eval/corpus/data/`, which is gitignored.
 - `experiments/phase_<n>/<card>/`: one directory per experiment card,
   exactly as it ran: the approved card, the harness, the arm
   specifications, run ledgers without response text, the cost log, the
