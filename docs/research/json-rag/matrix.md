@@ -33,7 +33,7 @@ Companion to [paper.md](paper.md) (section 8 condenses this into one capability-
 
 ## 1. Python libraries (T3)
 
-Columns condensed: licence, last release, last commit (GitHub pushed_at), committers = distinct commit authors since 2025-11-07 (first 100 commits only, so a lower bound), responsiveness = open issue count only (response times not measured), deps = requires_dist count on PyPI, downloads = PyPI last month / stars. Fit codes: Y yes, P partial, N no, ? not verified. Technique codes refer to vocab.md section A (A1 structural chunking, A2 path indexing, A3 key/value filters, A4 dense NL leaves, A5 hybrid, A6 multi-vector/parent, A9 text-to-query, A10 agent navigation, A11 tool/API retrieval) and sections B (refs), C (query engines), D (YAML).
+Columns condensed: licence, last release, last commit (GitHub pushed_at), committers = distinct commit authors since 2025-11-07 (first 100 commits only, so a lower bound), responsiveness = open issue count only (response times not measured), deps = requires_dist count on PyPI, downloads = PyPI last month / stars. Fit codes: Y yes, P partial, N no, ? not verified. Technique codes: A1 structural chunking, A2 path indexing, A3 key/value filters, A4 dense NL leaves, A5 hybrid, A6 multi-vector/parent, A9 text-to-query, A10 agent navigation, A11 tool/API retrieval; B references, C query engines, D YAML.
 
 | library | link | technique | licence | last release | last commit | committers | responsiveness | deps | API shape | downloads / stars | value q | path q | object coherence | enum filter | NL-key semantics | ref resolution | token / latency | LangChain-agent fit |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

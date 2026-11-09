@@ -93,7 +93,7 @@ tree it fails in six ways, each documented below:
 - C6. A classification of 28 other fixed-schema document families or family groups and a ranked list of next targets
   (section 12).
 - C7. An evaluation methodology, pinned workloads, and a screen-then-converge experiment plan that
-  answers ten open design questions with eight phase cards, screening environment factors before
+  answers ten open design questions with nine phase cards, screening environment factors before
   crossing design factors (section 13, experiments.md).
 
 ### 1.4 Method
@@ -1281,7 +1281,8 @@ Deferred, with the condition that brings each back:
 - extra embedding views and synthetic questions (if question embed-fields shows a gain);
 - external and remote references (when a real multi-file spec needs them; allowlist only);
 - OpenAPI 2.0 and 3.2-specific features (3.2 `$self`, `query` method, `mediaTypes`) once the 3.x
-  core is stable; 2.0 via an upgrade step;
+  core is stable; 2.0 via an upgrade step (superseded on 2026-11-09: the phase 1 design reads 2.0
+  natively, with no conversion; see the glossary, Family);
 - model-tier planner and strict schemas (question enum-guard);
 - MCP server and resource templates;
 - multi-document registry level (APIs.guru scale, CloudFormation and CRD catalogs);

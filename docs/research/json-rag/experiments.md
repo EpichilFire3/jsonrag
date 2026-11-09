@@ -13,7 +13,7 @@ paper's reference list.
 
 The ten design questions keep the slugs the paper cites (chunk-unit, embed-fields, ref-render,
 hybrid-filter, render-format, injection-mode, path-header, enum-guard, postman-normalise,
-mvp-store). They are now answered by eight phase cards rather than by ten cards run one after
+mvp-store). They are now answered by nine phase cards rather than by ten cards run one after
 another. The mapping is in "Questions and cards" below.
 
 ---
