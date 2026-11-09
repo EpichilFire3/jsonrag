@@ -89,20 +89,25 @@ def main():
             try:
                 if w == "w-pm":
                     d = json.load(open(f, encoding="utf-8-sig"))
-                    assert isinstance(d, dict) and "v2.1" in ((d.get("info") or {}).get("schema") or ""), \
-                        "not a Postman v2.1 collection"
-                    ops_of[rel] = {("REQUEST", derive_gold_key(it, p)) for it, p, _ in walk(d.get("item"))}
-                    pm_docs[rel] = d
+                    schema = (d.get("info") or {}).get("schema") if isinstance(d, dict) else None
+                    if "v2.1" not in (schema or ""):
+                        raise ValueError("not a Postman v2.1 collection")
                 else:
                     d = load_doc(f)
-                    assert detect_spec_version(d), "not OpenAPI 3.x / Swagger 2.0"
-                    ops_of[rel] = set(list_operations(d))
-                rep["operations"] += len(ops_of[rel])
-                docs[rel] = d
-                rep["docs_parsed"] += 1
+                    if not detect_spec_version(d):
+                        raise ValueError("not OpenAPI 3.x / Swagger 2.0")
             except Exception as e:
                 rep["docs_failed"] += 1
                 fail(w, f"doc {rel} does not parse: {e}")
+                continue
+            if w == "w-pm":
+                ops_of[rel] = {("REQUEST", derive_gold_key(it, p)) for it, p, _ in walk(d.get("item"))}
+                pm_docs[rel] = d
+            else:
+                ops_of[rel] = set(list_operations(d))
+            rep["operations"] += len(ops_of[rel])
+            docs[rel] = d
+            rep["docs_parsed"] += 1
         if w == "w-soc":
             for rel in list(ops_of):
                 ops_of.setdefault(os.path.dirname(os.path.dirname(rel)), set()).update(ops_of[rel])
