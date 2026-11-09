@@ -116,6 +116,13 @@ Phases run in order. Within phase 4 the three cards may run in parallel.
 
 Exact model versions are pinned in each run's record, not here, because hosted catalogues change.
 
+Phase 0 outcome, M (P0-embed-screen, decided 2026-11-09): phase 1 carries BAAI/bge-small-en-v1.5
+only, and openai/text-embedding-3-large re-checks the final configuration. Ordered by recall@10,
+all four models (bge-small, nomic-embed-text-v1.5, jina-embeddings-v2-base-code,
+text-embedding-3-large) rank operation > window-512 > leaf on W-GURU and W-REST (Kendall tau 1.0).
+Under MRR, window-512 versus leaf flips on W-REST, but operation is first under every model and
+both metrics. Spend: USD 0.63.
+
 Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09): phases 2 and 3 carry
 deepseek/deepseek-v4.1-flash and google/gemma-4-31b-it. The C1 effect (inline-stub minus pointers)
 had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat, but
@@ -371,6 +378,12 @@ Kaggle GPU quota, spend cap above.
 
 Default (section 3). Kaggle datasets and kernels are private and contain only W-GURU unit texts; no
 W-REST or W-PM content is uploaded to Kaggle. No LLM call.
+
+## Addendum 1 (2026-11-09, after the run)
+
+The card measured recall@10 and MRR but did not say which metric orders the partitions. The
+harness ordered by recall@10 from run 1 onward, and the Gate 2 decision accepted that: recall@10
+is the order key, as run. MRR is reported, not decisive.
 
 ---
 

@@ -16,7 +16,7 @@ only with the code that produced it.
 |---|---|---|---|
 | P0-llm-screen | Do LLMs of different capability respond to the reference policy (C1) and serialisation (C2) the same way? | C1 positive for every model (+5.0 to +12.5 points), C2 flat; models at 90-97.5 percent validity, spread not significant. Carried: DeepSeek V4.1 Flash + Gemma 4 31B (see `DECISION.md`). | USD 0.29 |
 | P0-llm-frontier | Does a frontier model (Claude Sonnet 5) agree with the carried pair? | Card's rule gave "neither": C1 agrees (+5.0); C2 is -2.5 points, one task of 40. Decided as agreement: phases 2-3 keep the pair, Sonnet 5 re-checks the final configuration (see `DECISION.md`). | USD 1.12 |
-| P0-embed-screen | Does the embedding model change which chunk unit wins? | Running; added when its verdict is decided. | pending |
+| P0-embed-screen | Does the embedding model change which chunk unit wins? | Stable by recall@10: all four models (bge-small, nomic, jina-code, text-embedding-3-large) rank operation > window-512 > leaf on W-GURU and W-REST. Phase 1 carries bge-small-en-v1.5; text-embedding-3-large re-checks the final configuration (see `DECISION.md`). | USD 0.63 |
 
 ## Layout of one experiment
 
@@ -46,7 +46,10 @@ result, and the restricted documents may not be redistributed (paper, Appendix B
    `.experiment/` is gitignored.
 3. Edit the constants that name this machine: `KEYS` in `harness/common.py` (path of your keys
    file) and, for P0-llm-frontier, `SRC` in `harness/compare.py` (path of the P0-llm-screen copy
-   from step 2).
+   from step 2). P0-embed-screen instead reads the main repo from the `MAIN_REPO` environment
+   variable and the keys file from `KEYS` in `harness/kaggle.sh` and `harness/openrouter.sh`; its
+   models, unit texts and vectors are rebuilt into the gitignored `cache/` (W-GURU on a Kaggle GPU,
+   W-REST locally, never uploaded).
 4. Provide the keys, as `NAME=value` lines in that file, mode 600: `OPENROUTER_API_KEY` (both LLM
    experiments), `GROQ_API_KEY` (P0-llm-screen's small arm), `KAGGLE_API_TOKEN` (P0-embed-screen).
    The harness reads a key into the one process that needs it and never prints or writes it.

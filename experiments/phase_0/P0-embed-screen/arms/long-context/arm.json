@@ -1,0 +1,13 @@
+{
+ "name": "long-context",
+ "kind": "onnx",
+ "model": "nomic-ai/nomic-embed-text-v1.5",
+ "repo": "nomic-ai/nomic-embed-text-v1.5",
+ "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+ "onnx_file": "onnx/model.onnx",
+ "pooling": "mean",
+ "native_max": 8192,
+ "query_prefix": "search_query: ",
+ "doc_prefix": "search_document: ",
+ "runtime": "the fastembed 0.9.1 model files and pooling for nomic-ai/nomic-embed-text-v1.5 (fp32 ONNX, attention-masked mean, L2 normalised), run by harness/ortembed.py on onnxruntime 1.31.1"
+}
