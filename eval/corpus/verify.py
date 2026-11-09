@@ -18,8 +18,9 @@ from dataclasses import asdict, dataclass, fields
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, SUMS, WORKLOADS, Query, derive_gold_key, detect_spec_version,  # noqa: E402
-                       hash_file, list_data_files, list_operations, load_doc, resolve_auth, walk)
+from corpuslib import (DATA, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
+                       Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
+                       load_doc, resolve_auth, walk)
 
 failures = []
 report = {}

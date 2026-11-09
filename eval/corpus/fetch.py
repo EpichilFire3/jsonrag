@@ -15,7 +15,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import CACHE, LOCK, LockEntry, hash_file  # noqa: E402
+from corpuslib import CACHE, LOCK, LockEntry, hash_file  # noqa: E402  (needs the sys.path insert above)
 
 
 def fetch(e: LockEntry):
@@ -25,7 +25,7 @@ def fetch(e: LockEntry):
     try:
         with urllib.request.urlopen(e.raw_url, timeout=120) as r:
             body = r.read()
-    except Exception as exc:  # report, keep going
+    except Exception as exc:
         return f"download failed: {exc}", e
     got = hashlib.sha256(body).hexdigest()
     if got != e.sha256:

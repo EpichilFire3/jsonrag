@@ -82,7 +82,6 @@ def list_data_files():
 
 
 def load_doc(path):
-    """Parse JSON with json, YAML with ruamel.yaml typ='safe'."""
     with open(path, "rb") as f:
         raw = f.read()
     if path.endswith(".json"):

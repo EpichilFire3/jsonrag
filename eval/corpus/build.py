@@ -18,9 +18,10 @@ import sys
 from dataclasses import asdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (ANN, CACHE, DATA, LOCK, SUMS, WORKLOADS, LockEntry, Query, count_cyclic_schemas,  # noqa: E402
-                       derive_gold_key, detect_spec_version, find_schemas, hash_file, list_data_files,
-                       list_operations, load_doc, measure_collection, walk, write_jsonl)
+from corpuslib import (ANN, CACHE, DATA, LOCK, SUMS,  # noqa: E402  (needs the sys.path insert above)
+                       WORKLOADS, LockEntry, Query, count_cyclic_schemas, derive_gold_key, detect_spec_version,
+                       find_schemas, hash_file, list_data_files, list_operations, load_doc, measure_collection, walk,
+                       write_jsonl)
 
 
 def build_rest():
