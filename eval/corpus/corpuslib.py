@@ -139,7 +139,9 @@ def count_cyclic_schemas(doc):
         _collect_refs(s, prefix, acc)
         graph[name] = {a.replace("~1", "/").replace("~0", "~") for a in acc} & set(schemas)
     index, low, stack, on, out, counter = {}, {}, [], set(), set(), [0]
-    sys.setrecursionlimit(100000)
+    # visit() recurses once per schema on a DFS path, so the worst case is the schema count, and Stripe's 1,538 is
+    # over the default limit of 1,000. The deepest path measured on the pinned w-big specs is 24 (Stripe).
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), len(graph) + 100))
 
     def visit(v):
         index[v] = low[v] = counter[0]
