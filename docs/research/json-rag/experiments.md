@@ -74,7 +74,7 @@ conditional factors (embedded text exists only for operation-level units) break 
 | question (slug cited by the paper) | answered by | phase |
 |---|---|---|
 | (environment) embedding model | P0-embed-screen | 0 |
-| (environment) LLM | P0-llm-screen | 0 |
+| (environment) LLM | P0-llm-screen, then P0-llm-frontier | 0 |
 | chunk-unit | P1-retrieval | 1 |
 | embed-fields | P1-retrieval (non-LLM views); LLM views gated | 1 |
 | path-header | P1-retrieval | 1 |
@@ -115,6 +115,15 @@ Phases run in order. Within phase 4 the three cards may run in parallel.
 | L LLM | small open: openai/gpt-oss-20b on Groq's free tier (21B MoE, about 3.6B active; Groq has no 7-8B Llama any more); medium open: google/gemma-4-31b-it (dense 31B; OpenRouter, free variant first); large open: DeepSeek and Kimi (cheapest OpenRouter provider that accepts data_collection "deny"; no free variant exists); frontier: a GPT or Claude model, paid, chosen by the user from cost estimates built on the open arms' measured token usage, and run only after approval | P0-llm-screen |
 
 Exact model versions are pinned in each run's record, not here, because hosted catalogues change.
+
+Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09): phases 2 and 3 carry
+deepseek/deepseek-v4.1-flash and google/gemma-4-31b-it. The C1 effect (inline-stub minus pointers)
+had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat, but
+the large and medium models sat at 90-97.5 percent validity, so the spread between models (7.5
+points, Kimi versus DeepSeek, p = 0.25) is not a demonstrated difference. The user carried one model
+per size class rather than the rule's literal pair (DeepSeek + Kimi). gpt-oss-20b ran 31 of 40 tasks
+before Groq's 200,000 tokens per day stopped it. Spend: USD 0.29. The frontier bucket runs as
+P0-llm-frontier.
 
 ### 2.3 Blocking factors (stratified, never screened away)
 
@@ -474,6 +483,86 @@ its 200 calls; the other arms run alongside it); spend cap above.
 ## Out of bounds
 
 Default (section 3). No frontier call. Only W-GURU content is sent anywhere.
+
+---
+
+# Experiment: Does a frontier model respond to assembly choices the way the carried open models do?
+
+Slug: P0-llm-frontier
+Mode: implementation
+Caller: follow-up of P0-llm-screen (record .experiment/P0-llm-screen.md)
+Drafted: 2026-11-09
+
+## Question
+
+Check the frontier bucket against the two models carried from P0-llm-screen (DeepSeek V4.1 Flash,
+Gemma 4 31B). If its C1 and C2 effects agree in sign with theirs, phases 2 and 3 proceed with the
+carried pair and the frontier model re-checks only the final configuration. If a sign flips beyond
+the noise floor, the user decides whether the frontier model joins phases 2 and 3.
+
+## What varies
+
+The environment factor L, frontier bucket only, on the same two contrasts as P0-llm-screen.
+
+## Arms
+
+- control: the carried pair's P0-llm-screen measurements, read (not re-run) from
+  /home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
+  runs/medium.tsv (Gemma).
+- naive: none separate.
+- frontier: anthropic/claude-sonnet-5.5 through OpenRouter, `provider: {"data_collection": "deny"}`,
+  `usage: {"include": true}`, reasoning disabled, max output 1,024 tokens. No endpoint of this model
+  accepts a temperature, so OpenRouter drops the harness's temperature 0 and the model samples at its
+  default; the A/A cell measures that noise, and the verdict states the departure from section 3.
+
+Cells: 40 tasks x 5 calls (4 renders + the stub-minified A/A repeat) = 200 calls, one pass.
+
+## Held fixed
+
+The harness, copied verbatim from /home/sahil/projects/json-rag/.experiment/P0-llm-screen at its tag
+`harness-lock` (`git archive harness-lock harness/`), including tasks.json (sha256 must match the
+source), the prompt template, the renders and the grader. Only arms/frontier/arm.json is new.
+
+## Measured
+
+Performance: validity per render; C1 and C2 with paired bootstrap intervals (10,000 resamples) and
+the sign-flip test; the frontier's C1 and C2 minus each carried arm's, paired by task.
+Support: the provider OpenRouter routed to; rate limits met.
+Cost: USD from the logged `usage.cost`; credit balance before and after.
+Token usage: mean and p90 input and output tokens per call, per render.
+Complexity: none.
+Feel, judged, tiebreak only: none.
+
+## Correctness
+
+The copied harness's selftest passes; tasks.json matches the source byte for byte.
+
+## Hypothesis
+
+Validity near the ceiling (95 percent or more); C1 positive, C2 flat, the same signs as the carried
+pair.
+
+## Decision rule
+
+- Agree: for C1 and for C2, the frontier's effect has the sign of both carried arms' effects, or lies
+  within the A/A floor of zero.
+- Diverge: the frontier's effect is opposite in sign to both carried arms' and larger than the
+  3-point margin. Report it; the carry decision goes back to the user.
+- This run recommends no design; it reports agree or diverge. No replay (one pass, as approved).
+
+## Spend
+
+200 calls x about 1,235 input and 150 output tokens at USD 2 / 10 per million: about USD 0.80. Hard
+cap: USD 1.50 of logged cost. A 5-task dry run first; if it projects more than the cap, stop and
+report.
+
+## Budget
+
+30 minutes wall clock; spend cap above.
+
+## Out of bounds
+
+Default (section 3). Only W-GURU content is sent. No model other than the frontier arm is called.
 
 ---
 
