@@ -1,0 +1,2 @@
+{"name": "control", "bucket": "large", "endpoint": "openrouter", "model": "deepseek/deepseek-v4.1-flash", "seed": 20261109,
+ "params": {"max_tokens": 1024, "reasoning": {"enabled": false}, "usage": {"include": true}, "provider": {"data_collection": "deny", "sort": "price"}}}

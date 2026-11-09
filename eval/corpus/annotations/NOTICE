@@ -1,0 +1,48 @@
+Annotations for the json-rag retrieval evaluation corpus.
+
+The project has not chosen a licence for the annotations it authored; until it does, no licence is granted
+for them. This file lists the notices of third-party sources that some annotations derive from, which
+apply to those derived files whatever the project chooses.
+
+The queries, query metadata, sampling and licence records, and Postman auth fixtures in this directory were
+authored or derived by the json-rag project. They reference third-party documents (operation paths, request names,
+JSON Pointers) but contain no copy of those documents; the documents are fetched from their pinned sources by
+fetch.py (see ../sources.lock.json for each file's licence and holder).
+
+Derived from MIT-licensed sources:
+
+w-rest/gold_corrections.json quotes gold solution calls from RestBench (RestGPT), and build.py derives
+w-rest/queries.jsonl from the same files:
+
+  MIT License
+  Copyright (c) 2023 Yifan Song
+  https://github.com/Yifan-Song793/RestGPT/blob/d99012860cb45323975bf5780152d7aa44f390f5/LICENSE
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+  the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+  The RestGPT MIT licence covers RestBench's queries and gold solutions only. The Spotify and TMDB OpenAPI specs in
+  that repository belong to Spotify (Spotify Developer Terms) and TMDB (TMDB API Terms of Use); they are fetch-only
+  and are not redistributed here. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+build.py derives w-soc/queries.jsonl and w-soc/gold_ops_resolved.jsonl from SOCBench-D:
+
+  MIT License
+  Copyright (c) 2024-2025 Robin D. Pesl
+  https://github.com/IAAS/SOCBench/blob/88ad5a947d151f56976c215ebd4707094909f14b/LICENSE
+  (same permission notice and disclaimer as above)
+
+w-pm/auth_fixtures.json and w-pm/queries.jsonl reference request names and folder paths of the Postman
+collections listed in ../sources.lock.json, each under its recorded licence (MIT, Apache-2.0, BSD-3-Clause,
+UPL-1.0, or "MIT text, labelled Apache-2.0" for smartgic/ovos-api).

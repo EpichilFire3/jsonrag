@@ -1,0 +1,36 @@
+[
+ {
+  "id": "rest-spotify-040",
+  "upstream": "GET /track/{id}",
+  "corrected": "GET /tracks/{id}"
+ },
+ {
+  "id": "rest-tmdb-027",
+  "upstream": " GET /movie/now_playing",
+  "corrected": "GET /movie/now_playing",
+  "kind": "whitespace"
+ },
+ {
+  "id": "rest-tmdb-029",
+  "upstream": " GET /movie/popular",
+  "corrected": "GET /movie/popular",
+  "kind": "whitespace"
+ },
+ {
+  "id": "rest-tmdb-030",
+  "upstream": "GET /search/movie ",
+  "corrected": "GET /search/movie",
+  "kind": "whitespace"
+ },
+ {
+  "id": "rest-tmdb-033",
+  "upstream": "GET /search/movie ",
+  "corrected": "GET /search/movie",
+  "kind": "whitespace"
+ },
+ {
+  "id": "rest-tmdb-099",
+  "upstream": "GET /person/{movie_id}/movie_credits",
+  "corrected": "GET /person/{person_id}/movie_credits"
+ }
+]

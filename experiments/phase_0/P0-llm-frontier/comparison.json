@@ -1,0 +1,370 @@
+{
+ "arms": {
+  "frontier": {
+   "model": "anthropic/claude-sonnet-5",
+   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-frontier/runs/frontier.tsv",
+   "tasks_complete": 40,
+   "providers": [
+    "Amazon Bedrock",
+    "Claude Platform on AWS"
+   ],
+   "resolved_models": [
+    "anthropic/claude-sonnet-5"
+   ],
+   "validity": {
+    "pointers-minified": 95.0,
+    "stub-minified": 100,
+    "stub-pretty": 97.5,
+    "stub-compact": 95.0
+   },
+   "C1": {
+    "delta": 5.0,
+    "ci": [
+     0.0,
+     12.5
+    ],
+    "p": 0.4949,
+    "discordant": 2,
+    "n": 40
+   },
+   "C2": {
+    "delta": -2.5,
+    "ci": [
+     -7.5,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 1,
+    "n": 40
+   },
+   "AA": {
+    "delta": 0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 0,
+    "n": 40
+   },
+   "tokens": {
+    "pointers-minified": {
+     "n": 40,
+     "input_mean": 1229.4,
+     "input_p90": 1832.9,
+     "output_mean": 171.5,
+     "output_p90": 241.90000000000006,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.0041738
+    },
+    "stub-minified": {
+     "n": 80,
+     "input_mean": 2038.4,
+     "input_p90": 3720.7000000000025,
+     "output_mean": 160.4125,
+     "output_p90": 251.60000000000048,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.0,
+     "cost_mean": 0.005680925000000001
+    },
+    "stub-pretty": {
+     "n": 40,
+     "input_mean": 2541.85,
+     "input_p90": 4924.3,
+     "output_mean": 202.75,
+     "output_p90": 334.4,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.007111200000000001
+    },
+    "stub-compact": {
+     "n": 40,
+     "input_mean": 1878.8,
+     "input_p90": 3371.1000000000004,
+     "output_mean": 191.85,
+     "output_p90": 330.1,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.0056761
+    },
+    "all": {
+     "n": 200,
+     "input_mean": 1945.37,
+     "input_p90": 3690.0,
+     "output_mean": 177.385,
+     "output_p90": 302.69999999999993,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.015,
+     "cost_mean": 0.005664590000000001
+    }
+   },
+   "cost_logged_fresh": 1.116094
+  },
+  "deepseek": {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv",
+   "tasks_complete": 40,
+   "providers": [
+    "Relace"
+   ],
+   "resolved_models": [
+    "deepseek/deepseek-v4.1-flash"
+   ],
+   "validity": {
+    "pointers-minified": 90.0,
+    "stub-minified": 95.0,
+    "stub-pretty": 97.5,
+    "stub-compact": 97.5
+   },
+   "C1": {
+    "delta": 5.0,
+    "ci": [
+     0.0,
+     12.5
+    ],
+    "p": 0.5033,
+    "discordant": 2,
+    "n": 40
+   },
+   "C2": {
+    "delta": 0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 0,
+    "n": 40
+   },
+   "AA": {
+    "delta": 0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 0,
+    "n": 40
+   },
+   "tokens": {
+    "pointers-minified": {
+     "n": 40,
+     "input_mean": 792.025,
+     "input_p90": 1205.2,
+     "output_mean": 104.975,
+     "output_p90": 121.60000000000005,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 5.722724999999999e-05
+    },
+    "stub-minified": {
+     "n": 80,
+     "input_mean": 1339.975,
+     "input_p90": 2435.8000000000015,
+     "output_mean": 107.125,
+     "output_p90": 121.6000000000003,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 6.1106625e-05
+    },
+    "stub-pretty": {
+     "n": 40,
+     "input_mean": 1768.15,
+     "input_p90": 3433.4,
+     "output_mean": 113.55,
+     "output_p90": 151.3,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 6.732624999999999e-05
+    },
+    "stub-compact": {
+     "n": 40,
+     "input_mean": 1263.2,
+     "input_p90": 2306.9,
+     "output_mean": 105.975,
+     "output_p90": 119.00000000000001,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 6.055975e-05
+    },
+    "all": {
+     "n": 200,
+     "input_mean": 1300.665,
+     "input_p90": 2446.7,
+     "output_mean": 107.75,
+     "output_p90": 141.99999999999994,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 6.14653e-05
+    }
+   },
+   "cost_logged_fresh": 0.01132748
+  },
+  "gemma": {
+   "model": "google/gemma-4-31b-it",
+   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/medium.tsv",
+   "tasks_complete": 40,
+   "providers": [
+    "CoreWeave"
+   ],
+   "resolved_models": [
+    "google/gemma-4-31b-it"
+   ],
+   "validity": {
+    "pointers-minified": 85.0,
+    "stub-minified": 95.0,
+    "stub-pretty": 95.0,
+    "stub-compact": 95.0
+   },
+   "C1": {
+    "delta": 10.0,
+    "ci": [
+     2.5,
+     20.0
+    ],
+    "p": 0.1247,
+    "discordant": 4,
+    "n": 40
+   },
+   "C2": {
+    "delta": 0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 0,
+    "n": 40
+   },
+   "AA": {
+    "delta": 0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p": 1.0,
+    "discordant": 0,
+    "n": 40
+   },
+   "tokens": {
+    "pointers-minified": {
+     "n": 40,
+     "input_mean": 819.875,
+     "input_p90": 1232.5,
+     "output_mean": 153.525,
+     "output_p90": 189.20000000000005,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.000134186
+    },
+    "stub-minified": {
+     "n": 80,
+     "input_mean": 1365.6,
+     "input_p90": 2495.9000000000015,
+     "output_mean": 153.8375,
+     "output_p90": 188.70000000000022,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.00018886474999999997
+    },
+    "stub-pretty": {
+     "n": 40,
+     "input_mean": 2001.35,
+     "input_p90": 3782.6000000000004,
+     "output_mean": 151.15,
+     "output_p90": 188.80000000000004,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.000251526
+    },
+    "stub-compact": {
+     "n": 40,
+     "input_mean": 1332.7,
+     "input_p90": 2391.3,
+     "output_mean": 153.825,
+     "output_p90": 188.70000000000005,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.0001855705
+    },
+    "all": {
+     "n": 200,
+     "input_mean": 1377.025,
+     "input_p90": 2670.0,
+     "output_mean": 153.235,
+     "output_p90": 188.69999999999985,
+     "reasoning_mean": 0.0,
+     "cap_hit_share": 0.025,
+     "cost_mean": 0.00018980239999999998
+    }
+   },
+   "cost_logged_fresh": 0.03741176
+  }
+ },
+ "vs_carried": {
+  "deepseek": {
+   "C1": {
+    "delta": 0,
+    "ci": [
+     -10.0,
+     10.0
+    ],
+    "p": 1.0,
+    "n": 40
+   },
+   "C2": {
+    "delta": -2.5,
+    "ci": [
+     -7.5,
+     0.0
+    ],
+    "p": 1.0,
+    "n": 40
+   }
+  },
+  "gemma": {
+   "C1": {
+    "delta": -5.0,
+    "ci": [
+     -15.0,
+     5.0
+    ],
+    "p": 0.6246,
+    "n": 40
+   },
+   "C2": {
+    "delta": -2.5,
+    "ci": [
+     -7.5,
+     0.0
+    ],
+    "p": 1.0,
+    "n": 40
+   }
+  }
+ },
+ "decision": {
+  "floor_points": 0,
+  "margin": 3.0,
+  "C1": {
+   "frontier": 5.0,
+   "carried": {
+    "deepseek": 5.0,
+    "gemma": 10.0
+   },
+   "agree": true,
+   "diverge": false
+  },
+  "C2": {
+   "frontier": -2.5,
+   "carried": {
+    "deepseek": 0,
+    "gemma": 0
+   },
+   "agree": false,
+   "diverge": false
+  },
+  "outcome": "neither"
+ }
+}

@@ -1,0 +1,500 @@
+{"id": "guru-01-01", "kind": "op", "persona": "QA tester at an online shop; needs fake cards that behave like real ones for checkout testing"}
+{"id": "guru-01-02", "kind": "op", "persona": "freelance developer building a client's payment page; wants cards with a specific holder name and expiry"}
+{"id": "guru-01-03", "kind": "op", "persona": "engineering manager at a ticketing startup; team keeps sharing the same few test cards"}
+{"id": "guru-01-04", "kind": "op", "persona": null}
+{"id": "guru-01-05", "kind": "op", "persona": null}
+{"id": "guru-01-06", "kind": "field", "persona": null}
+{"id": "guru-01-07", "kind": "field", "persona": null}
+{"id": "guru-01-08", "kind": "op", "persona": "payments consultant onboarding a new company account; wants test cards tied to the company rather than one store"}
+{"id": "guru-01-09", "kind": "op", "persona": null}
+{"id": "guru-01-10", "kind": "op", "persona": "solo app maker preparing a demo for investors; wants to show a smooth card payment without real money"}
+{"id": "guru-02-01", "kind": "op", "persona": "indie software seller on AWS Marketplace; wants to see which customers are allowed to use the product"}
+{"id": "guru-02-02", "kind": "op", "persona": null}
+{"id": "guru-02-03", "kind": "op", "persona": "SaaS founder; a customer says they upgraded their plan but the app still shows the old limits"}
+{"id": "guru-02-04", "kind": "field", "persona": null}
+{"id": "guru-02-05", "kind": "op", "persona": null}
+{"id": "guru-02-06", "kind": "op", "persona": "backend dev at a data tool company; wants to know how many seats a buyer purchased"}
+{"id": "guru-02-07", "kind": "op", "persona": "ops person auditing licences at quarter end; wants a full list of all buyers' rights for one listing"}
+{"id": "guru-02-08", "kind": "field", "persona": null}
+{"id": "guru-02-09", "kind": "op", "persona": null}
+{"id": "guru-02-10", "kind": "op", "persona": "developer adding a licence check on app startup; wants to block users whose subscription lapsed"}
+{"id": "guru-08-01", "kind": "op", "persona": "IT admin new to Azure Stack; wants to know what actions the bridge service can do"}
+{"id": "guru-08-02", "kind": "op", "persona": "security auditor preparing role permissions; needs the full set of possible actions to decide who can do what"}
+{"id": "guru-08-03", "kind": "op", "persona": "consultant documenting a client's hybrid cloud; wants a catalogue of available actions"}
+{"id": "guru-08-04", "kind": "op", "persona": null}
+{"id": "guru-08-05", "kind": "op", "persona": null}
+{"id": "guru-08-06", "kind": "field", "persona": null}
+{"id": "guru-08-07", "kind": "field", "persona": null}
+{"id": "guru-08-08", "kind": "op", "persona": "help desk lead troubleshooting a failed request; wants to confirm the action they tried is actually supported"}
+{"id": "guru-08-09", "kind": "op", "persona": null}
+{"id": "guru-08-10", "kind": "op", "persona": "student learning cloud admin; curious what the Azure Stack bridge can be told to do"}
+{"id": "guru-09-01", "kind": "op", "persona": null}
+{"id": "guru-09-02", "kind": "op", "persona": null}
+{"id": "guru-09-03", "kind": "op", "persona": null}
+{"id": "guru-09-04", "kind": "op", "persona": null}
+{"id": "guru-09-05", "kind": "op", "persona": "database admin migrating an encrypted on-prem database to Azure; restore fails without the key"}
+{"id": "guru-09-06", "kind": "op", "persona": "IT lead at an accounting firm; auditors require their own encryption key for the cloud database"}
+{"id": "guru-09-07", "kind": "op", "persona": "contract DBA setting up disaster recovery; needs the encryption certificate on the backup server"}
+{"id": "guru-09-08", "kind": "op", "persona": "startup CTO with little SQL experience; told to bring own key for database encryption"}
+{"id": "guru-09-09", "kind": "field", "persona": null}
+{"id": "guru-09-10", "kind": "field", "persona": "junior sysadmin filling in a certificate upload form; unsure what the name box refers to"}
+{"id": "guru-10-01", "kind": "two-op", "persona": null}
+{"id": "guru-10-02", "kind": "field", "persona": "amateur botanist; wants to see older and alternative names for a plant, but worried it'll be slow"}
+{"id": "guru-10-03", "kind": "op", "persona": "school biology teacher; wants to check the accepted scientific name of a common daisy"}
+{"id": "guru-10-04", "kind": "field", "persona": null}
+{"id": "guru-10-05", "kind": "op", "persona": null}
+{"id": "guru-10-06", "kind": "op", "persona": null}
+{"id": "guru-10-07", "kind": "op", "persona": "ecology PhD student; wants to know which species databases this service pulls from"}
+{"id": "guru-10-08", "kind": "op", "persona": null}
+{"id": "guru-10-09", "kind": "op", "persona": "birdwatcher with a field guide; only knows the English name of a beetle and wants the Latin one"}
+{"id": "guru-10-10", "kind": "op", "persona": "app developer building a nature quiz; wants to know which sources support which kinds of lookups before using them"}
+{"id": "guru-11-01", "kind": "op", "persona": null}
+{"id": "guru-11-02", "kind": "op", "persona": null}
+{"id": "guru-11-03", "kind": "field", "persona": "office manager at a small accounting firm; wants only edits from last week, not every view or comment"}
+{"id": "guru-11-04", "kind": "op", "persona": null}
+{"id": "guru-11-05", "kind": "op", "persona": "teacher sharing a class folder; a worksheet vanished and she wants to know who moved or deleted it"}
+{"id": "guru-11-06", "kind": "field", "persona": null}
+{"id": "guru-11-07", "kind": "op", "persona": null}
+{"id": "guru-11-08", "kind": "op", "persona": "freelance designer; client claims they never opened the proposal she shared"}
+{"id": "guru-11-09", "kind": "op", "persona": "IT admin at a nonprofit; auditing permission changes on a sensitive folder"}
+{"id": "guru-11-10", "kind": "op", "persona": "grad student; worried a co-author overwrote her thesis chapter"}
+{"id": "guru-13-01", "kind": "op", "persona": "owner of a plant nursery website; wants visitors to chat with staff"}
+{"id": "guru-13-02", "kind": "op", "persona": "support lead at a bike rental shop; wants the customer's name shown when a chat starts"}
+{"id": "guru-13-03", "kind": "op", "persona": "web developer for a dental clinic; building a 'chat with reception' button"}
+{"id": "guru-13-04", "kind": "op", "persona": null}
+{"id": "guru-13-05", "kind": "op", "persona": null}
+{"id": "guru-13-06", "kind": "op", "persona": null}
+{"id": "guru-13-07", "kind": "op", "persona": null}
+{"id": "guru-13-08", "kind": "field", "persona": "product manager at a travel startup; reviewing what comes back after a chat is opened"}
+{"id": "guru-13-09", "kind": "field", "persona": null}
+{"id": "guru-13-10", "kind": "op", "persona": "insurance broker; wants a form filled out before clients reach an agent"}
+{"id": "guru-14-01", "kind": "op", "persona": null}
+{"id": "guru-14-02", "kind": "field", "persona": "Azure Stack operator writing a runbook; unsure which identifier to save"}
+{"id": "guru-14-03", "kind": "op", "persona": "hosting provider's ops engineer; bringing a certificate into their private cloud for a new service"}
+{"id": "guru-14-04", "kind": "op", "persona": null}
+{"id": "guru-14-05", "kind": "two-op", "persona": null}
+{"id": "guru-14-06", "kind": "op", "persona": null}
+{"id": "guru-14-07", "kind": "field", "persona": null}
+{"id": "guru-14-08", "kind": "op", "persona": "cloud admin preparing an upgrade; wants to see which secrets a package needs"}
+{"id": "guru-14-09", "kind": "op", "persona": "junior admin nervous about breaking things"}
+{"id": "guru-14-10", "kind": "op", "persona": "auditor checking expiry dates on stored credentials"}
+{"id": "guru-15-01", "kind": "op", "persona": "video producer at a small agency; setting up a place to hold raw footage in the cloud"}
+{"id": "guru-15-02", "kind": "op", "persona": "content coordinator; asset was named wrong and needs a better description"}
+{"id": "guru-15-03", "kind": "field", "persona": null}
+{"id": "guru-15-04", "kind": "op", "persona": "e-learning company admin; tidying up metadata on uploaded lectures"}
+{"id": "guru-15-05", "kind": "op", "persona": "freelance editor; client asked for a link to download the finished cut"}
+{"id": "guru-15-06", "kind": "two-op", "persona": "indie filmmaker; moving footage into a cloud media account for encoding"}
+{"id": "guru-15-07", "kind": "op", "persona": null}
+{"id": "guru-15-08", "kind": "field", "persona": null}
+{"id": "guru-15-09", "kind": "op", "persona": null}
+{"id": "guru-15-10", "kind": "op", "persona": null}
+{"id": "guru-16-01", "kind": "field", "persona": null}
+{"id": "guru-16-02", "kind": "op", "persona": null}
+{"id": "guru-16-03", "kind": "op", "persona": "AR game studio lead; wants to see all mixed-reality accounts the team made for one project"}
+{"id": "guru-16-04", "kind": "field", "persona": null}
+{"id": "guru-16-05", "kind": "op", "persona": null}
+{"id": "guru-16-06", "kind": "op", "persona": "AR app developer; a key got leaked in a public repo"}
+{"id": "guru-16-07", "kind": "op", "persona": "consultant handing over a project; needs the account's region and domain"}
+{"id": "guru-16-08", "kind": "two-op", "persona": "IT manager at a design school; doesn't remember which accounts exist"}
+{"id": "guru-16-09", "kind": "op", "persona": "AR startup ops person; wants to add a cost-centre label"}
+{"id": "guru-16-10", "kind": "op", "persona": null}
+{"id": "guru-17-01", "kind": "field", "persona": null}
+{"id": "guru-17-02", "kind": "op", "persona": "finance analyst at a retail chain; wants a list of all the managed databases they're paying for"}
+{"id": "guru-17-03", "kind": "op", "persona": "DBA at a logistics company; peak season needs more capacity"}
+{"id": "guru-17-04", "kind": "op", "persona": null}
+{"id": "guru-17-05", "kind": "op", "persona": "startup CTO; moving an on-prem SQL Server to the cloud"}
+{"id": "guru-17-06", "kind": "op", "persona": null}
+{"id": "guru-17-07", "kind": "field", "persona": "IT coordinator at a law firm; writing a little script that counts the firm's managed database servers"}
+{"id": "guru-17-08", "kind": "op", "persona": null}
+{"id": "guru-17-09", "kind": "op", "persona": "IT lead decommissioning a test environment"}
+{"id": "guru-17-10", "kind": "two-op", "persona": null}
+{"id": "guru-18-01", "kind": "op", "persona": null}
+{"id": "guru-18-02", "kind": "op", "persona": null}
+{"id": "guru-18-03", "kind": "op", "persona": "data engineer at a utility; inherited a real-time job and wants to know what custom helpers it uses"}
+{"id": "guru-18-04", "kind": "op", "persona": null}
+{"id": "guru-18-05", "kind": "two-op", "persona": null}
+{"id": "guru-18-06", "kind": "field", "persona": "data engineer at a logistics startup; cleaning up an old helper function in a live analytics job"}
+{"id": "guru-18-07", "kind": "op", "persona": "IoT developer; scoring model endpoint moved"}
+{"id": "guru-18-08", "kind": "op", "persona": null}
+{"id": "guru-18-09", "kind": "op", "persona": "data scientist new to Azure; wants a starting template for a function"}
+{"id": "guru-18-10", "kind": "field", "persona": "data scientist new to Azure; filling in a request for a template"}
+{"id": "guru-21-01", "kind": "field", "persona": null}
+{"id": "guru-21-02", "kind": "op", "persona": "analytics lead at a retail chain; a nightly sales job is obsolete and she wants it shut down for good but keep its history"}
+{"id": "guru-21-03", "kind": "two-op", "persona": null}
+{"id": "guru-21-04", "kind": "op", "persona": "operations manager checking on a recurring data job after complaints about stale dashboards"}
+{"id": "guru-21-05", "kind": "field", "persona": null}
+{"id": "guru-21-06", "kind": "op", "persona": null}
+{"id": "guru-21-07", "kind": "op", "persona": "marketing analyst who wants a spreadsheet refresh to happen every Monday without her doing anything"}
+{"id": "guru-21-08", "kind": "op", "persona": "IT admin tidying up a cloud project before an audit"}
+{"id": "guru-21-09", "kind": "op", "persona": null}
+{"id": "guru-21-10", "kind": "op", "persona": "finance analyst whose month-end report job normally runs on a timer but needs to go right now"}
+{"id": "guru-22-01", "kind": "op", "persona": "startup CTO; a new engineer needs access to the internal admin dashboard behind Google's login gate"}
+{"id": "guru-22-02", "kind": "op", "persona": null}
+{"id": "guru-22-03", "kind": "op", "persona": null}
+{"id": "guru-22-04", "kind": "op", "persona": "security-minded team lead doing a quarterly review of who can reach internal tools"}
+{"id": "guru-22-05", "kind": "op", "persona": "small agency owner; a former freelancer should no longer reach the client staging site"}
+{"id": "guru-22-06", "kind": "op", "persona": "compliance officer preparing evidence for an auditor"}
+{"id": "guru-22-07", "kind": "op", "persona": null}
+{"id": "guru-22-08", "kind": "field", "persona": null}
+{"id": "guru-22-09", "kind": "two-op", "persona": null}
+{"id": "guru-22-10", "kind": "field", "persona": "startup CTO; nervous about two admins editing who can reach the internal dashboard at the same time"}
+{"id": "guru-23-01", "kind": "two-op", "persona": "community manager for a gaming forum who wants to flag angry and abusive posts"}
+{"id": "guru-23-02", "kind": "op", "persona": null}
+{"id": "guru-23-03", "kind": "op", "persona": "solo app developer who wants everything about a customer review in one go"}
+{"id": "guru-23-04", "kind": "field", "persona": "journalist pulling names out of foreign-language articles"}
+{"id": "guru-23-05", "kind": "op", "persona": null}
+{"id": "guru-23-06", "kind": "op", "persona": null}
+{"id": "guru-23-07", "kind": "op", "persona": "product manager prototyping a feedback dashboard on a tight budget"}
+{"id": "guru-23-08", "kind": "op", "persona": "librarian sorting a pile of donated e-books by subject"}
+{"id": "guru-23-09", "kind": "op", "persona": null}
+{"id": "guru-23-10", "kind": "field", "persona": null}
+{"id": "guru-27-01", "kind": "op", "persona": "cloud cost analyst trying to figure out which team owns a backup recovery rule"}
+{"id": "guru-27-02", "kind": "field", "persona": null}
+{"id": "guru-27-03", "kind": "op", "persona": "sysadmin who keeps accidentally deleting disk snapshots"}
+{"id": "guru-27-04", "kind": "op", "persona": null}
+{"id": "guru-27-05", "kind": "field", "persona": "IT auditor reviewing why a particular recovery rule exists"}
+{"id": "guru-27-06", "kind": "two-op", "persona": "DevOps engineer decommissioning an old project"}
+{"id": "guru-27-07", "kind": "op", "persona": null}
+{"id": "guru-27-08", "kind": "op", "persona": null}
+{"id": "guru-27-09", "kind": "op", "persona": null}
+{"id": "guru-27-10", "kind": "op", "persona": "security lead worried a rogue admin could disable backup protection"}
+{"id": "guru-28-01", "kind": "op", "persona": null}
+{"id": "guru-28-02", "kind": "op", "persona": null}
+{"id": "guru-28-03", "kind": "two-op", "persona": null}
+{"id": "guru-28-04", "kind": "field", "persona": "developer-portal admin about to delete a group and unsure what to fill in"}
+{"id": "guru-28-05", "kind": "field", "persona": null}
+{"id": "guru-28-06", "kind": "op", "persona": "partner program manager who wants a separate audience for beta testers on the developer portal"}
+{"id": "guru-28-07", "kind": "op", "persona": null}
+{"id": "guru-28-08", "kind": "op", "persona": "portal admin; a partner company ended its contract"}
+{"id": "guru-28-09", "kind": "op", "persona": "community lead checking who is in the early-access crowd"}
+{"id": "guru-28-10", "kind": "op", "persona": "integration engineer whose save keeps failing because the record changed underneath them"}
+{"id": "guru-29-01", "kind": "op", "persona": null}
+{"id": "guru-29-02", "kind": "op", "persona": "platform engineer tweaking a one-off image build that was set up earlier"}
+{"id": "guru-29-03", "kind": "op", "persona": null}
+{"id": "guru-29-04", "kind": "field", "persona": "DevOps lead at an agency; building a weekly report of automated image builds"}
+{"id": "guru-29-05", "kind": "op", "persona": "developer cleaning up after testing builds"}
+{"id": "guru-29-06", "kind": "field", "persona": "release manager looking up a specific one-off build"}
+{"id": "guru-29-07", "kind": "op", "persona": null}
+{"id": "guru-29-08", "kind": "two-op", "persona": null}
+{"id": "guru-29-09", "kind": "op", "persona": null}
+{"id": "guru-29-10", "kind": "op", "persona": "team lead reviewing how the nightly image build is configured"}
+{"id": "guru-30-01", "kind": "op", "persona": null}
+{"id": "guru-30-02", "kind": "two-op", "persona": "data science manager who wants to relabel a cluster but first see what's possible"}
+{"id": "guru-30-03", "kind": "op", "persona": "ML engineer worried the cluster's built-in components are out of date"}
+{"id": "guru-30-04", "kind": "op", "persona": "data scientist checking the state of the team's model-serving cluster"}
+{"id": "guru-30-05", "kind": "field", "persona": null}
+{"id": "guru-30-06", "kind": "op", "persona": null}
+{"id": "guru-30-07", "kind": "op", "persona": "ML engineer who needs the storage and container registry passwords to deploy a model"}
+{"id": "guru-30-08", "kind": "field", "persona": null}
+{"id": "guru-30-09", "kind": "op", "persona": "team lead winding down a finished ML project to save money"}
+{"id": "guru-30-10", "kind": "op", "persona": null}
+{"id": "guru-31-01", "kind": "op", "persona": "data scientist on a small team; needs the storage credentials behind the training cluster to mount data"}
+{"id": "guru-31-02", "kind": "op", "persona": null}
+{"id": "guru-31-03", "kind": "op", "persona": "IT admin auditing cloud spend; wants to see every machine learning project space the company has"}
+{"id": "guru-31-04", "kind": "op", "persona": "grad student cleaning up after a project; wants to get rid of an old training cluster so it stops costing money"}
+{"id": "guru-31-05", "kind": "field", "persona": null}
+{"id": "guru-31-06", "kind": "op", "persona": null}
+{"id": "guru-31-07", "kind": "op", "persona": "project lead; wants to double-check the settings of the team's ML workspace before a review"}
+{"id": "guru-31-08", "kind": "field", "persona": null}
+{"id": "guru-31-09", "kind": "op", "persona": null}
+{"id": "guru-31-10", "kind": "two-op", "persona": "ML engineer planning a big training run in West Europe; wants to know what machine types exist there and how much quota is left"}
+{"id": "guru-32-01", "kind": "two-op", "persona": null}
+{"id": "guru-32-02", "kind": "op", "persona": "new cloud engineer exploring the realtime messaging service; wants to know everything it lets you do"}
+{"id": "guru-32-03", "kind": "field", "persona": null}
+{"id": "guru-32-04", "kind": "op", "persona": null}
+{"id": "guru-32-05", "kind": "op", "persona": null}
+{"id": "guru-32-06", "kind": "op", "persona": null}
+{"id": "guru-32-07", "kind": "op", "persona": "startup CTO in Southeast Asia; worried about hitting caps on live-chat units in that region"}
+{"id": "guru-32-08", "kind": "field", "persona": "freelance web developer; auditing a client's cloud bill for forgotten realtime chat services"}
+{"id": "guru-32-09", "kind": "op", "persona": "security officer after a leaked config file; needs fresh credentials for the chat backend"}
+{"id": "guru-32-10", "kind": "op", "persona": "app developer whose chat traffic doubled; wants to bump the service to a bigger tier and add tags"}
+{"id": "guru-35-01", "kind": "field", "persona": null}
+{"id": "guru-35-02", "kind": "op", "persona": null}
+{"id": "guru-35-03", "kind": "field", "persona": "compliance analyst at a bank; the list of compliance problems is longer than one page"}
+{"id": "guru-35-04", "kind": "op", "persona": "government contractor's cloud lead; wants to make sure only approved services can be used in the regulated project"}
+{"id": "guru-35-05", "kind": "op", "persona": "security manager at a defense supplier; needs a new controlled cloud area that meets federal rules"}
+{"id": "guru-35-06", "kind": "two-op", "persona": "compliance officer; got an alert about a specific problem and wants to make sure ongoing watching is switched on"}
+{"id": "guru-35-07", "kind": "op", "persona": null}
+{"id": "guru-35-08", "kind": "op", "persona": null}
+{"id": "guru-35-09", "kind": "op", "persona": "IT auditor; wants the system to keep watch for rule breaks in their regulated environment from now on"}
+{"id": "guru-35-10", "kind": "op", "persona": null}
+{"id": "guru-36-01", "kind": "op", "persona": "SAP basis admin; ran a health check and wants to see what it found"}
+{"id": "guru-36-02", "kind": "op", "persona": "ops lead; wants a history of every time the checks were run in this project"}
+{"id": "guru-36-03", "kind": "op", "persona": null}
+{"id": "guru-36-04", "kind": "two-op", "persona": null}
+{"id": "guru-36-05", "kind": "op", "persona": null}
+{"id": "guru-36-06", "kind": "op", "persona": "IT manager; wants to set up a recurring check of their database servers against best practices"}
+{"id": "guru-36-07", "kind": "field", "persona": null}
+{"id": "guru-36-08", "kind": "op", "persona": null}
+{"id": "guru-36-09", "kind": "op", "persona": "consultant reviewing a client's compliance setup; wants to see what checks the tool actually tests for"}
+{"id": "guru-36-10", "kind": "field", "persona": "SAP basis consultant; scripting an export of every workload profile in a big project"}
+{"id": "guru-39-01", "kind": "field", "persona": "IT admin connecting the company directory to a partner's; checking the link works and needs the ID for it"}
+{"id": "guru-39-02", "kind": "op", "persona": null}
+{"id": "guru-39-03", "kind": "op", "persona": null}
+{"id": "guru-39-04", "kind": "op", "persona": "security engineer; wants the domain controller security logs sent to their log monitoring"}
+{"id": "guru-39-05", "kind": "two-op", "persona": null}
+{"id": "guru-39-06", "kind": "field", "persona": "sysadmin turning on two-step login for the company directory; unsure which identifier to give"}
+{"id": "guru-39-07", "kind": "op", "persona": null}
+{"id": "guru-39-08", "kind": "op", "persona": "IT lead; no longer needs directory logs forwarded and wants to stop the feed"}
+{"id": "guru-39-09", "kind": "op", "persona": null}
+{"id": "guru-39-10", "kind": "op", "persona": "network admin troubleshooting name lookups; wants to see which outside domains get forwarded where"}
+{"id": "guru-40-01", "kind": "field", "persona": null}
+{"id": "guru-40-02", "kind": "op", "persona": "indie game studio lead; wants a stable name pointing at the server pool so they can swap servers without updating the game"}
+{"id": "guru-40-03", "kind": "field", "persona": null}
+{"id": "guru-40-04", "kind": "op", "persona": "multiplayer designer; retiring an old match-up ruleset nobody uses"}
+{"id": "guru-40-05", "kind": "op", "persona": "backend engineer; checking whether the game servers are privately linked to their own network"}
+{"id": "guru-40-06", "kind": "op", "persona": null}
+{"id": "guru-40-07", "kind": "op", "persona": null}
+{"id": "guru-40-08", "kind": "op", "persona": null}
+{"id": "guru-40-09", "kind": "op", "persona": "producer at a small studio; wants to see all the server pools they're running in the current region"}
+{"id": "guru-40-10", "kind": "two-op", "persona": "ops engineer at a mobile game studio; setting up a new group of cheap servers and wants half-empty matches filled with new players"}
+{"id": "guru-41-01", "kind": "field", "persona": null}
+{"id": "guru-41-02", "kind": "field", "persona": "operations manager at a dental clinic; rewording the automated appointment reminder call"}
+{"id": "guru-41-03", "kind": "op", "persona": null}
+{"id": "guru-41-04", "kind": "op", "persona": null}
+{"id": "guru-41-05", "kind": "op", "persona": "marketing coordinator at a gym chain; wants to see how the 'lapsed members' audience definition changed over time"}
+{"id": "guru-41-06", "kind": "two-op", "persona": "growth lead at a meal-kit startup; wants a new pop-up message design and then wants the onboarding flow to use it"}
+{"id": "guru-41-07", "kind": "op", "persona": "app developer at a local news site; a reader switched phones and the push target needs to reflect their new device and interests"}
+{"id": "guru-41-08", "kind": "op", "persona": "product manager at a language-learning app; wants to check what the current in-app promo message actually says"}
+{"id": "guru-41-09", "kind": "op", "persona": null}
+{"id": "guru-41-10", "kind": "op", "persona": null}
+{"id": "guru-42-01", "kind": "op", "persona": null}
+{"id": "guru-42-02", "kind": "op", "persona": "data analyst at an online furniture store; someone dropped tables yesterday and she wants the warehouse put back the way it was this morning"}
+{"id": "guru-42-03", "kind": "op", "persona": "IT admin at a consulting firm; needs a partner company's account to be able to see their backups"}
+{"id": "guru-42-04", "kind": "op", "persona": "new engineer at a ticketing startup; trying to find out which database owner and settings their analytics storage uses"}
+{"id": "guru-42-05", "kind": "op", "persona": null}
+{"id": "guru-42-06", "kind": "field", "persona": null}
+{"id": "guru-42-07", "kind": "op", "persona": "network engineer at a hospital; needs the private connection to the analytics database to use a different set of firewall rules"}
+{"id": "guru-42-08", "kind": "two-op", "persona": null}
+{"id": "guru-42-09", "kind": "op", "persona": null}
+{"id": "guru-42-10", "kind": "field", "persona": "analytics engineer at an e-commerce company; waiting on a restored table"}
+{"id": "guru-43-01", "kind": "op", "persona": "ops person at a concert ticket reseller; bots are hammering checkout and she wants the request-per-five-minutes cap lowered"}
+{"id": "guru-43-02", "kind": "op", "persona": null}
+{"id": "guru-43-03", "kind": "op", "persona": "cloud cost auditor at a university; old labels on firewall rules are messing up the billing report"}
+{"id": "guru-43-04", "kind": "op", "persona": null}
+{"id": "guru-43-05", "kind": "field", "persona": "small SaaS founder; reviewing the firewall rule that blocks oversized requests"}
+{"id": "guru-43-06", "kind": "two-op", "persona": null}
+{"id": "guru-43-07", "kind": "op", "persona": null}
+{"id": "guru-43-08", "kind": "op", "persona": "small online shop owner; wants to know what the 'too many visits' blocking rule is currently set to"}
+{"id": "guru-43-09", "kind": "op", "persona": null}
+{"id": "guru-43-10", "kind": "field", "persona": "cloud admin at a retailer; un-sharing a firewall rule group with a partner account"}
+{"id": "guru-44-01", "kind": "op", "persona": null}
+{"id": "guru-44-02", "kind": "op", "persona": "on-call engineer at a food delivery app; wants a graph of response times and errors for the last few hours"}
+{"id": "guru-44-03", "kind": "op", "persona": "backend lead at a fintech startup; tracing every request is too expensive and they want to keep only a small share"}
+{"id": "guru-44-04", "kind": "field", "persona": "SRE at a game studio; reading through a long list of tracing sample results"}
+{"id": "guru-44-05", "kind": "field", "persona": "SRE at an e-learning company; the list of detected incidents is huge and she only wants a handful at a time"}
+{"id": "guru-44-06", "kind": "two-op", "persona": null}
+{"id": "guru-44-07", "kind": "op", "persona": null}
+{"id": "guru-44-08", "kind": "op", "persona": "engineering manager at a ride-share company; got an alert about an anomaly and wants the root cause and impact"}
+{"id": "guru-44-09", "kind": "op", "persona": null}
+{"id": "guru-44-10", "kind": "op", "persona": null}
+{"id": "guru-45-01", "kind": "op", "persona": "solutions architect at a farm-sensor company; wants an overview of everything the device hub service lets them do"}
+{"id": "guru-45-02", "kind": "op", "persona": "firmware engineer at a smart-thermostat maker; their factory signing certificate is expiring and needs replacing"}
+{"id": "guru-45-03", "kind": "op", "persona": "data engineer at a logistics firm; an old analytics job had its own reader group on the hub's event stream and it's no longer used"}
+{"id": "guru-45-04", "kind": "op", "persona": "IT manager at a vending machine operator; wants to know how many machines are registered and how many are actually enabled"}
+{"id": "guru-45-05", "kind": "op", "persona": null}
+{"id": "guru-45-06", "kind": "field", "persona": null}
+{"id": "guru-45-07", "kind": "field", "persona": "IoT developer at a smart-farm startup; checking where twin updates get forwarded"}
+{"id": "guru-45-08", "kind": "op", "persona": null}
+{"id": "guru-45-09", "kind": "two-op", "persona": null}
+{"id": "guru-45-10", "kind": "op", "persona": null}
+{"id": "guru-51-01", "kind": "op", "persona": null}
+{"id": "guru-51-02", "kind": "field", "persona": null}
+{"id": "guru-51-03", "kind": "op", "persona": "solo developer running a small fraud-check side project; worried the free credits are about to run out"}
+{"id": "guru-51-04", "kind": "two-op", "persona": "online shop owner screening suspicious orders by the first digits of the card"}
+{"id": "guru-51-05", "kind": "op", "persona": "payments support agent; customer says their card was declined abroad"}
+{"id": "guru-51-06", "kind": "op", "persona": null}
+{"id": "guru-51-07", "kind": "op", "persona": null}
+{"id": "guru-51-08", "kind": "op", "persona": "fintech intern building a checkout form that shows the card logo as people type"}
+{"id": "guru-51-09", "kind": "op", "persona": "agency developer who shares one key across a few client sites"}
+{"id": "guru-51-10", "kind": "field", "persona": null}
+{"id": "guru-52-01", "kind": "op", "persona": null}
+{"id": "guru-52-02", "kind": "op", "persona": "junior analyst at an asset manager filling in a spreadsheet of security lookups"}
+{"id": "guru-52-03", "kind": "op", "persona": "operations clerk reconciling a broker statement full of ticker symbols"}
+{"id": "guru-52-04", "kind": "op", "persona": null}
+{"id": "guru-52-05", "kind": "two-op", "persona": null}
+{"id": "guru-52-06", "kind": "op", "persona": null}
+{"id": "guru-52-07", "kind": "field", "persona": "data engineer building a dropdown for traders to pick a market sector"}
+{"id": "guru-52-08", "kind": "op", "persona": null}
+{"id": "guru-52-09", "kind": "field", "persona": "bond trader looking for the euro-denominated version of an instrument"}
+{"id": "guru-52-10", "kind": "op", "persona": "research assistant at a university finance lab cleaning historical price data"}
+{"id": "guru-53-01", "kind": "op", "persona": "travel agency owner trying to tailor offers to customers"}
+{"id": "guru-53-02", "kind": "op", "persona": null}
+{"id": "guru-53-03", "kind": "op", "persona": null}
+{"id": "guru-53-04", "kind": "op", "persona": "marketing manager at a hotel chain deciding which emails to send to new bookers"}
+{"id": "guru-53-05", "kind": "op", "persona": "product manager at a flight comparison site testing personalised banners"}
+{"id": "guru-53-06", "kind": "field", "persona": "startup founder wiring up a travel chatbot, reading the reply for the first time"}
+{"id": "guru-53-07", "kind": "field", "persona": null}
+{"id": "guru-53-08", "kind": "op", "persona": null}
+{"id": "guru-53-09", "kind": "op", "persona": "corporate travel coordinator auditing employee bookings"}
+{"id": "guru-53-10", "kind": "op", "persona": null}
+{"id": "guru-54-01", "kind": "field", "persona": null}
+{"id": "guru-54-02", "kind": "op", "persona": "Linux hobbyist curious how other programs use a library function"}
+{"id": "guru-54-03", "kind": "op", "persona": null}
+{"id": "guru-54-04", "kind": "op", "persona": null}
+{"id": "guru-54-05", "kind": "op", "persona": "security researcher checking how widespread an unsafe call pattern is"}
+{"id": "guru-54-06", "kind": "field", "persona": "student writing a thesis on how often a deprecated call is still used"}
+{"id": "guru-54-07", "kind": "op", "persona": null}
+{"id": "guru-54-08", "kind": "op", "persona": "Debian package maintainer planning which packages to patch"}
+{"id": "guru-54-09", "kind": "op", "persona": null}
+{"id": "guru-54-10", "kind": "two-op", "persona": "release manager estimating the impact of removing an old API"}
+{"id": "guru-55-01", "kind": "two-op", "persona": "theology student learning Syriac and reading an old manuscript"}
+{"id": "guru-55-02", "kind": "op", "persona": null}
+{"id": "guru-55-03", "kind": "op", "persona": "retired priest making flashcards of Syriac vocabulary"}
+{"id": "guru-55-04", "kind": "field", "persona": null}
+{"id": "guru-55-05", "kind": "field", "persona": "linguistics graduate student tracing word families in Syriac"}
+{"id": "guru-55-06", "kind": "op", "persona": null}
+{"id": "guru-55-07", "kind": "op", "persona": null}
+{"id": "guru-55-08", "kind": "op", "persona": null}
+{"id": "guru-55-09", "kind": "op", "persona": "hobbyist translator working through a Syriac hymn"}
+{"id": "guru-55-10", "kind": "op", "persona": "seminary teacher preparing a grammar handout"}
+{"id": "guru-56-01", "kind": "op", "persona": null}
+{"id": "guru-56-02", "kind": "field", "persona": "yoga teacher writing a blog post about horses in ancient Indian texts"}
+{"id": "guru-56-03", "kind": "op", "persona": "Sanskrit hobbyist curious about weapons mentioned in the Vedas"}
+{"id": "guru-56-04", "kind": "op", "persona": "novelist researching names for a fantasy book inspired by Indian mythology"}
+{"id": "guru-56-05", "kind": "op", "persona": "museum guide preparing a talk on Vedic daily life"}
+{"id": "guru-56-06", "kind": "field", "persona": null}
+{"id": "guru-56-07", "kind": "op", "persona": null}
+{"id": "guru-56-08", "kind": "op", "persona": null}
+{"id": "guru-56-09", "kind": "op", "persona": null}
+{"id": "guru-56-10", "kind": "op", "persona": "grandmother teaching her grandkids about the Rigveda"}
+{"id": "guru-57-01", "kind": "op", "persona": null}
+{"id": "guru-57-02", "kind": "op", "persona": null}
+{"id": "guru-57-03", "kind": "op", "persona": null}
+{"id": "guru-57-04", "kind": "op", "persona": null}
+{"id": "guru-57-05", "kind": "op", "persona": "content marketer at a B2B software firm planning next month's blog posts"}
+{"id": "guru-57-06", "kind": "op", "persona": "investor scouting early-stage climate startups"}
+{"id": "guru-57-07", "kind": "field", "persona": null}
+{"id": "guru-57-08", "kind": "field", "persona": "sales rep building a prospect list from one happy customer"}
+{"id": "guru-57-09", "kind": "op", "persona": "PR consultant checking whether a press release topic is already crowded"}
+{"id": "guru-57-10", "kind": "two-op", "persona": "competitive intelligence analyst at a fintech"}
+{"id": "guru-58-01", "kind": "op", "persona": "office manager who generated invoices from a template earlier today"}
+{"id": "guru-58-02", "kind": "op", "persona": null}
+{"id": "guru-58-03", "kind": "field", "persona": null}
+{"id": "guru-58-04", "kind": "field", "persona": "bookkeeper producing quotes for clients in different countries"}
+{"id": "guru-58-05", "kind": "op", "persona": "HR assistant setting up an offer-letter template in Word"}
+{"id": "guru-58-06", "kind": "op", "persona": null}
+{"id": "guru-58-07", "kind": "op", "persona": "IT admin who got a complaint that report generation is down"}
+{"id": "guru-58-08", "kind": "two-op", "persona": null}
+{"id": "guru-58-09", "kind": "op", "persona": null}
+{"id": "guru-58-10", "kind": "op", "persona": "freelancer who designs certificates for a training company"}
+{"id": "guru-59-01", "kind": "op", "persona": null}
+{"id": "guru-59-02", "kind": "op", "persona": "owner of a small online candle shop moving to a new email tool"}
+{"id": "guru-59-03", "kind": "op", "persona": "marketplace seller comparing her catalogue across shops"}
+{"id": "guru-59-04", "kind": "op", "persona": null}
+{"id": "guru-59-05", "kind": "op", "persona": null}
+{"id": "guru-59-06", "kind": "field", "persona": null}
+{"id": "guru-59-07", "kind": "field", "persona": null}
+{"id": "guru-59-08", "kind": "op", "persona": "agency developer building a product feed for a client's shop"}
+{"id": "guru-59-09", "kind": "op", "persona": "customer service rep answering 'where is my order?' emails"}
+{"id": "guru-59-10", "kind": "two-op", "persona": "loyalty program manager at a sports apparel shop"}
+{"id": "guru-60-01", "kind": "op", "persona": "hobbyist running a blockchain node in his garage"}
+{"id": "guru-60-02", "kind": "op", "persona": "university lab assistant monitoring a test network for a class"}
+{"id": "guru-60-03", "kind": "op", "persona": "small crypto startup ops person; node seems isolated"}
+{"id": "guru-60-04", "kind": "field", "persona": null}
+{"id": "guru-60-05", "kind": "op", "persona": "volunteer maintaining a community node"}
+{"id": "guru-60-06", "kind": "op", "persona": null}
+{"id": "guru-60-07", "kind": "two-op", "persona": null}
+{"id": "guru-60-08", "kind": "field", "persona": "node operator watching a new peer she just added"}
+{"id": "guru-60-09", "kind": "op", "persona": null}
+{"id": "guru-60-10", "kind": "op", "persona": null}
+{"id": "guru-61-01", "kind": "op", "persona": null}
+{"id": "guru-61-02", "kind": "op", "persona": null}
+{"id": "guru-61-03", "kind": "op", "persona": null}
+{"id": "guru-61-04", "kind": "op", "persona": "wheelchair user commuting through Frankfurt; checks one particular lift every morning"}
+{"id": "guru-61-05", "kind": "op", "persona": "travel blogger planning an accessible rail trip; wants a station overview"}
+{"id": "guru-61-06", "kind": "field", "persona": null}
+{"id": "guru-61-07", "kind": "two-op", "persona": "elderly traveller's daughter; wants to confirm the station and then the specific elevator near the exit"}
+{"id": "guru-61-08", "kind": "field", "persona": "station accessibility volunteer; has an elevator ID but doesn't know which station it's in"}
+{"id": "guru-61-09", "kind": "op", "persona": null}
+{"id": "guru-61-10", "kind": "op", "persona": "app developer's grandmother; curious whether her local station is listed at all"}
+{"id": "guru-62-01", "kind": "op", "persona": "teenage gamer building a Discord bot; needs to sign in before asking for stats"}
+{"id": "guru-62-02", "kind": "op", "persona": null}
+{"id": "guru-62-03", "kind": "field", "persona": null}
+{"id": "guru-62-04", "kind": "field", "persona": null}
+{"id": "guru-62-05", "kind": "op", "persona": "dad who plays the co-op mode with his son; wants to see their progress"}
+{"id": "guru-62-06", "kind": "op", "persona": null}
+{"id": "guru-62-07", "kind": "two-op", "persona": "esports club coach comparing two players, one known by name and one by account number"}
+{"id": "guru-62-08", "kind": "op", "persona": "hobby developer whose requests keep getting rejected as unauthorized"}
+{"id": "guru-62-09", "kind": "op", "persona": "casual player saving V-Bucks; checks the shop before school"}
+{"id": "guru-62-10", "kind": "op", "persona": null}
+{"id": "guru-63-01", "kind": "op", "persona": null}
+{"id": "guru-63-02", "kind": "op", "persona": null}
+{"id": "guru-63-03", "kind": "op", "persona": "junior security analyst setting up the scanner; just wants to see it answer"}
+{"id": "guru-63-04", "kind": "two-op", "persona": null}
+{"id": "guru-63-05", "kind": "field", "persona": null}
+{"id": "guru-63-06", "kind": "op", "persona": "IT manager at a small firm; wants to know which version and type of scanner is running"}
+{"id": "guru-63-07", "kind": "field", "persona": "pen-test consultant writing a client report; wants the unprocessed results"}
+{"id": "guru-63-08", "kind": "op", "persona": null}
+{"id": "guru-63-09", "kind": "op", "persona": "night-shift SOC operator; a scan is hammering a production server"}
+{"id": "guru-63-10", "kind": "op", "persona": "security lead waiting on a long scan before a meeting"}
+{"id": "guru-64-01", "kind": "op", "persona": "Melbourne commuter on the Frankston line; trains have been delayed all week"}
+{"id": "guru-64-02", "kind": "op", "persona": null}
+{"id": "guru-64-03", "kind": "op", "persona": null}
+{"id": "guru-64-04", "kind": "op", "persona": null}
+{"id": "guru-64-05", "kind": "two-op", "persona": null}
+{"id": "guru-64-06", "kind": "op", "persona": "international student who just arrived in Melbourne; needs a travel card"}
+{"id": "guru-64-07", "kind": "field", "persona": "café owner near a tram stop; wants a screen showing upcoming trams"}
+{"id": "guru-64-08", "kind": "op", "persona": "retiree catching a bus with only a route code on a timetable leaflet"}
+{"id": "guru-64-09", "kind": "op", "persona": "data journalist mapping every route in the city"}
+{"id": "guru-64-10", "kind": "field", "persona": null}
+{"id": "guru-65-01", "kind": "field", "persona": null}
+{"id": "guru-65-02", "kind": "op", "persona": "freelancer shopping for health insurance; looking for a specific answer page"}
+{"id": "guru-65-03", "kind": "field", "persona": null}
+{"id": "guru-65-04", "kind": "op", "persona": "community health worker making flyers; wants the list of help topics"}
+{"id": "guru-65-05", "kind": "op", "persona": null}
+{"id": "guru-65-06", "kind": "op", "persona": "Spanish-speaking volunteer in Texas helping neighbours enroll"}
+{"id": "guru-65-07", "kind": "two-op", "persona": null}
+{"id": "guru-65-08", "kind": "op", "persona": "small-business owner researching coverage for staff; found a page link and wants its text"}
+{"id": "guru-65-09", "kind": "op", "persona": "bilingual nurse sharing articles with patients"}
+{"id": "guru-65-10", "kind": "op", "persona": null}
+{"id": "guru-66-01", "kind": "op", "persona": null}
+{"id": "guru-66-02", "kind": "two-op", "persona": "DevOps engineer offboarding a contractor; wants to see the team's members, then remove one"}
+{"id": "guru-66-03", "kind": "op", "persona": "developer at a bank; only has company directory login details"}
+{"id": "guru-66-04", "kind": "op", "persona": "platform engineer; app runs in a cluster and needs short-lived credentials"}
+{"id": "guru-66-05", "kind": "op", "persona": "backend developer optimising startup time; app reads a dozen secrets"}
+{"id": "guru-66-06", "kind": "op", "persona": null}
+{"id": "guru-66-07", "kind": "field", "persona": null}
+{"id": "guru-66-08", "kind": "op", "persona": "security admin turning off an unused cloud login method"}
+{"id": "guru-66-09", "kind": "op", "persona": null}
+{"id": "guru-66-10", "kind": "field", "persona": null}
+{"id": "guru-67-01", "kind": "op", "persona": "office manager at an Australian café; checking a staff member's details"}
+{"id": "guru-67-02", "kind": "op", "persona": null}
+{"id": "guru-67-03", "kind": "op", "persona": null}
+{"id": "guru-67-04", "kind": "field", "persona": "bookkeeper for a plumbing business; editing a leave request"}
+{"id": "guru-67-05", "kind": "field", "persona": null}
+{"id": "guru-67-06", "kind": "op", "persona": null}
+{"id": "guru-67-07", "kind": "op", "persona": "employee at a small retail shop; asked the owner for last fortnight's pay slip"}
+{"id": "guru-67-08", "kind": "op", "persona": "payroll officer who forgot to add a bonus to one person's pay"}
+{"id": "guru-67-09", "kind": "op", "persona": "operations lead at a cleaning company; checking hours before payday"}
+{"id": "guru-67-10", "kind": "two-op", "persona": null}
+{"id": "guru-68-01", "kind": "op", "persona": null}
+{"id": "guru-68-02", "kind": "op", "persona": "data platform lead onboarding a new analyst"}
+{"id": "guru-68-03", "kind": "field", "persona": null}
+{"id": "guru-68-04", "kind": "op", "persona": "data engineer whose nightly job step failed for a known reason"}
+{"id": "guru-68-05", "kind": "two-op", "persona": null}
+{"id": "guru-68-06", "kind": "op", "persona": null}
+{"id": "guru-68-07", "kind": "op", "persona": "analytics manager tracking when upstream data lands"}
+{"id": "guru-68-08", "kind": "op", "persona": null}
+{"id": "guru-68-09", "kind": "field", "persona": "ML engineer whose jobs are stuck waiting; looking at a resource pool"}
+{"id": "guru-68-10", "kind": "op", "persona": "IT auditor reviewing who can do what in the scheduler"}
+{"id": "guru-69-01", "kind": "field", "persona": null}
+{"id": "guru-69-02", "kind": "op", "persona": "new tabletop player confused by her character sheet"}
+{"id": "guru-69-03", "kind": "op", "persona": null}
+{"id": "guru-69-04", "kind": "op", "persona": null}
+{"id": "guru-69-05", "kind": "two-op", "persona": "dungeon master preparing loot for Friday's session"}
+{"id": "guru-69-06", "kind": "op", "persona": "wizard player picking new spells at level up"}
+{"id": "guru-69-07", "kind": "field", "persona": "game master writing NPC cards with little space"}
+{"id": "guru-69-08", "kind": "op", "persona": null}
+{"id": "guru-69-09", "kind": "op", "persona": null}
+{"id": "guru-69-10", "kind": "op", "persona": "fighter player wondering what he's good at"}
+{"id": "guru-70-01", "kind": "field", "persona": "warehouse IT admin setting up event notifications"}
+{"id": "guru-70-02", "kind": "op", "persona": null}
+{"id": "guru-70-03", "kind": "op", "persona": "hospital asset manager looking for uploaded files"}
+{"id": "guru-70-04", "kind": "op", "persona": "logistics supervisor; a rule marks pallets as 'at dock 3' wrongly"}
+{"id": "guru-70-05", "kind": "op", "persona": null}
+{"id": "guru-70-06", "kind": "two-op", "persona": "facility manager whose alert feed is too noisy"}
+{"id": "guru-70-07", "kind": "op", "persona": null}
+{"id": "guru-70-08", "kind": "op", "persona": "store operations lead who moved an RFID reader to another aisle"}
+{"id": "guru-70-09", "kind": "field", "persona": null}
+{"id": "guru-70-10", "kind": "op", "persona": null}

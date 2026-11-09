@@ -1,0 +1,78 @@
+# Glossary
+
+Terms used across the json-rag code, research documents and tickets. One meaning per term.
+
+**Family.** A fixed-schema document format the system understands, such as OpenAPI (2.0, 3.0, 3.1)
+or Postman Collection v2.1. Versions of one format are one family.
+
+**Adapter.** The one class per family that knows that family's structure: it detects the version,
+normalises the document and emits units. Nothing outside an adapter contains family-specific rules.
+
+**Unit.** A subtree of a source document that the system treats as one retrievable thing, rooted at
+a node of a declared unit type (an operation, a component schema, a Postman request). Identified by
+document URI plus RFC 6901 JSON Pointer into the original document, never into a converted copy.
+
+**Unit record.** The structured description of one unit: id, type, display name, version, parent and
+children, filterable values, text values and other values (each keyed by path relative to the unit
+root), outgoing edges, size and source position. It holds no rendered or embedded text.
+
+**Display name.** The human-readable label of a unit, such as `POST /createTestCardRanges` or
+`schema:Card`. Not an identifier.
+
+**Edge.** A typed relation leaving a unit: structural (parent, child) or a reference resolved from
+`$ref` or a name-based link. References become edges; they are not inlined into units.
+
+**Embedded text.** The string a text builder composes from a segment (reading its unit records) for a dense or sparse
+index. Several builders can produce several embedded texts for one segment. Also called a view.
+
+**Breadcrumb.** Location text (method, path, pointer, parent titles) that a text builder may add to
+embedded text. Not stored in the unit record.
+
+**Hit.** What the scorer reads: a document, the set of JSON Pointers its content covers, and the retrieved text.
+Segments project to hits; baseline chunkers that do not produce units (fixed windows, recursive
+JSON splitting) produce hits directly.
+
+**Chunk.** A piece of a document cut by a schema-blind baseline (window-512, recursive-json). A chunk
+is not a unit: it may cross unit boundaries and has no unit record.
+
+**Unit graph.** Everything an adapter emits for one document: every unit record, every edge and every diagnostic. It
+is complete even where a partition strategy ignores parts of it.
+
+**Partition strategy.** A family-agnostic function that selects or groups units (or single leaves)
+from a unit graph into segments. Operation, operation+component and leaf are partition strategies.
+
+**Segment.** What a partition strategy emits and an index stores: one or more units, or one leaf of
+a unit. A segment is what gets embedded text and is what retrieval ranks. Not a unit (a graph node)
+and not a chunk (a schema-blind baseline piece).
+
+**Leaf class.** The role an adapter assigns each scalar leaf of a unit: F (filterable: enums,
+booleans, closed-vocabulary keys, identifiers), T (natural-language text), V (other values) or R (a
+reference, which becomes an edge).
+
+**Diagnostic.** A typed record of a defect found while ingesting a document: dotted code (such as
+`ref.dangling`), severity (error, warning, info), document, pointer and message. Part of the unit
+graph. A defective document still produces a unit graph unless it cannot be parsed.
+
+**Recorded run.** A run of an experiment card that writes results: it starts from a clean tree at a
+commit reachable from `development`, and its manifest names that commit.
+
+**Scratch run.** A run that may start from any tree and writes no results or verdict.
+
+**Data class.** A workload's routing label: `restricted` (may go only to local models, Groq, or
+OpenRouter with data collection denied) or `open` (may go to any endpoint).
+
+**Index.** The immutable object `Index.build` makes from one document: its unit graph, its segments, and
+the retrieval indexes over them. Answers queries with results. Lower-case "dense index" and "sparse index"
+name its parts; "Index" alone means the whole.
+
+**Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
+text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
+minimal input, and a result wraps one.
+
+**Explicit filter.** A constraint the caller passes to a query: an exact match on a filterable value (HTTP
+method, tag, enum value) or a path prefix. Applied before ranking; when it leaves no candidate, the result
+is empty.
+
+**Extracted filter.** A constraint the rule tier pulls out of the query text itself (method words, tag
+names, enum values, path fragments). It can be wrong, so when it leaves no candidate the query reruns
+without it. Not an explicit filter.

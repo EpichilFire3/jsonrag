@@ -1,0 +1,21 @@
+ts	arm	stage	commit	harness_tag	n	metric	median	spread	unit	load	status	note
+2026-11-09T11:10:02Z	harness	gate	1e59d7b	harness-lock	1	tasks_sha256_match	1	-	bool	11.77	ok	tasks.json feb42aae...91ab1 equals P0-llm-screen harness-lock
+2026-11-09T11:10:02Z	harness	gate	1e59d7b	harness-lock	391	selftest_failures	0	-	count	11.77	ok	selftest.py 391 checks 0 failures (run at 1e59d7b on the locked files)
+2026-11-09T11:10:02Z	harness	gate	1e59d7b	harness-lock	421	verify_before_failures	0	-	count	11.77	ok	verify_corpus.py 421/421 SHA256SUMS 0 failures
+2026-11-09T11:11:38Z	frontier	gate	d386b2d	harness-lock	1	builds	0	-	bool	12.01	fail	first dry-run call rejected by OpenRouter: 400 "Reasoning is mandatory for this endpoint and cannot be disabled." (provider_name null); catalogue: anthropic/claude-sonnet-5.5 reasoning.mandatory=true, efforts max/xhigh/high/medium/low, no none; 0 replies, USD 0 logged; card not runnable as written, no fix attempted
+2026-11-09T11:11:38Z	harness	gate	d386b2d	harness-lock	421	verify_after_failures	0	-	count	12.01	ok	verify_corpus.py after: 0 failures
+2026-11-09T11:15:04Z	harness	amend	8f94284	harness-lock-2	-	-	-	-	-	12.46	void	amendment 1: compare.py --frontier-model default -> anthropic/claude-sonnet-5; voids the 4 harness gate rows at harness-lock (tasks sha, selftest, verify before, verify after); the sonnet-5.5 builds row is under the superseded card
+2026-11-09T11:15:04Z	harness	gate	8f94284	harness-lock-2	1	tasks_sha256_match	1	-	bool	12.46	ok	tasks.json feb42aae...91ab1 equals P0-llm-screen harness-lock; 11 copied files byte-identical
+2026-11-09T11:15:04Z	harness	gate	8f94284	harness-lock-2	391	selftest_failures	0	-	count	12.46	ok	selftest.py 391 checks 0 failures
+2026-11-09T11:15:04Z	harness	gate	8f94284	harness-lock-2	421	verify_before_failures	0	-	count	12.46	ok	verify_corpus.py 0 failures
+2026-11-09T11:16:41Z	frontier	dryrun	813ba5f	harness-lock-2	25	validity_points	100.0	-	points	11.78	ok	5 tasks x 5 calls, 25/25 valid, 23 fresh calls USD 0.09832 logged -> 200-call projection USD 0.855 (cap 1.50); provider Claude Platform on AWS; reasoning tokens 0; finish stop 25/25; 2 pointers-minified cells cache hits (render identical to stub-minified)
+2026-11-09T11:24:36Z	frontier	gate	813ba5f	harness-lock-2	25	replies_parse_and_grade	1	-	bool	12.09	ok	dry run: 25/25 replies returned, graded, none rejected by OpenRouter; reasoning tokens 0
+2026-11-09T11:24:36Z	frontier	aa	813ba5f	harness-lock-2	40	aa_delta_points	0.0	disc 0/40	points	14.58	ok	stub-minified rep2 - rep1 validity; both 100.0; sign-flip p 1.0; temperature dropped by OpenRouter, default sampling
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	validity_pointers-minified	95.0	-	points	14.58	ok	38/40
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	validity_stub-minified	100.0	-	points	14.58	ok	40/40
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	validity_stub-pretty	97.5	-	points	14.58	ok	39/40 (guru-09-03 length cap)
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	validity_stub-compact	95.0	-	points	14.58	ok	38/40 (guru-09-03 length cap; guru-27-04 NextToken '' fails pattern)
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	C1_points	+5.0	95CI [+0.0,+12.5]	points	14.58	ok	paired bootstrap 10000; sign-flip p 0.495; DeepSeek +5.0, Gemma +10.0 -> same sign; frontier-DeepSeek 0.0 [-10,+10] p 1.0; frontier-Gemma -5.0 [-15,+5] p 0.625
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	40	C2_points	-2.5	95CI [-7.5,+0.0]	points	14.58	ok	one discordant task (guru-27-04); sign-flip p 1.0; DeepSeek 0, Gemma 0; frontier minus each -2.5 [-7.5,0] p 1.0; outside A/A floor 0, inside 3-point margin -> rule outcome neither
+2026-11-09T11:24:36Z	frontier	measure	813ba5f	harness-lock-2	195	cost_usd_logged	1.116094	-	usd	14.58	ok	195 fresh calls (5 cache hits: identical renders); cap 1.50 not reached; balance total_usage 0.915561772 -> 2.031655772 (delta 1.116094, read 11:25:28Z; an 11:24:41Z read lagged at 2.015821772)
+2026-11-09T11:25:00Z	harness	gate	813ba5f	harness-lock-2	421	verify_after_failures	0	-	count	14.58	ok	verify_corpus.py after: 421/421 SHA256SUMS, 0 failures

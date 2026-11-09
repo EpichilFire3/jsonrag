@@ -1,0 +1,1 @@
+{"name": "medium", "bucket": "medium", "endpoint": "openrouter", "model": "google/gemma-4-31b-it", "seed": 20261109, "params": {"max_tokens": 1024, "reasoning": {"enabled": false}, "usage": {"include": true}, "provider": {"data_collection": "deny", "sort": "price"}}}
