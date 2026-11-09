@@ -17,12 +17,12 @@ import stat
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (ANN, CACHE, DATA, SUMS, WORKLOADS, component_schema_count, cyclic_schemas,  # noqa: E402
-                       data_files, gold_key, load_doc, load_lock, operations, pm_features, sha256_file, spec_version,
-                       walk, write_jsonl)
+from corpuslib import (ANN, CACHE, DATA, LOCK, SUMS, WORKLOADS, count_cyclic_schemas,  # noqa: E402
+                       derive_gold_key, detect_spec_version, find_schemas, hash_file, list_data_files,
+                       list_operations, load_doc, measure_collection, walk, write_jsonl)
 
 
-def build_rest(lock):
+def build_rest():
     out = os.path.join(DATA, "w-rest")
     typo = {}
     for c in json.load(open(os.path.join(out, "gold_corrections.json"))):
@@ -30,7 +30,7 @@ def build_rest(lock):
             typo[(c["id"].split("-")[1], " ".join(c["upstream"].split()))] = c["corrected"]
     rows = []
     for api in ("spotify", "tmdb"):
-        ops = set(operations(load_doc(os.path.join(out, f"{api}_oas.json"))))
+        ops = set(list_operations(load_doc(os.path.join(out, f"{api}_oas.json"))))
         qs = json.load(open(os.path.join(out, f"{api}_queries_upstream.json"), encoding="utf-8"))
         for i, q in enumerate(qs, 1):
             gold = []
@@ -57,7 +57,7 @@ def build_soc():
         by_op = {}
         for spec in sorted(glob.glob(os.path.join(os.path.dirname(qf), "*", "openapi.json"))):
             stats["services"] += 1
-            ops = operations(load_doc(spec))
+            ops = list_operations(load_doc(spec))
             stats["operations"] += len(ops)
             for op in ops:
                 by_op.setdefault(op, []).append(os.path.relpath(spec, out))
@@ -95,9 +95,9 @@ def build_big(lock):
         stats[name] = {"source": e["repo"], "commit": e["commit"], "commit_date": e["commit_date"], "path": e["path"],
                        "licence": e["licence"],
                        "raw_url": f"https://raw.githubusercontent.com/{repo}/{e['commit']}/{e['path']}",
-                       "spec_version": spec_version(doc), "paths": len(doc.get("paths") or {}),
-                       "operations": len(operations(doc)), "component_schemas": component_schema_count(doc),
-                       "schemas_on_ref_cycles": cyclic_schemas(doc), "bytes": os.path.getsize(path)}
+                       "spec_version": detect_spec_version(doc), "paths": len(doc.get("paths") or {}),
+                       "operations": len(list_operations(doc)), "component_schemas": len(find_schemas(doc)[0]),
+                       "schemas_on_ref_cycles": count_cyclic_schemas(doc), "bytes": os.path.getsize(path)}
     json.dump(stats, open(os.path.join(DATA, "w-big", "stats.json"), "w"), indent=1)
 
 
@@ -105,19 +105,19 @@ def build_pm(lock):
     sources = []
     for e in (e for e in lock if e["workload"] == "w-pm"):
         c = json.load(open(os.path.join(DATA, e["target"]), encoding="utf-8-sig"))
-        keys = [gold_key(it, path) for it, path, _ in walk(c.get("item"))]
+        keys = [derive_gold_key(it, path) for it, path, _ in walk(c.get("item"))]
         dup = {k for k in keys if keys.count(k) > 1}
         repo = e["repo"].split("github.com/")[1]
         sources.append({"doc": os.path.basename(e["target"]), "repo": e["repo"], "commit": e["commit"],
                         "commit_date": e["commit_date"], "path": e["path"], "licence": e["licence"],
                         "raw_url": f"https://raw.githubusercontent.com/{repo}/{e['commit']}/{e['path'].replace(' ', '%20')}",
                         "collection_name": c["info"].get("name"), "schema": c["info"].get("schema"),
-                        "ambiguous_keys": len(dup), **pm_features(c)})
+                        "ambiguous_keys": len(dup), **measure_collection(c)})
     json.dump(sources, open(os.path.join(DATA, "w-pm", "sources.json"), "w"), indent=1)
 
 
 def main():
-    lock = load_lock()
+    lock = json.load(open(LOCK, encoding="utf-8"))["entries"]
     missing = [e["target"] for e in lock if not os.path.exists(os.path.join(CACHE, e["sha256"]))]
     if missing:
         sys.exit(f"{len(missing)} cache files missing (run fetch.py first), e.g. {missing[:3]}")
@@ -125,7 +125,7 @@ def main():
         shutil.rmtree(os.path.join(DATA, w), ignore_errors=True)
     for e in lock:
         src = os.path.join(CACHE, e["sha256"])
-        if sha256_file(src) != e["sha256"]:
+        if hash_file(src) != e["sha256"]:
             sys.exit(f"cache file for {e['target']} does not match its sha256; re-run fetch.py")
         dest = os.path.join(DATA, e["target"])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -135,18 +135,18 @@ def main():
         if os.path.isdir(a):
             for f in sorted(os.listdir(a)):
                 shutil.copyfile(os.path.join(a, f), os.path.join(DATA, w, f))
-    build_rest(lock)
+    build_rest()
     build_soc()
     build_big(lock)
     build_pm(lock)
-    files = data_files()
+    files = list_data_files()
     for f in files:
         p = os.path.join(DATA, f)
         os.chmod(p, os.stat(p).st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
     if "--write-sums" in sys.argv:
         with open(SUMS, "w") as fo:
             for f in files:
-                fo.write(f"{sha256_file(os.path.join(DATA, f))}  {f}\n")
+                fo.write(f"{hash_file(os.path.join(DATA, f))}  {f}\n")
         print("SHA256SUMS rewritten")
     print(f"built {len(files)} data files in {DATA}")
 

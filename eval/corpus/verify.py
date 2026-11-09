@@ -17,8 +17,8 @@ import sys
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, QUERY_KEYS, SUMS, WORKLOADS, data_files, effective_auth, gold_key,  # noqa: E402
-                       is_v21, load_doc, operations, sha256_file, spec_version, walk)
+from corpuslib import (DATA, QUERY_KEYS, SUMS, WORKLOADS, derive_gold_key, detect_spec_version,  # noqa: E402
+                       hash_file, list_data_files, list_operations, load_doc, resolve_auth, walk)
 
 failures = []
 report = {}
@@ -33,12 +33,12 @@ def check_sums():
     for line in open(SUMS):
         h, p = line.rstrip("\n").split("  ", 1)
         expected[p] = h
-    actual = set(data_files())
+    actual = set(list_data_files())
     res = {"listed": len(expected), "present": len(actual), "matched": 0, "missing": [], "extra": [], "changed": []}
     for p, h in expected.items():
         if p not in actual:
             res["missing"].append(p)
-        elif sha256_file(os.path.join(DATA, p)) != h:
+        elif hash_file(os.path.join(DATA, p)) != h:
             res["changed"].append(p)
         else:
             res["matched"] += 1
@@ -49,7 +49,7 @@ def check_sums():
     return res
 
 
-def doc_files(w, wd):
+def list_docs(w, wd):
     if w == "w-pm":
         return sorted(glob.glob(os.path.join(wd, "*.postman_collection.json")))
     if w == "w-soc":
@@ -69,18 +69,19 @@ def main():
                "gold_ops_checked": 0, "gold_ops_missing": 0, "gold_pointers_checked": 0,
                "gold_pointers_unresolved": 0, "multi_op_queries": 0}
         docs, ops_of = {}, {}
-        for f in doc_files(w, wd):
+        for f in list_docs(w, wd):
             rel = os.path.relpath(f, wd)
             try:
                 if w == "w-pm":
                     d = json.load(open(f, encoding="utf-8-sig"))
-                    assert is_v21(d), "not a Postman v2.1 collection"
-                    ops_of[rel] = {("REQUEST", gold_key(it, p)) for it, p, _ in walk(d.get("item"))}
+                    assert isinstance(d, dict) and "v2.1" in ((d.get("info") or {}).get("schema") or ""), \
+                        "not a Postman v2.1 collection"
+                    ops_of[rel] = {("REQUEST", derive_gold_key(it, p)) for it, p, _ in walk(d.get("item"))}
                     pm_docs[rel] = d
                 else:
                     d = load_doc(f)
-                    assert spec_version(d), "not OpenAPI 3.x / Swagger 2.0"
-                    ops_of[rel] = set(operations(d))
+                    assert detect_spec_version(d), "not OpenAPI 3.x / Swagger 2.0"
+                    ops_of[rel] = set(list_operations(d))
                 rep["operations"] += len(ops_of[rel])
                 docs[rel] = d
                 rep["docs_parsed"] += 1
@@ -130,11 +131,11 @@ def main():
     for doc, rows in fx["collections"].items():
         c = pm_docs[doc]
         reqs = list(walk(c.get("item")))
-        keys = [gold_key(it, p) for it, p, _ in reqs]
+        keys = [derive_gold_key(it, p) for it, p, _ in reqs]
         dup = {k for k in keys if keys.count(k) > 1}
         want = []
         for (it, p, chain), k in zip(reqs, keys):
-            t, src = effective_auth(it, chain, c)
+            t, src = resolve_auth(it, chain, c)
             want.append({"request": k, "ambiguous_key": k in dup, "effective_auth": t, "from": src})
         if rows != want:
             fail("w-pm", f"auth_fixtures for {doc} differ from the rule")
@@ -143,7 +144,7 @@ def main():
     report["w-pm"]["auth_fixture_requests"] = n
 
     lic = json.load(open(os.path.join(DATA, "w-guru", "licences.json")))
-    guru_docs = {os.path.basename(f) for f in doc_files("w-guru", os.path.join(DATA, "w-guru"))}
+    guru_docs = {os.path.basename(f) for f in list_docs("w-guru", os.path.join(DATA, "w-guru"))}
     if set(lic) != guru_docs:
         fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
     report["w-guru"]["licence_records"] = len(lic)

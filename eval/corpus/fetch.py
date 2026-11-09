@@ -7,25 +7,27 @@
 Downloads are untrusted data: they are only hashed and stored, never executed or imported.
 Exits non-zero, listing every failure, if any download fails or its sha256 differs from the lock.
 """
+import hashlib
+import json
 import os
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import CACHE, load_lock, sha256_bytes, sha256_file  # noqa: E402
+from corpuslib import CACHE, LOCK, hash_file  # noqa: E402
 
 
 def fetch(e):
     dest = os.path.join(CACHE, e["sha256"])
-    if os.path.exists(dest) and sha256_file(dest) == e["sha256"]:
+    if os.path.exists(dest) and hash_file(dest) == e["sha256"]:
         return "cached", e
     try:
         with urllib.request.urlopen(e["raw_url"], timeout=120) as r:
             body = r.read()
     except Exception as exc:  # report, keep going
         return f"download failed: {exc}", e
-    got = sha256_bytes(body)
+    got = hashlib.sha256(body).hexdigest()
     if got != e["sha256"]:
         return f"SHA256 MISMATCH: expected {e['sha256']}, got {got}", e
     tmp = dest + ".part"
@@ -37,7 +39,7 @@ def fetch(e):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
-    entries = load_lock()
+    entries = json.load(open(LOCK, encoding="utf-8"))["entries"]
     counts, bad = {}, []
     with ThreadPoolExecutor(8) as pool:
         for status, e in pool.map(fetch, entries):
