@@ -1,0 +1,600 @@
+{"id": "guru-29-01", "equiv": [[]]}
+{"id": "guru-29-02", "equiv": [[]]}
+{"id": "guru-29-03", "equiv": [[]]}
+{"id": "guru-29-04", "equiv": [[]]}
+{"id": "guru-29-05", "equiv": [[]]}
+{"id": "guru-29-06", "equiv": [[]]}
+{"id": "guru-29-07", "equiv": [[]]}
+{"id": "guru-29-08", "equiv": [[], []]}
+{"id": "guru-29-09", "equiv": [[]]}
+{"id": "guru-29-10", "equiv": [[["POST", "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ContainerRegistry/registries/{registryName}/tasks/{taskName}/listDetails"]]]}
+{"id": "guru-29-11", "equiv": [[]]}
+{"id": "guru-29-12", "equiv": [[]]}
+{"id": "guru-29-13", "equiv": [[]]}
+{"id": "guru-29-14", "equiv": [[]]}
+{"id": "guru-29-15", "equiv": [[]]}
+{"id": "guru-29-16", "equiv": [[]]}
+{"id": "guru-29-17", "equiv": [[]]}
+{"id": "guru-29-18", "equiv": [[], []]}
+{"id": "guru-29-19", "equiv": [[]]}
+{"id": "guru-29-20", "equiv": [[]]}
+{"id": "guru-31-01", "equiv": [[]]}
+{"id": "guru-31-02", "equiv": [[]]}
+{"id": "guru-31-03", "equiv": [[]]}
+{"id": "guru-31-04", "equiv": [[]]}
+{"id": "guru-31-05", "equiv": [[]]}
+{"id": "guru-31-06", "equiv": [[]]}
+{"id": "guru-31-07", "equiv": [[]]}
+{"id": "guru-31-08", "equiv": [[]]}
+{"id": "guru-31-09", "equiv": [[]]}
+{"id": "guru-31-10", "equiv": [[], []]}
+{"id": "guru-31-11", "equiv": [[]]}
+{"id": "guru-31-12", "equiv": [[]]}
+{"id": "guru-31-13", "equiv": [[["GET", "/subscriptions/{subscriptionId}/providers/Microsoft.MachineLearningServices/workspaces"]]]}
+{"id": "guru-31-14", "equiv": [[]]}
+{"id": "guru-31-15", "equiv": [[]]}
+{"id": "guru-31-16", "equiv": [[]]}
+{"id": "guru-31-17", "equiv": [[]]}
+{"id": "guru-31-18", "equiv": [[], []]}
+{"id": "guru-31-19", "equiv": [[]]}
+{"id": "guru-31-20", "equiv": [[]]}
+{"id": "guru-32-01", "equiv": [[], []]}
+{"id": "guru-32-02", "equiv": [[]]}
+{"id": "guru-32-03", "equiv": [[]]}
+{"id": "guru-32-04", "equiv": [[]]}
+{"id": "guru-32-05", "equiv": [[]]}
+{"id": "guru-32-06", "equiv": [[]]}
+{"id": "guru-32-07", "equiv": [[]]}
+{"id": "guru-32-08", "equiv": [[]]}
+{"id": "guru-32-09", "equiv": [[]]}
+{"id": "guru-32-10", "equiv": [[]]}
+{"id": "guru-32-11", "equiv": [[]]}
+{"id": "guru-32-12", "equiv": [[]]}
+{"id": "guru-32-13", "equiv": [[]]}
+{"id": "guru-32-14", "equiv": [[]]}
+{"id": "guru-32-15", "equiv": [[], []]}
+{"id": "guru-32-16", "equiv": [[]]}
+{"id": "guru-32-17", "equiv": [[]]}
+{"id": "guru-32-18", "equiv": [[]]}
+{"id": "guru-32-19", "equiv": [[]]}
+{"id": "guru-32-20", "equiv": [[]]}
+{"id": "guru-35-01", "equiv": [[]]}
+{"id": "guru-35-02", "equiv": [[]]}
+{"id": "guru-35-03", "equiv": [[]]}
+{"id": "guru-35-04", "equiv": [[]]}
+{"id": "guru-35-05", "equiv": [[]]}
+{"id": "guru-35-06", "equiv": [[], []]}
+{"id": "guru-35-07", "equiv": [[]]}
+{"id": "guru-35-08", "equiv": [[]]}
+{"id": "guru-35-09", "equiv": [[]]}
+{"id": "guru-35-10", "equiv": [[]]}
+{"id": "guru-35-11", "equiv": [[]]}
+{"id": "guru-35-12", "equiv": [[]]}
+{"id": "guru-35-13", "equiv": [[]]}
+{"id": "guru-35-14", "equiv": [[], []]}
+{"id": "guru-35-15", "equiv": [[]]}
+{"id": "guru-35-16", "equiv": [[]]}
+{"id": "guru-35-17", "equiv": [[]]}
+{"id": "guru-35-18", "equiv": [[]]}
+{"id": "guru-35-19", "equiv": [[]]}
+{"id": "guru-35-20", "equiv": [[]]}
+{"id": "guru-36-01", "equiv": [[]]}
+{"id": "guru-36-02", "equiv": [[]]}
+{"id": "guru-36-03", "equiv": [[]]}
+{"id": "guru-36-04", "equiv": [[], []]}
+{"id": "guru-36-05", "equiv": [[]]}
+{"id": "guru-36-06", "equiv": [[]]}
+{"id": "guru-36-07", "equiv": [[]]}
+{"id": "guru-36-08", "equiv": [[]]}
+{"id": "guru-36-09", "equiv": [[]]}
+{"id": "guru-36-10", "equiv": [[]]}
+{"id": "guru-36-11", "equiv": [[]]}
+{"id": "guru-36-12", "equiv": [[], []]}
+{"id": "guru-36-13", "equiv": [[]]}
+{"id": "guru-36-14", "equiv": [[]]}
+{"id": "guru-36-15", "equiv": [[]]}
+{"id": "guru-36-16", "equiv": [[]]}
+{"id": "guru-36-17", "equiv": [[]]}
+{"id": "guru-36-18", "equiv": [[]]}
+{"id": "guru-36-19", "equiv": [[]]}
+{"id": "guru-36-20", "equiv": [[]]}
+{"id": "guru-39-01", "equiv": [[]]}
+{"id": "guru-39-02", "equiv": [[]]}
+{"id": "guru-39-03", "equiv": [[]]}
+{"id": "guru-39-04", "equiv": [[]]}
+{"id": "guru-39-05", "equiv": [[], []]}
+{"id": "guru-39-06", "equiv": [[]]}
+{"id": "guru-39-07", "equiv": [[]]}
+{"id": "guru-39-08", "equiv": [[]]}
+{"id": "guru-39-09", "equiv": [[]]}
+{"id": "guru-39-10", "equiv": [[]]}
+{"id": "guru-39-11", "equiv": [[]]}
+{"id": "guru-39-12", "equiv": [[]]}
+{"id": "guru-39-13", "equiv": [[]]}
+{"id": "guru-39-14", "equiv": [[]]}
+{"id": "guru-39-15", "equiv": [[]]}
+{"id": "guru-39-16", "equiv": [[]]}
+{"id": "guru-39-17", "equiv": [[]]}
+{"id": "guru-39-18", "equiv": [[]]}
+{"id": "guru-39-19", "equiv": [[]]}
+{"id": "guru-39-20", "equiv": [[], []]}
+{"id": "guru-40-01", "equiv": [[]]}
+{"id": "guru-40-02", "equiv": [[]]}
+{"id": "guru-40-03", "equiv": [[]]}
+{"id": "guru-40-04", "equiv": [[]]}
+{"id": "guru-40-05", "equiv": [[]]}
+{"id": "guru-40-06", "equiv": [[]]}
+{"id": "guru-40-07", "equiv": [[]]}
+{"id": "guru-40-08", "equiv": [[]]}
+{"id": "guru-40-09", "equiv": [[]]}
+{"id": "guru-40-10", "equiv": [[], []]}
+{"id": "guru-40-11", "equiv": [[]]}
+{"id": "guru-40-12", "equiv": [[]]}
+{"id": "guru-40-13", "equiv": [[]]}
+{"id": "guru-40-14", "equiv": [[]]}
+{"id": "guru-40-15", "equiv": [[], []]}
+{"id": "guru-40-16", "equiv": [[]]}
+{"id": "guru-40-17", "equiv": [[]]}
+{"id": "guru-40-18", "equiv": [[]]}
+{"id": "guru-40-19", "equiv": [[]]}
+{"id": "guru-40-20", "equiv": [[]]}
+{"id": "guru-41-01", "equiv": [[]]}
+{"id": "guru-41-02", "equiv": [[]]}
+{"id": "guru-41-03", "equiv": [[]]}
+{"id": "guru-41-04", "equiv": [[]]}
+{"id": "guru-41-05", "equiv": [[]]}
+{"id": "guru-41-06", "equiv": [[], []]}
+{"id": "guru-41-07", "equiv": [[]]}
+{"id": "guru-41-08", "equiv": [[]]}
+{"id": "guru-41-09", "equiv": [[]]}
+{"id": "guru-41-10", "equiv": [[]]}
+{"id": "guru-41-11", "equiv": [[]]}
+{"id": "guru-41-12", "equiv": [[]]}
+{"id": "guru-41-13", "equiv": [[]]}
+{"id": "guru-41-14", "equiv": [[]]}
+{"id": "guru-41-15", "equiv": [[]]}
+{"id": "guru-41-16", "equiv": [[]]}
+{"id": "guru-41-17", "equiv": [[], []]}
+{"id": "guru-41-18", "equiv": [[]]}
+{"id": "guru-41-19", "equiv": [[]]}
+{"id": "guru-41-20", "equiv": [[]]}
+{"id": "guru-42-01", "equiv": [[]]}
+{"id": "guru-42-02", "equiv": [[]]}
+{"id": "guru-42-03", "equiv": [[]]}
+{"id": "guru-42-04", "equiv": [[]]}
+{"id": "guru-42-05", "equiv": [[]]}
+{"id": "guru-42-06", "equiv": [[]]}
+{"id": "guru-42-07", "equiv": [[]]}
+{"id": "guru-42-08", "equiv": [[], []]}
+{"id": "guru-42-09", "equiv": [[]]}
+{"id": "guru-42-10", "equiv": [[]]}
+{"id": "guru-42-11", "equiv": [[]]}
+{"id": "guru-42-12", "equiv": [[]]}
+{"id": "guru-42-13", "equiv": [[]]}
+{"id": "guru-42-14", "equiv": [[]]}
+{"id": "guru-42-15", "equiv": [[], []]}
+{"id": "guru-42-16", "equiv": [[]]}
+{"id": "guru-42-17", "equiv": [[]]}
+{"id": "guru-42-18", "equiv": [[]]}
+{"id": "guru-42-19", "equiv": [[]]}
+{"id": "guru-42-20", "equiv": [[]]}
+{"id": "guru-43-01", "equiv": [[]]}
+{"id": "guru-43-02", "equiv": [[]]}
+{"id": "guru-43-03", "equiv": [[]]}
+{"id": "guru-43-04", "equiv": [[]]}
+{"id": "guru-43-05", "equiv": [[]]}
+{"id": "guru-43-06", "equiv": [[], []]}
+{"id": "guru-43-07", "equiv": [[]]}
+{"id": "guru-43-08", "equiv": [[]]}
+{"id": "guru-43-09", "equiv": [[]]}
+{"id": "guru-43-10", "equiv": [[]]}
+{"id": "guru-43-11", "equiv": [[]]}
+{"id": "guru-43-12", "equiv": [[]]}
+{"id": "guru-43-13", "equiv": [[]]}
+{"id": "guru-43-14", "equiv": [[]]}
+{"id": "guru-43-15", "equiv": [[], []]}
+{"id": "guru-43-16", "equiv": [[]]}
+{"id": "guru-43-17", "equiv": [[]]}
+{"id": "guru-43-18", "equiv": [[]]}
+{"id": "guru-43-19", "equiv": [[]]}
+{"id": "guru-43-20", "equiv": [[]]}
+{"id": "guru-44-01", "equiv": [[]]}
+{"id": "guru-44-02", "equiv": [[]]}
+{"id": "guru-44-03", "equiv": [[]]}
+{"id": "guru-44-04", "equiv": [[]]}
+{"id": "guru-44-05", "equiv": [[]]}
+{"id": "guru-44-06", "equiv": [[], []]}
+{"id": "guru-44-07", "equiv": [[]]}
+{"id": "guru-44-08", "equiv": [[]]}
+{"id": "guru-44-09", "equiv": [[]]}
+{"id": "guru-44-10", "equiv": [[]]}
+{"id": "guru-44-11", "equiv": [[]]}
+{"id": "guru-44-12", "equiv": [[]]}
+{"id": "guru-44-13", "equiv": [[]]}
+{"id": "guru-44-14", "equiv": [[]]}
+{"id": "guru-44-15", "equiv": [[]]}
+{"id": "guru-44-16", "equiv": [[], []]}
+{"id": "guru-44-17", "equiv": [[]]}
+{"id": "guru-44-18", "equiv": [[]]}
+{"id": "guru-44-19", "equiv": [[]]}
+{"id": "guru-44-20", "equiv": [[]]}
+{"id": "guru-45-01", "equiv": [[]]}
+{"id": "guru-45-02", "equiv": [[]]}
+{"id": "guru-45-03", "equiv": [[]]}
+{"id": "guru-45-04", "equiv": [[]]}
+{"id": "guru-45-05", "equiv": [[]]}
+{"id": "guru-45-06", "equiv": [[]]}
+{"id": "guru-45-07", "equiv": [[]]}
+{"id": "guru-45-08", "equiv": [[]]}
+{"id": "guru-45-09", "equiv": [[], []]}
+{"id": "guru-45-10", "equiv": [[]]}
+{"id": "guru-45-11", "equiv": [[]]}
+{"id": "guru-45-12", "equiv": [[]]}
+{"id": "guru-45-13", "equiv": [[]]}
+{"id": "guru-45-14", "equiv": [[]]}
+{"id": "guru-45-15", "equiv": [[]]}
+{"id": "guru-45-16", "equiv": [[]]}
+{"id": "guru-45-17", "equiv": [[], []]}
+{"id": "guru-45-18", "equiv": [[]]}
+{"id": "guru-45-19", "equiv": [[]]}
+{"id": "guru-45-20", "equiv": [[]]}
+{"id": "guru-63-01", "equiv": [[]]}
+{"id": "guru-63-02", "equiv": [[]]}
+{"id": "guru-63-03", "equiv": [[]]}
+{"id": "guru-63-04", "equiv": [[], []]}
+{"id": "guru-63-05", "equiv": [[]]}
+{"id": "guru-63-06", "equiv": [[]]}
+{"id": "guru-63-07", "equiv": [[]]}
+{"id": "guru-63-08", "equiv": [[]]}
+{"id": "guru-63-09", "equiv": [[]]}
+{"id": "guru-63-10", "equiv": [[]]}
+{"id": "guru-63-11", "equiv": [[]]}
+{"id": "guru-63-12", "equiv": [[], []]}
+{"id": "guru-63-13", "equiv": [[]]}
+{"id": "guru-63-14", "equiv": [[]]}
+{"id": "guru-63-15", "equiv": [[]]}
+{"id": "guru-63-16", "equiv": [[]]}
+{"id": "guru-63-17", "equiv": [[]]}
+{"id": "guru-63-18", "equiv": [[]]}
+{"id": "guru-63-19", "equiv": [[]]}
+{"id": "guru-63-20", "equiv": [[]]}
+{"id": "guru-64-01", "equiv": [[]]}
+{"id": "guru-64-02", "equiv": [[]]}
+{"id": "guru-64-03", "equiv": [[]]}
+{"id": "guru-64-04", "equiv": [[]]}
+{"id": "guru-64-05", "equiv": [[], []]}
+{"id": "guru-64-06", "equiv": [[]]}
+{"id": "guru-64-07", "equiv": [[["GET", "/v3/departures/route_type/{route_type}/stop/{stop_id}"]]]}
+{"id": "guru-64-08", "equiv": [[]]}
+{"id": "guru-64-09", "equiv": [[]]}
+{"id": "guru-64-10", "equiv": [[]]}
+{"id": "guru-64-11", "equiv": [[], []]}
+{"id": "guru-64-12", "equiv": [[]]}
+{"id": "guru-64-13", "equiv": [[]]}
+{"id": "guru-64-14", "equiv": [[]]}
+{"id": "guru-64-15", "equiv": [[]]}
+{"id": "guru-64-16", "equiv": [[]]}
+{"id": "guru-64-17", "equiv": [[]]}
+{"id": "guru-64-18", "equiv": [[]]}
+{"id": "guru-64-19", "equiv": [[]]}
+{"id": "guru-64-20", "equiv": [[]]}
+{"id": "guru-65-01", "equiv": [[]]}
+{"id": "guru-65-02", "equiv": [[]]}
+{"id": "guru-65-03", "equiv": [[]]}
+{"id": "guru-65-04", "equiv": [[]]}
+{"id": "guru-65-05", "equiv": [[]]}
+{"id": "guru-65-06", "equiv": [[]]}
+{"id": "guru-65-07", "equiv": [[], []]}
+{"id": "guru-65-08", "equiv": [[]]}
+{"id": "guru-65-09", "equiv": [[]]}
+{"id": "guru-65-10", "equiv": [[]]}
+{"id": "guru-65-11", "equiv": [[]]}
+{"id": "guru-65-12", "equiv": [[]]}
+{"id": "guru-65-13", "equiv": [[]]}
+{"id": "guru-65-14", "equiv": [[]]}
+{"id": "guru-65-15", "equiv": [[], []]}
+{"id": "guru-65-16", "equiv": [[]]}
+{"id": "guru-65-17", "equiv": [[]]}
+{"id": "guru-65-18", "equiv": [[]]}
+{"id": "guru-65-19", "equiv": [[]]}
+{"id": "guru-65-20", "equiv": [[]]}
+{"id": "guru-66-01", "equiv": [[]]}
+{"id": "guru-66-02", "equiv": [[], []]}
+{"id": "guru-66-03", "equiv": [[]]}
+{"id": "guru-66-04", "equiv": [[]]}
+{"id": "guru-66-05", "equiv": [[]]}
+{"id": "guru-66-06", "equiv": [[]]}
+{"id": "guru-66-07", "equiv": [[]]}
+{"id": "guru-66-08", "equiv": [[]]}
+{"id": "guru-66-09", "equiv": [[]]}
+{"id": "guru-66-10", "equiv": [[]]}
+{"id": "guru-66-11", "equiv": [[]]}
+{"id": "guru-66-12", "equiv": [[]]}
+{"id": "guru-66-13", "equiv": [[]]}
+{"id": "guru-66-14", "equiv": [[]]}
+{"id": "guru-66-15", "equiv": [[]]}
+{"id": "guru-66-16", "equiv": [[]]}
+{"id": "guru-66-17", "equiv": [[]]}
+{"id": "guru-66-18", "equiv": [[]]}
+{"id": "guru-66-19", "equiv": [[], [["GET", "/resources/{account}"]]]}
+{"id": "guru-66-20", "equiv": [[]]}
+{"id": "guru-67-01", "equiv": [[]]}
+{"id": "guru-67-02", "equiv": [[]]}
+{"id": "guru-67-03", "equiv": [[]]}
+{"id": "guru-67-04", "equiv": [[]]}
+{"id": "guru-67-05", "equiv": [[]]}
+{"id": "guru-67-06", "equiv": [[]]}
+{"id": "guru-67-07", "equiv": [[]]}
+{"id": "guru-67-08", "equiv": [[]]}
+{"id": "guru-67-09", "equiv": [[]]}
+{"id": "guru-67-10", "equiv": [[], []]}
+{"id": "guru-67-11", "equiv": [[]]}
+{"id": "guru-67-12", "equiv": [[]]}
+{"id": "guru-67-13", "equiv": [[]]}
+{"id": "guru-67-14", "equiv": [[]]}
+{"id": "guru-67-15", "equiv": [[]]}
+{"id": "guru-67-16", "equiv": [[]]}
+{"id": "guru-67-17", "equiv": [[]]}
+{"id": "guru-67-18", "equiv": [[]]}
+{"id": "guru-67-19", "equiv": [[], []]}
+{"id": "guru-67-20", "equiv": [[]]}
+{"id": "guru-68-01", "equiv": [[]]}
+{"id": "guru-68-02", "equiv": [[]]}
+{"id": "guru-68-03", "equiv": [[]]}
+{"id": "guru-68-04", "equiv": [[]]}
+{"id": "guru-68-05", "equiv": [[], []]}
+{"id": "guru-68-06", "equiv": [[]]}
+{"id": "guru-68-07", "equiv": [[]]}
+{"id": "guru-68-08", "equiv": [[]]}
+{"id": "guru-68-09", "equiv": [[]]}
+{"id": "guru-68-10", "equiv": [[]]}
+{"id": "guru-68-11", "equiv": [[]]}
+{"id": "guru-68-12", "equiv": [[]]}
+{"id": "guru-68-13", "equiv": [[]]}
+{"id": "guru-68-14", "equiv": [[]]}
+{"id": "guru-68-15", "equiv": [[], []]}
+{"id": "guru-68-16", "equiv": [[]]}
+{"id": "guru-68-17", "equiv": [[]]}
+{"id": "guru-68-18", "equiv": [[]]}
+{"id": "guru-68-19", "equiv": [[]]}
+{"id": "guru-68-20", "equiv": [[]]}
+{"id": "guru-69-01", "equiv": [[]]}
+{"id": "guru-69-02", "equiv": [[]]}
+{"id": "guru-69-03", "equiv": [[]]}
+{"id": "guru-69-04", "equiv": [[]]}
+{"id": "guru-69-05", "equiv": [[], []]}
+{"id": "guru-69-06", "equiv": [[["GET", "/api/{endpoint}"]]]}
+{"id": "guru-69-07", "equiv": [[]]}
+{"id": "guru-69-08", "equiv": [[]]}
+{"id": "guru-69-09", "equiv": [[]]}
+{"id": "guru-69-10", "equiv": [[]]}
+{"id": "guru-69-11", "equiv": [[]]}
+{"id": "guru-69-12", "equiv": [[]]}
+{"id": "guru-69-13", "equiv": [[]]}
+{"id": "guru-69-14", "equiv": [[]]}
+{"id": "guru-69-15", "equiv": [[]]}
+{"id": "guru-69-16", "equiv": [[]]}
+{"id": "guru-69-17", "equiv": [[]]}
+{"id": "guru-69-18", "equiv": [[]]}
+{"id": "guru-69-19", "equiv": [[], []]}
+{"id": "guru-69-20", "equiv": [[]]}
+{"id": "guru-70-01", "equiv": [[]]}
+{"id": "guru-70-02", "equiv": [[]]}
+{"id": "guru-70-03", "equiv": [[]]}
+{"id": "guru-70-04", "equiv": [[]]}
+{"id": "guru-70-05", "equiv": [[]]}
+{"id": "guru-70-06", "equiv": [[], []]}
+{"id": "guru-70-07", "equiv": [[]]}
+{"id": "guru-70-08", "equiv": [[]]}
+{"id": "guru-70-09", "equiv": [[]]}
+{"id": "guru-70-10", "equiv": [[]]}
+{"id": "guru-70-11", "equiv": [[]]}
+{"id": "guru-70-12", "equiv": [[]]}
+{"id": "guru-70-13", "equiv": [[]]}
+{"id": "guru-70-14", "equiv": [[]]}
+{"id": "guru-70-15", "equiv": [[], []]}
+{"id": "guru-70-16", "equiv": [[]]}
+{"id": "guru-70-17", "equiv": [[]]}
+{"id": "guru-70-18", "equiv": [[]]}
+{"id": "guru-70-19", "equiv": [[]]}
+{"id": "guru-70-20", "equiv": [[]]}
+{"id": "guru-71-01", "equiv": [[]]}
+{"id": "guru-71-02", "equiv": [[]]}
+{"id": "guru-71-03", "equiv": [[]]}
+{"id": "guru-71-04", "equiv": [[]]}
+{"id": "guru-71-05", "equiv": [[]]}
+{"id": "guru-71-06", "equiv": [[], []]}
+{"id": "guru-71-07", "equiv": [[]]}
+{"id": "guru-71-08", "equiv": [[]]}
+{"id": "guru-71-09", "equiv": [[]]}
+{"id": "guru-71-10", "equiv": [[]]}
+{"id": "guru-72-01", "equiv": [[]]}
+{"id": "guru-72-02", "equiv": [[]]}
+{"id": "guru-72-03", "equiv": [[]]}
+{"id": "guru-72-04", "equiv": [[], []]}
+{"id": "guru-72-05", "equiv": [[]]}
+{"id": "guru-72-06", "equiv": [[]]}
+{"id": "guru-72-07", "equiv": [[]]}
+{"id": "guru-72-08", "equiv": [[]]}
+{"id": "guru-72-09", "equiv": [[]]}
+{"id": "guru-72-10", "equiv": [[]]}
+{"id": "guru-73-01", "equiv": [[]]}
+{"id": "guru-73-02", "equiv": [[]]}
+{"id": "guru-73-03", "equiv": [[], []]}
+{"id": "guru-73-04", "equiv": [[]]}
+{"id": "guru-73-05", "equiv": [[]]}
+{"id": "guru-73-06", "equiv": [[]]}
+{"id": "guru-73-07", "equiv": [[]]}
+{"id": "guru-73-08", "equiv": [[]]}
+{"id": "guru-73-09", "equiv": [[]]}
+{"id": "guru-73-10", "equiv": [[]]}
+{"id": "guru-74-01", "equiv": [[]]}
+{"id": "guru-74-02", "equiv": [[]]}
+{"id": "guru-74-03", "equiv": [[]]}
+{"id": "guru-74-04", "equiv": [[]]}
+{"id": "guru-74-05", "equiv": [[]]}
+{"id": "guru-74-06", "equiv": [[]]}
+{"id": "guru-74-07", "equiv": [[]]}
+{"id": "guru-74-08", "equiv": [[], []]}
+{"id": "guru-74-09", "equiv": [[]]}
+{"id": "guru-74-10", "equiv": [[]]}
+{"id": "guru-75-01", "equiv": [[]]}
+{"id": "guru-75-02", "equiv": [[]]}
+{"id": "guru-75-03", "equiv": [[]]}
+{"id": "guru-75-04", "equiv": [[], []]}
+{"id": "guru-75-05", "equiv": [[]]}
+{"id": "guru-75-06", "equiv": [[]]}
+{"id": "guru-75-07", "equiv": [[]]}
+{"id": "guru-75-08", "equiv": [[]]}
+{"id": "guru-75-09", "equiv": [[]]}
+{"id": "guru-75-10", "equiv": [[]]}
+{"id": "guru-76-01", "equiv": [[]]}
+{"id": "guru-76-02", "equiv": [[]]}
+{"id": "guru-76-03", "equiv": [[]]}
+{"id": "guru-76-04", "equiv": [[]]}
+{"id": "guru-76-05", "equiv": [[]]}
+{"id": "guru-76-06", "equiv": [[]]}
+{"id": "guru-76-07", "equiv": [[]]}
+{"id": "guru-76-08", "equiv": [[], []]}
+{"id": "guru-76-09", "equiv": [[]]}
+{"id": "guru-76-10", "equiv": [[]]}
+{"id": "guru-77-01", "equiv": [[["PUT", "/authentication/appkey"]]]}
+{"id": "guru-77-02", "equiv": [[], []]}
+{"id": "guru-77-03", "equiv": [[]]}
+{"id": "guru-77-04", "equiv": [[]]}
+{"id": "guru-77-05", "equiv": [[["PATCH", "/authentication/authkey"]]]}
+{"id": "guru-77-06", "equiv": [[]]}
+{"id": "guru-77-07", "equiv": [[["POST", "/authkey"], ["GET", "/authentication/authkey"], ["GET", "/authkey"]]]}
+{"id": "guru-77-08", "equiv": [[["POST", "/authentication/appkey"]]]}
+{"id": "guru-77-09", "equiv": [[]]}
+{"id": "guru-77-10", "equiv": [[["PATCH", "/authentication/appkey"]]]}
+{"id": "guru-78-01", "equiv": [[], [["POST", "/senders/list.json"]]]}
+{"id": "guru-78-02", "equiv": [[]]}
+{"id": "guru-78-03", "equiv": [[]]}
+{"id": "guru-78-04", "equiv": [[]]}
+{"id": "guru-78-05", "equiv": [[]]}
+{"id": "guru-78-06", "equiv": [[]]}
+{"id": "guru-78-07", "equiv": [[]]}
+{"id": "guru-78-08", "equiv": [[]]}
+{"id": "guru-78-09", "equiv": [[]]}
+{"id": "guru-78-10", "equiv": [[]]}
+{"id": "guru-79-01", "equiv": [[]]}
+{"id": "guru-79-02", "equiv": [[]]}
+{"id": "guru-79-03", "equiv": [[]]}
+{"id": "guru-79-04", "equiv": [[]]}
+{"id": "guru-79-05", "equiv": [[]]}
+{"id": "guru-79-06", "equiv": [[]]}
+{"id": "guru-79-07", "equiv": [[["GET", "/homepagev2"]]]}
+{"id": "guru-79-08", "equiv": [[], []]}
+{"id": "guru-79-09", "equiv": [[]]}
+{"id": "guru-79-10", "equiv": [[]]}
+{"id": "guru-80-01", "equiv": [[]]}
+{"id": "guru-80-02", "equiv": [[]]}
+{"id": "guru-80-03", "equiv": [[]]}
+{"id": "guru-80-04", "equiv": [[]]}
+{"id": "guru-80-05", "equiv": [[]]}
+{"id": "guru-80-06", "equiv": [[]]}
+{"id": "guru-80-07", "equiv": [[], []]}
+{"id": "guru-80-08", "equiv": [[]]}
+{"id": "guru-80-09", "equiv": [[]]}
+{"id": "guru-80-10", "equiv": [[["POST", "/porting_orders/{id}/actions/cancel"]]]}
+{"id": "guru-81-01", "equiv": [[["POST", "/v3/sourceAccounts/{sourceAccountId}/fundingRequest"]]]}
+{"id": "guru-81-02", "equiv": [[]]}
+{"id": "guru-81-03", "equiv": [[["GET", "/v3/payees"]]]}
+{"id": "guru-81-04", "equiv": [[]]}
+{"id": "guru-81-05", "equiv": [[]]}
+{"id": "guru-81-06", "equiv": [[]]}
+{"id": "guru-81-07", "equiv": [[["GET", "/v3/payees/payors/{payorId}/invitationStatus"]]]}
+{"id": "guru-81-08", "equiv": [[["GET", "/v3/paymentaudit/payouts"]]]}
+{"id": "guru-81-09", "equiv": [[]]}
+{"id": "guru-81-10", "equiv": [[["POST", "/v3/payees/{payeeId}/invite"]], [["GET", "/v3/payees/batch/{batchId}"]]]}
+{"id": "guru-82-01", "equiv": [[]]}
+{"id": "guru-82-02", "equiv": [[]]}
+{"id": "guru-82-03", "equiv": [[]]}
+{"id": "guru-82-04", "equiv": [[]]}
+{"id": "guru-82-05", "equiv": [[], []]}
+{"id": "guru-82-06", "equiv": [[]]}
+{"id": "guru-82-07", "equiv": [[]]}
+{"id": "guru-82-08", "equiv": [[]]}
+{"id": "guru-82-09", "equiv": [[]]}
+{"id": "guru-82-10", "equiv": [[]]}
+{"id": "guru-83-01", "equiv": [[["GET", "/health"]]]}
+{"id": "guru-83-02", "equiv": [[], []]}
+{"id": "guru-83-03", "equiv": [[]]}
+{"id": "guru-83-04", "equiv": [[]]}
+{"id": "guru-83-05", "equiv": [[]]}
+{"id": "guru-83-06", "equiv": [[]]}
+{"id": "guru-83-07", "equiv": [[]]}
+{"id": "guru-83-08", "equiv": [[]]}
+{"id": "guru-83-09", "equiv": [[]]}
+{"id": "guru-83-10", "equiv": [[]]}
+{"id": "guru-84-01", "equiv": [[]]}
+{"id": "guru-84-02", "equiv": [[], []]}
+{"id": "guru-84-03", "equiv": [[]]}
+{"id": "guru-84-04", "equiv": [[["GET", "/chat/users/{userId}/messages"]]]}
+{"id": "guru-84-05", "equiv": [[]]}
+{"id": "guru-84-06", "equiv": [[]]}
+{"id": "guru-84-07", "equiv": [[]]}
+{"id": "guru-84-08", "equiv": [[]]}
+{"id": "guru-84-09", "equiv": [[]]}
+{"id": "guru-84-10", "equiv": [[]]}
+{"id": "guru-85-01", "equiv": [[]]}
+{"id": "guru-85-02", "equiv": [[]]}
+{"id": "guru-85-03", "equiv": [[]]}
+{"id": "guru-85-04", "equiv": [[]]}
+{"id": "guru-85-05", "equiv": [[]]}
+{"id": "guru-85-06", "equiv": [[]]}
+{"id": "guru-85-07", "equiv": [[]]}
+{"id": "guru-85-08", "equiv": [[], []]}
+{"id": "guru-85-09", "equiv": [[]]}
+{"id": "guru-85-10", "equiv": [[]]}
+{"id": "guru-86-01", "equiv": [[]]}
+{"id": "guru-86-02", "equiv": [[]]}
+{"id": "guru-86-03", "equiv": [[]]}
+{"id": "guru-86-04", "equiv": [[]]}
+{"id": "guru-86-05", "equiv": [[], []]}
+{"id": "guru-86-06", "equiv": [[]]}
+{"id": "guru-86-07", "equiv": [[]]}
+{"id": "guru-86-08", "equiv": [[]]}
+{"id": "guru-86-09", "equiv": [[]]}
+{"id": "guru-86-10", "equiv": [[]]}
+{"id": "guru-87-01", "equiv": [[]]}
+{"id": "guru-87-02", "equiv": [[]]}
+{"id": "guru-87-03", "equiv": [[]]}
+{"id": "guru-87-04", "equiv": [[]]}
+{"id": "guru-87-05", "equiv": [[]]}
+{"id": "guru-87-06", "equiv": [[]]}
+{"id": "guru-87-07", "equiv": [[]]}
+{"id": "guru-87-08", "equiv": [[]]}
+{"id": "guru-87-09", "equiv": [[], []]}
+{"id": "guru-87-10", "equiv": [[]]}
+{"id": "guru-88-01", "equiv": [[], []]}
+{"id": "guru-88-02", "equiv": [[]]}
+{"id": "guru-88-03", "equiv": [[]]}
+{"id": "guru-88-04", "equiv": [[]]}
+{"id": "guru-88-05", "equiv": [[]]}
+{"id": "guru-88-06", "equiv": [[]]}
+{"id": "guru-88-07", "equiv": [[]]}
+{"id": "guru-88-08", "equiv": [[]]}
+{"id": "guru-88-09", "equiv": [[]]}
+{"id": "guru-88-10", "equiv": [[]]}
+{"id": "guru-89-01", "equiv": [[]]}
+{"id": "guru-89-02", "equiv": [[]]}
+{"id": "guru-89-03", "equiv": [[]]}
+{"id": "guru-89-04", "equiv": [[]]}
+{"id": "guru-89-05", "equiv": [[]]}
+{"id": "guru-89-06", "equiv": [[]]}
+{"id": "guru-89-07", "equiv": [[]]}
+{"id": "guru-89-08", "equiv": [[], []]}
+{"id": "guru-89-09", "equiv": [[]]}
+{"id": "guru-89-10", "equiv": [[]]}
+{"id": "guru-90-01", "equiv": [[]]}
+{"id": "guru-90-02", "equiv": [[], []]}
+{"id": "guru-90-03", "equiv": [[]]}
+{"id": "guru-90-04", "equiv": [[]]}
+{"id": "guru-90-05", "equiv": [[]]}
+{"id": "guru-90-06", "equiv": [[]]}
+{"id": "guru-90-07", "equiv": [[]]}
+{"id": "guru-90-08", "equiv": [[]]}
+{"id": "guru-90-09", "equiv": [[]]}
+{"id": "guru-90-10", "equiv": [[]]}

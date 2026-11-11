@@ -49,6 +49,18 @@ class Query:
 
 
 @dataclass(frozen=True)
+class GoldEquiv:
+    """One gold_equiv.jsonl row: per gold op, the other ops of the same doc that answer the query equally well."""
+    id: str
+    equiv: list[list[list[str]]]
+
+
+# Workloads whose queries on a doc with more than EQUIV_MIN_OPS - 1 operations each carry one gold_equiv row.
+EQUIV_WORKLOADS = ("w-guru", "w-big")
+EQUIV_MIN_OPS = 11
+
+
+@dataclass(frozen=True)
 class CollectionStats:
     """Shape of one Postman collection; field order is the key order in w-pm/sources.json."""
     requests: int

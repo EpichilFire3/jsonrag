@@ -1,0 +1,300 @@
+{"id": "big-github-001", "equiv": [[], []]}
+{"id": "big-github-002", "equiv": [[]]}
+{"id": "big-github-003", "equiv": [[]]}
+{"id": "big-github-004", "equiv": [[]]}
+{"id": "big-github-005", "equiv": [[]]}
+{"id": "big-github-006", "equiv": [[]]}
+{"id": "big-github-007", "equiv": [[]]}
+{"id": "big-github-008", "equiv": [[]]}
+{"id": "big-github-009", "equiv": [[]]}
+{"id": "big-github-010", "equiv": [[]]}
+{"id": "big-github-011", "equiv": [[["DELETE", "/teams/{team_id}/repos/{owner}/{repo}"]]]}
+{"id": "big-github-012", "equiv": [[]]}
+{"id": "big-github-013", "equiv": [[]]}
+{"id": "big-github-014", "equiv": [[]]}
+{"id": "big-github-015", "equiv": [[], []]}
+{"id": "big-github-016", "equiv": [[]]}
+{"id": "big-github-017", "equiv": [[["PATCH", "/teams/{team_id}"]]]}
+{"id": "big-github-018", "equiv": [[]]}
+{"id": "big-github-019", "equiv": [[]]}
+{"id": "big-github-020", "equiv": [[]]}
+{"id": "big-github-021", "equiv": [[]]}
+{"id": "big-github-022", "equiv": [[]]}
+{"id": "big-github-023", "equiv": [[]]}
+{"id": "big-github-024", "equiv": [[], []]}
+{"id": "big-github-025", "equiv": [[]]}
+{"id": "big-github-026", "equiv": [[]]}
+{"id": "big-github-027", "equiv": [[]]}
+{"id": "big-github-028", "equiv": [[]]}
+{"id": "big-github-029", "equiv": [[]]}
+{"id": "big-github-030", "equiv": [[]]}
+{"id": "big-github-031", "equiv": [[]]}
+{"id": "big-github-032", "equiv": [[]]}
+{"id": "big-github-033", "equiv": [[]]}
+{"id": "big-github-034", "equiv": [[]]}
+{"id": "big-github-035", "equiv": [[]]}
+{"id": "big-github-036", "equiv": [[]]}
+{"id": "big-github-037", "equiv": [[]]}
+{"id": "big-github-038", "equiv": [[]]}
+{"id": "big-github-039", "equiv": [[]]}
+{"id": "big-github-040", "equiv": [[]]}
+{"id": "big-github-041", "equiv": [[]]}
+{"id": "big-github-042", "equiv": [[], []]}
+{"id": "big-github-043", "equiv": [[]]}
+{"id": "big-github-044", "equiv": [[]]}
+{"id": "big-github-045", "equiv": [[]]}
+{"id": "big-github-046", "equiv": [[]]}
+{"id": "big-github-047", "equiv": [[]]}
+{"id": "big-github-048", "equiv": [[]]}
+{"id": "big-github-049", "equiv": [[]]}
+{"id": "big-github-050", "equiv": [[]]}
+{"id": "big-github-051", "equiv": [[]]}
+{"id": "big-github-052", "equiv": [[]]}
+{"id": "big-github-053", "equiv": [[]]}
+{"id": "big-github-054", "equiv": [[], []]}
+{"id": "big-github-055", "equiv": [[]]}
+{"id": "big-github-056", "equiv": [[], []]}
+{"id": "big-github-057", "equiv": [[]]}
+{"id": "big-github-058", "equiv": [[]]}
+{"id": "big-github-059", "equiv": [[]]}
+{"id": "big-github-060", "equiv": [[]]}
+{"id": "big-github-061", "equiv": [[]]}
+{"id": "big-github-062", "equiv": [[]]}
+{"id": "big-github-063", "equiv": [[]]}
+{"id": "big-github-064", "equiv": [[]]}
+{"id": "big-github-065", "equiv": [[]]}
+{"id": "big-github-066", "equiv": [[], []]}
+{"id": "big-github-067", "equiv": [[], []]}
+{"id": "big-github-068", "equiv": [[]]}
+{"id": "big-github-069", "equiv": [[]]}
+{"id": "big-github-070", "equiv": [[]]}
+{"id": "big-github-071", "equiv": [[]]}
+{"id": "big-github-072", "equiv": [[]]}
+{"id": "big-github-073", "equiv": [[]]}
+{"id": "big-github-074", "equiv": [[]]}
+{"id": "big-github-075", "equiv": [[]]}
+{"id": "big-github-076", "equiv": [[]]}
+{"id": "big-github-077", "equiv": [[]]}
+{"id": "big-github-078", "equiv": [[]]}
+{"id": "big-github-079", "equiv": [[]]}
+{"id": "big-github-080", "equiv": [[]]}
+{"id": "big-github-081", "equiv": [[]]}
+{"id": "big-github-082", "equiv": [[["GET", "/users/{username}/docker/conflicts"]]]}
+{"id": "big-github-083", "equiv": [[]]}
+{"id": "big-github-084", "equiv": [[]]}
+{"id": "big-github-085", "equiv": [[["PUT", "/orgs/{org}/teams/{team_slug}/repos/{owner}/{repo}"]]]}
+{"id": "big-github-086", "equiv": [[]]}
+{"id": "big-github-087", "equiv": [[]]}
+{"id": "big-github-088", "equiv": [[]]}
+{"id": "big-github-089", "equiv": [[]]}
+{"id": "big-github-090", "equiv": [[], []]}
+{"id": "big-github-091", "equiv": [[["PUT", "/teams/{team_id}/memberships/{username}"]]]}
+{"id": "big-github-092", "equiv": [[]]}
+{"id": "big-github-093", "equiv": [[]]}
+{"id": "big-github-094", "equiv": [[]]}
+{"id": "big-github-095", "equiv": [[["PATCH", "/orgs/{org}/teams/{team_slug}"]], []]}
+{"id": "big-github-096", "equiv": [[]]}
+{"id": "big-github-097", "equiv": [[]]}
+{"id": "big-github-098", "equiv": [[]]}
+{"id": "big-github-099", "equiv": [[]]}
+{"id": "big-github-100", "equiv": [[]]}
+{"id": "big-k8s-001", "equiv": [[]]}
+{"id": "big-k8s-002", "equiv": [[]]}
+{"id": "big-k8s-003", "equiv": [[["PUT", "/apis/scheduling.k8s.io/v1alpha3/namespaces/{namespace}/workloads/{name}"]]]}
+{"id": "big-k8s-004", "equiv": [[]]}
+{"id": "big-k8s-005", "equiv": [[]]}
+{"id": "big-k8s-006", "equiv": [[["PATCH", "/apis/resource.k8s.io/v1beta2/namespaces/{namespace}/resourceclaimtemplates/{name}"]]]}
+{"id": "big-k8s-007", "equiv": [[]]}
+{"id": "big-k8s-008", "equiv": [[]]}
+{"id": "big-k8s-009", "equiv": [[]]}
+{"id": "big-k8s-010", "equiv": [[]]}
+{"id": "big-k8s-011", "equiv": [[["DELETE", "/api/v1/nodes/{name}/proxy/{path}"]]]}
+{"id": "big-k8s-012", "equiv": [[]]}
+{"id": "big-k8s-013", "equiv": [[["GET", "/apis/flowcontrol.apiserver.k8s.io/v1/flowschemas"]]]}
+{"id": "big-k8s-014", "equiv": [[["GET", "/apis/networking.k8s.io/v1/namespaces/{namespace}/networkpolicies"]]]}
+{"id": "big-k8s-015", "equiv": [[]]}
+{"id": "big-k8s-016", "equiv": [[["GET", "/apis/internal.apiserver.k8s.io/v1alpha1/storageversions"]]]}
+{"id": "big-k8s-017", "equiv": [[["PUT", "/apis/resource.k8s.io/v1/devicetaintrules/{name}/status"], ["PUT", "/apis/resource.k8s.io/v1beta2/devicetaintrules/{name}/status"]]]}
+{"id": "big-k8s-018", "equiv": [[["DELETE", "/apis/coordination.k8s.io/v1beta1/namespaces/{namespace}/leasecandidates"]], [["GET", "/apis/coordination.k8s.io/v1alpha2/namespaces/{namespace}/leasecandidates"], ["GET", "/apis/coordination.k8s.io/v1beta1/watch/namespaces/{namespace}/leasecandidates"], ["GET", "/apis/coordination.k8s.io/v1beta1/namespaces/{namespace}/leasecandidates"]]]}
+{"id": "big-k8s-019", "equiv": [[]]}
+{"id": "big-k8s-020", "equiv": [[]]}
+{"id": "big-k8s-021", "equiv": [[]]}
+{"id": "big-k8s-022", "equiv": [[["GET", "/apis/certificates.k8s.io/v1/namespaces/{namespace}/podcertificaterequests"], ["GET", "/apis/certificates.k8s.io/v1beta1/watch/namespaces/{namespace}/podcertificaterequests"], ["GET", "/apis/certificates.k8s.io/v1beta1/namespaces/{namespace}/podcertificaterequests"]]]}
+{"id": "big-k8s-023", "equiv": [[]]}
+{"id": "big-k8s-024", "equiv": [[]]}
+{"id": "big-k8s-025", "equiv": [[], []]}
+{"id": "big-k8s-026", "equiv": [[["GET", "/apis/apiregistration.k8s.io/v1/apiservices"]]]}
+{"id": "big-k8s-027", "equiv": [[]]}
+{"id": "big-k8s-028", "equiv": [[["GET", "/apis/storagemigration.k8s.io/v1/storageversionmigrations"]]]}
+{"id": "big-k8s-029", "equiv": [[["GET", "/apis/networking.k8s.io/v1/ipaddresses"]]]}
+{"id": "big-k8s-030", "equiv": [[]]}
+{"id": "big-k8s-031", "equiv": [[]]}
+{"id": "big-k8s-032", "equiv": [[["GET", "/apis/certificates.k8s.io/v1beta1/clustertrustbundles"]]]}
+{"id": "big-k8s-033", "equiv": [[]]}
+{"id": "big-k8s-034", "equiv": [[]]}
+{"id": "big-k8s-035", "equiv": [[]]}
+{"id": "big-k8s-036", "equiv": [[], [["PATCH", "/api/v1/namespaces/{namespace}/services/{name}/proxy"]]]}
+{"id": "big-k8s-037", "equiv": [[]]}
+{"id": "big-k8s-038", "equiv": [[]]}
+{"id": "big-k8s-039", "equiv": [[]]}
+{"id": "big-k8s-040", "equiv": [[["GET", "/apis/scheduling.k8s.io/v1alpha3/namespaces/{namespace}/compositepodgroups"], ["GET", "/apis/scheduling.k8s.io/v1beta1/watch/namespaces/{namespace}/compositepodgroups/{name}"], ["GET", "/apis/scheduling.k8s.io/v1beta1/namespaces/{namespace}/compositepodgroups"]]]}
+{"id": "big-k8s-041", "equiv": [[], []]}
+{"id": "big-k8s-042", "equiv": [[]]}
+{"id": "big-k8s-043", "equiv": [[]]}
+{"id": "big-k8s-044", "equiv": [[]]}
+{"id": "big-k8s-045", "equiv": [[], []]}
+{"id": "big-k8s-046", "equiv": [[]]}
+{"id": "big-k8s-047", "equiv": [[["GET", "/api/v1/namespaces/{namespace}/events"]]]}
+{"id": "big-k8s-048", "equiv": [[]]}
+{"id": "big-k8s-049", "equiv": [[]]}
+{"id": "big-k8s-050", "equiv": [[["DELETE", "/apis/storagemigration.k8s.io/v1beta1/storageversionmigrations/{name}"]]]}
+{"id": "big-k8s-051", "equiv": [[["GET", "/apis/apps/v1/daemonsets"]]]}
+{"id": "big-k8s-052", "equiv": [[["GET", "/api/v1/namespaces/{namespace}/pods"]]]}
+{"id": "big-k8s-053", "equiv": [[]]}
+{"id": "big-k8s-054", "equiv": [[]]}
+{"id": "big-k8s-055", "equiv": [[]]}
+{"id": "big-k8s-056", "equiv": [[["PATCH", "/api/v1/namespaces/{namespace}/pods/{name}/proxy"]]]}
+{"id": "big-k8s-057", "equiv": [[["POST", "/api/v1/namespaces/{namespace}/services/{name}/proxy"]], [["GET", "/api/v1/namespaces/{namespace}/persistentvolumeclaims"]]]}
+{"id": "big-k8s-058", "equiv": [[], [["GET", "/apis/lifecycle.k8s.io/v1alpha1/namespaces/{namespace}/evictionrequests"]]]}
+{"id": "big-k8s-059", "equiv": [[["PUT", "/apis/scheduling.k8s.io/v1alpha3/namespaces/{namespace}/compositepodgroups/{name}"]]]}
+{"id": "big-k8s-060", "equiv": [[]]}
+{"id": "big-k8s-061", "equiv": [[]]}
+{"id": "big-k8s-062", "equiv": [[]]}
+{"id": "big-k8s-063", "equiv": [[]]}
+{"id": "big-k8s-064", "equiv": [[]]}
+{"id": "big-k8s-065", "equiv": [[]]}
+{"id": "big-k8s-066", "equiv": [[["POST", "/apis/resource.k8s.io/v1beta2/namespaces/{namespace}/resourceclaimtemplates"]]]}
+{"id": "big-k8s-067", "equiv": [[]]}
+{"id": "big-k8s-068", "equiv": [[]]}
+{"id": "big-k8s-069", "equiv": [[["GET", "/apis/admissionregistration.k8s.io/v1beta1/mutatingadmissionpolicies"], ["GET", "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies"], ["GET", "/apis/admissionregistration.k8s.io/v1/watch/mutatingadmissionpolicies"], ["GET", "/apis/admissionregistration.k8s.io/v1alpha1/mutatingadmissionpolicies"], ["GET", "/apis/admissionregistration.k8s.io/v1alpha1/watch/mutatingadmissionpolicies"]]]}
+{"id": "big-k8s-070", "equiv": [[["GET", "/apis/networking.k8s.io/v1/ingressclasses"]]]}
+{"id": "big-k8s-071", "equiv": [[]]}
+{"id": "big-k8s-072", "equiv": [[["GET", "/api/v1/namespaces/{namespace}/pods/{name}/exec"]], []]}
+{"id": "big-k8s-073", "equiv": [[["DELETE", "/apis/resource.k8s.io/v1beta2/deviceclasses"]]]}
+{"id": "big-k8s-074", "equiv": [[], []]}
+{"id": "big-k8s-075", "equiv": [[["DELETE", "/apis/scheduling.k8s.io/v1alpha3/namespaces/{namespace}/podgroups"]]]}
+{"id": "big-k8s-076", "equiv": [[["POST", "/apis/resource.k8s.io/v1/devicetaintrules"], ["POST", "/apis/resource.k8s.io/v1beta2/devicetaintrules"]]]}
+{"id": "big-k8s-077", "equiv": [[]]}
+{"id": "big-k8s-078", "equiv": [[["GET", "/apis/rbac.authorization.k8s.io/v1/roles"]]]}
+{"id": "big-k8s-079", "equiv": [[]]}
+{"id": "big-k8s-080", "equiv": [[]]}
+{"id": "big-k8s-081", "equiv": [[["GET", "/apis/resource.k8s.io/v1/namespaces/{namespace}/resourceclaims/{name}"]]]}
+{"id": "big-k8s-082", "equiv": [[]]}
+{"id": "big-k8s-083", "equiv": [[]]}
+{"id": "big-k8s-084", "equiv": [[]]}
+{"id": "big-k8s-085", "equiv": [[]]}
+{"id": "big-k8s-086", "equiv": [[["GET", "/apis/autoscaling/v2/namespaces/{namespace}/horizontalpodautoscalers"]]]}
+{"id": "big-k8s-087", "equiv": [[]]}
+{"id": "big-k8s-088", "equiv": [[]]}
+{"id": "big-k8s-089", "equiv": [[["GET", "/apis/resource.k8s.io/v1beta2/deviceclasses/{name}"]], [["GET", "/apis/resource.k8s.io/v1beta2/resourceclaims"]]]}
+{"id": "big-k8s-090", "equiv": [[]]}
+{"id": "big-k8s-091", "equiv": [[["PUT", "/apis/scheduling.k8s.io/v1alpha3/namespaces/{namespace}/compositepodgroups/{name}/status"]]]}
+{"id": "big-k8s-092", "equiv": [[]]}
+{"id": "big-k8s-093", "equiv": [[]]}
+{"id": "big-k8s-094", "equiv": [[["GET", "/apis/coordination.k8s.io/v1alpha2/namespaces/{namespace}/leasecandidates"]]]}
+{"id": "big-k8s-095", "equiv": [[["GET", "/apis/scheduling.k8s.io/v1beta1/namespaces/{namespace}/podgroups"]]]}
+{"id": "big-k8s-096", "equiv": [[]]}
+{"id": "big-k8s-097", "equiv": [[["GET", "/apis/resource.k8s.io/v1/namespaces/{namespace}/resourceclaims"]]]}
+{"id": "big-k8s-098", "equiv": [[]]}
+{"id": "big-k8s-099", "equiv": [[]]}
+{"id": "big-k8s-100", "equiv": [[["DELETE", "/api/v1/namespaces/{namespace}/pods/{name}/proxy/{path}"]]]}
+{"id": "big-stripe-001", "equiv": [[["DELETE", "/v1/tax_ids/{id}"]]]}
+{"id": "big-stripe-002", "equiv": [[["POST", "/v1/accounts/{account}/people/{person}"]]]}
+{"id": "big-stripe-003", "equiv": [[]]}
+{"id": "big-stripe-004", "equiv": [[]]}
+{"id": "big-stripe-005", "equiv": [[]]}
+{"id": "big-stripe-006", "equiv": [[["DELETE", "/v1/customers/{customer}/sources/{id}"], ["DELETE", "/v1/customers/{customer}/cards/{id}"]]]}
+{"id": "big-stripe-007", "equiv": [[]]}
+{"id": "big-stripe-008", "equiv": [[["DELETE", "/v1/accounts/{account}/people/{person}"]]]}
+{"id": "big-stripe-009", "equiv": [[]]}
+{"id": "big-stripe-010", "equiv": [[]]}
+{"id": "big-stripe-011", "equiv": [[["POST", "/v1/customers/{customer}/sources"], ["POST", "/v1/customers/{customer}/cards"]]]}
+{"id": "big-stripe-012", "equiv": [[]]}
+{"id": "big-stripe-013", "equiv": [[]]}
+{"id": "big-stripe-014", "equiv": [[]]}
+{"id": "big-stripe-015", "equiv": [[]]}
+{"id": "big-stripe-016", "equiv": [[], []]}
+{"id": "big-stripe-017", "equiv": [[]]}
+{"id": "big-stripe-018", "equiv": [[]]}
+{"id": "big-stripe-019", "equiv": [[]]}
+{"id": "big-stripe-020", "equiv": [[]]}
+{"id": "big-stripe-021", "equiv": [[]]}
+{"id": "big-stripe-022", "equiv": [[]]}
+{"id": "big-stripe-023", "equiv": [[]]}
+{"id": "big-stripe-024", "equiv": [[]]}
+{"id": "big-stripe-025", "equiv": [[]]}
+{"id": "big-stripe-026", "equiv": [[["POST", "/v1/refunds/{refund}"]]]}
+{"id": "big-stripe-027", "equiv": [[]]}
+{"id": "big-stripe-028", "equiv": [[]]}
+{"id": "big-stripe-029", "equiv": [[]]}
+{"id": "big-stripe-030", "equiv": [[["POST", "/v1/charges/{charge}/dispute/close"]]]}
+{"id": "big-stripe-031", "equiv": [[], [["POST", "/v1/accounts/{account}/people"]]]}
+{"id": "big-stripe-032", "equiv": [[]]}
+{"id": "big-stripe-033", "equiv": [[]]}
+{"id": "big-stripe-034", "equiv": [[]]}
+{"id": "big-stripe-035", "equiv": [[]]}
+{"id": "big-stripe-036", "equiv": [[]]}
+{"id": "big-stripe-037", "equiv": [[]]}
+{"id": "big-stripe-038", "equiv": [[["POST", "/v1/charges/{charge}/refunds"], ["POST", "/v1/refunds"]]]}
+{"id": "big-stripe-039", "equiv": [[]]}
+{"id": "big-stripe-040", "equiv": [[]]}
+{"id": "big-stripe-041", "equiv": [[]]}
+{"id": "big-stripe-042", "equiv": [[], []]}
+{"id": "big-stripe-043", "equiv": [[["GET", "/v1/financial_connections/accounts/{account}"]]]}
+{"id": "big-stripe-044", "equiv": [[]]}
+{"id": "big-stripe-045", "equiv": [[["POST", "/v1/disputes/{dispute}"]]]}
+{"id": "big-stripe-046", "equiv": [[["POST", "/v1/accounts/{account}/persons"]], [["GET", "/v1/tax_ids/{id}"]]]}
+{"id": "big-stripe-047", "equiv": [[]]}
+{"id": "big-stripe-048", "equiv": [[]]}
+{"id": "big-stripe-049", "equiv": [[]]}
+{"id": "big-stripe-050", "equiv": [[]]}
+{"id": "big-stripe-051", "equiv": [[]]}
+{"id": "big-stripe-052", "equiv": [[], []]}
+{"id": "big-stripe-053", "equiv": [[]]}
+{"id": "big-stripe-054", "equiv": [[]]}
+{"id": "big-stripe-055", "equiv": [[]]}
+{"id": "big-stripe-056", "equiv": [[]]}
+{"id": "big-stripe-057", "equiv": [[["GET", "/v1/subscriptions"]], []]}
+{"id": "big-stripe-058", "equiv": [[], []]}
+{"id": "big-stripe-059", "equiv": [[]]}
+{"id": "big-stripe-060", "equiv": [[]]}
+{"id": "big-stripe-061", "equiv": [[]]}
+{"id": "big-stripe-062", "equiv": [[]]}
+{"id": "big-stripe-063", "equiv": [[]]}
+{"id": "big-stripe-064", "equiv": [[]]}
+{"id": "big-stripe-065", "equiv": [[]]}
+{"id": "big-stripe-066", "equiv": [[]]}
+{"id": "big-stripe-067", "equiv": [[]]}
+{"id": "big-stripe-068", "equiv": [[]]}
+{"id": "big-stripe-069", "equiv": [[["GET", "/v1/charges/{charge}/dispute"]]]}
+{"id": "big-stripe-070", "equiv": [[]]}
+{"id": "big-stripe-071", "equiv": [[]]}
+{"id": "big-stripe-072", "equiv": [[]]}
+{"id": "big-stripe-073", "equiv": [[]]}
+{"id": "big-stripe-074", "equiv": [[]]}
+{"id": "big-stripe-075", "equiv": [[], [["DELETE", "/v1/customers/{customer}/subscriptions/{subscription_exposed_id}"]]]}
+{"id": "big-stripe-076", "equiv": [[]]}
+{"id": "big-stripe-077", "equiv": [[]]}
+{"id": "big-stripe-078", "equiv": [[]]}
+{"id": "big-stripe-079", "equiv": [[]]}
+{"id": "big-stripe-080", "equiv": [[]]}
+{"id": "big-stripe-081", "equiv": [[]]}
+{"id": "big-stripe-082", "equiv": [[]]}
+{"id": "big-stripe-083", "equiv": [[]]}
+{"id": "big-stripe-084", "equiv": [[]]}
+{"id": "big-stripe-085", "equiv": [[]]}
+{"id": "big-stripe-086", "equiv": [[]]}
+{"id": "big-stripe-087", "equiv": [[["GET", "/v1/linked_accounts/{account}/owners"]]]}
+{"id": "big-stripe-088", "equiv": [[], []]}
+{"id": "big-stripe-089", "equiv": [[]]}
+{"id": "big-stripe-090", "equiv": [[]]}
+{"id": "big-stripe-091", "equiv": [[]]}
+{"id": "big-stripe-092", "equiv": [[]]}
+{"id": "big-stripe-093", "equiv": [[]]}
+{"id": "big-stripe-094", "equiv": [[]]}
+{"id": "big-stripe-095", "equiv": [[]]}
+{"id": "big-stripe-096", "equiv": [[]]}
+{"id": "big-stripe-097", "equiv": [[["GET", "/v1/refunds/{refund}"]]]}
+{"id": "big-stripe-098", "equiv": [[]]}
+{"id": "big-stripe-099", "equiv": [[["POST", "/v1/subscriptions"]]]}
+{"id": "big-stripe-100", "equiv": [[], [["GET", "/v1/accounts/{account}/people"]]]}

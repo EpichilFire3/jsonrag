@@ -7,6 +7,8 @@
 Checks: data/ matches SHA256SUMS exactly (no missing, extra or changed files); every doc parses (YAML with
 ruamel.yaml typ='safe', JSON with json) and is OpenAPI 3.x / Swagger 2.0 or a Postman v2.1 collection; every
 query has the shared schema; every gold op exists in its doc; every gold pointer resolves (jsonpointer);
+every w-guru and w-big query on a doc with more than 10 operations has exactly one gold_equiv.jsonl row, no other
+query has one, and each row parallels its gold ops and lists only other ops of its doc;
 auth_fixtures.json equals the fixtures recomputed by the documented rule; every w-guru doc has a licence record.
 """
 import glob
@@ -18,8 +20,8 @@ from dataclasses import asdict, dataclass, fields
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
-                       Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
+from corpuslib import (DATA, EQUIV_MIN_OPS, EQUIV_WORKLOADS, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
+                       GoldEquiv, Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
                        load_doc, resolve_auth, walk)
 
 failures = []
@@ -74,6 +76,35 @@ def list_docs(w, wd):
                   and not os.path.basename(f).endswith(skip))
 
 
+def check_equiv(w, wd, gold_of, ops_of, rep):
+    ef = os.path.join(wd, "gold_equiv.jsonl")
+    need = {i for i, (doc, _) in gold_of.items() if len(ops_of[doc]) >= EQUIV_MIN_OPS} if w in EQUIV_WORKLOADS else set()
+    keys = [f.name for f in fields(GoldEquiv)]
+    seen = set()
+    for n, line in enumerate(open(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
+        e = json.loads(line)
+        if list(e) != keys or e["id"] not in gold_of or e["id"] in seen:
+            fail(w, f"gold_equiv line {n}: bad keys, unknown or repeated id")
+            continue
+        seen.add(e["id"])
+        if e["id"] not in need:
+            fail(w, f"{e['id']}: gold_equiv row for a query outside the equivalence rule (doc with at most 10 operations)")
+        doc, gold = gold_of[e["id"]]
+        if len(e["equiv"]) != len(gold):
+            fail(w, f"{e['id']}: gold_equiv has {len(e['equiv'])} lists for {len(gold)} gold ops")
+            continue
+        rep["equiv_rows"] += 1
+        for g, alts in zip(gold, e["equiv"]):
+            for op in alts:
+                rep["equiv_ops"] += 1
+                if not (isinstance(op, list) and len(op) == 2 and all(isinstance(x, str) for x in op)):
+                    fail(w, f"{e['id']}: equivalent {op} is not a [METHOD, path] pair")
+                elif tuple(op) not in ops_of[doc] or op == g:
+                    fail(w, f"{e['id']}: equivalent {op} is not another op of {doc}")
+    for i in sorted(need - seen):
+        fail(w, f"{i}: no gold_equiv row, though its doc has more than 10 operations")
+
+
 def main():
     sums = check_sums()
     report["SHA256SUMS"] = asdict(sums)
@@ -83,8 +114,8 @@ def main():
         wd = os.path.join(DATA, w)
         rep = {"docs_parsed": 0, "docs_failed": 0, "operations": 0, "queries": 0, "by_style": {},
                "gold_ops_checked": 0, "gold_ops_missing": 0, "gold_pointers_checked": 0,
-               "gold_pointers_unresolved": 0, "multi_op_queries": 0}
-        docs, ops_of = {}, {}
+               "gold_pointers_unresolved": 0, "multi_op_queries": 0, "equiv_rows": 0, "equiv_ops": 0}
+        docs, ops_of, gold_of = {}, {}, {}
         for f in list_docs(w, wd):
             rel = os.path.relpath(f, wd)
             try:
@@ -131,6 +162,7 @@ def main():
                 if q["doc"] not in ops_of:
                     fail(w, f"{q['id']}: doc {q['doc']} not found")
                     continue
+                gold_of[q["id"]] = (q["doc"], q["gold_ops"])
                 if not q["gold_ops"]:
                     fail(w, f"{q['id']}: empty gold_ops")
                 for op in q["gold_ops"]:
@@ -145,6 +177,7 @@ def main():
                     except jsonpointer.JsonPointerException as e:
                         rep["gold_pointers_unresolved"] += 1
                         fail(w, f"{q['id']}: pointer {q['gold_pointer']} unresolved: {e}")
+        check_equiv(w, wd, gold_of, ops_of, rep)
         report[w] = rep
 
     fx = json.load(open(os.path.join(DATA, "w-pm", "auth_fixtures.json")))
