@@ -3,7 +3,9 @@ library's default tokenizer, the naive floor: lower-case word runs of two or mor
 stopwords dropped. bm25-ident's identifier tokenizer cuts camelCase, snake_case, kebab-case and path
 segments into word parts (ticket criterion 1) and then applies exactly those default rules, so the two
 differ only in identifier splitting: by is a stopword and x is under the minimum length, and both
-tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers).
+tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers). An acronym is
+cut from the following word only when that word has two or more lower-case letters, so HTTPServer
+gives http and server while a plural acronym such as IDs, URLs or APIs stays whole.
 
 Tokens are compared as sorted lists: the spec states no token order, and BM25 reads a bag of words.
 """
@@ -21,6 +23,12 @@ from p1_retrieval.retrievers import split_identifiers, tokenize_default
         pytest.param("x-rate-limit", ["limit", "rate"], id="kebab-case"),
         pytest.param("/users/{id}/posts", ["id", "posts", "users"], id="path-segments"),
         pytest.param("fetch getUserById", ["fetch", "get", "id", "user"], id="identifier-in-prose"),
+        pytest.param("HTTPServer", ["http", "server"], id="acronym-before-a-capitalised-word"),
+        pytest.param("userIDList", ["id", "list", "user"], id="acronym-inside-camelCase"),
+        pytest.param("IDs", ["ids"], id="plural-acronym-IDs"),
+        pytest.param("URLs", ["urls"], id="plural-acronym-URLs"),
+        pytest.param("APIs", ["apis"], id="plural-acronym-APIs"),
+        pytest.param("userIDs", ["ids", "user"], id="plural-acronym-after-a-word"),
     ],
 )
 def test_identifier_tokenizer_splits_an_identifier_into_its_word_parts(text, word_parts):
