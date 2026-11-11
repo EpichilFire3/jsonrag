@@ -56,12 +56,14 @@ def test_single_document_gold_operation_lies_in_the_query_document(workload, cor
 
 
 def test_soc_query_scope_is_the_service_files_of_its_domain_directory(corpus_root):
+    # Each service file sits in its own service directory under the domain directory,
+    # <domain dir>/<service dir>/openapi.json, so the domain directory is an ancestor of every scope file.
     queries = load_queries("w-soc", root=corpus_root)
     outside = [
         (query.id, file)
         for query in queries
         for file in query.scope
-        if PurePosixPath(file).parent != PurePosixPath(query.doc)
+        if PurePosixPath(query.doc) not in PurePosixPath(file).parents
     ]
     assert outside == []
 
