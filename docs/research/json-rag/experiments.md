@@ -225,7 +225,7 @@ every document parses, that every gold operation exists and that every gold poin
 |---|---|---|---|---|---|
 | W-REST | RestBench via RestGPT, commit d9901286, as used by Pesl et al. [21] | queries and gold: MIT (RestGPT). Specs: Spotify's and TMDB's own, under their developer terms; fetch-only, never redistributed | 2 | 94 | 157 (benchmark) |
 | W-SOC | SOCBench-D [22] via the authors' repository IAAS/SOCBench, commit 88ad5a94 (the DOI copy 10.21227/vdm4-k186 on IEEE DataPort needs a subscription) | MIT | 275 specs in 55 domain directories | 2,750 | 550 (benchmark) |
-| W-GURU | 70 OpenAPI documents from APIs.guru [138], commit f04b8d0b: 50 drawn by rank-based operation-count quartiles 13/13/12/12 (seed 20261109) and 20 with 21 to 400 operations added 2026-11-11 (seed 202611113) | open licences only, recorded per document (APIs.guru's CC0 covers only its own contributions, not provider specs) | 70 | 3,823 | 876 (437 llm-style, 439 human-persona style; 175 field-level with a gold pointer; 78 need two operations; the 576 on documents with more than 10 operations are P1's decision set; 176 written by a second author) |
+| W-GURU | 70 OpenAPI documents from APIs.guru [138], commit f04b8d0b: 50 drawn by rank-based operation-count quartiles 13/13/12/12 (seed 20261109) and 20 with 21 to 400 operations added 2026-11-11 (seed 202611113) | open licences only, recorded per document (APIs.guru's CC0 covers only its own contributions, not provider specs) | 70 | 3,823 | 900 (450 llm-style, 450 human-persona style; 180 field-level with a gold pointer; 82 need two operations; the 600 on documents with more than 10 operations are P1's decision set; 176 written by a second author) |
 | W-BIG | Stripe spec3.json (commit 6360907c), GitHub api.github.com.json (2f8f80e4), Kubernetes swagger.json (324e2833) [137] | MIT; MIT; Apache-2.0 | 3 | 3,056 | 300 (100 per specification; 150 llm-style, 150 human-persona style; a scale stratum, never decisive) |
 | W-PM | 20 public Postman Collection v2.1 files with nested folders, collection variables and inherited auth; plus effective-auth fixtures for every request | MIT, Apache-2.0, BSD-3-Clause, UPL-1.0, per collection (all vendor- or author-owned repositories) | 20 | 1,762 requests | 200 (100 llm-style, 100 human-persona style) |
 
@@ -233,10 +233,13 @@ Notes that bear on validity:
 
 - W-GURU and W-PM queries and gold labels were written by an AI agent (Claude, no LLM API), with
   target operations drawn by seeded random choice before any query text was written. The 2026-11-11
-  expansion (ticket #12) added 376 W-GURU and 300 W-BIG queries by the same method; in each W-GURU
+  expansion (ticket #12) added 400 W-GURU and 300 W-BIG queries by the same method; in each W-GURU
   document half of the new slots went to a second author (Qwen3 235B, open weights), gold
-  equivalence sets were added for large documents, and every new query passed near-duplicate and
-  answerability checks (eval/corpus/README.md, "Expansion 2026-11-11"). "Human-persona
+  equivalence sets were added for large documents, and every new query went through near-duplicate
+  and answerability checks; flagged queries were reviewed by Claude and kept, rewritten or dropped,
+  dropped slots were refilled by Claude, and agent reviews (not human) passed 94 of a stratified
+  100 and 32 of the 35 refills and rewrites, the 3 failures fixed (eval/corpus/README.md,
+  "Expansion 2026-11-11"). "Human-persona
   style" queries are LLM-authored with the HumanMCP persona method [61] and have not been validated
   by people; they must not be described as human-written. To guard against authoring bias, phase 1
   tunes on W-GURU and confirms on W-REST and W-SOC, which other authors wrote, and the model that

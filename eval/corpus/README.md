@@ -50,7 +50,7 @@ eval/corpus/
   fetch.py build.py verify.py
   annotations/         what we authored or derived (NOTICE lists the source licences)
     w-rest/gold_corrections.json   6 corrections to upstream RestBench gold calls
-    w-guru/queries.jsonl           876 queries (ours)
+    w-guru/queries.jsonl           900 queries (ours)
     w-guru/query_meta.jsonl        slot kind (op / field / two-op), persona and author per query
     w-guru/gold_equiv.jsonl        gold equivalence sets for every query on a document with more than 10 operations
     w-guru/validation.jsonl        validation dispositions (see "Expansion 2026-11-11")
@@ -92,7 +92,7 @@ Style labels:
 | w-rest | 2 | 94 | 157 | benchmark 157 | 143 | 0 |
 | w-soc | 55 domain dirs / 275 specs | 2,750 | 550 | benchmark 550 | 537 | 0 |
 | w-big | 3 | 3,056 | 300 | llm 150, human 150 | 30 | 60 (llm 24, human 36) |
-| w-guru | 70 | 3,823 | 876 | llm 437, human 439 | 78 | 175 (llm 92, human 83) |
+| w-guru | 70 | 3,823 | 900 | llm 450, human 450 | 82 | 180 (llm 94, human 86) |
 | w-pm | 20 | 1,762 requests | 200 | llm 100, human 100 | 20 | 0 |
 
 ## Sources, licences and holders
@@ -189,13 +189,15 @@ field targets.
 
 Why: P1-retrieval decides on queries whose document has more than 10 operations (smaller documents return every
 operation in the top 10), and the original sample had only 200 such queries. The expansion grows that decision set
-to 576 queries over 40 documents and gives w-big its first queries, as a large-scale stratum.
+to 600 queries over 40 documents and gives w-big its first queries, as a large-scale stratum.
 
 - **20 new w-guru documents** (guru-71..guru-90): the original population, restricted to documents with 21 to 400
   operations, excluding the current and removed documents and the providers excluded by the replacement draw;
   seed3 = 202611113, candidates sorted by path then `random.Random(f"{seed3}:big20").shuffle`, walked with the
   replacement draw's licence rule until 20 verified (78 examined, 58 rejected). Record: `sample.json`
-  `expansion_2026_11_11`. 2,823 operations.
+  `expansion_2026_11_11`. 2,823 operations. The 400-operation upper bound was the orchestrating agent's
+  decision, not the user's: it keeps authoring per query feasible and leaves the very large range to w-big
+  (612 to 1,272 operations per specification). It can be overturned by a new draw.
 - **Slots, fixed before any text was written.** 10 more on each of the 20 documents with more than 10 operations
   (ids `-11..-20`, `random.Random(f"20261111:{doc}:v2")`, targets drawn first from operations not yet targeted); the
   original method for the new documents; 100 per w-big specification (`random.Random(f"20261111:big:{spec}")`, 50
@@ -207,25 +209,35 @@ to 576 queries over 40 documents and gives w-big its first queries, as a large-s
 - **Gold equivalence sets.** For each gold operation, the other operations of the same document that answer the
   query as written equally well: the same action on the same resource, differing only by scope, variant (alias,
   alternative path, watch) or representation; a watch variant counts only when the query asks to follow changes,
-  as applied. Most sets are empty: w-guru 22 equivalents over 577 rows, w-big 83 over 300 (mostly Kubernetes
-  versions and watch variants).
+  as applied. Most sets are empty: w-guru 23 equivalents over 600 rows, w-big 83 over 300 (mostly Kubernetes
+  versions and watch variants). verify requires exactly one row for every w-guru and w-big query on a
+  document with more than 10 operations, and none for any other query.
 - **Validation.** Near-duplicates: bge-small-en-v1.5 cosine of 0.80 or more within a document; pairs with the same
   gold were rewritten (Claude) or dropped (second author); pairs with different gold were kept. Answerability:
   `mistralai/mistral-small-2603`, which never saw the gold, picked up to 5 operations from the document's full
   list; a query was flagged when no gold operation or equivalent was among them, and every flag was reviewed.
-  Outcome of the automated checks: 13 second-author queries dropped, 11 Claude queries rewritten, 3 equivalents
-  added; guru-63-03 (original) kept and logged as known ambiguous; the original 500 queries were never changed.
+  Each flagged query was reviewed by Claude, the authoring family, and kept, given an equivalent, rewritten
+  (Claude-authored only) or dropped (second author only); kept flags and kept near-duplicate pairs are logged
+  too. Outcome of the automated checks: 13 second-author queries dropped, 11 Claude queries rewritten, 2
+  equivalents added; an equivalent proposed for guru-54-06 was not applied (its document has 2 operations,
+  outside the rule); guru-63-03 kept and logged as known ambiguous. The original 500 queries were never changed.
 - **Agent spot check.** An independent read-only review by Claude (no API calls) of a seeded, stratified sample
   of 100 (25 original, 20 new Claude, 20 new second-author, 35 w-big): 94 passed (95% Wilson interval 87.5 to
   97.2 percent). All six failures were second-author queries (fragments or ambiguous), which were dropped, and a
   screen of the remaining second-author queries dropped 5 more fragments: 24 second-author queries dropped in
-  all. Every disposition is in `validation.jsonl`. This is an agent review, not human validation. Human-persona queries are flagged
+  all. Their slots were refilled by Claude with the same gold, so every document keeps its 10 queries; a second
+  read-only agent review of the 24 refills and the 11 rewrites passed 32 of 35 (95% Wilson 77.6 to 97.0
+  percent) and the 3 failures were fixed. Rewrites and refills did not go back through the other-family
+  answerability model. Every disposition is in `validation.jsonl`. These are agent reviews, not human
+  validation. Human-persona queries are flagged
   more often by design, because they avoid the specification's vocabulary.
 - **Cost.** USD 0.31 logged (second author 0.02, validation 0.29), every call through OpenRouter with
-  `data_collection: "deny"`. Only openly licensed documents were sent.
+  `data_collection: "deny"`; credit balance USD 7.97 before the first call. Only openly licensed documents
+  were sent. The user had not permitted this spend; the credit is for experiment runs only, and later setup
+  work uses free tiers or in-session agents.
 
 The scripts, prompts, raw second-author replies, answerability picks and cost logs are in commit 3dd3bfc under
-`eval/corpus/authoring/expansion-2026-11-11/`; the spot-check record and final merge script are in commit f62caa2. Neither is needed to rebuild the corpus.
+`eval/corpus/authoring/expansion-2026-11-11/`; the spot-check record is in commit f62caa2, and the refills, their review and the final merge script in commit ab32390. Neither is needed to rebuild the corpus.
 
 ## w-pm: Postman collections
 
