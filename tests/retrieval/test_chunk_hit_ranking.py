@@ -12,6 +12,7 @@ never at position 0, so a ranking that falls back to position order cannot put i
 import pytest
 
 from jsonrag.provisional import Entry
+from p1_retrieval.retrievers import build_retriever
 
 QUERY = "cancelPayment"
 
@@ -52,9 +53,9 @@ CHUNK_VECTORS = {
     ],
 )
 def test_retriever_ranks_first_the_chunk_hit_holding_the_query_identifier(
-    build_retriever, table_embedder, chunks, target
+    retriever_level, table_embedder, chunks, target
 ):
-    retriever = build_retriever(table_embedder(CHUNK_VECTORS))
+    retriever = build_retriever(retriever_level, table_embedder(CHUNK_VECTORS))
     retriever.index([Entry(texts=(chunk,), filterable={}) for chunk in chunks])
     ranked = retriever.retrieve(QUERY, 3, candidates={0, 1, 2}, explicit=[], extracted=[])
     assert ranked[0].position == target

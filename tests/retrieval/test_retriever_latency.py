@@ -1,6 +1,6 @@
 """Each query's latency is recorded so p50 and p95 can be reported (.spec/p1-retrieval-build.md,
 Behaviour 6; ticket criterion 8), by Timed, a retriever that records each query's wall-clock latency
-in seconds around any of the four.
+in seconds around any of the four levels.
 
 The clock Timed reads is not part of its surface, so the percentile test places known latencies in
 the recorded list. The 21 values sit on plateaus: the 9th to 13th smallest are 0.01 and the two
@@ -11,7 +11,7 @@ largest 0.5, so the linear, nearest-rank, inclusive, exclusive and Hazen definit
 import pytest
 
 from jsonrag.provisional import Entry
-from p1_retrieval.retrievers import Bm25Retriever, Timed, split_identifiers
+from p1_retrieval.retrievers import Timed, build_retriever
 
 LATENCY_ENTRIES = [
     Entry(texts=("list all pets", "GET /pets"), filterable={"method": ("GET",)}),
@@ -26,8 +26,8 @@ RECORDED_LATENCIES = [
 ]
 
 
-def test_timed_retriever_records_one_latency_per_query(build_retriever, hash_embedder):
-    timed = Timed(build_retriever(hash_embedder))
+def test_timed_retriever_records_one_latency_per_query(retriever_level, hash_embedder):
+    timed = Timed(build_retriever(retriever_level, hash_embedder))
     timed.index(LATENCY_ENTRIES)
 
     timed.retrieve("list the pets", 3, candidates=EVERY_LATENCY_ENTRY, explicit=[], extracted=[])
@@ -38,7 +38,7 @@ def test_timed_retriever_records_one_latency_per_query(build_retriever, hash_emb
 
 
 @pytest.mark.parametrize(
-    ("retriever_name", "best_first"),
+    ("retriever_level", "best_first"),
     [
         pytest.param("bm25-default", [2, 3, 1, 0], id="bm25-default"),
         pytest.param("bm25-ident", [2, 3, 1, 0], id="bm25-ident"),
@@ -46,14 +46,14 @@ def test_timed_retriever_records_one_latency_per_query(build_retriever, hash_emb
         pytest.param("hybrid", [1, 3, 2, 0], id="hybrid"),
     ],
 )
-def test_timed_retriever_returns_the_wrapped_retrievers_ranking(build_retriever, ranked_corpus, best_first):
-    timed = Timed(build_retriever(ranked_corpus.embedder))
+def test_timed_retriever_returns_the_wrapped_retrievers_ranking(retriever_level, ranked_corpus, best_first):
+    timed = Timed(build_retriever(retriever_level, ranked_corpus.embedder))
     timed.index(ranked_corpus.entries)
     ranked = timed.retrieve(ranked_corpus.query, 4, candidates={0, 1, 2, 3}, explicit=[], extracted=[])
     assert [hit.position for hit in ranked] == best_first
 
 
-def test_timed_retriever_reports_p50_and_p95_of_the_recorded_latencies():
-    timed = Timed(Bm25Retriever(split_identifiers))
+def test_timed_retriever_reports_p50_and_p95_of_the_recorded_latencies(hash_embedder):
+    timed = Timed(build_retriever("bm25-ident", hash_embedder))
     timed.latencies.extend(RECORDED_LATENCIES)
-    assert timed.percentiles() == pytest.approx((0.01, 0.5))
+    assert timed.compute_percentiles() == pytest.approx((0.01, 0.5))

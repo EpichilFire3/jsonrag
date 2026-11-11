@@ -4,20 +4,16 @@ What to build: "A segment with several embedded texts (multi-view) scores by its
 
 The segment under test sits at position 2 of 4, never at position 0, so a ranking that falls back
 to position order on a tie cannot put it first by accident. Every query word occurs in one segment
-only, so its BM25 weight is positive under every IDF variant bm25s offers.
+only, so its BM25 weight is positive under every IDF variant bm25s offers. The BM25 levels read no
+embedder; build_retriever is given the hash embedder because its signature takes one.
 """
 
 import pytest
 
 from jsonrag.provisional import Entry
-from p1_retrieval.retrievers import Bm25Retriever, split_identifiers, tokenize_default
+from p1_retrieval.retrievers import build_retriever
 
 ALL_FOUR = {0, 1, 2, 3}
-
-
-def segments(*texts):
-    """One single-view segment per text, with no filterable values."""
-    return [Entry(texts=(text,), filterable={}) for text in texts]
 
 
 @pytest.mark.parametrize(
@@ -29,31 +25,27 @@ def segments(*texts):
         pytest.param("GET /users/{id}/posts returns a page", "posts", id="path-segments"),
     ],
 )
-def test_bm25_ident_ranks_first_the_segment_whose_identifier_holds_the_query_word(identifier_text, query):
-    retriever = Bm25Retriever(split_identifiers)
-    retriever.index(segments("list all pets", "cancel an authorised payment", identifier_text, "health check"))
+def test_bm25_ident_ranks_first_the_segment_whose_identifier_holds_the_query_word(
+    hash_embedder, identifier_text, query
+):
+    retriever = build_retriever("bm25-ident", hash_embedder)
+    texts = ("list all pets", "cancel an authorised payment", identifier_text, "health check")
+    retriever.index([Entry(texts=(text,), filterable={}) for text in texts])
     ranked = retriever.retrieve(query, 4, candidates=ALL_FOUR, explicit=[], extracted=[])
     assert ranked[0].position == 2
 
 
-def test_bm25_default_does_not_match_a_word_found_only_inside_a_camelcase_identifier():
-    retriever = Bm25Retriever(tokenize_default)
-    retriever.index(
-        segments("list all pets", "cancel an authorised payment", "call getUserById for one account", "health check")
-    )
+def test_bm25_default_does_not_match_a_word_found_only_inside_a_camelcase_identifier(hash_embedder):
+    retriever = build_retriever("bm25-default", hash_embedder)
+    texts = ("list all pets", "cancel an authorised payment", "call getUserById for one account", "health check")
+    retriever.index([Entry(texts=(text,), filterable={}) for text in texts])
     ranked = retriever.retrieve("user", 4, candidates=ALL_FOUR, explicit=[], extracted=[])
     assert max((hit.score for hit in ranked), default=0.0) == 0.0
 
 
-@pytest.mark.parametrize(
-    "tokenize",
-    [
-        pytest.param(tokenize_default, id="bm25-default"),
-        pytest.param(split_identifiers, id="bm25-ident"),
-    ],
-)
-def test_bm25_ranks_first_a_multi_view_segment_matching_through_a_later_view(tokenize):
-    retriever = Bm25Retriever(tokenize)
+@pytest.mark.parametrize("retriever_level", ["bm25-default", "bm25-ident"])
+def test_bm25_ranks_first_a_multi_view_segment_matching_through_a_later_view(hash_embedder, retriever_level):
+    retriever = build_retriever(retriever_level, hash_embedder)
     retriever.index(
         [
             Entry(texts=("track the orders",), filterable={}),

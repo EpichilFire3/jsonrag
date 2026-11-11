@@ -12,6 +12,7 @@ import pytest
 
 from jsonrag.conformance import check_retriever
 from jsonrag.provisional import Entry
+from p1_retrieval.retrievers import build_retriever
 
 SEGMENT_ENTRIES = [
     Entry(texts=("list all pets", "GET /pets"), filterable={"method": ("GET",), "path": ("/pets",)}),
@@ -48,5 +49,5 @@ CHUNK_QUERIES = ["listPets", "cancel a payment"]
         pytest.param(CHUNK_ENTRIES, CHUNK_QUERIES, id="chunk-hits"),
     ],
 )
-def test_retriever_passes_the_product_retriever_conformance_suite(build_retriever, hash_embedder, entries, queries):
-    assert check_retriever(build_retriever(hash_embedder), entries, queries) is None
+def test_retriever_passes_the_product_retriever_conformance_suite(retriever_level, hash_embedder, entries, queries):
+    assert check_retriever(build_retriever(retriever_level, hash_embedder), entries, queries) is None

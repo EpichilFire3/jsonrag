@@ -1,7 +1,9 @@
-"""The two BM25 tokenizers (.spec/p1-retrieval-build.md, Behaviour 6). bm25-ident's identifier
-tokenizer splits camelCase, snake_case, kebab-case and path segments into lower-case word parts
-(ticket criterion 1); bm25-default keeps the library's default tokenizer, the naive floor, which
-reads lower-case word runs of two or more characters.
+"""The two BM25 tokenizers (.spec/p1-retrieval-build.md, Behaviour 6). bm25-default keeps the
+library's default tokenizer, the naive floor: lower-case word runs of two or more characters, English
+stopwords dropped. bm25-ident's identifier tokenizer cuts camelCase, snake_case, kebab-case and path
+segments into word parts (ticket criterion 1) and then applies exactly those default rules, so the two
+differ only in identifier splitting: by is a stopword and x is under the minimum length, and both
+tokenizers drop them (Bundle round 2, orchestrator ruling R11).
 
 Tokens are compared as sorted lists: the spec states no token order, and BM25 reads a bag of words.
 """
@@ -14,11 +16,11 @@ from p1_retrieval.retrievers import split_identifiers, tokenize_default
 @pytest.mark.parametrize(
     ("text", "word_parts"),
     [
-        pytest.param("getUserById", ["by", "get", "id", "user"], id="camelCase"),
+        pytest.param("getUserById", ["get", "id", "user"], id="camelCase"),
         pytest.param("user_id", ["id", "user"], id="snake_case"),
-        pytest.param("x-rate-limit", ["limit", "rate", "x"], id="kebab-case"),
+        pytest.param("x-rate-limit", ["limit", "rate"], id="kebab-case"),
         pytest.param("/users/{id}/posts", ["id", "posts", "users"], id="path-segments"),
-        pytest.param("call getUserById", ["by", "call", "get", "id", "user"], id="identifier-in-prose"),
+        pytest.param("fetch getUserById", ["fetch", "get", "id", "user"], id="identifier-in-prose"),
     ],
 )
 def test_identifier_tokenizer_splits_an_identifier_into_its_word_parts(text, word_parts):
@@ -38,5 +40,5 @@ def test_identifier_tokenizer_finds_no_word_part_in_a_text_without_words(text):
 
 
 def test_default_tokenizer_keeps_an_identifier_whole_as_lower_case_word_runs():
-    tokens = tokenize_default("getUserById x-rate-limit /users/{id}/posts")
+    tokens = tokenize_default("getUserById by x-rate-limit /users/{id}/posts")
     assert sorted(tokens) == ["getuserbyid", "id", "limit", "posts", "rate", "users"]
