@@ -11,9 +11,9 @@ from typing import get_args
 import numpy as np
 from pydantic import JsonValue
 
-from jsonrag.contracts import Hit, InputMode, Segment, UnitGraph
+from jsonrag.contracts import InputMode, Segment, UnitGraph
 from jsonrag.protocols import Adapter, CacheKey, Embedder, EmbeddingCache, Vectors
-from jsonrag.provisional import Constraint, Filter, PartitionStrategy, Retriever, TextBuilder
+from jsonrag.provisional import Constraint, Entry, Filter, PartitionStrategy, Retriever, TextBuilder
 
 
 class ConformanceError(AssertionError):
@@ -149,8 +149,21 @@ def check_text_builder(builder: TextBuilder, graph: UnitGraph, segments: Sequenc
         _require(list(builder.build(segment, graph)) == list(texts), f"segment {segment.units}: a second build differs")
 
 
-def check_retriever(retriever: Retriever, entries: Sequence[Sequence[str]], queries: Sequence[str]) -> None:
-    """Index two or more sample entries, then rank them for each query over all, some and no candidates."""
+def _split(entries: Sequence[Entry]) -> tuple[Constraint, set[int]]:
+    """An exact-match constraint some entries meet and some do not, and the positions that meet it."""
+    for entry in entries:
+        for key, values in entry.filterable.items():
+            for value in values:
+                if isinstance(value, str | int | float | bool):
+                    meeting = {i for i, other in enumerate(entries) if value in other.filterable.get(key, ())}
+                    if len(meeting) < len(entries):
+                        return Constraint(key=key, value=value), meeting
+    raise ConformanceError("no filterable value that some sample entries hold and others do not")
+
+
+def check_retriever(retriever: Retriever, entries: Sequence[Entry], queries: Sequence[str]) -> None:
+    """Index two or more sample entries, some holding a filterable value the others lack, then rank them
+    for each query over all, some and no candidates, and under that value as each kind of filter."""
     retriever.index(entries)
     for query in queries:
         for candidates in (range(len(entries)), range(0, len(entries), 2), range(0)):
@@ -164,11 +177,28 @@ def check_retriever(retriever: Retriever, entries: Sequence[Sequence[str]], quer
                     f"{query!r}, k={k}: not min(k, candidates) distinct candidates",
                 )
                 _require(scores == sorted(scores, reverse=True), f"{query!r}, k={k}: not ranked best first")
+    constraint, meeting = _split(entries)
+    for query in queries:
+        for explicit, extracted in (((constraint,), ()), ((), (constraint,))):
+            ranked = retriever.retrieve(
+                query, len(entries), candidates=range(len(entries)), explicit=explicit, extracted=extracted
+            )
+            positions = [result.position for result in ranked]
+            _require(
+                len(positions) == len(meeting) and set(positions) == meeting,
+                f"{query!r} under {constraint}: ranks an entry it excludes, or drops one it keeps",
+            )
 
 
-def check_filter(filter_: Filter, queries: Sequence[str], hits: Sequence[Hit]) -> None:
+def check_filter(filter_: Filter, queries: Sequence[str], entries: Sequence[Entry]) -> None:
+    """Sample entries as for check_retriever: some hold a filterable value the others lack."""
     for query in queries:
         constraints = filter_.extract(query)
         _require(all(isinstance(c, Constraint) for c in constraints), f"{query!r}: extracted a non-constraint")
         _require(list(filter_.extract(query)) == list(constraints), f"{query!r}: a second extraction differs")
-    _require(all(filter_.admits(hit, ()) for hit in hits), "a hit is refused under no constraints")
+    _require(all(filter_.admits(entry.filterable, ()) for entry in entries), "an entry is refused under no constraints")
+    constraint, meeting = _split(entries)
+    _require(
+        all(filter_.admits(entry.filterable, (constraint,)) == (i in meeting) for i, entry in enumerate(entries)),
+        f"under {constraint}: admits an entry without the value, or refuses one with it",
+    )

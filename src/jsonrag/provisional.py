@@ -1,10 +1,12 @@
 """Behaviour contracts of the provisional tier: public and typed, and free to change until the P1
 verdict freezes them. They are the seams P1 measures, so freezing them first would fix an unmeasured
 answer."""
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Literal, NamedTuple, Protocol
 
-from jsonrag.contracts import Frozen, Hit, Segment, UnitGraph
+from pydantic import Field
+
+from jsonrag.contracts import Frozen, Leaf, Segment, UnitGraph
 
 
 class Constraint(Frozen):
@@ -13,6 +15,15 @@ class Constraint(Frozen):
     key: str
     value: str | int | float | bool
     match: Literal["exact", "prefix"] = "exact"
+
+
+class Entry(Frozen):
+    """A candidate as a retriever indexes it: its embedded texts, one per view, and its filterable
+    values by constraint key. For a segment of units those are its unit records' F-class values and
+    F-class inherited values; for a chunk, its producer supplies them."""
+
+    texts: tuple[str, ...] = Field(min_length=1)
+    filterable: dict[str, tuple[Leaf, ...]] = Field(default_factory=dict)
 
 
 class Ranked(NamedTuple):
@@ -33,8 +44,8 @@ class TextBuilder(Protocol):
 
 
 class Retriever(Protocol):
-    def index(self, entries: Sequence[Sequence[str]]) -> None:
-        """Entry i, one or more texts, becomes candidate i."""
+    def index(self, entries: Sequence[Entry]) -> None:
+        """Entry i becomes candidate i."""
         ...
 
     def retrieve(
@@ -46,12 +57,14 @@ class Retriever(Protocol):
         explicit: Sequence[Constraint],
         extracted: Sequence[Constraint],
     ) -> list[Ranked]:
-        """The best k candidates, best first. The filters are inputs so that a store implemented as a
-        retriever applies them itself rather than filtering after search."""
+        """The best k candidates meeting every constraint, best first. The filters are inputs so that a
+        store implemented as a retriever applies them itself rather than filtering after search."""
         ...
 
 
 class Filter(Protocol):
     def extract(self, query: str) -> Sequence[Constraint]: ...
 
-    def admits(self, hit: Hit, constraints: Sequence[Constraint]) -> bool: ...
+    def admits(self, filterable: Mapping[str, tuple[Leaf, ...]], constraints: Sequence[Constraint]) -> bool:
+        """Whether a candidate with these filterable values meets every constraint."""
+        ...
