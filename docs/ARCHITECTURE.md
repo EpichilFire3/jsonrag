@@ -23,7 +23,10 @@ Modules are listed at module level, not file level.
   `schema_version`; `protocols` the frozen-tier behaviour contracts
   (adapter, embedder, embedding cache); `provisional` the P1 factor
   contracts (partition strategy, text builder, retriever, filter), public
-  but provisional until the P1 verdict; `conformance` one suite per
+  but provisional until the P1 verdict; `local_embedder` the ONNX embedder
+  run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
+  the file cache (numpy shards plus a JSONL manifest per model revision) and
+  the cached-embed and truncation helpers; `conformance` one suite per
   behaviour contract, runnable against any implementation; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
