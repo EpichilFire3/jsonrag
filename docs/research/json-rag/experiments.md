@@ -125,6 +125,14 @@ all four models (bge-small, nomic-embed-text-v1.5, jina-embeddings-v2-base-code,
 text-embedding-3-large) rank operation > window-512 > leaf on W-GURU and W-REST (Kendall tau 1.0).
 Under MRR, window-512 versus leaf flips on W-REST, but operation is first under every model and
 both metrics. Spend: USD 0.63.
+Re-scored 2026-11-11 from the cached per-query scores, no new embeddings, on the 200 W-GURU queries
+whose document has more than 10 operations (the others score recall@10 = 1.0 under operation for any
+ranking; see the P1 card's Addendum 1): the decision stands. operation - leaf and window-512 - leaf
+keep their sign under every model; operation - window-512 is inside the margin for bge-small
+(-0.7 points), +0.5 to +1.3 for the open long-context and code-aware models and +3.0 for
+text-embedding-3-large, so no pair flips beyond the margin. bge-small's operation lead over
+window-512 is smaller on large documents than the full-set result suggested, which is consistent with
+it truncating two thirds of operation segments; the P1 embedding re-check covers that.
 
 Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09): phases 2 and 3 carry
 deepseek/deepseek-v4.1-flash and google/gemma-4-31b-it. The C1 effect (inline-stub minus pointers)
@@ -141,8 +149,9 @@ experiments/phase_0/.
 ### 2.3 Blocking factors (stratified, never screened away)
 
 - Q query style: llm-style versus human-persona style (LLM-authored with the HumanMCP persona method
-  [61], not human-validated). Always reported separately, because synthetic queries overstate
-  retrieval quality [61].
+  [61], not human-validated). Always reported separately, because writers who see the target
+  inflate lexical overlap [159], synthetic test collections score systems higher than
+  human-written ones [160], and they favour systems built on the model that wrote them [161].
 - Z workload and spec size: per workload and per operation-count quartile of W-GURU.
 
 ### 2.4 Separable decisions (decided last, one at a time)
@@ -186,7 +195,8 @@ experiments/phase_0/.
   its source span overlaps X's subtree (/paths/<path>/<method>); for window-512 and recursive-json
   the span comes from the chunk's JSON content or character offsets in the minified text; component
   units count for the operations that reference them (transitively); duplicates in the top k count
-  once.
+  once. From P1 on, the transitive clause is replaced for every card by the P1-retrieval card's
+  Addendum 1, item B: component content credits no operation.
 - Deterministic graders only: schema validators for requests, exact match for ids and pointers.
 - Statistics: retrieval is deterministic, so its noise is query sampling; use paired bootstrap
   confidence intervals over queries (10,000 resamples) and paired permutation tests, and report
@@ -227,6 +237,13 @@ Notes that bear on validity:
   by people; they must not be described as human-written. To guard against authoring bias, phase 1
   tunes on W-GURU and confirms on W-REST and W-SOC, which other authors wrote, and the model that
   wrote the queries is not the only LLM under test.
+- Human-persona queries avoid the specification's vocabulary by design: they test vocabulary
+  mismatch between how people ask and how specs name things. Measured 2026-11-11 as the mean share of
+  a query's content words that appear in the gold operation's path, operationId or summary:
+  human-persona 0.11 (91 of 250 share no content word), llm-style 0.45 (9 percent name an identifier
+  outright), and the externally written W-REST 0.35 and W-SOC 0.39. Only the human-persona
+  avoidance is by design; as measured, the two styles bracket the external benchmarks. Results are
+  reported per style (section 2.3), never pooled into one number that hides this.
 - Licence screening: 20 of the first 50 W-GURU documents carried no licence (19) or a copyleft
   licence (1) and were replaced by openly licensed documents from the same size quartiles, drawn by a
   recorded seeded rule, with 200 new queries written the same way.
@@ -719,6 +736,119 @@ only); one fix per failing component.
 
 Default (section 3). This card exceeds the `experiment` skill's usual two to five arms: its arms
 are components, and its cells are combinations evaluated by one harness.
+
+## Addendum 1 (2026-11-11, before Gate 1)
+
+Changes the user accepted on 2026-11-11 after reviewing the card against phase 0's data. Each states
+what changes and why. Where this addendum and the text above differ, this addendum wins.
+
+### A. Retrieval scope
+
+What: a query searches only the segments and chunks of its own `doc`: one file, or for W-SOC the
+domain directory whose five service files are searched together. An operation is identified by
+(document file, method, path); W-SOC gold comes from `gold_ops_resolved.jsonl`, and a hit counts
+when its file is one of the gold operation's candidate files (110 of 2,484 W-SOC gold operations name
+two or three, because the benchmark labels method and path only).
+Why: the card never stated the scope. Phase 0 searched within the query's document and the paper's
+MVP indexes one document at a time; in W-SOC, 116 gold operations repeat a method and path across
+services of one domain, so method and path alone cannot attribute a hit.
+
+### B. Operation attribution (replaces section 3's transitive component clause from P1 on)
+
+What: section 3's overlap rule stands: a hit counts for operation X when its covered pointers
+overlap X's own subtree (/paths/<path>/<method>), so a window or chunk straddling two operations
+counts for both. What changes is the transitive clause: content under /components (or 2.0's
+definitions, parameters and responses) credits no operation, for every partition; it still counts
+for pointer recall on the field-level queries. The operation+component partition implements what section 2.1 says it
+does: when its ranked list reaches a component segment, the operations that reference that
+component enter the result list, ordered by their own score and skipping operations already
+listed; they take rank slots up to k, and their tokens count as injected tokens.
+Why: under the transitive rule a hit on a widely referenced schema credits every operation that uses
+it, while only the schema's tokens are counted. Measured on the 200 W-GURU queries whose document has
+more than 10 operations: a ranker that ignores the query and returns the 10 most-referenced
+components scores recall@10 0.985 under operation+component, against 0.383 for an arbitrary list of
+10 operations; 38 of 50 W-GURU documents have a component referenced by at least 80 percent of their
+operations. The credit goes only to partitions that emit component-only content, so it does not
+cancel between cells, and it would favour this card's predicted winner without retrieving anything.
+Phase 0 used the transitive rule but had no component units, so its results are unaffected. A
+with-and-without comparison is not reported: there is no earlier component result to compare with.
+
+### C. Analysis (replaces "Analysis" under Measured)
+
+What:
+- Two pre-registered models, each estimable by construction. Model A: all cells, hit@10 ~ (P + H +
+  R + F)^2 + style + author + (1 | query) + (1 | document), embedded text excluded. Model B: the
+  operation and operation+component cells only, hit@10 ~ (P + E + H + R + F)^2 + style + author +
+  (1 | query) + (1 | document). style (llm, human) and author (Claude, second author) are
+  main-effect covariates only; results are still reported per style, as section 2.3 requires.
+- Data: the decision query set (item D).
+- Effects reported on the recall scale: the average marginal effect of each level against its
+  reference, with a 95 percent interval, from emmeans. A factor or level is inert when that interval
+  lies within the margin (3 points).
+- Fit procedure, fixed in advance, each step and its outcome reported: (1) lme4::glmer with the
+  bobyqa optimizer and maxfun = 100,000; (2) on any convergence or singularity warning, refit with
+  lme4::allFit across the available optimizers and accept when the fixed effects agree to within
+  0.01 on the log-odds scale; (3) otherwise drop the document random effect and repeat (1)-(2);
+  (4) otherwise the paired bootstrap over queries the invariants require (10,000 resamples) gives
+  each factor's marginal contrast, and no interaction is claimed. VERDICT.md names the step that
+  produced every factor claim.
+- The analysis reads only the committed result tables and can be rerun on its own; R, lme4 and
+  emmeans versions go in the run manifest.
+- The decision rule does not use the regression, so a failed fit never blocks the verdict; it limits
+  what the verdict may claim about which factors matter and interact.
+Why: as first written, "all two-way interactions" was not estimable, because embedded text exists
+only for two of the five partitions; a timing run on synthetic data at the card's size (77,000 rows)
+dropped 20 coefficients, and which ones depends on column order. Near the recall ceiling the logistic
+fit separates, and the inert criterion compared a log-odds interval with a margin in recall points.
+The fit took 18 minutes and warned that bobyqa's default evaluation limit was too low for 57
+coefficients.
+
+### D. Decision query set, scale stratum and pooled scope
+
+What:
+- Decision set. The decision rule and the analysis (item C) use the W-GURU queries whose document
+  has more than 10 operations; the other W-GURU queries are reported, never decisive. The set grows
+  rather than shrinks (ticket #12): 10 more queries on each of the 20 W-GURU documents with more than
+  10 operations, and 20 new licence-screened APIs.guru documents with more than 20 operations (and at
+  most 400) with 10 queries each, both drawn by recorded seeded rules before any text was written,
+  in the same two styles. About 600 decision queries over 40 documents.
+- Gold equivalence sets. For every query on a document with more than 10 operations, and every W-BIG
+  query, the operations that answer it equally well are listed under a written rule (same action on
+  the same resource, differing only in scope, variant or representation); a gold operation counts as
+  retrieved when it or an equivalent is. The full-set measure for multi-operation queries (every gold
+  operation, or an equivalent, in the top k) is reported beside recall.
+- Second author. Half of the new W-GURU slots in each document are written by a second model family
+  (open weights, neither Claude nor an LLM under test in phases 2 and 3), assigned by a seeded rule;
+  the author is recorded per query and enters models A and B as the covariate item C names.
+- Validation before the run. Near-duplicate queries (embedding cosine 0.8 or more) are resolved; a
+  model of a third family that does not see the gold checks answerability; each flagged query is
+  reviewed by the validating agent and kept, given an equivalent, rewritten (Claude-authored only)
+  or dropped (second author only), every outcome logged in the corpus's validation.jsonl; an independent agent review (Claude, reading the specifications) checks a seeded,
+  stratified sample of 100 queries and reports a pass rate with a 95 percent Wilson interval. No
+  query is human-validated, and the paper says so.
+- Overlap reporting. Every query carries its content-word overlap with the gold operation (bins 0 to
+  0.2, 0.2 to 0.5, above 0.5) and an identifier flag; recall is reported per bin, so the intended
+  vocabulary gap of the human-persona style stays visible.
+- Scale stratum. 100 queries on each W-BIG specification (Stripe, GitHub, Kubernetes), written by the
+  same method. The confirmation configurations (the carried ones, the control cell and operation +
+  full + dense) run on W-BIG and are reported per specification; W-BIG is not decisive, because
+  the same author wrote it.
+- Pooled scope, a secondary condition. The confirmation configurations also retrieve over the union
+  of all W-GURU documents and over the union of the three W-BIG specifications, and over seeded pools
+  of 1, 10 and 30 W-GURU documents that include the query's own, giving recall against pool size. A
+  hit from another document never counts. Not decisive.
+- Spend: the embedding re-check also covers W-BIG for the carried configurations when the dry run
+  projects the total within the cap; otherwise the W-BIG part is skipped and reported. Hard cap
+  USD 2.50 (was 2.00). The corpus-side calls under ticket #12 (second author, answerability) spent
+  USD 0.31 without the user's explicit permission; from 2026-11-11 the OpenRouter credit is for
+  experiment runs only, and setup work uses free tiers or in-session agents.
+Why: Phase 0's intervals on the 200 decision queries put the smallest detectable paired difference at
+about 6 points; the card's claims of inertness within 3 points need far more. Queries cluster within
+documents, so new documents buy more power than more queries per document; at about 600 queries the
+detectable difference is about 3.7 points, ignoring clustering. The user wants results that hold at
+large scale, which no W-GURU document shows; W-BIG and the pooled scope do. Equivalence sets stop
+large documents from penalising a correct but undrawn operation. A second author and the validation
+steps answer the objection that one model wrote the test set.
 
 ---
 
