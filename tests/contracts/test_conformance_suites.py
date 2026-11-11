@@ -1,6 +1,6 @@
 """The product ships a conformance suite per contract, runnable against any implementation,
 including experiment variants: a deliberately broken toy implementation fails it and a correct
-one passes (.spec/p1-harness-core.md, requirement 28).
+one passes (.spec/p1-harness-core.md, requirement 28; ticket criterion 10).
 
 The toys below are experiment variants written outside the product package. Only the embedders
 subclass their contract, because the default asynchronous embed is inherited (requirement 14);
@@ -17,27 +17,55 @@ from jsonrag.conformance import (
     check_adapter,
     check_cache,
     check_embedder,
+    check_filter,
     check_partition,
     check_retriever,
     check_text_builder,
 )
 from jsonrag.contracts import Segment, UnitGraph, UnitRecord
 from jsonrag.protocols import Embedder
-from jsonrag.provisional import Ranked
-
-COLLECTION = "file:///corpus/postman/acme.postman_collection.json"
-CANCELS_FOLDER = f"{COLLECTION}#/item/0/item/0"
-CANCEL_REQUEST = f"{COLLECTION}#/item/0/item/0/item/0"
+from jsonrag.provisional import Constraint, Entry, Ranked
 
 SAMPLE_TEXTS = ["list all pets", "cancel an authorised payment", "health check"]
-SAMPLE_ENTRIES = [
-    ["list all pets", "GET /pets"],
-    ["cancel an authorised payment", "POST {{baseUrl}}/cancels"],
-    ["health check", "GET {{baseUrl}}/health"],
-]
-SAMPLE_QUERIES = ["list the pets", "cancel a payment"]
 
+# Some entries hold a filterable value the others lack: only the first has a path, only the
+# second an auth type.
+SAMPLE_ENTRIES = [
+    Entry(texts=("list all pets", "GET /pets"), filterable={"method": ("GET",), "path": ("/pets",)}),
+    Entry(
+        texts=("cancel an authorised payment", "POST {{baseUrl}}/cancels"),
+        filterable={"method": ("POST",), "auth": ("bearer",)},
+    ),
+    Entry(texts=("health check", "GET {{baseUrl}}/health"), filterable={"method": ("GET",)}),
+]
+SAMPLE_QUERIES = ["GET the pets", "cancel a payment"]
+
+HTTP_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 _PREFIXES = {"document": "passage: ", "query": "query: "}
+
+
+def holds_constraint(values, constraint) -> bool:
+    """Exact: one of the values equals the constraint's value, type included. Prefix: one of them is
+    a string that starts with the constraint's string value."""
+    if constraint.match == "exact":
+        return any((type(value), value) == (type(constraint.value), constraint.value) for value in values)
+    return any(
+        isinstance(value, str) and isinstance(constraint.value, str) and value.startswith(constraint.value)
+        for value in values
+    )
+
+
+def meets_every_constraint(filterable, constraints) -> bool:
+    return all(holds_constraint(filterable.get(constraint.key, ()), constraint) for constraint in constraints)
+
+
+def score_entry(words: set, entry: Entry) -> float:
+    """Jaccard word overlap between the query words and the entry's best text."""
+    best = 0.0
+    for text in entry.texts:
+        text_words = set(text.lower().split())
+        best = max(best, len(words & text_words) / max(len(words | text_words), 1))
+    return best
 
 
 class _DictCache:
@@ -103,26 +131,25 @@ class _RowDroppingEmbedder(_HashEmbedder):
         return super().embed(texts, mode)[:-1]
 
 
-def _overlap(left: set, right: set) -> float:
-    return len(left & right) / max(len(left | right), 1)
-
-
 class _OverlapRetriever:
-    """Correct: Jaccard word overlap with each entry's best text, best first, only inside the
-    candidate set."""
+    """Correct: ranks the candidates that meet every explicit and extracted constraint by word
+    overlap, best first, only inside the candidate set."""
 
     def __init__(self) -> None:
-        self._entries: list[list[set]] = []
+        self._entries: list[Entry] = []
 
     def index(self, entries):
-        self._entries = [[set(text.lower().split()) for text in entry] for entry in entries]
+        self._entries = list(entries)
 
     def retrieve(self, query, k, *, candidates, explicit, extracted):
         words = set(query.lower().split())
-        ranked = [
-            Ranked(position=position, score=max((_overlap(words, text) for text in self._entries[position]), default=0.0))
+        constraints = [*explicit, *extracted]
+        admitted = [
+            position
             for position in sorted(set(candidates))
+            if meets_every_constraint(self._entries[position].filterable, constraints)
         ]
+        ranked = [Ranked(position=position, score=score_entry(words, self._entries[position])) for position in admitted]
         return sorted(ranked, key=lambda hit: (-hit.score, hit.position))[: max(k, 0)]
 
 
@@ -137,6 +164,25 @@ class _CandidateBlindRetriever(_OverlapRetriever):
             explicit=explicit,
             extracted=extracted,
         )
+
+
+class _MethodFilter:
+    """Correct: extracts an exact method constraint for each HTTP method the query names, and admits
+    a candidate whose filterable values meet every constraint."""
+
+    def extract(self, query):
+        return [Constraint(key="method", value=word, match="exact") for word in query.split() if word in HTTP_METHODS]
+
+    def admits(self, filterable, constraints):
+        return meets_every_constraint(filterable, constraints)
+
+
+class _AdmitAllFilter(_MethodFilter):
+    """Broken: admits every candidate, so a non-empty constraint that should exclude one excludes
+    nothing."""
+
+    def admits(self, filterable, constraints):
+        return True
 
 
 class _OneSegmentPerUnit:
@@ -168,8 +214,12 @@ class _SilentTextBuilder:
         return []
 
 
-class _AdapterPointingOutsideTheDocument:
-    """Broken: a Postman adapter whose one unit points at /item/9, which the collection lacks."""
+class _WorkedMappingAdapter:
+    """Correct: a Postman Collection v2.1 adapter that detects version 2.1.0 from info.schema and
+    builds the unit graph hand-built from the spec's worked mapping, with the sha256 it is given."""
+
+    def __init__(self, graph_payload: dict) -> None:
+        self._graph_payload = graph_payload
 
     @property
     def family(self) -> str:
@@ -177,7 +227,7 @@ class _AdapterPointingOutsideTheDocument:
 
     @property
     def filterable_keys(self) -> frozenset[str]:
-        return frozenset({"method", "mode", "type"})
+        return frozenset({"method", "type", "mode", "path"})
 
     @property
     def embeddable_keys(self) -> frozenset[str]:
@@ -190,6 +240,13 @@ class _AdapterPointingOutsideTheDocument:
     def detect(self, document):
         declared = document.get("info", {}).get("schema", "")
         return "2.1.0" if declared.endswith("v2.1.0/collection.json") else None
+
+    def build(self, document, uri, sha256):
+        return UnitGraph.model_validate({**self._graph_payload, "sha256": sha256})
+
+
+class _OutOfDocumentAdapter(_WorkedMappingAdapter):
+    """Broken: its one unit points at /item/9, which the collection lacks."""
 
     def build(self, document, uri, sha256):
         return UnitGraph(
@@ -244,6 +301,15 @@ def test_retriever_suite_fails_a_retriever_that_ignores_the_candidate_set():
         check_retriever(_CandidateBlindRetriever(), SAMPLE_ENTRIES, SAMPLE_QUERIES)
 
 
+def test_filter_suite_passes_a_correct_filter():
+    assert check_filter(_MethodFilter(), SAMPLE_QUERIES, SAMPLE_ENTRIES) is None
+
+
+def test_filter_suite_fails_a_filter_that_admits_whatever_the_constraints_say():
+    with pytest.raises(ConformanceError):
+        check_filter(_AdmitAllFilter(), SAMPLE_QUERIES, SAMPLE_ENTRIES)
+
+
 @pytest.mark.parametrize(
     "graph_payload",
     [
@@ -262,22 +328,32 @@ def test_partition_suite_fails_a_strategy_that_names_a_unit_outside_the_graph(po
         check_partition(_PhantomUnitPartition(), graph)
 
 
-def test_text_builder_suite_passes_a_correct_builder(postman_graph_payload):
+def test_text_builder_suite_passes_a_correct_builder(postman_graph_payload, postman_ids):
     graph = UnitGraph.model_validate(postman_graph_payload)
     segments = [
-        Segment(units=(CANCEL_REQUEST,), leaf=None),
-        Segment(units=(CANCELS_FOLDER, CANCEL_REQUEST), leaf=None),
+        Segment(units=(postman_ids.cancel_request,), leaf=None),
+        Segment(units=(postman_ids.cancels_folder, postman_ids.cancel_request), leaf=None),
     ]
     assert check_text_builder(_DisplayNameTextBuilder(), graph, segments) is None
 
 
-def test_text_builder_suite_fails_a_builder_that_composes_no_text(postman_graph_payload):
+def test_text_builder_suite_fails_a_builder_that_composes_no_text(postman_graph_payload, postman_ids):
     graph = UnitGraph.model_validate(postman_graph_payload)
-    segments = [Segment(units=(CANCEL_REQUEST,), leaf=None)]
+    segments = [Segment(units=(postman_ids.cancel_request,), leaf=None)]
     with pytest.raises(ConformanceError):
         check_text_builder(_SilentTextBuilder(), graph, segments)
 
 
-def test_adapter_suite_fails_an_adapter_whose_units_point_outside_the_document(postman_collection):
+def test_adapter_suite_passes_an_adapter_building_the_postman_worked_mapping(
+    postman_collection, postman_graph_payload, postman_ids
+):
+    adapter = _WorkedMappingAdapter(postman_graph_payload)
+    assert check_adapter(adapter, postman_collection, postman_ids.document) is None
+
+
+def test_adapter_suite_fails_an_adapter_whose_units_point_outside_the_document(
+    postman_collection, postman_graph_payload, postman_ids
+):
+    adapter = _OutOfDocumentAdapter(postman_graph_payload)
     with pytest.raises(ConformanceError):
-        check_adapter(_AdapterPointingOutsideTheDocument(), postman_collection, COLLECTION)
+        check_adapter(adapter, postman_collection, postman_ids.document)

@@ -22,7 +22,7 @@ IMPORT_THE_PRODUCT_CONTRACTS = "\n".join(
 )
 
 
-def _project_name(requirement: str) -> str:
+def normalise_project_name(requirement: str) -> str:
     """The PEP 503 normalised project name a requirement string declares."""
     name = re.match(r"[A-Za-z0-9._-]+", requirement).group(0)
     return re.sub(r"[-_.]+", "-", name).lower()
@@ -33,7 +33,7 @@ def test_evaluation_run_manifest_is_built_on_the_product_contract_base():
 
 
 def test_product_distribution_declares_no_dependency_on_the_evaluation_package():
-    declared = [_project_name(requirement) for requirement in requires(PRODUCT_DISTRIBUTION) or []]
+    declared = [normalise_project_name(requirement) for requirement in requires(PRODUCT_DISTRIBUTION) or []]
     assert EVALUATION_DISTRIBUTION not in declared
 
 

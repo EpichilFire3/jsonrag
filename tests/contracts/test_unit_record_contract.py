@@ -21,7 +21,7 @@ def _load(record):
     return UnitRecord.model_validate_json(json.dumps(record))
 
 
-def _refused_fields(refusal):
+def collect_refused_fields(refusal):
     """The top-level fields a refusal names."""
     return {error["loc"][0] for error in refusal.value.errors()}
 
@@ -83,7 +83,7 @@ def test_unit_record_refuses_a_record_without_an_id(contract_payloads):
 def test_unit_record_refuses_relatives_that_are_not_unit_ids(field, value, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
         _load({**contract_payloads[UnitRecord], field: value})
-    assert _refused_fields(refusal) == {field}
+    assert collect_refused_fields(refusal) == {field}
 
 
 def test_unit_record_keeps_its_display_name_apart_from_its_id(contract_payloads):
@@ -153,7 +153,7 @@ def test_unit_record_serialises_exactly_its_specified_fields(contract_payloads):
 def test_unit_record_refuses_a_value_key_that_is_not_a_json_pointer(values, key, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
         _load({**contract_payloads[UnitRecord], values: {key: "POST"}})
-    assert _refused_fields(refusal) == {values}
+    assert collect_refused_fields(refusal) == {values}
 
 
 @pytest.mark.parametrize(
@@ -197,7 +197,7 @@ def test_unit_record_keeps_every_leaf_value_unchanged(leaf, contract_payloads):
 def test_unit_record_refuses_a_non_empty_container_as_a_leaf(value, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
         _load({**contract_payloads[UnitRecord], "other": {"/security": value}})
-    assert _refused_fields(refusal) == {"other"}
+    assert collect_refused_fields(refusal) == {"other"}
 
 
 def test_unit_record_holds_a_path_item_parameter_as_an_inherited_value_keyed_by_source_and_path(
@@ -227,7 +227,7 @@ def test_unit_record_holds_a_path_item_parameter_as_an_inherited_value_keyed_by_
 def test_unit_record_refuses_a_malformed_inherited_value(inherited, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
         _load({**contract_payloads[UnitRecord], "inherited": [inherited]})
-    assert _refused_fields(refusal) == {"inherited"}
+    assert collect_refused_fields(refusal) == {"inherited"}
 
 
 @pytest.mark.parametrize(
@@ -252,4 +252,4 @@ def test_unit_record_keeps_a_nullable_source_position(position, contract_payload
 def test_unit_record_refuses_a_size_that_is_not_a_token_count(size, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
         _load({**contract_payloads[UnitRecord], "size": size})
-    assert _refused_fields(refusal) == {"size"}
+    assert collect_refused_fields(refusal) == {"size"}

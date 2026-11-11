@@ -12,16 +12,11 @@ from jsonrag.contracts import (
     Diagnostic,
     Edge,
     EmbeddingCacheEntry,
-    Hit,
     InheritedValue,
     Position,
-    Segment,
     UnitGraph,
     UnitRecord,
 )
-from jsonrag_eval.contracts import RunManifest
-
-DATA_CONTRACTS = [Diagnostic, Edge, UnitRecord, UnitGraph, Segment, Hit, EmbeddingCacheEntry, RunManifest]
 
 VERSION_CHANGES = [
     pytest.param(0, 1, id="major-newer"),
@@ -31,47 +26,23 @@ VERSION_CHANGES = [
 ]
 
 
-def _name(contract):
-    return contract.__name__
-
-
-def _version(contract):
-    """The version the code declares for a contract: the default of its schema_version field."""
-    return contract.model_fields["schema_version"].default
-
-
-def _differing(version, part, step):
-    """The version with one dotted part moved by step: the input of a refusal case."""
-    parts = version.split(".")
-    parts[part] = str(int(parts[part]) + step)
-    return ".".join(parts)
-
-
-def _messages(refusal):
+def read_refusal_messages(refusal):
     """The error messages of a refusal, without the echoed input."""
     return " | ".join(error["msg"] for error in refusal.value.errors())
 
 
-class _UnitRecordAfterBump(UnitRecord):
-    """The unit record contract after a version bump, declared the way every contract declares it."""
-
-    schema_version: str = _differing(_version(UnitRecord), 1, 1)
+def test_data_contract_is_at_a_0x_version_while_the_harness_is_built(data_contract, read_version):
+    assert read_version(data_contract).startswith("0.")
 
 
-@pytest.mark.parametrize("contract", DATA_CONTRACTS, ids=_name)
-def test_data_contract_is_at_a_0x_version_while_the_harness_is_built(contract):
-    assert _version(contract).startswith("0.")
+def test_serialised_data_contract_carries_its_own_schema_version(data_contract, contract_payloads, read_version):
+    unversioned = dict(contract_payloads[data_contract])
+    del unversioned["schema_version"]
+    serialised = json.loads(data_contract.model_validate(unversioned).model_dump_json())
+    assert serialised["schema_version"] == read_version(data_contract)
 
 
-@pytest.mark.parametrize("contract", DATA_CONTRACTS, ids=_name)
-def test_serialised_data_contract_carries_its_own_schema_version(contract, contract_payloads):
-    built_without_a_version = dict(contract_payloads[contract])
-    del built_without_a_version["schema_version"]
-    serialised = json.loads(contract.model_validate(built_without_a_version).model_dump_json())
-    assert serialised["schema_version"] == _version(contract)
-
-
-def test_serialised_unit_graph_carries_each_nested_contracts_own_version():
+def test_serialised_unit_graph_carries_each_nested_contracts_own_version(read_version):
     document = "file:///corpus/openapi/petstore.json"
     path_item = f"{document}#/paths/~1pets"
     operation = f"{document}#/paths/~1pets/get"
@@ -115,52 +86,62 @@ def test_serialised_unit_graph_carries_each_nested_contracts_own_version():
         serialised["units"][0]["schema_version"],
         serialised["units"][0]["edges"][0]["schema_version"],
         serialised["diagnostics"][0]["schema_version"],
-    ) == (_version(UnitGraph), _version(UnitRecord), _version(Edge), _version(Diagnostic))
+    ) == (read_version(UnitGraph), read_version(UnitRecord), read_version(Edge), read_version(Diagnostic))
 
 
-@pytest.mark.parametrize("contract", DATA_CONTRACTS, ids=_name)
-def test_reader_accepts_an_artifact_at_the_code_version_unchanged(contract, contract_payloads):
-    written = contract_payloads[contract]
-    loaded = contract.model_validate_json(json.dumps(written))
+def test_reader_accepts_an_artifact_at_the_code_version_unchanged(data_contract, contract_payloads):
+    written = contract_payloads[data_contract]
+    loaded = data_contract.model_validate_json(json.dumps(written))
     assert json.loads(loaded.model_dump_json()) == written
 
 
-@pytest.mark.parametrize("contract", DATA_CONTRACTS, ids=_name)
 @pytest.mark.parametrize(("part", "step"), VERSION_CHANGES)
-def test_reader_refuses_an_artifact_at_another_version_naming_both(contract, part, step, contract_payloads):
-    code_version = _version(contract)
-    artifact_version = _differing(code_version, part, step)
-    artifact = json.dumps({**contract_payloads[contract], "schema_version": artifact_version})
+def test_reader_refuses_an_artifact_at_another_version_naming_both(
+    data_contract, part, step, contract_payloads, read_version, move_version_part
+):
+    code_version = read_version(data_contract)
+    artifact_version = move_version_part(code_version, part, step)
+    artifact = json.dumps({**contract_payloads[data_contract], "schema_version": artifact_version})
     with pytest.raises(ValidationError) as refusal:
-        contract.model_validate_json(artifact)
-    messages = _messages(refusal)
+        data_contract.model_validate_json(artifact)
+    messages = read_refusal_messages(refusal)
     assert artifact_version in messages
     assert code_version in messages
 
 
-def test_reader_refuses_a_unit_graph_holding_a_unit_record_at_another_version(contract_payloads):
+def test_reader_refuses_a_unit_graph_holding_a_unit_record_at_another_version(
+    contract_payloads, read_version, move_version_part
+):
     graph = contract_payloads[UnitGraph]
-    code_version = _version(UnitRecord)
-    record_version = _differing(code_version, 1, 1)
+    code_version = read_version(UnitRecord)
+    record_version = move_version_part(code_version, 1, 1)
     units = [*graph["units"][:2], {**graph["units"][2], "schema_version": record_version}, *graph["units"][3:]]
     artifact = json.dumps({**graph, "units": units})
     with pytest.raises(ValidationError) as refusal:
         UnitGraph.model_validate_json(artifact)
-    messages = _messages(refusal)
+    messages = read_refusal_messages(refusal)
     assert record_version in messages
     assert code_version in messages
 
 
-def test_unit_record_bump_refuses_unit_records_written_before_it(contract_payloads):
+def test_unit_record_bump_refuses_unit_records_written_before_it(
+    contract_payloads, read_version, unit_record_after_bump
+):
     written_before = json.dumps(contract_payloads[UnitRecord])
     with pytest.raises(ValidationError) as refusal:
-        _UnitRecordAfterBump.model_validate_json(written_before)
-    messages = _messages(refusal)
-    assert _version(UnitRecord) in messages
-    assert _version(_UnitRecordAfterBump) in messages
+        unit_record_after_bump.model_validate_json(written_before)
+    messages = read_refusal_messages(refusal)
+    assert read_version(UnitRecord) in messages
+    assert read_version(unit_record_after_bump) in messages
 
 
-def test_unit_record_bump_leaves_embedding_cache_entries_written_before_it_valid(contract_payloads):
+def test_unit_record_bump_leaves_embedding_cache_entries_written_before_it_valid(
+    contract_payloads, read_version, unit_record_after_bump
+):
+    # Given: the bump is in effect, so a unit record at the new version reads. Under one version
+    # shared by every contract this raises and the test fails.
+    bumped_record = {**contract_payloads[UnitRecord], "schema_version": read_version(unit_record_after_bump)}
+    unit_record_after_bump.model_validate_json(json.dumps(bumped_record))
     written_before = contract_payloads[EmbeddingCacheEntry]
     loaded = EmbeddingCacheEntry.model_validate_json(json.dumps(written_before))
     assert json.loads(loaded.model_dump_json()) == written_before

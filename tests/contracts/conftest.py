@@ -6,10 +6,16 @@ values by (source unit id, path relative to the source unit's root) with their l
 (requirements 4 and 5). The Postman Collection v2.1 payloads follow the worked mapping of
 requirement 32. Payloads are JSON-shaped and carry the schema_version of their own contract, so a
 test can serialise one as an artifact and compare what a contract reads back with what was written.
+
+A test that takes `data_contract` runs once per data contract the two packages list, so a contract
+added to either package's CONTRACTS joins the version, 0.x and schema tests without an edit here.
 """
+
+from types import SimpleNamespace
 
 import pytest
 
+from jsonrag import contracts as product_contracts
 from jsonrag.contracts import (
     Diagnostic,
     Edge,
@@ -19,17 +25,36 @@ from jsonrag.contracts import (
     UnitGraph,
     UnitRecord,
 )
+from jsonrag_eval import contracts as evaluation_contracts
 from jsonrag_eval.contracts import RunManifest
 
+DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
-def _version(contract):
+
+def pytest_generate_tests(metafunc):
+    if "data_contract" in metafunc.fixturenames:
+        metafunc.parametrize(
+            "data_contract",
+            DATA_CONTRACTS,
+            ids=[contract.__name__ for contract in DATA_CONTRACTS],
+        )
+
+
+def read_version(contract):
     """The version the code declares for a contract: the default of its schema_version field."""
     return contract.model_fields["schema_version"].default
 
 
+def move_version_part(version, part, step):
+    """The version with one dotted part moved by step: the input of a refusal case."""
+    parts = version.split(".")
+    parts[part] = str(int(parts[part]) + step)
+    return ".".join(parts)
+
+
 def _edge(kind, source, target, *, path=None, reference=None):
     return {
-        "schema_version": _version(Edge),
+        "schema_version": read_version(Edge),
         "type": kind,
         "source": source,
         "path": path,
@@ -53,7 +78,7 @@ LIST_PETS_REF_PATH = "/responses/200/content/application~1json/schema/items"
 
 def _petstore_root_record():
     return {
-        "schema_version": _version(UnitRecord),
+        "schema_version": read_version(UnitRecord),
         "id": PETSTORE_ROOT,
         "type": "document",
         "display_name": "Swagger Petstore",
@@ -75,7 +100,7 @@ def _petstore_root_record():
 
 def _pets_path_record():
     return {
-        "schema_version": _version(UnitRecord),
+        "schema_version": read_version(UnitRecord),
         "id": PETS_PATH,
         "type": "path_item",
         "display_name": "/pets",
@@ -97,7 +122,7 @@ def _pets_path_record():
 
 def _list_pets_record():
     return {
-        "schema_version": _version(UnitRecord),
+        "schema_version": read_version(UnitRecord),
         "id": LIST_PETS,
         "type": "operation",
         "display_name": "GET /pets",
@@ -132,7 +157,7 @@ def _list_pets_record():
 
 def _pet_schema_record():
     return {
-        "schema_version": _version(UnitRecord),
+        "schema_version": read_version(UnitRecord),
         "id": PET_SCHEMA,
         "type": "schema",
         "display_name": "schema:Pet",
@@ -151,7 +176,7 @@ def _pet_schema_record():
 
 def _openapi_graph():
     return {
-        "schema_version": _version(UnitGraph),
+        "schema_version": read_version(UnitGraph),
         "document": PETSTORE,
         "sha256": PETSTORE_SHA256,
         "units": [
@@ -267,12 +292,12 @@ def _postman_collection():
 
 def _postman_graph():
     return {
-        "schema_version": _version(UnitGraph),
+        "schema_version": read_version(UnitGraph),
         "document": COLLECTION,
         "sha256": COLLECTION_SHA256,
         "units": [
             {
-                "schema_version": _version(UnitRecord),
+                "schema_version": read_version(UnitRecord),
                 "id": COLLECTION_ROOT,
                 "type": "collection",
                 "display_name": "Acme Payments",
@@ -294,7 +319,7 @@ def _postman_graph():
                 "position": {"line": 1, "column": 1},
             },
             {
-                "schema_version": _version(UnitRecord),
+                "schema_version": read_version(UnitRecord),
                 "id": PAYMENTS_FOLDER,
                 "type": "folder",
                 "display_name": "folder:Payments",
@@ -313,7 +338,7 @@ def _postman_graph():
                 "position": {"line": 22, "column": 5},
             },
             {
-                "schema_version": _version(UnitRecord),
+                "schema_version": read_version(UnitRecord),
                 "id": CANCELS_FOLDER,
                 "type": "folder",
                 "display_name": "folder:Cancels",
@@ -332,7 +357,7 @@ def _postman_graph():
                 "position": {"line": 41, "column": 9},
             },
             {
-                "schema_version": _version(UnitRecord),
+                "schema_version": read_version(UnitRecord),
                 "id": CANCEL_REQUEST,
                 "type": "request",
                 "display_name": "POST {{baseUrl}}/cancels",
@@ -392,7 +417,7 @@ def _postman_graph():
                 "position": {"line": 44, "column": 13},
             },
             {
-                "schema_version": _version(UnitRecord),
+                "schema_version": read_version(UnitRecord),
                 "id": HEALTH_REQUEST,
                 "type": "request",
                 "display_name": "GET {{baseUrl}}/health",
@@ -437,7 +462,7 @@ def contract_payloads():
     """One valid JSON-shaped payload per data contract, keyed by the contract class."""
     return {
         Diagnostic: {
-            "schema_version": _version(Diagnostic),
+            "schema_version": read_version(Diagnostic),
             "code": "version.unknown",
             "severity": "warning",
             "document": "file:///corpus/openapi/legacy.json",
@@ -453,15 +478,15 @@ def contract_payloads():
         ),
         UnitRecord: _list_pets_record(),
         UnitGraph: _openapi_graph(),
-        Segment: {"schema_version": _version(Segment), "units": [LIST_PETS], "leaf": None},
+        Segment: {"schema_version": read_version(Segment), "units": [LIST_PETS], "leaf": None},
         Hit: {
-            "schema_version": _version(Hit),
+            "schema_version": read_version(Hit),
             "document": PETSTORE,
             "pointers": ["/paths/~1pets/get"],
             "text": "GET /pets\nList all pets",
         },
         EmbeddingCacheEntry: {
-            "schema_version": _version(EmbeddingCacheEntry),
+            "schema_version": read_version(EmbeddingCacheEntry),
             "model": "BAAI/bge-small-en-v1.5",
             "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
             "input_mode": "document",
@@ -470,7 +495,7 @@ def contract_payloads():
             "row": 0,
         },
         RunManifest: {
-            "schema_version": _version(RunManifest),
+            "schema_version": read_version(RunManifest),
             "commit": "626879883ec21bdc3dfbbbe1b81ff281c1fe719d",
             "schema_versions": {"UnitRecord": "0.1.0", "EmbeddingCacheEntry": "0.1.0"},
             "corpus_digest": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
@@ -484,6 +509,41 @@ def contract_payloads():
             "failed_cells": [],
         },
     }
+
+
+@pytest.fixture
+def data_contracts():
+    """Every data contract the two packages list."""
+    return DATA_CONTRACTS
+
+
+@pytest.fixture(name="read_version")
+def read_version_fixture():
+    """read_version, for tests: the version the code declares for a contract."""
+    return read_version
+
+
+@pytest.fixture(name="move_version_part")
+def move_version_part_fixture():
+    """move_version_part, for tests: a version with one dotted part moved."""
+    return move_version_part
+
+
+@pytest.fixture
+def unit_record_after_bump():
+    """The unit record contract after a minor version bump, declared the way every contract declares
+    its version: as the schema_version default of its class."""
+
+    class UnitRecordAfterBump(UnitRecord):
+        schema_version: str = move_version_part(read_version(UnitRecord), 1, 1)
+
+    return UnitRecordAfterBump
+
+
+@pytest.fixture
+def postman_ids():
+    """The Postman collection's URI and the unit ids the conformance tests build segments from."""
+    return SimpleNamespace(document=COLLECTION, cancels_folder=CANCELS_FOLDER, cancel_request=CANCEL_REQUEST)
 
 
 @pytest.fixture
@@ -509,11 +569,11 @@ def postman_artifacts():
     """Every data contract a Postman adapter's output reaches, each with a hand-built payload."""
     return {
         "unit-graph": (UnitGraph, _postman_graph()),
-        "segment": (Segment, {"schema_version": _version(Segment), "units": [CANCEL_REQUEST], "leaf": None}),
+        "segment": (Segment, {"schema_version": read_version(Segment), "units": [CANCEL_REQUEST], "leaf": None}),
         "hit": (
             Hit,
             {
-                "schema_version": _version(Hit),
+                "schema_version": read_version(Hit),
                 "document": COLLECTION,
                 "pointers": ["/item/0/item/0/item/0"],
                 "text": "POST {{baseUrl}}/cancels\nCancel a payment",
@@ -522,7 +582,7 @@ def postman_artifacts():
         "diagnostic": (
             Diagnostic,
             {
-                "schema_version": _version(Diagnostic),
+                "schema_version": read_version(Diagnostic),
                 "code": "version.unknown",
                 "severity": "warning",
                 "document": "file:///corpus/postman/legacy.postman_collection.json",

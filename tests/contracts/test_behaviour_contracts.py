@@ -16,16 +16,15 @@ from jsonrag.contracts import Hit, Segment, UnitGraph
 from jsonrag.protocols import VERSIONS, Adapter, Embedder, EmbeddingCache
 from jsonrag.provisional import Filter, PartitionStrategy, Retriever, TextBuilder
 
-BEHAVIOUR_CONTRACTS = [Adapter, Embedder, EmbeddingCache, PartitionStrategy, TextBuilder, Retriever, Filter]
-
-
-def _name(contract):
-    return contract.__name__
-
-
-def _version(contract):
-    """The version the code declares for a data contract: the default of its schema_version field."""
-    return contract.model_fields["schema_version"].default
+BEHAVIOUR_CONTRACTS = [
+    pytest.param(Adapter, id="Adapter"),
+    pytest.param(Embedder, id="Embedder"),
+    pytest.param(EmbeddingCache, id="EmbeddingCache"),
+    pytest.param(PartitionStrategy, id="PartitionStrategy"),
+    pytest.param(TextBuilder, id="TextBuilder"),
+    pytest.param(Retriever, id="Retriever"),
+    pytest.param(Filter, id="Filter"),
+]
 
 
 class _SyncOnlyEmbedder(Embedder):
@@ -55,7 +54,7 @@ class _SyncOnlyEmbedder(Embedder):
         return np.array([[float(len(text)), 1.0] for text in texts], dtype=np.float32)
 
 
-@pytest.mark.parametrize("contract", BEHAVIOUR_CONTRACTS, ids=_name)
+@pytest.mark.parametrize("contract", BEHAVIOUR_CONTRACTS)
 def test_behaviour_contract_is_a_typing_protocol(contract):
     assert typing.Protocol in contract.__mro__
 
@@ -76,7 +75,14 @@ def test_behaviour_contract_sits_in_its_tier(contract, tier):
     assert contract.__module__ == tier
 
 
-@pytest.mark.parametrize("contract", [Adapter, Embedder, EmbeddingCache], ids=_name)
+@pytest.mark.parametrize(
+    "contract",
+    [
+        pytest.param(Adapter, id="Adapter"),
+        pytest.param(Embedder, id="Embedder"),
+        pytest.param(EmbeddingCache, id="EmbeddingCache"),
+    ],
+)
 def test_frozen_tier_contract_is_versioned_at_0x_while_the_harness_is_built(contract):
     assert VERSIONS[contract].startswith("0.")
 
@@ -93,14 +99,14 @@ def test_partition_strategy_is_a_function_from_a_unit_graph_to_segments():
     }
 
 
-def test_hit_is_built_from_a_document_pointers_and_text_alone():
+def test_hit_is_built_from_a_document_pointers_and_text_alone(read_version):
     hit = Hit(
         document="file:///corpus/openapi/petstore.json",
         pointers=("/paths/~1pets/get",),
         text="GET /pets\nList all pets",
     )
     assert json.loads(hit.model_dump_json()) == {
-        "schema_version": _version(Hit),
+        "schema_version": read_version(Hit),
         "document": "file:///corpus/openapi/petstore.json",
         "pointers": ["/paths/~1pets/get"],
         "text": "GET /pets\nList all pets",
