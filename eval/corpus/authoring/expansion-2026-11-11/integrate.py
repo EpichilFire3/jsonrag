@@ -24,7 +24,7 @@ def rows(path):
 def dump(path, items):
     with open(path, "w", encoding="utf-8") as f:
         for r in items:
-            f.write(json.dumps(r, ensure_ascii=True) + "\n")
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
 def dispositions(vdir):
