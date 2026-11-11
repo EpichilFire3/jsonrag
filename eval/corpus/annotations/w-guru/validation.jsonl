@@ -25,7 +25,7 @@
 {"id": "guru-56-07", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "1-operation document; the model returned no operations"}
 {"id": "guru-56-08", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "1-operation document; the model returned no operations"}
 {"id": "guru-60-02", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "all peers and their state = /net/connections; /net/status is one peer"}
-{"id": "guru-63-03", "workload": "w-guru", "source": "answerability", "disposition": "review", "reason": "'make sure it responds at all' fits /liveness as well as /test; separate pages, so not an equivalent, and the gold is not clearly the best answer"}
+{"id": "guru-63-03", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "known ambiguous: /test and /liveness are both undescribed and guru-63-17 asks nearly the same with gold /liveness; agent spot check: keep"}
 {"id": "guru-63-05", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "query names the index page; /info is a different page"}
 {"id": "guru-63-19", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "query says after clearing one finished scan -> /clean/{scanId}; field has no description (author note)"}
 {"id": "guru-64-01", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "'my train line' is one route; the model picked by-route-type and all disruptions"}
@@ -85,3 +85,73 @@
 {"id": "guru-89-08", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "where one webhook sends = GET the registration by id; the model picked the list"}
 {"id": "guru-90-03", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "an area that groups racks is a rack group; the model picked rack roles"}
 {"id": "guru-90-07", "workload": "w-guru", "source": "answerability", "disposition": "keep", "reason": "removing a cabinet -> dcim_racks_delete's id; the model picked list/read"}
+{"id": "guru-76-09", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "unnatural: noun-phrase fragment, not a request"}
+{"id": "guru-41-13", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "unnatural: fragment, not a request"}
+{"id": "guru-75-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "unnatural: list of keywords"}
+{"id": "guru-70-20", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "unnatural: persona cannot mean the gold; restates the summary"}
+{"id": "guru-43-11", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "ambiguous: fits DeleteRule as well as the gold"}
+{"id": "guru-42-15", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "drop", "reason": "ambiguous: also reads as DeleteSnapshot or DeleteWorkgroup"}
+{"id": "guru-36-12", "workload": "w-guru", "source": "spotcheck-screen", "disposition": "drop", "reason": "second-author fragment with no request (mechanical screen after the spot check, read in full)"}
+{"id": "guru-44-16", "workload": "w-guru", "source": "spotcheck-screen", "disposition": "drop", "reason": "second-author fragment with no request (mechanical screen after the spot check, read in full)"}
+{"id": "guru-63-11", "workload": "w-guru", "source": "spotcheck-screen", "disposition": "drop", "reason": "second-author fragment with no request (mechanical screen after the spot check, read in full)"}
+{"id": "guru-81-07", "workload": "w-guru", "source": "spotcheck-screen", "disposition": "drop", "reason": "second-author fragment with no request (mechanical screen after the spot check, read in full)"}
+{"id": "guru-89-06", "workload": "w-guru", "source": "spotcheck-screen", "disposition": "drop", "reason": "second-author fragment with no request (mechanical screen after the spot check, read in full)"}
+{"id": "guru-39-18", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-39-05", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-89-05", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-66-18", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-15-03", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-44-15", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-22-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-23-07", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-83-10", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-90-05", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-64-11", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-35-18", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-72-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-80-02", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-65-19", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-08-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-85-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-36-07", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-21-10", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-11-10", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-29-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-69-12", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-83-02", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-66-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-40-05", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-66-06", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-74-09", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-82-02", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-43-20", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-14-03", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-87-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-84-03", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-36-13", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-66-19", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-89-07", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-78-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-40-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-45-10", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-88-10", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-32-20", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-90-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-62-02", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-65-02", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-77-03", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-30-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-16-06", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-73-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-09-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-70-07", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-45-19", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-11-06", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-54-03", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-28-01", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-44-17", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-74-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-85-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-88-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-59-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-36-15", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}

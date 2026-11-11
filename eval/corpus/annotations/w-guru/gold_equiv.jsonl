@@ -87,7 +87,6 @@
 {"id": "guru-36-09", "equiv": [[]]}
 {"id": "guru-36-10", "equiv": [[]]}
 {"id": "guru-36-11", "equiv": [[]]}
-{"id": "guru-36-12", "equiv": [[], []]}
 {"id": "guru-36-13", "equiv": [[]]}
 {"id": "guru-36-14", "equiv": [[]]}
 {"id": "guru-36-15", "equiv": [[]]}
@@ -148,7 +147,6 @@
 {"id": "guru-41-10", "equiv": [[]]}
 {"id": "guru-41-11", "equiv": [[]]}
 {"id": "guru-41-12", "equiv": [[]]}
-{"id": "guru-41-13", "equiv": [[]]}
 {"id": "guru-41-14", "equiv": [[]]}
 {"id": "guru-41-15", "equiv": [[]]}
 {"id": "guru-41-16", "equiv": [[]]}
@@ -170,7 +168,6 @@
 {"id": "guru-42-12", "equiv": [[]]}
 {"id": "guru-42-13", "equiv": [[]]}
 {"id": "guru-42-14", "equiv": [[]]}
-{"id": "guru-42-15", "equiv": [[], []]}
 {"id": "guru-42-16", "equiv": [[]]}
 {"id": "guru-42-17", "equiv": [[]]}
 {"id": "guru-42-18", "equiv": [[]]}
@@ -186,7 +183,6 @@
 {"id": "guru-43-08", "equiv": [[]]}
 {"id": "guru-43-09", "equiv": [[]]}
 {"id": "guru-43-10", "equiv": [[]]}
-{"id": "guru-43-11", "equiv": [[]]}
 {"id": "guru-43-12", "equiv": [[]]}
 {"id": "guru-43-13", "equiv": [[]]}
 {"id": "guru-43-14", "equiv": [[]]}
@@ -211,7 +207,6 @@
 {"id": "guru-44-13", "equiv": [[]]}
 {"id": "guru-44-14", "equiv": [[]]}
 {"id": "guru-44-15", "equiv": [[]]}
-{"id": "guru-44-16", "equiv": [[], []]}
 {"id": "guru-44-17", "equiv": [[]]}
 {"id": "guru-44-18", "equiv": [[]]}
 {"id": "guru-44-19", "equiv": [[]]}
@@ -247,7 +242,6 @@
 {"id": "guru-63-08", "equiv": [[]]}
 {"id": "guru-63-09", "equiv": [[]]}
 {"id": "guru-63-10", "equiv": [[]]}
-{"id": "guru-63-11", "equiv": [[]]}
 {"id": "guru-63-12", "equiv": [[], []]}
 {"id": "guru-63-13", "equiv": [[]]}
 {"id": "guru-63-14", "equiv": [[]]}
@@ -392,7 +386,6 @@
 {"id": "guru-70-17", "equiv": [[]]}
 {"id": "guru-70-18", "equiv": [[]]}
 {"id": "guru-70-19", "equiv": [[]]}
-{"id": "guru-70-20", "equiv": [[]]}
 {"id": "guru-71-01", "equiv": [[]]}
 {"id": "guru-71-02", "equiv": [[]]}
 {"id": "guru-71-03", "equiv": [[]]}
@@ -432,7 +425,6 @@
 {"id": "guru-74-08", "equiv": [[], []]}
 {"id": "guru-74-09", "equiv": [[]]}
 {"id": "guru-74-10", "equiv": [[]]}
-{"id": "guru-75-01", "equiv": [[]]}
 {"id": "guru-75-02", "equiv": [[]]}
 {"id": "guru-75-03", "equiv": [[]]}
 {"id": "guru-75-04", "equiv": [[], []]}
@@ -450,7 +442,6 @@
 {"id": "guru-76-06", "equiv": [[]]}
 {"id": "guru-76-07", "equiv": [[]]}
 {"id": "guru-76-08", "equiv": [[], []]}
-{"id": "guru-76-09", "equiv": [[]]}
 {"id": "guru-76-10", "equiv": [[]]}
 {"id": "guru-77-01", "equiv": [[["PUT", "/authentication/appkey"]]]}
 {"id": "guru-77-02", "equiv": [[], []]}
@@ -495,7 +486,6 @@
 {"id": "guru-81-04", "equiv": [[]]}
 {"id": "guru-81-05", "equiv": [[]]}
 {"id": "guru-81-06", "equiv": [[]]}
-{"id": "guru-81-07", "equiv": [[["GET", "/v3/payees/payors/{payorId}/invitationStatus"]]]}
 {"id": "guru-81-08", "equiv": [[["GET", "/v3/paymentaudit/payouts"]]]}
 {"id": "guru-81-09", "equiv": [[]]}
 {"id": "guru-81-10", "equiv": [[["POST", "/v3/payees/{payeeId}/invite"]], [["GET", "/v3/payees/batch/{batchId}"]]]}
@@ -571,7 +561,6 @@
 {"id": "guru-89-03", "equiv": [[]]}
 {"id": "guru-89-04", "equiv": [[]]}
 {"id": "guru-89-05", "equiv": [[]]}
-{"id": "guru-89-06", "equiv": [[]]}
 {"id": "guru-89-07", "equiv": [[]]}
 {"id": "guru-89-08", "equiv": [[], []]}
 {"id": "guru-89-09", "equiv": [[]]}

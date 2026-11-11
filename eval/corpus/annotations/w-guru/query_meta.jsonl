@@ -267,7 +267,6 @@
 {"id": "guru-36-09", "kind": "op", "persona": "consultant reviewing a client's compliance setup; wants to see what checks the tool actually tests for", "author": "claude"}
 {"id": "guru-36-10", "kind": "field", "persona": "SAP basis consultant; scripting an export of every workload profile in a big project", "author": "claude"}
 {"id": "guru-36-11", "kind": "op", "persona": "SAP basis admin who just patched servers and wants an immediate re-check", "author": "claude"}
-{"id": "guru-36-12", "kind": "two-op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-36-13", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-36-14", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-36-15", "kind": "op", "persona": "cloud architect choosing a region for a new SAP project", "author": "claude"}
@@ -328,7 +327,6 @@
 {"id": "guru-41-10", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-41-11", "kind": "field", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-41-12", "kind": "op", "persona": "mobile developer launching an Android app in mainland China", "author": "claude"}
-{"id": "guru-41-13", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-41-14", "kind": "op", "persona": "iOS developer testing notifications on development builds", "author": "claude"}
 {"id": "guru-41-15", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-41-16", "kind": "field", "persona": null, "author": "claude"}
@@ -350,7 +348,6 @@
 {"id": "guru-42-12", "kind": "op", "persona": "a data engineer setting up a new project who needs to see all available workgroups to choose where to deploy her query workloads", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-42-13", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-42-14", "kind": "op", "persona": null, "author": "claude"}
-{"id": "guru-42-15", "kind": "two-op", "persona": "a database administrator cleaning up old resources who wants to remove a no-longer-needed data warehouse namespace and also get rid of an associated usage cap", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-42-16", "kind": "op", "persona": "a network administrator who wants to set up secure access to a Redshift Serverless workgroup from within a private VPC", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-42-17", "kind": "op", "persona": "finance analyst tracing cloud costs back to cost centres", "author": "claude"}
 {"id": "guru-42-18", "kind": "field", "persona": "ops engineer adding cost labels to the serverless warehouse", "author": "claude"}
@@ -366,7 +363,6 @@
 {"id": "guru-43-08", "kind": "op", "persona": "small online shop owner; wants to know what the 'too many visits' blocking rule is currently set to", "author": "claude"}
 {"id": "guru-43-09", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-43-10", "kind": "field", "persona": "cloud admin at a retailer; un-sharing a firewall rule group with a partner account", "author": "claude"}
-{"id": "guru-43-11", "kind": "op", "persona": "a website administrator who noticed a sudden drop in traffic from certain regions and suspects a misconfigured geo-block rule", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-43-12", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-43-13", "kind": "field", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-43-14", "kind": "op", "persona": "security lead sharing a firewall rule group with a sister account", "author": "claude"}
@@ -391,7 +387,6 @@
 {"id": "guru-44-13", "kind": "op", "persona": "cloud security auditor reviewing who may send tracing data into the account", "author": "claude"}
 {"id": "guru-44-14", "kind": "field", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-44-15", "kind": "op", "persona": null, "author": "claude"}
-{"id": "guru-44-16", "kind": "two-op", "persona": "a site reliability engineer trying to track down a recurring performance issue and organize monitoring groups for future alerts", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-44-17", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-44-18", "kind": "field", "persona": "platform engineer checking ownership labels on tracing groups", "author": "claude"}
 {"id": "guru-44-19", "kind": "op", "persona": "SRE wondering why some requests are missing from traces", "author": "claude"}
@@ -546,7 +541,6 @@
 {"id": "guru-63-08", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-63-09", "kind": "op", "persona": "night-shift SOC operator; a scan is hammering a production server", "author": "claude"}
 {"id": "guru-63-10", "kind": "op", "persona": "security lead waiting on a long scan before a meeting", "author": "claude"}
-{"id": "guru-63-11", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-63-12", "kind": "two-op", "persona": null, "author": "claude"}
 {"id": "guru-63-13", "kind": "op", "persona": "a security analyst who needs to halt all ongoing scans before leaving for the weekend", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-63-14", "kind": "op", "persona": "DevOps engineer deploying the scanning engine on a container platform", "author": "claude"}
@@ -691,7 +685,6 @@
 {"id": "guru-70-17", "kind": "op", "persona": "IT admin managing the tracking system's background programs", "author": "claude"}
 {"id": "guru-70-18", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-70-19", "kind": "field", "persona": null, "author": "claude"}
-{"id": "guru-70-20", "kind": "op", "persona": "a researcher who wants to add new brain region references to their existing collection for a neuroscience study", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-71-01", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-71-02", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-71-03", "kind": "op", "persona": null, "author": "claude"}
@@ -731,7 +724,6 @@
 {"id": "guru-74-08", "kind": "two-op", "persona": null, "author": "claude"}
 {"id": "guru-74-09", "kind": "op", "persona": "a small business owner trying to add a credit card icon to their payment page", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-74-10", "kind": "op", "persona": "mobile developer building a security page for a habit tracker; wants to show info about the current login", "author": "claude"}
-{"id": "guru-75-01", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-75-02", "kind": "op", "persona": "IT operations analyst at a bank; following up on something a colleague ordered from the internal self-service portal", "author": "claude"}
 {"id": "guru-75-03", "kind": "field", "persona": "a small business owner trying to narrow down service options by price and availability", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-75-04", "kind": "two-op", "persona": null, "author": "claude"}
@@ -749,7 +741,6 @@
 {"id": "guru-76-06", "kind": "op", "persona": "parent and part-time developer helping kids keep track of their trading cards", "author": "claude"}
 {"id": "guru-76-07", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-76-08", "kind": "two-op", "persona": "long-time collector reorganising binders by era and by competitive legality", "author": "claude"}
-{"id": "guru-76-09", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-76-10", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-77-01", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-77-02", "kind": "two-op", "persona": "a parent helping their child clean up outdated wishes before the holiday season", "author": "qwen/qwen3-235b-a22b-2507"}
@@ -794,7 +785,6 @@
 {"id": "guru-81-04", "kind": "op", "persona": "accounts assistant at a gig-work marketplace; locked out of the payouts dashboard", "author": "claude"}
 {"id": "guru-81-05", "kind": "op", "persona": "a developer setting up notifications who needs to change the URL where events are sent and toggle whether the webhook is active", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-81-06", "kind": "field", "persona": null, "author": "claude"}
-{"id": "guru-81-07", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-81-08", "kind": "field", "persona": "a finance officer who needs to track payments made by a specific client last quarter", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-81-09", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-81-10", "kind": "two-op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
@@ -870,7 +860,6 @@
 {"id": "guru-89-03", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-89-04", "kind": "op", "persona": null, "author": "claude"}
 {"id": "guru-89-05", "kind": "op", "persona": "a small business owner who needs to pause their online store while going on a family vacation", "author": "qwen/qwen3-235b-a22b-2507"}
-{"id": "guru-89-06", "kind": "op", "persona": "a small guitar seller who wants to show their online store design to a friend", "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-89-07", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}
 {"id": "guru-89-08", "kind": "two-op", "persona": "developer at a used-instrument shop; cleaning up an old automatic notification hookup", "author": "claude"}
 {"id": "guru-89-09", "kind": "op", "persona": null, "author": "qwen/qwen3-235b-a22b-2507"}

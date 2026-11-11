@@ -87,4 +87,39 @@
 {"id": "big-stripe-094", "workload": "w-big", "source": "answerability", "disposition": "keep", "reason": "Filtering promotion codes by code string and active is the list call; model picked retrieve by ID."}
 {"id": "big-stripe-095", "workload": "w-big", "source": "answerability", "disposition": "rewrite", "reason": "Text describes reading a finished run later (points at retrieve), but gold is create; reframe around the create reply."}
 {"id": "big-stripe-098", "workload": "w-big", "source": "answerability", "disposition": "keep", "reason": "Adding one extra item to an existing subscription without touching the rest is create subscription item; model picked subscription update."}
+{"id": "big-stripe-005", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-082", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-043", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-011", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-092", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-010", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-008", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-041", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-022", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-027", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-077", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-071", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-007", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-086", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-100", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-059", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-071", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-027", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-056", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-099", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-062", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-039", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-009", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-032", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-056", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-028", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-077", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-006", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-028", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-067", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-014", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-053", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-008", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-stripe-045", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-k8s-097", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
 {"id": "big-github-095", "workload": "w-big", "source": "neardup", "disposition": "rewrite", "reason": "same-gold near-duplicate; rewritten in the session"}
