@@ -1,0 +1,1552 @@
+{
+ "ticket": "#12 Grow the P1 decision query set and add W-BIG queries",
+ "method_source": "commit 8fe3b89 eval/corpus/authoring/sample_guru.py + lib.py (verbatim in scripts/method_8fe3b89.py)",
+ "seeds": {
+  "guru_existing_slots": "random.Random(f'20261111:{doc}:v2')",
+  "guru_existing_field_redraw": "random.Random(f'20261111:{doc}:field:{i}:v2'), i = 0-based new-slot index",
+  "big_slots": "random.Random(f'20261111:big:{spec}')",
+  "big_field_redraw": "random.Random(f'20261111:big:{spec}:field:{i}'), i = 0-based slot index",
+  "author": "random.Random(f'20261111:author:{doc}').sample(range(10), 5) -> author2",
+  "guru_new_slots": "random.Random(f'20261109:{doc}') (original make_slots, unchanged)",
+  "guru_new_field_redraw": "random.Random(f'20261109:{doc}:field:{i}') (original)"
+ },
+ "rules": {
+  "rng_call_order": "shuffle styles; sample field slots; choose/sample two-op slots among the rest; draw targets; per slot in order: field redraws (main RNG for no-field ops, field RNG for the field pick and boilerplate op redraws), then the two-op second op (main RNG)",
+  "guru_existing_targets": "unused = doc operations (spec order) not in any gold_ops of the doc's existing 10 queries; r.sample(unused, 10); if fewer than 10, r.sample(unused, all) + the least-used gold ops (sorted by use count, then spec order), then r.shuffle",
+  "guru_existing_redraw_pool": "op redraws (no fields / only boilerplate) draw from unused ops (all ops if none unused)",
+  "guru_existing_second_op": "first non-empty of: unused ops sharing the first op's first tag; any op sharing it; unused ops; any other op",
+  "big_targets": "r.sample(all spec operations, 100), uniform, without replacement",
+  "big_second_op": "ops sharing the first op's first tag, else any other op (original rule)",
+  "field_candidates": "original: parameters (op and path level) and request/first-2xx-response schema properties, local $refs followed, one nesting level; gold_pointer = where defined",
+  "boilerplate": "original: parameter named X-Amz-* or in the original list; W-BIG adds the per-spec list, matched case-insensitively on parameters and request-body properties, and (amendment 2026-11-11) the per-spec envelope list, matched in any location including responses",
+  "author": "W-GURU new slots only; W-BIG author is null (no rule specified)",
+  "brief_trims": {
+   "description": 600,
+   "summary": 300,
+   "parameter_description": 160
+  }
+ },
+ "boilerplate": {
+  "original": [
+   "$.xgafv",
+   "access_token",
+   "action",
+   "alt",
+   "api-version",
+   "callback",
+   "fields",
+   "key",
+   "oauth_token",
+   "prettyprint",
+   "quotauser",
+   "resourcegroupname",
+   "subscriptionid",
+   "upload_protocol",
+   "uploadtype",
+   "version",
+   "x-amz-* (prefix)"
+  ],
+  "stripe_spec3.json": [
+   "expand",
+   "starting_after",
+   "ending_before",
+   "limit"
+  ],
+  "github_api.github.com.json": [
+   "per_page",
+   "page",
+   "accept"
+  ],
+  "kubernetes_swagger.json": [
+   "pretty",
+   "dryRun",
+   "fieldManager",
+   "fieldValidation",
+   "continue",
+   "limit",
+   "watch",
+   "resourceVersion",
+   "resourceVersionMatch",
+   "timeoutSeconds",
+   "allowWatchBookmarks",
+   "sendInitialEvents",
+   "labelSelector",
+   "fieldSelector",
+   "gracePeriodSeconds",
+   "orphanDependents",
+   "propagationPolicy"
+  ],
+  "stripe_spec3.json_envelope": [
+   "has_more",
+   "total_count",
+   "object",
+   "url",
+   "data"
+  ],
+  "github_api.github.com.json_envelope": [
+   "total_count",
+   "url",
+   "html_url",
+   "node_id"
+  ],
+  "kubernetes_swagger.json_envelope": [
+   "apiVersion",
+   "kind",
+   "metadata",
+   "items"
+  ]
+ },
+ "inputs_sha256": {
+  "eval/corpus/annotations/w-guru/queries.jsonl": "a6d3779efd707d61c50d11388769e8dd26da1d90902297d5b9a91d5e88b2e3b6",
+  "eval/corpus/annotations/w-guru/query_meta.jsonl": "cb17b8dddaeb0a981c26d271142461a01441d37e8ed48a8f913908ee71e57360",
+  "eval/corpus/annotations/w-guru/sample.json": "37b8fb52803c04b2ef4f1ebe63fb85786fd1ed36b4276578b62d12d072e3fbb9",
+  "eval/corpus/data/w-big/stripe_spec3.json": "7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776",
+  "eval/corpus/data/w-big/github_api.github.com.json": "b8973e498305c0e45891c45a109901f9caf6ecbf8ad0e53404a7947c503e120f",
+  "eval/corpus/data/w-big/kubernetes_swagger.json": "e5f5b434ffb30904b3f1435d03e222823386c208b42f87c339cf8de9c153c902"
+ },
+ "files": {
+  "briefs/guru_existing.jsonl": {
+   "sha256": "5b9669c4957ecec2deefcc7185e0ea860db1f7e45a34c09889f44ce77e0c76b1",
+   "slots": 200,
+   "by_style": {
+    "human": 100,
+    "llm": 100
+   },
+   "by_kind": {
+    "field": 40,
+    "op": 140,
+    "two-op": 20
+   },
+   "by_author": {
+    "author2": 100,
+    "claude": 100
+   },
+   "by_kind_style": {
+    "field/human": 20,
+    "field/llm": 20,
+    "op/human": 76,
+    "op/llm": 64,
+    "two-op/human": 4,
+    "two-op/llm": 16
+   },
+   "by_author_style": {
+    "author2/human": 48,
+    "author2/llm": 52,
+    "claude/human": 52,
+    "claude/llm": 48
+   },
+   "redraws": {
+    "op_redraw_no_fields": 0,
+    "boilerplate_redraws": 14,
+    "boilerplate_op_redraws": 0,
+    "field_fallback_to_op": 0,
+    "boilerplate_names": {
+     "X-Amz-Algorithm": 1,
+     "X-Amz-Content-Sha256": 1,
+     "X-Amz-Credential": 2,
+     "X-Amz-Security-Token": 2,
+     "X-Amz-Signature": 1,
+     "X-Amz-Target": 1,
+     "access_token": 1,
+     "api-version": 3,
+     "oauth_token": 1,
+     "subscriptionId": 1
+    }
+   }
+  },
+  "briefs/big_stripe.jsonl": {
+   "sha256": "02f2f5795c9bec417bf09329a56297a92a02724485f3de3bdcc593910ffb3a65",
+   "slots": 100,
+   "by_style": {
+    "human": 50,
+    "llm": 50
+   },
+   "by_kind": {
+    "field": 20,
+    "op": 70,
+    "two-op": 10
+   },
+   "by_author": {
+    "None": 100
+   },
+   "by_kind_style": {
+    "field/human": 12,
+    "field/llm": 8,
+    "op/human": 33,
+    "op/llm": 37,
+    "two-op/human": 5,
+    "two-op/llm": 5
+   },
+   "by_author_style": {
+    "None/human": 50,
+    "None/llm": 50
+   },
+   "operations_in_spec": 612,
+   "distinct_gold_ops": 110,
+   "redraws": {
+    "op_redraw_no_fields": 0,
+    "boilerplate_redraws": 4,
+    "boilerplate_op_redraws": 0,
+    "field_fallback_to_op": 0,
+    "boilerplate_names": {
+     "data": 1,
+     "has_more": 1,
+     "object": 1,
+     "version": 1
+    }
+   }
+  },
+  "briefs/big_github.jsonl": {
+   "sha256": "107f0784e78ac0aafa2dd3e15e5567182cb294ccc501039e54dae77939c245c5",
+   "slots": 100,
+   "by_style": {
+    "human": 50,
+    "llm": 50
+   },
+   "by_kind": {
+    "field": 20,
+    "op": 70,
+    "two-op": 10
+   },
+   "by_author": {
+    "None": 100
+   },
+   "by_kind_style": {
+    "field/human": 15,
+    "field/llm": 5,
+    "op/human": 31,
+    "op/llm": 39,
+    "two-op/human": 4,
+    "two-op/llm": 6
+   },
+   "by_author_style": {
+    "None/human": 50,
+    "None/llm": 50
+   },
+   "operations_in_spec": 1272,
+   "distinct_gold_ops": 109,
+   "redraws": {
+    "op_redraw_no_fields": 0,
+    "boilerplate_redraws": 4,
+    "boilerplate_op_redraws": 0,
+    "field_fallback_to_op": 0,
+    "boilerplate_names": {
+     "html_url": 2,
+     "per_page": 1,
+     "total_count": 1
+    }
+   }
+  },
+  "briefs/big_k8s.jsonl": {
+   "sha256": "2bccc4106c9e14eeca3b8d0e7668a429bc4023eb09d024da9e1abbc394fbadd8",
+   "slots": 100,
+   "by_style": {
+    "human": 50,
+    "llm": 50
+   },
+   "by_kind": {
+    "field": 20,
+    "op": 70,
+    "two-op": 10
+   },
+   "by_author": {
+    "None": 100
+   },
+   "by_kind_style": {
+    "field/human": 9,
+    "field/llm": 11,
+    "op/human": 39,
+    "op/llm": 31,
+    "two-op/human": 2,
+    "two-op/llm": 8
+   },
+   "by_author_style": {
+    "None/human": 50,
+    "None/llm": 50
+   },
+   "operations_in_spec": 1172,
+   "distinct_gold_ops": 110,
+   "redraws": {
+    "op_redraw_no_fields": 0,
+    "boilerplate_redraws": 14,
+    "boilerplate_op_redraws": 0,
+    "field_fallback_to_op": 0,
+    "boilerplate_names": {
+     "allowWatchBookmarks": 1,
+     "apiVersion": 1,
+     "continue": 2,
+     "dryRun": 2,
+     "fieldManager": 1,
+     "kind": 1,
+     "metadata": 3,
+     "pretty": 2,
+     "timeoutSeconds": 1
+    }
+   }
+  },
+  "briefs/guru_new.jsonl": {
+   "sha256": "a7bf9e8ea8ec3f5c37b7bb5201b90def8d9dc17c1155300ca91c0eee27c4b212",
+   "slots": 200,
+   "by_style": {
+    "human": 100,
+    "llm": 100
+   },
+   "by_kind": {
+    "field": 40,
+    "op": 140,
+    "two-op": 20
+   },
+   "by_author": {
+    "author2": 100,
+    "claude": 100
+   },
+   "by_kind_style": {
+    "field/human": 24,
+    "field/llm": 16,
+    "op/human": 63,
+    "op/llm": 77,
+    "two-op/human": 13,
+    "two-op/llm": 7
+   },
+   "by_author_style": {
+    "author2/human": 50,
+    "author2/llm": 50,
+    "claude/human": 50,
+    "claude/llm": 50
+   },
+   "redraws": {
+    "op_redraw_no_fields": 3,
+    "boilerplate_redraws": 0,
+    "boilerplate_op_redraws": 0,
+    "field_fallback_to_op": 0,
+    "boilerplate_names": {}
+   }
+  }
+ },
+ "guru_existing_docs": [
+  {
+   "prefix": "guru-29",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operations": 18,
+   "used_before": 11,
+   "unused_before": 7,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ContainerRegistry/registries/{registryName}/runs"
+    ],
+    [
+     "GET",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ContainerRegistry/registries/{registryName}/runs/{runId}"
+    ],
+    [
+     "POST",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ContainerRegistry/registries/{registryName}/scheduleRun"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 3,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-29-11",
+    "guru-29-12",
+    "guru-29-14",
+    "guru-29-17",
+    "guru-29-20"
+   ]
+  },
+  {
+   "prefix": "guru-31",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operations": 20,
+   "used_before": 11,
+   "unused_before": 9,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/subscriptions/{subscriptionId}/providers/Microsoft.MachineLearningServices/locations/{location}/usages"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 1,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-31-12",
+    "guru-31-13",
+    "guru-31-14",
+    "guru-31-19",
+    "guru-31-20"
+   ]
+  },
+  {
+   "prefix": "guru-32",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operations": 12,
+   "used_before": 10,
+   "unused_before": 2,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/providers/Microsoft.SignalRService/operations"
+    ],
+    [
+     "GET",
+     "/subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/SignalR"
+    ],
+    [
+     "POST",
+     "/subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/locations/{location}/checkNameAvailability"
+    ],
+    [
+     "GET",
+     "/subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/locations/{location}/usages"
+    ],
+    [
+     "POST",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/SignalR/{resourceName}/listKeys"
+    ],
+    [
+     "POST",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/SignalR/{resourceName}/regenerateKey"
+    ],
+    [
+     "DELETE",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}"
+    ],
+    [
+     "PATCH",
+     "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 8,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-32-11",
+    "guru-32-14",
+    "guru-32-15",
+    "guru-32-17",
+    "guru-32-19"
+   ]
+  },
+  {
+   "prefix": "guru-35",
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "operations": 11,
+   "used_before": 10,
+   "unused_before": 1,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/v1beta1/{name}"
+    ],
+    [
+     "DELETE",
+     "/v1beta1/{name}"
+    ],
+    [
+     "PATCH",
+     "/v1beta1/{name}"
+    ],
+    [
+     "POST",
+     "/v1beta1/{name}:acknowledge"
+    ],
+    [
+     "POST",
+     "/v1beta1/{name}:restrictAllowedResources"
+    ],
+    [
+     "GET",
+     "/v1beta1/{parent}/violations"
+    ],
+    [
+     "GET",
+     "/v1beta1/{parent}/workloads"
+    ],
+    [
+     "POST",
+     "/v1beta1/{parent}/workloads"
+    ],
+    [
+     "GET",
+     "/v1beta1/{target}:analyzeWorkloadMove"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 9,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-35-12",
+    "guru-35-14",
+    "guru-35-15",
+    "guru-35-16",
+    "guru-35-20"
+   ]
+  },
+  {
+   "prefix": "guru-36",
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "operations": 14,
+   "used_before": 10,
+   "unused_before": 4,
+   "filled_from_least_used": [
+    [
+     "POST",
+     "/v1/{location}/insights:writeInsight"
+    ],
+    [
+     "DELETE",
+     "/v1/{name}"
+    ],
+    [
+     "GET",
+     "/v1/{name}/locations"
+    ],
+    [
+     "GET",
+     "/v1/{name}/operations"
+    ],
+    [
+     "POST",
+     "/v1/{name}:cancel"
+    ],
+    [
+     "POST",
+     "/v1/{parent}/evaluations"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 6,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-36-12",
+    "guru-36-14",
+    "guru-36-18",
+    "guru-36-19",
+    "guru-36-20"
+   ]
+  },
+  {
+   "prefix": "guru-39",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operations": 67,
+   "used_before": 11,
+   "unused_before": 56,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-39-12",
+    "guru-39-13",
+    "guru-39-14",
+    "guru-39-15",
+    "guru-39-19"
+   ]
+  },
+  {
+   "prefix": "guru-40",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operations": 104,
+   "used_before": 11,
+   "unused_before": 93,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-40-15",
+    "guru-40-17",
+    "guru-40-18",
+    "guru-40-19",
+    "guru-40-20"
+   ]
+  },
+  {
+   "prefix": "guru-41",
+   "doc": "amazonaws.com__pinpoint__2016-12-01__openapi.yaml",
+   "operations": 122,
+   "used_before": 11,
+   "unused_before": 111,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-41-11",
+    "guru-41-13",
+    "guru-41-17",
+    "guru-41-18",
+    "guru-41-20"
+   ]
+  },
+  {
+   "prefix": "guru-42",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operations": 40,
+   "used_before": 11,
+   "unused_before": 29,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-42-12",
+    "guru-42-13",
+    "guru-42-15",
+    "guru-42-16",
+    "guru-42-19"
+   ]
+  },
+  {
+   "prefix": "guru-43",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operations": 81,
+   "used_before": 11,
+   "unused_before": 70,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-43-11",
+    "guru-43-12",
+    "guru-43-13",
+    "guru-43-17",
+    "guru-43-20"
+   ]
+  },
+  {
+   "prefix": "guru-44",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operations": 30,
+   "used_before": 11,
+   "unused_before": 19,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-44-12",
+    "guru-44-14",
+    "guru-44-16",
+    "guru-44-17",
+    "guru-44-20"
+   ]
+  },
+  {
+   "prefix": "guru-45",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operations": 32,
+   "used_before": 11,
+   "unused_before": 21,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-45-14",
+    "guru-45-15",
+    "guru-45-16",
+    "guru-45-18",
+    "guru-45-20"
+   ]
+  },
+  {
+   "prefix": "guru-63",
+   "doc": "patrowl.local__1.0.0__openapi.yaml",
+   "operations": 14,
+   "used_before": 10,
+   "unused_before": 4,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/"
+    ],
+    [
+     "GET",
+     "/clean"
+    ],
+    [
+     "GET",
+     "/clean/{scanId}"
+    ],
+    [
+     "GET",
+     "/getfindings/{scanId}"
+    ],
+    [
+     "GET",
+     "/info"
+    ],
+    [
+     "GET",
+     "/readiness"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 6,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-63-11",
+    "guru-63-13",
+    "guru-63-15",
+    "guru-63-17",
+    "guru-63-18"
+   ]
+  },
+  {
+   "prefix": "guru-64",
+   "doc": "ptv.vic.gov.au__v3__openapi.yaml",
+   "operations": 26,
+   "used_before": 11,
+   "unused_before": 15,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-64-11",
+    "guru-64-13",
+    "guru-64-14",
+    "guru-64-16",
+    "guru-64-17"
+   ]
+  },
+  {
+   "prefix": "guru-65",
+   "doc": "healthcare.gov__1.0.0__openapi.yaml",
+   "operations": 16,
+   "used_before": 10,
+   "unused_before": 6,
+   "filled_from_least_used": [
+    [
+     "GET",
+     "/api/blog{mediaTypeExtension}"
+    ],
+    [
+     "GET",
+     "/api/glossary{mediaTypeExtension}"
+    ],
+    [
+     "GET",
+     "/api/questions{mediaTypeExtension}"
+    ],
+    [
+     "GET",
+     "/api/topics{mediaTypeExtension}"
+    ]
+   ],
+   "new_slot_ops_already_used_before": 4,
+   "duplicate_ops_within_new_slots": 1,
+   "author2_slots": [
+    "guru-65-11",
+    "guru-65-13",
+    "guru-65-14",
+    "guru-65-15",
+    "guru-65-18"
+   ]
+  },
+  {
+   "prefix": "guru-66",
+   "doc": "conjur.local__5.3.0__openapi.yaml",
+   "operations": 41,
+   "used_before": 11,
+   "unused_before": 30,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-66-12",
+    "guru-66-13",
+    "guru-66-15",
+    "guru-66-17",
+    "guru-66-19"
+   ]
+  },
+  {
+   "prefix": "guru-67",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operations": 29,
+   "used_before": 11,
+   "unused_before": 18,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-67-11",
+    "guru-67-14",
+    "guru-67-16",
+    "guru-67-19",
+    "guru-67-20"
+   ]
+  },
+  {
+   "prefix": "guru-68",
+   "doc": "apache.org__airflow__2.5.3__openapi.yaml",
+   "operations": 73,
+   "used_before": 10,
+   "unused_before": 63,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-68-11",
+    "guru-68-15",
+    "guru-68-16",
+    "guru-68-19",
+    "guru-68-20"
+   ]
+  },
+  {
+   "prefix": "guru-69",
+   "doc": "dnd5eapi.co__0.1__openapi.yaml",
+   "operations": 47,
+   "used_before": 11,
+   "unused_before": 36,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-69-11",
+    "guru-69-14",
+    "guru-69-15",
+    "guru-69-16",
+    "guru-69-19"
+   ]
+  },
+  {
+   "prefix": "guru-70",
+   "doc": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml",
+   "operations": 77,
+   "used_before": 11,
+   "unused_before": 66,
+   "filled_from_least_used": [],
+   "new_slot_ops_already_used_before": 0,
+   "duplicate_ops_within_new_slots": 0,
+   "author2_slots": [
+    "guru-70-12",
+    "guru-70-14",
+    "guru-70-15",
+    "guru-70-16",
+    "guru-70-20"
+   ]
+  }
+ ],
+ "amendments": [
+  {
+   "date": "2026-11-11",
+   "reason": "generic envelope fields carry no retrieval signal",
+   "change": "W-BIG field draws also treat the per-spec envelope list (BIG_ENVELOPE / boilerplate.<spec>_envelope) as boilerplate, in any location; affected field slots are redrawn with the existing field-redraw seed random.Random(f'20261111:big:{spec}:field:{i}'). The main-RNG sequence is unchanged, so only field slots can change. guru_existing and Stripe `version` are unaffected.",
+   "changed_slots_count": {
+    "stripe_spec3.json": 3,
+    "github_api.github.com.json": 4,
+    "kubernetes_swagger.json": 11
+   },
+   "changed_slots": {
+    "stripe_spec3.json": [
+     {
+      "id": "big-stripe-014",
+      "before": {
+       "op": [
+        "GET",
+        "/v1/billing/meters/{id}/event_summaries"
+       ],
+       "field": "object",
+       "pointer": "/paths/~1v1~1billing~1meters~1{id}~1event_summaries/get/responses/200/content/application~1json/schema/properties/object"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/v1/billing/meters/{id}/event_summaries"
+       ],
+       "field": "customer",
+       "pointer": "/paths/~1v1~1billing~1meters~1{id}~1event_summaries/get/parameters/0"
+      }
+     },
+     {
+      "id": "big-stripe-020",
+      "before": {
+       "op": [
+        "GET",
+        "/v1/issuing/transactions"
+       ],
+       "field": "data",
+       "pointer": "/paths/~1v1~1issuing~1transactions/get/responses/200/content/application~1json/schema/properties/data"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/v1/issuing/transactions"
+       ],
+       "field": "card",
+       "pointer": "/paths/~1v1~1issuing~1transactions/get/parameters/0"
+      }
+     },
+     {
+      "id": "big-stripe-084",
+      "before": {
+       "op": [
+        "GET",
+        "/v1/accounts"
+       ],
+       "field": "has_more",
+       "pointer": "/paths/~1v1~1accounts/get/responses/200/content/application~1json/schema/properties/has_more"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/v1/accounts"
+       ],
+       "field": "created",
+       "pointer": "/paths/~1v1~1accounts/get/parameters/0"
+      }
+     }
+    ],
+    "github_api.github.com.json": [
+     {
+      "id": "big-github-005",
+      "before": {
+       "op": [
+        "POST",
+        "/user/codespaces/{codespace_name}/exports"
+       ],
+       "field": "html_url",
+       "pointer": "/components/schemas/codespace-export-details/properties/html_url"
+      },
+      "after": {
+       "op": [
+        "POST",
+        "/user/codespaces/{codespace_name}/exports"
+       ],
+       "field": "state",
+       "pointer": "/components/schemas/codespace-export-details/properties/state"
+      }
+     },
+     {
+      "id": "big-github-046",
+      "before": {
+       "op": [
+        "GET",
+        "/repos/{owner}/{repo}/actions/secrets"
+       ],
+       "field": "total_count",
+       "pointer": "/paths/~1repos~1{owner}~1{repo}~1actions~1secrets/get/responses/200/content/application~1json/schema/properties/total_count"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/repos/{owner}/{repo}/actions/secrets"
+       ],
+       "field": "repo",
+       "pointer": "/components/parameters/repo"
+      }
+     },
+     {
+      "id": "big-github-055",
+      "before": {
+       "op": [
+        "GET",
+        "/user/installations"
+       ],
+       "field": "total_count",
+       "pointer": "/paths/~1user~1installations/get/responses/200/content/application~1json/schema/properties/total_count"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/user/installations"
+       ],
+       "field": "installations",
+       "pointer": "/paths/~1user~1installations/get/responses/200/content/application~1json/schema/properties/installations"
+      }
+     },
+     {
+      "id": "big-github-082",
+      "before": {
+       "op": [
+        "GET",
+        "/user/docker/conflicts"
+       ],
+       "field": "html_url",
+       "pointer": "/components/schemas/package/properties/html_url"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/user/docker/conflicts"
+       ],
+       "field": "id",
+       "pointer": "/components/schemas/package/properties/id"
+      }
+     }
+    ],
+    "kubernetes_swagger.json": [
+     {
+      "id": "big-k8s-003",
+      "before": {
+       "op": [
+        "PUT",
+        "/apis/scheduling.k8s.io/v1beta1/namespaces/{namespace}/workloads/{name}"
+       ],
+       "field": "metadata",
+       "pointer": "/definitions/io.k8s.api.scheduling.v1beta1.Workload/properties/metadata"
+      },
+      "after": {
+       "op": [
+        "PUT",
+        "/apis/scheduling.k8s.io/v1beta1/namespaces/{namespace}/workloads/{name}"
+       ],
+       "field": "spec",
+       "pointer": "/definitions/io.k8s.api.scheduling.v1beta1.Workload/properties/spec"
+      }
+     },
+     {
+      "id": "big-k8s-008",
+      "before": {
+       "op": [
+        "PATCH",
+        "/api/v1/namespaces/{namespace}/configmaps/{name}"
+       ],
+       "field": "apiVersion",
+       "pointer": "/definitions/io.k8s.api.core.v1.ConfigMap/properties/apiVersion"
+      },
+      "after": {
+       "op": [
+        "PATCH",
+        "/api/v1/namespaces/{namespace}/configmaps/{name}"
+       ],
+       "field": "name",
+       "pointer": "/paths/~1api~1v1~1namespaces~1{namespace}~1configmaps~1{name}/parameters/0"
+      }
+     },
+     {
+      "id": "big-k8s-030",
+      "before": {
+       "op": [
+        "GET",
+        "/apis/resource.k8s.io/v1alpha3/resourcepoolstatusrequests/{name}/status"
+       ],
+       "field": "metadata",
+       "pointer": "/definitions/io.k8s.api.resource.v1alpha3.ResourcePoolStatusRequest/properties/metadata"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/apis/resource.k8s.io/v1alpha3/resourcepoolstatusrequests/{name}/status"
+       ],
+       "field": "name",
+       "pointer": "/paths/~1apis~1resource.k8s.io~1v1alpha3~1resourcepoolstatusrequests~1{name}~1status/parameters/0"
+      }
+     },
+     {
+      "id": "big-k8s-033",
+      "before": {
+       "op": [
+        "POST",
+        "/api/v1/namespaces/{namespace}/secrets"
+       ],
+       "field": "kind",
+       "pointer": "/definitions/io.k8s.api.core.v1.Secret/properties/kind"
+      },
+      "after": {
+       "op": [
+        "POST",
+        "/api/v1/namespaces/{namespace}/secrets"
+       ],
+       "field": "immutable",
+       "pointer": "/definitions/io.k8s.api.core.v1.Secret/properties/immutable"
+      }
+     },
+     {
+      "id": "big-k8s-050",
+      "before": {
+       "op": [
+        "DELETE",
+        "/apis/storagemigration.k8s.io/v1/storageversionmigrations/{name}"
+       ],
+       "field": "preconditions",
+       "pointer": "/definitions/io.k8s.apimachinery.pkg.apis.meta.v1.DeleteOptions/properties/preconditions"
+      },
+      "after": {
+       "op": [
+        "DELETE",
+        "/apis/storagemigration.k8s.io/v1/storageversionmigrations/{name}"
+       ],
+       "field": "name",
+       "pointer": "/paths/~1apis~1storagemigration.k8s.io~1v1~1storageversionmigrations~1{name}/parameters/0"
+      }
+     },
+     {
+      "id": "big-k8s-055",
+      "before": {
+       "op": [
+        "POST",
+        "/apis/storage.k8s.io/v1/storageclasses"
+       ],
+       "field": "apiVersion",
+       "pointer": "/definitions/io.k8s.api.storage.v1.StorageClass/properties/apiVersion"
+      },
+      "after": {
+       "op": [
+        "POST",
+        "/apis/storage.k8s.io/v1/storageclasses"
+       ],
+       "field": "reclaimPolicy",
+       "pointer": "/definitions/io.k8s.api.storage.v1.StorageClass/properties/reclaimPolicy"
+      }
+     },
+     {
+      "id": "big-k8s-061",
+      "before": {
+       "op": [
+        "GET",
+        "/apis/flowcontrol.apiserver.k8s.io/v1/prioritylevelconfigurations/{name}/status"
+       ],
+       "field": "apiVersion",
+       "pointer": "/definitions/io.k8s.api.flowcontrol.v1.PriorityLevelConfiguration/properties/apiVersion"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/apis/flowcontrol.apiserver.k8s.io/v1/prioritylevelconfigurations/{name}/status"
+       ],
+       "field": "name",
+       "pointer": "/paths/~1apis~1flowcontrol.apiserver.k8s.io~1v1~1prioritylevelconfigurations~1{name}~1status/parameters/0"
+      }
+     },
+     {
+      "id": "big-k8s-065",
+      "before": {
+       "op": [
+        "GET",
+        "/api/v1/replicationcontrollers"
+       ],
+       "field": "items",
+       "pointer": "/definitions/io.k8s.api.core.v1.ReplicationControllerList/properties/items"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/api/v1/replicationcontrollers"
+       ],
+       "field": "shardSelector",
+       "pointer": "/parameters/shardSelector-XFJ2rQA7"
+      }
+     },
+     {
+      "id": "big-k8s-081",
+      "before": {
+       "op": [
+        "GET",
+        "/apis/resource.k8s.io/v1beta2/namespaces/{namespace}/resourceclaims/{name}"
+       ],
+       "field": "kind",
+       "pointer": "/definitions/io.k8s.api.resource.v1beta2.ResourceClaim/properties/kind"
+      },
+      "after": {
+       "op": [
+        "GET",
+        "/apis/resource.k8s.io/v1beta2/namespaces/{namespace}/resourceclaims/{name}"
+       ],
+       "field": "status",
+       "pointer": "/definitions/io.k8s.api.resource.v1beta2.ResourceClaim/properties/status"
+      }
+     },
+     {
+      "id": "big-k8s-088",
+      "before": {
+       "op": [
+        "PUT",
+        "/apis/apps/v1/namespaces/{namespace}/daemonsets/{name}"
+       ],
+       "field": "kind",
+       "pointer": "/definitions/io.k8s.api.apps.v1.DaemonSet/properties/kind"
+      },
+      "after": {
+       "op": [
+        "PUT",
+        "/apis/apps/v1/namespaces/{namespace}/daemonsets/{name}"
+       ],
+       "field": "status",
+       "pointer": "/definitions/io.k8s.api.apps.v1.DaemonSet/properties/status"
+      }
+     },
+     {
+      "id": "big-k8s-090",
+      "before": {
+       "op": [
+        "PUT",
+        "/apis/networking.k8s.io/v1/servicecidrs/{name}"
+       ],
+       "field": "metadata",
+       "pointer": "/definitions/io.k8s.api.networking.v1.ServiceCIDR/properties/metadata"
+      },
+      "after": {
+       "op": [
+        "PUT",
+        "/apis/networking.k8s.io/v1/servicecidrs/{name}"
+       ],
+       "field": "spec",
+       "pointer": "/definitions/io.k8s.api.networking.v1.ServiceCIDR/properties/spec"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "guru_new_docs": [
+  {
+   "prefix": "guru-71",
+   "doc": "opentargets.io__19.02.1__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/opentargets.io__19.02.1__openapi.yaml",
+   "sha256": "6753fc5f43aed4b7b6b28d72185157075c21e983fdae02a4ea36c765681d1876",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/opentargets.io__19.02.1__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/opentargets.io/19.02.1/openapi.yaml",
+   "operations": 31,
+   "author2_slots": [
+    "guru-71-02",
+    "guru-71-04",
+    "guru-71-05",
+    "guru-71-08",
+    "guru-71-09"
+   ]
+  },
+  {
+   "prefix": "guru-72",
+   "doc": "flickr.com__1.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/flickr.com__1.0.0__openapi.yaml",
+   "sha256": "39d570ab7a76af8e839b961671ecc21f94c22362f566d2cce42167111279d863",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/flickr.com__1.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/flickr.com/1.0.0/openapi.yaml",
+   "operations": 25,
+   "author2_slots": [
+    "guru-72-01",
+    "guru-72-02",
+    "guru-72-03",
+    "guru-72-06",
+    "guru-72-08"
+   ]
+  },
+  {
+   "prefix": "guru-73",
+   "doc": "apigee.local__registry__0.0.1__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/apigee.local__registry__0.0.1__openapi.yaml",
+   "sha256": "d251d868d8e9af2c911e860cd681a5b4a79f4a95a9200434c3b52d8af3ebb53b",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/apigee.local__registry__0.0.1__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/apigee.local/registry/0.0.1/openapi.yaml",
+   "operations": 35,
+   "author2_slots": [
+    "guru-73-01",
+    "guru-73-03",
+    "guru-73-04",
+    "guru-73-06",
+    "guru-73-09"
+   ]
+  },
+  {
+   "prefix": "guru-74",
+   "doc": "appwrite.io__server__0.9.3__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/appwrite.io__server__0.9.3__openapi.yaml",
+   "sha256": "075a036a7e2c7de757268dee16a2370468f86b0982c21646e38b0a727412f610",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/appwrite.io__server__0.9.3__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/appwrite.io/server/0.9.3/openapi.yaml",
+   "operations": 95,
+   "author2_slots": [
+    "guru-74-01",
+    "guru-74-04",
+    "guru-74-05",
+    "guru-74-07",
+    "guru-74-09"
+   ]
+  },
+  {
+   "prefix": "guru-75",
+   "doc": "redhat.com__catalog_inventory__1.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/redhat.com__catalog_inventory__1.0.0__openapi.yaml",
+   "sha256": "44f70bb3ff71b1aac169ea6e6d7b312c45a84a24cf17f7c5ca37bbe9db78a2c5",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/redhat.com__catalog_inventory__1.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/redhat.com/catalog_inventory/1.0.0/openapi.yaml",
+   "operations": 38,
+   "author2_slots": [
+    "guru-75-01",
+    "guru-75-03",
+    "guru-75-05",
+    "guru-75-06",
+    "guru-75-08"
+   ]
+  },
+  {
+   "prefix": "guru-76",
+   "doc": "tcgdex.net__2.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/tcgdex.net__2.0.0__openapi.yaml",
+   "sha256": "3a94bc6783eb72bcf79d6601efe4712acd270187d6a2f67fc047e27b51731763",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/tcgdex.net__2.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/tcgdex.net/2.0.0/openapi.yaml",
+   "operations": 33,
+   "author2_slots": [
+    "guru-76-01",
+    "guru-76-03",
+    "guru-76-07",
+    "guru-76-09",
+    "guru-76-10"
+   ]
+  },
+  {
+   "prefix": "guru-77",
+   "doc": "kumpeapps.com__5.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/kumpeapps.com__5.0.0__openapi.yaml",
+   "sha256": "0f2405527fec7cc45a127ed1752461542b4bdb7f7a1608db7f3c00bad4dfddd7",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/kumpeapps.com__5.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/kumpeapps.com/5.0.0/openapi.yaml",
+   "operations": 33,
+   "author2_slots": [
+    "guru-77-02",
+    "guru-77-03",
+    "guru-77-04",
+    "guru-77-05",
+    "guru-77-08"
+   ]
+  },
+  {
+   "prefix": "guru-78",
+   "doc": "mandrillapp.com__1.0__swagger.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/mandrillapp.com__1.0__swagger.yaml",
+   "sha256": "7ed2f7aba228fd4fa4cd708c4b482f726f846ca02f6a0c8d0bde0cd1c68d8e63",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/mandrillapp.com__1.0__swagger.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/mandrillapp.com/1.0/swagger.yaml",
+   "operations": 90,
+   "author2_slots": [
+    "guru-78-01",
+    "guru-78-02",
+    "guru-78-04",
+    "guru-78-07",
+    "guru-78-09"
+   ]
+  },
+  {
+   "prefix": "guru-79",
+   "doc": "nba.com__version__swagger.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/nba.com__version__swagger.yaml",
+   "sha256": "83ba0a00ad66ba30c11463ad65298e4b3f3ff58f2ceb83e19964475cee1d867b",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/nba.com__version__swagger.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/nba.com/version/swagger.yaml",
+   "operations": 91,
+   "author2_slots": [
+    "guru-79-05",
+    "guru-79-07",
+    "guru-79-08",
+    "guru-79-09",
+    "guru-79-10"
+   ]
+  },
+  {
+   "prefix": "guru-80",
+   "doc": "telnyx.com__2.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/telnyx.com__2.0.0__openapi.yaml",
+   "sha256": "32bcade2361d93161327af6c12bf0ac615668e652eb0a9b12cf6b20fcaa8689c",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/telnyx.com__2.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/telnyx.com/2.0.0/openapi.yaml",
+   "operations": 361,
+   "author2_slots": [
+    "guru-80-01",
+    "guru-80-04",
+    "guru-80-06",
+    "guru-80-07",
+    "guru-80-09"
+   ]
+  },
+  {
+   "prefix": "guru-81",
+   "doc": "velopayments.com__2.35.57__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/velopayments.com__2.35.57__openapi.yaml",
+   "sha256": "a2b5868353e77c96386a5be3d948a575e318a2d9e48dbf8b016e4664eefed133",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/velopayments.com__2.35.57__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/velopayments.com/2.35.57/openapi.yaml",
+   "operations": 100,
+   "author2_slots": [
+    "guru-81-02",
+    "guru-81-05",
+    "guru-81-07",
+    "guru-81-08",
+    "guru-81-10"
+   ]
+  },
+  {
+   "prefix": "guru-82",
+   "doc": "wikimedia.org__1.0.0__swagger.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/wikimedia.org__1.0.0__swagger.yaml",
+   "sha256": "98e86faea93fb1f8f2d200a223f909fa0dbac757e9eb28f481bd182ec39c3f51",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/wikimedia.org__1.0.0__swagger.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/wikimedia.org/1.0.0/swagger.yaml",
+   "operations": 35,
+   "author2_slots": [
+    "guru-82-01",
+    "guru-82-04",
+    "guru-82-07",
+    "guru-82-08",
+    "guru-82-09"
+   ]
+  },
+  {
+   "prefix": "guru-83",
+   "doc": "anchore.io__0.1.20__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/anchore.io__0.1.20__openapi.yaml",
+   "sha256": "0ab52690c06e7539c9d67e73541cacfcd01cdd1d8c6ee608bc8906812826d537",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/anchore.io__0.1.20__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/anchore.io/0.1.20/openapi.yaml",
+   "operations": 112,
+   "author2_slots": [
+    "guru-83-01",
+    "guru-83-03",
+    "guru-83-05",
+    "guru-83-06",
+    "guru-83-08"
+   ]
+  },
+  {
+   "prefix": "guru-84",
+   "doc": "zoom.us__2.0.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/zoom.us__2.0.0__openapi.yaml",
+   "sha256": "dfb27518884bb1b5940763ded19c8f848e2e519ce5f29a37420ec4e5312390d2",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/zoom.us__2.0.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/zoom.us/2.0.0/openapi.yaml",
+   "operations": 373,
+   "author2_slots": [
+    "guru-84-01",
+    "guru-84-02",
+    "guru-84-05",
+    "guru-84-08",
+    "guru-84-09"
+   ]
+  },
+  {
+   "prefix": "guru-85",
+   "doc": "xtrf.eu__2.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/xtrf.eu__2.0__openapi.yaml",
+   "sha256": "eda89cb3a929304efebcfdc82fd4e8c52e333b4eb3704ba630321cf64c6558a9",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/xtrf.eu__2.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/xtrf.eu/2.0/openapi.yaml",
+   "operations": 284,
+   "author2_slots": [
+    "guru-85-03",
+    "guru-85-05",
+    "guru-85-07",
+    "guru-85-09",
+    "guru-85-10"
+   ]
+  },
+  {
+   "prefix": "guru-86",
+   "doc": "adafruit.com__2.0.0__swagger.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/adafruit.com__2.0.0__swagger.yaml",
+   "sha256": "d324e686da5c655f36157b5e794200e09d53e3696cbd1427cc608b814a6a4a79",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/adafruit.com__2.0.0__swagger.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/adafruit.com/2.0.0/swagger.yaml",
+   "operations": 71,
+   "author2_slots": [
+    "guru-86-04",
+    "guru-86-06",
+    "guru-86-08",
+    "guru-86-09",
+    "guru-86-10"
+   ]
+  },
+  {
+   "prefix": "guru-87",
+   "doc": "id4i.de__1.0.2__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/id4i.de__1.0.2__openapi.yaml",
+   "sha256": "2f8c36b995bb40086c763694d2ea7f1570178060dcdbe6ae582ce4a43a5d2a10",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/id4i.de__1.0.2__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/id4i.de/1.0.2/openapi.yaml",
+   "operations": 107,
+   "author2_slots": [
+    "guru-87-04",
+    "guru-87-05",
+    "guru-87-06",
+    "guru-87-08",
+    "guru-87-09"
+   ]
+  },
+  {
+   "prefix": "guru-88",
+   "doc": "gambitcomm.local__mimic__21.00__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/gambitcomm.local__mimic__21.00__openapi.yaml",
+   "sha256": "0a615f4cda59af3390bb3db5acbc8d12505214241baffcef97c5354cc6492d8b",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/gambitcomm.local__mimic__21.00__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/gambitcomm.local/mimic/21.00/openapi.yaml",
+   "operations": 356,
+   "author2_slots": [
+    "guru-88-03",
+    "guru-88-07",
+    "guru-88-08",
+    "guru-88-09",
+    "guru-88-10"
+   ]
+  },
+  {
+   "prefix": "guru-89",
+   "doc": "reverb.com__3.0__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/reverb.com__3.0__openapi.yaml",
+   "sha256": "8b1a6ea18de65a458bb544631a5228c66f9fce58ad3e576886ccda3c0ef51676",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/reverb.com__3.0__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/reverb.com/3.0/openapi.yaml",
+   "operations": 163,
+   "author2_slots": [
+    "guru-89-02",
+    "guru-89-05",
+    "guru-89-06",
+    "guru-89-07",
+    "guru-89-09"
+   ]
+  },
+  {
+   "prefix": "guru-90",
+   "doc": "netboxdemo.com__2.8__openapi.yaml",
+   "source": ".research/json-rag/query-growth/select/downloads/raw/netboxdemo.com__2.8__openapi.yaml",
+   "sha256": "c77be765d49bebf90623a940d124dd846eadc06c67d1871f801a5979d552a53f",
+   "sha256_matches_lock": true,
+   "lock_target": "w-guru/netboxdemo.com__2.8__openapi.yaml",
+   "raw_url": "https://raw.githubusercontent.com/APIs-guru/openapi-directory/f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49/APIs/netboxdemo.com/2.8/openapi.yaml",
+   "operations": 386,
+   "author2_slots": [
+    "guru-90-01",
+    "guru-90-05",
+    "guru-90-06",
+    "guru-90-08",
+    "guru-90-10"
+   ]
+  }
+ ],
+ "guru_new_invocation": {
+  "new_docs": [
+   ".research/json-rag/query-growth/select/downloads/raw/opentargets.io__19.02.1__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/flickr.com__1.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/apigee.local__registry__0.0.1__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/appwrite.io__server__0.9.3__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/redhat.com__catalog_inventory__1.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/tcgdex.net__2.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/kumpeapps.com__5.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/mandrillapp.com__1.0__swagger.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/nba.com__version__swagger.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/telnyx.com__2.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/velopayments.com__2.35.57__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/wikimedia.org__1.0.0__swagger.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/anchore.io__0.1.20__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/zoom.us__2.0.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/xtrf.eu__2.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/adafruit.com__2.0.0__swagger.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/id4i.de__1.0.2__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/gambitcomm.local__mimic__21.00__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/reverb.com__3.0__openapi.yaml",
+   ".research/json-rag/query-growth/select/downloads/raw/netboxdemo.com__2.8__openapi.yaml"
+  ],
+  "lock": ".research/json-rag/query-growth/select/lock_entries.json"
+ }
+}

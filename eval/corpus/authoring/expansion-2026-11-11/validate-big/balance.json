@@ -1,0 +1,24 @@
+{
+ "before": {
+  "at": "2026-11-11T19:54:08",
+  "total_credits": 10,
+  "total_usage": 2.041482302,
+  "balance": 7.958518
+ },
+ "after": {
+  "at": "2026-11-11T20:03:54",
+  "total_credits": 10,
+  "total_usage": 2.314970442,
+  "balance": 7.68503
+ },
+ "delta": 0.273488,
+ "costs_tsv_sum": 0.226401,
+ "calls": 300,
+ "cached_calls": 293,
+ "model": "mistralai/mistral-small-2603",
+ "price_per_M": {
+  "prompt": 0.15,
+  "completion": 0.6,
+  "cache_read": 0.015
+ }
+}

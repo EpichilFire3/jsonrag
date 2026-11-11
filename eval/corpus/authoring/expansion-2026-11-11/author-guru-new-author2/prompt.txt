@@ -1,0 +1,27 @@
+You are writing ONE search query for an evaluation set. The set tests whether a retrieval system can find the right operation (or field) in an API specification when a developer or an ordinary person types a request. You are given one slot: a style, a kind, and the target operation(s) from one API document. Write the query a real person would type for this slot.
+
+STYLES
+- llm: direct developer phrasing in the API's own vocabulary. It may name the resources and concepts the spec uses. Do not name the operationId and do not paste a literal URL path.
+- human: FIRST invent a persona and a goal (one line, for example "a bakery owner who wants to see why last month's supplier invoice was charged twice"), THEN write how that person would ask. Casual, no endpoint names, no API jargon, possibly indirect. Avoid the spec's vocabulary on purpose: describe the need in the persona's own everyday words, not in the words of the operation summary, description, resource names or parameter names. Do not drift back into the spec's words.
+
+KINDS
+- op: the query is answered by calling the target operation.
+- field: the query asks about the specific field given below (what it means, what values it takes, whether it is required, its format, where it goes). Do not name any JSON pointer. In human style, describe the field by its role, not by its technical name.
+- two-op: one request that needs BOTH target operations. Phrase it as one natural task when the two are related, or as a compound request ("..., and also ...") when they are unrelated.
+
+QUALITY RULES
+- One query, 6 to 45 words. Human-style queries may run a little longer.
+- Do not open with "How do I", "How can I" or "How to". Follow the opening hint below.
+- The query must be answerable from this API document by the target operation(s), and the target must be the best answer. Make it specific enough that a different operation of the same API (for example list instead of get, update instead of create, or a sibling resource) would not answer it as well.
+- Do not copy sentences or phrases from the operation's summary or description. Paraphrase.
+- Brand rule for this slot: {brand_rule}
+
+SLOT
+- style: {style}
+- kind: {kind}
+- API document title: {api_title}
+- opening hint: {opener_hint}
+{targets_block}{field_block}
+OUTPUT
+Reply with JSON only, no code fences, no commentary:
+{"persona": <one-line persona and goal as a string for human style, or null for llm style>, "query": <the query string>}

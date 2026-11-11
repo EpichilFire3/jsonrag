@@ -1,0 +1,27 @@
+{
+  "before": {
+    "ts": "2026-11-11T19:45:29",
+    "total_credits": 10,
+    "total_usage": 2.031655772,
+    "remaining": 7.968344227999999
+  },
+  "model": {
+    "id": "qwen/qwen3-235b-a22b-2507",
+    "name": "Qwen: Qwen3 235B A22B Instruct 2507",
+    "pricing": {
+      "prompt": "0.00000014",
+      "completion": "0.0000008",
+      "input_cache_read": "0.00000005"
+    },
+    "hugging_face_id": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+    "reasoning_supported": false
+  },
+  "after": {
+    "ts": "2026-11-11T19:52:45",
+    "total_credits": 10,
+    "total_usage": 2.041482302,
+    "remaining": 7.958517698
+  },
+  "delta_usage": 0.009826529999999778,
+  "costs_tsv_sum": 0.009826529999999998
+}
