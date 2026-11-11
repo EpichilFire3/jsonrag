@@ -8,9 +8,9 @@ from collections.abc import Callable, Collection, Sequence
 import bm25s
 import numpy as np
 
-from jsonrag.contracts import Leaf
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Constraint, Entry, Ranked, Retriever
+from p1_retrieval.constraints import admits
 
 RRF_CONSTANT = 60
 
@@ -29,13 +29,6 @@ def tokenize_default(text: str) -> list[str]:
     return bm25s.tokenize(text, return_ids=False, show_progress=False)[0]
 
 
-def admits(filterable: dict[str, tuple[Leaf, ...]], constraint: Constraint) -> bool:
-    values = filterable.get(constraint.key, ())
-    if constraint.match == "exact":
-        return constraint.value in values
-    return any(isinstance(v, str) and v.startswith(str(constraint.value)) for v in values)
-
-
 def admitted(
     entries: Sequence[Entry],
     candidates: Collection[int],
@@ -43,7 +36,7 @@ def admitted(
     extracted: Sequence[Constraint],
 ) -> list[int]:
     constraints = (*explicit, *extracted)
-    return sorted(i for i in set(candidates) if all(admits(entries[i].filterable, c) for c in constraints))
+    return sorted(i for i in set(candidates) if admits(entries[i].filterable, constraints))
 
 
 def rank_best_first(scores: np.ndarray, positions: Sequence[int], k: int) -> list[Ranked]:
