@@ -134,10 +134,6 @@
 {"id": "guru-42-12", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.88) of guru-42-09 with a different gold; kept"}
 {"id": "guru-31-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-31-16 with a different gold; kept"}
 {"id": "guru-31-16", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-31-01 with a different gold; kept"}
-{"id": "guru-65-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-65-14 with a different gold; kept"}
-{"id": "guru-65-14", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-65-03 with a different gold; kept"}
-{"id": "guru-65-14", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-65-18 with a different gold; kept"}
-{"id": "guru-65-18", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-65-14 with a different gold; kept"}
 {"id": "guru-16-02", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-16-05 with a different gold; kept"}
 {"id": "guru-16-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.87) of guru-16-02 with a different gold; kept"}
 {"id": "guru-31-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-31-07 with a different gold; kept"}
@@ -146,16 +142,12 @@
 {"id": "guru-65-10", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-65-05 with a different gold; kept"}
 {"id": "guru-63-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-63-20 with a different gold; kept"}
 {"id": "guru-63-20", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-63-01 with a different gold; kept"}
-{"id": "guru-29-15", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-29-20 with a different gold; kept"}
-{"id": "guru-29-20", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-29-15 with a different gold; kept"}
 {"id": "guru-58-02", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-58-08 with a different gold; kept"}
 {"id": "guru-58-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-58-02 with a different gold; kept"}
 {"id": "guru-44-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-44-19 with a different gold; kept"}
 {"id": "guru-44-19", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-44-03 with a different gold; kept"}
 {"id": "guru-16-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-16-08 with a different gold; kept"}
 {"id": "guru-16-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-16-03 with a different gold; kept"}
-{"id": "guru-29-14", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-29-20 with a different gold; kept"}
-{"id": "guru-29-20", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-29-14 with a different gold; kept"}
 {"id": "guru-27-02", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-27-09 with a different gold; kept"}
 {"id": "guru-27-09", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-27-02 with a different gold; kept"}
 {"id": "guru-31-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-31-18 with a different gold; kept"}
@@ -168,10 +160,6 @@
 {"id": "guru-63-04", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-63-01 with a different gold; kept"}
 {"id": "guru-63-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-63-19 with a different gold; kept"}
 {"id": "guru-63-19", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-63-03 with a different gold; kept"}
-{"id": "guru-32-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-32-14 with a different gold; kept"}
-{"id": "guru-32-14", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-32-05 with a different gold; kept"}
-{"id": "guru-70-16", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-70-20 with a different gold; kept"}
-{"id": "guru-70-20", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-70-16 with a different gold; kept"}
 {"id": "guru-31-14", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-31-19 with a different gold; kept"}
 {"id": "guru-31-19", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-31-14 with a different gold; kept"}
 {"id": "guru-39-04", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.85) of guru-39-16 with a different gold; kept"}
@@ -186,8 +174,6 @@
 {"id": "guru-54-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-54-03 with a different gold; kept"}
 {"id": "guru-54-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-54-07 with a different gold; kept"}
 {"id": "guru-54-07", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-54-01 with a different gold; kept"}
-{"id": "guru-36-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-36-12 with a different gold; kept"}
-{"id": "guru-36-12", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-36-05 with a different gold; kept"}
 {"id": "guru-59-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-59-05 with a different gold; kept"}
 {"id": "guru-59-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.84) of guru-59-01 with a different gold; kept"}
 {"id": "guru-44-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-44-11 with a different gold; kept"}
@@ -212,8 +198,6 @@
 {"id": "guru-44-19", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-44-11 with a different gold; kept"}
 {"id": "guru-10-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-10-06 with a different gold; kept"}
 {"id": "guru-10-06", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-10-01 with a different gold; kept"}
-{"id": "guru-63-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-63-11 with a different gold; kept"}
-{"id": "guru-63-11", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-63-01 with a different gold; kept"}
 {"id": "guru-66-06", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-66-13 with a different gold; kept"}
 {"id": "guru-66-13", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-66-06 with a different gold; kept"}
 {"id": "guru-43-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-43-15 with a different gold; kept"}
@@ -288,8 +272,6 @@
 {"id": "guru-64-17", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-64-11 with a different gold; kept"}
 {"id": "guru-54-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-54-10 with a different gold; kept"}
 {"id": "guru-54-10", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-54-08 with a different gold; kept"}
-{"id": "guru-29-17", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-29-20 with a different gold; kept"}
-{"id": "guru-29-20", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-29-17 with a different gold; kept"}
 {"id": "guru-43-12", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-43-17 with a different gold; kept"}
 {"id": "guru-43-17", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-43-12 with a different gold; kept"}
 {"id": "guru-64-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of guru-64-20 with a different gold; kept"}
@@ -330,12 +312,6 @@
 {"id": "guru-64-15", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of guru-64-09 with a different gold; kept"}
 {"id": "guru-73-01", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-73-06 with a different gold; kept"}
 {"id": "guru-73-06", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of guru-73-01 with a different gold; kept"}
-{"id": "guru-79-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-79-09 with a different gold; kept"}
-{"id": "guru-79-09", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-79-08 with a different gold; kept"}
-{"id": "guru-79-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-79-09 with a different gold; kept"}
-{"id": "guru-79-09", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-79-05 with a different gold; kept"}
-{"id": "guru-83-07", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-83-05 with a different gold; kept"}
-{"id": "guru-83-05", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-83-07 with a different gold; kept"}
 {"id": "guru-88-08", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-88-10 with a different gold; kept"}
 {"id": "guru-88-10", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-88-08 with a different gold; kept"}
 {"id": "guru-76-03", "workload": "w-guru", "source": "neardup", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-76-10 with a different gold; kept"}
@@ -401,3 +377,14 @@
 {"id": "guru-88-04", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
 {"id": "guru-59-08", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
 {"id": "guru-36-15", "workload": "w-guru", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "guru-32-14", "workload": "w-guru", "source": "neardup-final", "disposition": "rewrite", "reason": "same-gold near-duplicate (cosine 0.80) of guru-32-04 in the final check; refill reworded"}
+{"id": "guru-36-05", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-36-12 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-36-12", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.83) of guru-36-05 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-63-01", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-63-11 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-63-11", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-63-01 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-64-15", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-64-16 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-64-16", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.82) of guru-64-15 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-65-01", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of guru-65-14 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-65-14", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of guru-65-01 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-68-04", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-68-16 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "guru-68-16", "workload": "w-guru", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of guru-68-04 with a different gold in the final check of refills and rewrites; kept"}

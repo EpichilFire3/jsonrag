@@ -1,0 +1,24 @@
+{"id": "guru-29-20", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-32-14", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-36-12", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "guru-41-13", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-42-15", "kind": "two-op", "persona": "Data platform lead decommissioning an old analytics project; wants its database container and its compute spending cap gone.", "author": "claude"}
+{"id": "guru-43-11", "kind": "op", "persona": "Sysadmin at a small online shop cleaning out an unused country list from the website firewall.", "author": "claude"}
+{"id": "guru-44-16", "kind": "two-op", "persona": "On-call engineer reviewing last night's flagged slowdown and setting up a dedicated view for checkout traffic.", "author": "claude"}
+{"id": "guru-63-11", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-64-16", "kind": "field", "persona": "Hobbyist building a commute alert bot, making a first call to the Victorian transport timetable data for the alert categories.", "author": "claude"}
+{"id": "guru-65-14", "kind": "field", "persona": null, "author": "claude"}
+{"id": "guru-67-20", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-68-16", "kind": "field", "persona": "Data analyst who leaves explanatory comments on failed pipeline runs for the team.", "author": "claude"}
+{"id": "guru-70-20", "kind": "op", "persona": "Warehouse operations lead who keeps a saved group of RFID reader positions used for loading-dock alerts.", "author": "claude"}
+{"id": "guru-73-04", "kind": "field", "persona": null, "author": "claude"}
+{"id": "guru-75-01", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-76-09", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-79-05", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-79-07", "kind": "op", "persona": "Basketball blogger who wants to mirror the league stats site's front-page leaders box in a blog sidebar.", "author": "claude"}
+{"id": "guru-79-08", "kind": "two-op", "persona": "Basketball podcaster preparing an episode on shot quality and player impact.", "author": "claude"}
+{"id": "guru-81-07", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-83-05", "kind": "op", "persona": "Developer who wants to see how an already-scanned container image was built.", "author": "claude"}
+{"id": "guru-84-08", "kind": "op", "persona": null, "author": "claude"}
+{"id": "guru-86-10", "kind": "field", "persona": "Hobbyist whose greenhouse board buffers sensor readings offline and uploads the backlog in one go to a feed inside a group.", "author": "claude"}
+{"id": "guru-89-06", "kind": "op", "persona": "Guitar seller who wants to copy ideas from another shop's front page on the gear marketplace.", "author": "claude"}

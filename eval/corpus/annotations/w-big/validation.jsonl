@@ -194,4 +194,10 @@
 {"id": "big-stripe-008", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
 {"id": "big-stripe-045", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
 {"id": "big-k8s-097", "workload": "w-big", "source": "spotcheck-agent", "disposition": "keep", "reason": "agent spot check (Claude, read-only): pass"}
+{"id": "big-github-001", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of big-github-067 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "big-github-067", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.81) of big-github-001 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "big-github-006", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of big-github-089 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "big-github-089", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.80) of big-github-006 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "big-github-018", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of big-github-089 with a different gold in the final check of refills and rewrites; kept"}
+{"id": "big-github-089", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of big-github-018 with a different gold in the final check of refills and rewrites; kept"}
 {"id": "big-github-095", "workload": "w-big", "source": "neardup", "disposition": "rewrite", "reason": "same-gold near-duplicate; rewritten in the session"}

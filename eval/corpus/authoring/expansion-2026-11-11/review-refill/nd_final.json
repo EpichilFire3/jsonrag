@@ -1,0 +1,74 @@
+[
+ {
+  "a": "guru-32-04",
+  "b": "guru-32-14",
+  "cosine": 0.8027,
+  "same_gold": true,
+  "a_text": "Retrieve the primary and secondary access keys and connection strings for my SignalR resource.",
+  "b_text": "Fetch only the secondary connection string of a SignalR instance so a standby app server can connect with it while the primary stays reserved for production."
+ },
+ {
+  "a": "guru-36-05",
+  "b": "guru-36-12",
+  "cosine": 0.8268,
+  "same_gold": false,
+  "a_text": "Cancel a long-running Workload Manager operation by its operation name.",
+  "b_text": "Trigger a fresh execution of an existing Workload Manager evaluation now, and cancel the long-running operation still left over from the previous attempt."
+ },
+ {
+  "a": "guru-63-01",
+  "b": "guru-63-11",
+  "cosine": 0.8105,
+  "same_gold": false,
+  "a_text": "How do I clean up a single finished scan on a Patrowl engine, given its scanId?",
+  "b_text": "On a Patrowl engine, check the status of every current scan in one call instead of querying each scanId separately."
+ },
+ {
+  "a": "guru-64-15",
+  "b": "guru-64-16",
+  "cosine": 0.8213,
+  "same_gold": false,
+  "a_text": "I signed up for the transport timetable data and got an ID number by email. When I ask for the list of transport kinds, where does that ID go?",
+  "b_text": "I'm asking the transport timetable service for the list of categories its service alerts are grouped into, and the request has a 'signature' slot. What am I supposed to put there?"
+ },
+ {
+  "a": "guru-65-01",
+  "b": "guru-65-14",
+  "cosine": 0.8045,
+  "same_gold": false,
+  "a_text": "In the HealthCare.gov blog page JSON, what format is the date field returned in?",
+  "b_text": "For the HealthCare.gov endpoint that lists all states, which suffix do I append to get JSON back, and is .json the only value it accepts?"
+ },
+ {
+  "a": "guru-68-04",
+  "b": "guru-68-16",
+  "cosine": 0.8052,
+  "same_gold": false,
+  "a_text": "One step in last night's pipeline failed but I fixed it by hand. Can I mark just that step as succeeded?",
+  "b_text": "I added a comment to last night's whole pipeline run explaining why it failed, and the reply came back with a block of extra run settings. What is that block, and could I have changed it in that same request?"
+ },
+ {
+  "a": "big-github-001",
+  "b": "big-github-067",
+  "cosine": 0.8146,
+  "same_gold": false,
+  "a_text": "Two jobs for our org: force-delete a self-hosted runner from the organization's runner list because its machine is gone, and update one repository's overall Actions policy so Actions stays enabled but only local actions may run.",
+  "b_text": "Delete one of my organization's GitHub-hosted runners, and separately re-run only the failed jobs of a workflow run with debug logging on."
+ },
+ {
+  "a": "big-github-006",
+  "b": "big-github-089",
+  "cosine": 0.8047,
+  "same_gold": false,
+  "a_text": "We keep a shared, non-secret build setting at the company level that only some projects' CI pipelines should read. I want to swap out the whole list of projects allowed to use it in one go.",
+  "b_text": "We keep a shared, non-secret value at the organization level that the AI coding agent reads during its runs. I want to replace the full list of projects that get it."
+ },
+ {
+  "a": "big-github-018",
+  "b": "big-github-089",
+  "cosine": 0.8568,
+  "same_gold": false,
+  "a_text": "We set a company-wide value for the AI coding agent's runs and limited it to certain projects. How do I see which projects currently get that value?",
+  "b_text": "We keep a shared, non-secret value at the organization level that the AI coding agent reads during its runs. I want to replace the full list of projects that get it."
+ }
+]
