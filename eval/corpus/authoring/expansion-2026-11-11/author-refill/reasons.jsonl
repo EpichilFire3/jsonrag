@@ -1,2 +1,0 @@
-{"id": "guru-81-07", "gold": "GET /v4/payees/payors/{payorId}/invitationStatus", "equiv": "GET /v3/payees/payors/{payorId}/invitationStatus", "reason": "(b) deprecated versioned alias: v3 is marked 'Use v4 instead', takes the same payorId, payeeId, invitationStatus, page and pageSize parameters and returns the same payee rows with invitationStatus and gracePeriodEndDate; the query names no version."}
-{"id": "guru-79-07", "gold": null, "equiv": ["GET", "/homepagev2"], "reason": "versioned variant (b); added after the refill review"}

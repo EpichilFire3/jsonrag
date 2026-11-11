@@ -197,7 +197,8 @@ to 600 queries over 40 documents and gives w-big its first queries, as a large-s
   replacement draw's licence rule until 20 verified (78 examined, 58 rejected). Record: `sample.json`
   `expansion_2026_11_11`. 2,823 operations. The 400-operation upper bound was the orchestrating agent's
   decision, not the user's: it keeps authoring per query feasible and leaves the very large range to w-big
-  (612 to 1,272 operations per specification). It can be overturned by a new draw.
+  (612 to 1,272 operations per specification). It removed 11 of 348 candidates (the 337 left are in the
+  record); the drawn documents reach 386 operations. It can be overturned by a new draw.
 - **Slots, fixed before any text was written.** 10 more on each of the 20 documents with more than 10 operations
   (ids `-11..-20`, `random.Random(f"20261111:{doc}:v2")`, targets drawn first from operations not yet targeted); the
   original method for the new documents; 100 per w-big specification (`random.Random(f"20261111:big:{spec}")`, 50
@@ -228,7 +229,9 @@ to 600 queries over 40 documents and gives w-big its first queries, as a large-s
   all. Their slots were refilled by Claude with the same gold, so every document keeps its 10 queries; a second
   read-only agent review of the 24 refills and the 11 rewrites passed 32 of 35 (95% Wilson 77.6 to 97.0
   percent) and the 3 failures were fixed. Rewrites and refills did not go back through the other-family
-  answerability model. Every disposition is in `validation.jsonl`. These are agent reviews, not human
+  answerability model; by the user's ruling (2026-11-11) the agent review stands in for that check. A final
+  local near-duplicate check of the 35 (bge-small-en-v1.5, no API) found one same-gold pair, so refill
+  guru-32-14 was reworded, and 8 different-gold pairs, which were kept and logged. Every disposition is in `validation.jsonl`. These are agent reviews, not human
   validation. Human-persona queries are flagged
   more often by design, because they avoid the specification's vocabulary.
 - **Cost.** USD 0.31 logged (second author 0.02, validation 0.29), every call through OpenRouter with
@@ -237,7 +240,8 @@ to 600 queries over 40 documents and gives w-big its first queries, as a large-s
   work uses free tiers or in-session agents.
 
 The scripts, prompts, raw second-author replies, answerability picks and cost logs are in commit 3dd3bfc under
-`eval/corpus/authoring/expansion-2026-11-11/`; the spot-check record is in commit f62caa2, and the refills, their review and the final merge script in commit ab32390. Neither is needed to rebuild the corpus.
+`eval/corpus/authoring/expansion-2026-11-11/`; the spot-check record is in commit f62caa2, the refills, their review and the merge script in commit ab32390, and the final near-duplicate check and
+the merge script as last run in commit 6d50789. Neither is needed to rebuild the corpus.
 
 ## w-pm: Postman collections
 

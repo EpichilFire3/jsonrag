@@ -235,11 +235,13 @@ Notes that bear on validity:
   target operations drawn by seeded random choice before any query text was written. The 2026-11-11
   expansion (ticket #12) added 400 W-GURU and 300 W-BIG queries by the same method; in each W-GURU
   document half of the new slots went to a second author (Qwen3 235B, open weights), gold
-  equivalence sets were added for large documents, and every new query went through near-duplicate
-  and answerability checks; flagged queries were reviewed by Claude and kept, rewritten or dropped,
-  dropped slots were refilled by Claude, and agent reviews (not human) passed 94 of a stratified
-  100 and 32 of the 35 refills and rewrites, the 3 failures fixed (eval/corpus/README.md,
-  "Expansion 2026-11-11"). "Human-persona
+  equivalence sets were added for large documents, and every new query as first written went
+  through a near-duplicate check and an answerability check by a third model family; flagged
+  queries were reviewed by Claude and kept, rewritten or dropped, and dropped slots were refilled by
+  Claude. The 35 refills and rewrites had the near-duplicate check again but not the third-family
+  check: by the user's ruling an agent review (Claude, not human) stands in for it, and passed 32
+  of 35, the 3 failures fixed; a second agent review passed 94 of a stratified 100
+  (eval/corpus/README.md, "Expansion 2026-11-11"). "Human-persona
   style" queries are LLM-authored with the HumanMCP persona method [61] and have not been validated
   by people; they must not be described as human-written. To guard against authoring bias, phase 1
   tunes on W-GURU and confirms on W-REST and W-SOC, which other authors wrote, and the model that
@@ -830,7 +832,10 @@ What:
 - Validation before the run. Near-duplicate queries (embedding cosine 0.8 or more) are resolved; a
   model of a third family that does not see the gold checks answerability; each flagged query is
   reviewed by the validating agent and kept, given an equivalent, rewritten (Claude-authored only)
-  or dropped (second author only), every outcome logged in the corpus's validation.jsonl; an independent agent review (Claude, reading the specifications) checks a seeded,
+  or dropped (second author only), every outcome logged in the corpus's validation.jsonl. A query
+  rewritten or refilled after that check gets the near-duplicate check and an agent review instead of
+  a second third-family pass (the user's ruling, 2026-11-11). An independent agent review (Claude,
+  reading the specifications) checks a seeded,
   stratified sample of 100 queries and reports a pass rate with a 95 percent Wilson interval. No
   query is human-validated, and the paper says so.
 - Overlap reporting. Every query carries its content-word overlap with the gold operation (bins 0 to
