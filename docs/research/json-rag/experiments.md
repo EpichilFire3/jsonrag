@@ -141,8 +141,9 @@ experiments/phase_0/.
 ### 2.3 Blocking factors (stratified, never screened away)
 
 - Q query style: llm-style versus human-persona style (LLM-authored with the HumanMCP persona method
-  [61], not human-validated). Always reported separately, because synthetic queries overstate
-  retrieval quality [61].
+  [61], not human-validated). Always reported separately, because writers who see the target
+  inflate lexical overlap [159], synthetic test collections score systems higher than
+  human-written ones [160], and they favour systems built on the model that wrote them [161].
 - Z workload and spec size: per workload and per operation-count quartile of W-GURU.
 
 ### 2.4 Separable decisions (decided last, one at a time)
