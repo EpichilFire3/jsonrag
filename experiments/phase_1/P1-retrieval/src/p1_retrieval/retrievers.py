@@ -43,7 +43,7 @@ def admitted(
     extracted: Sequence[Constraint],
 ) -> list[int]:
     constraints = (*explicit, *extracted)
-    return sorted(i for i in candidates if all(admits(entries[i].filterable, c) for c in constraints))
+    return sorted(i for i in set(candidates) if all(admits(entries[i].filterable, c) for c in constraints))
 
 
 def rank_best_first(scores: np.ndarray, positions: Sequence[int], k: int) -> list[Ranked]:
