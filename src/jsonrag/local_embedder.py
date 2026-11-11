@@ -2,9 +2,10 @@
 revision. fastembed is not used because it does not pin revisions and would be a second code path
 on the GPU."""
 import json
+import re
 from collections.abc import Sequence
 from itertools import batched
-from typing import Literal, get_args
+from typing import Literal
 
 import numpy as np
 import onnxruntime
@@ -20,15 +21,11 @@ _BATCH = 32
 
 BGE_SMALL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
-# Only queries carry the instruction in the model card; documents are embedded as written.
-BGE_PREFIXES: dict[InputMode, str] = {
-    "document": "",
-    "query": "Represent this sentence for searching relevant passages: ",
-}
-
 
 class LocalEmbedder(Embedder):
-    """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with."""
+    """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with. The model reads
+    the text exactly as given in both modes: phase 0's control arm used no query prefix, so a cache
+    key's text hash is the whole model input."""
 
     def __init__(
         self,
@@ -36,11 +33,11 @@ class LocalEmbedder(Embedder):
         revision: str = BGE_SMALL_REVISION,
         *,
         provider: Provider = "cpu",
-        prefixes: dict[InputMode, str] = BGE_PREFIXES,
     ) -> None:
-        if set(prefixes) != set(get_args(InputMode)):
-            raise ValueError(f"prefixes must name every input mode, got {sorted(prefixes)}")
-        self._model, self._revision, self._prefixes = model, revision, dict(prefixes)
+        # A branch or tag moves under a fixed cache key, so only an immutable commit is accepted.
+        if not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError(f"revision must be a 40-hex commit hash, got {revision!r}")
+        self._model, self._revision = model, revision
 
         def fetch(name: str) -> str:
             return hf_hub_download(model, name, revision=revision)
@@ -51,6 +48,7 @@ class LocalEmbedder(Embedder):
         # token; the counter reads the whole text, so a count past the limit shows the truncation.
         self._counter = Tokenizer.from_file(fetch("tokenizer.json"))
         self._counter.no_truncation()
+        self._counter.no_padding()
         self._encoder = Tokenizer.from_file(fetch("tokenizer.json"))
         self._encoder.enable_truncation(max_length=self._limit)
         self._encoder.enable_padding()
@@ -74,12 +72,10 @@ class LocalEmbedder(Embedder):
         return self._limit
 
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
-        prefix = self._prefixes[mode]
-        return [len(e.ids) for e in self._counter.encode_batch([prefix + t for t in texts])]
+        return [len(e.ids) for e in self._counter.encode_batch(list(texts))]
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
-        prefix = self._prefixes[mode]
-        rows = [self._embed_batch([prefix + t for t in batch]) for batch in batched(texts, _BATCH)]
+        rows = [self._embed_batch(batch) for batch in batched(texts, _BATCH)]
         return np.concatenate(rows) if rows else np.zeros((0, 0), dtype=np.float32)
 
     def _embed_batch(self, texts: Sequence[str]) -> Vectors:
