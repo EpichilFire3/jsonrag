@@ -8,9 +8,23 @@ dependencies = [
     "pydantic>=2.14",
 ]
 
+# Groups are never published, so the product wheel still depends on nothing in the evaluation
+# package; jsonrag-eval is here so `uv run pytest` reaches both packages' contracts.
+[dependency-groups]
+dev = [
+    "jsonrag-eval",
+    "pytest>=9.2",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
+
+[tool.pytest]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+jsonrag-eval = { workspace = true }
 
 [tool.uv.workspace]
 members = ["eval"]
