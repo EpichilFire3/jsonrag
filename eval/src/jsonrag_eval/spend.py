@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from jsonrag.remote import send_json
 
-HEADER = "timestamp\tcost_usd\n"
+HEADER = "timestamp\tcost_usd\testimated\n"
 
 
 class SpendCapReached(Exception):
@@ -15,6 +15,10 @@ class SpendCapReached(Exception):
         super().__init__(f"spend cap {cap} reached: logged total {logged}")
         self.cap = cap
         self.logged = logged
+
+
+class MissingCost(Exception):
+    """A paid reply carried no usage.cost and no price is configured to estimate one."""
 
 
 class CostLog:
@@ -35,12 +39,35 @@ class CostLog:
         if self.total >= self.hard_cap:
             raise SpendCapReached(self.hard_cap, self.total)
 
-    def record(self, cost: float) -> None:
+    def append(self, cost: float, estimated: bool) -> None:
         with self._lock:
             with self.path.open("a") as log:
-                log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{cost:.8f}\n")
+                log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{cost:.8f}\t{int(estimated)}\n")
             self.total += cost
             self.check()
+
+    def meter(self, price_per_token: float | None) -> "ModelMeter":
+        return ModelMeter(self, price_per_token)
+
+
+class ModelMeter:
+    """Logs one model's paid calls. A reply without usage.cost is logged at the configured price per
+    token, marked estimated, and counts toward the cap; with no price the call fails closed."""
+
+    def __init__(self, log: CostLog, price_per_token: float | None):
+        self._log = log
+        self._price = price_per_token
+
+    def check(self) -> None:
+        self._log.check()
+
+    def record(self, cost: float | None, tokens: int) -> None:
+        if cost is not None:
+            self._log.append(cost, estimated=False)
+        elif self._price is not None and tokens > 0:
+            self._log.append(tokens * self._price, estimated=True)
+        else:
+            raise MissingCost("a paid reply carries no usage.cost and no price is configured")
 
 
 class _Credits(BaseModel):

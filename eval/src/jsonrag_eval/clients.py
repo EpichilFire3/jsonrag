@@ -5,8 +5,15 @@ from collections.abc import Callable, Mapping, Sequence
 from pydantic import BaseModel, JsonValue
 
 from jsonrag.contracts import InputMode
-from jsonrag.remote import HttpEmbedder, SpendMeter, send_json
-from jsonrag_eval.routing import DEFAULT_URLS, DataClass, Provider, check_route
+from jsonrag.remote import HttpEmbedder, ProviderPreferences, SpendMeter, send_json
+from jsonrag_eval.routing import (
+    DATA_CLASSES,
+    DEFAULT_URLS,
+    DataClass,
+    Provider,
+    Workload,
+    check_route,
+)
 from jsonrag_eval.spend import CostLog
 
 
@@ -31,8 +38,8 @@ class ChatClient:
         base_url: str,
         api_key: str,
         model: str,
-        routing: Mapping[str, JsonValue],
-        meter: SpendMeter,
+        routing: ProviderPreferences,
+        meter: SpendMeter | None,
     ):
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._api_key = api_key
@@ -42,26 +49,32 @@ class ChatClient:
 
     def complete(self, messages: Sequence[Mapping[str, str]]) -> str:
         body: dict[str, JsonValue] = {"model": self._model, "messages": [dict(m) for m in messages]}
-        if self._routing:
-            body["provider"] = dict(self._routing)
+        if self._routing.model_fields_set:
+            body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
         reply = _Completion.model_validate(send_json(self._url, self._api_key, body, self._meter))
         return reply.choices[0].message.content
 
 
 class ClientFactory:
-    """Built from the workload's data class and the run's cost log. A client the guard refuses is
-    never constructed, so nothing is sent."""
+    """Built from a workload, whose declared data class decides what the guard allows, and the run's
+    cost log. A client the guard refuses is never constructed, so nothing is sent."""
 
-    def __init__(self, data_class: DataClass, cost_log: CostLog):
-        self._data_class: DataClass = data_class
+    def __init__(self, workload: Workload, cost_log: CostLog):
+        self._data_class: DataClass = DATA_CLASSES[workload]
         self._cost_log = cost_log
 
-    def _route(self, provider: Provider, base_url: str | None, routing: Mapping[str, JsonValue]) -> str:
+    def _route(self, provider: Provider, base_url: str | None, routing: ProviderPreferences) -> str:
         url = base_url or DEFAULT_URLS.get(provider)
         if url is None:
             raise ValueError(f"a {provider} endpoint needs a base_url")
         check_route(self._data_class, provider, url, routing)
         return url
+
+    def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter | None:
+        """Local and Groq calls are free; a hosted call is paid unless the model is a free tier."""
+        if provider in ("local", "groq") or model.endswith(":free"):
+            return None
+        return self._cost_log.meter(price_per_token)
 
     def embedder(
         self,
@@ -73,8 +86,9 @@ class ClientFactory:
         input_limit: int,
         prefixes: Mapping[InputMode, str],
         token_counter: Callable[[str], int],
-        routing: Mapping[str, JsonValue],
+        routing: ProviderPreferences,
         base_url: str | None = None,
+        price_per_token: float | None = None,
     ) -> HttpEmbedder:
         return HttpEmbedder(
             base_url=self._route(provider, base_url, routing),
@@ -85,7 +99,7 @@ class ClientFactory:
             prefixes=prefixes,
             token_counter=token_counter,
             routing=routing,
-            meter=self._cost_log,
+            meter=self._meter(provider, model, price_per_token),
         )
 
     def llm(
@@ -94,13 +108,14 @@ class ClientFactory:
         provider: Provider,
         api_key: str,
         model: str,
-        routing: Mapping[str, JsonValue],
+        routing: ProviderPreferences,
         base_url: str | None = None,
+        price_per_token: float | None = None,
     ) -> ChatClient:
         return ChatClient(
             base_url=self._route(provider, base_url, routing),
             api_key=api_key,
             model=model,
             routing=routing,
-            meter=self._cost_log,
+            meter=self._meter(provider, model, price_per_token),
         )

@@ -1,15 +1,16 @@
 """The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
 import json
+import random
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from typing import Protocol
+from typing import Literal, Protocol
 
 import numpy as np
 from pydantic import BaseModel, JsonValue
 
-from jsonrag.contracts import InputMode
+from jsonrag.contracts import Frozen, InputMode
 from jsonrag.protocols import Embedder, Vectors
 
 ATTEMPTS = 5
@@ -31,13 +32,23 @@ class SpendMeter(Protocol):
         """Raises when the spend cap is already reached; called before each call is sent."""
         ...
 
-    def record(self, cost: float) -> None:
-        """Logs one paid call's cost; raises when the logged total has reached the cap."""
+    def record(self, cost: float | None, tokens: int) -> None:
+        """Logs one paid call from its reply: usage.cost, None when the reply has none, and the
+        usage's total tokens. Raises when the logged total has reached the cap."""
         ...
+
+
+class ProviderPreferences(Frozen):
+    """OpenRouter's provider routing, sent as the request's "provider" object. An empty one states
+    that no preference is given."""
+
+    data_collection: Literal["allow", "deny"] | None = None
+    order: tuple[str, ...] | None = None
 
 
 class _Usage(BaseModel):
     cost: float | None = None
+    total_tokens: int = 0
 
 
 class _Priced(BaseModel):
@@ -61,7 +72,7 @@ def send_json(
     backoff: float = BACKOFF_SECONDS,
 ) -> dict[str, JsonValue]:
     """POST body as JSON, or GET when body is None. HTTP 429 and 5xx are retried with doubling
-    backoff, ATTEMPTS tries in all; any other failure raises at once."""
+    jittered backoff, ATTEMPTS tries in all; any other failure raises at once."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -78,11 +89,11 @@ def send_json(
             attempt += 1
             if (error.code != 429 and error.code < 500) or attempt == ATTEMPTS:
                 raise ProviderError(error.code, error.read().decode(errors="replace")) from error
-            time.sleep(backoff * 2 ** (attempt - 1))
+            time.sleep(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
         else:
-            usage = _Priced.model_validate(payload).usage
-            if meter and usage and usage.cost is not None:
-                meter.record(usage.cost)
+            if meter:
+                usage = _Priced.model_validate(payload).usage or _Usage()
+                meter.record(usage.cost, usage.total_tokens)
             return payload
 
 
@@ -100,7 +111,7 @@ class HttpEmbedder(Embedder):
         input_limit: int,
         prefixes: Mapping[InputMode, str],
         token_counter: Callable[[str], int],
-        routing: Mapping[str, JsonValue],
+        routing: ProviderPreferences,
         meter: SpendMeter | None = None,
         backoff: float = BACKOFF_SECONDS,
     ):
@@ -136,8 +147,8 @@ class HttpEmbedder(Embedder):
             "model": self._model,
             "input": [f"{self._prefixes[mode]}{text}" for text in texts],
         }
-        if self._routing:
-            body["provider"] = dict(self._routing)
+        if self._routing.model_fields_set:
+            body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
         payload = send_json(self._url, self._api_key, body, self._meter, self._backoff)
         items = sorted(_Embeddings.model_validate(payload).data, key=lambda item: item.index)
         return np.array([item.embedding for item in items], dtype=np.float32)
