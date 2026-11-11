@@ -11,16 +11,8 @@ RunManifest's reader, which tests/contracts/test_schema_versions.py covers for e
 
 import pytest
 
-from jsonrag.contracts import (
-    Diagnostic,
-    Edge,
-    EmbeddingCacheEntry,
-    Hit,
-    Segment,
-    UnitGraph,
-    UnitRecord,
-)
-from jsonrag_eval.contracts import FailedCell, RunManifest
+from jsonrag.contracts import Diagnostic
+from jsonrag_eval.contracts import FailedCell
 from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
 
 CHECKSUM_LIST_PATH = "eval/corpus/SHA256SUMS"
@@ -50,18 +42,6 @@ JSON_BODY_ERROR = (
     "HTTP 400 Bad Request\n"
     '{"error": {"message": "input contains a token the model cannot read: \\"\\u0000\\"", "code": 400}}'
 )
-
-DATA_CONTRACTS = [
-    pytest.param("Diagnostic", Diagnostic, id="Diagnostic"),
-    pytest.param("Edge", Edge, id="Edge"),
-    pytest.param("UnitRecord", UnitRecord, id="UnitRecord"),
-    pytest.param("UnitGraph", UnitGraph, id="UnitGraph"),
-    pytest.param("Segment", Segment, id="Segment"),
-    pytest.param("Hit", Hit, id="Hit"),
-    pytest.param("EmbeddingCacheEntry", EmbeddingCacheEntry, id="EmbeddingCacheEntry"),
-    pytest.param("RunManifest", RunManifest, id="RunManifest"),
-]
-
 
 def count_pairs(counts):
     """Diagnostic counts as {frozenset({document, code}): count}, whichever of the two the manifest
@@ -178,13 +158,12 @@ def test_recorded_run_manifest_holds_the_start_commit(toy_repo, run_directory, r
     assert manifest.commit == start_commit
 
 
-@pytest.mark.parametrize(("name", "contract"), DATA_CONTRACTS)
 def test_recorded_run_manifest_holds_the_schema_version_of_each_data_contract(
-    toy_repo, run_directory, run_end_fields, read_version, name, contract
+    toy_repo, run_directory, run_end_fields, read_version, data_contract
 ):
     permit = RunPermit(commit=toy_repo.head())
     manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields()), permit=permit)
-    assert manifest.schema_versions.get(name) == read_version(contract)
+    assert manifest.schema_versions.get(data_contract.__name__) == read_version(data_contract)
 
 
 @pytest.mark.parametrize(

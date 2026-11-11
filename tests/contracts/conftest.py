@@ -7,15 +7,14 @@ values by (source unit id, path relative to the source unit's root) with their l
 requirement 32. Payloads are JSON-shaped and carry the schema_version of their own contract, so a
 test can serialise one as an artifact and compare what a contract reads back with what was written.
 
-A test that takes `data_contract` runs once per data contract the two packages list, so a contract
-added to either package's CONTRACTS joins the version, 0.x and schema tests without an edit here.
+Each builder takes `read_version`, the shared fixture of tests/conftest.py, from the fixture that
+calls it. The `data_contract` parametrization and the `data_contracts` fixture live there too.
 """
 
 from types import SimpleNamespace
 
 import pytest
 
-from jsonrag import contracts as product_contracts
 from jsonrag.contracts import (
     Diagnostic,
     Edge,
@@ -25,24 +24,7 @@ from jsonrag.contracts import (
     UnitGraph,
     UnitRecord,
 )
-from jsonrag_eval import contracts as evaluation_contracts
 from jsonrag_eval.contracts import RunManifest
-
-DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
-
-
-def pytest_generate_tests(metafunc):
-    if "data_contract" in metafunc.fixturenames:
-        metafunc.parametrize(
-            "data_contract",
-            DATA_CONTRACTS,
-            ids=[contract.__name__ for contract in DATA_CONTRACTS],
-        )
-
-
-def read_version(contract):
-    """The version the code declares for a contract: the default of its schema_version field."""
-    return contract.model_fields["schema_version"].default
 
 
 def move_version_part(version, part, step):
@@ -52,7 +34,7 @@ def move_version_part(version, part, step):
     return ".".join(parts)
 
 
-def _edge(kind, source, target, *, path=None, reference=None):
+def _edge(read_version, kind, source, target, *, path=None, reference=None):
     return {
         "schema_version": read_version(Edge),
         "type": kind,
@@ -76,7 +58,7 @@ PET_SCHEMA = f"{PETSTORE}#/components/schemas/Pet"
 LIST_PETS_REF_PATH = "/responses/200/content/application~1json/schema/items"
 
 
-def _petstore_root_record():
+def _petstore_root_record(read_version):
     return {
         "schema_version": read_version(UnitRecord),
         "id": PETSTORE_ROOT,
@@ -90,15 +72,15 @@ def _petstore_root_record():
         "other": {"/openapi": "3.0.3"},
         "inherited": [],
         "edges": [
-            _edge("child", PETSTORE_ROOT, PETS_PATH),
-            _edge("child", PETSTORE_ROOT, PET_SCHEMA),
+            _edge(read_version, "child", PETSTORE_ROOT, PETS_PATH),
+            _edge(read_version, "child", PETSTORE_ROOT, PET_SCHEMA),
         ],
         "size": 18,
         "position": {"line": 1, "column": 1},
     }
 
 
-def _pets_path_record():
+def _pets_path_record(read_version):
     return {
         "schema_version": read_version(UnitRecord),
         "id": PETS_PATH,
@@ -112,15 +94,15 @@ def _pets_path_record():
         "other": {"/parameters/0/name": "limit", "/parameters/0/in": "query"},
         "inherited": [],
         "edges": [
-            _edge("parent", PETS_PATH, PETSTORE_ROOT),
-            _edge("child", PETS_PATH, LIST_PETS),
+            _edge(read_version, "parent", PETS_PATH, PETSTORE_ROOT),
+            _edge(read_version, "child", PETS_PATH, LIST_PETS),
         ],
         "size": 31,
         "position": {"line": 9, "column": 5},
     }
 
 
-def _list_pets_record():
+def _list_pets_record(read_version):
     return {
         "schema_version": read_version(UnitRecord),
         "id": LIST_PETS,
@@ -141,8 +123,9 @@ def _list_pets_record():
             {"source": PETS_PATH, "path": "/parameters/0/in", "leaf_class": "V", "value": "query"},
         ],
         "edges": [
-            _edge("parent", LIST_PETS, PETS_PATH),
+            _edge(read_version, "parent", LIST_PETS, PETS_PATH),
             _edge(
+                read_version,
                 "ref",
                 LIST_PETS,
                 PET_SCHEMA,
@@ -155,7 +138,7 @@ def _list_pets_record():
     }
 
 
-def _pet_schema_record():
+def _pet_schema_record(read_version):
     return {
         "schema_version": read_version(UnitRecord),
         "id": PET_SCHEMA,
@@ -168,22 +151,22 @@ def _pet_schema_record():
         "text": {"/description": "A pet in the store."},
         "other": {"/type": "object", "/required/0": "id", "/properties/id/type": "integer"},
         "inherited": [],
-        "edges": [_edge("parent", PET_SCHEMA, PETSTORE_ROOT)],
+        "edges": [_edge(read_version, "parent", PET_SCHEMA, PETSTORE_ROOT)],
         "size": 26,
         "position": {"line": 40, "column": 7},
     }
 
 
-def _openapi_graph():
+def _openapi_graph(read_version):
     return {
         "schema_version": read_version(UnitGraph),
         "document": PETSTORE,
         "sha256": PETSTORE_SHA256,
         "units": [
-            _petstore_root_record(),
-            _pets_path_record(),
-            _list_pets_record(),
-            _pet_schema_record(),
+            _petstore_root_record(read_version),
+            _pets_path_record(read_version),
+            _list_pets_record(read_version),
+            _pet_schema_record(read_version),
         ],
         "diagnostics": [],
     }
@@ -290,7 +273,7 @@ def _postman_collection():
     }
 
 
-def _postman_graph():
+def _postman_graph(read_version):
     return {
         "schema_version": read_version(UnitGraph),
         "document": COLLECTION,
@@ -312,8 +295,8 @@ def _postman_graph():
                 "other": {"/event/0/script/exec/0": ROOT_SCRIPT, "/variable/0/key": "baseUrl"},
                 "inherited": [],
                 "edges": [
-                    _edge("child", COLLECTION_ROOT, PAYMENTS_FOLDER),
-                    _edge("child", COLLECTION_ROOT, HEALTH_REQUEST),
+                    _edge(read_version, "child", COLLECTION_ROOT, PAYMENTS_FOLDER),
+                    _edge(read_version, "child", COLLECTION_ROOT, HEALTH_REQUEST),
                 ],
                 "size": 212,
                 "position": {"line": 1, "column": 1},
@@ -331,8 +314,8 @@ def _postman_graph():
                 "other": {"/event/0/script/exec/0": PAYMENTS_SCRIPT},
                 "inherited": [],
                 "edges": [
-                    _edge("parent", PAYMENTS_FOLDER, COLLECTION_ROOT),
-                    _edge("child", PAYMENTS_FOLDER, CANCELS_FOLDER),
+                    _edge(read_version, "parent", PAYMENTS_FOLDER, COLLECTION_ROOT),
+                    _edge(read_version, "child", PAYMENTS_FOLDER, CANCELS_FOLDER),
                 ],
                 "size": 96,
                 "position": {"line": 22, "column": 5},
@@ -350,8 +333,8 @@ def _postman_graph():
                 "other": {},
                 "inherited": [],
                 "edges": [
-                    _edge("parent", CANCELS_FOLDER, PAYMENTS_FOLDER),
-                    _edge("child", CANCELS_FOLDER, CANCEL_REQUEST),
+                    _edge(read_version, "parent", CANCELS_FOLDER, PAYMENTS_FOLDER),
+                    _edge(read_version, "child", CANCELS_FOLDER, CANCEL_REQUEST),
                 ],
                 "size": 71,
                 "position": {"line": 41, "column": 9},
@@ -397,8 +380,9 @@ def _postman_graph():
                     },
                 ],
                 "edges": [
-                    _edge("parent", CANCEL_REQUEST, CANCELS_FOLDER),
+                    _edge(read_version, "parent", CANCEL_REQUEST, CANCELS_FOLDER),
                     _edge(
+                        read_version,
                         "name",
                         CANCEL_REQUEST,
                         COLLECTION_ROOT,
@@ -406,6 +390,7 @@ def _postman_graph():
                         reference="baseUrl",
                     ),
                     _edge(
+                        read_version,
                         "name",
                         CANCEL_REQUEST,
                         None,
@@ -440,8 +425,9 @@ def _postman_graph():
                     },
                 ],
                 "edges": [
-                    _edge("parent", HEALTH_REQUEST, COLLECTION_ROOT),
+                    _edge(read_version, "parent", HEALTH_REQUEST, COLLECTION_ROOT),
                     _edge(
+                        read_version,
                         "name",
                         HEALTH_REQUEST,
                         COLLECTION_ROOT,
@@ -458,7 +444,7 @@ def _postman_graph():
 
 
 @pytest.fixture
-def contract_payloads():
+def contract_payloads(read_version):
     """One valid JSON-shaped payload per data contract, keyed by the contract class."""
     return {
         Diagnostic: {
@@ -470,14 +456,15 @@ def contract_payloads():
             "message": "swagger 1.2 is not a version this adapter reads",
         },
         Edge: _edge(
+            read_version,
             "ref",
             LIST_PETS,
             PET_SCHEMA,
             path=LIST_PETS_REF_PATH,
             reference="#/components/schemas/Pet",
         ),
-        UnitRecord: _list_pets_record(),
-        UnitGraph: _openapi_graph(),
+        UnitRecord: _list_pets_record(read_version),
+        UnitGraph: _openapi_graph(read_version),
         Segment: {"schema_version": read_version(Segment), "units": [LIST_PETS], "leaf": None},
         Hit: {
             "schema_version": read_version(Hit),
@@ -511,12 +498,6 @@ def contract_payloads():
     }
 
 
-@pytest.fixture
-def data_contracts():
-    """Every data contract the two packages list."""
-    return DATA_CONTRACTS
-
-
 @pytest.fixture(name="move_version_part")
 def move_version_part_fixture():
     """move_version_part, for tests: a version with one dotted part moved."""
@@ -524,7 +505,7 @@ def move_version_part_fixture():
 
 
 @pytest.fixture
-def unit_record_after_bump():
+def unit_record_after_bump(read_version):
     """The unit record contract after a minor version bump, declared the way every contract declares
     its version: as the schema_version default of its class."""
 
@@ -541,9 +522,9 @@ def postman_ids():
 
 
 @pytest.fixture
-def openapi_graph_payload():
+def openapi_graph_payload(read_version):
     """A unit graph of a small OpenAPI 3.0 document."""
-    return _openapi_graph()
+    return _openapi_graph(read_version)
 
 
 @pytest.fixture
@@ -553,16 +534,16 @@ def postman_collection():
 
 
 @pytest.fixture
-def postman_graph_payload():
+def postman_graph_payload(read_version):
     """The unit graph of the Postman collection, built by hand from the worked mapping."""
-    return _postman_graph()
+    return _postman_graph(read_version)
 
 
 @pytest.fixture
-def postman_artifacts():
+def postman_artifacts(read_version):
     """Every data contract a Postman adapter's output reaches, each with a hand-built payload."""
     return {
-        "unit-graph": (UnitGraph, _postman_graph()),
+        "unit-graph": (UnitGraph, _postman_graph(read_version)),
         "segment": (Segment, {"schema_version": read_version(Segment), "units": [CANCEL_REQUEST], "leaf": None}),
         "hit": (
             Hit,

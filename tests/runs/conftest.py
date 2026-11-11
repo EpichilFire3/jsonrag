@@ -143,7 +143,7 @@ class ToyRepository:
         (self.path / ".git" / "index").write_bytes(b"not a git index\n")
 
     def unborn_head(self) -> None:
-        """git rev-parse HEAD fails: HEAD names a branch with no commit."""
+        """Git cannot resolve HEAD: it names a branch with no commit."""
         self.git("symbolic-ref", "HEAD", "refs/heads/unborn")
 
     def remove_git_directory(self) -> None:

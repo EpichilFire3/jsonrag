@@ -15,29 +15,9 @@ from operator import methodcaller
 
 import pytest
 
-from jsonrag.contracts import (
-    Diagnostic,
-    Edge,
-    EmbeddingCacheEntry,
-    Hit,
-    Segment,
-    UnitGraph,
-    UnitRecord,
-)
+from jsonrag.contracts import UnitRecord
 from jsonrag.protocols import VERSIONS, Adapter, Embedder, EmbeddingCache
-from jsonrag_eval.contracts import RunManifest
 from jsonrag_eval.runs import RunRefused, check_recordable
-
-FROZEN_DATA_CONTRACTS = [
-    pytest.param("Diagnostic", Diagnostic, id="Diagnostic"),
-    pytest.param("Edge", Edge, id="Edge"),
-    pytest.param("UnitRecord", UnitRecord, id="UnitRecord"),
-    pytest.param("UnitGraph", UnitGraph, id="UnitGraph"),
-    pytest.param("Segment", Segment, id="Segment"),
-    pytest.param("Hit", Hit, id="Hit"),
-    pytest.param("EmbeddingCacheEntry", EmbeddingCacheEntry, id="EmbeddingCacheEntry"),
-    pytest.param("RunManifest", RunManifest, id="RunManifest"),
-]
 
 FROZEN_PROTOCOLS = [
     pytest.param("Adapter", Adapter, id="Adapter"),
@@ -142,7 +122,7 @@ def test_recorded_run_with_no_development_ref_names_it_in_one_refusal_with_the_d
     "break_git",
     [
         pytest.param(methodcaller("corrupt_index"), id="status-fails-on-a-corrupt-index"),
-        pytest.param(methodcaller("unborn_head"), id="rev-parse-fails-on-an-unborn-head"),
+        pytest.param(methodcaller("unborn_head"), id="unborn-head"),
         pytest.param(methodcaller("remove_git_directory"), id="not-a-git-repository"),
     ],
 )
@@ -152,11 +132,11 @@ def test_recorded_run_raises_a_failing_git_instead_of_reading_a_clean_tree(toy_r
         check_recordable(toy_repo.path)
 
 
-@pytest.mark.parametrize(("contract", "declared"), FROZEN_DATA_CONTRACTS)
 def test_recorded_run_refuses_while_a_frozen_data_contract_is_at_0x_naming_it_and_its_version(
-    toy_repo, read_version, contract, declared
+    toy_repo, read_version, data_contract
 ):
-    version = read_version(declared)
+    contract = data_contract.__name__
+    version = read_version(data_contract)
     assert version.startswith("0."), f"this case needs {contract} at 0.x; PHC-08 moves the frozen tier to 1.0"
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
