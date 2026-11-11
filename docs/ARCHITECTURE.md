@@ -2,16 +2,35 @@
 
 ## What this repo is
 
-No product code yet. The repository holds its agent tooling (the commit
-gate, the ignore rules and the agent workflow pointers), the json-rag
-research paper and experiment plan under `docs/research/json-rag/`, the
-tooling that rebuilds the evaluation corpus under `eval/corpus/`, and the
-experiments that have run, under `experiments/`.
+Schema-aware retrieval over fixed-schema JSON documents (OpenAPI first).
+The repository holds a uv workspace of two Python 3.12 packages: the
+product base package `jsonrag` (versioned contracts, and from P1 on the
+loader, adapter and embedders) and the evaluation package `jsonrag-eval`
+(scoring, data routing, spend control and run records), which depends on
+the product and is never shipped inside it. Beside them: its agent tooling
+(the commit gate, the ignore rules and the agent workflow pointers), the
+json-rag research paper and experiment plan under `docs/research/json-rag/`,
+the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
+the experiments that have run, under `experiments/`.
 
 ## Codemap
 
 Modules are listed at module level, not file level.
 
+- `src/jsonrag/`: the product package. `contracts` holds every data
+  contract (unit record, edge, diagnostic, unit graph, segment, hit,
+  embedding cache entry) as a frozen pydantic v2 model with its own
+  `schema_version`; `protocols` the frozen-tier behaviour contracts
+  (adapter, embedder, embedding cache); `provisional` the P1 factor
+  contracts (partition strategy, text builder, retriever, filter), public
+  but provisional until the P1 verdict; `conformance` one suite per
+  behaviour contract, runnable against any implementation; `schemas/` the
+  exported JSON Schema of each data contract.
+- `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
+  run manifest contract; `schemas/` its exported JSON Schema.
+- `scripts/export_schemas.py`: rewrites the committed schemas of both
+  packages.
+- `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
   plan (`experiments.md`).
@@ -30,7 +49,9 @@ Modules are listed at module level, not file level.
 
 ## Boundaries and entry points
 
-No product code yet. The entry points are the corpus scripts
+The product package has no command-line interface; it is imported. The
+evaluation package imports the product's contracts. Other entry points
+are the schema export script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
 (each declares its dependencies inline), and each experiment's
 harness, whose commands are in its `harness/README.md`.
@@ -46,6 +67,13 @@ harness, whose commands are in its `harness/README.md`.
   against `SHA256SUMS`. The Spotify and TMDB specs and the Twitter API v2
   Postman collection are never sent to a hosted service that may train
   on inputs.
+- The product package never imports the evaluation package, and no gold
+  loader, corpus path or GPU tooling lives in it.
+- Every data contract carries its own `schema_version`; a reader refuses
+  an artifact whose version differs (in the major version, or in any part
+  while at 0.x) and names both. Its JSON Schema is committed, and a test
+  fails when code and schema disagree. A change to one contract never
+  invalidates another contract's artifacts.
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.
@@ -61,4 +89,8 @@ Terms are defined once, in `docs/CONTEXT.md`.
   `prek run --all-files`.
 - Evaluation corpus: `uv run eval/corpus/fetch.py`, then `build.py`,
   then `verify.py`.
-- No build, no test suite and no CI pipeline yet.
+- Workspace: `uv sync` installs both packages and the dev group; `uv run
+  pytest` runs the suite from the repo root (`tests/`).
+- After changing a data contract: `uv run scripts/export_schemas.py`
+  and commit the schemas with the change.
+- No CI pipeline yet.

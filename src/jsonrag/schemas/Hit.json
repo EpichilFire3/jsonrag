@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "description": "What the scorer reads. Segments project to hits; baseline chunkers emit them directly.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "document": {
+      "title": "Document",
+      "type": "string"
+    },
+    "pointers": {
+      "description": "The minimal set the content covers.",
+      "items": {
+        "pattern": "^(/([^/~]|~[01])*)*$",
+        "type": "string"
+      },
+      "title": "Pointers",
+      "type": "array"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "document",
+    "pointers",
+    "text"
+  ],
+  "title": "Hit",
+  "type": "object"
+}
