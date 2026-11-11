@@ -94,7 +94,9 @@ def check_equiv(w, wd, gold_of, ops_of, rep):
         for g, alts in zip(gold, e["equiv"]):
             for op in alts:
                 rep["equiv_ops"] += 1
-                if tuple(op) not in ops_of[doc] or op == g:
+                if not (isinstance(op, list) and len(op) == 2 and all(isinstance(x, str) for x in op)):
+                    fail(w, f"{e['id']}: equivalent {op} is not a [METHOD, path] pair")
+                elif tuple(op) not in ops_of[doc] or op == g:
                     fail(w, f"{e['id']}: equivalent {op} is not another op of {doc}")
 
 
