@@ -91,6 +91,6 @@ Terms are defined once, in `docs/CONTEXT.md`.
   then `verify.py`.
 - Workspace: `uv sync` installs both packages and the dev group; `uv run
   pytest` runs the suite from the repo root (`tests/`).
-- After changing a data contract: `uv run python scripts/export_schemas.py`
+- After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
 - No CI pipeline yet.
