@@ -1,0 +1,449 @@
+"""The OpenAPI adapter: the one class that knows OpenAPI's structure.
+
+It reads 2.0, 3.0 and 3.1 natively and converts nothing: 2.0 definitions and root parameters and
+responses take the roles of their 3.x components, so every unit id points into the document as given.
+"""
+import json
+import re
+from bisect import bisect_left
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+from urllib.parse import unquote, urljoin, urlparse
+from urllib.request import url2pathname
+
+import tiktoken
+from pydantic import JsonValue
+
+from jsonrag.contracts import (
+    CycleFlag,
+    Diagnostic,
+    Edge,
+    InheritedValue,
+    Leaf,
+    LeafClass,
+    Position,
+    UnitGraph,
+    UnitRecord,
+)
+from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, Source, load, locate
+from jsonrag.pointers import escape, resolve, unescape
+
+
+@dataclass(frozen=True)
+class _Rules:
+    version: str
+    key: str  # the root key that declares the version
+    components: dict[tuple[str, ...], str]  # the maps whose entries are units, to their unit type
+    missing_paths: Literal["warning", "info"]
+
+
+_COMPONENTS = {
+    ("components", "schemas"): "schema",
+    ("components", "parameters"): "parameter",
+    ("components", "responses"): "response",
+}
+_RULES = {
+    (2, 0): _Rules(
+        "2.0",
+        "swagger",
+        {("definitions",): "schema", ("parameters",): "parameter", ("responses",): "response"},
+        "warning",
+    ),
+    (3, 0): _Rules("3.0", "openapi", _COMPONENTS, "warning"),
+    # 3.1 made the paths object optional, so its absence is noted rather than warned about.
+    (3, 1): _Rules("3.1", "openapi", _COMPONENTS, "info"),
+}
+
+
+@dataclass(frozen=True)
+class _Version:
+    key: str
+    declared: str
+    rules: _Rules | None  # None when this adapter reads no version of the declared major
+    exact: bool
+
+
+def _read_version(document: JsonValue) -> _Version | None:
+    if not isinstance(document, dict):
+        return None
+    name = next((name for name in ("openapi", "swagger") if name in document), None)
+    if name is None:
+        return None
+    value = document[name]
+    declared = value if isinstance(value, str) else json.dumps(value)
+    match = re.match(r"(\d+)\.(\d+)", declared)
+    major, minor = (int(match[1]), int(match[2])) if match else (-1, -1)
+    readable = sorted(known for known, rules in _RULES.items() if rules.key == name and known[0] == major)
+    if (major, minor) in readable:
+        return _Version(name, declared, _RULES[major, minor], exact=True)
+    # An unknown minor of a known major is read under the latest known minor of that major.
+    return _Version(name, declared, _RULES[readable[-1]] if readable else None, exact=False)
+
+
+class OpenApiAdapter:
+    family = "openapi"
+    filterable_keys = frozenset({
+        "in", "type", "format", "style", "required", "deprecated", "operationId", "tags", "enum", "const",
+        "readOnly", "writeOnly",
+    })
+    embeddable_keys = frozenset({"summary", "description", "title", "x-llm-description"})
+    embeddable_precedence = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
+    methods = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
+    inherited_keys = frozenset({"parameters", "servers"})  # path item keys that apply to its operations
+    # Maps keyed by names: an x- key in one is a name, such as Kubernetes' x-kubernetes-validations
+    # property, and not an extension whose content is free-form.
+    name_maps = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
+
+    def __init__(self, root: Path | None = None, caps: Caps = DEFAULT_CAPS) -> None:
+        """root bounds the files a relative reference may name; None means the document's own directory."""
+        self.root = root
+        self.caps = caps
+
+    def detect(self, document: JsonValue) -> str | None:
+        version = _read_version(document)
+        return version.declared if version and version.rules else None
+
+    def build(self, document: JsonValue, uri: str, sha256: str) -> UnitGraph:
+        """The unit graph, with the parsed document attached. Raises CapError past the unit-count cap.
+
+        A unit's size is the o200k_base token count of its subtree as minified JSON, descendant units cut.
+        """
+        version = _read_version(document)
+        if version is None or version.rules is None or not isinstance(document, dict):
+            message = (
+                f"{version.key} {version.declared} is not a version this adapter reads"
+                if version
+                else "the document declares neither openapi nor swagger"
+            )
+            pointer = f"/{version.key}" if version else ""
+            diagnostic = Diagnostic(
+                code="version.unknown", severity="warning", document=uri, pointer=pointer, message=message
+            )
+            graph = UnitGraph(document=uri, sha256=sha256, diagnostics=(diagnostic,))
+        else:
+            graph = _Build(self, document, uri, version, version.rules).graph(sha256)
+        graph.attach(document, sha256)
+        return graph
+
+    def classify(self, key: str, value: Leaf) -> LeafClass:
+        """The class of a leaf that is not a reference, by its nearest object key."""
+        if key in self.filterable_keys or isinstance(value, bool):
+            return "F"
+        if key in self.embeddable_keys and isinstance(value, str):
+            return "T"
+        return "V"
+
+
+@dataclass
+class _Leaf:
+    path: str
+    leaf_class: LeafClass
+    value: Leaf
+
+
+@dataclass
+class _Unit:
+    pointer: str
+    kind: str
+    display_name: str
+    parent: "_Unit | None"
+    position: Position | None
+    children: list["_Unit"] = field(default_factory=list)
+    leaves: list[_Leaf] = field(default_factory=list)
+    edges: list[Edge] = field(default_factory=list)
+    size: int = 0
+
+
+@dataclass
+class _Ref:
+    unit: _Unit
+    path: str  # of the $ref string, relative to the unit root
+    site: str  # the same, from the document root
+    reference: str
+    target: str | None = None
+    local: str | None = None  # the target's pointer, when it is in this document
+    cycle: tuple[CycleFlag, ...] | None = None
+
+
+class _Build:
+    def __init__(
+        self, adapter: OpenApiAdapter, document: dict[str, JsonValue], uri: str, version: _Version, rules: _Rules
+    ) -> None:
+        self.adapter = adapter
+        self.document = document
+        self.uri = uri
+        self.version = version
+        self.rules = rules
+        address = urlparse(uri)
+        root = adapter.root or (Path(url2pathname(address.path)).parent if address.scheme == "file" else None)
+        self.root = root.resolve() if root else None
+        self.encoding = tiktoken.get_encoding("o200k_base")
+        self.units: list[_Unit] = []
+        self.refs: list[_Ref] = []
+        self.diagnostics: list[Diagnostic] = []
+        self.fetched: dict[Path, Source | OSError | LoadError] = {}
+
+    def graph(self, sha256: str) -> UnitGraph:
+        if not self.version.exact:
+            self.diagnose(
+                "version.unknown",
+                "warning",
+                f"/{self.version.key}",
+                f"{self.version.key} {self.version.declared} is not a version this adapter reads; "
+                f"read as {self.rules.version}",
+            )
+        if not isinstance(self.document.get("paths"), dict):
+            self.diagnose("structure.missing_paths", self.rules.missing_paths, "", "the document has no paths object")
+        info = self.document.get("info")
+        title = info.get("title") if isinstance(info, dict) else None
+        name = title if isinstance(title, str) and title else self.uri
+        self.start(self.document, "", (), "spec_card", name, None, locate(self.document))
+        self.link()
+        return UnitGraph(
+            document=self.uri,
+            sha256=sha256,
+            units=tuple(self.record(unit) for unit in self.units),
+            diagnostics=tuple(self.diagnostics),
+        )
+
+    def diagnose(self, code: str, severity: Literal["warning", "info"], pointer: str, message: str) -> None:
+        self.diagnostics.append(
+            Diagnostic(code=code, severity=severity, document=self.uri, pointer=pointer, message=message)
+        )
+
+    def start(
+        self,
+        node: JsonValue,
+        pointer: str,
+        path: tuple[str, ...],
+        kind: str,
+        display_name: str,
+        parent: _Unit | None,
+        position: Position | None,
+    ) -> None:
+        unit = _Unit(pointer, kind, display_name, parent, position)
+        if parent:
+            parent.children.append(unit)
+        self.units.append(unit)
+        if len(self.units) > self.adapter.caps.units:
+            raise CapError(self.uri, "units", self.adapter.caps.units)
+        own = self.visit(node, unit, path, pointer, path[-1] if path else "", opaque=False)
+        unit.size = len(self.encoding.encode_ordinary(json.dumps(own, separators=(",", ":"), ensure_ascii=False)))
+
+    def kind_of(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
+        if len(path) == 2 and path[0] == "paths" and isinstance(node, dict) and not path[1].startswith("x-"):
+            return "path_item", path[1]
+        if unit.kind == "path_item" and len(path) == 3 and path[2] in self.adapter.methods and isinstance(node, dict):
+            return "operation", f"{path[2].upper()} {path[1]}"
+        kind = self.rules.components.get(path[:-1])
+        return (kind, f"{kind}:{path[-1]}") if kind else None
+
+    def visit(
+        self, node: JsonValue, unit: _Unit, path: tuple[str, ...], pointer: str, key: str, opaque: bool
+    ) -> JsonValue:
+        """Assign every leaf under node to unit, starting the descendant units it meets. Returns node with
+        those units cut, the unit's own content. key is the nearest object key; opaque is True inside an
+        x- extension, whose $ref values OpenAPI leaves free-form."""
+        if isinstance(node, dict) and node:
+            own = {}
+            for name, item in node.items():
+                child_path, child_pointer = (*path, name), f"{pointer}/{escape(name)}"
+                kind = self.kind_of(child_path, item, unit)
+                if kind:
+                    self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
+                    continue
+                extension = name.startswith("x-") and key not in self.adapter.name_maps
+                own[name] = self.visit(item, unit, child_path, child_pointer, name, opaque or extension)
+            return own
+        if isinstance(node, list) and node:
+            return [
+                self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, opaque)
+                for index, item in enumerate(node)
+            ]
+        relative = pointer[len(unit.pointer) :]
+        if key == "$ref" and isinstance(node, str) and not opaque:
+            unit.leaves.append(_Leaf(relative, "R", node))
+            self.refs.append(_Ref(unit, relative, pointer, node))
+            return node
+        value: Leaf = () if isinstance(node, list) else {} if isinstance(node, dict) else node
+        unit.leaves.append(_Leaf(relative, self.adapter.classify(key, value), value))
+        return node
+
+    def link(self) -> None:
+        for ref in self.refs:
+            ref.target = self.find(ref)
+            uri, _, pointer = (ref.target or "").partition("#")
+            ref.local = pointer if uri == self.uri else None
+        local = [ref for ref in self.refs if ref.local is not None]
+        order = sorted(range(len(local)), key=lambda index: local[index].site)
+        sites = [local[index].site for index in order]
+        inside: dict[str, list[int]] = {}
+
+        def successors(index: int) -> list[int]:
+            """The references met when the target of reference index is expanded: those sited under it."""
+            target = local[index].local or ""
+            if target not in inside:
+                # "0" follows "/" in code point order, so this slice is every site starting with target + "/".
+                inside[target] = order[bisect_left(sites, target + "/") : bisect_left(sites, target + "0")]
+            return inside[target]
+
+        for component in _strongly_connected(len(local), successors):
+            if len(component) == 1 and component[0] not in successors(component[0]):
+                continue
+            members = sorted(component)
+            for index in members:
+                local[index].cycle = self.flags(local[index])
+            targets = list(dict.fromkeys(local[index].local for index in members))
+            self.diagnose(
+                "ref.cycle",
+                "info",
+                local[members[0]].site,
+                f"reference cycle through {', '.join(f'#{target}' for target in targets)}",
+            )
+        for ref in self.refs:
+            ref.unit.edges.append(
+                Edge(
+                    type="ref",
+                    source=self.id_of(ref.unit),
+                    path=ref.path,
+                    reference=ref.reference,
+                    target=ref.target,
+                    cycle=ref.cycle,
+                )
+            )
+
+    def find(self, ref: _Ref) -> str | None:
+        """The id of the node the reference names, or None after diagnosing why it names none."""
+        location, _, fragment = ref.reference.partition("#")
+        pointer = unquote(fragment)
+        uri, document = self.uri, self.document
+        if location:
+            address = urlparse(urljoin(self.uri, location))
+            path = Path(url2pathname(address.path)).resolve()
+            if address.scheme != "file" or self.root is None or not path.is_relative_to(self.root):
+                self.diagnose("ref.out_of_root", "warning", ref.site, f"{ref.reference} lies outside the root")
+                return None
+            source = self.fetch(path)
+            if not isinstance(source, Source):
+                self.diagnose("ref.dangling", "warning", ref.site, f"{ref.reference}: {source}")
+                return None
+            uri, document = source.uri, source.document
+        try:
+            resolve(document, pointer)
+        except LookupError:
+            self.diagnose("ref.dangling", "warning", ref.site, f"{ref.reference} names nothing in {uri}")
+            return None
+        return f"{uri}#{pointer}"
+
+    def fetch(self, path: Path) -> Source | OSError | LoadError:
+        """The referenced document, or why it cannot be read, which makes the reference dangling."""
+        if path not in self.fetched:
+            try:
+                self.fetched[path] = load(path, self.adapter.caps)
+            except (OSError, LoadError) as error:
+                self.fetched[path] = error
+        return self.fetched[path]
+
+    def flags(self, ref: _Ref) -> tuple[CycleFlag, ...]:
+        """How a cycle through this edge can end: an empty array, another branch of a oneOf, anyOf or allOf,
+        or not at all when only required properties lead to it. Empty when an optional property ends it."""
+        tokens = ref.path.split("/")[1:-1]  # escaped, without the trailing $ref
+        array = polymorphic = False
+        required = True
+        prefix, index = ref.unit.pointer, 0
+        while index < len(tokens):
+            token = tokens[index]
+            if token == "properties" and index + 1 < len(tokens):
+                schema = resolve(self.document, prefix)
+                names = schema.get("required") if isinstance(schema, dict) else None
+                name = unescape(tokens[index + 1])
+                required = required and isinstance(names, list) and name in names
+                prefix, index = f"{prefix}/properties/{tokens[index + 1]}", index + 2
+                continue
+            array = array or token == "items"
+            polymorphic = polymorphic or token in ("oneOf", "anyOf", "allOf")
+            required = False
+            prefix, index = f"{prefix}/{token}", index + 1
+        if array or polymorphic:
+            return (*(("array",) if array else ()), *(("polymorphic",) if polymorphic else ()))
+        return ("required_only",) if required else ()
+
+    def id_of(self, unit: _Unit) -> str:
+        return f"{self.uri}#{unit.pointer}"
+
+    def record(self, unit: _Unit) -> UnitRecord:
+        unit_id = self.id_of(unit)
+        parent = self.id_of(unit.parent) if unit.parent else None
+        children = tuple(self.id_of(child) for child in unit.children)
+        structural = [Edge(type="parent", source=unit_id, target=parent)] if parent else []
+        structural += [Edge(type="child", source=unit_id, target=child) for child in children]
+        inherited = ()
+        if unit.kind == "operation" and unit.parent:
+            source = unit.parent
+            inherited = tuple(
+                InheritedValue(source=self.id_of(source), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
+                for leaf in source.leaves
+                if leaf.path.partition("/")[2].partition("/")[0] in self.adapter.inherited_keys
+            )
+        return UnitRecord(
+            id=unit_id,
+            type=unit.kind,
+            display_name=unit.display_name,
+            version=self.version.declared,
+            parent=parent,
+            children=children,
+            filterable={leaf.path: leaf.value for leaf in unit.leaves if leaf.leaf_class == "F"},
+            text={leaf.path: str(leaf.value) for leaf in unit.leaves if leaf.leaf_class == "T"},
+            other={leaf.path: leaf.value for leaf in unit.leaves if leaf.leaf_class == "V"},
+            inherited=inherited,
+            edges=(*structural, *unit.edges),
+            size=unit.size,
+            position=unit.position,
+        )
+
+
+def _strongly_connected(count: int, successors: Callable[[int], Sequence[int]]) -> list[list[int]]:
+    """Tarjan's strongly connected components of nodes 0..count-1. Iterative: a reference chain within the
+    caps can run deeper than Python's recursion limit, though Stripe's deepest is 77."""
+    index = [-1] * count
+    low = [0] * count
+    on_stack = [False] * count
+    stack: list[int] = []
+    components: list[list[int]] = []
+    counter = 0
+    for start in range(count):
+        if index[start] >= 0:
+            continue
+        index[start] = low[start] = counter
+        counter += 1
+        stack.append(start)
+        on_stack[start] = True
+        work = [(start, iter(successors(start)))]
+        while work:
+            node, pending = work[-1]
+            for nxt in pending:
+                if index[nxt] < 0:
+                    index[nxt] = low[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on_stack[nxt] = True
+                    work.append((nxt, iter(successors(nxt))))
+                    break
+                if on_stack[nxt]:
+                    low[node] = min(low[node], index[nxt])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    component = []
+                    while True:
+                        member = stack.pop()
+                        on_stack[member] = False
+                        component.append(member)
+                        if member == node:
+                            break
+                    components.append(component)
+    return components
