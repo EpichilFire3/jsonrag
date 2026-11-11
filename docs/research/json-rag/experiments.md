@@ -125,6 +125,14 @@ all four models (bge-small, nomic-embed-text-v1.5, jina-embeddings-v2-base-code,
 text-embedding-3-large) rank operation > window-512 > leaf on W-GURU and W-REST (Kendall tau 1.0).
 Under MRR, window-512 versus leaf flips on W-REST, but operation is first under every model and
 both metrics. Spend: USD 0.63.
+Re-scored 2026-11-11 from the cached per-query scores, no new embeddings, on the 200 W-GURU queries
+whose document has more than 10 operations (the others score recall@10 = 1.0 under operation for any
+ranking; see the P1 card's Addendum 1): the decision stands. operation - leaf and window-512 - leaf
+keep their sign under every model; operation - window-512 is inside the margin for bge-small
+(-0.7 points), +0.5 to +1.3 for the open long-context and code-aware models and +3.0 for
+text-embedding-3-large, so no pair flips beyond the margin. bge-small's operation lead over
+window-512 is smaller on large documents than the full-set result suggested, which is consistent with
+it truncating two thirds of operation segments; the P1 embedding re-check covers that.
 
 Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09): phases 2 and 3 carry
 deepseek/deepseek-v4.1-flash and google/gemma-4-31b-it. The C1 effect (inline-stub minus pointers)
@@ -229,6 +237,13 @@ Notes that bear on validity:
   by people; they must not be described as human-written. To guard against authoring bias, phase 1
   tunes on W-GURU and confirms on W-REST and W-SOC, which other authors wrote, and the model that
   wrote the queries is not the only LLM under test.
+- Human-persona queries avoid the specification's vocabulary by design: they test vocabulary
+  mismatch between how people ask and how specs name things. Measured 2026-11-11 as the mean share of
+  a query's content words that appear in the gold operation's path, operationId or summary:
+  human-persona 0.11 (91 of 250 share no content word), llm-style 0.45 (9 percent name an identifier
+  outright), and the externally written W-REST 0.35 and W-SOC 0.39. Only the human-persona
+  avoidance is by design; as measured, the two styles bracket the external benchmarks. Results are
+  reported per style (section 2.3), never pooled into one number that hides this.
 - Licence screening: 20 of the first 50 W-GURU documents carried no licence (19) or a copyleft
   licence (1) and were replaced by openly licensed documents from the same size quartiles, drawn by a
   recorded seeded rule, with 200 new queries written the same way.
