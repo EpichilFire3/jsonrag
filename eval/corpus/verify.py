@@ -7,7 +7,8 @@
 Checks: data/ matches SHA256SUMS exactly (no missing, extra or changed files); every doc parses (YAML with
 ruamel.yaml typ='safe', JSON with json) and is OpenAPI 3.x / Swagger 2.0 or a Postman v2.1 collection; every
 query has the shared schema; every gold op exists in its doc; every gold pointer resolves (jsonpointer);
-every gold_equiv.jsonl row names a known query, parallels its gold ops and lists only other ops of its doc;
+every w-guru and w-big query on a doc with more than 10 operations has exactly one gold_equiv.jsonl row, no other
+query has one, and each row parallels its gold ops and lists only other ops of its doc;
 auth_fixtures.json equals the fixtures recomputed by the documented rule; every w-guru doc has a licence record.
 """
 import glob
@@ -19,8 +20,8 @@ from dataclasses import asdict, dataclass, fields
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
-                       Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
+from corpuslib import (DATA, EQUIV_MIN_OPS, EQUIV_WORKLOADS, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
+                       GoldEquiv, Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
                        load_doc, resolve_auth, walk)
 
 failures = []
@@ -77,15 +78,17 @@ def list_docs(w, wd):
 
 def check_equiv(w, wd, gold_of, ops_of, rep):
     ef = os.path.join(wd, "gold_equiv.jsonl")
-    if not os.path.exists(ef):
-        return
+    need = {i for i, (doc, _) in gold_of.items() if len(ops_of[doc]) >= EQUIV_MIN_OPS} if w in EQUIV_WORKLOADS else set()
+    keys = [f.name for f in fields(GoldEquiv)]
     seen = set()
-    for n, line in enumerate(open(ef, encoding="utf-8"), 1):
+    for n, line in enumerate(open(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
         e = json.loads(line)
-        if list(e) != ["id", "equiv"] or e["id"] not in gold_of or e["id"] in seen:
+        if list(e) != keys or e["id"] not in gold_of or e["id"] in seen:
             fail(w, f"gold_equiv line {n}: bad keys, unknown or repeated id")
             continue
         seen.add(e["id"])
+        if e["id"] not in need:
+            fail(w, f"{e['id']}: gold_equiv row for a query outside the equivalence rule (doc with at most 10 operations)")
         doc, gold = gold_of[e["id"]]
         if len(e["equiv"]) != len(gold):
             fail(w, f"{e['id']}: gold_equiv has {len(e['equiv'])} lists for {len(gold)} gold ops")
@@ -98,6 +101,8 @@ def check_equiv(w, wd, gold_of, ops_of, rep):
                     fail(w, f"{e['id']}: equivalent {op} is not a [METHOD, path] pair")
                 elif tuple(op) not in ops_of[doc] or op == g:
                     fail(w, f"{e['id']}: equivalent {op} is not another op of {doc}")
+    for i in sorted(need - seen):
+        fail(w, f"{i}: no gold_equiv row, though its doc has more than 10 operations")
 
 
 def main():
