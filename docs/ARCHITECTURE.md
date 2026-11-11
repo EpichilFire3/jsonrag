@@ -27,7 +27,12 @@ Modules are listed at module level, not file level.
   behaviour contract, runnable against any implementation; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
-  run manifest contract; `schemas/` its exported JSON Schema.
+  run manifest contract; `schemas/` its exported JSON Schema; `queries`
+  loads queries and gold labels from the built corpus; `locators` gives
+  every producer the minimal pointers a window, recursive-json chunk or
+  segment covers; `scoring` attributes hits to operations, measures each
+  query and reports the measures per workload, style, size quartile,
+  overlap bin, identifier flag, author and specification.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
 - `tests/`: the pytest suite for both packages.

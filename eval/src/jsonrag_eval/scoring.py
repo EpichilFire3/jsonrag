@@ -1,0 +1,173 @@
+"""The operation scorer: the operations a hit counts for, each query's measures over its ranked hits, and the
+breakdowns the measures are reported in."""
+import re
+from collections.abc import Mapping, Sequence
+from math import inf
+from statistics import fmean
+from typing import Literal
+
+from pydantic import Field, JsonValue
+
+from jsonrag.contracts import Frozen, Hit
+from jsonrag_eval.locators import escape
+from jsonrag_eval.queries import Operation, Query
+
+_STOPWORDS = frozenset(
+    {
+        "a", "about", "again", "all", "also", "an", "and", "any", "are", "as", "at", "be", "been", "being", "both",
+        "but", "by", "can", "could", "did", "do", "does", "doing", "done", "down", "each", "every", "few", "for",
+        "from", "had", "has", "have", "having", "he", "her", "here", "hers", "him", "his", "how", "i", "if", "in",
+        "into", "is", "it", "its", "just", "may", "me", "might", "mine", "more", "most", "must", "my", "no", "nor",
+        "not", "of", "off", "on", "only", "onto", "or", "other", "our", "ours", "out", "over", "own", "same", "shall",
+        "she", "should", "so", "some", "such", "than", "that", "the", "their", "theirs", "them", "then", "there",
+        "these", "they", "this", "those", "to", "too", "under", "up", "us", "very", "was", "we", "were", "what",
+        "when", "where", "which", "who", "whom", "whose", "why", "will", "with", "would", "you", "your", "yours",
+    }
+)
+OverlapBin = Literal["0 to 0.2", "0.2 to 0.5", "above 0.5"]
+_BINS: tuple[tuple[float, OverlapBin], ...] = ((0.2, "0 to 0.2"), (0.5, "0.2 to 0.5"), (1.0, "above 0.5"))
+
+
+def _overlaps(pointer: str, other: str) -> bool:
+    return pointer == other or pointer.startswith(other + "/") or other.startswith(pointer + "/")
+
+
+def counts_for(hit: Hit, operation: Operation) -> bool:
+    """Whether the hit's covered pointers overlap the operation's own subtree, /paths/<path>/<method>. Content
+    under components (2.0: definitions, parameters, responses) or under a path item's parameters lies outside
+    every such subtree and credits no operation, however many reference it: transitive credit let a query-blind
+    list of the most-referenced components score recall@10 0.985 (P1 card, Addendum 1)."""
+    root = f"/paths/{escape(operation.path)}/{operation.method.lower()}"
+    return hit.document == operation.file and any(_overlaps(pointer, root) for pointer in hit.pointers)
+
+
+class Score(Frozen):
+    """One query's measures over one ranked list of hits."""
+
+    query: str
+    recall: dict[int, float] = Field(description="By k: the share of gold operations retrieved in the top k.")
+    full_set: dict[int, bool] | None = Field(
+        description="By k: every gold operation retrieved in the top k; null for a single-operation query."
+    )
+    reciprocal_rank: float = Field(description="Of the first hit retrieving a gold operation; 0 when none does.")
+    pointer: dict[int, bool] | None = Field(
+        description="By k: a hit from doc in the top k covers the gold pointer; null without one."
+    )
+
+
+def score(query: Query, hits: Sequence[Hit], ks: Sequence[int]) -> Score:
+    """A gold operation is retrieved at the first rank whose hit counts for it, or for an equivalent, in one of its
+    files; one hit may retrieve several gold operations."""
+    ranks = [
+        next((rank for rank, hit in enumerate(hits, 1) if any(counts_for(hit, op) for op in gold.operations)), inf)
+        for gold in query.gold
+    ]
+    target = query.gold_pointer
+    covering = (
+        rank
+        for rank, hit in enumerate(hits, 1)
+        if target is not None and hit.document == query.doc and any(_overlaps(p, target) for p in hit.pointers)
+    )
+    pointer_rank = min(covering, default=inf)
+    return Score(
+        query=query.id,
+        recall={k: sum(rank <= k for rank in ranks) / len(ranks) for k in ks},
+        full_set={k: max(ranks) <= k for k in ks} if len(ranks) > 1 else None,
+        reciprocal_rank=1 / min(ranks),
+        pointer={k: pointer_rank <= k for k in ks} if target is not None else None,
+    )
+
+
+class Strata(Frozen):
+    """The group a query falls in for each breakdown; a null field leaves it out of that breakdown."""
+
+    workload: str
+    style: str
+    quartile: int | None
+    overlap: OverlapBin = Field(
+        description="The share of the query's content words found in its gold operations' path, operationId or summary."
+    )
+    identifier: bool = Field(description="The query contains a gold operationId or path template.")
+    author: str
+    specification: str | None = Field(description="The W-BIG document; null elsewhere.")
+
+
+def _content_words(text: str) -> set[str]:
+    """Words split at case and digit changes too, so listPets gives list and pets; lower case, stopwords and
+    single characters dropped, a plural s folded."""
+    words = (word.lower() for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", text))
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if len(w) > 1 and w not in _STOPWORDS}
+
+
+def _lookup(node: JsonValue, *keys: str) -> JsonValue:
+    for key in keys:
+        node = node.get(key) if isinstance(node, dict) else None
+    return node
+
+
+def stratify(query: Query, documents: Mapping[str, JsonValue]) -> Strata:
+    """documents holds the parsed files of the query's gold operations, by file: overlap and the identifier flag
+    are computed from the query and the document, not annotated."""
+    vocabulary: set[str] = set()
+    named = False
+    for gold in query.gold:
+        for file in gold.files:
+            operation = _lookup(documents[file], "paths", gold.path, gold.method.lower())
+            operation_id, summary = _lookup(operation, "operationId"), _lookup(operation, "summary")
+            names = [gold.path, *([operation_id] if isinstance(operation_id, str) else [])]
+            vocabulary |= _content_words(" ".join([*names, summary if isinstance(summary, str) else ""]))
+            # Whole tokens only: W-GURU has the gold path "/", which a substring test finds in "and/or".
+            named = named or any(re.search(rf"(?<![\w/-]){re.escape(name)}(?![\w/-])", query.text) for name in names)
+    words = _content_words(query.text)
+    overlap = len(words & vocabulary) / len(words) if words else 0.0
+    return Strata(
+        workload=query.workload,
+        style=query.style,
+        quartile=query.quartile,
+        overlap=next(label for bound, label in _BINS if overlap <= bound),
+        identifier=named,
+        author=query.author,
+        specification=query.doc if query.workload == "w-big" else None,
+    )
+
+
+class Row(Frozen):
+    """The mean measures of one group in one breakdown."""
+
+    by: str
+    group: str
+    queries: int
+    recall: dict[int, float]
+    mrr: float
+    full_set: dict[int, float] | None = Field(
+        description="Over the group's multi-operation queries; null when it has none."
+    )
+    pointer_recall: dict[int, float] | None = Field(
+        description="Over the group's queries with a gold pointer; null when it has none."
+    )
+
+
+def report(results: Sequence[tuple[Strata, Score]]) -> list[Row]:
+    """One row per group of every breakdown, the breakdowns in the order Strata declares them."""
+    rows = []
+    for by in Strata.model_fields:
+        groups: dict[str, list[Score]] = {}
+        for strata, measured in results:
+            if (value := getattr(strata, by)) is not None:
+                groups.setdefault(str(value), []).append(measured)
+        for group, scores in sorted(groups.items()):
+            ks = scores[0].recall.keys()
+            multi = [s.full_set for s in scores if s.full_set is not None]
+            pointed = [s.pointer for s in scores if s.pointer is not None]
+            rows.append(
+                Row(
+                    by=by,
+                    group=group,
+                    queries=len(scores),
+                    recall={k: fmean(s.recall[k] for s in scores) for k in ks},
+                    mrr=fmean(s.reciprocal_rank for s in scores),
+                    full_set={k: fmean(f[k] for f in multi) for k in ks} if multi else None,
+                    pointer_recall={k: fmean(p[k] for p in pointed) for k in ks} if pointed else None,
+                )
+            )
+    return rows
