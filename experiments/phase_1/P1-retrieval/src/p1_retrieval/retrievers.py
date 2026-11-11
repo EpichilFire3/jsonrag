@@ -4,12 +4,13 @@ hybrid. Every one ranks every admitted candidate, so an entry that matches nothi
 import re
 import time
 from collections.abc import Callable, Collection, Sequence
+from typing import Literal, get_args
 
 import bm25s
 import numpy as np
-
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Constraint, Entry, Ranked, Retriever
+
 from p1_retrieval.constraints import admits
 
 RRF_CONSTANT = 60
@@ -32,7 +33,7 @@ def split_identifiers(text: str) -> list[str]:
     return tokenize_default(_IDENTIFIER_BOUNDARY.sub(" ", text))
 
 
-def admitted(
+def select_admitted(
     entries: Sequence[Entry],
     candidates: Collection[int],
     explicit: Sequence[Constraint],
@@ -56,7 +57,7 @@ class _Views:
         self.owner = np.repeat(np.arange(len(entries)), [len(entry.texts) for entry in entries])
         self.entry_count = len(entries)
 
-    def best_per_entry(self, view_scores: np.ndarray) -> np.ndarray:
+    def take_best_view(self, view_scores: np.ndarray) -> np.ndarray:
         best = np.full(self.entry_count, -np.inf)
         np.maximum.at(best, self.owner, view_scores)
         return best
@@ -83,8 +84,8 @@ class Bm25Retriever:
     ) -> list[Ranked]:
         tokens = self._tokenize(query)
         view_scores = self._bm25.get_scores(tokens) if tokens else np.zeros(len(self._views.texts))
-        positions = admitted(self._entries, candidates, explicit, extracted)
-        return rank_best_first(self._views.best_per_entry(view_scores), positions, k)
+        positions = select_admitted(self._entries, candidates, explicit, extracted)
+        return rank_best_first(self._views.take_best_view(view_scores), positions, k)
 
 
 class DenseRetriever:
@@ -96,7 +97,7 @@ class DenseRetriever:
     def index(self, entries: Sequence[Entry]) -> None:
         self._entries = entries
         self._views = _Views(entries)
-        self._vectors = _unit_rows(self._embedder.embed(self._views.texts, "document"))
+        self._vectors = normalize_rows(self._embedder.embed(self._views.texts, "document"))
 
     def retrieve(
         self,
@@ -107,9 +108,9 @@ class DenseRetriever:
         explicit: Sequence[Constraint],
         extracted: Sequence[Constraint],
     ) -> list[Ranked]:
-        (query_vector,) = _unit_rows(self._embedder.embed([query], "query"))
-        positions = admitted(self._entries, candidates, explicit, extracted)
-        return rank_best_first(self._views.best_per_entry(self._vectors @ query_vector), positions, k)
+        (query_vector,) = normalize_rows(self._embedder.embed([query], "query"))
+        positions = select_admitted(self._entries, candidates, explicit, extracted)
+        return rank_best_first(self._views.take_best_view(self._vectors @ query_vector), positions, k)
 
 
 class HybridRetriever:
@@ -134,7 +135,7 @@ class HybridRetriever:
         explicit: Sequence[Constraint],
         extracted: Sequence[Constraint],
     ) -> list[Ranked]:
-        positions = admitted(self._entries, candidates, explicit, extracted)
+        positions = select_admitted(self._entries, candidates, explicit, extracted)
         fused = np.zeros(len(self._entries))
         for member, floor in self._members:
             ranking = member.retrieve(query, len(positions), candidates=positions, explicit=(), extracted=())
@@ -168,21 +169,28 @@ class Timed:
         self.latencies.append(time.perf_counter() - start)
         return ranked
 
-    def percentiles(self) -> tuple[float, float]:
+    def compute_percentiles(self) -> tuple[float, float]:
         """The p50 and p95 of the recorded latencies."""
         p50, p95 = np.percentile(self.latencies, [50, 95])
         return float(p50), float(p95)
 
 
-def _unit_rows(vectors: np.ndarray) -> np.ndarray:
+def normalize_rows(vectors: np.ndarray) -> np.ndarray:
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
-def make_retrievers(embedder: Embedder) -> dict[str, Retriever]:
-    """Fresh instances, so hybrid's members never share an index with the stand-alone retrievers."""
-    return {
-        "bm25-default": Bm25Retriever(tokenize_default),
-        "bm25-ident": Bm25Retriever(split_identifiers),
-        "dense": DenseRetriever(embedder),
-        "hybrid": HybridRetriever(DenseRetriever(embedder), Bm25Retriever(split_identifiers)),
-    }
+RetrieverLevel = Literal["bm25-default", "bm25-ident", "dense", "hybrid"]
+RETRIEVER_LEVELS: tuple[RetrieverLevel, ...] = get_args(RetrieverLevel)
+
+
+def build_retriever(level: RetrieverLevel, embedder: Embedder) -> Retriever:
+    """A fresh retriever of one card level; hybrid builds its own members, so no two share an index."""
+    match level:
+        case "bm25-default":
+            return Bm25Retriever(tokenize_default)
+        case "bm25-ident":
+            return Bm25Retriever(split_identifiers)
+        case "dense":
+            return DenseRetriever(embedder)
+        case "hybrid":
+            return HybridRetriever(DenseRetriever(embedder), Bm25Retriever(split_identifiers))
