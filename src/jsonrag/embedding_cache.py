@@ -24,12 +24,18 @@ def _is_untracked_location(path: Path) -> bool:
     """True outside any git checkout, or inside one whose ignore rules cover the path. The probe is a
     child because a directory-only pattern such as `.cache/` matches children, not a missing dir."""
     existing = next(parent for parent in (path, *path.parents) if parent.exists())
-    def git(*args: str) -> int:
+
+    def run_git(*args: str) -> int:
         return subprocess.run(["git", "-C", str(existing), *args], capture_output=True, timeout=30, check=False).returncode
-    return git("rev-parse", "--is-inside-work-tree") != 0 or git("check-ignore", "-q", str(path / MANIFEST)) == 0
+
+    try:
+        return run_git("rev-parse", "--is-inside-work-tree") != 0 or run_git("check-ignore", "-q", str(path / MANIFEST)) == 0
+    except FileNotFoundError:
+        # No git executable means no checkout that could track the root.
+        return True
 
 
-def _safe_name(part: str) -> str:
+def _sanitise_name(part: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "-", part)
 
 
@@ -45,7 +51,7 @@ class FileEmbeddingCache(EmbeddingCache):
         self._root = root
 
     def _locate_revision_dir(self, key: CacheKey) -> Path:
-        return self._root / _safe_name(key.model) / _safe_name(key.revision)
+        return self._root / _sanitise_name(key.model) / _sanitise_name(key.revision)
 
     def _read_entries(self, directory: Path) -> dict[tuple[InputMode, str], EmbeddingCacheEntry]:
         manifest = directory / MANIFEST
