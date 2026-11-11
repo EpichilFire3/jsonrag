@@ -1,12 +1,14 @@
-"""Spend control: every paid call's usage.cost is appended to the run's cost log; the run stops when
-the logged total reaches the card's hard cap and reports the cap and the logged total; the cost log
-is written even then; and the OpenRouter credit balance is read before and after
-(.spec/p1-harness-core.md, requirement 23 and failure 40; ticket criteria 5 and 6).
+"""Spend control: every paid call's cost is appended to the run's cost log; the run stops when the
+logged total reaches the card's hard cap and reports the cap and the logged total; the cost log is
+written even then; a paid reply without usage.cost is logged at the configured price per token,
+marked estimated, and counts toward the cap, and with no price it fails closed; and the OpenRouter
+credit balance is read before and after (.spec/p1-harness-core.md, requirement 23 and failure 40;
+ticket criteria 5 and 6).
 
-Paid calls go through clients the client factory builds for an open workload, against the local
-stub, whose answers carry usage.cost the way OpenRouter's do. The cost log is read back as the
-tab-separated file it is published as, by its cost_usd column. Costs are binary-exact where a sum
-is compared, so no expectation depends on float rounding.
+Paid calls go through clients the client factory builds for an open workload, standing the stub up
+as a local model, whose answers carry usage the way OpenRouter's do. The cost log is read back as
+the tab-separated file it is published as, by its cost_usd and estimated columns. Costs and prices
+are binary-exact where a sum or a product is compared, so no expectation depends on float rounding.
 """
 
 import asyncio
@@ -15,12 +17,13 @@ import csv
 import numpy as np
 import pytest
 
+from jsonrag.remote import ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.spend import CostLog, SpendCapReached, read_credit
+from jsonrag_eval.spend import CostLog, MissingCost, SpendCapReached, read_credit
 
 API_KEY = "sk-or-v1-stub"
-CHAT_MODEL = "meta-llama/llama-3.3-70b-instruct"
-OPEN_ROUTING = {"data_collection": "allow"}
+OPEN_WORKLOAD = "W-GURU"
+NO_PREFERENCE = ProviderPreferences()
 QUESTION = [{"role": "user", "content": "Which operation lists the pets?"}]
 CONCURRENT_QUERIES = [
     "list all pets",
@@ -50,22 +53,34 @@ CREDIT_REPLIES = [
 ]
 
 
+def read_cost_log(path):
+    """The rows of the cost log at path, in the order they were appended."""
+    with path.open(newline="", encoding="utf-8") as log:
+        return list(csv.DictReader(log, delimiter="\t"))
+
+
 def logged_costs(path):
     """The costs the cost log at path holds, in the order they were appended."""
-    with path.open(newline="", encoding="utf-8") as log:
-        return [float(row["cost_usd"]) for row in csv.DictReader(log, delimiter="\t")]
+    return [float(row["cost_usd"]) for row in read_cost_log(path)]
 
 
-def paid_embedder(cost_log, embedder_arguments):
+def logged_estimate_marks(path):
+    """The estimated column of each cost log row, as written, in the order they were appended."""
+    return [row["estimated"] for row in read_cost_log(path)]
+
+
+def paid_embedder(cost_log, embedder_arguments, price_per_token=None):
     """An HTTP embedder the client factory builds for an open workload, bound for the stub."""
-    factory = ClientFactory("open", cost_log)
-    return factory.embedder(**embedder_arguments, provider="openrouter", routing=OPEN_ROUTING)
+    factory = ClientFactory(OPEN_WORKLOAD, cost_log)
+    return factory.embedder(
+        **embedder_arguments, provider="local", routing=NO_PREFERENCE, price_per_token=price_per_token
+    )
 
 
-def paid_chat_client(cost_log, base_url):
+def paid_chat_client(cost_log, llm_arguments):
     """An LLM client the client factory builds for an open workload, bound for the stub."""
-    factory = ClientFactory("open", cost_log)
-    return factory.llm(provider="openrouter", api_key=API_KEY, model=CHAT_MODEL, routing=OPEN_ROUTING, base_url=base_url)
+    factory = ClientFactory(OPEN_WORKLOAD, cost_log)
+    return factory.llm(**llm_arguments, provider="local", routing=NO_PREFERENCE)
 
 
 @pytest.mark.parametrize("cost", COSTS_AS_REPORTED)
@@ -99,12 +114,50 @@ def test_concurrent_paid_calls_each_append_their_cost(tmp_path, provider_stub, e
     assert logged_costs(log_path) == pytest.approx([0.125] * 8)
 
 
-def test_paid_llm_call_appends_its_cost_to_the_cost_log(tmp_path, provider_stub):
+def test_paid_llm_call_appends_its_cost_to_the_cost_log(tmp_path, provider_stub, llm_arguments):
     log_path = tmp_path / "costs.tsv"
     provider_stub.answer_completion("GET /pets", cost=0.125)
-    chat = paid_chat_client(CostLog(log_path, hard_cap=10.0), provider_stub.base_url)
+    chat = paid_chat_client(CostLog(log_path, hard_cap=10.0), llm_arguments)
     chat.complete(QUESTION)
     assert logged_costs(log_path) == pytest.approx([0.125])
+
+
+def test_reply_without_usage_cost_is_logged_at_the_configured_price_per_token(
+    tmp_path, provider_stub, embedder_arguments
+):
+    log_path = tmp_path / "costs.tsv"
+    provider_stub.answer_embeddings([[0.0, 1.0]], cost=None, tokens=8)
+    embedder = paid_embedder(CostLog(log_path, hard_cap=10.0), embedder_arguments, price_per_token=0.0625)
+    embedder.embed(["list all pets"], "document")
+    assert logged_costs(log_path) == pytest.approx([0.5])
+
+
+def test_estimated_cost_is_marked_apart_from_a_reported_cost(tmp_path, provider_stub, embedder_arguments):
+    log_path = tmp_path / "costs.tsv"
+    provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.25, tokens=4)
+    provider_stub.answer_embeddings([[1.0, 0.0]], cost=None, tokens=8)
+    embedder = paid_embedder(CostLog(log_path, hard_cap=10.0), embedder_arguments, price_per_token=0.0625)
+    embedder.embed(["list all pets"], "document")
+    embedder.embed(["health check"], "document")
+    reported, estimated = logged_estimate_marks(log_path)
+    assert reported != estimated
+
+
+def test_estimated_cost_counts_toward_the_hard_cap(tmp_path, provider_stub, embedder_arguments):
+    provider_stub.answer_embeddings([[0.0, 1.0]], cost=None, tokens=8)
+    embedder = paid_embedder(CostLog(tmp_path / "costs.tsv", hard_cap=0.5), embedder_arguments, price_per_token=0.0625)
+    with pytest.raises(SpendCapReached) as stop:
+        embedder.embed(["list all pets"], "document")
+    assert (stop.value.cap, stop.value.logged) == pytest.approx((0.5, 0.5))
+
+
+def test_reply_without_usage_cost_and_no_configured_price_raises_missing_cost(
+    tmp_path, provider_stub, embedder_arguments
+):
+    provider_stub.answer_embeddings([[0.0, 1.0]], cost=None, tokens=8)
+    embedder = paid_embedder(CostLog(tmp_path / "costs.tsv", hard_cap=10.0), embedder_arguments)
+    with pytest.raises(MissingCost):
+        embedder.embed(["list all pets"], "document")
 
 
 def test_paid_call_below_the_hard_cap_completes(tmp_path, provider_stub, embedder_arguments):
@@ -129,16 +182,15 @@ def test_logged_total_across_calls_reaching_the_hard_cap_stops_the_run(tmp_path,
     provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.25)
     provider_stub.answer_embeddings([[1.0, 0.0]], cost=0.75)
     embedder = paid_embedder(CostLog(tmp_path / "costs.tsv", hard_cap=1.0), embedder_arguments)
-    # Given: a first paid call logs 0.25, below the cap of 1.0.
     embedder.embed(["list all pets"], "document")
     with pytest.raises(SpendCapReached) as stop:
         embedder.embed(["health check"], "document")
     assert (stop.value.cap, stop.value.logged) == pytest.approx((1.0, 1.0))
 
 
-def test_llm_call_reaching_the_hard_cap_stops_the_run(tmp_path, provider_stub):
+def test_llm_call_reaching_the_hard_cap_stops_the_run(tmp_path, provider_stub, llm_arguments):
     provider_stub.answer_completion("GET /pets", cost=0.125)
-    chat = paid_chat_client(CostLog(tmp_path / "costs.tsv", hard_cap=0.125), provider_stub.base_url)
+    chat = paid_chat_client(CostLog(tmp_path / "costs.tsv", hard_cap=0.125), llm_arguments)
     with pytest.raises(SpendCapReached) as stop:
         chat.complete(QUESTION)
     assert (stop.value.cap, stop.value.logged) == pytest.approx((0.125, 0.125))
@@ -157,7 +209,6 @@ def test_run_stopped_at_the_hard_cap_sends_no_further_paid_call(tmp_path, provid
     provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.5)
     provider_stub.answer_embeddings([[1.0, 0.0]], cost=0.25)
     embedder = paid_embedder(CostLog(tmp_path / "costs.tsv", hard_cap=0.5), embedder_arguments)
-    # Given: the first paid call brings the logged total to the cap of 0.5.
     with pytest.raises(SpendCapReached):
         embedder.embed(["list all pets"], "document")
     with pytest.raises(SpendCapReached):

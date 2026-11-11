@@ -4,8 +4,9 @@ and a call that would send it anywhere else raises before any byte is sent; open
 held back (.spec/p1-harness-core.md, requirements 22 and 31, failure 39; ticket criteria 3 and 4).
 
 The guard is a pure check of a destination, so its table names the providers' own addresses and no
-request leaves the process. The client factory tests point every client at the local stub, which
-records whatever reaches it.
+request leaves the process. A local model is a listener on a loopback address and a hosted provider
+sits at its own address, so the stub stands in only for a local model; a hosted provider pointed at
+the stub is refused with nothing sent, and one at its own address is built and never called.
 """
 
 import typing
@@ -13,6 +14,7 @@ import typing
 import numpy as np
 import pytest
 
+from jsonrag.remote import HttpEmbedder, ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
 from jsonrag_eval.routing import DataClass, RoutingError, check_route
 from jsonrag_eval.spend import CostLog
@@ -20,17 +22,15 @@ from jsonrag_eval.spend import CostLog
 OPENROUTER = "https://openrouter.ai/api/v1"
 GROQ = "https://api.groq.com/openai/v1"
 ELSEWHERE = "https://api.openai.com/v1"
-DENY = {"data_collection": "deny"}
-CHAT_MODEL = "meta-llama/llama-3.3-70b-instruct"
+NO_PREFERENCE = ProviderPreferences()
+ALLOW = ProviderPreferences(data_collection="allow")
+DENY = ProviderPreferences(data_collection="deny")
 
 RESTRICTED_REFUSED = [
-    pytest.param("other", ELSEWHERE, {}, id="other-provider"),
+    pytest.param("other", ELSEWHERE, NO_PREFERENCE, id="other-provider"),
     pytest.param("other", ELSEWHERE, DENY, id="other-provider-asking-deny"),
-    pytest.param("openrouter", OPENROUTER, {}, id="openrouter-without-data-collection"),
-    pytest.param("openrouter", OPENROUTER, {"data_collection": "allow"}, id="openrouter-allowing-data-collection"),
-    pytest.param("openrouter", OPENROUTER, {"data_collection": None}, id="openrouter-data-collection-null"),
-    pytest.param("openrouter", OPENROUTER, {"data_collection": ""}, id="openrouter-data-collection-empty"),
-    pytest.param("openrouter", OPENROUTER, {"data_collection": "DENY"}, id="openrouter-deny-in-the-wrong-case"),
+    pytest.param("openrouter", OPENROUTER, NO_PREFERENCE, id="openrouter-without-data-collection"),
+    pytest.param("openrouter", OPENROUTER, ALLOW, id="openrouter-allowing-data-collection"),
     pytest.param("openrouter", ELSEWHERE, DENY, id="openrouter-declared-at-another-address"),
     pytest.param("openrouter", "https://openrouter.ai.attacker.example/api/v1", DENY, id="openrouter-lookalike-host"),
     pytest.param(
@@ -39,39 +39,46 @@ RESTRICTED_REFUSED = [
         DENY,
         id="openrouter-as-userinfo-of-another-host",
     ),
-    pytest.param("groq", ELSEWHERE, {}, id="groq-declared-at-another-address"),
-    pytest.param("local", ELSEWHERE, {}, id="local-declared-at-a-hosted-address"),
-    pytest.param("local", "http://localhost.attacker.example:8080/v1", {}, id="local-at-a-loopback-lookalike-host"),
+    pytest.param("openrouter", "http://127.0.0.1:8080/api/v1", DENY, id="openrouter-at-a-loopback-address"),
+    pytest.param("groq", ELSEWHERE, NO_PREFERENCE, id="groq-declared-at-another-address"),
+    pytest.param("groq", "http://127.0.0.1:8080/openai/v1", NO_PREFERENCE, id="groq-at-a-loopback-address"),
+    pytest.param("local", ELSEWHERE, NO_PREFERENCE, id="local-declared-at-a-hosted-address"),
+    pytest.param(
+        "local",
+        "http://localhost.attacker.example:8080/v1",
+        NO_PREFERENCE,
+        id="local-at-a-loopback-lookalike-host",
+    ),
 ]
 
 RESTRICTED_ALLOWED = [
-    pytest.param("local", "http://127.0.0.1:8080/v1", {}, id="local-model-on-127.0.0.1"),
-    pytest.param("local", "http://localhost:11434/v1", {}, id="local-model-on-localhost"),
-    pytest.param("local", "http://[::1]:8080/v1", {}, id="local-model-on-ipv6-loopback"),
-    pytest.param("groq", GROQ, {}, id="groq"),
+    pytest.param("local", "http://127.0.0.1:8080/v1", NO_PREFERENCE, id="local-model-on-127.0.0.1"),
+    pytest.param("local", "http://localhost:11434/v1", NO_PREFERENCE, id="local-model-on-localhost"),
+    pytest.param("local", "http://[::1]:8080/v1", NO_PREFERENCE, id="local-model-on-ipv6-loopback"),
+    pytest.param("groq", GROQ, NO_PREFERENCE, id="groq"),
     pytest.param("openrouter", OPENROUTER, DENY, id="openrouter-denying-data-collection"),
     pytest.param(
         "openrouter",
         OPENROUTER,
-        {"data_collection": "deny", "order": ["deepinfra"], "allow_fallbacks": False},
+        ProviderPreferences(data_collection="deny", order=("deepinfra",)),
         id="openrouter-denying-data-collection-among-other-routing",
     ),
 ]
 
 OPEN_ALLOWED = [
-    pytest.param("other", ELSEWHERE, {}, id="other-provider"),
-    pytest.param("openrouter", OPENROUTER, {"data_collection": "allow"}, id="openrouter-allowing-data-collection"),
-    pytest.param("openrouter", OPENROUTER, {}, id="openrouter-without-routing"),
+    pytest.param("other", ELSEWHERE, NO_PREFERENCE, id="other-provider"),
+    pytest.param("openrouter", OPENROUTER, ALLOW, id="openrouter-allowing-data-collection"),
+    pytest.param("openrouter", OPENROUTER, NO_PREFERENCE, id="openrouter-without-routing"),
 ]
 
-ROUTINGS_WITHOUT_DENY = [
-    pytest.param({}, id="no-routing"),
-    pytest.param({"data_collection": "allow"}, id="data-collection-allowed"),
+HOSTED_AT_THE_STUB = [
+    pytest.param("openrouter", DENY, id="openrouter-denying-data-collection"),
+    pytest.param("groq", NO_PREFERENCE, id="groq"),
 ]
 
-OPEN_DESTINATIONS = [
-    pytest.param("other", {}, id="other-provider"),
-    pytest.param("openrouter", {"data_collection": "allow"}, id="openrouter-allowing-data-collection"),
+RESTRICTED_WORKLOADS = [
+    pytest.param("W-REST", id="W-REST"),
+    pytest.param("W-PM", id="W-PM"),
 ]
 
 
@@ -101,44 +108,45 @@ def test_routing_guard_lets_open_content_go_to_any_destination(provider, base_ur
     assert check_route("open", provider, base_url, routing) is None
 
 
-@pytest.mark.parametrize("routing", ROUTINGS_WITHOUT_DENY)
-def test_client_factory_refuses_a_restricted_embedder_for_a_non_deny_endpoint_before_sending_anything(
-    routing, provider_stub, embedder_arguments, cost_log
+@pytest.mark.parametrize(("provider", "routing"), HOSTED_AT_THE_STUB)
+def test_client_factory_refuses_a_hosted_provider_at_a_loopback_address_before_sending_anything(
+    provider, routing, provider_stub, embedder_arguments, cost_log
 ):
-    factory = ClientFactory("restricted", cost_log)
+    factory = ClientFactory("W-REST", cost_log)
     with pytest.raises(RoutingError):
-        factory.embedder(**embedder_arguments, provider="openrouter", routing=routing)
+        factory.embedder(**embedder_arguments, provider=provider, routing=routing)
     assert provider_stub.received == []
 
 
-@pytest.mark.parametrize("routing", ROUTINGS_WITHOUT_DENY)
-def test_client_factory_refuses_a_restricted_llm_client_for_a_non_deny_endpoint_before_sending_anything(
-    routing, provider_stub, cost_log
+def test_client_factory_refuses_a_restricted_llm_client_at_a_loopback_address_before_sending_anything(
+    provider_stub, llm_arguments, cost_log
 ):
-    factory = ClientFactory("restricted", cost_log)
+    factory = ClientFactory("W-REST", cost_log)
     with pytest.raises(RoutingError):
-        factory.llm(
-            provider="openrouter",
-            api_key="sk-or-v1-stub",
-            model=CHAT_MODEL,
-            routing=routing,
-            base_url=provider_stub.base_url,
-        )
+        factory.llm(**llm_arguments, provider="openrouter", routing=DENY)
     assert provider_stub.received == []
+
+
+@pytest.mark.parametrize("workload", RESTRICTED_WORKLOADS)
+def test_client_factory_refuses_openrouter_allowing_data_collection_for_a_workload_declared_restricted(
+    workload, embedder_arguments, cost_log
+):
+    factory = ClientFactory(workload, cost_log)
+    with pytest.raises(RoutingError):
+        factory.embedder(**{**embedder_arguments, "base_url": None}, provider="openrouter", routing=ALLOW)
+
+
+def test_client_factory_builds_openrouter_allowing_data_collection_for_a_workload_declared_open(
+    embedder_arguments, cost_log
+):
+    factory = ClientFactory("W-GURU", cost_log)
+    embedder = factory.embedder(**{**embedder_arguments, "base_url": None}, provider="openrouter", routing=ALLOW)
+    assert isinstance(embedder, HttpEmbedder)
 
 
 def test_client_factory_builds_a_restricted_embedder_for_a_local_model(provider_stub, embedder_arguments, cost_log):
     provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.0001)
-    embedder = ClientFactory("restricted", cost_log).embedder(**embedder_arguments, provider="local", routing={})
-    vectors = embedder.embed(["list all pets"], "document")
-    assert np.asarray(vectors).tolist() == [[0.0, 1.0]]
-
-
-@pytest.mark.parametrize(("provider", "routing"), OPEN_DESTINATIONS)
-def test_client_factory_builds_an_open_embedder_for_any_endpoint(
-    provider, routing, provider_stub, embedder_arguments, cost_log
-):
-    provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.0001)
-    embedder = ClientFactory("open", cost_log).embedder(**embedder_arguments, provider=provider, routing=routing)
+    factory = ClientFactory("W-REST", cost_log)
+    embedder = factory.embedder(**embedder_arguments, provider="local", routing=NO_PREFERENCE)
     vectors = embedder.embed(["list all pets"], "document")
     assert np.asarray(vectors).tolist() == [[0.0, 1.0]]

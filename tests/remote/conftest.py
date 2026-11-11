@@ -87,15 +87,22 @@ class ProviderStub:
         with self._lock:
             self._scripts[endpoint].extend([Answer(status, body, content_type)] * times)
 
-    def answer_embeddings(self, vectors: list[list[float]], *, cost: float, times: int = 1) -> None:
-        """Script a successful embeddings answer, one vector per input text, priced at cost."""
+    def answer_embeddings(
+        self, vectors: list[list[float]], *, cost: float | None, tokens: int = 4, times: int = 1
+    ) -> None:
+        """Script a successful embeddings answer, one vector per input text, with usage of tokens in
+        all, priced at cost; a cost of None leaves usage.cost out, as a provider that does not price
+        its replies does."""
+        usage: dict[str, float] = {"prompt_tokens": tokens, "total_tokens": tokens}
+        if cost is not None:
+            usage["cost"] = cost
         payload = {
             "object": "list",
             "data": [
                 {"object": "embedding", "index": index, "embedding": vector} for index, vector in enumerate(vectors)
             ],
             "model": EMBEDDING_MODEL,
-            "usage": {"prompt_tokens": 4, "total_tokens": 4, "cost": cost},
+            "usage": usage,
         }
         self.answer("embeddings", 200, json.dumps(payload), times=times)
 
@@ -200,3 +207,9 @@ def embedder_arguments(provider_stub):
         "prefixes": {"document": "passage: ", "query": "query: "},
         "token_counter": count_words_and_special_tokens,
     }
+
+
+@pytest.fixture
+def llm_arguments(provider_stub):
+    """The keyword arguments of an LLM client bound for the stub, routing and provider excepted."""
+    return {"base_url": provider_stub.base_url, "api_key": "sk-or-v1-stub", "model": CHAT_MODEL}

@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 from jsonrag.conformance import check_embedder
-from jsonrag.remote import HttpEmbedder
+from jsonrag.remote import HttpEmbedder, ProviderPreferences
 
-ROUTING = {"data_collection": "deny"}
+ROUTING = ProviderPreferences(data_collection="deny")
 SAMPLE_TEXTS = ["list all pets", "cancel an authorised payment", "health check"]
 
 # The document prefix is one whitespace word; bge's query instruction is seven.
@@ -21,7 +21,8 @@ PREFIXES = {
     "query": "Represent this sentence for searching relevant passages: ",
 }
 
-# Each count is the words of prefix plus text, plus the two special tokens the counter adds.
+# The embedder is built with the shared stand-in tokenizer, one token per whitespace word plus two
+# special tokens, so each count is the words of prefix plus text, plus two.
 TOKEN_COUNTS = [
     pytest.param(["list all pets"], "document", [6], id="document-prefix-and-special-tokens-counted"),
     pytest.param(["list all pets"], "query", [12], id="query-prefix-counted"),
@@ -29,12 +30,6 @@ TOKEN_COUNTS = [
     pytest.param([""], "document", [3], id="empty-text-still-counts-prefix-and-special-tokens"),
     pytest.param([], "query", [], id="no-texts"),
 ]
-
-
-def count_words_and_special_tokens(text: str) -> int:
-    """A stand-in for the model's own tokenizer: one token per whitespace-separated word, plus the two
-    special tokens it adds around every input."""
-    return len(text.split()) + 2
 
 
 def test_http_embedder_construction_without_provider_routing_fails(embedder_arguments):
@@ -51,10 +46,7 @@ def test_http_embedder_reports_the_input_limit_it_was_built_with(embedder_argume
 def test_http_embedder_counts_tokens_with_special_tokens_and_the_mode_prefix_included(
     texts, mode, expected, embedder_arguments
 ):
-    embedder = HttpEmbedder(
-        **{**embedder_arguments, "prefixes": PREFIXES, "token_counter": count_words_and_special_tokens},
-        routing=ROUTING,
-    )
+    embedder = HttpEmbedder(**{**embedder_arguments, "prefixes": PREFIXES}, routing=ROUTING)
     assert embedder.count_tokens(texts, mode) == expected
 
 

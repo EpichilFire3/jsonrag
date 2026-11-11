@@ -10,9 +10,9 @@ asserted, because the spec gives no base delay or factor.
 import numpy as np
 import pytest
 
-from jsonrag.remote import HttpEmbedder, ProviderError
+from jsonrag.remote import HttpEmbedder, ProviderError, ProviderPreferences
 
-ROUTING = {"data_collection": "deny"}
+ROUTING = ProviderPreferences(data_collection="deny")
 FAILURE_BODY = '{"error": {"message": "Provider returned error"}}'
 
 RETRIED = [
