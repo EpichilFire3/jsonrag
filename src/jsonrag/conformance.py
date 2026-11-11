@@ -78,7 +78,7 @@ def check_adapter(adapter: Adapter, document: JsonValue, uri: str) -> None:
     _require(UnitGraph.model_validate_json(graph.model_dump_json()) == graph, "the graph does not survive JSON")
 
 
-def _same(a: Vectors, b: Vectors) -> bool:
+def _agree(a: Vectors, b: Vectors) -> bool:
     """Per-text cosine of at least 0.999, the bound phase 0 set between two runs of one model."""
     if a.shape != b.shape:
         return False
@@ -98,10 +98,10 @@ def check_embedder(embedder: Embedder, texts: Sequence[str]) -> None:
             and vectors.shape[1] > 0 and bool(np.isfinite(vectors).all()),
             f"{mode}: not one finite float32 row per text",
         )
-        _require(_same(embedder.embed(texts, mode), vectors), f"{mode}: a second embed differs")
+        _require(_agree(embedder.embed(texts, mode), vectors), f"{mode}: a second embed differs")
         alone = embedder.embed(texts[-1:], mode)
-        _require(_same(alone, vectors[-1:]), f"{mode}: a text embedded alone differs from its row in a batch")
-        _require(_same(asyncio.run(embedder.aembed(texts, mode)), vectors), f"{mode}: aembed differs from embed")
+        _require(_agree(alone, vectors[-1:]), f"{mode}: a text embedded alone differs from its row in a batch")
+        _require(_agree(asyncio.run(embedder.aembed(texts, mode)), vectors), f"{mode}: aembed differs from embed")
         counts = embedder.count_tokens(texts, mode)
         _require(len(counts) == len(texts) and min(counts, default=1) > 0, f"{mode}: not one positive count per text")
         _require(

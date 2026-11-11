@@ -2,7 +2,7 @@
 
 Every serialised object carries the schema_version of its own contract, so a change to one contract
 never invalidates another contract's artifacts. The JSON Schema of every contract is committed under
-schemas/; scripts/export_schemas.py rewrites it and stale_schemas reports drift.
+schemas/; scripts/export_schemas.py rewrites it and find_stale_schemas reports drift.
 """
 import json
 from collections.abc import Iterable
@@ -143,7 +143,7 @@ class Segment(Contract):
     leaf: Pointer | None = Field(None, description="Relative to the root of the segment's one unit.")
 
     @model_validator(mode="after")
-    def _leaf_of_one_unit(self) -> Self:
+    def _check_leaf_unit(self) -> Self:
         if self.leaf is not None and len(self.units) != 1:
             raise ValueError("a leaf segment holds exactly one unit")
         return self
@@ -161,7 +161,7 @@ class Hit(Contract):
     # would write the same hit differently.
     @field_validator("pointers")
     @classmethod
-    def _as_set(cls, pointers: tuple[str, ...]) -> tuple[str, ...]:
+    def _sort_pointers(cls, pointers: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(sorted(set(pointers)))
 
 
@@ -189,21 +189,21 @@ CONTRACTS: tuple[type[Contract], ...] = (
 SCHEMAS = Path(__file__).with_name("schemas")
 
 
-def _schema_text(contract: type[Contract]) -> str:
+def _render_schema(contract: type[Contract]) -> str:
     return json.dumps(contract.model_json_schema(mode="serialization"), indent=2) + "\n"
 
 
 def write_schemas(contracts: Iterable[type[Contract]], directory: Path) -> None:
     directory.mkdir(exist_ok=True)
     for contract in contracts:
-        (directory / f"{contract.__name__}.json").write_text(_schema_text(contract))
+        (directory / f"{contract.__name__}.json").write_text(_render_schema(contract))
 
 
-def stale_schemas(contracts: Iterable[type[Contract]], directory: Path) -> list[str]:
+def find_stale_schemas(contracts: Iterable[type[Contract]], directory: Path) -> list[str]:
     """Names of the contracts whose committed schema is missing or disagrees with the code."""
     stale = []
     for contract in contracts:
         path = directory / f"{contract.__name__}.json"
-        if not path.exists() or path.read_text() != _schema_text(contract):
+        if not path.exists() or path.read_text() != _render_schema(contract):
             stale.append(contract.__name__)
     return stale
