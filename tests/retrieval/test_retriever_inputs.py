@@ -4,7 +4,7 @@ segment the candidate set or a filter excludes is never returned (ticket criteri
 contract returns "the best k candidates meeting every constraint, best first"
 (jsonrag.provisional.Retriever). An exact constraint compares type and value, so True is not 1; a
 prefix constraint matches whole path segments, so "/pets" admits "/pets" and "/pets/{petId}/refunds"
-and not "/petstore" (p1_retrieval.constraints.admits, Bundle round 2).
+and not "/petstore" (p1_retrieval.constraints.admits).
 
 Every filter entry below holds exactly one query word, a different one and none a stopword, so each
 admitted entry has a positive BM25 score and a cosine, and with k above the admitted count every
@@ -133,7 +133,7 @@ def test_retriever_never_returns_a_candidate_its_inputs_exclude(
 
 
 # ranked_corpus (conftest.py): dense ranks [1, 3, 0, 2], both BM25 levels [2, 3, 1, 0], hybrid
-# [1, 3, 2, 0]. Hybrid reads each member to its full admitted depth (orchestrator ruling R11), so its
+# [1, 3, 2, 0]. Hybrid reads each member to its full admitted depth, so its
 # best k is the head of its full fused order.
 @pytest.mark.parametrize(
     ("retriever_level", "k", "best_first"),

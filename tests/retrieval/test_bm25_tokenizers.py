@@ -3,7 +3,7 @@ library's default tokenizer, the naive floor: lower-case word runs of two or mor
 stopwords dropped. bm25-ident's identifier tokenizer cuts camelCase, snake_case, kebab-case and path
 segments into word parts (ticket criterion 1) and then applies exactly those default rules, so the two
 differ only in identifier splitting: by is a stopword and x is under the minimum length, and both
-tokenizers drop them (Bundle round 2, orchestrator ruling R11).
+tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers).
 
 Tokens are compared as sorted lists: the spec states no token order, and BM25 reads a bag of words.
 """

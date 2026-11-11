@@ -4,7 +4,8 @@ over the two lists and the order follows it (ticket criterion 4). The filters an
 are honoured before ranking (ticket, What to build), so the ranks are counted within the admitted
 candidates. A list contributes a term only for a candidate it scores: dense scores every admitted
 candidate, bm25-ident only those sharing a token with the query, so a candidate bm25-ident does not
-match takes no term from it (orchestrator ruling R11, Bundle round 2).
+match takes no term from it rather than a rank in index order
+(p1_retrieval.retrievers.HybridRetriever).
 
 The given rankings of the first three tests are ranked_corpus's (see conftest.py): dense [1, 3, 0, 2]
 and bm25-ident [2, 3, 1, 0], every entry matched by both. Ranks count from 1. Each expected score is
