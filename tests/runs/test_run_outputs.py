@@ -68,15 +68,17 @@ def find_written(directory, texts):
     return [text for text in texts if any(text in content for content in written)]
 
 
+def parse_json(content):
+    """The JSON document a file holds, or None when it holds something else."""
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        return None
+
+
 def read_json_documents(directory):
-    """Every file under the run directory that parses as one JSON document, parsed."""
-    documents = []
-    for content in read_written_texts(directory):
-        try:
-            documents.append(json.loads(content))
-        except json.JSONDecodeError:
-            continue
-    return documents
+    """What each file under the run directory holds as a JSON document, None for the others."""
+    return [parse_json(content) for content in read_written_texts(directory)]
 
 
 # Working trees for a scratch run.

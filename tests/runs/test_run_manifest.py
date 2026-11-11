@@ -10,6 +10,7 @@ import json
 from dataclasses import replace
 
 import pytest
+from pydantic import ValidationError
 
 from jsonrag.contracts import (
     Diagnostic,
@@ -82,6 +83,12 @@ def move_version_part(version, part, step):
     parts = version.split(".")
     parts[part] = str(int(parts[part]) + step)
     return ".".join(parts)
+
+
+def read_refusal_messages(refusal):
+    """The error messages of a refusal, without the echoed input, so a version counts as named only
+    when the refusal itself names it."""
+    return " | ".join(error["msg"] for error in refusal.value.errors())
 
 
 def recorded_run_end(commit, **changes):
@@ -382,7 +389,7 @@ def test_manifest_reader_refuses_a_manifest_at_another_contract_version_naming_b
     written_version = move_version_part(reader_version, part, step)
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(manifest_payload(written_version)), encoding="utf-8")
-    with pytest.raises(ValueError) as refusal:
+    with pytest.raises(ValidationError) as refusal:
         load_manifest(path)
-    message = str(refusal.value)
-    assert (written_version in message, reader_version in message) == (True, True)
+    messages = read_refusal_messages(refusal)
+    assert (written_version in messages, reader_version in messages) == (True, True)
