@@ -6,6 +6,8 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=2.5",
     "pydantic>=2.14",
+    "ruamel-yaml>=0.19.1",
+    "tiktoken>=0.14.0",
 ]
 
 # Groups are never published, so the product wheel still depends on nothing in the evaluation
