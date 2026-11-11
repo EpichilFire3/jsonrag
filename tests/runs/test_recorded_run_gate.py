@@ -1,6 +1,7 @@
 """A recorded run starts only when the working tree is clean, HEAD is reachable from `development`,
 and no contract of the frozen tier is still at a 0.x version; otherwise it refuses to start and
-says which condition failed (.spec/p1-harness-core.md, requirements 24 and 41).
+says which condition failed. A git that fails is never read as a clean tree
+(.spec/p1-harness-core.md, requirements 24 and 41).
 
 Every frozen-tier contract is at 0.x until PHC-08 sets the tier to 1.0 (the suites in
 tests/contracts assert this), so at this commit every recorded run refuses. A test of the tree or of
@@ -9,6 +10,8 @@ condition that holds is not.
 """
 
 import re
+import subprocess
+from operator import methodcaller
 
 import pytest
 
@@ -25,10 +28,22 @@ from jsonrag.protocols import VERSIONS, Adapter, Embedder, EmbeddingCache
 from jsonrag_eval.contracts import RunManifest
 from jsonrag_eval.runs import RunRefused, check_recordable
 
+FROZEN_DATA_CONTRACTS = [
+    pytest.param("Diagnostic", Diagnostic, id="Diagnostic"),
+    pytest.param("Edge", Edge, id="Edge"),
+    pytest.param("UnitRecord", UnitRecord, id="UnitRecord"),
+    pytest.param("UnitGraph", UnitGraph, id="UnitGraph"),
+    pytest.param("Segment", Segment, id="Segment"),
+    pytest.param("Hit", Hit, id="Hit"),
+    pytest.param("EmbeddingCacheEntry", EmbeddingCacheEntry, id="EmbeddingCacheEntry"),
+    pytest.param("RunManifest", RunManifest, id="RunManifest"),
+]
 
-def read_version(contract):
-    """The version the code declares for a data contract: the default of its schema_version."""
-    return contract.model_fields["schema_version"].default
+FROZEN_PROTOCOLS = [
+    pytest.param("Adapter", Adapter, id="Adapter"),
+    pytest.param("Embedder", Embedder, id="Embedder"),
+    pytest.param("EmbeddingCache", EmbeddingCache, id="EmbeddingCache"),
+]
 
 
 def read_words(message):
@@ -36,166 +51,124 @@ def read_words(message):
     return re.findall(r"\w+", message)
 
 
-FROZEN_TIER = [
-    pytest.param("Diagnostic", read_version(Diagnostic), id="Diagnostic"),
-    pytest.param("Edge", read_version(Edge), id="Edge"),
-    pytest.param("UnitRecord", read_version(UnitRecord), id="UnitRecord"),
-    pytest.param("UnitGraph", read_version(UnitGraph), id="UnitGraph"),
-    pytest.param("Segment", read_version(Segment), id="Segment"),
-    pytest.param("Hit", read_version(Hit), id="Hit"),
-    pytest.param("EmbeddingCacheEntry", read_version(EmbeddingCacheEntry), id="EmbeddingCacheEntry"),
-    pytest.param("RunManifest", read_version(RunManifest), id="RunManifest"),
-    pytest.param("Adapter", VERSIONS[Adapter], id="Adapter"),
-    pytest.param("Embedder", VERSIONS[Embedder], id="Embedder"),
-    pytest.param("EmbeddingCache", VERSIONS[EmbeddingCache], id="EmbeddingCache"),
-]
-
-
-# Working trees. Each leaves HEAD at the tip of development.
-
-
-def modify_a_tracked_file(repo):
-    repo.write("README.md", "Edited after the last commit.\n")
-
-
-def stage_a_change(repo):
-    repo.write("README.md", "Edited and staged, never committed.\n")
-    repo.git("add", "README.md")
-
-
-def add_an_untracked_file(repo):
-    repo.write("notes.txt", "Scratch notes, never added.\n")
-
-
-def delete_a_tracked_file(repo):
-    (repo.path / "README.md").unlink()
-
-
-def leave_the_tree_as_committed(repo):
-    """The tree exactly as the last commit left it."""
-
-
-def add_a_file_under_the_ignored_corpus_directory(repo):
-    repo.write("eval/corpus/data/openapi/petstore.json", '{"openapi": "3.0.3"}\n')
-
-
-# HEAD positions. Each leaves the tree clean.
-
-
-def commit_on_a_branch_development_has_not_merged(repo):
-    repo.git("checkout", "--quiet", "-b", "feat/toy-experiment")
-    repo.write("experiment.toml", 'partition = "operation"\n')
-    repo.commit_all("Try an experiment development has not merged")
-
-
-def commit_on_an_orphan_history(repo):
-    repo.git("checkout", "--quiet", "--orphan", "unrelated")
-    repo.write("unrelated.txt", "A history that shares no commit with development.\n")
-    repo.commit_all("Start a history unrelated to development")
-
-
-def rename_development_to_main(repo):
-    repo.git("branch", "--move", "development", "main")
-
-
-def stay_at_the_tip_of_development(repo):
-    """HEAD is the commit development points at."""
-
-
-def detach_at_an_older_commit_of_development(repo):
-    repo.write("CHANGELOG.md", "A second commit on development.\n")
-    repo.commit_all("Move development on")
-    repo.git("checkout", "--quiet", "--detach", "HEAD~1")
-
-
-def check_out_a_branch_development_merged_and_moved_past(repo):
-    repo.git("checkout", "--quiet", "-b", "feat/merged-experiment")
-    repo.write("experiment.toml", 'partition = "operation"\n')
-    repo.commit_all("Add an experiment development will merge")
-    repo.git("checkout", "--quiet", "development")
-    repo.git("merge", "--quiet", "--ff-only", "feat/merged-experiment")
-    repo.write("CHANGELOG.md", "Development moved past the merge.\n")
-    repo.commit_all("Move development past the merge")
-    repo.git("checkout", "--quiet", "feat/merged-experiment")
-
-
 @pytest.mark.parametrize(
-    "make_the_tree_dirty",
+    "arrange",
     [
-        pytest.param(modify_a_tracked_file, id="modified-tracked-file"),
-        pytest.param(stage_a_change, id="staged-change"),
-        pytest.param(add_an_untracked_file, id="untracked-file"),
-        pytest.param(delete_a_tracked_file, id="deleted-tracked-file"),
+        pytest.param(methodcaller("modify_tracked_file"), id="modified-tracked-file"),
+        pytest.param(methodcaller("stage_change"), id="staged-change"),
+        pytest.param(methodcaller("add_untracked_file"), id="untracked-file"),
+        pytest.param(methodcaller("delete_tracked_file"), id="deleted-tracked-file"),
     ],
 )
-def test_recorded_run_refuses_a_dirty_tree_saying_the_tree_is_dirty(toy_repo, make_the_tree_dirty):
-    make_the_tree_dirty(toy_repo)
+def test_recorded_run_refuses_a_dirty_tree_saying_the_tree_is_dirty(toy_repo, arrange):
+    arrange(toy_repo)
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     assert "dirty" in str(refusal.value).lower()
 
 
 @pytest.mark.parametrize(
-    "keep_the_tree_clean",
+    "arrange",
     [
-        pytest.param(leave_the_tree_as_committed, id="as-committed"),
-        pytest.param(add_a_file_under_the_ignored_corpus_directory, id="ignored-corpus-file"),
+        pytest.param(methodcaller("leave_as_committed"), id="as-committed"),
+        pytest.param(methodcaller("add_ignored_corpus_file"), id="ignored-corpus-file"),
     ],
 )
-def test_recorded_run_refusal_on_a_clean_tree_does_not_call_the_tree_dirty(toy_repo, keep_the_tree_clean):
-    keep_the_tree_clean(toy_repo)
+def test_recorded_run_refusal_on_a_clean_tree_does_not_call_the_tree_dirty(toy_repo, arrange):
+    arrange(toy_repo)
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     assert "dirty" not in str(refusal.value).lower()
 
 
 @pytest.mark.parametrize(
-    "move_head_off_development",
+    "arrange",
     [
-        pytest.param(commit_on_a_branch_development_has_not_merged, id="unmerged-branch-commit"),
-        pytest.param(commit_on_an_orphan_history, id="orphan-history"),
-        pytest.param(rename_development_to_main, id="no-development-branch"),
+        pytest.param(methodcaller("commit_off_development"), id="unmerged-branch-commit"),
+        pytest.param(methodcaller("commit_orphan_history"), id="orphan-history"),
+        pytest.param(methodcaller("drop_development"), id="no-development-branch"),
     ],
 )
-def test_recorded_run_refuses_a_head_not_reachable_from_development_naming_development(
-    toy_repo, move_head_off_development
-):
-    move_head_off_development(toy_repo)
+def test_recorded_run_refuses_a_head_not_reachable_from_development_naming_development(toy_repo, arrange):
+    arrange(toy_repo)
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     assert "development" in str(refusal.value)
 
 
 @pytest.mark.parametrize(
-    "keep_head_reachable",
+    "arrange",
     [
-        pytest.param(stay_at_the_tip_of_development, id="development-tip"),
-        pytest.param(detach_at_an_older_commit_of_development, id="older-development-commit"),
-        pytest.param(check_out_a_branch_development_merged_and_moved_past, id="branch-development-merged"),
+        pytest.param(methodcaller("leave_as_committed"), id="development-tip"),
+        pytest.param(methodcaller("detach_at_older_commit"), id="older-development-commit"),
+        pytest.param(methodcaller("check_out_merged_branch"), id="branch-development-merged"),
     ],
 )
-def test_recorded_run_refusal_at_a_head_reachable_from_development_does_not_name_development(
-    toy_repo, keep_head_reachable
-):
-    keep_head_reachable(toy_repo)
+def test_recorded_run_refusal_at_a_head_reachable_from_development_does_not_name_development(toy_repo, arrange):
+    arrange(toy_repo)
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     assert "development" not in str(refusal.value)
 
 
 def test_recorded_run_refusal_names_every_condition_that_failed(toy_repo):
-    commit_on_a_branch_development_has_not_merged(toy_repo)
-    modify_a_tracked_file(toy_repo)
+    toy_repo.commit_off_development()
+    toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     message = str(refusal.value)
     assert ("dirty" in message.lower(), "development" in message) == (True, True)
 
 
-@pytest.mark.parametrize(("contract", "version"), FROZEN_TIER)
-def test_recorded_run_refuses_while_a_frozen_contract_is_at_0x_naming_the_contract_and_its_version(
-    toy_repo, contract, version
+def test_recorded_run_with_no_development_ref_names_it_in_one_refusal_with_the_dirty_tree_and_0x_contracts(
+    toy_repo, read_version
 ):
+    version = read_version(UnitRecord)
+    assert version.startswith("0."), "this case needs UnitRecord at 0.x; PHC-08 moves the frozen tier to 1.0"
+    toy_repo.drop_development()
+    toy_repo.modify_tracked_file()
+    with pytest.raises(RunRefused) as refusal:
+        check_recordable(toy_repo.path)
+    message = str(refusal.value)
+    assert (
+        "dirty" in message.lower(),
+        "development" in message,
+        "UnitRecord" in read_words(message),
+        version in message,
+    ) == (True, True, True, True)
+
+
+@pytest.mark.parametrize(
+    "break_git",
+    [
+        pytest.param(methodcaller("corrupt_index"), id="status-fails-on-a-corrupt-index"),
+        pytest.param(methodcaller("unborn_head"), id="rev-parse-fails-on-an-unborn-head"),
+        pytest.param(methodcaller("remove_git_directory"), id="not-a-git-repository"),
+    ],
+)
+def test_recorded_run_raises_a_failing_git_instead_of_reading_a_clean_tree(toy_repo, break_git):
+    break_git(toy_repo)
+    with pytest.raises(subprocess.CalledProcessError, match="git"):
+        check_recordable(toy_repo.path)
+
+
+@pytest.mark.parametrize(("contract", "declared"), FROZEN_DATA_CONTRACTS)
+def test_recorded_run_refuses_while_a_frozen_data_contract_is_at_0x_naming_it_and_its_version(
+    toy_repo, read_version, contract, declared
+):
+    version = read_version(declared)
+    assert version.startswith("0."), f"this case needs {contract} at 0.x; PHC-08 moves the frozen tier to 1.0"
+    with pytest.raises(RunRefused) as refusal:
+        check_recordable(toy_repo.path)
+    message = str(refusal.value)
+    assert (contract in read_words(message), version in message) == (True, True)
+
+
+@pytest.mark.parametrize(("contract", "protocol"), FROZEN_PROTOCOLS)
+def test_recorded_run_refuses_while_a_frozen_protocol_is_at_0x_naming_it_and_its_version(
+    toy_repo, contract, protocol
+):
+    version = VERSIONS[protocol]
     assert version.startswith("0."), f"this case needs {contract} at 0.x; PHC-08 moves the frozen tier to 1.0"
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)

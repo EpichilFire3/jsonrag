@@ -1,16 +1,15 @@
 """The manifest a recorded run writes: the start commit, the schema version of each data contract,
 the digest of the corpus checksum list, model revisions, the run configuration, costs, the credit
 balance before and after, diagnostic counts per code per document, and a status of `complete`,
-`partial` (a cell failed, listed with the provider's error) or `stopped` (the spend cap); and a
-reader that refuses a manifest written under another manifest contract version, naming both
-versions (.spec/p1-harness-core.md, requirements 9, 25, 40 and 42).
+`partial` (a cell failed, listed with the provider's error) or `stopped` (the spend cap, with any
+failed cells still listed) (.spec/p1-harness-core.md, requirements 9, 25, 40 and 42).
+
+A recorded run is finished with a RunPermit built here, because check_recordable refuses every
+repository while the frozen tier is at 0.x. A manifest at another contract version is refused by
+RunManifest's reader, which tests/contracts/test_schema_versions.py covers for every data contract.
 """
 
-import json
-from dataclasses import replace
-
 import pytest
-from pydantic import ValidationError
 
 from jsonrag.contracts import (
     Diagnostic,
@@ -22,7 +21,7 @@ from jsonrag.contracts import (
     UnitRecord,
 )
 from jsonrag_eval.contracts import FailedCell, RunManifest
-from jsonrag_eval.runs import RunEnd, finish_run, load_manifest
+from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
 
 CHECKSUM_LIST_PATH = "eval/corpus/SHA256SUMS"
 
@@ -32,7 +31,6 @@ LEGACY = "file:///corpus/openapi/legacy-swagger.json"
 FUTURE = "file:///corpus/openapi/future.json"
 
 OPERATION_CELL = "operation-bge-small"
-BASELINE_CELL = "baseline-bge-small"
 REMOTE_OPERATION_CELL = "operation-openai-3-small"
 REMOTE_BASELINE_CELL = "baseline-openai-3-small"
 
@@ -46,7 +44,6 @@ CONFIG = (
     "breadcrumb = true\n"
     'embedders = ["BAAI/bge-small-en-v1.5", "openai/text-embedding-3-small"]\n'
 )
-VERDICT = "Operation partitioning beats the fixed-size baseline on every workload."
 PROVIDER_ERROR = "HTTP 503 Service Unavailable: the embedding provider is overloaded"
 RATE_LIMIT_ERROR = "HTTP 429 Too Many Requests: rate limit exceeded for openai/text-embedding-3-small"
 JSON_BODY_ERROR = (
@@ -65,50 +62,6 @@ DATA_CONTRACTS = [
     pytest.param("RunManifest", RunManifest, id="RunManifest"),
 ]
 
-VERSION_CHANGES = [
-    pytest.param(0, 1, id="major-newer"),
-    pytest.param(1, 1, id="minor-newer"),
-    pytest.param(2, 1, id="patch-newer"),
-    pytest.param(1, -1, id="minor-older"),
-]
-
-
-def read_version(contract):
-    """The version the code declares for a data contract: the default of its schema_version."""
-    return contract.model_fields["schema_version"].default
-
-
-def move_version_part(version, part, step):
-    """The version with one dotted part moved by step: the input of a refusal case."""
-    parts = version.split(".")
-    parts[part] = str(int(parts[part]) + step)
-    return ".".join(parts)
-
-
-def read_refusal_messages(refusal):
-    """The error messages of a refusal, without the echoed input, so a version counts as named only
-    when the refusal itself names it."""
-    return " | ".join(error["msg"] for error in refusal.value.errors())
-
-
-def recorded_run_end(commit, **changes):
-    """A run that finished both of its cells, with a verdict, changed by the given fields."""
-    end = RunEnd(
-        commit=commit,
-        config=CONFIG,
-        model_revisions=MODEL_REVISIONS,
-        cost_usd=0.4375,
-        credit_before=12.5,
-        credit_after=12.0625,
-        diagnostics=(),
-        tables={
-            OPERATION_CELL: "query,recall_at_10\nq-001,0.82\n",
-            BASELINE_CELL: "query,recall_at_10\nq-001,0.55\n",
-        },
-        verdict=VERDICT,
-    )
-    return replace(end, **changes)
-
 
 def count_pairs(counts):
     """Diagnostic counts as {frozenset({document, code}): count}, whichever of the two the manifest
@@ -118,24 +71,6 @@ def count_pairs(counts):
         for outer, counts_by_inner in counts.items()
         for inner, count in counts_by_inner.items()
         if count != 0
-    }
-
-
-def manifest_payload(schema_version):
-    """A manifest as a recorded run that lost one cell would write it, at the version given."""
-    return {
-        "schema_version": schema_version,
-        "commit": "626879883ec21bdc3dfbbbe1b81ff281c1fe719d",
-        "schema_versions": {"UnitRecord": "7.3.9", "EmbeddingCacheEntry": "7.3.9"},
-        "corpus_digest": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-        "model_revisions": MODEL_REVISIONS,
-        "config": CONFIG,
-        "cost_usd": 0.4375,
-        "credit_before": 12.5,
-        "credit_after": 12.0625,
-        "diagnostics": {PETSTORE: {"ref.dangling": 2}},
-        "status": "partial",
-        "failed_cells": [{"cell": REMOTE_OPERATION_CELL, "error": PROVIDER_ERROR}],
     }
 
 
@@ -228,18 +163,27 @@ DIAGNOSTIC_COUNTS = [
     ),
 ]
 
+ONE_FAILED_CELL = (FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),)
+TWO_FAILED_CELLS = (
+    FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),
+    FailedCell(cell=REMOTE_BASELINE_CELL, error=RATE_LIMIT_ERROR),
+)
+FINISHED_TABLE = {OPERATION_CELL: "query,recall_at_10\nq-001,0.82\n"}
 
-def test_recorded_run_manifest_holds_the_start_commit(toy_repo, run_directory):
+
+def test_recorded_run_manifest_holds_the_start_commit(toy_repo, run_directory, run_end_fields):
     start_commit = toy_repo.head()
-    manifest = finish_run(toy_repo.path, run_directory, recorded_run_end(start_commit), recorded=True)
+    permit = RunPermit(commit=start_commit)
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields()), permit=permit)
     assert manifest.commit == start_commit
 
 
 @pytest.mark.parametrize(("name", "contract"), DATA_CONTRACTS)
 def test_recorded_run_manifest_holds_the_schema_version_of_each_data_contract(
-    toy_repo, run_directory, name, contract
+    toy_repo, run_directory, run_end_fields, read_version, name, contract
 ):
-    manifest = finish_run(toy_repo.path, run_directory, recorded_run_end(toy_repo.head()), recorded=True)
+    permit = RunPermit(commit=toy_repo.head())
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields()), permit=permit)
     assert manifest.schema_versions.get(name) == read_version(contract)
 
 
@@ -259,24 +203,27 @@ def test_recorded_run_manifest_holds_the_schema_version_of_each_data_contract(
     ],
 )
 def test_recorded_run_manifest_holds_the_digest_of_the_corpus_checksum_list(
-    toy_repo, run_directory, checksum_list, digest
+    toy_repo, run_directory, run_end_fields, checksum_list, digest
 ):
     toy_repo.write(CHECKSUM_LIST_PATH, checksum_list)
-    start_commit = toy_repo.commit_all("Pin another corpus checksum list")
-    manifest = finish_run(toy_repo.path, run_directory, recorded_run_end(start_commit), recorded=True)
+    permit = RunPermit(commit=toy_repo.commit_all("Pin another corpus checksum list"))
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields()), permit=permit)
     assert manifest.corpus_digest == digest
 
 
-def test_recorded_run_manifest_holds_the_model_revisions(toy_repo, run_directory):
-    manifest = finish_run(toy_repo.path, run_directory, recorded_run_end(toy_repo.head()), recorded=True)
+def test_recorded_run_manifest_holds_the_model_revisions(toy_repo, run_directory, run_end_fields):
+    permit = RunPermit(commit=toy_repo.head())
+    end = RunEnd(**run_end_fields(model_revisions=MODEL_REVISIONS))
+    manifest = finish_run(toy_repo.path, run_directory, end, permit=permit)
     assert manifest.model_revisions == {
         "BAAI/bge-small-en-v1.5": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
         "openai/text-embedding-3-small": "2024-01-25",
     }
 
 
-def test_recorded_run_manifest_holds_the_run_configuration(toy_repo, run_directory):
-    manifest = finish_run(toy_repo.path, run_directory, recorded_run_end(toy_repo.head()), recorded=True)
+def test_recorded_run_manifest_holds_the_run_configuration(toy_repo, run_directory, run_end_fields):
+    permit = RunPermit(commit=toy_repo.head())
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(config=CONFIG)), permit=permit)
     assert manifest.config == CONFIG
 
 
@@ -288,12 +235,11 @@ def test_recorded_run_manifest_holds_the_run_configuration(toy_repo, run_directo
     ],
 )
 def test_recorded_run_manifest_holds_the_cost_and_the_credit_balance_before_and_after(
-    toy_repo, run_directory, cost_usd, credit_before, credit_after
+    toy_repo, run_directory, run_end_fields, cost_usd, credit_before, credit_after
 ):
-    end = recorded_run_end(
-        toy_repo.head(), cost_usd=cost_usd, credit_before=credit_before, credit_after=credit_after
-    )
-    manifest = finish_run(toy_repo.path, run_directory, end, recorded=True)
+    permit = RunPermit(commit=toy_repo.head())
+    end = RunEnd(**run_end_fields(cost_usd=cost_usd, credit_before=credit_before, credit_after=credit_after))
+    manifest = finish_run(toy_repo.path, run_directory, end, permit=permit)
     assert (manifest.cost_usd, manifest.credit_before, manifest.credit_after) == pytest.approx(
         (cost_usd, credit_before, credit_after)
     )
@@ -301,43 +247,31 @@ def test_recorded_run_manifest_holds_the_cost_and_the_credit_balance_before_and_
 
 @pytest.mark.parametrize(("diagnostics", "counts"), DIAGNOSTIC_COUNTS)
 def test_recorded_run_manifest_counts_diagnostics_per_code_per_document(
-    toy_repo, run_directory, diagnostics, counts
+    toy_repo, run_directory, run_end_fields, diagnostics, counts
 ):
-    end = recorded_run_end(toy_repo.head(), diagnostics=diagnostics)
-    manifest = finish_run(toy_repo.path, run_directory, end, recorded=True)
+    permit = RunPermit(commit=toy_repo.head())
+    end = RunEnd(**run_end_fields(diagnostics=diagnostics))
+    manifest = finish_run(toy_repo.path, run_directory, end, permit=permit)
     assert count_pairs(manifest.diagnostics) == counts
 
 
 @pytest.mark.parametrize(
     ("ending", "status"),
     [
-        pytest.param({}, "complete", id="every-cell-finished"),
+        pytest.param({"tables": FINISHED_TABLE}, "complete", id="every-cell-finished"),
+        pytest.param({"tables": FINISHED_TABLE, "failed_cells": ONE_FAILED_CELL}, "partial", id="a-cell-failed"),
+        pytest.param({"tables": {}, "failed_cells": TWO_FAILED_CELLS}, "partial", id="every-cell-failed"),
+        pytest.param({"tables": FINISHED_TABLE, "stopped": True}, "stopped", id="spend-cap"),
         pytest.param(
-            {"failed_cells": (FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),)},
-            "partial",
-            id="a-cell-failed",
-        ),
-        pytest.param(
-            {
-                "failed_cells": (
-                    FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),
-                    FailedCell(cell=REMOTE_BASELINE_CELL, error=RATE_LIMIT_ERROR),
-                ),
-                "tables": {},
-            },
-            "partial",
-            id="every-cell-failed",
-        ),
-        pytest.param(
-            {"stopped": True, "tables": {OPERATION_CELL: "query,recall_at_10\nq-001,0.82\n"}},
+            {"tables": FINISHED_TABLE, "failed_cells": ONE_FAILED_CELL, "stopped": True},
             "stopped",
-            id="spend-cap",
+            id="a-cell-failed-then-spend-cap",
         ),
     ],
 )
-def test_recorded_run_manifest_status_names_how_the_run_ended(toy_repo, run_directory, ending, status):
-    end = recorded_run_end(toy_repo.head(), **ending)
-    manifest = finish_run(toy_repo.path, run_directory, end, recorded=True)
+def test_recorded_run_manifest_status_names_how_the_run_ended(toy_repo, run_directory, run_end_fields, ending, status):
+    permit = RunPermit(commit=toy_repo.head())
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
     assert manifest.status == status
 
 
@@ -346,17 +280,12 @@ def test_recorded_run_manifest_status_names_how_the_run_ended(toy_repo, run_dire
     [
         pytest.param({}, [], id="no-cell-failed"),
         pytest.param(
-            {"failed_cells": (FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),)},
+            {"failed_cells": ONE_FAILED_CELL},
             [(REMOTE_OPERATION_CELL, PROVIDER_ERROR)],
             id="one-cell-failed",
         ),
         pytest.param(
-            {
-                "failed_cells": (
-                    FailedCell(cell=REMOTE_OPERATION_CELL, error=PROVIDER_ERROR),
-                    FailedCell(cell=REMOTE_BASELINE_CELL, error=RATE_LIMIT_ERROR),
-                ),
-            },
+            {"failed_cells": TWO_FAILED_CELLS},
             [(REMOTE_BASELINE_CELL, RATE_LIMIT_ERROR), (REMOTE_OPERATION_CELL, PROVIDER_ERROR)],
             id="two-cells-failed",
         ),
@@ -365,31 +294,16 @@ def test_recorded_run_manifest_status_names_how_the_run_ended(toy_repo, run_dire
             [(REMOTE_OPERATION_CELL, JSON_BODY_ERROR)],
             id="multi-line-json-provider-error",
         ),
+        pytest.param(
+            {"failed_cells": ONE_FAILED_CELL, "stopped": True},
+            [(REMOTE_OPERATION_CELL, PROVIDER_ERROR)],
+            id="a-cell-failed-then-spend-cap",
+        ),
     ],
 )
 def test_recorded_run_manifest_lists_each_failed_cell_with_the_provider_error(
-    toy_repo, run_directory, ending, listed
+    toy_repo, run_directory, run_end_fields, ending, listed
 ):
-    end = recorded_run_end(toy_repo.head(), **ending)
-    manifest = finish_run(toy_repo.path, run_directory, end, recorded=True)
+    permit = RunPermit(commit=toy_repo.head())
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
     assert sorted((failed.cell, failed.error) for failed in manifest.failed_cells) == listed
-
-
-def test_manifest_reader_loads_a_manifest_written_at_its_own_contract_version(tmp_path):
-    written = manifest_payload(read_version(RunManifest))
-    path = tmp_path / "manifest.json"
-    path.write_text(json.dumps(written), encoding="utf-8")
-    loaded = load_manifest(path)
-    assert json.loads(loaded.model_dump_json()) == written
-
-
-@pytest.mark.parametrize(("part", "step"), VERSION_CHANGES)
-def test_manifest_reader_refuses_a_manifest_at_another_contract_version_naming_both(tmp_path, part, step):
-    reader_version = read_version(RunManifest)
-    written_version = move_version_part(reader_version, part, step)
-    path = tmp_path / "manifest.json"
-    path.write_text(json.dumps(manifest_payload(written_version)), encoding="utf-8")
-    with pytest.raises(ValidationError) as refusal:
-        load_manifest(path)
-    messages = read_refusal_messages(refusal)
-    assert (written_version in messages, reader_version in messages) == (True, True)

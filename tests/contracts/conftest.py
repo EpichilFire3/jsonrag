@@ -517,12 +517,6 @@ def data_contracts():
     return DATA_CONTRACTS
 
 
-@pytest.fixture(name="read_version")
-def read_version_fixture():
-    """read_version, for tests: the version the code declares for a contract."""
-    return read_version
-
-
 @pytest.fixture(name="move_version_part")
 def move_version_part_fixture():
     """move_version_part, for tests: a version with one dotted part moved."""

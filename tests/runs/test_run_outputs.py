@@ -4,18 +4,20 @@ finished, its verdict. A recorded run in which a cell failed with a provider's e
 spend cap stopped, writes the tables of the cells that finished and its manifest, and no verdict
 (.spec/p1-harness-core.md, requirements 24, 25, 40 and 42).
 
+A scratch run is finished without a permit. A recorded run is finished with a RunPermit built here,
+because check_recordable refuses every repository while the frozen tier is at 0.x.
+
 The spec names no file, so what a run wrote is found by content anywhere under its directory: a
-table by its text, the verdict by its text, the manifest as a parsed JSON document.
+table by its text, the verdict by its text, the manifest as whatever RunManifest's reader accepts.
 """
 
-import json
-from dataclasses import replace
+from operator import methodcaller
 
 import pytest
+from pydantic import ValidationError
 
-from jsonrag.contracts import Diagnostic
-from jsonrag_eval.contracts import FailedCell
-from jsonrag_eval.runs import RunEnd, finish_run
+from jsonrag_eval.contracts import FailedCell, RunManifest
+from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
 
 OPERATION_CELL = "operation-bge-small"
 BASELINE_CELL = "baseline-bge-small"
@@ -26,31 +28,13 @@ BASELINE_TABLE = "query,recall_at_10,ndcg_at_10\nq-001,0.55,0.49\nq-002,0.41,0.3
 VERDICT = "Operation partitioning beats the fixed-size baseline on every workload."
 PROVIDER_ERROR = "HTTP 503 Service Unavailable: the embedding provider is overloaded"
 
-FAILED_CELL_ENDING = {"failed_cells": (FailedCell(cell=REMOTE_CELL, error=PROVIDER_ERROR),)}
-SPEND_CAP_ENDING = {"stopped": True, "tables": {OPERATION_CELL: OPERATION_TABLE}}
-
-
-def complete_run_end(commit):
-    """A run that finished both of its cells, with a verdict."""
-    return RunEnd(
-        commit=commit,
-        config='partition = "operation"\nembedder = "BAAI/bge-small-en-v1.5"\n',
-        model_revisions={"BAAI/bge-small-en-v1.5": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},
-        cost_usd=0.4375,
-        credit_before=12.5,
-        credit_after=12.0625,
-        diagnostics=(
-            Diagnostic(
-                code="ref.dangling",
-                severity="warning",
-                document="file:///corpus/openapi/petstore.json",
-                pointer="/paths/~1pets/get/responses/200/content/application~1json/schema",
-                message="#/components/schemas/Pets does not resolve",
-            ),
-        ),
-        tables={OPERATION_CELL: OPERATION_TABLE, BASELINE_CELL: BASELINE_TABLE},
-        verdict=VERDICT,
-    )
+COMPLETE = {"tables": {OPERATION_CELL: OPERATION_TABLE, BASELINE_CELL: BASELINE_TABLE}, "verdict": VERDICT}
+FAILED_CELL = {
+    "tables": {OPERATION_CELL: OPERATION_TABLE, BASELINE_CELL: BASELINE_TABLE},
+    "failed_cells": (FailedCell(cell=REMOTE_CELL, error=PROVIDER_ERROR),),
+    "verdict": VERDICT,
+}
+SPEND_CAP = {"tables": {OPERATION_CELL: OPERATION_TABLE}, "stopped": True, "verdict": VERDICT}
 
 
 def read_written_texts(directory):
@@ -68,93 +52,83 @@ def find_written(directory, texts):
     return [text for text in texts if any(text in content for content in written)]
 
 
-def parse_json(content):
-    """The JSON document a file holds, or None when it holds something else."""
+def parse_manifest(content):
+    """The manifest a file holds, read through RunManifest's reader, or None when it holds another
+    thing."""
     try:
-        return json.loads(content)
-    except json.JSONDecodeError:
+        return RunManifest.model_validate_json(content)
+    except ValidationError:
         return None
 
 
-def read_json_documents(directory):
-    """What each file under the run directory holds as a JSON document, None for the others."""
-    return [parse_json(content) for content in read_written_texts(directory)]
-
-
-# Working trees for a scratch run.
-
-
-def leave_the_tree_as_committed(repo):
-    """A clean tree at the tip of development."""
-
-
-def modify_a_tracked_file(repo):
-    repo.write("README.md", "Edited after the last commit.\n")
-
-
-def commit_on_a_branch_development_has_not_merged(repo):
-    repo.git("checkout", "--quiet", "-b", "feat/toy-experiment")
-    repo.write("experiment.toml", 'partition = "operation"\n')
-    repo.commit_all("Try an experiment development has not merged")
+def read_manifests(directory):
+    """What each file under the run directory holds as a manifest, None for the others."""
+    return [parse_manifest(content) for content in read_written_texts(directory)]
 
 
 @pytest.mark.parametrize(
-    "shape_the_tree",
+    "arrange",
     [
-        pytest.param(leave_the_tree_as_committed, id="clean-at-development"),
-        pytest.param(modify_a_tracked_file, id="dirty-tree"),
-        pytest.param(commit_on_a_branch_development_has_not_merged, id="head-not-reachable-from-development"),
+        pytest.param(methodcaller("leave_as_committed"), id="clean-at-development"),
+        pytest.param(methodcaller("modify_tracked_file"), id="dirty-tree"),
+        pytest.param(methodcaller("commit_off_development"), id="head-not-reachable-from-development"),
     ],
 )
-def test_scratch_run_writes_no_table_manifest_or_verdict_from_any_tree(toy_repo, run_directory, shape_the_tree):
-    shape_the_tree(toy_repo)
-    end = complete_run_end(toy_repo.head())
-    finish_run(toy_repo.path, run_directory, end, recorded=False)
+def test_scratch_run_writes_no_table_manifest_or_verdict_from_any_tree(
+    toy_repo, run_directory, run_end_fields, arrange
+):
+    arrange(toy_repo)
+    end = RunEnd(**run_end_fields(**COMPLETE))
+    finish_run(toy_repo.path, run_directory, end, permit=None)
     assert sorted(run_directory.rglob("*")) == []
 
 
 @pytest.mark.parametrize(
     ("ending", "finished_tables"),
     [
-        pytest.param({}, [OPERATION_TABLE, BASELINE_TABLE], id="complete"),
-        pytest.param(FAILED_CELL_ENDING, [OPERATION_TABLE, BASELINE_TABLE], id="failed-cell"),
-        pytest.param(SPEND_CAP_ENDING, [OPERATION_TABLE], id="spend-cap"),
+        pytest.param(COMPLETE, [OPERATION_TABLE, BASELINE_TABLE], id="complete"),
+        pytest.param(FAILED_CELL, [OPERATION_TABLE, BASELINE_TABLE], id="failed-cell"),
+        pytest.param(SPEND_CAP, [OPERATION_TABLE], id="spend-cap"),
     ],
 )
-def test_recorded_run_writes_the_tables_of_the_cells_that_finished(toy_repo, run_directory, ending, finished_tables):
-    end = replace(complete_run_end(toy_repo.head()), **ending)
-    finish_run(toy_repo.path, run_directory, end, recorded=True)
+def test_recorded_run_writes_the_tables_of_the_cells_that_finished(
+    toy_repo, run_directory, run_end_fields, ending, finished_tables
+):
+    permit = RunPermit(commit=toy_repo.head())
+    finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
     assert find_written(run_directory, finished_tables) == finished_tables
 
 
 @pytest.mark.parametrize(
     "ending",
     [
-        pytest.param({}, id="complete"),
-        pytest.param(FAILED_CELL_ENDING, id="failed-cell"),
-        pytest.param(SPEND_CAP_ENDING, id="spend-cap"),
+        pytest.param(COMPLETE, id="complete"),
+        pytest.param(FAILED_CELL, id="failed-cell"),
+        pytest.param(SPEND_CAP, id="spend-cap"),
     ],
 )
-def test_recorded_run_writes_the_manifest_it_returns(toy_repo, run_directory, ending):
-    end = replace(complete_run_end(toy_repo.head()), **ending)
-    manifest = finish_run(toy_repo.path, run_directory, end, recorded=True)
-    assert json.loads(manifest.model_dump_json()) in read_json_documents(run_directory)
+def test_recorded_run_writes_the_manifest_it_returns(toy_repo, run_directory, run_end_fields, ending):
+    permit = RunPermit(commit=toy_repo.head())
+    manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
+    assert manifest in read_manifests(run_directory)
 
 
-def test_recorded_run_that_finished_every_cell_writes_its_verdict(toy_repo, run_directory):
-    end = complete_run_end(toy_repo.head())
-    finish_run(toy_repo.path, run_directory, end, recorded=True)
+def test_recorded_run_that_finished_every_cell_writes_its_verdict(toy_repo, run_directory, run_end_fields):
+    permit = RunPermit(commit=toy_repo.head())
+    finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**COMPLETE)), permit=permit)
     assert find_written(run_directory, [VERDICT]) == [VERDICT]
 
 
 @pytest.mark.parametrize(
     "ending",
     [
-        pytest.param(FAILED_CELL_ENDING, id="failed-cell"),
-        pytest.param(SPEND_CAP_ENDING, id="spend-cap"),
+        pytest.param(FAILED_CELL, id="failed-cell"),
+        pytest.param(SPEND_CAP, id="spend-cap"),
     ],
 )
-def test_recorded_run_that_did_not_finish_every_cell_writes_no_verdict(toy_repo, run_directory, ending):
-    end = replace(complete_run_end(toy_repo.head()), **ending)
-    finish_run(toy_repo.path, run_directory, end, recorded=True)
+def test_recorded_run_that_did_not_finish_every_cell_writes_no_verdict(
+    toy_repo, run_directory, run_end_fields, ending
+):
+    permit = RunPermit(commit=toy_repo.head())
+    finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
     assert find_written(run_directory, [VERDICT]) == []
