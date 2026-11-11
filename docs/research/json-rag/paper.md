@@ -695,7 +695,7 @@ REST-derived tools a search-then-call gateway came within 8.4 points of oracle t
 and live-server benchmarks still show low end-to-end success with retrieval as the dominant failure
 [35][36][60] (T2-072..086). 2026 work adds query rewriting co-trained with the encoder [59], a
 semantic tool discovery datapoint (97.1 percent hit@3 on 121 tools) [67], a human-like query set
-showing synthetic queries overstate retrieval quality [61], and the description-smell audit [62]
+for MCP tool retrieval, which argues that existing tool benchmarks lack human-like queries [61], and the description-smell audit [62]
 (V2).
 
 Structured and semi-structured RAG. STaRK frames retrieval over knowledge bases that mix text and
@@ -1435,8 +1435,9 @@ library found [98]; (g) flat-text tool search in the style of Anthropic's BM25 v
 
 Protocol. Pin corpus commits and embedding model versions; cache embeddings; report A/A noise by
 re-running the control; report per-dataset results, not only means; use paired tests across queries
-and report effect sizes; separate LLM-style from human-persona-style queries, because synthetic queries
-overstate retrieval quality [61]. Use exact (brute-force) vector search in quality runs, so
+and report effect sizes; separate LLM-style from human-persona-style queries, because writers who see the target
+inflate lexical overlap [159], synthetic test collections score systems higher than human-written
+ones [160], and they favour systems built on the model that wrote them [161]. Use exact (brute-force) vector search in quality runs, so
 approximate-search noise cannot enter results; since retrieval is then deterministic, its noise is
 query sampling, estimated by paired bootstrap over queries.
 
@@ -1703,6 +1704,9 @@ Corpora and other document families
 - [156] Speakeasy Gram: dynamic toolsets docs and repository (AGPL-3.0). https://www.speakeasy.com/docs/gram/build-mcp/dynamic-toolsets ; https://github.com/speakeasy-api/gram (P; changelog details via search snippets only)
 - [157] Composio Tool Router. https://docs.composio.dev/tool-router/overview (P)
 - [158] Pinecone. Knowledge infrastructure for agents (Nexus), 2026-05-04. https://pinecone.io/blog/knowledge-infrastructure-for-agents/ (vendor)
+- [159] K. Lee, M.-W. Chang, K. Toutanova. Latent Retrieval for Weakly Supervised Open Domain Question Answering (ORQA). ACL 2019; arXiv:1906.00300. https://arxiv.org/abs/1906.00300 (P; accessed 2026-11-11)
+- [160] H. A. Rahmani et al. Synthetic Test Collections for Retrieval Evaluation. SIGIR 2024; arXiv:2405.07767. https://arxiv.org/abs/2405.07767 (P; accessed 2026-11-11)
+- [161] H. A. Rahmani et al. Towards Understanding Bias in Synthetic Data for Evaluation. CIKM 2025; arXiv:2506.10301. https://arxiv.org/abs/2506.10301 (P; accessed 2026-11-11)
 
 ## Appendix A. The original question, clause by clause
 
