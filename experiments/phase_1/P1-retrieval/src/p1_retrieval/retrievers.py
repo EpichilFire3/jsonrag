@@ -113,14 +113,16 @@ class DenseRetriever:
 
 
 class HybridRetriever:
-    """Reciprocal rank fusion of two retrievers, over the candidates that meet the filters."""
+    """Reciprocal rank fusion of dense and bm25-ident, over the candidates that meet the filters. A list
+    ranks a candidate only when it scores it: dense scores every candidate, bm25 only those sharing a
+    token with the query, so unmatched candidates take no term from it rather than ranks in index order."""
 
     def __init__(self, dense: Retriever, bm25_ident: Retriever) -> None:
-        self._members = (dense, bm25_ident)
+        self._members = ((dense, -np.inf), (bm25_ident, 0.0))
 
     def index(self, entries: Sequence[Entry]) -> None:
         self._entries = entries
-        for member in self._members:
+        for member, _ in self._members:
             member.index(entries)
 
     def retrieve(
@@ -134,10 +136,11 @@ class HybridRetriever:
     ) -> list[Ranked]:
         positions = admitted(self._entries, candidates, explicit, extracted)
         fused = np.zeros(len(self._entries))
-        for member in self._members:
+        for member, floor in self._members:
             ranking = member.retrieve(query, len(positions), candidates=positions, explicit=(), extracted=())
             for rank, hit in enumerate(ranking, start=1):
-                fused[hit.position] += 1 / (RRF_CONSTANT + rank)
+                if hit.score > floor:
+                    fused[hit.position] += 1 / (RRF_CONSTANT + rank)
         return rank_best_first(fused, positions, k)
 
 
