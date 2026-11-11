@@ -1,0 +1,143 @@
+"""The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
+import json
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Mapping, Sequence
+from typing import Protocol
+
+import numpy as np
+from pydantic import BaseModel, JsonValue
+
+from jsonrag.contracts import InputMode
+from jsonrag.protocols import Embedder, Vectors
+
+ATTEMPTS = 5
+BACKOFF_SECONDS = 1.0
+TIMEOUT_SECONDS = 120.0
+
+
+class ProviderError(Exception):
+    """The provider's own answer, kept whole: a failed cell reports it verbatim."""
+
+    def __init__(self, status: int, body: str):
+        super().__init__(f"HTTP {status}: {body}")
+        self.status = status
+        self.body = body
+
+
+class SpendMeter(Protocol):
+    def check(self) -> None:
+        """Raises when the spend cap is already reached; called before each call is sent."""
+        ...
+
+    def record(self, cost: float) -> None:
+        """Logs one paid call's cost; raises when the logged total has reached the cap."""
+        ...
+
+
+class _Usage(BaseModel):
+    cost: float | None = None
+
+
+class _Priced(BaseModel):
+    usage: _Usage | None = None
+
+
+class _Item(BaseModel):
+    index: int
+    embedding: list[float]
+
+
+class _Embeddings(BaseModel):
+    data: list[_Item]
+
+
+def send_json(
+    url: str,
+    api_key: str,
+    body: Mapping[str, JsonValue] | None = None,
+    meter: SpendMeter | None = None,
+    backoff: float = BACKOFF_SECONDS,
+) -> dict[str, JsonValue]:
+    """POST body as JSON, or GET when body is None. HTTP 429 and 5xx are retried with doubling
+    backoff, ATTEMPTS tries in all; any other failure raises at once."""
+    if meter:
+        meter.check()
+    request = urllib.request.Request(
+        url,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+    )
+    attempt = 0
+    while True:
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+                payload: dict[str, JsonValue] = json.load(response)
+        except urllib.error.HTTPError as error:
+            attempt += 1
+            if (error.code != 429 and error.code < 500) or attempt == ATTEMPTS:
+                raise ProviderError(error.code, error.read().decode(errors="replace")) from error
+            time.sleep(backoff * 2 ** (attempt - 1))
+        else:
+            usage = _Priced.model_validate(payload).usage
+            if meter and usage and usage.cost is not None:
+                meter.record(usage.cost)
+            return payload
+
+
+class HttpEmbedder(Embedder):
+    """An OpenAI-compatible /embeddings endpoint. routing has no default: a caller states where
+    the provider may send the content, an empty mapping included."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        revision: str,
+        input_limit: int,
+        prefixes: Mapping[InputMode, str],
+        token_counter: Callable[[str], int],
+        routing: Mapping[str, JsonValue],
+        meter: SpendMeter | None = None,
+        backoff: float = BACKOFF_SECONDS,
+    ):
+        """token_counter counts one text in the model's own tokenizer, special tokens included."""
+        self._url = f"{base_url.rstrip('/')}/embeddings"
+        self._api_key = api_key
+        self._model = model
+        self._revision = revision
+        self._input_limit = input_limit
+        self._prefixes = prefixes
+        self._token_counter = token_counter
+        self._routing = routing
+        self._meter = meter
+        self._backoff = backoff
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    @property
+    def revision(self) -> str:
+        return self._revision
+
+    @property
+    def input_limit(self) -> int:
+        return self._input_limit
+
+    def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
+        return [self._token_counter(f"{self._prefixes[mode]}{text}") for text in texts]
+
+    def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
+        body: dict[str, JsonValue] = {
+            "model": self._model,
+            "input": [f"{self._prefixes[mode]}{text}" for text in texts],
+        }
+        if self._routing:
+            body["provider"] = dict(self._routing)
+        payload = send_json(self._url, self._api_key, body, self._meter, self._backoff)
+        items = sorted(_Embeddings.model_validate(payload).data, key=lambda item: item.index)
+        return np.array([item.embedding for item in items], dtype=np.float32)
