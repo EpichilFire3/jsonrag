@@ -2,7 +2,6 @@
 variants included. Each check_ function raises ConformanceError naming the property that failed."""
 import asyncio
 import hashlib
-import re
 import secrets
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -12,6 +11,7 @@ import numpy as np
 from pydantic import JsonValue
 
 from jsonrag.contracts import InputMode, Segment, UnitGraph
+from jsonrag.pointers import resolve
 from jsonrag.protocols import Adapter, CacheKey, Embedder, EmbeddingCache, Vectors
 from jsonrag.provisional import Constraint, Entry, Filter, PartitionStrategy, Retriever, TextBuilder
 
@@ -26,15 +26,10 @@ def _require(condition: bool, message: str) -> None:
 
 
 def _resolves(document: JsonValue, pointer: str) -> bool:
-    node = document
-    for token in pointer.split("/")[1:]:
-        token = token.replace("~1", "/").replace("~0", "~")
-        if isinstance(node, dict) and token in node:
-            node = node[token]
-        elif isinstance(node, list) and re.fullmatch(r"0|[1-9][0-9]*", token) and int(token) < len(node):
-            node = node[int(token)]
-        else:
-            return False
+    try:
+        resolve(document, pointer)
+    except LookupError:
+        return False
     return True
 
 
