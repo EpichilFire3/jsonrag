@@ -8,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pydantic import JsonValue
 
-from jsonrag.contracts import InputMode, UnitGraph
+from jsonrag.contracts import InputMode, Sha256, UnitGraph
 
 Vectors = NDArray[np.float32]
 
@@ -69,7 +69,7 @@ class CacheKey(NamedTuple):
     model: str
     revision: str
     input_mode: InputMode
-    sha256: str  # of the exact input text
+    sha256: Sha256  # of the exact input text
 
 
 class EmbeddingCache(Protocol):
