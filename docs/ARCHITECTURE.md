@@ -30,7 +30,10 @@ Modules are listed at module level, not file level.
   behaviour contract, runnable against any implementation; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
-  run manifest contract; `schemas/` its exported JSON Schema.
+  run manifest contract; `runs` decides whether a run may record (clean
+  tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
+  and writes a recorded run's tables, manifest and verdict; `schemas/` the
+  manifest's exported JSON Schema.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
 - `tests/`: the pytest suite for both packages.
@@ -72,6 +75,9 @@ harness, whose commands are in its `harness/README.md`.
   on inputs.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
+- A recorded run starts only from a clean tree at a commit reachable from
+  `development` with every frozen-tier contract at 1.0 or later; a scratch
+  run writes no results and no verdict.
 - Every data contract carries its own `schema_version`; a reader refuses
   an artifact whose version differs (in the major version, or in any part
   while at 0.x) and names both. Its JSON Schema is committed, and a test
