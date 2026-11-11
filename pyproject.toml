@@ -13,6 +13,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "jsonrag-eval",
+    "p1-retrieval",
     "pytest>=9.2",
 ]
 
@@ -25,6 +26,7 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 jsonrag-eval = { workspace = true }
+p1-retrieval = { workspace = true }
 
 [tool.uv.workspace]
-members = ["eval"]
+members = ["eval", "experiments/phase_1/P1-retrieval"]
