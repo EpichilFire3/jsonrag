@@ -32,7 +32,9 @@ Modules are listed at module level, not file level.
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
   never imported by the product. `retrievers` holds bm25-default,
-  bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion).
+  bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
+  `constraints` holds the one definition of when filterable values meet
+  a constraint, shared by the retrievers and the filter.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.

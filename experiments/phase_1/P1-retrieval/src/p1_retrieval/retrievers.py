@@ -16,9 +16,9 @@ from p1_retrieval.constraints import admits
 RRF_CONSTANT = 60
 
 # A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
-# capitalised word (the "ID" of "userIDList"), or an underscore, which the default token pattern keeps
-# inside a word.
-_IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|_")
+# capitalised word of two or more lower-case letters (the "ID" of "userIDList", not the "Ds" of "IDs"), or
+# an underscore, which the default token pattern keeps inside a word.
+_IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})|_")
 
 
 def tokenize_default(text: str) -> list[str]:
