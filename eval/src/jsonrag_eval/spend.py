@@ -46,17 +46,19 @@ class CostLog:
             self.total += cost
             self.check()
 
-    def meter(self, price_per_token: float | None) -> "ModelMeter":
-        return ModelMeter(self, price_per_token)
+    def meter(self, price_per_token: float | None, is_paid: bool) -> "ModelMeter":
+        return ModelMeter(self, price_per_token, is_paid)
 
 
 class ModelMeter:
     """Logs one model's paid calls. A reply without usage.cost is logged at the configured price per
-    token, marked estimated, and counts toward the cap; with no price the call fails closed."""
+    token, marked estimated, and counts toward the cap; with no price the call fails closed. A free
+    model's reply without a cost, and no configured price, logs nothing."""
 
-    def __init__(self, log: CostLog, price_per_token: float | None):
+    def __init__(self, log: CostLog, price_per_token: float | None, is_paid: bool):
         self._log = log
         self._price = price_per_token
+        self._is_paid = is_paid
 
     def check(self) -> None:
         self._log.check()
@@ -64,6 +66,8 @@ class ModelMeter:
     def record(self, cost: float | None, tokens: int) -> None:
         if cost is not None:
             self._log.append(cost, estimated=False)
+        elif self._price is None and not self._is_paid:
+            return
         elif self._price is not None and tokens > 0:
             self._log.append(tokens * self._price, estimated=True)
         else:

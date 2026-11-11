@@ -70,11 +70,11 @@ class ClientFactory:
         check_route(self._data_class, provider, url, routing)
         return url
 
-    def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter | None:
-        """Local and Groq calls are free; a hosted call is paid unless the model is a free tier."""
-        if provider in ("local", "groq") or model.endswith(":free"):
-            return None
-        return self._cost_log.meter(price_per_token)
+    def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter:
+        """Every reply reporting usage.cost is logged, whatever the provider; a missing cost is
+        estimated only for a hosted provider's paid model."""
+        is_paid = provider not in ("local", "groq") and not model.endswith(":free")
+        return self._cost_log.meter(price_per_token, is_paid)
 
     def embedder(
         self,
