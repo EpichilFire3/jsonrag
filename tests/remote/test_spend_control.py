@@ -151,13 +151,20 @@ def test_estimated_cost_counts_toward_the_hard_cap(tmp_path, provider_stub, embe
     assert (stop.value.cap, stop.value.logged) == pytest.approx((0.5, 0.5))
 
 
-def test_reply_without_usage_cost_and_no_configured_price_raises_missing_cost(
-    tmp_path, provider_stub, embedder_arguments
-):
-    provider_stub.answer_embeddings([[0.0, 1.0]], cost=None, tokens=8)
-    embedder = paid_embedder(CostLog(tmp_path / "costs.tsv", hard_cap=10.0), embedder_arguments)
+def test_free_local_reply_without_usage_cost_and_no_price_logs_nothing(tmp_path, provider_stub, embedder_arguments):
+    log_path = tmp_path / "costs.tsv"
+    provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.25, tokens=4)
+    provider_stub.answer_embeddings([[1.0, 0.0]], cost=None, tokens=8)
+    embedder = paid_embedder(CostLog(log_path, hard_cap=10.0), embedder_arguments)
+    embedder.embed(["list all pets"], "document")
+    embedder.embed(["health check"], "document")
+    assert logged_costs(log_path) == pytest.approx([0.25])
+
+
+def test_meter_with_no_price_raises_missing_cost_for_a_reply_without_usage_cost(tmp_path):
+    meter = CostLog(tmp_path / "costs.tsv", hard_cap=10.0).meter(price_per_token=None)
     with pytest.raises(MissingCost):
-        embedder.embed(["list all pets"], "document")
+        meter.record(cost=None, tokens=8)
 
 
 def test_paid_call_below_the_hard_cap_completes(tmp_path, provider_stub, embedder_arguments):
