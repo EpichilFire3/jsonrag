@@ -14,19 +14,22 @@ from p1_retrieval.constraints import admits
 
 RRF_CONSTANT = 60
 
-# Word parts of one alphanumeric run: an acronym before a capitalised word (the "ID" of "userIDList"),
-# a capitalised or lower-case word, or digits.
-_WORD_PARTS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
-
-
-def split_identifiers(text: str) -> list[str]:
-    """Lower-case word parts of camelCase, snake_case, kebab-case and path segments."""
-    return [part.lower() for part in _WORD_PARTS.findall(text)]
+# A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
+# capitalised word (the "ID" of "userIDList"), or an underscore, which the default token pattern keeps
+# inside a word.
+_IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|_")
 
 
 def tokenize_default(text: str) -> list[str]:
-    """The library's default tokenizer: lower-case word runs of two or more characters."""
+    """The library's default tokenizer: lower-case, word runs of two or more characters, English
+    stopwords dropped."""
     return bm25s.tokenize(text, return_ids=False, show_progress=False)[0]
+
+
+def split_identifiers(text: str) -> list[str]:
+    """The default tokenizer after identifiers are cut at camelCase, snake_case, kebab-case and path
+    segment boundaries, so bm25-default and bm25-ident differ only in that splitting."""
+    return tokenize_default(_IDENTIFIER_BOUNDARY.sub(" ", text))
 
 
 def admitted(
