@@ -19,7 +19,8 @@ import only `corpuslib.py` from this directory. To rebuild after an intended cha
 `build.py --write-sums` and review the SHA256SUMS diff.
 
 Verified on 2026-11-09 from an empty `data/`: 407/407 downloads matched their locked sha256, 421/421 built files
-matched `SHA256SUMS`, and verify reported 0 failures.
+matched `SHA256SUMS`, and verify reported 0 failures. Re-verified on 2026-11-11 after the expansion below: 427/427
+downloads, 447/447 built files, 0 failures.
 
 ## Restrictions (read before using the data)
 
@@ -49,8 +50,12 @@ eval/corpus/
   fetch.py build.py verify.py
   annotations/         what we authored or derived (NOTICE lists the source licences)
     w-rest/gold_corrections.json   6 corrections to upstream RestBench gold calls
-    w-guru/queries.jsonl           500 queries (ours)
-    w-guru/query_meta.jsonl        slot kind (op / field / two-op) and persona per query
+    w-guru/queries.jsonl           887 queries (ours)
+    w-guru/query_meta.jsonl        slot kind (op / field / two-op), persona and author per query
+    w-guru/gold_equiv.jsonl        gold equivalence sets for every query on a document with more than 10 operations
+    w-guru/validation.jsonl        validation dispositions (see "Expansion 2026-11-11")
+    w-big/queries.jsonl            300 queries (ours), 100 per specification
+    w-big/query_meta.jsonl, w-big/gold_equiv.jsonl, w-big/validation.jsonl   as for w-guru
     w-guru/sample.json             sampling record: seeds, strata, original draw, replacement draw and its walk log
     w-guru/licences.json           per-doc licence, holder, where the statement was read (URL)
     w-pm/queries.jsonl             200 queries (ours)
@@ -86,8 +91,8 @@ Style labels:
 |---|---|---|---|---|---|---|
 | w-rest | 2 | 94 | 157 | benchmark 157 | 143 | 0 |
 | w-soc | 55 domain dirs / 275 specs | 2,750 | 550 | benchmark 550 | 537 | 0 |
-| w-big | 3 | 3,056 | 0 | - | - | - |
-| w-guru | 50 | 1,004 | 500 | llm 250, human 250 | 42 | 100 (llm 58, human 42) |
+| w-big | 3 | 3,056 | 300 | llm 150, human 150 | 30 | 60 (llm 24, human 36) |
+| w-guru | 70 | 3,823 | 887 | llm 443, human 444 | 81 | 175 (llm 92, human 83) |
 | w-pm | 20 | 1,762 requests | 200 | llm 100, human 100 | 20 | 0 |
 
 ## Sources, licences and holders
@@ -180,6 +185,42 @@ summary or description, so those queries were written from paths, operationIds a
 are unrelated and are phrased as compound requests. Generic Azure list wrapper fields (`value`, `nextLink`) occur as
 field targets.
 
+## Expansion 2026-11-11 (w-guru and w-big)
+
+Why: P1-retrieval decides on queries whose document has more than 10 operations (smaller documents return every
+operation in the top 10), and the original sample had only 200 such queries. The expansion grows that decision set
+to 587 queries over 40 documents and gives w-big its first queries, as a large-scale stratum.
+
+- **20 new w-guru documents** (guru-71..guru-90): the original population, restricted to documents with 21 to 400
+  operations, excluding the current and removed documents and the providers excluded by the replacement draw;
+  seed3 = 202611113, candidates sorted by path then `random.Random(f"{seed3}:big20").shuffle`, walked with the
+  replacement draw's licence rule until 20 verified (78 examined, 58 rejected). Record: `sample.json`
+  `expansion_2026_11_11`. 2,823 operations.
+- **Slots, fixed before any text was written.** 10 more on each of the 20 documents with more than 10 operations
+  (ids `-11..-20`, `random.Random(f"20261111:{doc}:v2")`, targets drawn first from operations not yet targeted); the
+  original method for the new documents; 100 per w-big specification (`random.Random(f"20261111:big:{spec}")`, 50
+  llm + 50 human, 20 field, 10 two-op), with per-specification boilerplate lists that exclude paging, envelope and
+  transport fields.
+- **Second author.** In every w-guru document, `random.Random(f"20261111:author:{doc}")` assigns 5 of the 10 new
+  slots to `qwen/qwen3-235b-a22b-2507` (open weights; temperature 0.7) and 5 to Claude. The author is recorded in
+  `query_meta.jsonl`; the second author's text is never edited. All w-big queries are Claude's.
+- **Gold equivalence sets.** For each gold operation, the other operations of the same document that answer the
+  query as written equally well: the same action on the same resource, differing only by scope, variant (alias,
+  alternative path, watch) or representation. Most sets are empty: w-guru 23 equivalents over 588 rows, w-big 83
+  over 300 (mostly Kubernetes versions and watch variants).
+- **Validation.** Near-duplicates: bge-small-en-v1.5 cosine of 0.80 or more within a document; pairs with the same
+  gold were rewritten (Claude) or dropped (second author); pairs with different gold were kept. Answerability:
+  `mistralai/mistral-small-2603`, which never saw the gold, picked up to 5 operations from the document's full
+  list; a query was flagged when no gold operation or equivalent was among them, and every flag was reviewed.
+  Outcome: 13 second-author queries dropped, 11 Claude queries rewritten, 3 equivalents added, 1 original query
+  left for human review (guru-63-03); the original 500 queries were never changed. Human-persona queries are flagged
+  more often by design, because they avoid the specification's vocabulary.
+- **Cost.** USD 0.31 logged (second author 0.02, validation 0.29), every call through OpenRouter with
+  `data_collection: "deny"`. Only openly licensed documents were sent.
+
+The scripts, prompts, raw second-author replies, answerability picks and cost logs are in commit 3dd3bfc under
+`eval/corpus/authoring/expansion-2026-11-11/`; they are not needed to rebuild the corpus.
+
 ## w-pm: Postman collections
 
 20 Postman Collection v2.1 files from GitHub, permissive licences only, chosen by scanning about 640 candidate files
@@ -210,11 +251,12 @@ labelled Apache-2.0".
 
 ## How the queries were authored
 
-No LLM API was used. All 700 w-guru and w-pm queries were written by Claude (the coding agent that built the corpus),
+For the original 700 w-guru and w-pm queries no LLM API was used: they were written by Claude (the coding agent that built the corpus),
 in parallel sub-sessions of the same model. Each sub-session saw only the seeded brief for its slots (the target
 operation's method, path, operationId, summary, description and parameters; for field slots, the field's name,
 location, type, enum and description) and could look up the source document. Targets and gold were fixed before any
-text was written and never changed by the authors. No query has been validated by a human.
+text was written and never changed by the authors. The 2026-11-11 expansion added a second author and automated
+validation (above). No query has been validated by a human.
 
 ## Licence of the annotations
 
