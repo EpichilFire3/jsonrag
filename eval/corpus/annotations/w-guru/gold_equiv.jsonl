@@ -17,6 +17,7 @@
 {"id": "guru-29-17", "equiv": [[]]}
 {"id": "guru-29-18", "equiv": [[], []]}
 {"id": "guru-29-19", "equiv": [[]]}
+{"id": "guru-29-20", "equiv": [[]]}
 {"id": "guru-31-01", "equiv": [[]]}
 {"id": "guru-31-02", "equiv": [[]]}
 {"id": "guru-31-03", "equiv": [[]]}
@@ -50,6 +51,7 @@
 {"id": "guru-32-11", "equiv": [[]]}
 {"id": "guru-32-12", "equiv": [[]]}
 {"id": "guru-32-13", "equiv": [[]]}
+{"id": "guru-32-14", "equiv": [[]]}
 {"id": "guru-32-15", "equiv": [[], []]}
 {"id": "guru-32-16", "equiv": [[]]}
 {"id": "guru-32-17", "equiv": [[]]}
@@ -87,6 +89,7 @@
 {"id": "guru-36-09", "equiv": [[]]}
 {"id": "guru-36-10", "equiv": [[]]}
 {"id": "guru-36-11", "equiv": [[]]}
+{"id": "guru-36-12", "equiv": [[], []]}
 {"id": "guru-36-13", "equiv": [[]]}
 {"id": "guru-36-14", "equiv": [[]]}
 {"id": "guru-36-15", "equiv": [[]]}
@@ -147,6 +150,7 @@
 {"id": "guru-41-10", "equiv": [[]]}
 {"id": "guru-41-11", "equiv": [[]]}
 {"id": "guru-41-12", "equiv": [[]]}
+{"id": "guru-41-13", "equiv": [[]]}
 {"id": "guru-41-14", "equiv": [[]]}
 {"id": "guru-41-15", "equiv": [[]]}
 {"id": "guru-41-16", "equiv": [[]]}
@@ -168,6 +172,7 @@
 {"id": "guru-42-12", "equiv": [[]]}
 {"id": "guru-42-13", "equiv": [[]]}
 {"id": "guru-42-14", "equiv": [[]]}
+{"id": "guru-42-15", "equiv": [[], []]}
 {"id": "guru-42-16", "equiv": [[]]}
 {"id": "guru-42-17", "equiv": [[]]}
 {"id": "guru-42-18", "equiv": [[]]}
@@ -183,6 +188,7 @@
 {"id": "guru-43-08", "equiv": [[]]}
 {"id": "guru-43-09", "equiv": [[]]}
 {"id": "guru-43-10", "equiv": [[]]}
+{"id": "guru-43-11", "equiv": [[]]}
 {"id": "guru-43-12", "equiv": [[]]}
 {"id": "guru-43-13", "equiv": [[]]}
 {"id": "guru-43-14", "equiv": [[]]}
@@ -207,6 +213,7 @@
 {"id": "guru-44-13", "equiv": [[]]}
 {"id": "guru-44-14", "equiv": [[]]}
 {"id": "guru-44-15", "equiv": [[]]}
+{"id": "guru-44-16", "equiv": [[], []]}
 {"id": "guru-44-17", "equiv": [[]]}
 {"id": "guru-44-18", "equiv": [[]]}
 {"id": "guru-44-19", "equiv": [[]]}
@@ -231,7 +238,6 @@
 {"id": "guru-45-18", "equiv": [[]]}
 {"id": "guru-45-19", "equiv": [[]]}
 {"id": "guru-45-20", "equiv": [[]]}
-{"id": "guru-54-06", "equiv": [[["GET", "/search"]]]}
 {"id": "guru-63-01", "equiv": [[]]}
 {"id": "guru-63-02", "equiv": [[]]}
 {"id": "guru-63-03", "equiv": [[]]}
@@ -242,6 +248,7 @@
 {"id": "guru-63-08", "equiv": [[]]}
 {"id": "guru-63-09", "equiv": [[]]}
 {"id": "guru-63-10", "equiv": [[]]}
+{"id": "guru-63-11", "equiv": [[]]}
 {"id": "guru-63-12", "equiv": [[], []]}
 {"id": "guru-63-13", "equiv": [[]]}
 {"id": "guru-63-14", "equiv": [[]]}
@@ -266,6 +273,7 @@
 {"id": "guru-64-13", "equiv": [[]]}
 {"id": "guru-64-14", "equiv": [[]]}
 {"id": "guru-64-15", "equiv": [[]]}
+{"id": "guru-64-16", "equiv": [[]]}
 {"id": "guru-64-17", "equiv": [[]]}
 {"id": "guru-64-18", "equiv": [[]]}
 {"id": "guru-64-19", "equiv": [[]]}
@@ -283,6 +291,7 @@
 {"id": "guru-65-11", "equiv": [[]]}
 {"id": "guru-65-12", "equiv": [[]]}
 {"id": "guru-65-13", "equiv": [[]]}
+{"id": "guru-65-14", "equiv": [[]]}
 {"id": "guru-65-15", "equiv": [[], []]}
 {"id": "guru-65-16", "equiv": [[]]}
 {"id": "guru-65-17", "equiv": [[]]}
@@ -328,6 +337,7 @@
 {"id": "guru-67-17", "equiv": [[]]}
 {"id": "guru-67-18", "equiv": [[]]}
 {"id": "guru-67-19", "equiv": [[], []]}
+{"id": "guru-67-20", "equiv": [[]]}
 {"id": "guru-68-01", "equiv": [[]]}
 {"id": "guru-68-02", "equiv": [[]]}
 {"id": "guru-68-03", "equiv": [[]]}
@@ -343,6 +353,7 @@
 {"id": "guru-68-13", "equiv": [[]]}
 {"id": "guru-68-14", "equiv": [[]]}
 {"id": "guru-68-15", "equiv": [[], []]}
+{"id": "guru-68-16", "equiv": [[]]}
 {"id": "guru-68-17", "equiv": [[]]}
 {"id": "guru-68-18", "equiv": [[]]}
 {"id": "guru-68-19", "equiv": [[]]}
@@ -386,6 +397,7 @@
 {"id": "guru-70-17", "equiv": [[]]}
 {"id": "guru-70-18", "equiv": [[]]}
 {"id": "guru-70-19", "equiv": [[]]}
+{"id": "guru-70-20", "equiv": [[]]}
 {"id": "guru-71-01", "equiv": [[]]}
 {"id": "guru-71-02", "equiv": [[]]}
 {"id": "guru-71-03", "equiv": [[]]}
@@ -409,6 +421,7 @@
 {"id": "guru-73-01", "equiv": [[]]}
 {"id": "guru-73-02", "equiv": [[]]}
 {"id": "guru-73-03", "equiv": [[], []]}
+{"id": "guru-73-04", "equiv": [[]]}
 {"id": "guru-73-05", "equiv": [[]]}
 {"id": "guru-73-06", "equiv": [[]]}
 {"id": "guru-73-07", "equiv": [[]]}
@@ -425,6 +438,7 @@
 {"id": "guru-74-08", "equiv": [[], []]}
 {"id": "guru-74-09", "equiv": [[]]}
 {"id": "guru-74-10", "equiv": [[]]}
+{"id": "guru-75-01", "equiv": [[]]}
 {"id": "guru-75-02", "equiv": [[]]}
 {"id": "guru-75-03", "equiv": [[]]}
 {"id": "guru-75-04", "equiv": [[], []]}
@@ -442,6 +456,7 @@
 {"id": "guru-76-06", "equiv": [[]]}
 {"id": "guru-76-07", "equiv": [[]]}
 {"id": "guru-76-08", "equiv": [[], []]}
+{"id": "guru-76-09", "equiv": [[]]}
 {"id": "guru-76-10", "equiv": [[]]}
 {"id": "guru-77-01", "equiv": [[["PUT", "/authentication/appkey"]]]}
 {"id": "guru-77-02", "equiv": [[], []]}
@@ -467,7 +482,10 @@
 {"id": "guru-79-02", "equiv": [[]]}
 {"id": "guru-79-03", "equiv": [[]]}
 {"id": "guru-79-04", "equiv": [[]]}
+{"id": "guru-79-05", "equiv": [[]]}
 {"id": "guru-79-06", "equiv": [[]]}
+{"id": "guru-79-07", "equiv": [[["GET", "/homepagev2"]]]}
+{"id": "guru-79-08", "equiv": [[], []]}
 {"id": "guru-79-09", "equiv": [[]]}
 {"id": "guru-79-10", "equiv": [[]]}
 {"id": "guru-80-01", "equiv": [[]]}
@@ -486,6 +504,7 @@
 {"id": "guru-81-04", "equiv": [[]]}
 {"id": "guru-81-05", "equiv": [[]]}
 {"id": "guru-81-06", "equiv": [[]]}
+{"id": "guru-81-07", "equiv": [[["GET", "/v3/payees/payors/{payorId}/invitationStatus"]]]}
 {"id": "guru-81-08", "equiv": [[["GET", "/v3/paymentaudit/payouts"]]]}
 {"id": "guru-81-09", "equiv": [[]]}
 {"id": "guru-81-10", "equiv": [[["POST", "/v3/payees/{payeeId}/invite"]], [["GET", "/v3/payees/batch/{batchId}"]]]}
@@ -503,6 +522,7 @@
 {"id": "guru-83-02", "equiv": [[], []]}
 {"id": "guru-83-03", "equiv": [[]]}
 {"id": "guru-83-04", "equiv": [[]]}
+{"id": "guru-83-05", "equiv": [[]]}
 {"id": "guru-83-06", "equiv": [[]]}
 {"id": "guru-83-07", "equiv": [[]]}
 {"id": "guru-83-08", "equiv": [[]]}
@@ -515,6 +535,7 @@
 {"id": "guru-84-05", "equiv": [[]]}
 {"id": "guru-84-06", "equiv": [[]]}
 {"id": "guru-84-07", "equiv": [[]]}
+{"id": "guru-84-08", "equiv": [[]]}
 {"id": "guru-84-09", "equiv": [[]]}
 {"id": "guru-84-10", "equiv": [[]]}
 {"id": "guru-85-01", "equiv": [[]]}
@@ -536,6 +557,7 @@
 {"id": "guru-86-07", "equiv": [[]]}
 {"id": "guru-86-08", "equiv": [[]]}
 {"id": "guru-86-09", "equiv": [[]]}
+{"id": "guru-86-10", "equiv": [[]]}
 {"id": "guru-87-01", "equiv": [[]]}
 {"id": "guru-87-02", "equiv": [[]]}
 {"id": "guru-87-03", "equiv": [[]]}
@@ -561,6 +583,7 @@
 {"id": "guru-89-03", "equiv": [[]]}
 {"id": "guru-89-04", "equiv": [[]]}
 {"id": "guru-89-05", "equiv": [[]]}
+{"id": "guru-89-06", "equiv": [[]]}
 {"id": "guru-89-07", "equiv": [[]]}
 {"id": "guru-89-08", "equiv": [[], []]}
 {"id": "guru-89-09", "equiv": [[]]}
