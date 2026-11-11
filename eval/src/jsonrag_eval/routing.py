@@ -6,14 +6,14 @@ from urllib.parse import urlparse
 from jsonrag.remote import ProviderPreferences
 
 DataClass = Literal["restricted", "open"]
-Workload = Literal["W-REST", "W-PM", "W-GURU", "W-SOC", "W-BIG"]
-# W-PM holds the Twitter collection, which may not go to a hosted service that trains on inputs.
+Workload = Literal["w-rest", "w-pm", "w-guru", "w-soc", "w-big"]
+# w-pm holds the Twitter collection, which may not go to a hosted service that trains on inputs.
 DATA_CLASSES: dict[Workload, DataClass] = {
-    "W-REST": "restricted",
-    "W-PM": "restricted",
-    "W-GURU": "open",
-    "W-SOC": "open",
-    "W-BIG": "open",
+    "w-rest": "restricted",
+    "w-pm": "restricted",
+    "w-guru": "open",
+    "w-soc": "open",
+    "w-big": "open",
 }
 # "other" is any hosted endpoint nobody reviewed: open content only.
 Provider = Literal["local", "groq", "openrouter", "other"]

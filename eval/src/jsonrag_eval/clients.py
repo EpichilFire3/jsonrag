@@ -1,11 +1,15 @@
 """The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
 client passes the routing guard and writes to the run's cost log."""
-from collections.abc import Callable, Mapping, Sequence
-
-from pydantic import BaseModel, JsonValue
+from collections.abc import Callable, Mapping
 
 from jsonrag.contracts import InputMode
-from jsonrag.remote import HttpEmbedder, ProviderPreferences, SpendMeter, send_json
+from jsonrag.remote import (
+    ChatClient,
+    HttpEmbedder,
+    ProviderPreferences,
+    SpendMeter,
+    read_credit,
+)
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -14,45 +18,7 @@ from jsonrag_eval.routing import (
     Workload,
     check_route,
 )
-from jsonrag_eval.spend import CostLog
-
-
-class _Message(BaseModel):
-    content: str
-
-
-class _Choice(BaseModel):
-    message: _Message
-
-
-class _Completion(BaseModel):
-    choices: list[_Choice]
-
-
-class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint."""
-
-    def __init__(
-        self,
-        *,
-        base_url: str,
-        api_key: str,
-        model: str,
-        routing: ProviderPreferences,
-        meter: SpendMeter | None,
-    ):
-        self._url = f"{base_url.rstrip('/')}/chat/completions"
-        self._api_key = api_key
-        self._model = model
-        self._routing = routing
-        self._meter = meter
-
-    def complete(self, messages: Sequence[Mapping[str, str]]) -> str:
-        body: dict[str, JsonValue] = {"model": self._model, "messages": [dict(m) for m in messages]}
-        if self._routing.model_fields_set:
-            body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        reply = _Completion.model_validate(send_json(self._url, self._api_key, body, self._meter))
-        return reply.choices[0].message.content
+from jsonrag_eval.spend import CostLog, ModelMeter
 
 
 class ClientFactory:
@@ -71,10 +37,11 @@ class ClientFactory:
         return url
 
     def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter:
-        """Every reply reporting usage.cost is logged, whatever the provider; a missing cost is
-        estimated only for a hosted provider's paid model."""
+        """Every reply reporting usage.cost is logged, whatever the provider. A reply without one is
+        estimated when a price is configured; with none, only a hosted provider's non-free model
+        fails, and a local or free call logs nothing."""
         is_paid = provider not in ("local", "groq") and not model.endswith(":free")
-        return self._cost_log.meter(price_per_token, is_paid)
+        return ModelMeter(self._cost_log, price_per_token, is_paid)
 
     def embedder(
         self,
@@ -119,3 +86,7 @@ class ClientFactory:
             routing=routing,
             meter=self._meter(provider, model, price_per_token),
         )
+
+    def credit(self, api_key: str, base_url: str | None = None) -> float:
+        """The OpenRouter credit balance, read before and after a run for its record."""
+        return read_credit(base_url or DEFAULT_URLS["openrouter"], api_key)

@@ -3,10 +3,6 @@ import threading
 import time
 from pathlib import Path
 
-from pydantic import BaseModel
-
-from jsonrag.remote import send_json
-
 HEADER = "timestamp\tcost_usd\testimated\n"
 
 
@@ -18,7 +14,7 @@ class SpendCapReached(Exception):
 
 
 class MissingCost(Exception):
-    """A paid reply carried no usage.cost and no price is configured to estimate one."""
+    """A paid reply carried no usage.cost and nothing to estimate one from."""
 
 
 class CostLog:
@@ -46,9 +42,6 @@ class CostLog:
             self.total += cost
             self.check()
 
-    def meter(self, price_per_token: float | None, is_paid: bool) -> "ModelMeter":
-        return ModelMeter(self, price_per_token, is_paid)
-
 
 class ModelMeter:
     """Logs one model's paid calls. A reply without usage.cost is logged at the configured price per
@@ -70,20 +63,7 @@ class ModelMeter:
             return
         elif self._price is not None and tokens > 0:
             self._log.append(tokens * self._price, estimated=True)
-        else:
+        elif self._price is None:
             raise MissingCost("a paid reply carries no usage.cost and no price is configured")
-
-
-class _Credits(BaseModel):
-    total_credits: float
-    total_usage: float
-
-
-class _CreditReply(BaseModel):
-    data: _Credits
-
-
-def read_credit(base_url: str, api_key: str) -> float:
-    """The OpenRouter credit still unspent."""
-    reply = _CreditReply.model_validate(send_json(f"{base_url.rstrip('/')}/credits", api_key))
-    return reply.data.total_credits - reply.data.total_usage
+        else:
+            raise MissingCost("a paid reply carries no usage.cost and no token usage to price")

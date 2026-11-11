@@ -25,7 +25,7 @@ Modules are listed at module level, not file level.
   contracts (partition strategy, text builder, retriever, filter), public
   but provisional until the P1 verdict; `conformance` one suite per
   behaviour contract, runnable against any implementation; `remote` the
-  OpenAI-compatible HTTP embedder and the retrying request routine every
+  OpenAI-compatible HTTP embedder, the chat client, the credit read and the retrying request routine every
   remote call shares; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
