@@ -13,12 +13,15 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     StringConstraints,
     ValidationInfo,
     field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
+
+from jsonrag import pointers
 
 Pointer = Annotated[str, StringConstraints(pattern=r"^(/([^/~]|~[01])*)*$")]
 NodeId = Annotated[str, StringConstraints(pattern=r"^[^#]+#(/([^/~]|~[01])*)*$")]
@@ -134,6 +137,21 @@ class UnitGraph(Contract):
     sha256: Sha256 = Field(description="Of the source document's bytes.")
     units: tuple[UnitRecord, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
+
+    def attach(self, document: JsonValue, sha256: str) -> None:
+        """Attach the parsed source document. Refused, naming both digests, when its sha256 is not the
+        one this graph records: the units would point into a document they were not built from."""
+        if sha256 != self.sha256:
+            raise ValueError(f"{self.document}: source sha256 {sha256} differs from the graph's {self.sha256}")
+        # Kept in the instance dict, outside the fields: pydantic compares and serialises fields only,
+        # so the source never reaches an artifact and a graph read back still equals the one built.
+        vars(self)["_source"] = document
+
+    def resolve(self, pointer: str) -> JsonValue:
+        """The node of the attached source document at an RFC 6901 pointer, such as a unit's subtree."""
+        if "_source" not in vars(self):
+            raise ValueError(f"{self.document}: no source attached; reattach it from its URI")
+        return pointers.resolve(vars(self)["_source"], pointer)
 
 
 class Segment(Contract):
