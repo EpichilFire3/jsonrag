@@ -26,6 +26,7 @@ Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 # Empty containers are leaves: `security: []` turns authentication off, so dropping it would lose meaning.
 Leaf = str | int | float | bool | None | tuple[()] | Annotated[dict[str, str], Field(max_length=0)]
 LeafClass = Literal["F", "T", "V", "R"]
+CycleFlag = Literal["required_only", "array", "polymorphic"]
 InputMode = Literal["document", "query"]
 
 
@@ -78,14 +79,14 @@ class Edge(Contract):
     type: Literal["parent", "child", "ref", "name"]
     source: NodeId
     path: Pointer | None = Field(
-        None, description="Where the reference sits, relative to the source unit's root."
+        default=None, description="Where the reference sits, relative to the source unit's root."
     )
     reference: str | None = Field(
-        None, description="The reference as written: a $ref value or a variable name."
+        default=None, description="The reference as written: a $ref value or a variable name."
     )
     target: NodeId | None = Field(description="Null when the reference is unresolved.")
-    cycle: tuple[Literal["required_only", "array", "polymorphic"], ...] | None = Field(
-        None,
+    cycle: tuple[CycleFlag, ...] | None = Field(
+        default=None,
         description="Null when the edge is in no cycle; otherwise how the cycle can terminate.",
     )
 
