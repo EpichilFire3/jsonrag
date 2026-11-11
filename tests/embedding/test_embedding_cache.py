@@ -15,7 +15,7 @@ the first embed_cached test, proven by value: the model cannot produce a three-w
 import numpy as np
 import pytest
 
-from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, key_for
+from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
 from jsonrag.protocols import CacheKey, Embedder
 
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
@@ -204,14 +204,14 @@ def test_cache_returns_vectors_in_the_order_the_keys_are_asked(cache_root):
     ],
 )
 def test_cache_key_is_the_model_revision_input_mode_and_sha256_of_the_exact_text(mode, text, sha256):
-    key = key_for(_TableEmbedder(REVISION_A), mode, text)
+    key = make_cache_key(_TableEmbedder(REVISION_A), mode, text)
     assert key == CacheKey(model=TOY_MODEL, revision=REVISION_A, input_mode=mode, sha256=sha256)
 
 
 def test_cache_key_tells_apart_the_two_normal_forms_of_an_accented_text():
     embedder = _TableEmbedder(REVISION_A)
-    composed = key_for(embedder, "document", "café")
-    decomposed = key_for(embedder, "document", "café")
+    composed = make_cache_key(embedder, "document", "café")
+    decomposed = make_cache_key(embedder, "document", "café")
     assert composed.sha256 != decomposed.sha256
 
 
@@ -219,11 +219,11 @@ def test_cache_key_tells_apart_the_two_normal_forms_of_an_accented_text():
 
 
 def test_embed_cached_returns_the_cached_vector_for_a_text_the_local_embedder_already_embedded(
-    bge_small_with_test_prefixes, cache_root
+    bge_small_at_pinned_revision, cache_root
 ):
     cache = FileEmbeddingCache(cache_root)
     cache.put([PINNED_HELLO_WORLD_DOCUMENT], np.array([ROW], dtype=np.float32))
-    vectors = embed_cached(bge_small_with_test_prefixes, cache, ["hello world"], "document")
+    vectors = embed_cached(bge_small_at_pinned_revision, cache, ["hello world"], "document")
     assert np.asarray(vectors).tolist() == [ROW]
 
 

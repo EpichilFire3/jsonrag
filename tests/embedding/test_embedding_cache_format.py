@@ -1,13 +1,17 @@
 """The embedding cache's one on-disk format, which the local embedder, the HTTP embedder and the GPU
 cache filler all write: numpy shards plus one JSONL manifest per model revision, each manifest line
-an embedding cache entry carrying that contract's schema_version, in a directory the cache is given
-and writes nothing outside of (.spec/p1-harness-core.md, requirement 18; ticket criterion 6).
+an embedding cache entry carrying that contract's schema_version, in a directory outside version
+control that the cache is given and writes nothing outside of (.spec/p1-harness-core.md,
+requirement 18; ticket criterion 6).
 
 A revision's manifest and shards share one directory, so a manifest line's shard is read from the
-manifest's own directory.
+manifest's own directory. A directory inside a git checkout that does not ignore it is under version
+control and refused; the version-control tests build their checkout in the test's temporary
+directory, which lies outside any checkout.
 """
 
 import json
+import subprocess
 
 import numpy as np
 import pytest
@@ -112,10 +116,54 @@ def test_cache_writes_nothing_outside_the_directory_it_is_given(tmp_path, cache_
     assert beside_and_in_the_working_directory == [["elsewhere", "embedding-cache"], []]
 
 
+def init_git_checkout(directory):
+    """A fresh git checkout at directory, built by the test."""
+    subprocess.run(["git", "init", "-q", str(directory)], check=True, capture_output=True)
+    return directory
+
+
+@pytest.fixture
+def root_inside_a_checkout(tmp_path):
+    """A directory inside a git checkout that does not ignore it."""
+    checkout = init_git_checkout(tmp_path / "checkout")
+    root = checkout / "vectors"
+    root.mkdir()
+    return root
+
+
+@pytest.fixture
+def root_the_checkout_ignores(tmp_path):
+    """A directory inside a git checkout whose .gitignore names it."""
+    checkout = init_git_checkout(tmp_path / "checkout")
+    (checkout / ".gitignore").write_text("vectors/\n", encoding="utf-8")
+    root = checkout / "vectors"
+    root.mkdir()
+    return root
+
+
+def test_cache_refuses_a_directory_inside_a_git_checkout_that_does_not_ignore_it(root_inside_a_checkout):
+    with pytest.raises(ValueError):
+        FileEmbeddingCache(root_inside_a_checkout)
+
+
+@pytest.mark.parametrize(
+    "root_fixture",
+    [
+        pytest.param("root_the_checkout_ignores", id="ignored-by-its-checkout"),
+        pytest.param("cache_root", id="outside-any-checkout"),
+    ],
+)
+def test_cache_accepts_a_directory_outside_version_control(root_fixture, request):
+    root = request.getfixturevalue(root_fixture)
+    FileEmbeddingCache(root).put([HELLO_WORLD_DOCUMENT], np.array([[0.5, 0.25, 0.125]], dtype=np.float32))
+    rows = FileEmbeddingCache(root).get([HELLO_WORLD_DOCUMENT])
+    assert [np.asarray(row).tolist() for row in rows] == [[0.5, 0.25, 0.125]]
+
+
 def test_local_embedder_vectors_land_in_the_cache_under_their_content_address(
-    bge_small_with_test_prefixes, cache_root
+    bge_small_at_pinned_revision, cache_root
 ):
-    embed_cached(bge_small_with_test_prefixes, FileEmbeddingCache(cache_root), ["hello world"], "document")
+    embed_cached(bge_small_at_pinned_revision, FileEmbeddingCache(cache_root), ["hello world"], "document")
     addresses = [
         (line["model"], line["revision"], line["input_mode"], line["sha256"])
         for _, line in read_manifest_lines(cache_root)
