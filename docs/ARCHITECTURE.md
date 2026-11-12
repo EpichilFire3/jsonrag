@@ -25,7 +25,8 @@ Modules are listed at module level, not file level.
   contracts (partition strategy, text builder, retriever, filter), public
   but provisional until the P1 verdict; `loader` parses JSON and YAML 1.2
   (ruamel round-trip, positions kept) under byte, depth, unit-count and
-  alias caps and re-attaches a graph to its source by sha256; `openapi`
+  alias caps and re-attaches a graph to its source under a root, checked
+  by sha256; `openapi`
   is the one adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
   graph (operations, path items, components, reusable parameters and
   responses, a spec card; leaf classes F, T, V, R; inherited path-level
@@ -103,9 +104,10 @@ harness, whose commands are in its `harness/README.md`.
 - Experiment code (factor variants, baselines, their dependencies such as
   bm25s) lives in the card's workspace member until Gate 2 promotes a
   winner; the product package never depends on it.
-- Every unit id is the document URI plus a pointer into the original
-  document; no document is converted between OpenAPI versions, and the
-  adapter is the only family-aware code.
+- Every unit id is the document's path relative to its workload
+  directory (the name gold labels use, the same on every machine) plus a
+  pointer into the original document; no document is converted between
+  OpenAPI versions, and the adapter is the only family-aware code.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
 - A recorded run starts only from a clean tree at a commit reachable from
