@@ -60,14 +60,19 @@ Modules are listed at module level, not file level.
   never imported by the product. `retrievers` holds bm25-default,
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
-  a constraint, shared by the retrievers and the filter.
+  a constraint, shared by the retrievers and the filter; `contracts` holds
+  the per-query table row (`PerQueryRow`), versioned and schema-exported
+  to `schemas/` like the packages' contracts; `analysis` (with
+  `analysis.R`) fits the card's mixed-effects models in R over written
+  per-query tables, run through Rscript; R is never imported by the
+  harness.
   `chunkers` holds the two schema-blind baselines: window-512 (windows of W
   o200k_base tokens over minified JSON, W calibrated so at most 5 percent
   of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
   RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages.
+  packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
