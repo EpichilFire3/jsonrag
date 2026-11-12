@@ -103,6 +103,35 @@ fit_once <- function(model_formula, rows, control) {
        outcome = if (length(problems) == 0) "clean" else gsub("\\s+", " ", paste(problems, collapse = "; ")))
 }
 
+#' Judge step 2 from the refits' fixed effects.
+#'
+#' @param estimates Named by optimizer: a list whose elements are each refit's fixed-effect estimates on the
+#'   log-odds scale (a numeric vector), or a numeric vector holding one estimate per optimizer. NULL or NA
+#'   marks a refit that errored.
+#' @param outcomes Named character vector: why each errored refit failed, by optimizer, as fit_once records
+#'   it; an errored optimizer it does not name is reported as "error".
+#' @return list(accepted, spread, outcome). spread is the largest range of any one fixed effect across the
+#'   refits that returned, on the log-odds scale, and NA when fewer than two returned. accepted is TRUE only
+#'   when at least two returned and spread <= OPTIMIZER_SPREAD (0.01). outcome is the step-2 text the
+#'   analysis writes to analysis_models.tsv.
+judge_refits <- function(estimates, outcomes = character(0)) {
+  estimates <- as.list(estimates)
+  returned <- vapply(estimates, function(fixed) !is.null(fixed) && !all(is.na(fixed)), logical(1))
+  fixed <- do.call(rbind, estimates[returned])
+  spread <- if (sum(returned) > 1) max(apply(fixed, 2, function(coefficient) diff(range(coefficient)))) else NA
+  accepted <- isTRUE(spread <= OPTIMIZER_SPREAD)
+  failed <- names(estimates)[!returned]
+  reasons <- ifelse(failed %in% names(outcomes), outcomes[failed], "error")
+  failures <- if (length(failed) > 0) paste0(" (", paste(failed, reasons, collapse = "; "), ")") else ""
+  agreement <- if (sum(returned) > 1) {
+    sprintf("fixed-effect spread %s on the log-odds scale over the %d that returned", format(signif(spread, 3)),
+            sum(returned))
+  } else "fewer than two returned, so no spread"
+  list(accepted = accepted, spread = spread,
+       outcome = sprintf("%d of %d refits returned%s; %s; %s", sum(returned), length(estimates), failures, agreement,
+                         if (accepted) "accepted" else "not accepted"))
+}
+
 # The refits run in parallel processes, one per optimizer, each to lme4's own end; each returns only its
 # fixed effects and outcome, so the result does not depend on the scheduling.
 refit_optimizers <- function(model_formula, rows) {
@@ -113,19 +142,7 @@ refit_optimizers <- function(model_formula, rows) {
   attempts <- lapply(attempts, function(attempt) {
     if (is.list(attempt)) attempt else list(fixed = NULL, outcome = "error: the refit process returned no result")
   })
-  returned <- vapply(attempts, function(attempt) !is.null(attempt$fixed), logical(1))
-  fixed <- sapply(attempts[returned], `[[`, "fixed")
-  spread <- if (sum(returned) > 1) max(apply(fixed, 1, function(coefficient) diff(range(coefficient)))) else NA
-  accepted <- isTRUE(spread <= OPTIMIZER_SPREAD)
-  failed <- vapply(attempts[!returned], `[[`, "", "outcome")
-  failures <- if (length(failed) > 0) paste0(" (", paste(names(failed), failed, collapse = "; "), ")") else ""
-  agreement <- if (sum(returned) > 1) {
-    sprintf("fixed-effect spread %s on the log-odds scale over the %d that returned", format(signif(spread, 3)),
-            sum(returned))
-  } else "fewer than two returned, so no spread"
-  list(accepted = accepted,
-       outcome = sprintf("%d of %d refits returned%s; %s; %s", sum(returned), length(attempts), failures, agreement,
-                         if (accepted) "accepted" else "not accepted"))
+  judge_refits(lapply(attempts, `[[`, "fixed"), vapply(attempts, `[[`, "", "outcome"))
 }
 
 # Steps 1 to 3, each step's outcome recorded; step 3 is steps 1 and 2 again without the document effect.
