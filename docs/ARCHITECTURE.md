@@ -34,6 +34,14 @@ Modules are listed at module level, not file level.
   tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
   and writes a recorded run's tables, manifest and verdict; `schemas/` the
   manifest's exported JSON Schema.
+- `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
+  code, a uv workspace member (distribution `p1-retrieval`, package
+  `p1_retrieval`) that imports the product's provisional contracts and is
+  never imported by the product. `retrievers` holds bm25-default,
+  bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
+  `constraints` holds the one definition of when filterable values meet
+  a constraint, shared by the retrievers and the filter.
+  A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
 - `tests/`: the pytest suite for both packages.
@@ -73,6 +81,9 @@ harness, whose commands are in its `harness/README.md`.
   against `SHA256SUMS`. The Spotify and TMDB specs and the Twitter API v2
   Postman collection are never sent to a hosted service that may train
   on inputs.
+- Experiment code (factor variants, baselines, their dependencies such as
+  bm25s) lives in the card's workspace member until Gate 2 promotes a
+  winner; the product package never depends on it.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
 - A recorded run starts only from a clean tree at a commit reachable from

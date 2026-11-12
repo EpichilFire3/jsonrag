@@ -1,14 +1,20 @@
-"""Shared by every test directory: the data contracts the two packages list, and how a test reads the
+"""Shared by every test directory: the data contracts the two packages list, how a test reads the
 version the code declares for one (.spec/p1-harness-core.md, requirement 10: each subclass declares
-its version as the schema_version default).
+its version as the schema_version default), and the one deterministic embedder for open text.
 
 A test that takes `data_contract` runs once per data contract the two packages list, so a contract
-added to either package's CONTRACTS joins every such test without an edit here.
+added to either package's CONTRACTS joins every such test without an edit here. The embedder is an
+implementation of jsonrag.protocols.Embedder, the external boundary a dense retriever reads, that
+embeds any text without a model.
 """
 
+import hashlib
+
+import numpy as np
 import pytest
 
 from jsonrag import contracts as product_contracts
+from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
@@ -38,3 +44,39 @@ def read_version_fixture():
 def data_contracts():
     """Every data contract the two packages list."""
     return DATA_CONTRACTS
+
+
+_PREFIXES = {"document": "passage: ", "query": "query: "}
+
+
+class _HashEmbedder(Embedder):
+    """Correct and sync-only: one deterministic unit-length float32 row per text, the mode's input
+    prefix included. aembed is the contract's default."""
+
+    @property
+    def model(self) -> str:
+        return "toy/hash-embedder"
+
+    @property
+    def revision(self) -> str:
+        return "1111111111111111111111111111111111111111"
+
+    @property
+    def input_limit(self) -> int:
+        return 512
+
+    def count_tokens(self, texts, mode):
+        return [len(f"{_PREFIXES[mode]}{text}".split()) + 2 for text in texts]
+
+    def embed(self, texts, mode):
+        rows = np.zeros((len(texts), 8), dtype=np.float32)
+        for row, text in zip(rows, texts, strict=True):
+            digest = hashlib.sha256(f"{_PREFIXES[mode]}{text}".encode()).digest()
+            row[:] = np.frombuffer(digest[:8], dtype=np.uint8).astype(np.float32) + 1.0
+        return rows / np.linalg.norm(rows, axis=1, keepdims=True)
+
+
+@pytest.fixture
+def hash_embedder():
+    """An embedder for any text."""
+    return _HashEmbedder()
