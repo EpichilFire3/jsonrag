@@ -28,7 +28,7 @@ class Selection(NamedTuple):
 
     extracted: tuple[Constraint, ...]
     candidates: tuple[int, ...]
-    rerun: bool
+    is_rerun: bool
 
 
 class RuleFilter:
@@ -98,12 +98,12 @@ class RuleFilter:
         extracted = tuple(self.extract(query))
         everything = tuple(range(len(self._attributed)))
         if not extracted:
-            return Selection(extracted, everything, rerun=False)
+            return Selection(extracted, everything, is_rerun=False)
         passing = {operation for operation, values in self._operations.items() if self.admits(values, extracted)}
         kept = tuple(i for i, operations in enumerate(self._attributed) if not operations or operations & passing)
         if any(self._attributed[i] for i in kept):
-            return Selection(extracted, kept, rerun=False)
-        return Selection(extracted, everything, rerun=True)
+            return Selection(extracted, kept, is_rerun=False)
+        return Selection(extracted, everything, is_rerun=True)
 
 
 def _attribute(hit: Hit, roots: Mapping[str, Operation], ordered: Sequence[str]) -> frozenset[Operation]:

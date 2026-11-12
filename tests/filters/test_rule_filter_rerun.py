@@ -84,7 +84,7 @@ def test_filter_leaving_zero_candidates_reruns_the_query_over_every_candidate(
 
 @pytest.mark.parametrize(("pointer_sets", "query", "every", "extracted"), ZERO_CANDIDATE_SCOPES)
 def test_filter_leaving_zero_candidates_flags_the_rerun(pets_filter, pointer_sets, query, every, extracted):
-    assert pets_filter(pointer_sets).select(query).rerun is True
+    assert pets_filter(pointer_sets).select(query).is_rerun is True
 
 
 @pytest.mark.parametrize(("pointer_sets", "query", "every", "extracted"), ZERO_CANDIDATE_SCOPES)
@@ -104,11 +104,11 @@ def test_rerun_record_still_says_what_was_extracted(
     ],
 )
 def test_filter_leaving_candidates_flags_no_rerun(segment_filter, query):
-    assert segment_filter.select(query).rerun is False
+    assert segment_filter.select(query).is_rerun is False
 
 
 def test_candidate_attributing_to_no_operation_does_not_stop_the_rerun(segment_filter):
-    assert segment_filter.select(DELETE_FROM_THE_STORE).rerun is True
+    assert segment_filter.select(DELETE_FROM_THE_STORE).is_rerun is True
 
 
 def test_rerun_beside_unjudged_candidates_ranks_every_candidate(segment_filter):
