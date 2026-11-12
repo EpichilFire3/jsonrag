@@ -1,6 +1,6 @@
 """Shared by the OpenAPI unit graph tests: the hand-written golden documents, loading a document the
-way it enters the adapter, and the graph property checks run over the golden documents and the
-built corpus.
+way it enters the adapter, the OpenAPI documents of the built corpus, and the graph property checks
+run over the golden documents and the corpus.
 
 The five documents under golden/ are the ones .spec/p1-harness-core.md requirement 29 lists: a
 Petstore-shaped 2.0 document, a Petstore-shaped 3.0 document with one operation declaring
@@ -10,13 +10,20 @@ cyclic subset and a document with a dangling reference. None is copied from a th
 A document enters the adapter through the loader, named by its path relative to a root directory;
 that relative path is its uri and the document part of every unit id.
 
+The built corpus is the directory the repo-wide conftest finds (the `corpus_directory` ini value),
+and it is built and verified when its VALIDATION.json exists. The corpus property module is
+collected only then; otherwise the run's summary names the missing file and the module left out, so
+its tests neither pass vacuously nor fail (requirement 44). A test that takes `corpus_document` runs
+once per OpenAPI document of the built corpus (requirement 30: the whole built corpus), as
+(workload, path relative to the workload directory).
+
 The property checks (requirement 30) use this file's own RFC 6901 resolver and leaf walk, never the
 product's. A leaf is a scalar or an empty object or array of the original document (requirement 3).
 A unit holds a leaf as a value keyed by its path relative to the unit root or, for a string `$ref`,
 as a ref edge whose path is the `$ref` member's, relative to the unit root. Inherited values copy
-their source's leaves and are not counted as held. "Every edge target exists" checks structural targets against the graph's unit ids and
-reference targets in the same document against that document; a target in another document is not
-checked.
+their source's leaves and are not counted as held. "Every edge target exists" checks structural
+targets against the graph's unit ids and reference targets in the same document against that
+document; a target in another document is not checked.
 """
 
 import copy
@@ -36,6 +43,11 @@ GOLDEN = Path(__file__).parent / "golden"
 METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 STRUCTURAL_EDGES = frozenset({"parent", "child"})
 
+CORPUS_MARKER = "VALIDATION.json"
+CORPUS_MODULE = Path(__file__).parent / "test_openapi_corpus_properties.py"
+W_REST_DOCUMENTS = ("spotify_oas.json", "tmdb_oas.json")
+W_BIG_DOCUMENTS = ("stripe_spec3.json", "github_api.github.com.json", "kubernetes_swagger.json")
+
 
 def read_golden_document(name):
     """The golden document of that file name, parsed by the standard library, fresh on every call."""
@@ -49,7 +61,58 @@ def build_loaded(root, document, adapter=None):
     return SimpleNamespace(document=source.document, source=source, graph=graph)
 
 
-# Graph property checks.
+def corpus_marker(config):
+    """The VALIDATION.json a built corpus holds, in the directory the repo-wide conftest found; None
+    when it found none."""
+    directory = config.getini("corpus_directory")
+    return Path(directory) / CORPUS_MARKER if directory else None
+
+
+def built_corpus(config):
+    """The built and verified corpus directory, or None."""
+    marker = corpus_marker(config)
+    return marker.parent if marker is not None and marker.is_file() else None
+
+
+def list_openapi_documents(corpus):
+    """Every OpenAPI document of the built corpus, as (workload, path relative to the workload
+    directory): W-GURU's YAML files, the two W-REST and three W-BIG documents, and every W-SOC service
+    file."""
+    return [
+        *(("w-guru", path.name) for path in sorted((corpus / "w-guru").glob("*.yaml"))),
+        *(("w-rest", name) for name in W_REST_DOCUMENTS),
+        *(("w-big", name) for name in W_BIG_DOCUMENTS),
+        *(
+            ("w-soc", path.relative_to(corpus / "w-soc").as_posix())
+            for path in sorted((corpus / "w-soc").glob("*/*/*/openapi.json"))
+        ),
+    ]
+
+
+def pytest_ignore_collect(collection_path, config):
+    if collection_path.name == CORPUS_MODULE.name and built_corpus(config) is None:
+        return True
+    return None
+
+
+def pytest_generate_tests(metafunc):
+    corpus = built_corpus(metafunc.config) if "corpus_document" in metafunc.fixturenames else None
+    if corpus is not None:
+        documents = list_openapi_documents(corpus)
+        metafunc.parametrize(
+            "corpus_document",
+            documents,
+            ids=[f"{workload}/{document}" for workload, document in documents],
+            scope="module",
+        )
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    if built_corpus(config) is None:
+        terminalreporter.write_line(
+            f"corpus not built: no {corpus_marker(config) or 'corpus directory'}; "
+            f"not collected: {CORPUS_MODULE} (the OpenAPI corpus property tests)"
+        )
 
 
 def escape(token):
@@ -194,6 +257,13 @@ def own_content(document, pointer, child_pointers):
 def golden_document():
     """read_golden_document, for tests: a golden document by file name, fresh on every call."""
     return read_golden_document
+
+
+@pytest.fixture(scope="session")
+def corpus_documents(corpus_root):
+    """Every OpenAPI document of the built corpus, as (workload, path relative to the workload
+    directory), the list `corpus_document` runs over."""
+    return list_openapi_documents(corpus_root)
 
 
 @pytest.fixture(name="build_loaded", scope="session")
