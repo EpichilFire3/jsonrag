@@ -63,32 +63,6 @@ class _Embeddings(BaseModel):
     data: list[_Item]
 
 
-class ChatMessage(Frozen):
-    role: Literal["system", "user", "assistant"]
-    content: str
-
-
-class _Reply(BaseModel):
-    content: str
-
-
-class _Choice(BaseModel):
-    message: _Reply
-
-
-class _Completion(BaseModel):
-    choices: list[_Choice]
-
-
-class _Credits(BaseModel):
-    total_credits: float
-    total_usage: float
-
-
-class _CreditReply(BaseModel):
-    data: _Credits
-
-
 def _send_json(
     url: str,
     api_key: str,
@@ -177,38 +151,3 @@ class HttpEmbedder(Embedder):
         payload = _send_json(self._url, self._api_key, body, self._meter, self._backoff)
         items = sorted(_Embeddings.model_validate(payload).data, key=lambda item: item.index)
         return np.array([item.embedding for item in items], dtype=np.float32)
-
-
-class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint."""
-
-    def __init__(
-        self,
-        *,
-        base_url: str,
-        api_key: str,
-        model: str,
-        routing: ProviderPreferences,
-        meter: SpendMeter | None,
-    ):
-        self._url = f"{base_url.rstrip('/')}/chat/completions"
-        self._api_key = api_key
-        self._model = model
-        self._routing = routing
-        self._meter = meter
-
-    def complete(self, messages: Sequence[ChatMessage]) -> str:
-        body: dict[str, JsonValue] = {
-            "model": self._model,
-            "messages": [message.model_dump(mode="json") for message in messages],
-        }
-        if self._routing.model_fields_set:
-            body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        reply = _Completion.model_validate(_send_json(self._url, self._api_key, body, self._meter))
-        return reply.choices[0].message.content
-
-
-def read_credit(base_url: str, api_key: str) -> float:
-    """The OpenRouter credit still unspent."""
-    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key))
-    return reply.data.total_credits - reply.data.total_usage

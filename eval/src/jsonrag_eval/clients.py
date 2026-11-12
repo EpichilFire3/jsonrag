@@ -1,15 +1,12 @@
 """The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
 client passes the routing guard and writes to the run's cost log."""
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from typing import Literal
 
-from jsonrag.contracts import InputMode
-from jsonrag.remote import (
-    ChatClient,
-    HttpEmbedder,
-    ProviderPreferences,
-    SpendMeter,
-    read_credit,
-)
+from pydantic import BaseModel, JsonValue
+
+from jsonrag.contracts import Frozen, InputMode
+from jsonrag.remote import HttpEmbedder, ProviderPreferences, SpendMeter, _send_json
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -19,6 +16,67 @@ from jsonrag_eval.routing import (
     check_route,
 )
 from jsonrag_eval.spend import CostLog, ModelMeter
+
+
+class ChatMessage(Frozen):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+class _Reply(BaseModel):
+    content: str
+
+
+class _Choice(BaseModel):
+    message: _Reply
+
+
+class _Completion(BaseModel):
+    choices: list[_Choice]
+
+
+class _Credits(BaseModel):
+    total_credits: float
+    total_usage: float
+
+
+class _CreditReply(BaseModel):
+    data: _Credits
+
+
+class ChatClient:
+    """An OpenAI-compatible /chat/completions endpoint."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        routing: ProviderPreferences,
+        meter: SpendMeter | None,
+    ):
+        self._url = f"{base_url.rstrip('/')}/chat/completions"
+        self._api_key = api_key
+        self._model = model
+        self._routing = routing
+        self._meter = meter
+
+    def complete(self, messages: Sequence[ChatMessage]) -> str:
+        body: dict[str, JsonValue] = {
+            "model": self._model,
+            "messages": [message.model_dump(mode="json") for message in messages],
+        }
+        if self._routing.model_fields_set:
+            body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
+        reply = _Completion.model_validate(_send_json(self._url, self._api_key, body, self._meter))
+        return reply.choices[0].message.content
+
+
+def read_credit(base_url: str, api_key: str) -> float:
+    """The OpenRouter credit still unspent."""
+    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key))
+    return reply.data.total_credits - reply.data.total_usage
 
 
 class ClientFactory:

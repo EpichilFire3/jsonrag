@@ -25,14 +25,14 @@ Modules are listed at module level, not file level.
   contracts (partition strategy, text builder, retriever, filter), public
   but provisional until the P1 verdict; `conformance` one suite per
   behaviour contract, runnable against any implementation; `remote` the
-  OpenAI-compatible HTTP embedder, the chat client, the credit read and the retrying request routine every
+  OpenAI-compatible HTTP embedder and the retrying request routine every
   remote call shares; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `routing` the data classes and the routing guard;
-  `spend` the cost log with its hard cap and the credit balance read;
-  `clients` the client factory, the only constructor of remote embedders
-  and LLM clients; `schemas/` its exported JSON Schema.
+  `spend` the cost log with its hard cap; `clients` the client factory,
+  the only constructor of remote embedders and LLM clients, which also
+  holds the chat client and reads the credit balance (`ClientFactory.credit`); `schemas/` its exported JSON Schema.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
 - `tests/`: the pytest suite for both packages.
