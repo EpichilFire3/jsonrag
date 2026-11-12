@@ -6,9 +6,9 @@ rather than read as empty (.spec/p1-harness-core.md, requirement 21; ticket crit
 
 The built corpus is read-only data and is read for real. It lives only in the main checkout, at
 eval/corpus/data under the parent of git's common directory, whether the tests run there or in a
-worktree. Where a test compares what loads with what a corpus file says, it reads the file itself: each
-workload's queries.jsonl, gold_equiv.jsonl and query_meta.jsonl sit in one directory, found by the
-workload field of its queries.jsonl rows.
+worktree. Where a test compares what loads with what a corpus file says, it reads the file itself, from
+the workload's one directory, found by the workload field of its queries.jsonl rows. Only W-GURU and
+W-BIG have a gold_equiv.jsonl; only W-GURU, W-BIG and W-PM have a query_meta.jsonl.
 """
 
 import json
@@ -146,14 +146,22 @@ def test_query_carries_the_gold_pointer_its_queries_jsonl_row_gives(workload, co
     assert {query.id: query.gold_pointer for query in queries} == {row["id"]: row["gold_pointer"] for row in rows}
 
 
-@pytest.mark.parametrize("workload", WORKLOADS)
+@pytest.mark.parametrize("workload", ["w-guru", "w-big"])
 def test_gold_operation_carries_the_equivalents_gold_equiv_jsonl_lists_for_it(workload, corpus_root):
+    # Only W-GURU and W-BIG have a gold_equiv.jsonl in the built corpus.
     expected = listed_equivalents(workload_directory(corpus_root, workload))
     queries = load_queries(workload, root=corpus_root)
     loaded = {
         (query.id, gold.method, gold.path): sorted(gold.equivalents) for query in queries for gold in query.gold
     }
     assert loaded == expected
+
+
+@pytest.mark.parametrize("workload", ["w-rest", "w-soc", "w-pm"])
+def test_gold_operation_of_a_workload_without_gold_equiv_jsonl_carries_no_equivalents(workload, corpus_root):
+    queries = load_queries(workload, root=corpus_root)
+    with_equivalents = [(query.id, gold.method, gold.path) for query in queries for gold in query.gold if gold.equivalents]
+    assert with_equivalents == []
 
 
 def meta_author(row):
@@ -189,8 +197,9 @@ def test_query_outside_w_guru_carries_no_quartile(workload, corpus_root):
     assert {query.quartile for query in queries} == {None}
 
 
-# Hand-written corpora under tmp_path, each holding only the files its workload needs to load
-# (Bundle, round 3): queries.jsonl; query_meta.jsonl for W-GURU, W-BIG and W-PM; sample.json for W-GURU.
+# Hand-written corpora under tmp_path, each holding only the files its workload needs to load (run-tests
+# round 2, correcting Bundle round 3): queries.jsonl; query_meta.jsonl for W-GURU, W-BIG and W-PM;
+# gold_equiv.jsonl for W-GURU and W-BIG; sample.json for W-GURU; gold_ops_resolved.jsonl for W-SOC.
 
 
 def write_rows(path, rows):
@@ -287,6 +296,10 @@ def test_guru_query_whose_document_has_no_quartile_fails_naming_sample_json_and_
             {"id": "guru-0001", "kind": "llm", "persona": "developer", "author": None},
             {"id": "guru-0002", "kind": "llm", "persona": "developer", "author": None},
         ],
+    )
+    write_rows(
+        tmp_path / "w-guru" / "gold_equiv.jsonl",
+        [{"id": "guru-0001", "equiv": [[]]}, {"id": "guru-0002", "equiv": [[]]}],
     )
     sample = {"docs": [{"doc": "stripe.json", "quartile": 2}], "expansion_2026_11_11": {"docs": []}}
     (tmp_path / "w-guru" / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
