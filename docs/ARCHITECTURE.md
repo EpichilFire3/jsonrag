@@ -23,7 +23,14 @@ Modules are listed at module level, not file level.
   `schema_version`; `protocols` the frozen-tier behaviour contracts
   (adapter, embedder, embedding cache); `provisional` the P1 factor
   contracts (partition strategy, text builder, retriever, filter), public
-  but provisional until the P1 verdict; `local_embedder` the ONNX embedder
+  but provisional until the P1 verdict; `loader` parses JSON and YAML 1.2
+  (ruamel round-trip, positions kept) under byte, depth, unit-count and
+  alias caps and re-attaches a graph to its source by sha256; `openapi`
+  is the one adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
+  graph (operations, path items, components, reusable parameters and
+  responses, a spec card; leaf classes F, T, V, R; inherited path-level
+  values; typed reference edges with Tarjan cycle flags; diagnostics);
+  `pointers` resolves and escapes RFC 6901 pointers; `local_embedder` the ONNX embedder
   run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
   the file cache (numpy shards plus a JSONL manifest per model revision) and
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
@@ -96,6 +103,9 @@ harness, whose commands are in its `harness/README.md`.
 - Experiment code (factor variants, baselines, their dependencies such as
   bm25s) lives in the card's workspace member until Gate 2 promotes a
   winner; the product package never depends on it.
+- Every unit id is the document URI plus a pointer into the original
+  document; no document is converted between OpenAPI versions, and the
+  adapter is the only family-aware code.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
 - A recorded run starts only from a clean tree at a commit reachable from
