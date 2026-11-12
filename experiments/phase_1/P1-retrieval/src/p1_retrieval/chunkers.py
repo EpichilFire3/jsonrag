@@ -64,10 +64,39 @@ class _TokenSplitter(RecursiveJsonSplitter):
         return token_count(json.dumps(data, ensure_ascii=False))
 
 
+def _count_leaves(node: JsonValue) -> int:
+    return sum(_count_leaves(child) for child in node.values()) if isinstance(node, dict) and node else 1
+
+
+def _divide(chunk: dict[str, Any], size: int) -> list[dict[str, Any]]:
+    """A chunk over size cut at its keys until each piece fits or holds one value. The splitter does not count
+    the ancestor keys it nests a value in, nor stops an oversized value joining the open chunk."""
+    if _count_leaves(chunk) == 1 or token_count(json.dumps(chunk, ensure_ascii=False)) <= size:
+        return [chunk]
+    path, node = [], chunk
+    while len(node) == 1:
+        ((key, node),) = node.items()
+        path.append(key)
+    pieces = []
+    for key, value in node.items():
+        piece = {key: value}
+        for ancestor in reversed(path):
+            piece = {ancestor: piece}
+        pieces += _divide(piece, size)
+    return pieces
+
+
 def recursive_json_hits(name: str, document: JsonValue, size: int) -> list[Hit]:
-    """The splitter's chunks with lists converted to index-keyed objects, each covering its key paths."""
-    chunks: Sequence[JsonValue] = _TokenSplitter(max_chunk_size=size).split_json(document, convert_lists=True)
+    """The splitter's chunks with lists converted to index-keyed objects, each cut to size where it holds more
+    than one value, each covering its key paths."""
+    chunks = _TokenSplitter(max_chunk_size=size).split_json(document, convert_lists=True)
     return [
-        Hit(document=name, pointers=locate_chunk(chunk, document), text=json.dumps(chunk, ensure_ascii=False))
+        Hit(document=name, pointers=locate_chunk(piece, document), text=json.dumps(piece, ensure_ascii=False))
         for chunk in chunks
+        for piece in _divide(chunk, size)
     ]
+
+
+def count_indivisible(hits: Sequence[Hit], size: int) -> int:
+    """The recursive-json hits still over size, each one value the splitter cannot divide, for the runner to report."""
+    return sum(token_count(hit.text) > size for hit in hits)
