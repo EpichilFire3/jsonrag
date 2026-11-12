@@ -165,8 +165,7 @@ def test_gold_operation_of_a_workload_without_gold_equiv_jsonl_carries_no_equiva
 
 
 def meta_author(row):
-    """The author a query_meta.jsonl row gives: its author field, or "claude" when that is null or absent
-    (Bundle, round 3)."""
+    """The author a query_meta.jsonl row gives: its author field, or "claude" when that is null or absent."""
     author = row.get("author")
     return "claude" if author is None else author
 
@@ -197,9 +196,9 @@ def test_query_outside_w_guru_carries_no_quartile(workload, corpus_root):
     assert {query.quartile for query in queries} == {None}
 
 
-# Hand-written corpora under tmp_path, each holding only the files its workload needs to load (run-tests
-# round 2, correcting Bundle round 3): queries.jsonl; query_meta.jsonl for W-GURU, W-BIG and W-PM;
-# gold_equiv.jsonl for W-GURU and W-BIG; sample.json for W-GURU; gold_ops_resolved.jsonl for W-SOC.
+# Hand-written corpora under tmp_path, each holding only the files its workload needs to load:
+# queries.jsonl; query_meta.jsonl for W-GURU, W-BIG and W-PM; gold_equiv.jsonl for W-GURU and W-BIG;
+# sample.json for W-GURU; gold_ops_resolved.jsonl for W-SOC.
 
 
 def write_rows(path, rows):
