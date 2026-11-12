@@ -128,6 +128,8 @@ def load_queries(workload: Workload, root: Path = CORPUS) -> list[Query]:
         quartiles = {d["doc"]: d["quartile"] for d in (*sample["docs"], *sample["expansion_2026_11_11"]["docs"])}
     queries = []
     for qid, row in rows.items():
+        if workload == "w-guru" and row.doc not in quartiles:
+            raise ValueError(f"{directory / 'sample.json'} records no quartile for {row.doc}, which {qid} names")
         if workload == "w-soc":
             services = (directory / row.doc).glob("*/openapi.json")
             scope = tuple(sorted(service.relative_to(directory).as_posix() for service in services))
