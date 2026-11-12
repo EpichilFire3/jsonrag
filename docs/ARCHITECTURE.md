@@ -53,6 +53,10 @@ Modules are listed at module level, not file level.
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
   a constraint, shared by the retrievers and the filter.
+  `chunkers` holds the two schema-blind baselines: window-512 (windows of W
+  o200k_base tokens over minified JSON, W calibrated so at most 5 percent
+  of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
+  RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
