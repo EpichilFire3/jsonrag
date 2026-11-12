@@ -38,8 +38,9 @@ _EMBEDDABLE_KEYS = frozenset({"summary", "description", "title", "x-llm-descript
 _EMBEDDABLE_PRECEDENCE = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 _INHERITED_KEYS = frozenset({"parameters", "servers"})  # path item keys that apply to its operations
-# Maps keyed by names: an x- key in one is a name, such as Kubernetes' x-kubernetes-validations
-# property, and not an extension whose content is free-form.
+# Keywords whose mapping is keyed by names: an x- or $ref key in one is a name, such as Kubernetes'
+# x-kubernetes-validations property, not an extension or a reference. The entries' values are schemas
+# again, so a property named properties (Azure's ARM documents hold many) is not a name map.
 _NAME_MAPS = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
 
 
@@ -256,7 +257,7 @@ class _Build:
         self.units.append(unit)
         if len(self.units) > self.caps.units:
             raise CapError(self.uri, "units", self.caps.units)
-        own = self.visit(node, unit, path, pointer, path[-1] if path else "", is_opaque=False)
+        own = self.visit(node, unit, path, pointer, path[-1] if path else "", is_opaque=False, is_name_map=False)
         unit.size = len(self.encoding.encode_ordinary(json.dumps(own, separators=(",", ":"), ensure_ascii=False)))
 
     def detect_kind(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
@@ -268,11 +269,19 @@ class _Build:
         return (kind, f"{kind}:{path[-1]}") if kind else None
 
     def visit(
-        self, node: JsonValue, unit: _Unit, path: tuple[str, ...], pointer: str, key: str, is_opaque: bool
+        self,
+        node: JsonValue,
+        unit: _Unit,
+        path: tuple[str, ...],
+        pointer: str,
+        key: str,
+        is_opaque: bool,
+        is_name_map: bool,
     ) -> JsonValue:
         """Assign every leaf under node to unit, starting the descendant units it meets. Returns node with
         those units cut, the unit's own content. key is the nearest object key; is_opaque is True inside an
-        x- extension, whose $ref values OpenAPI leaves free-form."""
+        x- extension, whose $ref values OpenAPI leaves free-form; is_name_map is True when node's keys are
+        names: it sits under a name-map keyword in a mapping that is not itself a name map."""
         if isinstance(node, dict) and node:
             own = {}
             for name, item in node.items():
@@ -282,8 +291,7 @@ class _Build:
                     self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
                     continue
                 self.check_shape(child_path, child_pointer, item, unit)
-                # A $ref key in a name map is a name, such as a property called $ref.
-                if name == "$ref" and not is_opaque and key not in _NAME_MAPS:
+                if name == "$ref" and not is_opaque and not is_name_map:
                     if isinstance(item, str):
                         relative = child_pointer[len(unit.pointer) :]
                         unit.leaves.append(_Leaf(relative, "R", item))
@@ -291,12 +299,15 @@ class _Build:
                         own[name] = item
                         continue
                     self.diagnose("structure.ref_not_string", "warning", child_pointer, "a $ref that is not a string")
-                extension = name.startswith("x-") and key not in _NAME_MAPS
-                own[name] = self.visit(item, unit, child_path, child_pointer, name, is_opaque or extension)
+                extension = name.startswith("x-") and not is_name_map
+                child_is_name_map = name in _NAME_MAPS and not is_name_map
+                own[name] = self.visit(
+                    item, unit, child_path, child_pointer, name, is_opaque or extension, child_is_name_map
+                )
             return own
         if isinstance(node, list) and node:
             return [
-                self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, is_opaque)
+                self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, is_opaque, is_name_map=False)
                 for index, item in enumerate(node)
             ]
         if isinstance(node, NonJsonText):
