@@ -205,15 +205,19 @@ def test_operation_under_a_path_item_without_parameters_inherits_nothing(golden_
 
 
 class _NameIsFilterable(OpenApiAdapter):
-    """The adapter with one more filterable key, declared the way the family declares its keys."""
+    """The adapter serving one more filterable key through the property the family declares it by."""
 
-    filterable_keys = OpenApiAdapter.filterable_keys | {"name"}
+    @property
+    def filterable_keys(self):
+        return super().filterable_keys | {"name"}
 
 
 class _NameIsEmbeddable(OpenApiAdapter):
-    """The adapter with one more embeddable key, declared the way the family declares its keys."""
+    """The adapter serving one more embeddable key through the property the family declares it by."""
 
-    embeddable_keys = OpenApiAdapter.embeddable_keys | {"name"}
+    @property
+    def embeddable_keys(self):
+        return super().embeddable_keys | {"name"}
 
 
 def test_extending_the_filterable_keys_moves_a_leaf_into_filterable_values(golden_document):

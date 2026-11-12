@@ -29,6 +29,19 @@ from jsonrag.contracts import (
 )
 from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, Source, load, locate
 from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.protocols import Adapter
+
+_FILTERABLE_KEYS = frozenset({
+    "in", "type", "format", "style", "required", "deprecated", "operationId", "tags", "enum", "const",
+    "readOnly", "writeOnly",
+})
+_EMBEDDABLE_KEYS = frozenset({"summary", "description", "title", "x-llm-description"})
+_EMBEDDABLE_PRECEDENCE = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
+_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
+_INHERITED_KEYS = frozenset({"parameters", "servers"})  # path item keys that apply to its operations
+# Maps keyed by names: an x- key in one is a name, such as Kubernetes' x-kubernetes-validations
+# property, and not an extension whose content is free-form.
+_NAME_MAPS = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
 
 
 @dataclass(frozen=True)
@@ -82,24 +95,36 @@ def _read_version(document: JsonValue) -> _Version | None:
     return _Version(name, declared, _RULES[readable[-1]] if readable else None, exact=False)
 
 
-class OpenApiAdapter:
-    family = "openapi"
-    filterable_keys = frozenset({
-        "in", "type", "format", "style", "required", "deprecated", "operationId", "tags", "enum", "const",
-        "readOnly", "writeOnly",
-    })
-    embeddable_keys = frozenset({"summary", "description", "title", "x-llm-description"})
-    embeddable_precedence = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
-    methods = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
-    inherited_keys = frozenset({"parameters", "servers"})  # path item keys that apply to its operations
-    # Maps keyed by names: an x- key in one is a name, such as Kubernetes' x-kubernetes-validations
-    # property, and not an extension whose content is free-form.
-    name_maps = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
-
+class OpenApiAdapter(Adapter):
     def __init__(self, root: Path | None = None, caps: Caps = DEFAULT_CAPS) -> None:
         """root bounds the files a relative reference may name; None means the document's own directory."""
-        self.root = root
-        self.caps = caps
+        self._root = root
+        self._caps = caps
+
+    @property
+    def family(self) -> str:
+        return "openapi"
+
+    @property
+    def filterable_keys(self) -> frozenset[str]:
+        return _FILTERABLE_KEYS
+
+    @property
+    def embeddable_keys(self) -> frozenset[str]:
+        return _EMBEDDABLE_KEYS
+
+    @property
+    def embeddable_precedence(self) -> tuple[str, ...]:
+        return _EMBEDDABLE_PRECEDENCE
+
+    def classify(self, key: str, value: Leaf) -> LeafClass:
+        """The class of a leaf that is not a reference, by its nearest object key and this adapter's key
+        sets, so an adapter that serves other key sets assigns other classes."""
+        if key in self.filterable_keys or isinstance(value, bool):
+            return "F"
+        if key in self.embeddable_keys and isinstance(value, str):
+            return "T"
+        return "V"
 
     def detect(self, document: JsonValue) -> str | None:
         version = _read_version(document)
@@ -123,17 +148,10 @@ class OpenApiAdapter:
             )
             graph = UnitGraph(document=uri, sha256=sha256, diagnostics=(diagnostic,))
         else:
-            graph = _Build(self, document, uri, version, version.rules).graph(sha256)
+            builder = _Build(document, uri, version, version.rules, self._root, self._caps, self.classify)
+            graph = builder.graph(sha256)
         graph.attach(document, sha256)
         return graph
-
-    def classify(self, key: str, value: Leaf) -> LeafClass:
-        """The class of a leaf that is not a reference, by its nearest object key."""
-        if key in self.filterable_keys or isinstance(value, bool):
-            return "F"
-        if key in self.embeddable_keys and isinstance(value, str):
-            return "T"
-        return "V"
 
 
 @dataclass
@@ -169,16 +187,24 @@ class _Ref:
 
 class _Build:
     def __init__(
-        self, adapter: OpenApiAdapter, document: dict[str, JsonValue], uri: str, version: _Version, rules: _Rules
+        self,
+        document: dict[str, JsonValue],
+        uri: str,
+        version: _Version,
+        rules: _Rules,
+        root: Path | None,
+        caps: Caps,
+        classify: Callable[[str, Leaf], LeafClass],
     ) -> None:
-        self.adapter = adapter
         self.document = document
         self.uri = uri
         self.version = version
         self.rules = rules
         address = urlparse(uri)
-        root = adapter.root or (Path(url2pathname(address.path)).parent if address.scheme == "file" else None)
+        root = root or (Path(url2pathname(address.path)).parent if address.scheme == "file" else None)
         self.root = root.resolve() if root else None
+        self.caps = caps
+        self.classify = classify
         self.encoding = tiktoken.get_encoding("o200k_base")
         self.units: list[_Unit] = []
         self.refs: list[_Ref] = []
@@ -227,15 +253,15 @@ class _Build:
         if parent:
             parent.children.append(unit)
         self.units.append(unit)
-        if len(self.units) > self.adapter.caps.units:
-            raise CapError(self.uri, "units", self.adapter.caps.units)
+        if len(self.units) > self.caps.units:
+            raise CapError(self.uri, "units", self.caps.units)
         own = self.visit(node, unit, path, pointer, path[-1] if path else "", opaque=False)
         unit.size = len(self.encoding.encode_ordinary(json.dumps(own, separators=(",", ":"), ensure_ascii=False)))
 
     def kind_of(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
         if len(path) == 2 and path[0] == "paths" and isinstance(node, dict) and not path[1].startswith("x-"):
             return "path_item", path[1]
-        if unit.kind == "path_item" and len(path) == 3 and path[2] in self.adapter.methods and isinstance(node, dict):
+        if unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS and isinstance(node, dict):
             return "operation", f"{path[2].upper()} {path[1]}"
         kind = self.rules.components.get(path[:-1])
         return (kind, f"{kind}:{path[-1]}") if kind else None
@@ -254,7 +280,7 @@ class _Build:
                 if kind:
                     self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
                     continue
-                extension = name.startswith("x-") and key not in self.adapter.name_maps
+                extension = name.startswith("x-") and key not in _NAME_MAPS
                 own[name] = self.visit(item, unit, child_path, child_pointer, name, opaque or extension)
             return own
         if isinstance(node, list) and node:
@@ -268,7 +294,7 @@ class _Build:
             self.refs.append(_Ref(unit, relative, pointer, node))
             return node
         value: Leaf = () if isinstance(node, list) else {} if isinstance(node, dict) else node
-        unit.leaves.append(_Leaf(relative, self.adapter.classify(key, value), value))
+        unit.leaves.append(_Leaf(relative, self.classify(key, value), value))
         return node
 
     def link(self) -> None:
@@ -341,7 +367,7 @@ class _Build:
         """The referenced document, or why it cannot be read, which makes the reference dangling."""
         if path not in self.fetched:
             try:
-                self.fetched[path] = load(path, self.adapter.caps)
+                self.fetched[path] = load(path, self.caps)
             except (OSError, LoadError) as error:
                 self.fetched[path] = error
         return self.fetched[path]
@@ -385,7 +411,7 @@ class _Build:
             inherited = tuple(
                 InheritedValue(source=self.id_of(source), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
                 for leaf in source.leaves
-                if leaf.path.partition("/")[2].partition("/")[0] in self.adapter.inherited_keys
+                if leaf.path.partition("/")[2].partition("/")[0] in _INHERITED_KEYS
             )
         return UnitRecord(
             id=unit_id,
