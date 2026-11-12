@@ -13,6 +13,10 @@ second. It touches the last three leaves of the first operation (or list member)
 next. The first one keeps a leaf before its long text that the window does not touch, so it is not wholly
 covered, and the deepest node containing the window is /paths/~1alerts, /paths, or /entries.
 
+Criterion 6: cut_windows takes only a name, the parsed document and a size. The inventory document is a
+plain dict that no adapter describes, so no unit graph can be built from it, and none is passed; the
+chunker still cuts it into windows with their minimal covered sets.
+
 The edge documents of conftest.py span several windows of 32 tokens each.
 """
 
@@ -32,7 +36,7 @@ DELETE_ALERT = {
     "summary": "Delete one alert",
 }
 
-TWO_OPERATIONS_OF_ONE_PATH_ITEM = {
+ONE_PATH_ITEM = {
     "openapi": "3.0.3",
     "paths": {
         "/alerts": {
@@ -42,7 +46,7 @@ TWO_OPERATIONS_OF_ONE_PATH_ITEM = {
     },
 }
 
-OPERATIONS_OF_TWO_PATH_ITEMS = {
+TWO_PATH_ITEMS = {
     "openapi": "3.0.3",
     "paths": {
         "/alerts": {"delete": DELETE_ALERT},
@@ -64,7 +68,7 @@ INVENTORY = {
     ("document", "straddling"),
     [
         pytest.param(
-            TWO_OPERATIONS_OF_ONE_PATH_ITEM,
+            ONE_PATH_ITEM,
             [
                 "/paths/~1alerts/delete/description",
                 "/paths/~1alerts/delete/operationId",
@@ -74,7 +78,7 @@ INVENTORY = {
             id="two-operations-of-one-path-item",
         ),
         pytest.param(
-            OPERATIONS_OF_TWO_PATH_ITEMS,
+            TWO_PATH_ITEMS,
             [
                 "/paths/~1alerts/delete/description",
                 "/paths/~1alerts/delete/operationId",
@@ -95,11 +99,11 @@ def test_window_over_the_end_of_one_operation_and_the_start_of_the_next_covers_p
 def test_window_hit_names_the_document_by_its_path_in_the_workload_directory():
     # Orchestrator ruling R12g: a hit names its document by the path relative to its workload directory,
     # for W-GURU the bare file name, which the caller passes as name.
-    hits = cut_windows("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS_OF_ONE_PATH_ITEM, WINDOW)
+    hits = cut_windows("alerts.example.com__1.0.0__openapi.yaml", ONE_PATH_ITEM, WINDOW)
     assert {hit.document for hit in hits} == {"alerts.example.com__1.0.0__openapi.yaml"}
 
 
-def test_window_hits_cover_a_document_that_describes_no_api():
+def test_windows_are_cut_from_a_plain_document_no_unit_graph_describes():
     hits = cut_windows("inventory.json", INVENTORY, WINDOW)
     straddling = ["/entries/0/label", "/entries/0/sku", "/entries/1/colour", "/entries/1/label"]
     assert straddling in [sorted(hit.pointers) for hit in hits]

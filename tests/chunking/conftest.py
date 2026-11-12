@@ -4,7 +4,8 @@ window-512 and recursive-json cut chunks from a document's raw text and emit hit
 covering the minimal set of RFC 6901 JSON Pointers its chunk covers. Two checks recur for both chunkers,
 so they live here as plain functions, handed to tests by fixtures the way tests/conftest.py hands out
 read_version: which covered pointers name nothing in the original document, and which operations no hit
-covers.
+covers. They are written from RFC 6901 and requirement 20 rather than taken from a helper of the product
+or evaluation package, so a slip the chunkers' locator shares with such a helper cannot pass here.
 
 An operation is the subtree /paths/<path>/<method> (.spec/p1-harness-core.md, requirement 20). The union
 of a document's hits covers an operation when one of its covered pointers is the operation, lies inside
@@ -154,7 +155,7 @@ UNICODE_AND_CONTROL_CHARACTERS = SimpleNamespace(
     ],
 )
 
-EMPTY_CONTAINERS_NULL_FALSE_AND_AN_EMPTY_KEY = SimpleNamespace(
+EMPTY_AND_NULL_VALUES = SimpleNamespace(
     name="flags.json",
     document={
         "components": {
@@ -208,7 +209,7 @@ SWAGGER_2 = SimpleNamespace(
     params=[
         TILDE_SLASH_AND_BRACES,
         UNICODE_AND_CONTROL_CHARACTERS,
-        EMPTY_CONTAINERS_NULL_FALSE_AND_AN_EMPTY_KEY,
+        EMPTY_AND_NULL_VALUES,
         SWAGGER_2,
     ],
     ids=[
