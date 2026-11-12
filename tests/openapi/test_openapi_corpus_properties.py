@@ -9,6 +9,9 @@
 - The W-REST Spotify document: every `$ref` in its x-spotify-policy content (the reference to the
   absent ../policies.yaml and 30 local "#/components/x-spotify-policy/<name>" references) stays an
   opaque value and yields no edge and no diagnostic.
+- The W-GURU SignalR document's schemas that declare a property named "properties" holding a `$ref`
+  give three resolved ref edges from "/properties/properties/$ref", among them Operation ->
+  OperationProperties.
 - The default byte, depth and unit-count caps are four times the largest value in W-BIG, measured here
   independently of the product: file bytes; containers nested along one path, the root counted; and
   units counted by requirement 3's roles, with only reusable parameters and responses as units.
@@ -145,6 +148,22 @@ def test_every_spotify_policy_reference_is_kept_as_an_opaque_value(spotify_graph
         [],
         [],
     )
+
+
+SIGNALR = "azure.com__signalr__2018-10-01__swagger.yaml"
+
+
+def test_signalr_properties_named_properties_give_resolved_ref_edges(corpus_root, build_loaded):
+    w_guru = corpus_root / "w-guru"
+    graph = build_loaded(w_guru, SIGNALR, OpenApiAdapter(root=w_guru)).graph
+    edges = [
+        (edge.source, edge.target)
+        for record in graph.units
+        for edge in record.edges
+        if edge.type == "ref" and edge.path == "/properties/properties/$ref"
+    ]
+    known = (SIGNALR + "#/definitions/Operation", SIGNALR + "#/definitions/OperationProperties")
+    assert (len(edges), [source for source, target in edges if target is None], known in edges) == (3, [], True)
 
 
 def test_default_byte_cap_is_four_times_the_largest_w_big_document(corpus_root, corpus_documents):
