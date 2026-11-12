@@ -4,8 +4,8 @@ read back from disk re-attaches its source by loading it from its URI and refuse
 digests, when the sha256 differs (.spec/p1-harness-core.md, requirement 5; ticket criterion 10).
 
 The sha256 of a source document is that of its file's bytes, computed here with hashlib over the
-bytes the test wrote (ledger ruling R13). The spec names no exception class for the refusal, so the
-tests assert an exception whose message names both digests (ruling R14).
+bytes the test wrote (ledger ruling R13). The refusal is the builtin ValueError, its message naming
+both digests (Bundle, round 2); the tests match the digests, not the wording.
 """
 
 import hashlib
@@ -42,6 +42,11 @@ CHANGED = json.dumps(
 def build_loaded(path):
     source = load(path)
     return OpenApiAdapter().build(source.document, source.uri, source.sha256)
+
+
+def naming_both(first, second):
+    """A pattern matching a message that names both digests, in either order, whatever its wording."""
+    return f"(?s)(?=.*{first})(?=.*{second})"
 
 
 def read_back(graph, tmp_path):
@@ -98,18 +103,12 @@ def test_graph_read_back_from_disk_refuses_a_changed_source_naming_both_digests(
     path.write_bytes(ORIGINAL)
     stored = read_back(build_loaded(path), tmp_path)
     path.write_bytes(CHANGED)
-    with pytest.raises(Exception) as refusal:
+    recorded, current = hashlib.sha256(ORIGINAL).hexdigest(), hashlib.sha256(CHANGED).hexdigest()
+    with pytest.raises(ValueError, match=naming_both(recorded, current)):
         reattach(stored)
-    message = str(refusal.value)
-    assert (hashlib.sha256(ORIGINAL).hexdigest() in message, hashlib.sha256(CHANGED).hexdigest() in message) == (
-        True,
-        True,
-    )
 
 
 def test_attach_refuses_a_document_with_another_digest_naming_both(golden_document):
     graph = OpenApiAdapter().build(golden_document(U3), U3, SHA_A)
-    with pytest.raises(Exception) as refusal:
+    with pytest.raises(ValueError, match=naming_both(SHA_A, SHA_B)):
         graph.attach(golden_document(U3), SHA_B)
-    message = str(refusal.value)
-    assert (SHA_A in message, SHA_B in message) == (True, True)

@@ -5,7 +5,8 @@
   every operation, has every edge target, and carries no error-level diagnostic. One graph is built
   per document and kept only while that document's tests run.
 - The W-REST Spotify document's `x-spotify-policy` reference to the absent ../policies.yaml yields no
-  edge and no diagnostic, and stays an opaque value.
+  edge and no diagnostic, and every `$ref` in its x-spotify-policy content (that one and 31 local
+  "#/components/x-spotify-policy/<name>" references) stays an opaque value, unresolved.
 - The default byte, depth and unit-count caps are four times the largest value in W-BIG, measured here
   independently of the product: file bytes; nested containers with the root counted (the bundle's
   "Stripe's 26 nested containers"); and units counted by requirement 3's roles with reusable
@@ -16,6 +17,7 @@ otherwise names the missing path in the run summary (requirement 44; orchestrato
 """
 
 import json
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -120,14 +122,35 @@ def test_spotify_policy_reference_yields_no_diagnostic(spotify_graph):
     ] == []
 
 
-def test_spotify_policy_reference_is_kept_as_an_opaque_value(spotify_graph):
-    held = {
-        value.partition("#")[0]
+def policy_reference_kind(value):
+    """A reference held under x-spotify-policy, with the policy name of a local one blanked."""
+    local = "#/components/x-spotify-policy/"
+    return local + "<name>" if value.startswith(local) else value
+
+
+def test_every_spotify_policy_reference_is_kept_as_an_opaque_value(spotify_graph):
+    kinds = Counter(
+        policy_reference_kind(value)
         for record in spotify_graph.units
         for path, value in record.other.items()
         if "x-spotify-policy" in path and path.endswith("/$ref")
-    }
-    assert held == {"../policies.yaml"}
+    )
+    resolved = [
+        (edge.source, edge.reference)
+        for record in spotify_graph.units
+        for edge in record.edges
+        if "x-spotify-policy" in (edge.path or "")
+    ]
+    diagnosed = [
+        (diagnostic.code, diagnostic.pointer)
+        for diagnostic in spotify_graph.diagnostics
+        if "x-spotify-policy" in diagnostic.pointer
+    ]
+    assert (kinds, resolved, diagnosed) == (
+        Counter({"../policies.yaml": 1, "#/components/x-spotify-policy/<name>": 31}),
+        [],
+        [],
+    )
 
 
 def test_default_byte_cap_is_four_times_the_largest_w_big_document(corpus_root):
