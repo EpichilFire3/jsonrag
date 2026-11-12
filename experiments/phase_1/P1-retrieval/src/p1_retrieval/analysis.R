@@ -103,26 +103,18 @@ fit_once <- function(model_formula, rows, control) {
        outcome = if (length(problems) == 0) "clean" else gsub("\\s+", " ", paste(problems, collapse = "; ")))
 }
 
-#' Judge step 2 from the refits' fixed effects.
-#'
-#' @param estimates Named by optimizer: a list whose elements are each refit's fixed-effect estimates on the
-#'   log-odds scale (a numeric vector), or a numeric vector holding one estimate per optimizer. NULL or NA
-#'   marks a refit that errored.
-#' @param outcomes Named character vector: why each errored refit failed, by optimizer, as fit_once records
-#'   it; an errored optimizer it does not name is reported as "error".
-#' @return list(accepted, spread, outcome). spread is the largest range of any one fixed effect across the
-#'   refits that returned, on the log-odds scale, and NA when fewer than two returned. accepted is TRUE only
-#'   when at least two returned and spread <= OPTIMIZER_SPREAD (0.01). outcome is the step-2 text the
-#'   analysis writes to analysis_models.tsv.
-judge_refits <- function(estimates, outcomes = character(0)) {
-  estimates <- as.list(estimates)
-  returned <- vapply(estimates, function(fixed) !is.null(fixed) && !all(is.na(fixed)), logical(1))
+# Step 2's decision apart from the fitting, so that criterion 2's rejections (a spread over OPTIMIZER_SPREAD on
+# the log-odds scale, fewer than two refits returned) can be judged from crafted estimates. `estimates` is a
+# list named by optimizer of each refit's lme4::fixef vector, NULL for a refit that failed; `outcomes` names
+# every optimizer's fit_once outcome. Returns the verdict, the spread (NA when fewer than two returned) and
+# the step-2 text.
+judge_refits <- function(estimates, outcomes) {
+  returned <- !vapply(estimates, is.null, logical(1))
   fixed <- do.call(rbind, estimates[returned])
   spread <- if (sum(returned) > 1) max(apply(fixed, 2, function(coefficient) diff(range(coefficient)))) else NA
   accepted <- isTRUE(spread <= OPTIMIZER_SPREAD)
-  failed <- names(estimates)[!returned]
-  reasons <- ifelse(failed %in% names(outcomes), outcomes[failed], "error")
-  failures <- if (length(failed) > 0) paste0(" (", paste(failed, reasons, collapse = "; "), ")") else ""
+  failed <- outcomes[names(estimates)[!returned]]
+  failures <- if (length(failed) > 0) paste0(" (", paste(names(failed), failed, collapse = "; "), ")") else ""
   agreement <- if (sum(returned) > 1) {
     sprintf("fixed-effect spread %s on the log-odds scale over the %d that returned", format(signif(spread, 3)),
             sum(returned))
