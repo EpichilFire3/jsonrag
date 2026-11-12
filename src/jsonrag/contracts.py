@@ -3,6 +3,12 @@
 Every serialised object carries the schema_version of its own contract, so a change to one contract
 never invalidates another contract's artifacts. The JSON Schema of every contract is committed under
 schemas/; scripts/export_schemas.py rewrites it and find_stale_schemas reports drift.
+
+Frozen at 1.0.0 (the three protocols in protocols.py and every data contract): a breaking change to
+one (a field removed, renamed, retyped or made required, or a meaning changed) needs a major version
+bump of that contract, the schema re-exported, and a note in the commit that makes it. An additive
+change with a default is a minor bump. The provisional contracts (provisional.py) carry no version
+until the P1 verdict freezes them.
 """
 import json
 from collections.abc import Iterable
@@ -68,7 +74,7 @@ class Contract(Frozen):
 class Diagnostic(Contract):
     """A defect found while ingesting a document."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     code: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")]
     severity: Literal["error", "warning", "info"]
     document: str
@@ -79,7 +85,7 @@ class Diagnostic(Contract):
 class Edge(Contract):
     """A typed relation leaving a unit: structural, a resolved $ref, or a name-based link."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     type: Literal["parent", "child", "ref", "name"]
     source: NodeId
     path: Pointer | None = Field(
@@ -112,7 +118,7 @@ class Position(Frozen):
 class UnitRecord(Contract):
     """One unit. Its values are keyed by path relative to the unit root; its references are edges."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     id: NodeId
     type: str
     display_name: str
@@ -147,7 +153,7 @@ class _Attached:
 class UnitGraph(Contract):
     """Everything an adapter emits for one document."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     document: str
     sha256: Sha256 = Field(description="Of the source document's bytes.")
     units: tuple[UnitRecord, ...] = ()
@@ -172,7 +178,7 @@ class UnitGraph(Contract):
 class Segment(Contract):
     """What a partition strategy emits: one or more units, or one leaf of a unit."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     units: tuple[NodeId, ...] = Field(min_length=1)
     leaf: Pointer | None = Field(None, description="Relative to the root of the segment's one unit.")
 
@@ -186,7 +192,7 @@ class Segment(Contract):
 class Hit(Contract):
     """What the scorer reads. Segments project to hits; baseline chunkers emit them directly."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     document: str
     pointers: tuple[Pointer, ...] = Field(description="The minimal set the content covers.")
     text: str
@@ -202,7 +208,7 @@ class Hit(Contract):
 class EmbeddingCacheEntry(Contract):
     """One line of a cache manifest: the content address of a vector and its row in a shard."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     model: str
     revision: str
     input_mode: InputMode
