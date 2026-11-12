@@ -92,7 +92,7 @@ class Strata(Frozen):
     specification: str | None = Field(description="The W-BIG document; null elsewhere.")
 
 
-def _content_words(text: str) -> set[str]:
+def _extract_words(text: str) -> set[str]:
     """Words split at case and digit changes too, so listPets gives list and pets; lower case, stopwords and
     single characters dropped, a plural s folded."""
     words = (word.lower() for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", text))
@@ -115,10 +115,10 @@ def stratify(query: Query, documents: Mapping[str, JsonValue]) -> Strata:
             operation = _lookup(documents[file], "paths", gold.path, gold.method.lower())
             operation_id, summary = _lookup(operation, "operationId"), _lookup(operation, "summary")
             names = [gold.path, *([operation_id] if isinstance(operation_id, str) else [])]
-            vocabulary |= _content_words(" ".join([*names, summary if isinstance(summary, str) else ""]))
+            vocabulary |= _extract_words(" ".join([*names, summary if isinstance(summary, str) else ""]))
             # Whole tokens only: W-GURU has the gold path "/", which a substring test finds in "and/or".
             named = named or any(re.search(rf"(?<![\w/-]){re.escape(name)}(?![\w/-])", query.text) for name in names)
-    words = _content_words(query.text)
+    words = _extract_words(query.text)
     overlap = len(words & vocabulary) / len(words) if words else 0.0
     return Strata(
         workload=query.workload,

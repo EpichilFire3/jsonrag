@@ -105,7 +105,7 @@ def _cover(chunk: JsonValue, node: JsonValue, pointer: str) -> tuple[list[str], 
     return ([pointer], True) if whole else (pointers, False)
 
 
-def _leaves(unit: UnitRecord) -> list[str]:
+def _list_leaves(unit: UnitRecord) -> list[str]:
     """A unit's own leaves as pointers: its values, and the references that became its edges."""
     root = unit.id.partition("#")[2]
     refs = (edge.path for edge in unit.edges if edge.path is not None)
@@ -126,13 +126,13 @@ class SegmentLocator:
 
     def __init__(self, graph: UnitGraph) -> None:
         self._units = {unit.id: unit for unit in graph.units}
-        self._leaves = sorted(leaf for unit in graph.units for leaf in _leaves(unit))
+        self._leaves = sorted(leaf for unit in graph.units for leaf in _list_leaves(unit))
 
     def locate(self, segment: Segment) -> tuple[str, ...]:
         if segment.leaf is not None:
             covered = [segment.units[0].partition("#")[2] + segment.leaf]
         else:
-            covered = sorted(leaf for unit_id in segment.units for leaf in _leaves(self._units[unit_id]))
+            covered = sorted(leaf for unit_id in segment.units for leaf in _list_leaves(self._units[unit_id]))
         pointers: list[str] = []
         for leaf in covered:
             if pointers and (leaf == pointers[-1] or leaf.startswith(pointers[-1] + "/")):
