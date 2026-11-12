@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Schema-aware retrieval over fixed-schema JSON documents: unit graphs, embedders and their versioned contracts."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "huggingface-hub>=2.4.0",
     "numpy>=2.5",
+    "onnxruntime>=1.31.1",
     "pydantic>=2.14",
+    "tokenizers>=0.23.3",
 ]
 
 # Groups are never published, so the product wheel still depends on nothing in the evaluation
@@ -13,6 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "jsonrag-eval",
+    "p1-retrieval",
     "pytest>=9.2",
 ]
 
@@ -25,6 +29,7 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 jsonrag-eval = { workspace = true }
+p1-retrieval = { workspace = true }
 
 [tool.uv.workspace]
-members = ["eval"]
+members = ["eval", "experiments/phase_1/P1-retrieval"]
