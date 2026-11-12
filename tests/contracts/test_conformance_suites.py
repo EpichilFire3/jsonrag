@@ -2,12 +2,11 @@
 including experiment variants: a deliberately broken toy implementation fails it and a correct
 one passes (.spec/p1-harness-core.md, requirement 28; ticket criterion 10).
 
-The toys below are experiment variants written outside the product package. Only the embedders
+The toys below are experiment variants written outside the product package. The correct embedder
+is the shared deterministic one, the hash_embedder fixture of tests/conftest.py. Only the embedders
 subclass their contract, because the default asynchronous embed is inherited (requirement 14);
 the others implement their Protocol structurally.
 """
-
-import hashlib
 
 import numpy as np
 import pytest
@@ -41,7 +40,6 @@ SAMPLE_ENTRIES = [
 SAMPLE_QUERIES = ["GET the pets", "cancel a payment"]
 
 HTTP_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
-_PREFIXES = {"document": "passage: ", "query": "query: "}
 
 
 def holds_constraint(values, constraint) -> bool:
@@ -97,38 +95,30 @@ class _ForgetfulCache:
         return None
 
 
-class _HashEmbedder(Embedder):
-    """Correct and sync-only: one deterministic unit-length float32 row per text, the mode's input
-    prefix included. aembed is the contract's default."""
+class _RowDroppingEmbedder(Embedder):
+    """Broken: answers as the correct embedder it wraps, but returns one row fewer than the texts it
+    was given. aembed is the contract's default."""
+
+    def __init__(self, embedder: Embedder) -> None:
+        self._embedder = embedder
 
     @property
     def model(self) -> str:
-        return "toy/hash-embedder"
+        return self._embedder.model
 
     @property
     def revision(self) -> str:
-        return "1111111111111111111111111111111111111111"
+        return self._embedder.revision
 
     @property
     def input_limit(self) -> int:
-        return 512
+        return self._embedder.input_limit
 
     def count_tokens(self, texts, mode):
-        return [len(f"{_PREFIXES[mode]}{text}".split()) + 2 for text in texts]
+        return self._embedder.count_tokens(texts, mode)
 
     def embed(self, texts, mode):
-        rows = np.zeros((len(texts), 8), dtype=np.float32)
-        for row, text in zip(rows, texts, strict=True):
-            digest = hashlib.sha256(f"{_PREFIXES[mode]}{text}".encode()).digest()
-            row[:] = np.frombuffer(digest[:8], dtype=np.uint8).astype(np.float32) + 1.0
-        return rows / np.linalg.norm(rows, axis=1, keepdims=True)
-
-
-class _RowDroppingEmbedder(_HashEmbedder):
-    """Broken: returns one row fewer than the texts it was given."""
-
-    def embed(self, texts, mode):
-        return super().embed(texts, mode)[:-1]
+        return self._embedder.embed(texts, mode)[:-1]
 
 
 class _OverlapRetriever:
@@ -283,13 +273,13 @@ def test_cache_suite_fails_a_cache_that_forgets_what_was_put():
         check_cache(_ForgetfulCache)
 
 
-def test_embedder_suite_passes_a_correct_sync_only_embedder():
-    assert check_embedder(_HashEmbedder(), SAMPLE_TEXTS) is None
+def test_embedder_suite_passes_a_correct_sync_only_embedder(hash_embedder):
+    assert check_embedder(hash_embedder, SAMPLE_TEXTS) is None
 
 
-def test_embedder_suite_fails_an_embedder_that_drops_a_row():
+def test_embedder_suite_fails_an_embedder_that_drops_a_row(hash_embedder):
     with pytest.raises(ConformanceError):
-        check_embedder(_RowDroppingEmbedder(), SAMPLE_TEXTS)
+        check_embedder(_RowDroppingEmbedder(hash_embedder), SAMPLE_TEXTS)
 
 
 def test_retriever_suite_passes_a_correct_retriever():

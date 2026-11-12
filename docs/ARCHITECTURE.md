@@ -26,9 +26,12 @@ Modules are listed at module level, not file level.
   but provisional until the P1 verdict; `local_embedder` the ONNX embedder
   run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
   the file cache (numpy shards plus a JSONL manifest per model revision) and
-  the cached-embed and truncation helpers; `conformance` one suite per
-  behaviour contract, runnable against any implementation; `schemas/` the
-  exported JSON Schema of each data contract.
+  the cached-embed and truncation helpers; `remote` the OpenAI-compatible
+  HTTP embedder and the retrying request routine every remote call shares
+  (private to the product; only the evaluation package's client factory
+  imports it); `conformance` one suite per behaviour contract, runnable
+  against any implementation; `schemas/` the exported JSON Schema of each
+  data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
@@ -37,8 +40,20 @@ Modules are listed at module level, not file level.
   every producer the minimal pointers a window, recursive-json chunk or
   segment covers; `scoring` attributes hits to operations, measures each
   query and reports the measures per workload, style, size quartile,
-  overlap bin, identifier flag, author and specification; `schemas/` the
-  manifest's exported JSON Schema.
+  overlap bin, identifier flag, author and specification; `routing` the
+  data classes and the routing guard; `spend` the cost log with its hard
+  cap; `clients` the client factory, the only constructor of remote
+  embedders and LLM clients, which also holds the chat client and reads the
+  credit balance (`ClientFactory.credit`); `schemas/` the manifest's
+  exported JSON Schema.
+- `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
+  code, a uv workspace member (distribution `p1-retrieval`, package
+  `p1_retrieval`) that imports the product's provisional contracts and is
+  never imported by the product. `retrievers` holds bm25-default,
+  bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
+  `constraints` holds the one definition of when filterable values meet
+  a constraint, shared by the retrievers and the filter.
+  A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
 - `tests/`: the pytest suite for both packages.
@@ -78,6 +93,9 @@ harness, whose commands are in its `harness/README.md`.
   against `SHA256SUMS`. The Spotify and TMDB specs and the Twitter API v2
   Postman collection are never sent to a hosted service that may train
   on inputs.
+- Experiment code (factor variants, baselines, their dependencies such as
+  bm25s) lives in the card's workspace member until Gate 2 promotes a
+  winner; the product package never depends on it.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
 - A recorded run starts only from a clean tree at a commit reachable from
