@@ -60,8 +60,9 @@ class FillError(Exception):
 
 class GpuCacheFiller:
     """One fill: a private Kaggle dataset of texts and a private GPU kernel, both called name
-    ("<user>/<slug>", new for each fill), staged and downloaded under workdir. cli is the Kaggle
-    command line, which reads KAGGLE_API_TOKEN from the environment."""
+    ("<user>/<slug>", new for each fill), staged and downloaded under workdir. embedder is the CPU
+    reference the kernel's vectors are checked against. cli is the Kaggle command line, which reads
+    KAGGLE_API_TOKEN from the environment."""
 
     def __init__(
         self,
@@ -71,6 +72,9 @@ class GpuCacheFiller:
         workdir: Path,
         cli: Sequence[str] = KAGGLE_CLI,
     ):
+        # A CUDA embedder here would check the kernel's CUDA vectors against CUDA, and always agree.
+        if embedder.provider != "cpu":
+            raise ValueError(f"the filler checks the kernel against the CPU provider, not {embedder.provider}")
         self._embedder = embedder
         self._data_class: DataClass = DATA_CLASSES[workload]
         self._name = name
@@ -120,8 +124,7 @@ class GpuCacheFiller:
 
     def download(self, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> float:
         """Puts the finished kernel's vectors into cache under the keys the local embedder uses, once
-        up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine. The
-        embedder must be on the CPU provider for that check to compare the two providers."""
+        up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine."""
         self._run("kernels", "output", self._name, "-p", str(self._workdir / "output"))
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
