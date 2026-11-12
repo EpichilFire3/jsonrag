@@ -19,7 +19,7 @@ The edge documents of conftest.py span several windows of 32 tokens each.
 import pytest
 
 from jsonrag.contracts import Hit
-from p1_retrieval.chunkers import window_hits
+from p1_retrieval.chunkers import cut_windows
 
 HELLO_300 = " ".join(["hello"] * 300)
 WINDOW = 224
@@ -88,33 +88,33 @@ INVENTORY = {
 def test_window_over_the_end_of_one_operation_and_the_start_of_the_next_covers_pointers_into_both(
     document, straddling
 ):
-    hits = window_hits("alerts.json", document, WINDOW)
+    hits = cut_windows("alerts.json", document, WINDOW)
     assert sorted(straddling) in [sorted(hit.pointers) for hit in hits]
 
 
 def test_window_hit_names_the_document_by_its_path_in_the_workload_directory():
     # Orchestrator ruling R12g: a hit names its document by the path relative to its workload directory,
     # for W-GURU the bare file name, which the caller passes as name.
-    hits = window_hits("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS_OF_ONE_PATH_ITEM, WINDOW)
+    hits = cut_windows("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS_OF_ONE_PATH_ITEM, WINDOW)
     assert {hit.document for hit in hits} == {"alerts.example.com__1.0.0__openapi.yaml"}
 
 
 def test_window_hits_cover_a_document_that_describes_no_api():
-    hits = window_hits("inventory.json", INVENTORY, WINDOW)
+    hits = cut_windows("inventory.json", INVENTORY, WINDOW)
     straddling = ["/entries/0/label", "/entries/0/sku", "/entries/1/colour", "/entries/1/label"]
     assert straddling in [sorted(hit.pointers) for hit in hits]
 
 
 def test_window_hit_pointer_resolves_in_the_original_document(edge_document, unresolved_pointers):
-    hits = window_hits(edge_document.name, edge_document.document, SMALL_WINDOW)
+    hits = cut_windows(edge_document.name, edge_document.document, SMALL_WINDOW)
     assert unresolved_pointers(hits, edge_document.document) == []
 
 
 def test_window_hits_together_cover_every_operation_of_the_document(edge_document, uncovered_operations):
-    hits = window_hits(edge_document.name, edge_document.document, SMALL_WINDOW)
+    hits = cut_windows(edge_document.name, edge_document.document, SMALL_WINDOW)
     assert uncovered_operations(hits, edge_document.operations) == []
 
 
 def test_window_hit_validates_against_the_hit_data_contract(edge_document):
-    hits = window_hits(edge_document.name, edge_document.document, SMALL_WINDOW)
+    hits = cut_windows(edge_document.name, edge_document.document, SMALL_WINDOW)
     assert [Hit.model_validate_json(hit.model_dump_json()) for hit in hits] == hits

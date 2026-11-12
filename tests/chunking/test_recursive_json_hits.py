@@ -39,7 +39,7 @@ import pytest
 import tiktoken
 
 from jsonrag.contracts import Hit
-from p1_retrieval.chunkers import count_indivisible, recursive_json_hits
+from p1_retrieval.chunkers import count_indivisible, split_recursive_json
 
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 MAXIMUM = 224
@@ -122,7 +122,7 @@ INVENTORY = {
     ],
 )
 def test_recursive_json_chunk_covers_the_minimal_pointers_of_its_key_paths(document, covered_sets):
-    hits = recursive_json_hits("alerts.json", document, MAXIMUM)
+    hits = split_recursive_json("alerts.json", document, MAXIMUM)
     assert sorted(sorted(hit.pointers) for hit in hits) == sorted(sorted(chunk) for chunk in covered_sets)
 
 
@@ -136,12 +136,12 @@ def test_recursive_json_chunk_covers_the_minimal_pointers_of_its_key_paths(docum
     ],
 )
 def test_recursive_json_chunk_stays_within_the_maximum_when_every_value_fits(document):
-    hits = recursive_json_hits("alerts.json", document, MAXIMUM)
+    hits = split_recursive_json("alerts.json", document, MAXIMUM)
     assert [sorted(hit.pointers) for hit in hits if size(hit) > MAXIMUM] == []
 
 
 def test_recursive_json_chunk_over_the_maximum_is_only_the_value_the_splitter_cannot_divide():
-    hits = recursive_json_hits("alerts.json", INDIVISIBLE_VALUE, MAXIMUM)
+    hits = split_recursive_json("alerts.json", INDIVISIBLE_VALUE, MAXIMUM)
     assert [sorted(hit.pointers) for hit in hits if size(hit) > MAXIMUM] == [["/info/description"]]
 
 
@@ -154,32 +154,32 @@ def test_recursive_json_chunk_over_the_maximum_is_only_the_value_the_splitter_ca
     ],
 )
 def test_indivisible_values_over_the_maximum_are_counted_one_per_value(document, indivisible):
-    hits = recursive_json_hits("alerts.json", document, MAXIMUM)
+    hits = split_recursive_json("alerts.json", document, MAXIMUM)
     assert count_indivisible(hits, MAXIMUM) == indivisible
 
 
 def test_recursive_json_hit_names_the_document_by_its_path_in_the_workload_directory():
     # Orchestrator ruling R12g: a hit names its document by the path relative to its workload directory,
     # for W-GURU the bare file name, which the caller passes as name.
-    hits = recursive_json_hits("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS, MAXIMUM)
+    hits = split_recursive_json("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS, MAXIMUM)
     assert {hit.document for hit in hits} == {"alerts.example.com__1.0.0__openapi.yaml"}
 
 
 def test_recursive_json_hits_cover_a_document_that_describes_no_api():
-    hits = recursive_json_hits("inventory.json", INVENTORY, MAXIMUM)
+    hits = split_recursive_json("inventory.json", INVENTORY, MAXIMUM)
     assert sorted(sorted(hit.pointers) for hit in hits) == [["/entries/0"], ["/entries/1", "/kind"]]
 
 
 def test_recursive_json_hit_pointer_resolves_in_the_original_document(edge_document, unresolved_pointers):
-    hits = recursive_json_hits(edge_document.name, edge_document.document, SMALL_MAXIMUM)
+    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
     assert unresolved_pointers(hits, edge_document.document) == []
 
 
 def test_recursive_json_hits_together_cover_every_operation_of_the_document(edge_document, uncovered_operations):
-    hits = recursive_json_hits(edge_document.name, edge_document.document, SMALL_MAXIMUM)
+    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
     assert uncovered_operations(hits, edge_document.operations) == []
 
 
 def test_recursive_json_hit_validates_against_the_hit_data_contract(edge_document):
-    hits = recursive_json_hits(edge_document.name, edge_document.document, SMALL_MAXIMUM)
+    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
     assert [Hit.model_validate_json(hit.model_dump_json()) for hit in hits] == hits

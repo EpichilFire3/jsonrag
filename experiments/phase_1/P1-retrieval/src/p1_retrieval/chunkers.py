@@ -23,7 +23,7 @@ class WindowCalibration(NamedTuple):
     exceeding_share: float  # of the windows cut at size, those over the model's limit in bge tokens
 
 
-def token_count(text: str) -> int:
+def count_o200k_tokens(text: str) -> int:
     return len(O200K.encode(text, disallowed_special=()))
 
 
@@ -47,7 +47,7 @@ def calibrate_window(documents: Iterable[JsonValue], bge: Tokenizer) -> WindowCa
     raise ValueError(f"no window size of at least {WINDOW_STEP} tokens keeps the exceeding share within bounds")
 
 
-def window_hits(name: str, document: JsonValue, size: int) -> list[Hit]:
+def cut_windows(name: str, document: JsonValue, size: int) -> list[Hit]:
     """Consecutive windows of the minified document, each covering the pointers of the leaves it touches."""
     minified = MinifiedText(document)
     return [
@@ -61,7 +61,7 @@ class _TokenSplitter(RecursiveJsonSplitter):
 
     @staticmethod
     def _json_size(data: dict[str, Any]) -> int:
-        return token_count(json.dumps(data, ensure_ascii=False))
+        return count_o200k_tokens(json.dumps(data, ensure_ascii=False))
 
 
 def _count_leaves(node: JsonValue) -> int:
@@ -71,7 +71,7 @@ def _count_leaves(node: JsonValue) -> int:
 def _divide(chunk: dict[str, Any], size: int) -> list[dict[str, Any]]:
     """A chunk over size cut at its keys until each piece fits or holds one value. The splitter does not count
     the ancestor keys it nests a value in, nor stops an oversized value joining the open chunk."""
-    if _count_leaves(chunk) == 1 or token_count(json.dumps(chunk, ensure_ascii=False)) <= size:
+    if _count_leaves(chunk) == 1 or count_o200k_tokens(json.dumps(chunk, ensure_ascii=False)) <= size:
         return [chunk]
     path, node = [], chunk
     while len(node) == 1:
@@ -86,7 +86,7 @@ def _divide(chunk: dict[str, Any], size: int) -> list[dict[str, Any]]:
     return pieces
 
 
-def recursive_json_hits(name: str, document: JsonValue, size: int) -> list[Hit]:
+def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Hit]:
     """The splitter's chunks with lists converted to index-keyed objects, each cut to size where it holds more
     than one value, each covering its key paths."""
     chunks = _TokenSplitter(max_chunk_size=size).split_json(document, convert_lists=True)
@@ -99,4 +99,4 @@ def recursive_json_hits(name: str, document: JsonValue, size: int) -> list[Hit]:
 
 def count_indivisible(hits: Sequence[Hit], size: int) -> int:
     """The recursive-json hits still over size, each one value the splitter cannot divide, for the runner to report."""
-    return sum(token_count(hit.text) > size for hit in hits)
+    return sum(count_o200k_tokens(hit.text) > size for hit in hits)
