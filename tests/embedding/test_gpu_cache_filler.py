@@ -22,11 +22,25 @@ made: the two differ by far more than the 1e-6 tolerance the comparisons allow.
 
 The local embedder (bge-small-en-v1.5 at the pinned revision, on the CPU provider), the embedding
 cache and the routing guard are real. W-REST and W-PM content is restricted; W-GURU, W-SOC and W-BIG
-content is open.
+content is open. The upload tests run behind tests/conftest.py's shared network guard, so a filler
+that reached Kaggle by any route other than its cli fails the test that made it do so.
+
+An empty list of texts is refused before anything is staged, sent or fetched. The agreement sample
+is drawn from distinct texts, so repeating a text cannot crowd out another text. The filler also
+refuses an embedder that is not on the CPU provider, but no test here can show it: a LocalEmbedder
+on the CUDA provider cannot be built on a machine without CUDA.
+
+The kernel script the upload sends (fill.py, as the fake CLI received it) is also run here, on the
+CPU provider and offline. The test rewrites the script before running it: the pip install and the
+CUDA library preload become no-ops, "cuda" becomes "cpu", /kaggle/input, /kaggle/working/cache and
+/tmp/src point into the test's temporary directory, and Hugging Face runs offline against the
+local model cache. Each rewrite must find its text in the script, so a rewrite meant to keep the
+run offline cannot miss silently.
 """
 
 import json
-import socket
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -158,9 +172,37 @@ def holds_kernel_rows(cache_root, keys, rows) -> list[bool]:
     return [row == matcher for row, matcher in zip(held, approximately(rows), strict=True)]
 
 
-class ConnectionOffThisMachine(BaseException):
-    """The test process tried to open a network connection. It is a BaseException, so no
-    `except Exception` fallback can swallow it."""
+def cosines_to(rows, references) -> list:
+    """Each row's cosine to its reference row; a cache miss stays None."""
+    return [
+        None if row is None else float(np.dot(row, reference) / (np.linalg.norm(row) * np.linalg.norm(reference)))
+        for row, reference in zip(rows, references, strict=True)
+    ]
+
+
+def replace_present(text: str, old: str, new: str) -> str:
+    """text with every occurrence of old replaced by new. old must occur, so a rewrite that keeps
+    the kernel script offline cannot miss silently."""
+    if old not in text:
+        raise ValueError(f"the kernel script does not contain {old!r}")
+    return text.replace(old, new)
+
+
+def offline_on_the_cpu(script: str, input_root: Path, output_cache: Path, source_root: Path) -> str:
+    """The kernel script rewritten to run here: the pip install and the CUDA library preload become
+    no-ops, the CUDA provider becomes the CPU provider, and the Kaggle paths and /tmp/src move into
+    the test's temporary directory."""
+    rewrites = [
+        ('subprocess.run([sys.executable, "-m", "pip", "install", "-q", *REQUIREMENTS], check=True)', "None"),
+        ("onnxruntime.preload_dlls()", "None"),
+        ('provider="cuda"', 'provider="cpu"'),
+        ("/kaggle/input", str(input_root)),
+        ("/kaggle/working/cache", str(output_cache)),
+        ("/tmp/src", str(source_root)),
+    ]
+    for old, new in rewrites:
+        script = replace_present(script, old, new)
+    return script
 
 
 class FakeKaggle:
@@ -177,6 +219,10 @@ class FakeKaggle:
         """The Kaggle arguments of every invocation, in order."""
         log = (self.root / "invocations.jsonl").read_text(encoding="utf-8")
         return [json.loads(line) for line in log.splitlines()]
+
+    def received_kernel_script(self) -> str:
+        """fill.py, as the kernel push sent it."""
+        return (self.root / "received" / "kernel" / "fill.py").read_text(encoding="utf-8")
 
     def received_texts(self) -> list[str]:
         """The texts in the dataset Kaggle received: texts.jsonl, one JSON string per line."""
@@ -200,27 +246,6 @@ class FakeKaggle:
 
 
 @pytest.fixture
-def no_connection_off_this_machine(monkeypatch):
-    """Refuses every IPv4 and IPv6 connection the test process opens, for the length of one test."""
-    connect = socket.socket.connect
-    connect_ex = socket.socket.connect_ex
-    network_families = (socket.AF_INET, socket.AF_INET6)
-
-    def refuse_connect(sock, address):
-        if sock.family in network_families:
-            raise ConnectionOffThisMachine(f"a test tried to connect to {address!r}")
-        return connect(sock, address)
-
-    def refuse_connect_ex(sock, address):
-        if sock.family in network_families:
-            raise ConnectionOffThisMachine(f"a test tried to connect to {address!r}")
-        return connect_ex(sock, address)
-
-    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse_connect_ex)
-
-
-@pytest.fixture
 def kaggle(monkeypatch, tmp_path):
     """The fake Kaggle side, with nothing received and no kernel output yet. A stub token and an
     empty Kaggle configuration directory mean nothing the filler starts can find the user's own
@@ -236,10 +261,15 @@ def kaggle(monkeypatch, tmp_path):
 
 
 @pytest.fixture
-def build_filler(bge_small_at_pinned_revision, kaggle, tmp_path):
-    """Builds a filler for a workload, using the local embedder, a work directory outside any git
-    checkout, and the fake Kaggle CLI as its cli."""
-    workdir = tmp_path / "fill"
+def workdir(tmp_path):
+    """The filler's work directory: outside any git checkout, and not yet created."""
+    return tmp_path / "fill"
+
+
+@pytest.fixture
+def build_filler(bge_small_at_pinned_revision, kaggle, workdir):
+    """Builds a filler for a workload, using the local embedder, the work directory, and the fake
+    Kaggle CLI as its cli."""
 
     def build(workload):
         return GpuCacheFiller(bge_small_at_pinned_revision, workload, FILL_NAME, workdir, cli=kaggle.cli)
@@ -263,13 +293,10 @@ def cpu_rows(bge_small_at_pinned_revision):
     return embed
 
 
-# The routing guard on upload.
-
-
 @pytest.mark.parametrize("mode", INPUT_MODES)
 @pytest.mark.parametrize("workload", RESTRICTED_WORKLOADS)
 def test_filler_upload_of_restricted_content_raises_before_anything_is_sent(
-    build_filler, kaggle, no_connection_off_this_machine, workload, mode
+    build_filler, kaggle, no_hosted_endpoint, workload, mode
 ):
     filler = build_filler(workload)
     with pytest.raises(RoutingError):
@@ -278,20 +305,59 @@ def test_filler_upload_of_restricted_content_raises_before_anything_is_sent(
 
 
 @pytest.mark.parametrize("workload", OPEN_WORKLOADS)
-def test_filler_upload_of_open_content_sends_the_texts_to_kaggle(
-    build_filler, kaggle, no_connection_off_this_machine, workload
-):
+def test_filler_upload_of_open_content_sends_the_texts_to_kaggle(build_filler, kaggle, no_hosted_endpoint, workload):
     build_filler(workload).upload(OPEN_TEXTS, "document")
     assert sorted(kaggle.received_texts()) == sorted(OPEN_TEXTS)
 
 
 @pytest.mark.parametrize("texts", TEXT_SETS)
-def test_filler_upload_sends_each_text_unchanged(open_filler, kaggle, no_connection_off_this_machine, texts):
+def test_filler_upload_sends_each_text_unchanged(open_filler, kaggle, no_hosted_endpoint, texts):
     open_filler.upload(texts, "document")
     assert sorted(kaggle.received_texts()) == sorted(texts)
 
 
-# Download: the kernel's vectors land in the cache under the local embedder's keys.
+@pytest.mark.parametrize("mode", INPUT_MODES)
+def test_kernel_script_the_upload_sends_writes_the_local_embedder_keys_and_vectors(
+    open_filler, kaggle, cpu_rows, tmp_path, no_hosted_endpoint, mode
+):
+    open_filler.upload(THREE_TEXTS, mode)
+    input_root = tmp_path / "kaggle-input"
+    mounted = input_root / "json-rag-cache-fill"
+    mounted.mkdir(parents=True)
+    (mounted / "texts.jsonl").write_bytes((kaggle.root / "received" / "dataset" / "texts.jsonl").read_bytes())
+    output_cache = tmp_path / "kaggle-working" / "cache"
+    output_cache.mkdir(parents=True)
+    script = tmp_path / "fill.py"
+    script.write_text(
+        offline_on_the_cpu(kaggle.received_kernel_script(), input_root, output_cache, tmp_path / "kernel-src"),
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={**os.environ, "HF_HUB_OFFLINE": "1"},
+        check=False,
+    )
+    keys = [local_key(mode, SHA256_HELLO), local_key(mode, SHA256_HELLO_WORLD), local_key(mode, SHA256_ABC)]
+    written = cosines_to(FileEmbeddingCache(output_cache).get(keys), cpu_rows(THREE_TEXTS, mode))
+    assert (result.returncode, written) == (0, [pytest.approx(1.0, abs=VECTOR_TOLERANCE)] * 3), result.stderr
+
+
+def test_filler_upload_of_no_texts_is_refused_before_anything_is_staged_or_sent(
+    open_filler, kaggle, workdir, no_hosted_endpoint
+):
+    with pytest.raises(FillError):
+        open_filler.upload([], "document")
+    assert (sorted(workdir.glob("dataset/*")), kaggle.invocations()) == ([], [])
+
+
+def test_filler_download_of_no_texts_is_refused_before_anything_is_fetched(open_filler, kaggle, cache_root):
+    kaggle.leave_empty_kernel_output()
+    with pytest.raises(FillError):
+        open_filler.download(FileEmbeddingCache(cache_root), [], "document")
+    assert kaggle.invocations() == []
 
 
 @pytest.mark.parametrize(
@@ -359,9 +425,6 @@ def test_filler_download_caches_every_text_of_a_fill_larger_than_the_sample(
     assert as_lists(vectors) == approximately(rows)
 
 
-# Download: the CPU against the kernel, at the bound of requirement 15.
-
-
 @pytest.mark.parametrize(
     ("texts", "cosines", "lowest"),
     [
@@ -425,7 +488,15 @@ def test_filler_download_compares_every_text_of_a_200_text_fill(
         open_filler.download(FileEmbeddingCache(cache_root), texts, "document")
 
 
-# Download: a kernel output missing vectors.
+def test_filler_download_samples_distinct_texts_so_a_repeated_text_cannot_hide_a_disagreeing_one(
+    open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
+):
+    # Two distinct texts, fewer than the sample, so both are compared, however often the first repeats.
+    distinct = ["hello world", "abc"]
+    rows = kernel_rows(cpu_rows(distinct), [CLOSE_AGREEMENT, ONE_BELOW_THE_BOUND])
+    kaggle.leave_kernel_output(bge_small_at_pinned_revision, "document", distinct, rows)
+    with pytest.raises(FillError):
+        open_filler.download(FileEmbeddingCache(cache_root), ["hello world"] * SAMPLE_SIZE + ["abc"], "document")
 
 
 @pytest.mark.parametrize(

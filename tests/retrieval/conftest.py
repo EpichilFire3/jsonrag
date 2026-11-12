@@ -4,11 +4,10 @@ The dense retriever's one external boundary is the embedder contract, so the emb
 fakes: the table embedder below, and tests/conftest.py's hash embedder for open text. The four
 retrievers are the card's levels, each built fresh through p1_retrieval.retrievers.build_retriever.
 
-Every test in this directory runs behind a network guard: the tests call no hosted endpoint (ticket
-criterion 10).
+Every test in this directory runs behind tests/conftest.py's shared network guard: the tests call
+no hosted endpoint (ticket criterion 10).
 """
 
-import socket
 from types import SimpleNamespace
 
 import numpy as np
@@ -19,32 +18,10 @@ from jsonrag.provisional import Entry
 from p1_retrieval.retrievers import RETRIEVER_LEVELS
 
 
-class HostedEndpointCalled(BaseException):
-    """A test tried to open a network connection off this machine. A BaseException, so no library's
-    `except Exception` fallback can swallow it."""
-
-
 @pytest.fixture(autouse=True)
-def no_hosted_endpoint(monkeypatch):
-    """Refuses every IPv4 and IPv6 connection for the length of each test, and returns the exception a
-    refused connection raises."""
-    connect = socket.socket.connect
-    connect_ex = socket.socket.connect_ex
-    network_families = (socket.AF_INET, socket.AF_INET6)
-
-    def refuse_connect(sock, address):
-        if sock.family in network_families:
-            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
-        return connect(sock, address)
-
-    def refuse_connect_ex(sock, address):
-        if sock.family in network_families:
-            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
-        return connect_ex(sock, address)
-
-    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse_connect_ex)
-    return HostedEndpointCalled
+def every_test_behind_the_network_guard(no_hosted_endpoint):
+    """Switches the shared no_hosted_endpoint guard on for every test in this directory."""
+    return no_hosted_endpoint
 
 
 class _TableEmbedder(Embedder):

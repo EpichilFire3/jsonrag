@@ -6,9 +6,14 @@ A test that takes `data_contract` runs once per data contract the two packages l
 added to either package's CONTRACTS joins every such test without an edit here. The embedder is an
 implementation of jsonrag.protocols.Embedder, the external boundary a dense retriever reads, that
 embeds any text without a model.
+
+The network guard `no_hosted_endpoint` is shared too. It refuses every IPv4 and IPv6 connection the
+test process opens. A directory switches it on for all of its tests (tests/retrieval), or a test
+takes it by name (the GPU cache filler's upload tests).
 """
 
 import hashlib
+import socket
 
 import numpy as np
 import pytest
@@ -44,6 +49,34 @@ def read_version_fixture():
 def data_contracts():
     """Every data contract the two packages list."""
     return DATA_CONTRACTS
+
+
+class HostedEndpointCalled(BaseException):
+    """A test tried to open a network connection off this machine. A BaseException, so no
+    library's `except Exception` fallback can swallow it."""
+
+
+@pytest.fixture
+def no_hosted_endpoint(monkeypatch):
+    """Refuses every IPv4 and IPv6 connection for the length of one test, and returns the exception a
+    refused connection raises."""
+    connect = socket.socket.connect
+    connect_ex = socket.socket.connect_ex
+    network_families = (socket.AF_INET, socket.AF_INET6)
+
+    def refuse_connect(sock, address):
+        if sock.family in network_families:
+            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
+        return connect(sock, address)
+
+    def refuse_connect_ex(sock, address):
+        if sock.family in network_families:
+            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
+        return connect_ex(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse_connect_ex)
+    return HostedEndpointCalled
 
 
 _PREFIXES = {"document": "passage: ", "query": "query: "}
