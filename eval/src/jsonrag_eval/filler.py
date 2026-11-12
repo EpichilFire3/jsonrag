@@ -133,7 +133,7 @@ class GpuCacheFiller:
         here, there = self._embedder.embed([texts[i] for i in sample], mode), vectors[sample]
         cosines = (here * there).sum(axis=1) / (np.linalg.norm(here, axis=1) * np.linalg.norm(there, axis=1))
         lowest = float(cosines.min())
-        if lowest < MIN_COSINE:
+        if not (np.isfinite(lowest) and lowest >= MIN_COSINE):
             raise FillError(f"kernel {self._name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts")
         cache.put(keys, vectors)
         return lowest
