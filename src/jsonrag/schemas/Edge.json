@@ -3,7 +3,7 @@
   "description": "A typed relation leaving a unit: structural, a resolved $ref, or a name-based link.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },

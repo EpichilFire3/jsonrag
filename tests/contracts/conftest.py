@@ -484,7 +484,7 @@ def contract_payloads(read_version):
         RunManifest: {
             "schema_version": read_version(RunManifest),
             "commit": "626879883ec21bdc3dfbbbe1b81ff281c1fe719d",
-            "schema_versions": {"UnitRecord": "0.1.0", "EmbeddingCacheEntry": "0.1.0"},
+            "schema_versions": {"UnitRecord": "1.0.0", "EmbeddingCacheEntry": "1.0.0"},
             "corpus_digest": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
             "model_revisions": {"BAAI/bge-small-en-v1.5": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"},
             "config": "experiments/p1-screen/config.toml",
@@ -506,13 +506,25 @@ def move_version_part_fixture():
 
 @pytest.fixture
 def unit_record_after_bump(read_version):
-    """The unit record contract after a minor version bump, declared the way every contract declares
-    its version: as the schema_version default of its class."""
+    """The unit record contract after a major version bump, the bump a breaking change needs once the
+    contract is frozen at 1.0, declared the way every contract declares its version: as the
+    schema_version default of its class."""
 
     class UnitRecordAfterBump(UnitRecord):
-        schema_version: str = move_version_part(read_version(UnitRecord), 1, 1)
+        schema_version: str = move_version_part(read_version(UnitRecord), 0, 1)
 
     return UnitRecordAfterBump
+
+
+@pytest.fixture
+def unit_record_after_minor_bump(read_version):
+    """The unit record contract after a minor version bump, the additive change that stays at the same
+    major version, declared as the schema_version default of its class."""
+
+    class UnitRecordAfterMinorBump(UnitRecord):
+        schema_version: str = move_version_part(read_version(UnitRecord), 1, 1)
+
+    return UnitRecordAfterMinorBump
 
 
 @pytest.fixture

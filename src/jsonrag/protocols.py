@@ -83,4 +83,4 @@ class EmbeddingCache(Protocol):
 
 # Kept beside the classes rather than on them: an attribute of a Protocol becomes a member every
 # implementation would have to define.
-VERSIONS: dict[type, str] = {Adapter: "0.1.0", Embedder: "0.1.0", EmbeddingCache: "0.1.0"}
+VERSIONS: dict[type, str] = {Adapter: "1.0.0", Embedder: "1.0.0", EmbeddingCache: "1.0.0"}
