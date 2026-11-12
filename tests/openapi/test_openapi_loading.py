@@ -121,9 +121,6 @@ def write(root, name, content):
         path.write_bytes(content)
 
 
-# Source positions.
-
-
 def test_yaml_unit_records_carry_the_line_and_column_of_their_root(tmp_path, build_loaded):
     write(tmp_path, "pets.yaml", POSITIONED_YAML)
     graph = build_loaded(tmp_path, "pets.yaml").graph
@@ -177,9 +174,6 @@ def test_load_reads_a_document_whose_name_has_spaces_and_accents(tmp_path):
     write(tmp_path, "pet store \u00e9t\u00e9.yaml", SMALL_YAML)
     source = load(tmp_path, "pet store \u00e9t\u00e9.yaml")
     assert source.document["info"]["title"] == "Pets"
-
-
-# Unparseable input.
 
 
 @pytest.mark.parametrize(
@@ -268,9 +262,6 @@ def test_loader_keeps_a_yaml_value_with_no_json_form_as_text_of_its_kind(tmp_pat
         "tags": ('["a", "b"]', "set"),
         "note": ("bar", "tagged scalar"),
     }
-
-
-# Caps.
 
 
 @pytest.mark.parametrize(("name", "content"), SMALL_DOCUMENTS)
