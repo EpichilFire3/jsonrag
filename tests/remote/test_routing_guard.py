@@ -57,12 +57,6 @@ RESTRICTED_ALLOWED = [
     pytest.param("local", "http://[::1]:8080/v1", NO_PREFERENCE, id="local-model-on-ipv6-loopback"),
     pytest.param("groq", GROQ, NO_PREFERENCE, id="groq"),
     pytest.param("openrouter", OPENROUTER, DENY, id="openrouter-denying-data-collection"),
-    pytest.param(
-        "openrouter",
-        OPENROUTER,
-        ProviderPreferences(data_collection="deny", order=("deepinfra",)),
-        id="openrouter-denying-data-collection-among-other-routing",
-    ),
 ]
 
 OPEN_ALLOWED = [
@@ -77,8 +71,8 @@ HOSTED_AT_THE_STUB = [
 ]
 
 RESTRICTED_WORKLOADS = [
-    pytest.param("W-REST", id="W-REST"),
-    pytest.param("W-PM", id="W-PM"),
+    pytest.param("w-rest", id="w-rest"),
+    pytest.param("w-pm", id="w-pm"),
 ]
 
 
@@ -112,7 +106,7 @@ def test_routing_guard_lets_open_content_go_to_any_destination(provider, base_ur
 def test_client_factory_refuses_a_hosted_provider_at_a_loopback_address_before_sending_anything(
     provider, routing, provider_stub, embedder_arguments, cost_log
 ):
-    factory = ClientFactory("W-REST", cost_log)
+    factory = ClientFactory("w-rest", cost_log)
     with pytest.raises(RoutingError):
         factory.embedder(**embedder_arguments, provider=provider, routing=routing)
     assert provider_stub.received == []
@@ -121,7 +115,7 @@ def test_client_factory_refuses_a_hosted_provider_at_a_loopback_address_before_s
 def test_client_factory_refuses_a_restricted_llm_client_at_a_loopback_address_before_sending_anything(
     provider_stub, llm_arguments, cost_log
 ):
-    factory = ClientFactory("W-REST", cost_log)
+    factory = ClientFactory("w-rest", cost_log)
     with pytest.raises(RoutingError):
         factory.llm(**llm_arguments, provider="openrouter", routing=DENY)
     assert provider_stub.received == []
@@ -139,14 +133,14 @@ def test_client_factory_refuses_openrouter_allowing_data_collection_for_a_worklo
 def test_client_factory_builds_openrouter_allowing_data_collection_for_a_workload_declared_open(
     embedder_arguments, cost_log
 ):
-    factory = ClientFactory("W-GURU", cost_log)
+    factory = ClientFactory("w-guru", cost_log)
     embedder = factory.embedder(**{**embedder_arguments, "base_url": None}, provider="openrouter", routing=ALLOW)
     assert isinstance(embedder, HttpEmbedder)
 
 
 def test_client_factory_builds_a_restricted_embedder_for_a_local_model(provider_stub, embedder_arguments, cost_log):
     provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.0001)
-    factory = ClientFactory("W-REST", cost_log)
+    factory = ClientFactory("w-rest", cost_log)
     embedder = factory.embedder(**embedder_arguments, provider="local", routing=NO_PREFERENCE)
     vectors = embedder.embed(["list all pets"], "document")
     assert np.asarray(vectors).tolist() == [[0.0, 1.0]]

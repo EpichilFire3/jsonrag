@@ -6,9 +6,10 @@ credit balance is read before and after (.spec/p1-harness-core.md, requirement 2
 ticket criteria 5 and 6).
 
 Paid calls go through clients the client factory builds for an open workload, standing the stub up
-as a local model, whose answers carry usage the way OpenRouter's do. The cost log is read back as
-the tab-separated file it is published as, by its cost_usd and estimated columns. Costs and prices
-are binary-exact where a sum or a product is compared, so no expectation depends on float rounding.
+as a local model, whose answers carry usage the way OpenRouter's do. The credit balance is read
+through the same factory, pointed at the stub's credits endpoint. The cost log is read back as the
+tab-separated file it is published as, by its cost_usd and estimated columns. Costs and prices are
+binary-exact where a sum or a product is compared, so no expectation depends on float rounding.
 """
 
 import asyncio
@@ -17,14 +18,14 @@ import csv
 import numpy as np
 import pytest
 
-from jsonrag.remote import ProviderPreferences
+from jsonrag.remote import ChatMessage, ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.spend import CostLog, MissingCost, SpendCapReached, read_credit
+from jsonrag_eval.spend import CostLog, MissingCost, ModelMeter, SpendCapReached
 
 API_KEY = "sk-or-v1-stub"
-OPEN_WORKLOAD = "W-GURU"
+OPEN_WORKLOAD = "w-guru"
 NO_PREFERENCE = ProviderPreferences()
-QUESTION = [{"role": "user", "content": "Which operation lists the pets?"}]
+QUESTION = [ChatMessage(role="user", content="Which operation lists the pets?")]
 CONCURRENT_QUERIES = [
     "list all pets",
     "create a pet",
@@ -162,7 +163,7 @@ def test_free_local_reply_without_usage_cost_and_no_price_logs_nothing(tmp_path,
 
 
 def test_meter_with_no_price_raises_missing_cost_for_a_reply_without_usage_cost(tmp_path):
-    meter = CostLog(tmp_path / "costs.tsv", hard_cap=10.0).meter(price_per_token=None, is_paid=True)
+    meter = ModelMeter(CostLog(tmp_path / "costs.tsv", hard_cap=10.0), price_per_token=None, is_paid=True)
     with pytest.raises(MissingCost):
         meter.record(cost=None, tokens=8)
 
@@ -224,14 +225,18 @@ def test_run_stopped_at_the_hard_cap_sends_no_further_paid_call(tmp_path, provid
 
 
 @pytest.mark.parametrize(("total_credits", "total_usage", "expected"), CREDIT_REPLIES)
-def test_credit_read_returns_the_openrouter_credit_still_unspent(total_credits, total_usage, expected, provider_stub):
+def test_credit_read_returns_the_openrouter_credit_still_unspent(
+    total_credits, total_usage, expected, tmp_path, provider_stub
+):
     provider_stub.answer_credits(total_credits, total_usage)
-    assert read_credit(provider_stub.base_url, API_KEY) == pytest.approx(expected)
+    factory = ClientFactory(OPEN_WORKLOAD, CostLog(tmp_path / "costs.tsv", hard_cap=10.0))
+    assert factory.credit(API_KEY, base_url=provider_stub.base_url) == pytest.approx(expected)
 
 
-def test_credit_reads_around_a_run_return_each_balance(provider_stub):
+def test_credit_reads_around_a_run_return_each_balance(tmp_path, provider_stub):
     provider_stub.answer_credits(10.0, 2.5)
     provider_stub.answer_credits(10.0, 3.25)
-    before = read_credit(provider_stub.base_url, API_KEY)
-    after = read_credit(provider_stub.base_url, API_KEY)
+    factory = ClientFactory(OPEN_WORKLOAD, CostLog(tmp_path / "costs.tsv", hard_cap=10.0))
+    before = factory.credit(API_KEY, base_url=provider_stub.base_url)
+    after = factory.credit(API_KEY, base_url=provider_stub.base_url)
     assert (before, after) == pytest.approx((7.5, 6.75))
