@@ -5,9 +5,16 @@ query contains the gold operationId or a literal path. The evaluation package co
 query and the document; they are not annotations. Recall@k, MRR and pointer recall (on queries with a gold
 pointer) appear for every group (.spec/p1-harness-core.md, requirement 21; ticket criterion 7).
 
-The overlap queries are made of distinct, uninflected words that are not stopwords, so the share does not
-depend on how content words are picked out. A share of exactly 0.5 lies in "0.2 to 0.5", because the
-next bin is "above 0.5".
+Orchestrator ruling R13 fixes the two computed strata. Overlap (R13a): the distinct content words of the
+query (split at case and digit changes and non-letters, lower-cased, two or more letters, minus bm25s's
+English stopwords, no plural folding) found among the words of the gold operations' path segments,
+operationIds and summaries, all gold operations together. Identifier flag (R13b, Strata.has_identifier,
+reported as "identifier"): a gold operationId as a whole token in any case, or a literal path matching a
+gold path template, a template parameter matching one concrete segment. A share of exactly 0.5 lies in
+"0.2 to 0.5", because the next bin is "above 0.5".
+
+The gold rotation operation's words are certificates, name and rotation (path), rotate and certificate
+(operationId), and rotate, signing and certificates (summary).
 """
 
 import pytest
@@ -17,11 +24,19 @@ from jsonrag_eval.scoring import Score, Strata, report, stratify
 
 CERTS = "certs.json"
 ROTATION = "/certificates/{name}/rotation"
+CERTIFICATE = "/certificates/{name}"
 
 CERTS_DOCUMENT = {
     "info": {"title": "Certificate authority", "version": "2.1.0"},
     "openapi": "3.0.3",
     "paths": {
+        CERTIFICATE: {
+            "get": {
+                "operationId": "showCertificate",
+                "responses": {"200": {"description": "Found"}},
+                "summary": "show issuer details",
+            },
+        },
         ROTATION: {
             "post": {
                 "operationId": "rotateCertificate",
@@ -63,6 +78,12 @@ def certs_query(text, **fields):
         pytest.param("rotate signing zebra", "above 0.5", id="two-of-three-found"),
         pytest.param("rotate signing certificates", "above 0.5", id="every-word-found"),
         pytest.param("rotation zebra", "0.2 to 0.5", id="half-found-in-the-path"),
+        pytest.param("certificate zebra", "0.2 to 0.5", id="half-found-in-the-operation-id-words"),
+        pytest.param("rotations zebra quokka", "0 to 0.2", id="plural-not-folded"),
+        pytest.param("rotateSigning zebra", "above 0.5", id="word-split-at-a-case-change"),
+        pytest.param("rotate signing zebra the and", "above 0.5", id="stopwords-left-out"),
+        pytest.param("rotate signing zebra x", "above 0.5", id="one-letter-word-left-out"),
+        pytest.param("rotate rotate zebra", "0.2 to 0.5", id="repeated-word-counted-once"),
     ],
 )
 def test_overlap_bin_is_the_share_of_query_content_words_found_in_the_gold_operation(text, expected):
@@ -70,17 +91,35 @@ def test_overlap_bin_is_the_share_of_query_content_words_found_in_the_gold_opera
     assert strata.overlap == expected
 
 
+def test_overlap_counts_words_found_in_any_gold_operation():
+    # "issuer" is a word of the second gold operation's summary only: one of two content words found.
+    query = certs_query(
+        "issuer zebra",
+        gold=(
+            GoldOp(method="POST", path=ROTATION, files=(CERTS,), equivalents=()),
+            GoldOp(method="GET", path=CERTIFICATE, files=(CERTS,), equivalents=()),
+        ),
+    )
+    strata = stratify(query, {CERTS: CERTS_DOCUMENT})
+    assert strata.overlap == "0.2 to 0.5"
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         pytest.param("how do I call rotateCertificate", True, id="names-the-operation-id"),
-        pytest.param("post to /certificates/{name}/rotation", True, id="names-the-literal-path"),
+        pytest.param("how do I call ROTATECERTIFICATE", True, id="names-the-operation-id-in-another-case"),
+        pytest.param("how do I call rotateCertificates", False, id="operation-id-inside-a-longer-token"),
+        pytest.param("post to /certificates/{name}/rotation", True, id="names-the-path-template"),
+        pytest.param("post to /certificates/webtls/rotation", True, id="concrete-path-matching-the-template"),
+        pytest.param("post to /certificates/web/tls/rotation", False, id="two-segments-for-one-parameter"),
+        pytest.param("get /certificates/webtls", False, id="path-of-an-operation-that-is-not-gold"),
         pytest.param("rotate signing certificates", False, id="names-neither"),
     ],
 )
 def test_identifier_flag_is_set_by_the_gold_operation_id_or_a_literal_path(text, expected):
     strata = stratify(certs_query(text), {CERTS: CERTS_DOCUMENT})
-    assert strata.identifier is expected
+    assert strata.has_identifier is expected
 
 
 @pytest.mark.parametrize(
@@ -122,7 +161,7 @@ def scored():
                 style="llm",
                 quartile=1,
                 overlap="0 to 0.2",
-                identifier=False,
+                has_identifier=False,
                 author="ann",
                 specification=None,
             ),
@@ -140,7 +179,7 @@ def scored():
                 style="human",
                 quartile=2,
                 overlap="above 0.5",
-                identifier=True,
+                has_identifier=True,
                 author="bo",
                 specification=None,
             ),
@@ -152,7 +191,7 @@ def scored():
                 style="llm",
                 quartile=None,
                 overlap="0.2 to 0.5",
-                identifier=False,
+                has_identifier=False,
                 author="ann",
                 specification="kubernetes.json",
             ),
@@ -170,7 +209,7 @@ def scored():
                 style="benchmark",
                 quartile=2,
                 overlap="0 to 0.2",
-                identifier=False,
+                has_identifier=False,
                 author="cy",
                 specification="stripe.json",
             ),

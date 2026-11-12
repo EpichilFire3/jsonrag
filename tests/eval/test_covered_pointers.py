@@ -159,15 +159,27 @@ def test_recursive_json_chunk_covers_the_minimal_pointers_of_its_key_paths(chunk
 
 # A unit graph of a small OpenAPI 3.0 document, in the shape of the contract tests' petstore graph. Each
 # unit holds only its own leaves: the path item /alerts holds its two parameters, not its operations' leaves.
+# The operations under /alerts/{id} also carry their path item's two parameters as inherited values, which
+# orchestrator ruling R13d counts in an operation segment's covered set, by their source pointers.
 
 ALERTS_URI = "file:///corpus/openapi/alerts.json"
 ROOT = f"{ALERTS_URI}#"
 ALERTS_PATH = f"{ALERTS_URI}#/paths/~1alerts"
 LIST_ALERTS = f"{ALERTS_URI}#/paths/~1alerts/get"
 RAISE_ALERT = f"{ALERTS_URI}#/paths/~1alerts/post"
+ALERT_PATH = f"{ALERTS_URI}#/paths/~1alerts~1{{id}}"
+SHOW_ALERT = f"{ALERTS_URI}#/paths/~1alerts~1{{id}}/get"
+DELETE_ALERT = f"{ALERTS_URI}#/paths/~1alerts~1{{id}}/delete"
 HEALTH_PATH = f"{ALERTS_URI}#/paths/~1health"
 ERROR_SCHEMA = f"{ALERTS_URI}#/components/schemas/Error"
 ALERT_SCHEMA = f"{ALERTS_URI}#/components/schemas/Alert"
+
+ALERT_PATH_PARAMETERS = [
+    {"source": ALERT_PATH, "path": "/parameters/0/name", "leaf_class": "V", "value": "id"},
+    {"source": ALERT_PATH, "path": "/parameters/0/in", "leaf_class": "V", "value": "path"},
+    {"source": ALERT_PATH, "path": "/parameters/1/name", "leaf_class": "V", "value": "X-Tenant"},
+    {"source": ALERT_PATH, "path": "/parameters/1/in", "leaf_class": "V", "value": "header"},
+]
 
 
 def _edge(kind, source, target):
@@ -185,13 +197,14 @@ def _alerts_graph_payload():
                 "display_name": "Alert service",
                 "version": "3.0.3",
                 "parent": None,
-                "children": [ALERTS_PATH, HEALTH_PATH, ERROR_SCHEMA, ALERT_SCHEMA],
+                "children": [ALERTS_PATH, ALERT_PATH, HEALTH_PATH, ERROR_SCHEMA, ALERT_SCHEMA],
                 "filterable": {},
                 "text": {"/info/title": "Alert service"},
                 "other": {"/info/version": "1.0.0", "/openapi": "3.0.3"},
                 "inherited": [],
                 "edges": [
                     _edge("child", ROOT, ALERTS_PATH),
+                    _edge("child", ROOT, ALERT_PATH),
                     _edge("child", ROOT, HEALTH_PATH),
                     _edge("child", ROOT, ERROR_SCHEMA),
                     _edge("child", ROOT, ALERT_SCHEMA),
@@ -250,6 +263,60 @@ def _alerts_graph_payload():
                 "other": {"/operationId": "raiseAlert", "/responses/201/description": "Raised"},
                 "inherited": [],
                 "edges": [_edge("parent", RAISE_ALERT, ALERTS_PATH)],
+                "size": 25,
+                "position": None,
+            },
+            {
+                "id": ALERT_PATH,
+                "type": "path_item",
+                "display_name": "/alerts/{id}",
+                "version": "3.0.3",
+                "parent": ROOT,
+                "children": [SHOW_ALERT, DELETE_ALERT],
+                "filterable": {},
+                "text": {},
+                "other": {
+                    "/parameters/0/name": "id",
+                    "/parameters/0/in": "path",
+                    "/parameters/1/name": "X-Tenant",
+                    "/parameters/1/in": "header",
+                },
+                "inherited": [],
+                "edges": [
+                    _edge("parent", ALERT_PATH, ROOT),
+                    _edge("child", ALERT_PATH, SHOW_ALERT),
+                    _edge("child", ALERT_PATH, DELETE_ALERT),
+                ],
+                "size": 30,
+                "position": None,
+            },
+            {
+                "id": SHOW_ALERT,
+                "type": "operation",
+                "display_name": "GET /alerts/{id}",
+                "version": "3.0.3",
+                "parent": ALERT_PATH,
+                "children": [],
+                "filterable": {},
+                "text": {"/summary": "Show one alert"},
+                "other": {"/operationId": "showAlert", "/responses/200/description": "The alert"},
+                "inherited": ALERT_PATH_PARAMETERS,
+                "edges": [_edge("parent", SHOW_ALERT, ALERT_PATH)],
+                "size": 25,
+                "position": None,
+            },
+            {
+                "id": DELETE_ALERT,
+                "type": "operation",
+                "display_name": "DELETE /alerts/{id}",
+                "version": "3.0.3",
+                "parent": ALERT_PATH,
+                "children": [],
+                "filterable": {},
+                "text": {"/summary": "Delete one alert"},
+                "other": {"/operationId": "deleteAlert", "/responses/204/description": "Deleted"},
+                "inherited": ALERT_PATH_PARAMETERS,
+                "edges": [_edge("parent", DELETE_ALERT, ALERT_PATH)],
                 "size": 25,
                 "position": None,
             },
@@ -326,6 +393,16 @@ def alerts_graph():
         pytest.param((ALERTS_PATH, LIST_ALERTS, RAISE_ALERT), ["/paths/~1alerts"], id="path-item-with-its-operations"),
         pytest.param((ROOT,), ["/info", "/openapi"], id="document-root-alone-holds-only-its-own-leaves"),
         pytest.param((ERROR_SCHEMA,), ["/components/schemas/Error"], id="one-schema"),
+        pytest.param(
+            (SHOW_ALERT,),
+            ["/paths/~1alerts~1{id}/get", "/paths/~1alerts~1{id}/parameters"],
+            id="operation-with-the-path-parameters-it-inherits",
+        ),
+        pytest.param(
+            (SHOW_ALERT, DELETE_ALERT),
+            ["/paths/~1alerts~1{id}"],
+            id="every-operation-of-a-path-item-with-the-parameters-they-inherit",
+        ),
     ],
 )
 def test_segment_covers_the_minimal_pointers_of_its_member_units_own_leaves(units, expected, alerts_graph):

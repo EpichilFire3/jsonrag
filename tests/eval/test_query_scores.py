@@ -74,6 +74,27 @@ def test_query_without_a_gold_pointer_has_no_pointer_measure():
     assert result.pointer is None
 
 
+# Orchestrator ruling R13c: a covered pointer equal to, an ancestor of, or a descendant of the gold pointer
+# counts for pointer recall. Ancestry is by whole reference tokens, not by string prefix.
+
+
+@pytest.mark.parametrize(
+    ("covered", "expected"),
+    [
+        pytest.param("/components/schemas/Error/properties/code", True, id="the-gold-pointer-itself"),
+        pytest.param("/components/schemas/Error", True, id="an-ancestor-of-the-gold-pointer"),
+        pytest.param("/components/schemas/Error/properties/code/type", True, id="a-descendant-of-the-gold-pointer"),
+        pytest.param("/components/schemas/Error/properties/message", False, id="a-sibling-of-the-gold-pointer"),
+        pytest.param("/components/schemas/Err", False, id="a-string-prefix-that-is-no-ancestor"),
+        pytest.param("/components/schemas/Error/properties/codes", False, id="a-string-extension-that-is-no-descendant"),
+    ],
+)
+def test_pointer_recall_counts_a_hit_covering_the_gold_pointer_an_ancestor_or_a_descendant(covered, expected):
+    gold_code = query(gold_pointer="/components/schemas/Error/properties/code")
+    result = score(gold_code, [hand_built_hit(ALERTS, covered)], ks=(1,))
+    assert result.pointer == {1: expected}
+
+
 # W-SOC: one domain directory, siem, whose service files are searched together. Each service has its own
 # GET /alerts.
 
