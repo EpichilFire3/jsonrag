@@ -83,8 +83,12 @@ def test_behaviour_contract_sits_in_its_tier(contract, tier):
         pytest.param(EmbeddingCache, id="EmbeddingCache"),
     ],
 )
-def test_frozen_tier_contract_is_versioned_at_0x_while_the_harness_is_built(contract):
-    assert VERSIONS[contract].startswith("0.")
+def test_frozen_tier_contract_is_frozen_at_version_1_0(contract):
+    assert VERSIONS[contract] == "1.0.0"
+
+
+def test_only_the_three_frozen_protocols_carry_a_version():
+    assert set(VERSIONS) == {Adapter, Embedder, EmbeddingCache}
 
 
 def test_retriever_inputs_include_the_explicit_filters_extracted_filters_and_candidate_set():

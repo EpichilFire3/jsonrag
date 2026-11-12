@@ -125,7 +125,10 @@ harness, whose commands are in its `harness/README.md`.
   an artifact whose version differs (in the major version, or in any part
   while at 0.x) and names both. Its JSON Schema is committed, and a test
   fails when code and schema disagree. A change to one contract never
-  invalidates another contract's artifacts.
+  invalidates another contract's artifacts. The frozen tier is at 1.0.0:
+a breaking change to one of its contracts needs a major version bump
+with a note in the commit (the rule is also stated in the docstring of
+`contracts.py`).
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.

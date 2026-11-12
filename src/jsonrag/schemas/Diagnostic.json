@@ -3,7 +3,7 @@
   "description": "A defect found while ingesting a document.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },
