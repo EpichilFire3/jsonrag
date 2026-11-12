@@ -65,6 +65,8 @@ Modules are listed at module level, not file level.
   o200k_base tokens over minified JSON, W calibrated so at most 5 percent
   of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
   RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
+  `partitions` holds the three graph partitions (operation, operation+component, leaf) over the
+  unit graph and projects their segments to hits through the shared segment locator.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages.
