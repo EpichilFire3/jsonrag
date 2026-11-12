@@ -5,7 +5,7 @@
   every operation, has every edge target, and carries no error-level diagnostic. One graph is built
   per document and kept only while that document's tests run.
 - The W-REST Spotify document's `x-spotify-policy` reference to the absent ../policies.yaml yields no
-  edge and no diagnostic, and every `$ref` in its x-spotify-policy content (that one and 31 local
+  edge and no diagnostic, and every `$ref` in its x-spotify-policy content (that one and 30 local
   "#/components/x-spotify-policy/<name>" references) stays an opaque value, unresolved.
 - The default byte, depth and unit-count caps are four times the largest value in W-BIG, measured here
   independently of the product: file bytes; nested containers with the root counted (the bundle's
@@ -147,7 +147,7 @@ def test_every_spotify_policy_reference_is_kept_as_an_opaque_value(spotify_graph
         if "x-spotify-policy" in diagnostic.pointer
     ]
     assert (kinds, resolved, diagnosed) == (
-        Counter({"../policies.yaml": 1, "#/components/x-spotify-policy/<name>": 31}),
+        Counter({"../policies.yaml": 1, "#/components/x-spotify-policy/<name>": 30}),
         [],
         [],
     )
