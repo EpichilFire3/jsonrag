@@ -39,8 +39,11 @@ Modules are listed at module level, not file level.
   data classes and the routing guard; `spend` the cost log with its hard
   cap; `clients` the client factory, the only constructor of remote
   embedders and LLM clients, which also holds the chat client and reads the
-  credit balance (`ClientFactory.credit`); `schemas/` the manifest's
-  exported JSON Schema.
+  credit balance (`ClientFactory.credit`); `filler` the GPU cache filler,
+  which passes the routing guard, embeds open content on a Kaggle GPU with
+  the local embedder on the CUDA provider, and puts the vectors into the
+  shared cache once a 200-text sample agrees with the CPU; `schemas/` the
+  manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
@@ -75,7 +78,9 @@ evaluation package imports the product's contracts. Other entry points
 are the schema export script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
 (each declares its dependencies inline), and each experiment's
-harness, whose commands are in its `harness/README.md`.
+harness, whose commands are in its `harness/README.md`. The GPU cache
+filler drives the Kaggle CLI through `uvx`, with `KAGGLE_API_TOKEN` taken
+from the environment; no package declares the Kaggle tooling.
 
 ## Invariants
 

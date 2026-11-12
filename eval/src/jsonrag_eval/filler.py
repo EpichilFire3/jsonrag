@@ -1,0 +1,139 @@
+"""The GPU cache filler (spec requirement 27): open content embedded on a Kaggle GPU by the local
+embedder's own routine on the CUDA provider, and read back into the shared embedding cache. Research
+infrastructure: the product package depends on neither this module nor the Kaggle tooling."""
+import json
+import random
+import re
+import subprocess
+from collections.abc import Sequence
+from importlib.metadata import requires, version
+from importlib.resources import files
+from pathlib import Path
+
+import numpy as np
+
+from jsonrag.contracts import InputMode
+from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
+from jsonrag.local_embedder import LocalEmbedder
+from jsonrag.protocols import EmbeddingCache
+from jsonrag.remote import ProviderPreferences
+from jsonrag_eval.routing import DATA_CLASSES, DataClass, Workload, check_route
+
+KAGGLE_API = "https://www.kaggle.com/api/v1"
+# Run through uvx, so no package declares the Kaggle tooling; the version phase 0 pushed its kernels with.
+KAGGLE_CLI = ("uvx", "--from", "kaggle==2.2.5", "--with", "six", "kaggle")
+CLI_TIMEOUT_SECONDS = 1800
+ACCELERATOR = "NvidiaTeslaT4"
+TEXTS = "texts.jsonl"
+SAMPLE = 200
+MIN_COSINE = 0.999  # requirement 15, per text, between the CPU and the CUDA provider
+
+# Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, MODE and TEXTS.
+_KERNEL = """
+import glob, json, subprocess, sys
+from pathlib import Path
+
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", *REQUIREMENTS], check=True)
+package = Path("/tmp/src/jsonrag")
+package.mkdir(parents=True, exist_ok=True)
+for name, source in SOURCES.items():
+    (package / name).write_text(source)
+sys.path.insert(0, str(package.parent))
+
+import onnxruntime
+# Phase 0's smoke kernel reached the CUDA provider on Kaggle's image after this call, which loads the
+# CUDA and cuDNN libraries the image installs as pip packages.
+onnxruntime.preload_dlls()
+from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached
+from jsonrag.local_embedder import LocalEmbedder
+
+[path] = glob.glob(f"/kaggle/input/**/{TEXTS}", recursive=True)
+texts = [json.loads(line) for line in open(path)]
+embedder = LocalEmbedder(MODEL, REVISION, provider="cuda")
+embed_cached(embedder, FileEmbeddingCache(Path("/kaggle/working/cache")), texts, MODE)
+"""
+
+
+class FillError(Exception):
+    """The kernel's output stays out of the cache: vectors are missing, or they disagree with the CPU."""
+
+
+class GpuCacheFiller:
+    """One fill: a private Kaggle dataset of texts and a private GPU kernel, both called name
+    ("<user>/<slug>", new for each fill), staged and downloaded under workdir. cli is the Kaggle
+    command line, which reads KAGGLE_API_TOKEN from the environment."""
+
+    def __init__(
+        self,
+        embedder: LocalEmbedder,
+        workload: Workload,
+        name: str,
+        workdir: Path,
+        cli: Sequence[str] = KAGGLE_CLI,
+    ):
+        self._embedder = embedder
+        self._data_class: DataClass = DATA_CLASSES[workload]
+        self._name = name
+        self._workdir = workdir
+        self._cli = cli
+        # Opened first, so a workdir a git checkout would track is refused before any text is staged in it.
+        self._output = FileEmbeddingCache(workdir / "output" / "cache")
+
+    def _run(self, *args: str) -> None:
+        subprocess.run([*self._cli, *args], check=True, timeout=CLI_TIMEOUT_SECONDS)
+
+    def _render_kernel(self, mode: InputMode) -> str:
+        """The product's own sources and dependencies at the versions installed here, onnxruntime
+        swapped for its CUDA build, so the kernel runs this machine's routine with only the provider
+        changed."""
+        names = [re.split(r"[^\w.-]", requirement, maxsplit=1)[0] for requirement in requires("jsonrag") or []]
+        constants = {
+            "REQUIREMENTS": [f"{'onnxruntime-gpu' if n == 'onnxruntime' else n}=={version(n)}" for n in names],
+            "SOURCES": {f.name: f.read_text() for f in files("jsonrag").iterdir() if f.name.endswith(".py")},
+            "MODEL": self._embedder.model,
+            "REVISION": self._embedder.revision,
+            "MODE": mode,
+            "TEXTS": TEXTS,
+        }
+        return "".join(f"{name} = {value!r}\n" for name, value in constants.items()) + _KERNEL
+
+    def upload(self, texts: Sequence[str], mode: InputMode) -> None:
+        """Raises RoutingError for restricted content before anything is staged or sent."""
+        check_route(self._data_class, "other", KAGGLE_API, ProviderPreferences())
+        slug = self._name.partition("/")[2]
+        dataset, kernel = self._workdir / "dataset", self._workdir / "kernel"
+        dataset.mkdir(parents=True, exist_ok=True)
+        kernel.mkdir(parents=True, exist_ok=True)
+        (dataset / TEXTS).write_text("".join(f"{json.dumps(text)}\n" for text in texts))
+        dataset_metadata = {"id": self._name, "title": slug, "licenses": [{"name": "other"}]}
+        (dataset / "dataset-metadata.json").write_text(json.dumps(dataset_metadata, indent=1))
+        (kernel / "fill.py").write_text(self._render_kernel(mode))
+        kernel_metadata = {
+            "id": self._name, "title": slug, "code_file": "fill.py", "language": "python",
+            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_tpu": False,
+            "enable_internet": True, "machine_shape": ACCELERATOR, "dataset_sources": [self._name],
+            "competition_sources": [], "kernel_sources": [], "model_sources": [],
+        }
+        (kernel / "kernel-metadata.json").write_text(json.dumps(kernel_metadata, indent=1))
+        self._run("datasets", "create", "-p", str(dataset), "-q")
+        self._run("kernels", "push", "-p", str(kernel), "--accelerator", ACCELERATOR)
+
+    def download(self, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> float:
+        """Puts the finished kernel's vectors into cache under the keys the local embedder uses, once
+        up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine. The
+        embedder must be on the CPU provider for that check to compare the two providers."""
+        self._run("kernels", "output", self._name, "-p", str(self._workdir / "output"))
+        keys = [make_cache_key(self._embedder, mode, text) for text in texts]
+        found = [vector for vector in self._output.get(keys) if vector is not None]
+        if len(found) < len(keys):
+            raise FillError(f"kernel {self._name} returned {len(found)} of {len(keys)} vectors; has it finished?")
+        vectors = np.stack(found)
+        # Seeded, so a rerun checks the same texts.
+        sample = random.Random(0).sample(range(len(texts)), min(SAMPLE, len(texts)))
+        here, there = self._embedder.embed([texts[i] for i in sample], mode), vectors[sample]
+        cosines = (here * there).sum(axis=1) / (np.linalg.norm(here, axis=1) * np.linalg.norm(there, axis=1))
+        lowest = float(cosines.min())
+        if lowest < MIN_COSINE:
+            raise FillError(f"kernel {self._name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts")
+        cache.put(keys, vectors)
+        return lowest
