@@ -18,8 +18,8 @@ import csv
 import numpy as np
 import pytest
 
-from jsonrag.remote import ChatMessage, ProviderPreferences
-from jsonrag_eval.clients import ClientFactory
+from jsonrag.remote import ProviderPreferences
+from jsonrag_eval.clients import ChatMessage, ClientFactory
 from jsonrag_eval.spend import CostLog, MissingCost, ModelMeter, SpendCapReached
 
 API_KEY = "sk-or-v1-stub"
