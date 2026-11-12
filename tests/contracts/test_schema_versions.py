@@ -34,11 +34,6 @@ ACCEPTED_VERSIONS = [
 ]
 
 
-def read_refusal_messages(refusal):
-    """The error messages of a refusal, without the echoed input."""
-    return " | ".join(error["msg"] for error in refusal.value.errors())
-
-
 def test_data_contract_is_frozen_at_version_1_0(data_contract, read_version):
     assert read_version(data_contract) == CODE_VERSION
 
@@ -105,7 +100,7 @@ def test_reader_accepts_an_artifact_at_the_code_version_unchanged(data_contract,
 
 @pytest.mark.parametrize("artifact_version", REFUSED_VERSIONS)
 def test_reader_at_1_0_refuses_an_artifact_at_another_major_or_at_0x_naming_both(
-    data_contract, artifact_version, contract_payloads
+    data_contract, artifact_version, contract_payloads, read_refusal_messages
 ):
     artifact = json.dumps({**contract_payloads[data_contract], "schema_version": artifact_version})
     with pytest.raises(ValidationError) as refusal:
@@ -128,7 +123,7 @@ def test_reader_at_1_0_loads_an_artifact_at_the_same_major_version(
 
 @pytest.mark.parametrize("record_version", REFUSED_VERSIONS)
 def test_reader_refuses_a_unit_graph_holding_a_unit_record_at_another_major_or_at_0x(
-    contract_payloads, record_version
+    contract_payloads, record_version, read_refusal_messages
 ):
     graph = contract_payloads[UnitGraph]
     units = [*graph["units"][:2], {**graph["units"][2], "schema_version": record_version}, *graph["units"][3:]]
@@ -139,7 +134,9 @@ def test_reader_refuses_a_unit_graph_holding_a_unit_record_at_another_major_or_a
     assert (record_version in messages, CODE_VERSION in messages) == (True, True)
 
 
-def test_unit_record_major_bump_refuses_unit_records_written_before_it(contract_payloads, unit_record_after_bump):
+def test_unit_record_major_bump_refuses_unit_records_written_before_it(
+    contract_payloads, unit_record_after_bump, read_refusal_messages
+):
     written_before = json.dumps(contract_payloads[UnitRecord])
     with pytest.raises(ValidationError) as refusal:
         unit_record_after_bump.model_validate_json(written_before)

@@ -27,13 +27,6 @@ from jsonrag.contracts import (
 from jsonrag_eval.contracts import RunManifest
 
 
-def move_version_part(version, part, step):
-    """The version with one dotted part moved by step: the input of a refusal case."""
-    parts = version.split(".")
-    parts[part] = str(int(parts[part]) + step)
-    return ".".join(parts)
-
-
 def _edge(read_version, kind, source, target, *, path=None, reference=None):
     return {
         "schema_version": read_version(Edge),
@@ -498,14 +491,8 @@ def contract_payloads(read_version):
     }
 
 
-@pytest.fixture(name="move_version_part")
-def move_version_part_fixture():
-    """move_version_part, for tests: a version with one dotted part moved."""
-    return move_version_part
-
-
 @pytest.fixture
-def unit_record_after_bump(read_version):
+def unit_record_after_bump(read_version, move_version_part):
     """The unit record contract after a major version bump, the bump a breaking change needs once the
     contract is frozen at 1.0, declared the way every contract declares its version: as the
     schema_version default of its class."""
@@ -517,7 +504,7 @@ def unit_record_after_bump(read_version):
 
 
 @pytest.fixture
-def unit_record_after_minor_bump(read_version):
+def unit_record_after_minor_bump(read_version, move_version_part):
     """The unit record contract after a minor version bump, the additive change that stays at the same
     major version, declared as the schema_version default of its class."""
 
