@@ -3,9 +3,10 @@ library's default tokenizer, the naive floor: lower-case word runs of two or mor
 stopwords dropped. bm25-ident's identifier tokenizer cuts camelCase, snake_case, kebab-case and path
 segments into word parts (ticket criterion 1) and then applies exactly those default rules, so the two
 differ only in identifier splitting: by is a stopword and x is under the minimum length, and both
-tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers). An acronym is
-cut from the following word only when that word has two or more lower-case letters, so HTTPServer
-gives http and server while a plural acronym such as IDs, URLs or APIs stays whole.
+tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers). An acronym
+stays whole only before a bare plural s (an s not followed by a lower-case letter), so IDs, URLs and
+APIs stay whole; otherwise it is cut from the following capitalised word, two-letter words included,
+so HTTPServer gives http and server and getUserIDByName gives id and by, by then dropped.
 
 Tokens are compared as sorted lists: the spec states no token order, and BM25 reads a bag of words.
 """
@@ -29,6 +30,10 @@ from p1_retrieval.retrievers import split_identifiers, tokenize_default
         pytest.param("URLs", ["urls"], id="plural-acronym-URLs"),
         pytest.param("APIs", ["apis"], id="plural-acronym-APIs"),
         pytest.param("userIDs", ["ids", "user"], id="plural-acronym-after-a-word"),
+        pytest.param("getUserIDByName", ["get", "id", "name", "user"], id="acronym-before-a-two-letter-word"),
+        pytest.param("convertXMLToJSON", ["convert", "json", "xml"], id="acronym-before-a-two-letter-stopword"),
+        pytest.param("updateURLOfImage", ["image", "update", "url"], id="acronym-before-of"),
+        pytest.param("IDsList", ["ids", "list"], id="plural-acronym-before-a-capitalised-word"),
     ],
 )
 def test_identifier_tokenizer_splits_an_identifier_into_its_word_parts(text, word_parts):
