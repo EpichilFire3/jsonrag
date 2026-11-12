@@ -3,21 +3,21 @@
 JSON goes through the standard library and carries no source positions. YAML is read as YAML 1.2 in
 ruamel's round-trip mode, so every mapping and sequence keeps the line and column of its nodes.
 """
+import base64
 import hashlib
 import json
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
-from urllib.request import url2pathname
+from typing import Self
 
 from pydantic import JsonValue
 from ruamel.yaml import YAML, YAMLError
-from ruamel.yaml.comments import CommentedBase, CommentedMap
+from ruamel.yaml.comments import CommentedBase, CommentedMap, TaggedScalar
 from ruamel.yaml.constructor import RoundTripConstructor
 from ruamel.yaml.scalarbool import ScalarBoolean
 
 from jsonrag.contracts import Position, UnitGraph
-from jsonrag.pointers import escape
 
 
 @dataclass(frozen=True)
@@ -50,9 +50,21 @@ class CapError(LoadError):
         self.limit = limit
 
 
+class NonJsonText(str):
+    """The text kept for a YAML value with no JSON form (binary, a set, an unknown tag). The adapter
+    reports each as a warning: only unparseable input and the caps refuse a document."""
+
+    kind: str
+
+    def __new__(cls, text: str, kind: str) -> Self:
+        kept = super().__new__(cls, text)
+        kept.kind = kind
+        return kept
+
+
 @dataclass(frozen=True)
 class Source:
-    uri: str
+    uri: str  # the document's path relative to its root: its id in every unit graph
     sha256: str
     document: JsonValue
 
@@ -64,9 +76,10 @@ class _Constructor(RoundTripConstructor):
 _Constructor.add_constructor("tag:yaml.org,2002:timestamp", _Constructor.construct_yaml_str)
 
 
-def load(path: Path, caps: Caps = DEFAULT_CAPS) -> Source:
-    """Raises LoadError for input that cannot be parsed and CapError for input past a cap."""
-    uri = path.resolve().as_uri()
+def load(root: Path, document: str, caps: Caps = DEFAULT_CAPS) -> Source:
+    """Load root/document, document being the path relative to root that names it in unit ids. Raises
+    LoadError for input that cannot be parsed and CapError for input past a cap."""
+    uri, path = document, root / document
     with path.open("rb") as file:
         raw = file.read(caps.bytes + 1)
     if len(raw) > caps.bytes:
@@ -74,19 +87,19 @@ def load(path: Path, caps: Caps = DEFAULT_CAPS) -> Source:
     yaml = YAML(typ="rt")
     yaml.Constructor = _Constructor
     try:
-        document = json.loads(raw) if path.suffix == ".json" else yaml.load(raw)
+        parsed = json.loads(raw) if path.suffix == ".json" else yaml.load(raw)
     except (ValueError, YAMLError) as error:
         raise LoadError(uri, f"cannot be parsed: {error}") from error
     except RecursionError as error:
         # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(uri, "depth", caps.depth) from error
-    return Source(uri, hashlib.sha256(raw).hexdigest(), _settle(document, uri, caps))
+    return Source(uri, hashlib.sha256(raw).hexdigest(), _settle(parsed, uri, caps))
 
 
-def reattach(graph: UnitGraph, caps: Caps = DEFAULT_CAPS) -> None:
-    """Re-attach a graph read back from disk to its source, loaded from its URI. Refused, naming both
-    digests, when the document there has changed."""
-    source = load(Path(url2pathname(urlparse(graph.document).path)), caps)
+def reattach(graph: UnitGraph, root: Path, caps: Caps = DEFAULT_CAPS) -> None:
+    """Re-attach a graph read back from disk to its source, loaded from root/graph.document. Refused,
+    naming both digests, when the document there has changed."""
+    source = load(root, graph.document, caps)
     graph.attach(source.document, source.sha256)
 
 
@@ -102,9 +115,9 @@ def locate(container: JsonValue, key: str | None = None) -> Position | None:
     return Position(line=line + 1, column=column + 1)
 
 
-def _coerce_scalar(value: object, uri: str, pointer: str) -> JsonValue:
+def _coerce_scalar(value: object) -> JsonValue:
     """ruamel keeps source formatting in scalar subclasses; a JSON value has no room for it."""
-    if value is None or isinstance(value, bool):
+    if value is None or isinstance(value, bool | NonJsonText):
         return value
     if isinstance(value, ScalarBoolean):
         return bool(value)
@@ -114,7 +127,13 @@ def _coerce_scalar(value: object, uri: str, pointer: str) -> JsonValue:
         return int(value)
     if isinstance(value, float):
         return float(value)
-    raise LoadError(uri, f"{pointer or '/'} holds a {type(value).__name__}, which has no JSON form")
+    if isinstance(value, bytes):
+        return NonJsonText(base64.b64encode(value).decode("ascii"), "binary")
+    if isinstance(value, AbstractSet):
+        return NonJsonText(json.dumps(list(value), default=str), "set")
+    if isinstance(value, TaggedScalar):
+        return NonJsonText(str(value), "tagged scalar")
+    return NonJsonText(str(value), type(value).__name__)
 
 
 def _settle(document: object, uri: str, caps: Caps) -> JsonValue:
@@ -123,10 +142,10 @@ def _settle(document: object, uri: str, caps: Caps) -> JsonValue:
     seen: set[int] = set()
     expansions = 0
 
-    def visit(node: object, depth: int, pointer: str) -> JsonValue:
+    def visit(node: object, depth: int) -> JsonValue:
         nonlocal expansions
         if not isinstance(node, dict | list):
-            return _coerce_scalar(node, uri, pointer)
+            return _coerce_scalar(node)
         if depth > caps.depth:
             raise CapError(uri, "depth", caps.depth)
         # A container met twice is an alias; walking it again is the expansion a reader of the
@@ -138,24 +157,25 @@ def _settle(document: object, uri: str, caps: Caps) -> JsonValue:
         seen.add(id(node))
         if isinstance(node, list):
             for index, item in enumerate(node):
-                node[index] = visit(item, depth + 1, f"{pointer}/{index}")
+                node[index] = visit(item, depth + 1)
             return node
         if isinstance(node, CommentedMap) and not all(isinstance(key, str) for key in node):
-            _stringify_keys(node, uri, pointer)
+            _stringify_keys(node)
         for key, item in list(node.items()):
-            node[key] = visit(item, depth + 1, f"{pointer}/{escape(key)}")
+            node[key] = visit(item, depth + 1)
         return node
 
-    return visit(document, 1, "")
+    return visit(document, 1)
 
 
-def _stringify_keys(mapping: CommentedMap, uri: str, pointer: str) -> None:
+def _stringify_keys(mapping: CommentedMap) -> None:
     """YAML reads `200:` as an integer key; JSON Pointer tokens are strings, so it becomes "200"."""
     items = list(mapping.items())
     marks = dict(mapping.lc.data)
     mapping.clear()
     for key, item in items:
-        text = key if isinstance(key, str) else json.dumps(_coerce_scalar(key, uri, pointer))
+        plain = _coerce_scalar(key)
+        text = plain if isinstance(plain, str) else json.dumps(plain)
         mapping[text] = item
         if key in marks:
             mapping.lc.data[text] = marks[key]

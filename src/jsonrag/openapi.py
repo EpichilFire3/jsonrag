@@ -10,8 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
-from urllib.parse import unquote, urljoin, urlparse
-from urllib.request import url2pathname
+from urllib.parse import unquote, urlparse
 
 import tiktoken
 from pydantic import JsonValue
@@ -27,7 +26,7 @@ from jsonrag.contracts import (
     UnitGraph,
     UnitRecord,
 )
-from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, Source, load, locate
+from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, NonJsonText, Source, load, locate
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.protocols import Adapter
 
@@ -96,8 +95,12 @@ def _read_version(document: JsonValue) -> _Version | None:
 
 
 class OpenApiAdapter(Adapter):
+    """A document's uri, the document part of every unit id, is its path relative to root (a workload
+    directory), the name the gold labels use, so ids do not depend on the machine."""
+
     def __init__(self, root: Path | None = None, caps: Caps = DEFAULT_CAPS) -> None:
-        """root bounds the files a relative reference may name; None means the document's own directory."""
+        """A relative-file reference is resolved against the document's own directory under root and
+        followed only to a file under root; with no root, no file is followed."""
         self._root = root
         self._caps = caps
 
@@ -200,8 +203,6 @@ class _Build:
         self.uri = uri
         self.version = version
         self.rules = rules
-        address = urlparse(uri)
-        root = root or (Path(url2pathname(address.path)).parent if address.scheme == "file" else None)
         self.root = root.resolve() if root else None
         self.caps = caps
         self.classify = classify
@@ -209,7 +210,7 @@ class _Build:
         self.units: list[_Unit] = []
         self.refs: list[_Ref] = []
         self.diagnostics: list[Diagnostic] = []
-        self.fetched: dict[Path, Source | OSError | LoadError] = {}
+        self.fetched: dict[str, Source | str] = {}
 
     def make_graph(self, sha256: str) -> UnitGraph:
         if not self.version.is_exact:
@@ -280,6 +281,16 @@ class _Build:
                 if kind:
                     self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
                     continue
+                self.check_shape(child_path, child_pointer, item, unit)
+                # A $ref key in a name map is a name, such as a property called $ref.
+                if name == "$ref" and not is_opaque and key not in _NAME_MAPS:
+                    if isinstance(item, str):
+                        relative = child_pointer[len(unit.pointer) :]
+                        unit.leaves.append(_Leaf(relative, "R", item))
+                        self.refs.append(_Ref(unit, relative, child_pointer, item))
+                        own[name] = item
+                        continue
+                    self.diagnose("structure.ref_not_string", "warning", child_pointer, "a $ref that is not a string")
                 extension = name.startswith("x-") and key not in _NAME_MAPS
                 own[name] = self.visit(item, unit, child_path, child_pointer, name, is_opaque or extension)
             return own
@@ -288,14 +299,19 @@ class _Build:
                 self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, is_opaque)
                 for index, item in enumerate(node)
             ]
-        relative = pointer[len(unit.pointer) :]
-        if key == "$ref" and isinstance(node, str) and not is_opaque:
-            unit.leaves.append(_Leaf(relative, "R", node))
-            self.refs.append(_Ref(unit, relative, pointer, node))
-            return node
+        if isinstance(node, NonJsonText):
+            self.diagnose("yaml.not_json", "warning", pointer, f"a YAML {node.kind} has no JSON form; its text is kept")
+            node = str(node)
         value: Leaf = () if isinstance(node, list) else {} if isinstance(node, dict) else node
-        unit.leaves.append(_Leaf(relative, self.classify(key, value), value))
+        unit.leaves.append(_Leaf(pointer[len(unit.pointer) :], self.classify(key, value), value))
         return node
+
+    def check_shape(self, path: tuple[str, ...], pointer: str, node: JsonValue, unit: _Unit) -> None:
+        """Warn where a path item or an operation is not a mapping; it is read as plain content."""
+        if len(path) == 2 and path[0] == "paths" and not path[1].startswith("x-") and not isinstance(node, dict):
+            self.diagnose("structure.path_item_not_mapping", "warning", pointer, "a path item that is not a mapping")
+        elif unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS and not isinstance(node, dict):
+            self.diagnose("structure.operation_not_mapping", "warning", pointer, "an operation that is not a mapping")
 
     def link(self) -> None:
         for ref in self.refs:
@@ -346,16 +362,21 @@ class _Build:
         pointer = unquote(fragment)
         uri, document = self.uri, self.document
         if location:
-            address = urlparse(urljoin(self.uri, location))
-            path = Path(url2pathname(address.path)).resolve()
-            if address.scheme != "file" or self.root is None or not path.is_relative_to(self.root):
+            address = urlparse(location)
+            if address.scheme or address.netloc:
+                self.diagnose("ref.remote", "warning", ref.site, f"{ref.reference} is a remote URL, never fetched")
+                return None
+            root = self.root
+            path = (root / self.uri).parent.joinpath(unquote(location)).resolve() if root else None
+            if root is None or path is None or not path.is_relative_to(root):
                 self.diagnose("ref.out_of_root", "warning", ref.site, f"{ref.reference} lies outside the root")
                 return None
-            source = self.fetch(path)
-            if not isinstance(source, Source):
+            uri = path.relative_to(root).as_posix()
+            source = self.fetch(root, uri)
+            if isinstance(source, str):
                 self.diagnose("ref.dangling", "warning", ref.site, f"{ref.reference}: {source}")
                 return None
-            uri, document = source.uri, source.document
+            document = source.document
         try:
             resolve(document, pointer)
         except LookupError:
@@ -363,14 +384,17 @@ class _Build:
             return None
         return f"{uri}#{pointer}"
 
-    def fetch(self, path: Path) -> Source | OSError | LoadError:
-        """The referenced document, or why it cannot be read, which makes the reference dangling."""
-        if path not in self.fetched:
+    def fetch(self, root: Path, uri: str) -> Source | str:
+        """The referenced document, or why it cannot be read, which makes the reference dangling. The
+        reason names the file by its uri, never its absolute path, so the graph is the same on any machine."""
+        if uri not in self.fetched:
             try:
-                self.fetched[path] = load(path, self.caps)
-            except (OSError, LoadError) as error:
-                self.fetched[path] = error
-        return self.fetched[path]
+                self.fetched[uri] = load(root, uri, self.caps)
+            except LoadError as error:
+                self.fetched[uri] = str(error)
+            except OSError as error:
+                self.fetched[uri] = f"{uri}: {error.strerror or type(error).__name__}"
+        return self.fetched[uri]
 
     def flag_cycle(self, ref: _Ref) -> tuple[CycleFlag, ...]:
         """How a cycle through this edge can end: an empty array, another branch of a oneOf, anyOf or allOf,
@@ -399,22 +423,57 @@ class _Build:
     def identify(self, unit: _Unit) -> str:
         return f"{self.uri}#{unit.pointer}"
 
+    def list_inherited(self, operation: _Unit, path_item: _Unit) -> tuple[InheritedValue, ...]:
+        """The path item's parameters and servers that apply to the operation. OpenAPI lets an operation
+        override a path-level parameter by declaring one with the same name and in, and replace the
+        path-level servers by declaring its own."""
+        own, shared = resolve(self.document, operation.pointer), resolve(self.document, path_item.pointer)
+        own_parameters = own.get("parameters") if isinstance(own, dict) else None
+        shared_parameters = shared.get("parameters") if isinstance(shared, dict) else None
+        declared = {
+            self.read_parameter_key(parameter)
+            for parameter in (own_parameters if isinstance(own_parameters, list) else ())
+        }
+        overridden = [
+            f"/parameters/{index}"
+            for index, parameter in enumerate(shared_parameters if isinstance(shared_parameters, list) else ())
+            if (key := self.read_parameter_key(parameter)) is not None and key in declared
+        ]
+        if isinstance(own, dict) and "servers" in own:
+            overridden.append("/servers")
+        return tuple(
+            InheritedValue(
+                source=self.identify(path_item), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
+            )
+            for leaf in path_item.leaves
+            if leaf.path.partition("/")[2].partition("/")[0] in _INHERITED_KEYS
+            and not any(leaf.path == prefix or leaf.path.startswith(prefix + "/") for prefix in overridden)
+        )
+
+    def read_parameter_key(self, parameter: JsonValue) -> tuple[str, str] | None:
+        """The name and in that identify a parameter, local references followed; None when it has none."""
+        seen: set[str] = set()
+        while isinstance(parameter, dict) and isinstance(ref := parameter.get("$ref"), str) and ref.startswith("#"):
+            if ref in seen:
+                return None
+            seen.add(ref)
+            try:
+                parameter = resolve(self.document, unquote(ref[1:]))
+            except LookupError:
+                return None
+        if isinstance(parameter, dict):
+            name, place = parameter.get("name"), parameter.get("in")
+            if isinstance(name, str) and isinstance(place, str):
+                return name, place
+        return None
+
     def record(self, unit: _Unit) -> UnitRecord:
         unit_id = self.identify(unit)
         parent = self.identify(unit.parent) if unit.parent else None
         children = tuple(self.identify(child) for child in unit.children)
         structural = [Edge(type="parent", source=unit_id, target=parent)] if parent else []
         structural += [Edge(type="child", source=unit_id, target=child) for child in children]
-        inherited = ()
-        if unit.kind == "operation" and unit.parent:
-            source = unit.parent
-            inherited = tuple(
-                InheritedValue(
-                    source=self.identify(source), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
-                )
-                for leaf in source.leaves
-                if leaf.path.partition("/")[2].partition("/")[0] in _INHERITED_KEYS
-            )
+        inherited = self.list_inherited(unit, unit.parent) if unit.kind == "operation" and unit.parent else ()
         return UnitRecord(
             id=unit_id,
             type=unit.kind,

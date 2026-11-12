@@ -4,16 +4,11 @@ hand-written golden documents whose exact graphs test_openapi_golden.py pins, so
 property check shows against a known graph before the same checks run over the corpus
 (.spec/p1-harness-core.md, requirement 30; ticket criterion 12). The checks live in conftest.py.
 
-A unit without descendant units is sized in o200k_base tokens of its subtree as minified JSON
-(requirement 5; the build docstring). The golden documents are ASCII and those units cut nothing,
-so the minified text has one form (ledger ruling R20).
+A unit without descendant units is sized in o200k_base tokens (tiktoken's encode_ordinary) of its
+whole subtree as minified JSON, since it cuts nothing (requirement 5).
 """
 
-import json
-from functools import cache
-
 import pytest
-import tiktoken
 
 from jsonrag.openapi import OpenApiAdapter
 
@@ -27,23 +22,6 @@ GOLDEN_DOCUMENTS = [
     pytest.param("stripe-cyclic.json", id="stripe-cyclic"),
     pytest.param("dangling-ref.json", id="dangling-ref"),
 ]
-
-
-@cache
-def o200k_base():
-    return tiktoken.get_encoding("o200k_base")
-
-
-def minified_token_count(node):
-    return len(o200k_base().encode(json.dumps(node, separators=(",", ":"), ensure_ascii=False)))
-
-
-def node_at(document, pointer, unescape):
-    node = document
-    for token in pointer.split("/")[1:]:
-        key = unescape(token)
-        node = node[int(key)] if isinstance(node, list) else node[key]
-    return node
 
 
 def build(document, uri):
@@ -91,8 +69,8 @@ def test_unit_without_descendant_units_is_sized_in_o200k_tokens_of_its_minified_
     document = golden_document(name)
     sized = [record for record in graph.units if record.type in UNITS_WITHOUT_DESCENDANTS]
     assert {record.id: record.size for record in sized} == {
-        record.id: minified_token_count(
-            node_at(document, graph_properties.pointer_of(record.id), graph_properties.unescape)
+        record.id: graph_properties.minified_token_count(
+            graph_properties.node_at(document, graph_properties.pointer_of(record.id))
         )
         for record in sized
     }

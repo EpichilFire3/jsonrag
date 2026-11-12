@@ -14,6 +14,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    PrivateAttr,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -129,6 +130,20 @@ class UnitRecord(Contract):
     )
 
 
+class _Attached:
+    """A unit graph's parsed source and the sha256 it was attached under. Any two compare equal, so the
+    source stays out of a graph's equality, which is a comparison of its serialised fields."""
+
+    __slots__ = ("document", "sha256")
+
+    def __init__(self, sha256: str | None = None, document: JsonValue = None) -> None:
+        self.sha256 = sha256
+        self.document = document
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Attached)
+
+
 class UnitGraph(Contract):
     """Everything an adapter emits for one document."""
 
@@ -137,21 +152,21 @@ class UnitGraph(Contract):
     sha256: Sha256 = Field(description="Of the source document's bytes.")
     units: tuple[UnitRecord, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
+    _source: _Attached = PrivateAttr(default_factory=_Attached)
 
     def attach(self, document: JsonValue, sha256: str) -> None:
         """Attach the parsed source document. Refused, naming both digests, when its sha256 is not the
         one this graph records: the units would point into a document they were not built from."""
         if sha256 != self.sha256:
             raise ValueError(f"{self.document}: source sha256 {sha256} differs from the graph's {self.sha256}")
-        # Kept in the instance dict, outside the fields: pydantic compares and serialises fields only,
-        # so the source never reaches an artifact and a graph read back still equals the one built.
-        vars(self)["_source"] = document
+        self._source = _Attached(sha256, document)
 
     def resolve(self, pointer: str) -> JsonValue:
         """The node of the attached source document at an RFC 6901 pointer, such as a unit's subtree."""
-        if "_source" not in vars(self):
-            raise ValueError(f"{self.document}: no source attached; reattach it from its URI")
-        return pointers.resolve(vars(self)["_source"], pointer)
+        # model_copy carries private attributes, so a copy with another sha256 still holds this source.
+        if self._source.sha256 != self.sha256:
+            raise ValueError(f"{self.document}: no source attached at sha256 {self.sha256}; reattach it")
+        return pointers.resolve(self._source.document, pointer)
 
 
 class Segment(Contract):

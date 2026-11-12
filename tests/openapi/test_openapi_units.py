@@ -1,13 +1,13 @@
 """The OpenAPI adapter's unit records: a unit for every operation, path item, component schema (2.0
 definitions included), reusable parameter and reusable response plus one spec card; ids that are
 the document URI plus an RFC 6901 pointer into the original document, with the display name apart;
-empty containers kept as leaves; path-level parameters and servers inherited by operations; and the
-family's key sets read as data (.spec/p1-harness-core.md, requirements 2 to 6; ticket criteria 2, 3
+empty containers kept as leaves; path-level parameters and servers inherited by operations under
+OpenAPI's override rule; and the family's key sets read as data (.spec/p1-harness-core.md, requirements 2 to 6; ticket criteria 2, 3
 and 4).
 
-Leaf classes follow the adapter's declared key sets (ledger ruling R1): a leaf whose nearest object
-key is a filterable key is held in `filterable` with class F, an embeddable key in `text` with class
-T, any other key in `other` with class V.
+Leaf classes follow the key sets the adapter serves: a leaf whose nearest object key is a filterable
+key is held in `filterable` with class F, an embeddable key in `text` with class T, any other key in
+`other` with class V.
 """
 
 import pytest
@@ -201,6 +201,114 @@ def test_operation_holds_path_item_servers_as_inherited_values():
 
 def test_operation_under_a_path_item_without_parameters_inherits_nothing(golden_document):
     record = records_by_id(build(golden_document("petstore-3.0.json"), U3))[U3 + "#/paths/~1pets/get"]
+    assert record["inherited"] == []
+
+
+# OpenAPI's override rule: an operation does not inherit a path-level parameter it redeclares with the
+# same name and in, nor any path-level server when it declares servers of its own, even none. The
+# name-and-in match follows local references on both sides; a path-level parameter given as a local
+# reference is inherited as that one reference, class R.
+
+OVERRIDE_URI = "override.json"
+OVERRIDE_PATH_ITEM = OVERRIDE_URI + "#/paths/~1pets~1{petId}"
+OVERRIDE_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": INFO,
+    "paths": {
+        "/pets/{petId}": {
+            "parameters": [
+                {"name": "petId", "in": "path", "required": True, "schema": {"type": "string"}},
+                {"name": "verbose", "in": "query", "schema": {"type": "boolean"}},
+            ],
+            "servers": [{"url": "https://pets.example.test"}],
+            "get": {
+                "parameters": [{"name": "verbose", "in": "query", "schema": {"type": "integer"}}],
+                "responses": {"200": {"description": "The pet"}},
+            },
+            "delete": {
+                "parameters": [{"name": "verbose", "in": "header", "schema": {"type": "string"}}],
+                "responses": {"204": {"description": "Deleted"}},
+            },
+            "put": {"servers": [], "responses": {"200": {"description": "Replaced"}}},
+        }
+    },
+}
+
+PET_ID_PARAMETER = [
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/0/in", "leaf_class": "F", "value": "path"},
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/0/name", "leaf_class": "V", "value": "petId"},
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/0/required", "leaf_class": "F", "value": True},
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/0/schema/type", "leaf_class": "F", "value": "string"},
+]
+VERBOSE_PARAMETER = [
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/1/in", "leaf_class": "F", "value": "query"},
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/1/name", "leaf_class": "V", "value": "verbose"},
+    {"source": OVERRIDE_PATH_ITEM, "path": "/parameters/1/schema/type", "leaf_class": "F", "value": "boolean"},
+]
+PATH_SERVER = [
+    {"source": OVERRIDE_PATH_ITEM, "path": "/servers/0/url", "leaf_class": "V", "value": "https://pets.example.test"},
+]
+
+
+def test_operation_redeclaring_a_parameter_with_the_same_name_and_in_does_not_inherit_it():
+    record = records_by_id(build(OVERRIDE_DOCUMENT, OVERRIDE_URI))[OVERRIDE_PATH_ITEM + "/get"]
+    assert sorted_inherited(record) == PET_ID_PARAMETER + PATH_SERVER
+
+
+def test_operation_redeclaring_a_parameter_under_another_in_still_inherits_it():
+    record = records_by_id(build(OVERRIDE_DOCUMENT, OVERRIDE_URI))[OVERRIDE_PATH_ITEM + "/delete"]
+    assert sorted_inherited(record) == PET_ID_PARAMETER + VERBOSE_PARAMETER + PATH_SERVER
+
+
+def test_operation_declaring_servers_even_none_inherits_no_path_level_server():
+    record = records_by_id(build(OVERRIDE_DOCUMENT, OVERRIDE_URI))[OVERRIDE_PATH_ITEM + "/put"]
+    assert sorted_inherited(record) == PET_ID_PARAMETER + VERBOSE_PARAMETER
+
+
+REFERENCED_URI = "override-ref.json"
+REFERENCED_PATH_ITEM = REFERENCED_URI + "#/paths/~1pets"
+REFERENCED_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": INFO,
+    "paths": {
+        "/pets": {
+            "parameters": [{"$ref": "#/components/parameters/Verbose"}],
+            "get": {"responses": {"200": {"description": "Pets"}}},
+            "post": {
+                "parameters": [{"name": "verbose", "in": "query", "schema": {"type": "integer"}}],
+                "responses": {"201": {"description": "Created"}},
+            },
+            "delete": {
+                "parameters": [{"$ref": "#/components/parameters/Verbose"}],
+                "responses": {"204": {"description": "Deleted"}},
+            },
+        }
+    },
+    "components": {"parameters": {"Verbose": {"name": "verbose", "in": "query", "schema": {"type": "boolean"}}}},
+}
+
+
+def test_operation_inherits_a_path_level_parameter_reference_as_one_r_leaf():
+    record = records_by_id(build(REFERENCED_DOCUMENT, REFERENCED_URI))[REFERENCED_PATH_ITEM + "/get"]
+    assert record["inherited"] == [
+        {
+            "source": REFERENCED_PATH_ITEM,
+            "path": "/parameters/0/$ref",
+            "leaf_class": "R",
+            "value": "#/components/parameters/Verbose",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        pytest.param("post", id="inline-operation-parameter"),
+        pytest.param("delete", id="referenced-operation-parameter"),
+    ],
+)
+def test_override_match_follows_local_references_on_both_sides(method):
+    record = records_by_id(build(REFERENCED_DOCUMENT, REFERENCED_URI))[REFERENCED_PATH_ITEM + "/" + method]
     assert record["inherited"] == []
 
 

@@ -12,9 +12,8 @@ W-BIG have a gold_equiv.jsonl; only W-GURU, W-BIG and W-PM have a query_meta.jso
 """
 
 import json
-import subprocess
 from collections import Counter
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 import pytest
 
@@ -22,23 +21,6 @@ from jsonrag_eval.queries import CorpusNotBuiltError, load_queries
 
 WORKLOADS = ["w-rest", "w-soc", "w-big", "w-guru", "w-pm"]
 SINGLE_DOCUMENT_WORKLOADS = ["w-rest", "w-big", "w-guru", "w-pm"]
-
-
-@pytest.fixture(scope="module")
-def corpus_root():
-    """The built corpus directory of the main checkout. Without it every test here fails, saying where it
-    looked."""
-    common_dir = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=Path(__file__).parent,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    root = Path(common_dir).parent / "eval" / "corpus" / "data"
-    if not root.is_dir():
-        pytest.fail(f"no built corpus at {root}; these tests read it and fail without it")
-    return root
 
 
 def read_rows(path):

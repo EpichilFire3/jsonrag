@@ -1,39 +1,38 @@
-"""Shared by the OpenAPI unit graph tests: the hand-written golden documents, the built corpus, and
-the graph property checks run over both.
+"""Shared by the OpenAPI unit graph tests: the hand-written golden documents, loading a document the
+way it enters the adapter, and the graph property checks run over the golden documents and the
+built corpus.
 
 The five documents under golden/ are the ones .spec/p1-harness-core.md requirement 29 lists: a
 Petstore-shaped 2.0 document, a Petstore-shaped 3.0 document with one operation declaring
 `security: []` and one response with `schema: {}`, a 3.1 document with type arrays, a Stripe-style
 cyclic subset and a document with a dangling reference. None is copied from a third party.
 
-The built corpus is eval/corpus/data in this checkout or, from a git worktree, in the main checkout
-(the parent of the git common directory); it is read, never written. A corpus is built and verified
-when its VALIDATION.json exists. Without one, the corpus property module is not collected and the
-run's summary says so, naming the paths looked at and the module left out, so those tests neither
-pass vacuously nor fail (requirement 44; orchestrator ruling R15).
+A document enters the adapter through the loader, named by its path relative to a root directory;
+that relative path is its uri and the document part of every unit id.
 
 The property checks (requirement 30) use this file's own RFC 6901 resolver and leaf walk, never the
 product's. A leaf is a scalar or an empty object or array of the original document (requirement 3).
-A unit holds a leaf as a value keyed by its path relative to the unit root or, for a `$ref`, as a
-ref edge whose path names the reference's holder or the member itself (ledger ruling R5). Inherited
-values copy their source's leaves and are not counted as held. A target in another document is not
-checked (ruling R17).
+A unit holds a leaf as a value keyed by its path relative to the unit root or, for a string `$ref`,
+as a ref edge whose path is the `$ref` member's, relative to the unit root. Inherited values copy
+their source's leaves and are not counted as held. "Every edge target exists" checks structural targets against the graph's unit ids and
+reference targets in the same document against that document; a target in another document is not
+checked.
 """
 
+import copy
 import json
-import subprocess
 from collections import Counter
+from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import tiktoken
 
-HERE = Path(__file__).parent
-GOLDEN = HERE / "golden"
-CHECKOUT = HERE.parent.parent
-CORPUS_DATA = Path("eval") / "corpus" / "data"
-CORPUS_MARKER = "VALIDATION.json"
-CORPUS_MODULE = "test_openapi_corpus_properties.py"
+from jsonrag.loader import load
+from jsonrag.openapi import OpenApiAdapter
+
+GOLDEN = Path(__file__).parent / "golden"
 METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 STRUCTURAL_EDGES = frozenset({"parent", "child"})
 
@@ -43,55 +42,11 @@ def read_golden_document(name):
     return json.loads((GOLDEN / name).read_text(encoding="utf-8"))
 
 
-# The built corpus.
-
-
-def main_checkout():
-    """The main checkout: the parent of the git common directory, or None when git cannot say."""
-    try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            cwd=HERE,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return Path(common).parent
-
-
-def corpus_candidates():
-    """Where a built corpus may be, nearest first: this checkout, then the main checkout."""
-    candidates = [CHECKOUT / CORPUS_DATA]
-    main = main_checkout()
-    if main is not None and main / CORPUS_DATA not in candidates:
-        candidates.append(main / CORPUS_DATA)
-    return candidates
-
-
-def find_corpus():
-    """The first candidate holding a built and verified corpus, or None."""
-    return next((path for path in corpus_candidates() if (path / CORPUS_MARKER).is_file()), None)
-
-
-CORPUS = find_corpus()
-
-collect_ignore = [] if CORPUS is not None else [CORPUS_MODULE]
-
-
-def pytest_terminal_summary(terminalreporter, exitstatus, config):
-    if CORPUS is None:
-        looked_at = ", ".join(str(path / CORPUS_MARKER) for path in corpus_candidates())
-        terminalreporter.write_line(
-            f"corpus not built: no {looked_at}; not collected: {HERE / CORPUS_MODULE} (the corpus property tests)"
-        )
-
-
-def pytest_generate_tests(metafunc):
-    if "w_guru_path" in metafunc.fixturenames and CORPUS is not None:
-        paths = sorted((CORPUS / "w-guru").glob("*.yaml"))
-        metafunc.parametrize("w_guru_path", paths, ids=[path.name for path in paths], scope="module")
+def build_loaded(root, document, adapter=None):
+    """root/document loaded and built: the parsed document, the loader's Source and the unit graph."""
+    source = load(root, document)
+    graph = (adapter or OpenApiAdapter()).build(source.document, source.uri, source.sha256)
+    return SimpleNamespace(document=source.document, source=source, graph=graph)
 
 
 # Graph property checks.
@@ -110,10 +65,10 @@ def pointer_of(node_id):
     return node_id.partition("#")[2]
 
 
-def resolves(document, pointer):
-    """Whether an RFC 6901 pointer names a node of the document."""
+def node_at(document, pointer):
+    """The node an RFC 6901 pointer names. Raises LookupError when it is not a pointer or names none."""
     if pointer and not pointer.startswith("/"):
-        return False
+        raise LookupError(pointer)
     node = document
     for token in pointer.split("/")[1:]:
         key = unescape(token)
@@ -122,7 +77,15 @@ def resolves(document, pointer):
         elif isinstance(node, list) and key.isdigit() and int(key) < len(node):
             node = node[int(key)]
         else:
-            return False
+            raise LookupError(pointer)
+    return node
+
+
+def resolves(document, pointer):
+    try:
+        node_at(document, pointer)
+    except LookupError:
+        return False
     return True
 
 
@@ -142,17 +105,12 @@ def value_paths(record):
     return [*record.filterable, *record.text, *record.other]
 
 
-def reference_member(path):
-    """The pointer of a `$ref` member relative to its unit, from an edge path naming it or its holder."""
-    return (path or "").removesuffix("/$ref") + "/$ref"
-
-
 def held_leaves(graph):
     held = []
     for record in graph.units:
         root = pointer_of(record.id)
         held.extend(root + path for path in value_paths(record))
-        held.extend(root + reference_member(edge.path) for edge in record.edges if edge.type == "ref")
+        held.extend(root + (edge.path or "") for edge in record.edges if edge.type == "ref")
     return held
 
 
@@ -206,25 +164,54 @@ def error_diagnostics(graph):
     return [(diagnostic.code, diagnostic.pointer) for diagnostic in graph.diagnostics if diagnostic.severity == "error"]
 
 
+# A unit's size: the o200k_base count (tiktoken's encode_ordinary) of its own content as minified
+# JSON, keys in document order, where its own content is its subtree with each child unit's key and
+# value removed from the mapping holding it; a mapping the cut empties stays {} (requirement 5).
+
+
+@cache
+def o200k_base():
+    return tiktoken.get_encoding("o200k_base")
+
+
+def minified_token_count(node):
+    return len(o200k_base().encode_ordinary(json.dumps(node, separators=(",", ":"), ensure_ascii=False)))
+
+
+def own_content(document, pointer, child_pointers):
+    """The subtree at pointer with each child unit (named by its document pointer) cut out."""
+    own = copy.deepcopy(node_at(document, pointer))
+    for child in child_pointers:
+        *holders, last = [unescape(token) for token in child[len(pointer) :].split("/")[1:]]
+        holder = own
+        for token in holders:
+            holder = holder[int(token)] if isinstance(holder, list) else holder[token]
+        del holder[last]
+    return own
+
+
 @pytest.fixture
 def golden_document():
     """read_golden_document, for tests: a golden document by file name, fresh on every call."""
     return read_golden_document
 
 
+@pytest.fixture(name="build_loaded", scope="session")
+def build_loaded_fixture():
+    """build_loaded, for tests: load root/document and build its unit graph."""
+    return build_loaded
+
+
 @pytest.fixture(scope="session")
-def corpus_root():
-    """The built corpus directory. Only the corpus property module asks for it, and that module is
-    collected only when a built corpus exists."""
-    return CORPUS
-
-
-@pytest.fixture
 def graph_properties():
-    """The requirement 30 property checks, each returning the violations it finds."""
+    """The requirement 30 property checks, each returning the violations it finds, with the pointer
+    helpers they share."""
     return SimpleNamespace(
+        methods=METHODS,
         pointer_of=pointer_of,
-        unescape=unescape,
+        node_at=node_at,
+        own_content=own_content,
+        minified_token_count=minified_token_count,
         leaves_not_in_exactly_one_unit=leaves_not_in_exactly_one_unit,
         unresolved_pointers=unresolved_pointers,
         uncovered_operations=uncovered_operations,

@@ -1,46 +1,32 @@
 """Corpus property tests over the built corpus, read-only (.spec/p1-harness-core.md, requirements 1, 8,
 30 and 44; ticket criteria 5 and 12).
 
-- Every W-GURU document's graph holds every leaf in exactly one unit, resolves every pointer, covers
-  every operation, has every edge target, and carries no error-level diagnostic. One graph is built
-  per document and kept only while that document's tests run.
-- The W-REST Spotify document's `x-spotify-policy` reference to the absent ../policies.yaml yields no
-  edge and no diagnostic, and every `$ref` in its x-spotify-policy content (that one and 30 local
-  "#/components/x-spotify-policy/<name>" references) stays an opaque value, unresolved.
+- Every OpenAPI document of the built corpus (W-GURU, W-REST, W-BIG and every W-SOC service file, 350
+  documents) builds a graph that holds every leaf in exactly one unit, resolves every pointer, covers
+  every operation, has every edge target, and carries no error-level diagnostic. Each document is
+  loaded and built with its workload directory as root and named by its path under it; one graph is
+  built per document and kept only while that document's tests run.
+- The W-REST Spotify document: every `$ref` in its x-spotify-policy content (the reference to the
+  absent ../policies.yaml and 30 local "#/components/x-spotify-policy/<name>" references) stays an
+  opaque value and yields no edge and no diagnostic.
 - The default byte, depth and unit-count caps are four times the largest value in W-BIG, measured here
-  independently of the product: file bytes; nested containers with the root counted (the bundle's
-  "Stripe's 26 nested containers"); and units counted by requirement 3's roles with reusable
-  parameters and responses only (orchestrator ruling R12a; ledger ruling R21).
+  independently of the product: file bytes; containers nested along one path, the root counted; and
+  units counted by requirement 3's roles, with only reusable parameters and responses as units.
 
-conftest.py collects this module only when the corpus is built (its VALIDATION.json exists) and
-otherwise names the missing path in the run summary (requirement 44; orchestrator ruling R15).
+The module is collected only when the corpus is built; otherwise the run's summary names the missing
+file and this module (requirement 44).
 """
 
 import json
 from collections import Counter
-from types import SimpleNamespace
 
 import pytest
 
-from jsonrag.loader import DEFAULT_CAPS, load
+from jsonrag.loader import DEFAULT_CAPS
 from jsonrag.openapi import OpenApiAdapter
 
-METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
-W_BIG = ("stripe_spec3.json", "github_api.github.com.json", "kubernetes_swagger.json")
 REUSABLE_2_0 = ("definitions", "parameters", "responses")
 REUSABLE_3_X = ("schemas", "parameters", "responses")
-
-
-def build_loaded(path):
-    source = load(path)
-    return SimpleNamespace(
-        document=source.document,
-        graph=OpenApiAdapter().build(source.document, source.uri, source.sha256),
-    )
-
-
-def read_w_big(corpus_root, name):
-    return json.loads((corpus_root / "w-big" / name).read_text(encoding="utf-8"))
 
 
 def container_depth(node):
@@ -52,13 +38,13 @@ def container_depth(node):
     return 0
 
 
-def unit_count(document):
+def unit_count(document, methods):
     """Units by requirement 3's roles: the spec card, every path item and operation, and every
     component schema (2.0 definitions), reusable parameter and reusable response."""
     path_items = [
         item for key, item in document.get("paths", {}).items() if isinstance(item, dict) and not key.startswith("x-")
     ]
-    operations = sum(1 for item in path_items for key in item if key in METHODS)
+    operations = sum(1 for item in path_items for key in item if key in methods)
     sections = (
         [document.get(name, {}) for name in REUSABLE_2_0]
         if "swagger" in document
@@ -67,42 +53,50 @@ def unit_count(document):
     return 1 + len(path_items) + operations + sum(len(section) for section in sections)
 
 
-@pytest.fixture(scope="module")
-def w_guru_built(w_guru_path):
-    """One W-GURU document and its graph, shared by that document's property tests only."""
-    return build_loaded(w_guru_path)
+def w_big_paths(corpus_root, corpus_documents):
+    return [corpus_root / workload / document for workload, document in corpus_documents if workload == "w-big"]
 
 
 @pytest.fixture(scope="module")
-def spotify_graph(corpus_root):
-    return build_loaded(corpus_root / "w-rest" / "spotify_oas.json").graph
+def corpus_built(corpus_document, corpus_root, build_loaded):
+    """One corpus document and its graph, shared by that document's property tests only."""
+    workload, document = corpus_document
+    return build_loaded(corpus_root / workload, document, OpenApiAdapter(root=corpus_root / workload))
 
 
-def test_built_corpus_holds_the_70_w_guru_documents(corpus_root):
-    assert len(sorted((corpus_root / "w-guru").glob("*.yaml"))) == 70
+@pytest.fixture(scope="module")
+def spotify_graph(corpus_root, build_loaded):
+    w_rest = corpus_root / "w-rest"
+    return build_loaded(w_rest, "spotify_oas.json", OpenApiAdapter(root=w_rest)).graph
 
 
-def test_w_guru_graph_holds_every_leaf_in_exactly_one_unit(w_guru_built, graph_properties):
-    assert graph_properties.leaves_not_in_exactly_one_unit(w_guru_built.document, w_guru_built.graph) == {
+def test_built_corpus_lists_its_350_openapi_documents(corpus_documents):
+    assert Counter(workload for workload, _ in corpus_documents) == Counter(
+        {"w-guru": 70, "w-rest": 2, "w-big": 3, "w-soc": 275}
+    )
+
+
+def test_corpus_graph_holds_every_leaf_in_exactly_one_unit(corpus_built, graph_properties):
+    assert graph_properties.leaves_not_in_exactly_one_unit(corpus_built.document, corpus_built.graph) == {
         "in no unit": [],
         "held twice or not a leaf": [],
     }
 
 
-def test_w_guru_graph_pointers_resolve_in_the_original_document(w_guru_built, graph_properties):
-    assert graph_properties.unresolved_pointers(w_guru_built.document, w_guru_built.graph) == []
+def test_corpus_graph_pointers_resolve_in_the_original_document(corpus_built, graph_properties):
+    assert graph_properties.unresolved_pointers(corpus_built.document, corpus_built.graph) == []
 
 
-def test_w_guru_graph_covers_every_operation(w_guru_built, graph_properties):
-    assert graph_properties.uncovered_operations(w_guru_built.document, w_guru_built.graph) == []
+def test_corpus_graph_covers_every_operation(corpus_built, graph_properties):
+    assert graph_properties.uncovered_operations(corpus_built.document, corpus_built.graph) == []
 
 
-def test_w_guru_graph_edge_targets_exist(w_guru_built, graph_properties):
-    assert graph_properties.missing_edge_targets(w_guru_built.document, w_guru_built.graph) == []
+def test_corpus_graph_edge_targets_exist(corpus_built, graph_properties):
+    assert graph_properties.missing_edge_targets(corpus_built.document, corpus_built.graph) == []
 
 
-def test_w_guru_graph_has_no_error_level_diagnostic(w_guru_built, graph_properties):
-    assert graph_properties.error_diagnostics(w_guru_built.graph) == []
+def test_corpus_graph_has_no_error_level_diagnostic(corpus_built, graph_properties):
+    assert graph_properties.error_diagnostics(corpus_built.graph) == []
 
 
 def test_spotify_policy_reference_yields_no_edge(spotify_graph):
@@ -153,16 +147,22 @@ def test_every_spotify_policy_reference_is_kept_as_an_opaque_value(spotify_graph
     )
 
 
-def test_default_byte_cap_is_four_times_the_largest_w_big_document(corpus_root):
-    largest = max((corpus_root / "w-big" / name).stat().st_size for name in W_BIG)
+def test_default_byte_cap_is_four_times_the_largest_w_big_document(corpus_root, corpus_documents):
+    largest = max(path.stat().st_size for path in w_big_paths(corpus_root, corpus_documents))
     assert DEFAULT_CAPS.bytes == 4 * largest
 
 
-def test_default_depth_cap_is_four_times_the_deepest_w_big_nesting(corpus_root):
-    deepest = max(container_depth(read_w_big(corpus_root, name)) for name in W_BIG)
+def test_default_depth_cap_is_four_times_the_deepest_w_big_nesting(corpus_root, corpus_documents):
+    deepest = max(
+        container_depth(json.loads(path.read_text(encoding="utf-8")))
+        for path in w_big_paths(corpus_root, corpus_documents)
+    )
     assert DEFAULT_CAPS.depth == 4 * deepest
 
 
-def test_default_unit_cap_is_four_times_the_largest_w_big_unit_count(corpus_root):
-    largest = max(unit_count(read_w_big(corpus_root, name)) for name in W_BIG)
+def test_default_unit_cap_is_four_times_the_largest_w_big_unit_count(corpus_root, corpus_documents, graph_properties):
+    largest = max(
+        unit_count(json.loads(path.read_text(encoding="utf-8")), graph_properties.methods)
+        for path in w_big_paths(corpus_root, corpus_documents)
+    )
     assert DEFAULT_CAPS.units == 4 * largest

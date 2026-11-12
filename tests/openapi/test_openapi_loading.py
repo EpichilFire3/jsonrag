@@ -1,15 +1,16 @@
 """The loader: JSON through the standard library, YAML as YAML 1.2 in ruamel's round-trip mode with
 line and column kept, so a unit record built from YAML carries the position of its root and one
-built from JSON a null position; unparseable input refused naming the document; caps on bytes,
-nesting depth, unit count and YAML alias expansions refused with a typed error naming the document
-and the cap, the alias cap defaulting to 10,000 (.spec/p1-harness-core.md, requirements 1, 33 and
-34; ticket criteria 1 and 9).
+built from JSON a null position; unparseable input refused naming the document; a YAML value with no
+JSON form kept as its string form with a `yaml.not_json` warning, the document not refused; caps on
+bytes, nesting depth, unit count and YAML alias expansions refused with a typed error naming the
+document and the cap, the alias cap defaulting to 10,000 (.spec/p1-harness-core.md, requirements 1,
+33 and 34; ticket criteria 1 and 9).
 
-Positions are 1-based (the loader's locate docstring). The spec does not say whether a unit root's
-position is its key's or its value's, so units other than the spec card are written in flow style on
-their key's line and only their line is asserted (ledger ruling R10). A cap is exceeded when the
-measure is strictly greater than it; CapError.cap is the Caps field name (ruling R11). Depth cases sit
-well inside and well past the cap because the spec does not say whether the root counts as level one.
+Positions are 1-based. A unit's root is the value under its key, so a block mapping's position is
+its first nested key's, not the key that names the unit; the spec card's is the document's first
+line and column. A cap is exceeded when the measure is strictly greater than it; CapError.cap is the
+Caps field name. Depth cases sit well inside and well past the cap, so they hold whether or not the
+root counts as level one.
 """
 
 import json
@@ -22,14 +23,26 @@ from jsonrag.openapi import OpenApiAdapter
 
 INFO = {"title": "Pets", "version": "1.0.0"}
 
+# Block style: every unit's key and its value's first key sit on different lines and columns.
 POSITIONED_YAML = (
-    "openapi: 3.0.3\n"
-    "info: {title: Pets, version: 1.0.0}\n"
+    "openapi: 3.0.3\n"  # line 1: the spec card, column 1
+    "info:\n"
+    "  title: Pets\n"
+    "  version: 1.0.0\n"
     "paths:\n"
-    "  /pets: {get: {operationId: listPets, responses: {'200': {description: Pets}}}}\n"
+    "  /pets:\n"  # line 6: the path item's key, column 3
+    "    parameters:\n"  # line 7: the path item's value, column 5
+    "      - name: limit\n"
+    "        in: query\n"
+    "    get:\n"  # line 10: the operation's key, column 5
+    "      operationId: listPets\n"  # line 11: the operation's value, column 7
+    "      responses:\n"
+    "        '200':\n"
+    "          description: Pets\n"
     "components:\n"
     "  schemas:\n"
-    "    Pet: {type: object}\n"
+    "    Pet:\n"  # line 17: the schema's key, column 5
+    "      type: object\n"  # line 18: the schema's value, column 7
 )
 POSITIONED_JSON = json.dumps(
     {
@@ -99,41 +112,32 @@ FIVE_UNIT_DOCUMENT = {
 }
 
 
-def write(tmp_path, name, content):
-    path = tmp_path / name
+def write(root, name, content):
+    """Write a document of that name under root, as text or as the exact bytes given."""
+    path = root / name
     if isinstance(content, str):
         path.write_text(content, encoding="utf-8")
     else:
         path.write_bytes(content)
-    return path
-
-
-def build_loaded(path, uri):
-    source = load(path)
-    return OpenApiAdapter().build(source.document, uri, source.sha256)
 
 
 # Source positions.
 
 
-def test_yaml_unit_records_carry_the_line_of_their_root(tmp_path):
-    graph = build_loaded(write(tmp_path, "pets.yaml", POSITIONED_YAML), "pets.yaml")
-    assert {record.id: getattr(record.position, "line", None) for record in graph.units} == {
-        "pets.yaml#": 1,
-        "pets.yaml#/paths/~1pets": 4,
-        "pets.yaml#/paths/~1pets/get": 4,
-        "pets.yaml#/components/schemas/Pet": 7,
+def test_yaml_unit_records_carry_the_line_and_column_of_their_root(tmp_path, build_loaded):
+    write(tmp_path, "pets.yaml", POSITIONED_YAML)
+    graph = build_loaded(tmp_path, "pets.yaml").graph
+    assert {record.id: record.position for record in graph.units} == {
+        "pets.yaml#": Position(line=1, column=1),
+        "pets.yaml#/paths/~1pets": Position(line=7, column=5),
+        "pets.yaml#/paths/~1pets/get": Position(line=11, column=7),
+        "pets.yaml#/components/schemas/Pet": Position(line=18, column=7),
     }
 
 
-def test_yaml_spec_card_carries_line_1_column_1(tmp_path):
-    graph = build_loaded(write(tmp_path, "pets.yaml", POSITIONED_YAML), "pets.yaml")
-    positions = {record.id: record.position for record in graph.units}
-    assert positions["pets.yaml#"] == Position(line=1, column=1)
-
-
-def test_json_unit_records_have_a_null_source_position(tmp_path):
-    graph = build_loaded(write(tmp_path, "pets.json", POSITIONED_JSON), "pets.json")
+def test_json_unit_records_have_a_null_source_position(tmp_path, build_loaded):
+    write(tmp_path, "pets.json", POSITIONED_JSON)
+    graph = build_loaded(tmp_path, "pets.json").graph
     assert {record.id: record.position for record in graph.units} == {
         "pets.json#": None,
         "pets.json#/paths/~1pets": None,
@@ -164,13 +168,14 @@ def test_json_unit_records_have_a_null_source_position(tmp_path):
     ],
 )
 def test_yaml_scalars_load_under_yaml_1_2_rules(scalar, value, tmp_path):
-    content = "openapi: 3.0.3\ninfo: {title: Pets, version: 1.0.0}\npaths: {}\nx-value: " + scalar + "\n"
-    source = load(write(tmp_path, "scalars.yaml", content))
+    write(tmp_path, "scalars.yaml", "openapi: 3.0.3\ninfo: {title: Pets, version: 1.0.0}\npaths: {}\nx-value: " + scalar + "\n")
+    source = load(tmp_path, "scalars.yaml")
     assert source.document["x-value"] == value
 
 
 def test_load_reads_a_document_whose_name_has_spaces_and_accents(tmp_path):
-    source = load(write(tmp_path, "pet store \u00e9t\u00e9.yaml", SMALL_YAML))
+    write(tmp_path, "pet store \u00e9t\u00e9.yaml", SMALL_YAML)
+    source = load(tmp_path, "pet store \u00e9t\u00e9.yaml")
     assert source.document["info"]["title"] == "Pets"
 
 
@@ -189,10 +194,80 @@ def test_load_reads_a_document_whose_name_has_spaces_and_accents(tmp_path):
     ],
 )
 def test_load_refuses_unparseable_input_naming_the_document(name, content, tmp_path):
-    path = write(tmp_path, name, content)
+    write(tmp_path, name, content)
     with pytest.raises(LoadError) as refusal:
-        load(path)
+        load(tmp_path, name)
     assert name in str(refusal.value)
+
+
+# YAML values with no JSON form: a binary, a set and a scalar with an unknown tag. Each is kept as its
+# string form (the base64 text; the members as a JSON list; the scalar's text), classed by its
+# nearest key like any string, and warned about at its own pointer. The date beside them is plain
+# text and gets no warning.
+
+NOT_JSON_YAML = (
+    "openapi: 3.0.3\n"
+    "info:\n"
+    "  title: Pets\n"
+    "  version: 1.0.0\n"
+    "x-released: 2020-01-02\n"
+    "paths: {}\n"
+    "components:\n"
+    "  schemas:\n"
+    "    Blob:\n"
+    "      type: object\n"
+    "      properties:\n"
+    "        blob:\n"
+    "          default: !!binary aGVsbG8=\n"
+    "        tags:\n"
+    "          default: !!set {a, b}\n"
+    "        note:\n"
+    "          description: !foo bar\n"
+)
+BLOB = "not-json.yaml#/components/schemas/Blob"
+BLOB_PROPERTIES = "/components/schemas/Blob/properties"
+
+
+def test_yaml_value_with_no_json_form_keeps_the_document(tmp_path, build_loaded):
+    write(tmp_path, "not-json.yaml", NOT_JSON_YAML)
+    graph = build_loaded(tmp_path, "not-json.yaml").graph
+    assert sorted(record.id for record in graph.units) == ["not-json.yaml#", BLOB]
+
+
+def test_yaml_value_with_no_json_form_is_held_as_its_string_form(tmp_path, build_loaded):
+    write(tmp_path, "not-json.yaml", NOT_JSON_YAML)
+    graph = build_loaded(tmp_path, "not-json.yaml").graph
+    record = {record.id: record for record in graph.units}[BLOB]
+    assert (record.filterable, record.text, record.other) == (
+        {"/type": "object"},
+        {"/properties/note/description": "bar"},
+        {"/properties/blob/default": "aGVsbG8=", "/properties/tags/default": '["a", "b"]'},
+    )
+
+
+def test_yaml_value_with_no_json_form_gets_a_yaml_not_json_warning_at_its_pointer(tmp_path, build_loaded):
+    write(tmp_path, "not-json.yaml", NOT_JSON_YAML)
+    graph = build_loaded(tmp_path, "not-json.yaml").graph
+    assert sorted((diagnostic.code, diagnostic.severity, diagnostic.pointer) for diagnostic in graph.diagnostics) == [
+        ("yaml.not_json", "warning", BLOB_PROPERTIES + "/blob/default"),
+        ("yaml.not_json", "warning", BLOB_PROPERTIES + "/note/description"),
+        ("yaml.not_json", "warning", BLOB_PROPERTIES + "/tags/default"),
+    ]
+
+
+def test_loader_keeps_a_yaml_value_with_no_json_form_as_text_of_its_kind(tmp_path):
+    write(tmp_path, "not-json.yaml", NOT_JSON_YAML)
+    properties = load(tmp_path, "not-json.yaml").document["components"]["schemas"]["Blob"]["properties"]
+    kept = {
+        "blob": properties["blob"]["default"],
+        "tags": properties["tags"]["default"],
+        "note": properties["note"]["description"],
+    }
+    assert {name: (str(value), value.kind) for name, value in kept.items()} == {
+        "blob": ("aGVsbG8=", "binary"),
+        "tags": ('["a", "b"]', "set"),
+        "note": ("bar", "tagged scalar"),
+    }
 
 
 # Caps.
@@ -200,41 +275,44 @@ def test_load_refuses_unparseable_input_naming_the_document(name, content, tmp_p
 
 @pytest.mark.parametrize(("name", "content"), SMALL_DOCUMENTS)
 def test_load_accepts_input_at_the_byte_cap(name, content, tmp_path):
-    source = load(write(tmp_path, name, content), Caps(bytes=len(content)))
+    write(tmp_path, name, content)
+    source = load(tmp_path, name, Caps(bytes=len(content)))
     assert source.document["info"]["title"] == "Pets"
 
 
 @pytest.mark.parametrize(("name", "content"), SMALL_DOCUMENTS)
 def test_load_refuses_input_one_byte_past_the_byte_cap(name, content, tmp_path):
-    path = write(tmp_path, name, content)
+    write(tmp_path, name, content)
     with pytest.raises(CapError) as refusal:
-        load(path, Caps(bytes=len(content) - 1))
+        load(tmp_path, name, Caps(bytes=len(content) - 1))
     assert (refusal.value.cap, refusal.value.limit, name in str(refusal.value)) == ("bytes", len(content) - 1, True)
 
 
 @pytest.mark.parametrize(("name", "content"), SMALL_DOCUMENTS)
 def test_load_accepts_input_well_inside_the_depth_cap(name, content, tmp_path):
-    source = load(write(tmp_path, name, content), Caps(depth=4))
+    write(tmp_path, name, content)
+    source = load(tmp_path, name, Caps(depth=4))
     assert source.document["info"]["title"] == "Pets"
 
 
 @pytest.mark.parametrize(("name", "content"), DEEP_DOCUMENTS)
 def test_load_refuses_input_nested_past_the_depth_cap(name, content, tmp_path):
-    path = write(tmp_path, name, content)
+    write(tmp_path, name, content)
     with pytest.raises(CapError) as refusal:
-        load(path, Caps(depth=4))
+        load(tmp_path, name, Caps(depth=4))
     assert (refusal.value.cap, refusal.value.limit, name in str(refusal.value)) == ("depth", 4, True)
 
 
 def test_load_accepts_yaml_at_the_alias_cap(tmp_path):
-    source = load(write(tmp_path, "aliased.yaml", ALIASED_YAML), Caps(aliases=3))
+    write(tmp_path, "aliased.yaml", ALIASED_YAML)
+    source = load(tmp_path, "aliased.yaml", Caps(aliases=3))
     assert source.document["x-third"] == {"owner": "pets-team"}
 
 
 def test_load_refuses_yaml_one_alias_past_the_alias_cap(tmp_path):
-    path = write(tmp_path, "aliased.yaml", ALIASED_YAML)
+    write(tmp_path, "aliased.yaml", ALIASED_YAML)
     with pytest.raises(CapError) as refusal:
-        load(path, Caps(aliases=2))
+        load(tmp_path, "aliased.yaml", Caps(aliases=2))
     assert (refusal.value.cap, refusal.value.limit, "aliased.yaml" in str(refusal.value)) == ("aliases", 2, True)
 
 

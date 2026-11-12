@@ -1,73 +1,38 @@
 """Hand-written golden fixtures pin the exact unit graph output (.spec/p1-harness-core.md,
 requirement 29; ticket criterion 11).
 
-Each expected graph below was derived by hand from its document under golden/ and the spec: a unit
-for every operation, path item, component schema (2.0 definitions included), reusable parameter and
-reusable response, plus one spec card at the document root; every leaf (a scalar, or an empty object
-or array) of the original document held by exactly one unit, keyed by its path relative to the unit
+Each expected graph below was derived by hand from its document under golden/: a unit for every
+operation, path item, component schema (2.0 definitions included), reusable parameter and reusable
+response, plus one spec card at the document root; every leaf (a scalar, or an empty object or
+array) of the original document held by exactly one unit, keyed by its path relative to the unit
 root, in `filterable` when its nearest object key is one of the adapter's filterable keys, in `text`
-when it is an embeddable key, in `other` otherwise, and as a `ref` edge when it is a `$ref`;
-path-level parameters inherited by their operations; structural parent and child edges; cycle flags
-on the edges of a reference cycle; diagnostics with their code, severity and document.
+when it is an embeddable key, in `other` otherwise, and as a `ref` edge, whose path is the `$ref`
+member's, when it is a `$ref`; path-level parameters inherited by their operations; parent and child
+edges with no path, reference or cycle; cycle flags on the edges of a reference cycle; diagnostics
+with their code, severity, document and pointer.
 
-The comparison is exact on every field the spec or the adapter's declared data fixes. It leaves out
-what neither fixes (ledger ruling R6): the display names of path item, parameter, response and spec
-card units, the path of structural edges, `name` edges, diagnostic pointers and messages, and sizes
-(the size property in test_openapi_graph_properties.py checks those it can). A ref edge's path is
-compared with one trailing "/$ref" removed, because the spec does not say whether it names the object
-holding `$ref` or the member itself (ruling R5). Lists whose order the spec does not state are
-compared sorted.
+Display names: an operation is "<METHOD> <path>", a path item its path, a schema, parameter or
+response "<kind>:<component name>", the spec card the document's info.title. Every record of a JSON
+document has a null position.
+
+The comparison is exact on every field except a diagnostic's free-text message. A record's size is
+derived here, independently of the adapter, as the o200k_base count of the unit's own content in
+minified JSON: its subtree with each child unit cut out (conftest.own_content). Lists whose order the
+spec does not state (units, children, edges, inherited values, diagnostics) are compared sorted.
 """
 
 import json
 
 import pytest
 
+from jsonrag.contracts import Diagnostic, Edge, UnitGraph, UnitRecord
 from jsonrag.openapi import OpenApiAdapter
-
-NAMED_TYPES = frozenset({"operation", "schema"})
-STRUCTURAL_EDGES = frozenset({"parent", "child"})
 
 SHA_2_0 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 SHA_3_0 = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
 SHA_3_1 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 SHA_CYCLIC = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
 SHA_DANGLING = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-
-
-def site_of(path):
-    """A reference's path with one trailing "/$ref" removed: the object holding the reference."""
-    return None if path is None else path.removesuffix("/$ref")
-
-
-def project_edge(edge):
-    if edge["type"] in STRUCTURAL_EDGES:
-        return {"type": edge["type"], "source": edge["source"], "target": edge["target"]}
-    return {
-        "type": edge["type"],
-        "source": edge["source"],
-        "target": edge["target"],
-        "path": site_of(edge["path"]),
-        "reference": edge["reference"],
-        "cycle": edge["cycle"],
-    }
-
-
-def project_record(record):
-    return {
-        "id": record["id"],
-        "type": record["type"],
-        "display_name": record["display_name"] if record["type"] in NAMED_TYPES else None,
-        "version": record["version"],
-        "parent": record["parent"],
-        "children": record["children"],
-        "filterable": record["filterable"],
-        "text": record["text"],
-        "other": record["other"],
-        "inherited": record["inherited"],
-        "edges": [project_edge(edge) for edge in record["edges"] if edge["type"] != "name"],
-        "position": record["position"],
-    }
 
 
 def sort_key(item):
@@ -92,49 +57,76 @@ def canonical(graph):
     }
 
 
-def project(graph):
-    dumped = graph.model_dump(mode="json")
-    return canonical(
-        {
-            "document": dumped["document"],
-            "sha256": dumped["sha256"],
-            "units": [project_record(record) for record in dumped["units"]],
-            "diagnostics": [
-                {"code": diagnostic["code"], "severity": diagnostic["severity"], "document": diagnostic["document"]}
-                for diagnostic in dumped["diagnostics"]
-            ],
-        }
-    )
+def without_messages(dumped):
+    """A dumped graph with each diagnostic's free-text message left out."""
+    return {
+        **dumped,
+        "diagnostics": [
+            {field: value for field, value in diagnostic.items() if field != "message"}
+            for diagnostic in dumped["diagnostics"]
+        ],
+    }
 
 
-# Builders of expected literals. They copy their arguments into the projected shape and derive
+def committed(expected, document, read_version, graph_properties):
+    """The expected graph with each contract's declared schema_version, and each record's size derived
+    from its document."""
+    return {
+        "schema_version": read_version(UnitGraph),
+        **expected,
+        "units": [
+            {
+                "schema_version": read_version(UnitRecord),
+                **record,
+                "edges": [{"schema_version": read_version(Edge), **edge} for edge in record["edges"]],
+                "size": graph_properties.minified_token_count(
+                    graph_properties.own_content(
+                        document,
+                        graph_properties.pointer_of(record["id"]),
+                        [graph_properties.pointer_of(child) for child in record["children"]],
+                    )
+                ),
+            }
+            for record in expected["units"]
+        ],
+        "diagnostics": [
+            {"schema_version": read_version(Diagnostic), **diagnostic} for diagnostic in expected["diagnostics"]
+        ],
+    }
+
+
+# Builders of expected literals. They copy their arguments into the contract's shape and derive
 # nothing.
 
 
 def parent_edge(source, target):
-    return {"type": "parent", "source": source, "target": target}
+    return {"type": "parent", "source": source, "path": None, "reference": None, "target": target, "cycle": None}
 
 
 def child_edge(source, target):
-    return {"type": "child", "source": source, "target": target}
+    return {"type": "child", "source": source, "path": None, "reference": None, "target": target, "cycle": None}
 
 
 def ref_edge(source, target, path, reference, cycle=None):
-    return {"type": "ref", "source": source, "target": target, "path": path, "reference": reference, "cycle": cycle}
+    return {"type": "ref", "source": source, "path": path, "reference": reference, "target": target, "cycle": cycle}
 
 
 def inherited(source, path, leaf_class, value):
     return {"source": source, "path": path, "leaf_class": leaf_class, "value": value}
 
 
+def diagnostic(code, severity, document, pointer):
+    return {"code": code, "severity": severity, "document": document, "pointer": pointer}
+
+
 def unit(
     unit_id,
     unit_type,
+    display_name,
     version,
     parent,
     *,
     edges,
-    display_name=None,
     children=(),
     filterable=None,
     text=None,
@@ -178,6 +170,7 @@ EXPECTED_2_0 = {
         unit(
             ROOT_2,
             "spec_card",
+            "Petstore",
             "2.0",
             None,
             children=(PETS_2, PET_ID_2, LIMIT_2, NOT_FOUND_2, PET_2),
@@ -202,6 +195,7 @@ EXPECTED_2_0 = {
         unit(
             PETS_2,
             "path_item",
+            "/pets",
             "2.0",
             ROOT_2,
             children=(LIST_2, CREATE_2),
@@ -210,34 +204,35 @@ EXPECTED_2_0 = {
         unit(
             LIST_2,
             "operation",
+            "GET /pets",
             "2.0",
             PETS_2,
-            display_name="GET /pets",
             filterable={"/operationId": "listPets", "/tags/0": "pets", "/responses/200/schema/type": "array"},
             text={"/summary": "List all pets", "/responses/200/description": "A list of pets"},
             edges=(
                 parent_edge(LIST_2, PETS_2),
-                ref_edge(LIST_2, LIMIT_2, "/parameters/0", "#/parameters/Limit"),
-                ref_edge(LIST_2, PET_2, "/responses/200/schema/items", "#/definitions/Pet"),
+                ref_edge(LIST_2, LIMIT_2, "/parameters/0/$ref", "#/parameters/Limit"),
+                ref_edge(LIST_2, PET_2, "/responses/200/schema/items/$ref", "#/definitions/Pet"),
             ),
         ),
         unit(
             CREATE_2,
             "operation",
+            "POST /pets",
             "2.0",
             PETS_2,
-            display_name="POST /pets",
             filterable={"/operationId": "createPet", "/parameters/0/in": "body", "/parameters/0/required": True},
             text={"/summary": "Create a pet", "/responses/201/description": "Created"},
             other={"/consumes/0": "application/json", "/parameters/0/name": "pet"},
             edges=(
                 parent_edge(CREATE_2, PETS_2),
-                ref_edge(CREATE_2, PET_2, "/parameters/0/schema", "#/definitions/Pet"),
+                ref_edge(CREATE_2, PET_2, "/parameters/0/schema/$ref", "#/definitions/Pet"),
             ),
         ),
         unit(
             PET_ID_2,
             "path_item",
+            "/pets/{petId}",
             "2.0",
             ROOT_2,
             children=(SHOW_2,),
@@ -248,9 +243,9 @@ EXPECTED_2_0 = {
         unit(
             SHOW_2,
             "operation",
+            "GET /pets/{petId}",
             "2.0",
             PET_ID_2,
-            display_name="GET /pets/{petId}",
             filterable={"/operationId": "showPetById"},
             text={"/summary": "Info for a specific pet", "/responses/200/description": "The pet"},
             inherited_values=(
@@ -261,13 +256,14 @@ EXPECTED_2_0 = {
             ),
             edges=(
                 parent_edge(SHOW_2, PET_ID_2),
-                ref_edge(SHOW_2, PET_2, "/responses/200/schema", "#/definitions/Pet"),
-                ref_edge(SHOW_2, NOT_FOUND_2, "/responses/404", "#/responses/NotFound"),
+                ref_edge(SHOW_2, PET_2, "/responses/200/schema/$ref", "#/definitions/Pet"),
+                ref_edge(SHOW_2, NOT_FOUND_2, "/responses/404/$ref", "#/responses/NotFound"),
             ),
         ),
         unit(
             LIMIT_2,
             "parameter",
+            "parameter:Limit",
             "2.0",
             ROOT_2,
             filterable={"/in": "query", "/required": False, "/type": "integer"},
@@ -277,6 +273,7 @@ EXPECTED_2_0 = {
         unit(
             NOT_FOUND_2,
             "response",
+            "response:NotFound",
             "2.0",
             ROOT_2,
             text={"/description": "Pet not found"},
@@ -285,9 +282,9 @@ EXPECTED_2_0 = {
         unit(
             PET_2,
             "schema",
+            "schema:Pet",
             "2.0",
             ROOT_2,
-            display_name="schema:Pet",
             filterable={
                 "/type": "object",
                 "/required/0": "id",
@@ -324,6 +321,7 @@ EXPECTED_3_0 = {
         unit(
             ROOT_3,
             "spec_card",
+            "Petstore",
             "3.0.3",
             None,
             children=(PETS_3, PET_ID_3, PET_3, LIMIT_3, NOT_FOUND_3),
@@ -350,6 +348,7 @@ EXPECTED_3_0 = {
         unit(
             PETS_3,
             "path_item",
+            "/pets",
             "3.0.3",
             ROOT_3,
             children=(LIST_3, CREATE_3),
@@ -358,9 +357,9 @@ EXPECTED_3_0 = {
         unit(
             LIST_3,
             "operation",
+            "GET /pets",
             "3.0.3",
             PETS_3,
-            display_name="GET /pets",
             filterable={
                 "/operationId": "listPets",
                 "/tags/0": "pets",
@@ -369,11 +368,11 @@ EXPECTED_3_0 = {
             text={"/summary": "List all pets", "/responses/200/description": "A list of pets"},
             edges=(
                 parent_edge(LIST_3, PETS_3),
-                ref_edge(LIST_3, LIMIT_3, "/parameters/0", "#/components/parameters/Limit"),
+                ref_edge(LIST_3, LIMIT_3, "/parameters/0/$ref", "#/components/parameters/Limit"),
                 ref_edge(
                     LIST_3,
                     PET_3,
-                    "/responses/200/content/application~1json/schema/items",
+                    "/responses/200/content/application~1json/schema/items/$ref",
                     "#/components/schemas/Pet",
                 ),
             ),
@@ -381,19 +380,25 @@ EXPECTED_3_0 = {
         unit(
             CREATE_3,
             "operation",
+            "POST /pets",
             "3.0.3",
             PETS_3,
-            display_name="POST /pets",
             filterable={"/operationId": "createPet", "/tags/0": "pets", "/requestBody/required": True},
             text={"/summary": "Create a pet", "/responses/201/description": "Created"},
             edges=(
                 parent_edge(CREATE_3, PETS_3),
-                ref_edge(CREATE_3, PET_3, "/requestBody/content/application~1json/schema", "#/components/schemas/Pet"),
+                ref_edge(
+                    CREATE_3,
+                    PET_3,
+                    "/requestBody/content/application~1json/schema/$ref",
+                    "#/components/schemas/Pet",
+                ),
             ),
         ),
         unit(
             PET_ID_3,
             "path_item",
+            "/pets/{petId}",
             "3.0.3",
             ROOT_3,
             children=(SHOW_3,),
@@ -408,9 +413,9 @@ EXPECTED_3_0 = {
         unit(
             SHOW_3,
             "operation",
+            "GET /pets/{petId}",
             "3.0.3",
             PET_ID_3,
-            display_name="GET /pets/{petId}",
             filterable={"/operationId": "showPetById"},
             text={"/summary": "Info for a specific pet", "/responses/200/description": "The pet"},
             other={"/security": [], "/responses/200/content/application~1json/schema": {}},
@@ -422,15 +427,15 @@ EXPECTED_3_0 = {
             ),
             edges=(
                 parent_edge(SHOW_3, PET_ID_3),
-                ref_edge(SHOW_3, NOT_FOUND_3, "/responses/404", "#/components/responses/NotFound"),
+                ref_edge(SHOW_3, NOT_FOUND_3, "/responses/404/$ref", "#/components/responses/NotFound"),
             ),
         ),
         unit(
             PET_3,
             "schema",
+            "schema:Pet",
             "3.0.3",
             ROOT_3,
-            display_name="schema:Pet",
             filterable={
                 "/type": "object",
                 "/required/0": "id",
@@ -445,6 +450,7 @@ EXPECTED_3_0 = {
         unit(
             LIMIT_3,
             "parameter",
+            "parameter:Limit",
             "3.0.3",
             ROOT_3,
             filterable={"/in": "query", "/required": False, "/schema/type": "integer"},
@@ -454,6 +460,7 @@ EXPECTED_3_0 = {
         unit(
             NOT_FOUND_3,
             "response",
+            "response:NotFound",
             "3.0.3",
             ROOT_3,
             text={"/description": "Pet not found"},
@@ -479,6 +486,7 @@ EXPECTED_3_1 = {
         unit(
             ROOT_31,
             "spec_card",
+            "Pet registry",
             "3.1.0",
             None,
             children=(PET_ID_31, PET_31),
@@ -489,6 +497,7 @@ EXPECTED_3_1 = {
         unit(
             PET_ID_31,
             "path_item",
+            "/pets/{petId}",
             "3.1.0",
             ROOT_31,
             children=(GET_PET_31,),
@@ -497,9 +506,9 @@ EXPECTED_3_1 = {
         unit(
             GET_PET_31,
             "operation",
+            "GET /pets/{petId}",
             "3.1.0",
             PET_ID_31,
-            display_name="GET /pets/{petId}",
             filterable={
                 "/operationId": "getPet",
                 "/parameters/0/in": "path",
@@ -514,7 +523,7 @@ EXPECTED_3_1 = {
                 ref_edge(
                     GET_PET_31,
                     PET_31,
-                    "/responses/200/content/application~1json/schema",
+                    "/responses/200/content/application~1json/schema/$ref",
                     "#/components/schemas/Pet",
                 ),
             ),
@@ -522,9 +531,9 @@ EXPECTED_3_1 = {
         unit(
             PET_31,
             "schema",
+            "schema:Pet",
             "3.1.0",
             ROOT_31,
-            display_name="schema:Pet",
             filterable={
                 "/type": "object",
                 "/required/0": "name",
@@ -544,7 +553,8 @@ EXPECTED_3_1 = {
 
 # Stripe-style cyclic subset: one cycle customer -> source -> charge -> account -> customer, whose
 # edges run through an array's items, an anyOf branch, a required property and an optional property;
-# two references outside the cycle.
+# two references outside the cycle. The cycle is reported once, at the `$ref` of its member that comes
+# first in the document (customer's).
 
 UC = "stripe-cyclic.json"
 ROOT_C = UC + "#"
@@ -563,6 +573,7 @@ EXPECTED_CYCLIC = {
         unit(
             ROOT_C,
             "spec_card",
+            "Stripe-style cyclic subset",
             "3.0.0",
             None,
             children=(CUSTOMER_PATH_C, CUSTOMER_C, SOURCE_C, CHARGE_C, ACCOUNT_C, AMOUNT_C),
@@ -580,6 +591,7 @@ EXPECTED_CYCLIC = {
         unit(
             CUSTOMER_PATH_C,
             "path_item",
+            "/v1/customers/{customer}",
             "3.0.0",
             ROOT_C,
             children=(GET_CUSTOMER_C,),
@@ -588,9 +600,9 @@ EXPECTED_CYCLIC = {
         unit(
             GET_CUSTOMER_C,
             "operation",
+            "GET /v1/customers/{customer}",
             "3.0.0",
             CUSTOMER_PATH_C,
-            display_name="GET /v1/customers/{customer}",
             filterable={"/operationId": "GetCustomersCustomer"},
             text={"/responses/200/description": "Successful response."},
             edges=(
@@ -598,7 +610,7 @@ EXPECTED_CYCLIC = {
                 ref_edge(
                     GET_CUSTOMER_C,
                     CUSTOMER_C,
-                    "/responses/200/content/application~1json/schema",
+                    "/responses/200/content/application~1json/schema/$ref",
                     "#/components/schemas/customer",
                 ),
             ),
@@ -606,16 +618,16 @@ EXPECTED_CYCLIC = {
         unit(
             CUSTOMER_C,
             "schema",
+            "schema:customer",
             "3.0.0",
             ROOT_C,
-            display_name="schema:customer",
             filterable={"/type": "object", "/required/0": "sources", "/properties/sources/type": "array"},
             edges=(
                 parent_edge(CUSTOMER_C, ROOT_C),
                 ref_edge(
                     CUSTOMER_C,
                     SOURCE_C,
-                    "/properties/sources/items",
+                    "/properties/sources/items/$ref",
                     "#/components/schemas/source",
                     cycle=["array"],
                 ),
@@ -624,9 +636,9 @@ EXPECTED_CYCLIC = {
         unit(
             SOURCE_C,
             "schema",
+            "schema:source",
             "3.0.0",
             ROOT_C,
-            display_name="schema:source",
             filterable={"/type": "object", "/required/0": "charge", "/properties/charge/anyOf/0/type": "string"},
             other={"/properties/charge/anyOf/0/maxLength": 5000},
             edges=(
@@ -634,7 +646,7 @@ EXPECTED_CYCLIC = {
                 ref_edge(
                     SOURCE_C,
                     CHARGE_C,
-                    "/properties/charge/anyOf/1",
+                    "/properties/charge/anyOf/1/$ref",
                     "#/components/schemas/charge",
                     cycle=["polymorphic"],
                 ),
@@ -643,45 +655,53 @@ EXPECTED_CYCLIC = {
         unit(
             CHARGE_C,
             "schema",
+            "schema:charge",
             "3.0.0",
             ROOT_C,
-            display_name="schema:charge",
             filterable={"/type": "object", "/required/0": "account"},
             edges=(
                 parent_edge(CHARGE_C, ROOT_C),
                 ref_edge(
                     CHARGE_C,
                     ACCOUNT_C,
-                    "/properties/account",
+                    "/properties/account/$ref",
                     "#/components/schemas/account",
                     cycle=["required_only"],
                 ),
-                ref_edge(CHARGE_C, AMOUNT_C, "/properties/amount", "#/components/schemas/amount"),
+                ref_edge(CHARGE_C, AMOUNT_C, "/properties/amount/$ref", "#/components/schemas/amount"),
             ),
         ),
         unit(
             ACCOUNT_C,
             "schema",
+            "schema:account",
             "3.0.0",
             ROOT_C,
-            display_name="schema:account",
             filterable={"/type": "object"},
             edges=(
                 parent_edge(ACCOUNT_C, ROOT_C),
-                ref_edge(ACCOUNT_C, CUSTOMER_C, "/properties/customer", "#/components/schemas/customer", cycle=[]),
+                ref_edge(
+                    ACCOUNT_C,
+                    CUSTOMER_C,
+                    "/properties/customer/$ref",
+                    "#/components/schemas/customer",
+                    cycle=[],
+                ),
             ),
         ),
         unit(
             AMOUNT_C,
             "schema",
+            "schema:amount",
             "3.0.0",
             ROOT_C,
-            display_name="schema:amount",
             filterable={"/type": "integer"},
             edges=(parent_edge(AMOUNT_C, ROOT_C),),
         ),
     ],
-    "diagnostics": [{"code": "ref.cycle", "severity": "info", "document": UC}],
+    "diagnostics": [
+        diagnostic("ref.cycle", "info", UC, "/components/schemas/customer/properties/sources/items/$ref"),
+    ],
 }
 
 
@@ -702,6 +722,7 @@ EXPECTED_DANGLING = {
         unit(
             ROOT_D,
             "spec_card",
+            "Orders",
             "3.0.3",
             None,
             children=(ORDERS_D, ORDER_D),
@@ -712,6 +733,7 @@ EXPECTED_DANGLING = {
         unit(
             ORDERS_D,
             "path_item",
+            "/orders",
             "3.0.3",
             ROOT_D,
             children=(LIST_ORDERS_D, CREATE_ORDER_D),
@@ -724,9 +746,9 @@ EXPECTED_DANGLING = {
         unit(
             LIST_ORDERS_D,
             "operation",
+            "GET /orders",
             "3.0.3",
             ORDERS_D,
-            display_name="GET /orders",
             filterable={
                 "/operationId": "listOrders",
                 "/responses/200/content/application~1json/schema/type": "array",
@@ -737,7 +759,7 @@ EXPECTED_DANGLING = {
                 ref_edge(
                     LIST_ORDERS_D,
                     ORDER_D,
-                    "/responses/200/content/application~1json/schema/items",
+                    "/responses/200/content/application~1json/schema/items/$ref",
                     "#/components/schemas/Order",
                 ),
             ),
@@ -745,9 +767,9 @@ EXPECTED_DANGLING = {
         unit(
             CREATE_ORDER_D,
             "operation",
+            "POST /orders",
             "3.0.3",
             ORDERS_D,
-            display_name="POST /orders",
             filterable={"/operationId": "createOrder"},
             text={"/responses/201/description": "Created"},
             edges=(
@@ -755,7 +777,7 @@ EXPECTED_DANGLING = {
                 ref_edge(
                     CREATE_ORDER_D,
                     None,
-                    "/requestBody/content/application~1json/schema",
+                    "/requestBody/content/application~1json/schema/$ref",
                     "#/components/schemas/OrderInput",
                 ),
             ),
@@ -763,14 +785,21 @@ EXPECTED_DANGLING = {
         unit(
             ORDER_D,
             "schema",
+            "schema:Order",
             "3.0.3",
             ROOT_D,
-            display_name="schema:Order",
             filterable={"/type": "object", "/properties/id/type": "string"},
             edges=(parent_edge(ORDER_D, ROOT_D),),
         ),
     ],
-    "diagnostics": [{"code": "ref.dangling", "severity": "warning", "document": UD}],
+    "diagnostics": [
+        diagnostic(
+            "ref.dangling",
+            "warning",
+            UD,
+            "/paths/~1orders/post/requestBody/content/application~1json/schema/$ref",
+        ),
+    ],
 }
 
 
@@ -784,6 +813,10 @@ EXPECTED_DANGLING = {
         pytest.param(UD, SHA_DANGLING, EXPECTED_DANGLING, id="dangling-ref"),
     ],
 )
-def test_golden_fixture_builds_its_committed_expected_graph(name, sha256, expected, golden_document):
+def test_golden_fixture_builds_its_committed_expected_graph(
+    name, sha256, expected, golden_document, read_version, graph_properties
+):
     graph = OpenApiAdapter().build(golden_document(name), name, sha256)
-    assert project(graph) == canonical(expected)
+    assert canonical(without_messages(graph.model_dump(mode="json"))) == canonical(
+        committed(expected, golden_document(name), read_version, graph_properties)
+    )
