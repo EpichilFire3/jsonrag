@@ -11,11 +11,7 @@ from bisect import bisect_left, bisect_right
 from pydantic import JsonValue
 
 from jsonrag.contracts import Segment, UnitGraph, UnitRecord
-
-
-def escape(token: str) -> str:
-    """One RFC 6901 reference token. ~ goes first, so the ~1 that encodes / is not escaped again."""
-    return token.replace("~", "~0").replace("/", "~1")
+from jsonrag.pointers import escape
 
 
 class MinifiedText:

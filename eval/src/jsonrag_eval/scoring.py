@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import Field, JsonValue
 
 from jsonrag.contracts import Frozen, Hit
-from jsonrag_eval.locators import escape
+from jsonrag.pointers import escape
 from jsonrag_eval.queries import Operation, Query, Style, Workload
 
 # bm25s 0.3.16's English stopwords (bm25s.stopwords.STOPWORDS_EN), which both BM25 tokenizers drop; copied
