@@ -203,10 +203,10 @@ list_simple_effects <- function(cells, references) {
 # Every pair is estimated twice: over the factor's common rows ("common", the card's comparison, which gives
 # the level effects and decides inertness) and wherever that pair is estimable ("pair"). Simple effects take
 # the second.
-plan_contrasts <- function(cells, references, simple) {
+plan_contrasts <- function(cells, references, is_simple) {
   pairwise <- list_contrasts(cells, references)
   rbind(cbind(pairwise, support = "common"), cbind(pairwise, support = "pair"),
-        if (simple) cbind(list_simple_effects(cells, references), support = "pair"))
+        if (is_simple) cbind(list_simple_effects(cells, references), support = "pair"))
 }
 
 EFFECTS <- paste("average marginal effects on the recall scale; steps 1 to 3: contrasts of the emmeans reference grid",
@@ -242,7 +242,7 @@ weigh_contrast <- function(cells, term, level, versus, support) {
 estimate_effects <- function(fit, rows, model, references, fit_step) {
   reference_grid <- suppressMessages(emmeans::regrid(emmeans::ref_grid(fit, data = rows)))
   cells <- cbind(reference_grid@grid, estimable = !is.na(predict(reference_grid)))
-  plan <- plan_contrasts(cells, references, simple = TRUE)
+  plan <- plan_contrasts(cells, references, is_simple = TRUE)
   weightings <- lapply(seq_len(nrow(plan)), function(i) {
     inside <- cells
     if (!is.na(plan$within[i])) inside$estimable <- inside$estimable & inside[[plan$within[i]]] == plan$at[i]
@@ -263,7 +263,7 @@ bootstrap_effects <- function(rows, model, references, seed) {
   cells <- cbind(aggregate(list(.wgt. = rows$hit), rows[factors], length), estimable = TRUE)
   cell_of_row <- match(do.call(paste, c(rows[factors], sep = "\t")), do.call(paste, c(cells[factors], sep = "\t")))
   hits <- tapply(rows$hit, list(rows$query_id, cell_of_row), mean)
-  plan <- plan_contrasts(cells, references, simple = FALSE)
+  plan <- plan_contrasts(cells, references, is_simple = FALSE)
   queries <- nlevels(rows$query_id)
   set.seed(seed)
   draws <- matrix(sample.int(queries, queries * RESAMPLES, replace = TRUE), RESAMPLES)
