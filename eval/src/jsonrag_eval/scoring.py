@@ -12,16 +12,13 @@ from jsonrag.contracts import Frozen, Hit
 from jsonrag_eval.locators import escape
 from jsonrag_eval.queries import Operation, Query, Style, Workload
 
+# bm25s 0.3.16's English stopwords (bm25s.stopwords.STOPWORDS_EN), which both BM25 tokenizers drop; copied
+# because the evaluation package does not depend on bm25s.
 _STOPWORDS = frozenset(
     {
-        "a", "about", "again", "all", "also", "an", "and", "any", "are", "as", "at", "be", "been", "being", "both",
-        "but", "by", "can", "could", "did", "do", "does", "doing", "done", "down", "each", "every", "few", "for",
-        "from", "had", "has", "have", "having", "he", "her", "here", "hers", "him", "his", "how", "i", "if", "in",
-        "into", "is", "it", "its", "just", "may", "me", "might", "mine", "more", "most", "must", "my", "no", "nor",
-        "not", "of", "off", "on", "only", "onto", "or", "other", "our", "ours", "out", "over", "own", "same", "shall",
-        "she", "should", "so", "some", "such", "than", "that", "the", "their", "theirs", "them", "then", "there",
-        "these", "they", "this", "those", "to", "too", "under", "up", "us", "very", "was", "we", "were", "what",
-        "when", "where", "which", "who", "whom", "whose", "why", "will", "with", "would", "you", "your", "yours",
+        "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it", "no", "not",
+        "of", "on", "or", "such", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was",
+        "will", "with",
     }
 )
 OverlapBin = Literal["0 to 0.2", "0.2 to 0.5", "above 0.5"]
@@ -95,10 +92,10 @@ class Strata(Frozen):
 
 
 def _extract_words(text: str) -> set[str]:
-    """Words split at case and digit changes too, so listPets gives list and pets; lower case, stopwords and
-    single characters dropped, a plural s folded."""
-    words = (word.lower() for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", text))
-    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words if len(w) > 1 and w not in _STOPWORDS}
+    """Distinct lower-case runs of two or more letters, split at case changes too, so listPets gives list and pets,
+    stopwords dropped. An acronym keeps its plural s, IDs giving ids, as bm25-ident reads it."""
+    words = (word.lower() for word in re.findall(r"[A-Z]{2,}s(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+", text))
+    return {word for word in words if len(word) > 1 and word not in _STOPWORDS}
 
 
 def _lookup(node: JsonValue, *keys: str) -> JsonValue:
