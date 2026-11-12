@@ -35,7 +35,12 @@ Modules are listed at module level, not file level.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
-  and writes a recorded run's tables, manifest and verdict; `routing` the
+  and writes a recorded run's tables, manifest and verdict; `queries`
+  loads queries and gold labels from the built corpus; `locators` gives
+  every producer the minimal pointers a window, recursive-json chunk or
+  segment covers; `scoring` attributes hits to operations, measures each
+  query and reports the measures per workload, style, size quartile,
+  overlap bin, identifier flag, author and specification; `routing` the
   data classes and the routing guard; `spend` the cost log with its hard
   cap; `clients` the client factory, the only constructor of remote
   embedders and LLM clients, which also holds the chat client and reads the
