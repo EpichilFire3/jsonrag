@@ -145,8 +145,8 @@ def load_queries(workload: Workload, root: Path = CORPUS) -> list[Query]:
             )
         # query_meta.jsonl names an author only where a second author wrote some of a workload's queries (the
         # corpus README: Claude wrote every other llm and human query); the benchmark workloads have no
-        # query_meta.jsonl, their queries being the upstream benchmarks'.
-        author = (meta[qid].author or "claude") if with_meta else "benchmark"
+        # query_meta.jsonl, their queries being RestBench's and SOCBench-D's, two upstream author groups.
+        author = (meta[qid].author or "claude") if with_meta else {"w-rest": "restbench", "w-soc": "socbench"}[workload]
         queries.append(
             Query(
                 id=qid,
