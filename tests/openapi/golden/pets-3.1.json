@@ -1,0 +1,34 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Pet registry", "version": "2.0.0", "summary": "Registered pets"},
+  "paths": {
+    "/pets/{petId}": {
+      "get": {
+        "operationId": "getPet",
+        "summary": "Get a pet",
+        "parameters": [
+          {"name": "petId", "in": "path", "required": true, "schema": {"type": ["string", "integer"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The pet",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Pet"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string"},
+          "nickname": {"type": ["string", "null"]},
+          "weight": {"type": ["number", "null"], "minimum": 0}
+        }
+      }
+    }
+  }
+}

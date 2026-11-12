@@ -1,7 +1,7 @@
 """Shared by every test directory: the data contracts the two packages list, how a test reads the
 version the code declares for one (.spec/p1-harness-core.md, requirement 10: each subclass declares
 its version as the schema_version default), the one deterministic embedder for open text, and the
-local bge-small-en-v1.5 embedder.
+local bge-small-en-v1.5 embedder, and the built corpus.
 
 A test that takes `data_contract` runs once per data contract the two packages list, so a contract
 added to either package's CONTRACTS joins every such test without an edit here. The deterministic
@@ -9,9 +9,17 @@ embedder is an implementation of jsonrag.protocols.Embedder, the external bounda
 reads, that embeds any text without a model. The local embedder runs bge-small-en-v1.5 on the CPU
 provider and is built once per session, because building its ONNX session is the expensive part and no
 test changes an embedder; the embedding and chunking tests both read it.
+
+The built corpus is read-only data, read for real. It lives only in the main checkout, at
+eval/corpus/data under the parent of git's common directory, whether the tests run there or in a
+worktree. A test that takes `corpus_root` fails without it, saying where it looked. The directory is
+also the default of the `corpus_directory` ini value, so a directory's conftest can decide at
+collection time what to collect from it without finding the corpus by a rule of its own.
 """
 
 import hashlib
+import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -24,6 +32,33 @@ from jsonrag_eval import contracts as evaluation_contracts
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
 
+def find_corpus_directory():
+    """eval/corpus/data under the main checkout, the parent of git's common directory; None when git
+    cannot say where that is."""
+    try:
+        common_dir = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return Path(common_dir).parent / "eval" / "corpus" / "data"
+
+
+CORPUS = find_corpus_directory()
+
+
+def pytest_addoption(parser):
+    parser.addini(
+        "corpus_directory",
+        "Where the built corpus lives: eval/corpus/data under the main checkout.",
+        default=str(CORPUS) if CORPUS is not None else "",
+    )
+
+
 def pytest_generate_tests(metafunc):
     if "data_contract" in metafunc.fixturenames:
         metafunc.parametrize(
@@ -31,6 +66,15 @@ def pytest_generate_tests(metafunc):
             DATA_CONTRACTS,
             ids=[contract.__name__ for contract in DATA_CONTRACTS],
         )
+
+
+@pytest.fixture(scope="session")
+def corpus_root():
+    """The built corpus directory of the main checkout. A test that reads it fails without it, saying
+    where it looked."""
+    if CORPUS is None or not CORPUS.is_dir():
+        pytest.fail(f"no built corpus at {CORPUS}; these tests read it and fail without it")
+    return CORPUS
 
 
 def read_version(contract):
