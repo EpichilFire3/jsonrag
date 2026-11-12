@@ -55,7 +55,8 @@ embed_cached(embedder, FileEmbeddingCache(Path("/kaggle/working/cache")), texts,
 
 
 class FillError(Exception):
-    """The kernel's output stays out of the cache: vectors are missing, or they disagree with the CPU."""
+    """A fill that cannot go on: it has no texts, or the kernel's output is missing vectors or disagrees
+    with the CPU, and so stays out of the cache."""
 
 
 class GpuCacheFiller:
@@ -102,8 +103,11 @@ class GpuCacheFiller:
         return "".join(f"{name} = {value!r}\n" for name, value in constants.items()) + _KERNEL
 
     def upload(self, texts: Sequence[str], mode: InputMode) -> None:
-        """Raises RoutingError for restricted content before anything is staged or sent."""
+        """Raises RoutingError for restricted content, and FillError for no texts, before anything is
+        staged or sent."""
         check_route(self._data_class, "other", KAGGLE_API, ProviderPreferences())
+        if not texts:
+            raise FillError("a fill needs at least one text")
         slug = self._name.partition("/")[2]
         dataset, kernel = self._workdir / "dataset", self._workdir / "kernel"
         dataset.mkdir(parents=True, exist_ok=True)
@@ -125,6 +129,8 @@ class GpuCacheFiller:
     def download(self, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> float:
         """Puts the finished kernel's vectors into cache under the keys the local embedder uses, once
         up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine."""
+        if not texts:
+            raise FillError("a fill needs at least one text")
         self._run("kernels", "output", self._name, "-p", str(self._workdir / "output"))
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
