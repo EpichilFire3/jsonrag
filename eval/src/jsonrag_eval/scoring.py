@@ -48,7 +48,9 @@ class Score(Frozen):
     )
     reciprocal_rank: float = Field(description="Of the first hit retrieving a gold operation; 0 when none does.")
     pointer: dict[int, bool] | None = Field(
-        description="By k: a hit from doc in the top k covers the gold pointer; null without one."
+        description="By k: a hit from doc in the top k has a covered pointer equal to the gold pointer, an ancestor "
+        "of it (the hit contains the field) or a descendant of it (the hit lies inside the field); null without a "
+        "gold pointer."
     )
 
 
