@@ -137,9 +137,10 @@ class GpuCacheFiller:
         if len(found) < len(keys):
             raise FillError(f"kernel {self._name} returned {len(found)} of {len(keys)} vectors; has it finished?")
         vectors = np.stack(found)
-        # Seeded, so a rerun checks the same texts.
-        sample = random.Random(0).sample(range(len(texts)), min(SAMPLE, len(texts)))
-        here, there = self._embedder.embed([texts[i] for i in sample], mode), vectors[sample]
+        rows = {text: row for row, text in enumerate(texts)}
+        # Seeded, so a rerun checks the same texts; drawn from distinct texts, so a repeat never takes a place.
+        sample = random.Random(0).sample(list(rows), min(SAMPLE, len(rows)))
+        here, there = self._embedder.embed(sample, mode), vectors[[rows[text] for text in sample]]
         cosines = (here * there).sum(axis=1) / (np.linalg.norm(here, axis=1) * np.linalg.norm(there, axis=1))
         lowest = float(cosines.min())
         if not (np.isfinite(lowest) and lowest >= MIN_COSINE):
