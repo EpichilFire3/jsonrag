@@ -10,7 +10,7 @@ from pydantic import Field, JsonValue
 
 from jsonrag.contracts import Frozen, Hit
 from jsonrag_eval.locators import escape
-from jsonrag_eval.queries import Operation, Query
+from jsonrag_eval.queries import Operation, Query, Style, Workload
 
 _STOPWORDS = frozenset(
     {
@@ -81,13 +81,15 @@ def score(query: Query, hits: Sequence[Hit], ks: Sequence[int]) -> Score:
 class Strata(Frozen):
     """The group a query falls in for each breakdown; a null field leaves it out of that breakdown."""
 
-    workload: str
-    style: str
+    workload: Workload
+    style: Style
     quartile: int | None
     overlap: OverlapBin = Field(
         description="The share of the query's content words found in its gold operations' path, operationId or summary."
     )
-    identifier: bool = Field(description="The query contains a gold operationId or path template.")
+    has_identifier: bool = Field(
+        serialization_alias="identifier", description="The query contains a gold operationId or path template."
+    )
     author: str
     specification: str | None = Field(description="The W-BIG document; null elsewhere.")
 
@@ -125,7 +127,7 @@ def stratify(query: Query, documents: Mapping[str, JsonValue]) -> Strata:
         style=query.style,
         quartile=query.quartile,
         overlap=next(label for bound, label in _BINS if overlap <= bound),
-        identifier=named,
+        has_identifier=named,
         author=query.author,
         specification=query.doc if query.workload == "w-big" else None,
     )
@@ -148,12 +150,14 @@ class Row(Frozen):
 
 
 def report(results: Sequence[tuple[Strata, Score]]) -> list[Row]:
-    """One row per group of every breakdown, the breakdowns in the order Strata declares them."""
+    """One row per group of every breakdown, the breakdowns in the order Strata declares them, each named by its
+    field's serialisation alias where it has one."""
     rows = []
-    for by in Strata.model_fields:
+    for name, field in Strata.model_fields.items():
+        by = field.serialization_alias or name
         groups: dict[str, list[Score]] = {}
         for strata, measured in results:
-            if (value := getattr(strata, by)) is not None:
+            if (value := getattr(strata, name)) is not None:
                 groups.setdefault(str(value), []).append(measured)
         for group, scores in sorted(groups.items()):
             ks = scores[0].recall.keys()

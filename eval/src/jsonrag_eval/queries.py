@@ -11,6 +11,7 @@ from jsonrag.contracts import Frozen, Pointer
 
 CORPUS = Path(__file__).parents[2] / "corpus" / "data"
 Workload = Literal["w-rest", "w-soc", "w-big", "w-guru", "w-pm"]
+Style = Literal["benchmark", "llm", "human"]
 
 
 class CorpusNotBuiltError(FileNotFoundError):
@@ -51,7 +52,7 @@ class Query(Frozen):
     id: str
     workload: Workload
     doc: str = Field(description="As in queries.jsonl: a file, or for W-SOC a domain directory.")
-    style: Literal["benchmark", "llm", "human"]
+    style: Style
     text: str
     gold: tuple[GoldOp, ...] = Field(min_length=1)
     gold_pointer: Pointer | None = Field(description="Into the file doc names.")
@@ -70,7 +71,7 @@ class _Row(Frozen):
 class _QueryRow(_Row):
     workload: Workload
     doc: str
-    style: Literal["benchmark", "llm", "human"]
+    style: Style
     query: str
     gold_ops: tuple[tuple[str, str], ...]
     gold_pointer: Pointer | None
