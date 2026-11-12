@@ -120,8 +120,9 @@ def _count(leaves: list[str], pointer: str) -> int:
 
 
 class SegmentLocator:
-    """The pointers a segment's member units cover, against one unit graph. A unit holds its own leaves, not
-    those of the units nested in it, and the graph holds every leaf of its document once, so a node is covered
+    """The pointers a segment's member units cover, against one unit graph: their own leaves, not those of the
+    units nested in them, and the source leaves of their inherited values, which a text builder copies in (an
+    operation's path-level parameters). The graph holds every leaf of its document once, so a node is covered
     whole when the segment holds as many leaves under it as the graph does."""
 
     def __init__(self, graph: UnitGraph) -> None:
@@ -132,7 +133,10 @@ class SegmentLocator:
         if segment.leaf is not None:
             covered = [segment.units[0].partition("#")[2] + segment.leaf]
         else:
-            covered = sorted(leaf for unit_id in segment.units for leaf in _list_leaves(self._units[unit_id]))
+            units = [self._units[unit_id] for unit_id in segment.units]
+            inherited = (value.source.partition("#")[2] + value.path for unit in units for value in unit.inherited)
+            # A set: a member path item holds as its own the leaves its operations inherit.
+            covered = sorted({*(leaf for unit in units for leaf in _list_leaves(unit)), *inherited})
         pointers: list[str] = []
         for leaf in covered:
             if pointers and (leaf == pointers[-1] or leaf.startswith(pointers[-1] + "/")):
