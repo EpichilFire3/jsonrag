@@ -25,7 +25,12 @@ the minimum, and otherwise descends into the item.
   path) fits in a chunk of its own but not beside the contact, so a chunk within W holds one of them.
 - indivisible-value: a 400-word description cannot be divided, so it is one chunk over W on its own; the
   title and openapi share a second chunk.
+- two-indivisible-values: as indivisible-value, with a second 400-word description under an operation;
+  every other value is a few tokens.
 - inventory: as list-members, with the inventory's kind joining member 1's chunk.
+
+count_indivisible counts the hits still over the maximum, each a single value the splitter cannot divide,
+for the runner to report: one per value longer than W.
 
 The edge documents of conftest.py are split at a maximum of 64 tokens, so each spans several chunks.
 """
@@ -34,7 +39,7 @@ import pytest
 import tiktoken
 
 from jsonrag.contracts import Hit
-from p1_retrieval.chunkers import recursive_json_hits
+from p1_retrieval.chunkers import count_indivisible, recursive_json_hits
 
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 MAXIMUM = 224
@@ -85,6 +90,12 @@ SHORT_LEAF_BEFORE_A_VALUE_THAT_FITS_ALONE = {"info": {"contact": words(20), "des
 
 INDIVISIBLE_VALUE = {"info": {"description": words(400), "title": "Alert service"}, "openapi": "3.0.3"}
 
+TWO_INDIVISIBLE_VALUES = {
+    "info": {"description": words(400), "title": "Alert service"},
+    "openapi": "3.0.3",
+    "paths": {"/alerts": {"get": {"description": words(400), "operationId": "listAlerts"}}},
+}
+
 # No adapter describes this document: it is neither an API description nor a Postman collection.
 INVENTORY = {
     "entries": [
@@ -132,6 +143,19 @@ def test_recursive_json_chunk_stays_within_the_maximum_when_every_value_fits(doc
 def test_recursive_json_chunk_over_the_maximum_is_only_the_value_the_splitter_cannot_divide():
     hits = recursive_json_hits("alerts.json", INDIVISIBLE_VALUE, MAXIMUM)
     assert [sorted(hit.pointers) for hit in hits if size(hit) > MAXIMUM] == [["/info/description"]]
+
+
+@pytest.mark.parametrize(
+    ("document", "indivisible"),
+    [
+        pytest.param(TWO_OPERATIONS, 0, id="no-value-longer-than-the-maximum"),
+        pytest.param(INDIVISIBLE_VALUE, 1, id="one-value-longer-than-the-maximum"),
+        pytest.param(TWO_INDIVISIBLE_VALUES, 2, id="two-values-longer-than-the-maximum"),
+    ],
+)
+def test_indivisible_values_over_the_maximum_are_counted_one_per_value(document, indivisible):
+    hits = recursive_json_hits("alerts.json", document, MAXIMUM)
+    assert count_indivisible(hits, MAXIMUM) == indivisible
 
 
 def test_recursive_json_hit_names_the_document_by_its_path_in_the_workload_directory():
