@@ -102,7 +102,7 @@ def locate(container: JsonValue, key: str | None = None) -> Position | None:
     return Position(line=line + 1, column=column + 1)
 
 
-def _plain(value: object, uri: str, pointer: str) -> JsonValue:
+def _coerce_scalar(value: object, uri: str, pointer: str) -> JsonValue:
     """ruamel keeps source formatting in scalar subclasses; a JSON value has no room for it."""
     if value is None or isinstance(value, bool):
         return value
@@ -126,7 +126,7 @@ def _settle(document: object, uri: str, caps: Caps) -> JsonValue:
     def visit(node: object, depth: int, pointer: str) -> JsonValue:
         nonlocal expansions
         if not isinstance(node, dict | list):
-            return _plain(node, uri, pointer)
+            return _coerce_scalar(node, uri, pointer)
         if depth > caps.depth:
             raise CapError(uri, "depth", caps.depth)
         # A container met twice is an alias; walking it again is the expansion a reader of the
@@ -155,7 +155,7 @@ def _stringify_keys(mapping: CommentedMap, uri: str, pointer: str) -> None:
     marks = dict(mapping.lc.data)
     mapping.clear()
     for key, item in items:
-        text = key if isinstance(key, str) else json.dumps(_plain(key, uri, pointer))
+        text = key if isinstance(key, str) else json.dumps(_coerce_scalar(key, uri, pointer))
         mapping[text] = item
         if key in marks:
             mapping.lc.data[text] = marks[key]

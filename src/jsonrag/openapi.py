@@ -75,7 +75,7 @@ class _Version:
     key: str
     declared: str
     rules: _Rules | None  # None when this adapter reads no version of the declared major
-    exact: bool
+    is_exact: bool
 
 
 def _read_version(document: JsonValue) -> _Version | None:
@@ -90,9 +90,9 @@ def _read_version(document: JsonValue) -> _Version | None:
     major, minor = (int(match[1]), int(match[2])) if match else (-1, -1)
     readable = sorted(known for known, rules in _RULES.items() if rules.key == name and known[0] == major)
     if (major, minor) in readable:
-        return _Version(name, declared, _RULES[major, minor], exact=True)
+        return _Version(name, declared, _RULES[major, minor], is_exact=True)
     # An unknown minor of a known major is read under the latest known minor of that major.
-    return _Version(name, declared, _RULES[readable[-1]] if readable else None, exact=False)
+    return _Version(name, declared, _RULES[readable[-1]] if readable else None, is_exact=False)
 
 
 class OpenApiAdapter(Adapter):
@@ -149,7 +149,7 @@ class OpenApiAdapter(Adapter):
             graph = UnitGraph(document=uri, sha256=sha256, diagnostics=(diagnostic,))
         else:
             builder = _Build(document, uri, version, version.rules, self._root, self._caps, self.classify)
-            graph = builder.graph(sha256)
+            graph = builder.make_graph(sha256)
         graph.attach(document, sha256)
         return graph
 
@@ -211,8 +211,8 @@ class _Build:
         self.diagnostics: list[Diagnostic] = []
         self.fetched: dict[Path, Source | OSError | LoadError] = {}
 
-    def graph(self, sha256: str) -> UnitGraph:
-        if not self.version.exact:
+    def make_graph(self, sha256: str) -> UnitGraph:
+        if not self.version.is_exact:
             self.diagnose(
                 "version.unknown",
                 "warning",
@@ -255,10 +255,10 @@ class _Build:
         self.units.append(unit)
         if len(self.units) > self.caps.units:
             raise CapError(self.uri, "units", self.caps.units)
-        own = self.visit(node, unit, path, pointer, path[-1] if path else "", opaque=False)
+        own = self.visit(node, unit, path, pointer, path[-1] if path else "", is_opaque=False)
         unit.size = len(self.encoding.encode_ordinary(json.dumps(own, separators=(",", ":"), ensure_ascii=False)))
 
-    def kind_of(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
+    def detect_kind(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
         if len(path) == 2 and path[0] == "paths" and isinstance(node, dict) and not path[1].startswith("x-"):
             return "path_item", path[1]
         if unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS and isinstance(node, dict):
@@ -267,29 +267,29 @@ class _Build:
         return (kind, f"{kind}:{path[-1]}") if kind else None
 
     def visit(
-        self, node: JsonValue, unit: _Unit, path: tuple[str, ...], pointer: str, key: str, opaque: bool
+        self, node: JsonValue, unit: _Unit, path: tuple[str, ...], pointer: str, key: str, is_opaque: bool
     ) -> JsonValue:
         """Assign every leaf under node to unit, starting the descendant units it meets. Returns node with
-        those units cut, the unit's own content. key is the nearest object key; opaque is True inside an
+        those units cut, the unit's own content. key is the nearest object key; is_opaque is True inside an
         x- extension, whose $ref values OpenAPI leaves free-form."""
         if isinstance(node, dict) and node:
             own = {}
             for name, item in node.items():
                 child_path, child_pointer = (*path, name), f"{pointer}/{escape(name)}"
-                kind = self.kind_of(child_path, item, unit)
+                kind = self.detect_kind(child_path, item, unit)
                 if kind:
                     self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
                     continue
                 extension = name.startswith("x-") and key not in _NAME_MAPS
-                own[name] = self.visit(item, unit, child_path, child_pointer, name, opaque or extension)
+                own[name] = self.visit(item, unit, child_path, child_pointer, name, is_opaque or extension)
             return own
         if isinstance(node, list) and node:
             return [
-                self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, opaque)
+                self.visit(item, unit, (*path, str(index)), f"{pointer}/{index}", key, is_opaque)
                 for index, item in enumerate(node)
             ]
         relative = pointer[len(unit.pointer) :]
-        if key == "$ref" and isinstance(node, str) and not opaque:
+        if key == "$ref" and isinstance(node, str) and not is_opaque:
             unit.leaves.append(_Leaf(relative, "R", node))
             self.refs.append(_Ref(unit, relative, pointer, node))
             return node
@@ -307,7 +307,7 @@ class _Build:
         sites = [local[index].site for index in order]
         inside: dict[str, list[int]] = {}
 
-        def successors(index: int) -> list[int]:
+        def list_successors(index: int) -> list[int]:
             """The references met when the target of reference index is expanded: those sited under it."""
             target = local[index].local or ""
             if target not in inside:
@@ -315,12 +315,12 @@ class _Build:
                 inside[target] = order[bisect_left(sites, target + "/") : bisect_left(sites, target + "0")]
             return inside[target]
 
-        for component in _strongly_connected(len(local), successors):
-            if len(component) == 1 and component[0] not in successors(component[0]):
+        for component in _find_strong_components(len(local), list_successors):
+            if len(component) == 1 and component[0] not in list_successors(component[0]):
                 continue
             members = sorted(component)
             for index in members:
-                local[index].cycle = self.flags(local[index])
+                local[index].cycle = self.flag_cycle(local[index])
             targets = list(dict.fromkeys(local[index].local for index in members))
             self.diagnose(
                 "ref.cycle",
@@ -332,7 +332,7 @@ class _Build:
             ref.unit.edges.append(
                 Edge(
                     type="ref",
-                    source=self.id_of(ref.unit),
+                    source=self.identify(ref.unit),
                     path=ref.path,
                     reference=ref.reference,
                     target=ref.target,
@@ -372,7 +372,7 @@ class _Build:
                 self.fetched[path] = error
         return self.fetched[path]
 
-    def flags(self, ref: _Ref) -> tuple[CycleFlag, ...]:
+    def flag_cycle(self, ref: _Ref) -> tuple[CycleFlag, ...]:
         """How a cycle through this edge can end: an empty array, another branch of a oneOf, anyOf or allOf,
         or not at all when only required properties lead to it. Empty when an optional property ends it."""
         tokens = ref.path.split("/")[1:-1]  # escaped, without the trailing $ref
@@ -396,20 +396,22 @@ class _Build:
             return (*(("array",) if array else ()), *(("polymorphic",) if polymorphic else ()))
         return ("required_only",) if required else ()
 
-    def id_of(self, unit: _Unit) -> str:
+    def identify(self, unit: _Unit) -> str:
         return f"{self.uri}#{unit.pointer}"
 
     def record(self, unit: _Unit) -> UnitRecord:
-        unit_id = self.id_of(unit)
-        parent = self.id_of(unit.parent) if unit.parent else None
-        children = tuple(self.id_of(child) for child in unit.children)
+        unit_id = self.identify(unit)
+        parent = self.identify(unit.parent) if unit.parent else None
+        children = tuple(self.identify(child) for child in unit.children)
         structural = [Edge(type="parent", source=unit_id, target=parent)] if parent else []
         structural += [Edge(type="child", source=unit_id, target=child) for child in children]
         inherited = ()
         if unit.kind == "operation" and unit.parent:
             source = unit.parent
             inherited = tuple(
-                InheritedValue(source=self.id_of(source), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
+                InheritedValue(
+                    source=self.identify(source), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
+                )
                 for leaf in source.leaves
                 if leaf.path.partition("/")[2].partition("/")[0] in _INHERITED_KEYS
             )
@@ -430,7 +432,7 @@ class _Build:
         )
 
 
-def _strongly_connected(count: int, successors: Callable[[int], Sequence[int]]) -> list[list[int]]:
+def _find_strong_components(count: int, list_successors: Callable[[int], Sequence[int]]) -> list[list[int]]:
     """Tarjan's strongly connected components of nodes 0..count-1. Iterative: a reference chain within the
     caps can run deeper than Python's recursion limit, though Stripe's deepest is 77."""
     index = [-1] * count
@@ -446,7 +448,7 @@ def _strongly_connected(count: int, successors: Callable[[int], Sequence[int]]) 
         counter += 1
         stack.append(start)
         on_stack[start] = True
-        work = [(start, iter(successors(start)))]
+        work = [(start, iter(list_successors(start)))]
         while work:
             node, pending = work[-1]
             for nxt in pending:
@@ -455,7 +457,7 @@ def _strongly_connected(count: int, successors: Callable[[int], Sequence[int]]) 
                     counter += 1
                     stack.append(nxt)
                     on_stack[nxt] = True
-                    work.append((nxt, iter(successors(nxt))))
+                    work.append((nxt, iter(list_successors(nxt))))
                     break
                 if on_stack[nxt]:
                     low[node] = min(low[node], index[nxt])
