@@ -38,6 +38,8 @@ _EMBEDDABLE_KEYS = frozenset({"summary", "description", "title", "x-llm-descript
 _EMBEDDABLE_PRECEDENCE = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 _INHERITED_KEYS = frozenset({"parameters", "servers"})  # path item keys that apply to its operations
+# Unit types whose node must be a mapping; a component schema may be a bare boolean in 3.1.
+_MAPPING_KINDS = frozenset({"path_item", "operation"})
 # Keywords whose mapping is keyed by names: an x- or $ref key in one is a name, such as Kubernetes'
 # x-kubernetes-validations property, not an extension or a reference. The entries' values are schemas
 # again, so a property named properties (Azure's ARM documents hold many) is not a name map.
@@ -260,10 +262,11 @@ class _Build:
         own = self.visit(node, unit, path, pointer, path[-1] if path else "", is_opaque=False, is_name_map=False)
         unit.size = len(self.encoding.encode_ordinary(json.dumps(own, separators=(",", ":"), ensure_ascii=False)))
 
-    def detect_kind(self, path: tuple[str, ...], node: JsonValue, unit: _Unit) -> tuple[str, str] | None:
-        if len(path) == 2 and path[0] == "paths" and isinstance(node, dict) and not path[1].startswith("x-"):
+    def detect_kind(self, path: tuple[str, ...], unit: _Unit) -> tuple[str, str] | None:
+        """The unit type and display name the position holds, whatever node is there."""
+        if len(path) == 2 and path[0] == "paths" and not path[1].startswith("x-"):
             return "path_item", path[1]
-        if unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS and isinstance(node, dict):
+        if unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS:
             return "operation", f"{path[2].upper()} {path[1]}"
         kind = self.rules.components.get(path[:-1])
         return (kind, f"{kind}:{path[-1]}") if kind else None
@@ -286,11 +289,13 @@ class _Build:
             own = {}
             for name, item in node.items():
                 child_path, child_pointer = (*path, name), f"{pointer}/{escape(name)}"
-                kind = self.detect_kind(child_path, item, unit)
-                if kind:
+                kind = self.detect_kind(child_path, unit)
+                if kind and kind[0] in _MAPPING_KINDS and not isinstance(item, dict):
+                    message = f"the {kind[0].replace('_', ' ')} {kind[1]} is not a mapping; read as content"
+                    self.diagnose(f"structure.{kind[0]}_not_mapping", "warning", child_pointer, message)
+                elif kind:
                     self.start(item, child_pointer, child_path, *kind, unit, locate(node, name))
                     continue
-                self.check_shape(child_path, child_pointer, item, unit)
                 if name == "$ref" and not is_opaque and not is_name_map:
                     if isinstance(item, str):
                         relative = child_pointer[len(unit.pointer) :]
@@ -316,13 +321,6 @@ class _Build:
         value: Leaf = () if isinstance(node, list) else {} if isinstance(node, dict) else node
         unit.leaves.append(_Leaf(pointer[len(unit.pointer) :], self.classify(key, value), value))
         return node
-
-    def check_shape(self, path: tuple[str, ...], pointer: str, node: JsonValue, unit: _Unit) -> None:
-        """Warn where a path item or an operation is not a mapping; it is read as plain content."""
-        if len(path) == 2 and path[0] == "paths" and not path[1].startswith("x-") and not isinstance(node, dict):
-            self.diagnose("structure.path_item_not_mapping", "warning", pointer, "a path item that is not a mapping")
-        elif unit.kind == "path_item" and len(path) == 3 and path[2] in _METHODS and not isinstance(node, dict):
-            self.diagnose("structure.operation_not_mapping", "warning", pointer, "an operation that is not a mapping")
 
     def link(self) -> None:
         for ref in self.refs:
