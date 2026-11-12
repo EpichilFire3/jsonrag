@@ -112,11 +112,15 @@ def stratify(query: Query, documents: Mapping[str, JsonValue]) -> Strata:
     for gold in query.gold:
         for file in gold.files:
             operation = _lookup(documents[file], "paths", gold.path, gold.method.lower())
-            operation_id, summary = _lookup(operation, "operationId"), _lookup(operation, "summary")
-            names = [gold.path, *([operation_id] if isinstance(operation_id, str) else [])]
-            vocabulary |= _extract_words(" ".join([*names, summary if isinstance(summary, str) else ""]))
+            fields = [_lookup(operation, key) for key in ("operationId", "summary")]
+            operation_id, summary = (field if isinstance(field, str) else "" for field in fields)
+            vocabulary |= _extract_words(f"{gold.path} {operation_id} {summary}")
+            # A template parameter stands for any one concrete segment, so /pets/42 names /pets/{petId}.
+            parts = re.split(r"(\{[^/}]*\})", gold.path)
+            path = "".join(r"[^/\s]+" if part.startswith("{") else re.escape(part) for part in parts)
+            patterns = [path, re.escape(operation_id)] if operation_id else [path]
             # Whole tokens only: W-GURU has the gold path "/", which a substring test finds in "and/or".
-            named = named or any(re.search(rf"(?<![\w/-]){re.escape(name)}(?![\w/-])", query.text) for name in names)
+            named = named or any(re.search(rf"(?<![\w/-]){p}(?![\w/-])", query.text, re.IGNORECASE) for p in patterns)
     words = _extract_words(query.text)
     overlap = len(words & vocabulary) / len(words) if words else 0.0
     return Strata(
