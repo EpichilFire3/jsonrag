@@ -1,16 +1,18 @@
 """The card's three partition strategies over the unit graph: operation, operation+component and leaf (the plan's
 section 2.1). Each segment holds one unit, or one leaf of a unit, and projects to a hit through the evaluation
-package's segment locator."""
+package's segment locator. operation+component links each component schema to the operations that reference it and
+expands a component it ranks into those operations (the card's Addendum 1, item B)."""
 
 import json
-from collections.abc import Iterator, Sequence
+from bisect import bisect_left
+from collections.abc import Collection, Iterator, Mapping, Sequence
 
 from jsonrag_eval.locators import SegmentLocator
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, NodeId, Segment, UnitGraph, UnitRecord
 from jsonrag.pointers import escape, resolve, unescape
-from jsonrag.provisional import PartitionStrategy
+from jsonrag.provisional import PartitionStrategy, Ranked
 
 # RFC 9535, section 2.7: a member name in a Normalized Path escapes its quote, its backslash and every control
 # character, the five with a short form by that form.
@@ -65,6 +67,71 @@ def _walk_leaves(node: JsonValue, pointer: str) -> Iterator[str]:
             yield from _walk_leaves(value, f"{pointer}/{index}")
     else:
         yield pointer
+
+
+def find_referrers(graph: UnitGraph) -> dict[NodeId, tuple[NodeId, ...]]:
+    """Every component schema, to the operations that reference it, both in document order: those whose content
+    reaches it through reference edges, directly or through other referenced content. An operation's content is its
+    subtree and the path-level values it inherits; a referenced node leads on to the references sited under it, and
+    reaches the component schema it is or lies in. References into other files are not followed."""
+    targets: dict[str, str] = {}
+    for unit in graph.units:
+        root = unit.id.partition("#")[2]
+        for edge in unit.edges:
+            document, _, pointer = (edge.target or "").partition("#")
+            if edge.type == "ref" and edge.path is not None and document == graph.document:
+                targets[root + edge.path] = pointer
+    sites = sorted(targets)
+    components = {unit.id.partition("#")[2]: unit.id for unit in graph.units if unit.type == "schema"}
+    referrers: dict[NodeId, list[NodeId]] = {component: [] for component in components.values()}
+    for operation in (unit for unit in graph.units if unit.type == "operation"):
+        inherited = (value.source.partition("#")[2] + value.path for value in operation.inherited)
+        pending = [operation.id.partition("#")[2], *(targets[site] for site in inherited if site in targets)]
+        seen: set[str] = set()
+        reached: set[NodeId] = set()
+        while pending:
+            pointer = pending.pop()
+            if pointer in seen:
+                continue
+            seen.add(pointer)
+            tokens = pointer.split("/")
+            ancestors = ("/".join(tokens[:end]) for end in range(len(tokens), 1, -1))
+            reached.update(components[ancestor] for ancestor in ancestors if ancestor in components)
+            # "0" follows "/" in code point order, so this slice is every site starting with pointer + "/".
+            under = sites[bisect_left(sites, pointer + "/") : bisect_left(sites, pointer + "0")]
+            pending += (targets[site] for site in under)
+        for component in reached:
+            referrers[component].append(operation.id)
+    return {component: tuple(operations) for component, operations in referrers.items()}
+
+
+def expand_components(
+    ranked: Sequence[Ranked],
+    segments: Sequence[Segment],
+    referrers: Mapping[NodeId, Sequence[NodeId]],
+    candidates: Collection[int],
+    k: int,
+) -> list[int]:
+    """The top k of an operation+component ranking, as positions into the segments ranked. An operation takes its own
+    slot. A component segment, a key of referrers, never does: the operations referencing it enter in its place,
+    skipping those already listed and those outside candidates (the query's scope, less what its filters exclude),
+    best own score first, then those ranked does not score, in position order, which is document order."""
+    scores = {hit.position: hit.score for hit in ranked}
+    units = [segment.units[0] for segment in segments]
+    operations = {unit: position for position, unit in enumerate(units) if unit not in referrers}
+    admitted = set(candidates)
+    listed: dict[int, None] = {}
+    for hit in ranked:
+        unit = units[hit.position]
+        if unit not in referrers:
+            listed.setdefault(hit.position)
+        else:
+            positions = [operations[operation] for operation in referrers[unit] if operation in operations]
+            entering = (p for p in positions if p in admitted and p not in listed)
+            listed.update(dict.fromkeys(sorted(entering, key=lambda p: (p not in scores, -scores.get(p, 0.0), p))))
+        if len(listed) >= k:
+            break
+    return list(listed)[:k]
 
 
 def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
