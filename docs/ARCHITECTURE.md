@@ -26,14 +26,21 @@ Modules are listed at module level, not file level.
   but provisional until the P1 verdict; `local_embedder` the ONNX embedder
   run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
   the file cache (numpy shards plus a JSONL manifest per model revision) and
-  the cached-embed and truncation helpers; `conformance` one suite per
-  behaviour contract, runnable against any implementation; `schemas/` the
-  exported JSON Schema of each data contract.
+  the cached-embed and truncation helpers; `remote` the OpenAI-compatible
+  HTTP embedder and the retrying request routine every remote call shares
+  (private to the product; only the evaluation package's client factory
+  imports it); `conformance` one suite per behaviour contract, runnable
+  against any implementation; `schemas/` the exported JSON Schema of each
+  data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
-  and writes a recorded run's tables, manifest and verdict; `schemas/` the
-  manifest's exported JSON Schema.
+  and writes a recorded run's tables, manifest and verdict; `routing` the
+  data classes and the routing guard; `spend` the cost log with its hard
+  cap; `clients` the client factory, the only constructor of remote
+  embedders and LLM clients, which also holds the chat client and reads the
+  credit balance (`ClientFactory.credit`); `schemas/` the manifest's
+  exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
