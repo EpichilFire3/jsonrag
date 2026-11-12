@@ -23,11 +23,17 @@ Modules are listed at module level, not file level.
   `schema_version`; `protocols` the frozen-tier behaviour contracts
   (adapter, embedder, embedding cache); `provisional` the P1 factor
   contracts (partition strategy, text builder, retriever, filter), public
-  but provisional until the P1 verdict; `conformance` one suite per
+  but provisional until the P1 verdict; `local_embedder` the ONNX embedder
+  run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
+  the file cache (numpy shards plus a JSONL manifest per model revision) and
+  the cached-embed and truncation helpers; `conformance` one suite per
   behaviour contract, runnable against any implementation; `schemas/` the
   exported JSON Schema of each data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
-  run manifest contract; `schemas/` its exported JSON Schema.
+  run manifest contract; `runs` decides whether a run may record (clean
+  tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
+  and writes a recorded run's tables, manifest and verdict; `schemas/` the
+  manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
@@ -80,6 +86,9 @@ harness, whose commands are in its `harness/README.md`.
   winner; the product package never depends on it.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
+- A recorded run starts only from a clean tree at a commit reachable from
+  `development` with every frozen-tier contract at 1.0 or later; a scratch
+  run writes no results and no verdict.
 - Every data contract carries its own `schema_version`; a reader refuses
   an artifact whose version differs (in the major version, or in any part
   while at 0.x) and names both. Its JSON Schema is committed, and a test
