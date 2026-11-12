@@ -61,6 +61,10 @@ Modules are listed at module level, not file level.
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
   a constraint, shared by the retrievers and the filter.
+  `filters` holds the rule-tier filter (F on): it extracts method, tag,
+  enum and path-fragment constraints from the query, keeps a candidate when
+  an operation its covered pointers attribute to passes, and reruns without
+  the filter when no candidate of an operation does.
   `chunkers` holds the two schema-blind baselines: window-512 (windows of W
   o200k_base tokens over minified JSON, W calibrated so at most 5 percent
   of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
