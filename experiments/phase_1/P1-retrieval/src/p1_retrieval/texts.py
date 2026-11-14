@@ -9,7 +9,7 @@ from typing import Literal, get_args
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, Segment, UnitGraph, UnitRecord
-from p1_retrieval.partitions import normalize_path
+from p1_retrieval.partitions import write_leaf_text
 
 EmbeddedTextLevel = Literal["terse", "descriptive", "full", "multi-view"]
 BreadcrumbLevel = Literal["none", "short", "long"]
@@ -64,8 +64,7 @@ class LeafText:
         if segment.leaf is None:
             raise ValueError(f"{segment.units} is not a leaf segment; UnitText builds its text")
         pointer = segment.units[0].partition("#")[2] + segment.leaf
-        path, value = normalize_path(graph.resolve(""), pointer), graph.resolve(pointer)
-        text = f"{path}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
+        text = write_leaf_text(graph, pointer)
         self._reader = _Graph.reuse(self._reader, graph)
         crumb = self._reader.write_breadcrumb(self._breadcrumb, pointer, (self._reader.title,))
         return ("\n".join(filter(None, (crumb, text))),)

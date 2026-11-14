@@ -148,10 +148,7 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
             nodes = (_copy_inherited(units[unit_id], graph) for unit_id in segment.units)
             text = "\n".join(json.dumps(node, separators=(",", ":"), ensure_ascii=False) for node in nodes)
         else:
-            pointer = segment.units[0].partition("#")[2] + segment.leaf
-            value = graph.resolve(pointer)
-            shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-            text = f"{normalize_path(graph.resolve(''), pointer)}: {shown}"
+            text = write_leaf_text(graph, segment.units[0].partition("#")[2] + segment.leaf)
         hits.append(Hit(document=graph.document, pointers=locator.locate(segment), text=text))
     return hits
 
@@ -180,6 +177,14 @@ def find_owners(graph: UnitGraph, segments: Sequence[Segment]) -> list[NodeId | 
     /paths/<path>/<method> subtree holds it, and None when it lies outside every such subtree."""
     operations = {unit.id for unit in graph.units if unit.type == "operation"}
     return [segment.units[0] if segment.units[0] in operations else None for segment in segments]
+
+
+def write_leaf_text(graph: UnitGraph, pointer: str) -> str:
+    """A leaf's text, as phase 0 wrote leaf records: its Normalized Path, ": ", and its value, a string as it is and
+    any other value as JSON. The leaf partition's hit and its embedded text both read it."""
+    value = graph.resolve(pointer)
+    shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return f"{normalize_path(graph.resolve(''), pointer)}: {shown}"
 
 
 def normalize_path(document: JsonValue, pointer: str) -> str:
