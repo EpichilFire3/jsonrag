@@ -8,7 +8,8 @@ Petstore-shaped 2.0 document, a Petstore-shaped 3.0 document with one operation 
 cyclic subset and a document with a dangling reference. None is copied from a third party.
 
 A document enters the adapter through the loader, named by its path relative to a root directory;
-that relative path is its uri and the document part of every unit id.
+that relative path is its uri and the document part of every unit id. Loading and building that way is
+tests/conftest.py's build_loaded fixture.
 
 The built corpus is the directory the repo-wide conftest finds (the `corpus_directory` ini value),
 and it is built and verified when its VALIDATION.json exists. The corpus property module is
@@ -17,8 +18,8 @@ its tests neither pass vacuously nor fail (requirement 44). A test that takes `c
 once per OpenAPI document of the built corpus (requirement 30: the whole built corpus), as
 (workload, path relative to the workload directory).
 
-The property checks (requirement 30) use this file's own RFC 6901 resolver and leaf walk, never the
-product's. A leaf is a scalar or an empty object or array of the original document (requirement 3).
+The property checks (requirement 30) use this file's own RFC 6901 resolver and tests/conftest.py's key
+escape and leaf walk (the json_pointers fixture), never the product's. A leaf is a scalar or an empty object or array of the original document (requirement 3).
 A unit holds a leaf as a value keyed by its path relative to the unit root or, for a string `$ref`,
 as a ref edge whose path is the `$ref` member's, relative to the unit root. Inherited values copy
 their source's leaves and are not counted as held. "Every edge target exists" checks structural
@@ -29,15 +30,12 @@ document; a target in another document is not checked.
 import copy
 import json
 from collections import Counter
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import tiktoken
-
-from jsonrag.loader import load
-from jsonrag.openapi import OpenApiAdapter
 
 GOLDEN = Path(__file__).parent / "golden"
 METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
@@ -52,13 +50,6 @@ W_BIG_DOCUMENTS = ("stripe_spec3.json", "github_api.github.com.json", "kubernete
 def read_golden_document(name):
     """The golden document of that file name, parsed by the standard library, fresh on every call."""
     return json.loads((GOLDEN / name).read_text(encoding="utf-8"))
-
-
-def build_loaded(root, document, adapter=None):
-    """root/document loaded and built: the parsed document, the loader's Source and the unit graph."""
-    source = load(root, document)
-    graph = (adapter or OpenApiAdapter()).build(source.document, source.uri, source.sha256)
-    return SimpleNamespace(document=source.document, source=source, graph=graph)
 
 
 def corpus_marker(config):
@@ -115,10 +106,6 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
         )
 
 
-def escape(token):
-    return token.replace("~", "~0").replace("/", "~1")
-
-
 def unescape(token):
     return token.replace("~1", "/").replace("~0", "~")
 
@@ -152,18 +139,6 @@ def resolves(document, pointer):
     return True
 
 
-def document_leaves(node, pointer=""):
-    """The pointer of every leaf under node: every scalar, empty object and empty array."""
-    if isinstance(node, dict) and node:
-        for key, value in node.items():
-            yield from document_leaves(value, pointer + "/" + escape(str(key)))
-    elif isinstance(node, list) and node:
-        for index, value in enumerate(node):
-            yield from document_leaves(value, pointer + "/" + str(index))
-    else:
-        yield pointer
-
-
 def value_paths(record):
     return [*record.filterable, *record.text, *record.other]
 
@@ -177,7 +152,7 @@ def held_leaves(graph):
     return held
 
 
-def leaves_not_in_exactly_one_unit(document, graph):
+def leaves_not_in_exactly_one_unit(document, graph, *, document_leaves):
     leaves = Counter(document_leaves(document))
     held = Counter(held_leaves(graph))
     return {
@@ -197,7 +172,7 @@ def unresolved_pointers(document, graph):
     return [pointer for pointer in pointers if not resolves(document, pointer)]
 
 
-def uncovered_operations(document, graph):
+def uncovered_operations(document, graph, *, escape):
     operations = {pointer_of(record.id) for record in graph.units if record.type == "operation"}
     declared = [
         "/paths/" + escape(path) + "/" + method
@@ -266,25 +241,21 @@ def corpus_documents(corpus_root):
     return list_openapi_documents(corpus_root)
 
 
-@pytest.fixture(name="build_loaded", scope="session")
-def build_loaded_fixture():
-    """build_loaded, for tests: load root/document and build its unit graph."""
-    return build_loaded
-
-
 @pytest.fixture(scope="session")
-def graph_properties():
+def graph_properties(json_pointers):
     """The requirement 30 property checks, each returning the violations it finds, with the pointer
-    helpers they share."""
+    helpers they share. The leaf walk and the key escape are tests/conftest.py's."""
     return SimpleNamespace(
         methods=METHODS,
         pointer_of=pointer_of,
         node_at=node_at,
         own_content=own_content,
         minified_token_count=minified_token_count,
-        leaves_not_in_exactly_one_unit=leaves_not_in_exactly_one_unit,
+        leaves_not_in_exactly_one_unit=partial(
+            leaves_not_in_exactly_one_unit, document_leaves=json_pointers.document_leaves
+        ),
         unresolved_pointers=unresolved_pointers,
-        uncovered_operations=uncovered_operations,
+        uncovered_operations=partial(uncovered_operations, escape=json_pointers.escape),
         missing_edge_targets=missing_edge_targets,
         error_diagnostics=error_diagnostics,
     )

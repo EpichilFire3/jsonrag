@@ -8,10 +8,11 @@ from pydantic import Field
 
 from jsonrag.contracts import Contract, Frozen
 from p1_retrieval.retrievers import RetrieverLevel
+from p1_retrieval.texts import BreadcrumbLevel, EmbeddedTextLevel
 
 Partition = Literal["window-512", "recursive-json", "leaf", "operation", "operation+component"]
-EmbeddedText = Literal["terse", "descriptive", "full", "multi-view"]
-Breadcrumb = Literal["none", "short", "long"]
+EmbeddedText = EmbeddedTextLevel
+Breadcrumb = BreadcrumbLevel
 FilterLevel = Literal["off", "on"]
 
 
