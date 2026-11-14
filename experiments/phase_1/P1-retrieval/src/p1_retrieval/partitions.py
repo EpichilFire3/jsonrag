@@ -145,7 +145,7 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
     hits = []
     for segment in segments:
         if segment.leaf is None:
-            nodes = (_copy_inherited(units[unit_id], graph) for unit_id in segment.units)
+            nodes = (copy_inherited(units[unit_id], graph) for unit_id in segment.units)
             text = "\n".join(json.dumps(node, separators=(",", ":"), ensure_ascii=False) for node in nodes)
         else:
             text = write_leaf_text(graph, segment.units[0].partition("#")[2] + segment.leaf)
@@ -153,7 +153,7 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
     return hits
 
 
-def _copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
+def copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
     """A unit's subtree with its path-level parameters copied in ahead of its own, as section 2.1 defines the operation
     level. Path-level servers are inherited too but are not copied: phase 0 copied parameters only."""
     node = graph.resolve(unit.id.partition("#")[2])

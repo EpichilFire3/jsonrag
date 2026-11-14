@@ -9,7 +9,7 @@ from typing import Literal, get_args
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, Segment, UnitGraph, UnitRecord
-from p1_retrieval.partitions import write_leaf_text
+from p1_retrieval.partitions import copy_inherited, write_leaf_text
 
 EmbeddedTextLevel = Literal["terse", "descriptive", "full", "multi-view"]
 BreadcrumbLevel = Literal["none", "short", "long"]
@@ -142,25 +142,18 @@ class _Graph:
                     f"{label}: {', '.join(names)}" if names else None,
                 )
             case "full":
-                node = self.graph.resolve(unit.id.partition("#")[2])
+                node = copy_inherited(unit, self.graph)
                 if isinstance(node, dict):
                     node = {key: value for key, value in node.items() if key != "requestBody"}
-                    if parameters := self.list_parameters(unit):
-                        node["parameters"] = parameters
                 parts = (unit.display_name, json.dumps(_drop_examples(node), ensure_ascii=False, separators=(",", ":")))
         return "\n".join(filter(None, parts))
 
     def list_parameters(self, unit: UnitRecord) -> list[JsonValue]:
         """The parameters that apply to the unit as written, $refs kept: the path-level ones it inherits ahead of
-        its own, as section 2.1's operation level copies them in."""
-        inherited = dict.fromkeys(
-            value.source.partition("#")[2] + "/".join(value.path.split("/")[:3])
-            for value in unit.inherited
-            if value.path.startswith("/parameters/")
-        )
-        node = self.graph.resolve(unit.id.partition("#")[2])
-        own = node.get("parameters") if isinstance(node, dict) else None
-        return [*(self.graph.resolve(pointer) for pointer in inherited), *(own if isinstance(own, list) else ())]
+        its own, as the operation partition copies them in."""
+        node = copy_inherited(unit, self.graph)
+        parameters = node.get("parameters") if isinstance(node, dict) else None
+        return parameters if isinstance(parameters, list) else []
 
     def list_property_names(self, schema: UnitRecord) -> list[str]:
         """The schema's own properties keys, not those of schemas nested in it."""
