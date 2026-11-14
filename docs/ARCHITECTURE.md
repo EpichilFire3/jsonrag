@@ -78,6 +78,11 @@ Modules are listed at module level, not file level.
   unit graph, projects their segments to hits through the shared segment locator, links each
   component schema to the operations that reach it through reference edges, and expands a ranked
   component into those operations.
+  `texts` composes at index time the text a segment or chunk is indexed by: the
+  terse, descriptive, full and multi-view builders for unit segments, the leaf
+  text (Normalized Path and value) and the chunk's own text, each under the
+  breadcrumb level none, short or long; one text feeds the dense and the BM25
+  index, and none is stored in a unit record.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
