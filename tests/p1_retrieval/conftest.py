@@ -8,17 +8,23 @@ exists only for the operation partitions. Each table below is built by hand from
 rule, and the docstring of the fixture that builds it works out what the card's analysis (Addendum
 1, items C and D) must report for it. Decision rows are W-GURU queries in their own scope under
 bge-small-en-v1.5 whose document has more than 10 operations.
+
+The per-cell summaries the decision rule and VERDICT.md read (CellSummary, one line of
+summaries.jsonl each) are built by cell_summary below, with the breakdowns produced by the scorer's
+own report.
 """
 
 import csv
+import json
 import math
 import random
 
 import pytest
 
+from jsonrag_eval.scoring import Score, Strata, report
 from p1_retrieval import contracts as member_contracts
 from p1_retrieval.analysis import run_analysis
-from p1_retrieval.contracts import PerQueryRow
+from p1_retrieval.contracts import Cell, CellSummary, Check, PerQueryRow
 
 COLUMNS = (
     "schema_version",
@@ -215,6 +221,123 @@ class AnalysisOutputs:
         }
 
 
+# Per-cell summaries (summaries.jsonl, read by the decision rule and VERDICT.md). A summary's
+# breakdowns are the scorer's own report over two queries on the summary's workload: an llm query
+# whose recall is the cell's recall@10 at every k, and a human query whose recall@1 and recall@5
+# are the cell's human recall@5 and whose recall@10 is the cell's recall@10. The mean of two equal
+# values is exact, so the summary's recall@10 is the literal given, and one workload's row is the
+# whole summary. Latency is in seconds, as Timed records it (tests/retrieval/test_retriever_latency.py);
+# the filter false-negative rate is a share (orchestrator ruling R23).
+PASSED_CHECK = Check(name="every returned id exists", has_passed=True, detail="all 20 returned ids resolve")
+INDEXES = {"dense": 1, "hybrid": 2, "bm25-ident": 1, "bm25-default": 1}
+RERUNS = {"off": None, "on": 0}
+FALSE_NEGATIVES = {"off": None, "on": 0.01}
+SPECIFICATIONS = {"w-big": "stripe_spec3.json"}
+UNSET = object()
+
+
+def cell_of(cell_id):
+    """The Cell a dotted id names, levels in the order P.E.H.R.F, the embedded text left out where it
+    is null (P.H.R.F), as the Cell contract names its id."""
+    levels = cell_id.split(".")
+    return Cell(
+        partition=levels[0],
+        embedded_text=levels[1] if len(levels) == 5 else None,
+        breadcrumb=levels[-3],
+        retriever=levels[-2],
+        filter=levels[-1],
+    )
+
+
+def breakdown_rows(workload, recall, human_recall):
+    """The scorer's breakdown rows for one cell on one workload, as described above; with no human
+    recall, the llm query alone."""
+    specification = SPECIFICATIONS.get(workload)
+    llm = (
+        Strata(
+            workload=workload,
+            style="llm",
+            quartile=1,
+            overlap="0 to 0.2",
+            has_identifier=False,
+            author="Claude",
+            specification=specification,
+        ),
+        Score(
+            query=f"{workload}-q001",
+            recall={1: recall, 5: recall, 10: recall},
+            full_set=None,
+            reciprocal_rank=1.0,
+            pointer={1: True, 5: True, 10: True},
+        ),
+    )
+    human = (
+        Strata(
+            workload=workload,
+            style="human",
+            quartile=2,
+            overlap="above 0.5",
+            has_identifier=True,
+            author="second-author",
+            specification=specification,
+        ),
+        Score(
+            query=f"{workload}-q002",
+            recall={1: human_recall, 5: human_recall, 10: recall},
+            full_set=None,
+            reciprocal_rank=0.5,
+            pointer=None,
+        ),
+    )
+    scored = [llm] if human_recall is None else [llm, human]
+    return tuple(report(scored))
+
+
+def cell_summary(
+    version,
+    cell,
+    *,
+    recall=0.80,
+    human_recall=0.20,
+    tokens=400.0,
+    p95=0.05,
+    false_negative=UNSET,
+    checks=(PASSED_CHECK,),
+    stage="grid",
+    workload="w-guru",
+    condition="own",
+    decisive=True,
+    model="bge-small-en-v1.5",
+    indexes=None,
+    segments=100,
+):
+    """One CellSummary: a decision-set grid row on W-GURU under bge-small-en-v1.5 unless told
+    otherwise. The cell is a Cell or its dotted id; a filter-on cell has a false-negative rate of 1
+    percent and no rerun, a filter-off cell neither; the index count follows the retriever."""
+    cell = cell_of(cell) if isinstance(cell, str) else cell
+    return CellSummary(
+        schema_version=version,
+        cell=cell,
+        embedding_model=model,
+        stage=stage,
+        workload=workload,
+        condition=condition,
+        is_decisive=decisive,
+        breakdowns=breakdown_rows(workload, recall, human_recall),
+        injected_tokens=tokens,
+        latency_p50=0.01,
+        latency_p95=p95,
+        filter_false_negative_rate=FALSE_NEGATIVES[cell.filter] if false_negative is UNSET else false_negative,
+        reruns=RERUNS[cell.filter],
+        checks=checks,
+        indexes=INDEXES[cell.retriever] if indexes is None else indexes,
+        segments=segments,
+        truncated_share=None,
+        window=None,
+        oversized=None,
+    )
+
+
 def pytest_generate_tests(metafunc):
     """A test taking `member_contract` runs once per contract the P1 member lists: its own list,
     outside the harness's frozen tier."""
@@ -247,7 +370,34 @@ def member_payloads(read_version):
             "author": "Claude",
             "hit_at_10": True,
         },
+        CellSummary: json.loads(
+            cell_summary(
+                read_version(CellSummary),
+                "operation.full.long.dense.on",
+                recall=0.85,
+                human_recall=0.60,
+                tokens=425.0,
+                p95=0.08,
+            ).model_dump_json()
+        ),
     }
+
+
+@pytest.fixture(name="build_summary", scope="session")
+def build_summary_fixture(read_version):
+    """cell_summary at the code's CellSummary version, for tests: build_summary(cell, **measures)."""
+    version = read_version(CellSummary)
+
+    def build(cell, **measures):
+        return cell_summary(version, cell, **measures)
+
+    return build
+
+
+@pytest.fixture(name="cell_of", scope="session")
+def cell_of_fixture():
+    """cell_of, for tests: the Cell a dotted id names."""
+    return cell_of
 
 
 @pytest.fixture(scope="session")
