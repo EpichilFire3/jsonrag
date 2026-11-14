@@ -44,7 +44,7 @@ class UnitText:
             raise ValueError(f"{segment.units[0]} {segment.leaf} is a leaf segment, whose text LeafText builds")
         reader = _Graph(graph)
         units = [reader.units[unit_id] for unit_id in segment.units]
-        crumb = reader.write_breadcrumb(self._breadcrumb, units[0].id.partition("#")[2])
+        crumb = reader.write_breadcrumb(self._breadcrumb, units[0].id.partition("#")[2], reader.list_titles(units[0]))
         return tuple(
             "\n".join(filter(None, (crumb, "\n".join(reader.write_view(view, unit) for unit in units))))
             for view in self._views
@@ -64,7 +64,9 @@ class LeafText:
         pointer = segment.units[0].partition("#")[2] + segment.leaf
         path, value = _normalize(graph.resolve(""), pointer)
         text = f"{path}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
-        return ("\n".join(filter(None, (_Graph(graph).write_breadcrumb(self._breadcrumb, pointer), text))),)
+        reader = _Graph(graph)
+        crumb = reader.write_breadcrumb(self._breadcrumb, pointer, (reader.title,))
+        return ("\n".join(filter(None, (crumb, text))),)
 
 
 def compose_chunk_text(hit: Hit, graph: UnitGraph, breadcrumb: BreadcrumbLevel) -> str:
@@ -72,7 +74,8 @@ def compose_chunk_text(hit: Hit, graph: UnitGraph, breadcrumb: BreadcrumbLevel) 
     chunk's document. The breadcrumb's pointer is the longest common prefix of the chunk's covered pointers."""
     if hit.document != graph.document:
         raise ValueError(f"a chunk of {hit.document} given the unit graph of {graph.document}")
-    crumb = _Graph(graph).write_breadcrumb(breadcrumb, _share_prefix(hit.pointers))
+    reader = _Graph(graph)
+    crumb = reader.write_breadcrumb(breadcrumb, _share_prefix(hit.pointers), (reader.title,))
     return "\n".join(filter(None, (crumb, hit.text)))
 
 
@@ -94,16 +97,23 @@ class _Graph:
                 return unit
         return None
 
-    def write_breadcrumb(self, level: BreadcrumbLevel, pointer: str) -> str:
-        """Short is the owning operation's method and path; long is the document title, that method and path and
-        the full pointer. A part that is empty (no owning operation, the root pointer) is left out."""
+    def list_titles(self, unit: UnitRecord) -> tuple[str, ...]:
+        """A unit's parent titles: the document title, then an operation's path item summary when it has one (a
+        path item's description is not a title)."""
+        parent = self.units.get(unit.parent or "")
+        summary = parent.text.get("/summary") if parent is not None and unit.type == "operation" else None
+        return (self.title, summary) if summary else (self.title,)
+
+    def write_breadcrumb(self, level: BreadcrumbLevel, pointer: str, titles: Sequence[str]) -> str:
+        """Short is the owning operation's method and path; long is the parent titles, that method and path and the
+        full pointer. A part that is empty (no owning operation, the root pointer) is left out."""
         if level == "none":
             return ""
         operation = self.find_operation(pointer)
         method_path = operation.display_name if operation else ""
         if level == "short":
             return method_path
-        return " > ".join(filter(None, (self.title, method_path, pointer)))
+        return " > ".join(filter(None, (*titles, method_path, pointer)))
 
     def write_view(self, view: _View, unit: UnitRecord) -> str:
         headline = "/title" if unit.type == "schema" else "/summary"
