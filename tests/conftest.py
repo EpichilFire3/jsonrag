@@ -15,17 +15,32 @@ eval/corpus/data under the parent of git's common directory, whether the tests r
 worktree. A test that takes `corpus_root` fails without it, saying where it looked. The directory is
 also the default of the `corpus_directory` ini value, so a directory's conftest can decide at
 collection time what to collect from it without finding the corpus by a rule of its own.
+
+The JSON Pointer oracles are shared by every directory that checks pointers against an original
+document: an RFC 6901 resolver, the leaf walk (a leaf is a scalar, an empty object or an empty array),
+and the two hit checks, which pointers name nothing and which operations no pointer covers. An
+operation is the subtree /paths/<path>/<method> (.spec/p1-harness-core.md, requirement 20); the hits
+cover it when one of their pointers is the operation, lies inside it, or contains it, because a
+minimal set names a wholly covered subtree by its root. They are written from RFC 6901 and requirement
+20 rather than taken from a helper of the product or evaluation package, so a slip the code under test
+shares with such a helper cannot pass. Tests and directory conftests get them through fixtures, as
+they get read_version. Loading a document the way it enters the adapter (the loader, named by its path
+relative to a root, then the adapter) is shared the same way, as build_loaded.
 """
 
 import hashlib
+import re
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from jsonrag import contracts as product_contracts
+from jsonrag.loader import load
 from jsonrag.local_embedder import LocalEmbedder
+from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
 
@@ -173,3 +188,100 @@ def hash_embedder():
 def bge_small():
     """bge-small-en-v1.5 at the embedder's default pinned revision, on the CPU provider."""
     return LocalEmbedder(provider="cpu")
+
+
+ARRAY_INDEX = re.compile(r"0|[1-9][0-9]*")
+MISSING = object()
+
+
+def escape(token):
+    """The RFC 6901 reference token for a key: ~ to ~0 first, / to ~1 second."""
+    return str(token).replace("~", "~0").replace("/", "~1")
+
+
+def resolve(document, pointer):
+    """The value an RFC 6901 JSON Pointer names in the document, or MISSING when it names none. Each
+    reference token is unescaped ~1 to / first and ~0 to ~ second; an array index is 0 or a number without
+    a leading zero, below the array's length."""
+    if pointer == "":
+        return document
+    if not pointer.startswith("/"):
+        return MISSING
+    value = document
+    for token in pointer[1:].split("/"):
+        key = token.replace("~1", "/").replace("~0", "~")
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        elif isinstance(value, list) and ARRAY_INDEX.fullmatch(key) and int(key) < len(value):
+            value = value[int(key)]
+        else:
+            return MISSING
+    return value
+
+
+def contains(ancestor, pointer):
+    """Whether pointer is ancestor or lies inside it, comparing whole reference tokens."""
+    return ancestor == "" or pointer == ancestor or pointer.startswith(f"{ancestor}/")
+
+
+def document_leaves(node, pointer=""):
+    """The pointer of every leaf under node, in document order: every scalar, empty object and empty
+    array."""
+    if isinstance(node, dict) and node:
+        return [leaf for key, value in node.items() for leaf in document_leaves(value, f"{pointer}/{escape(key)}")]
+    if isinstance(node, list) and node:
+        return [leaf for index, value in enumerate(node) for leaf in document_leaves(value, f"{pointer}/{index}")]
+    return [pointer]
+
+
+def unresolved_pointers(hits, document):
+    """Every pointer of the hits that names nothing in the document, in hit order."""
+    return [pointer for hit in hits for pointer in hit.pointers if resolve(document, pointer) is MISSING]
+
+
+def uncovered_operations(hits, operations):
+    """The operations, given as pointers, that no pointer of any hit is, lies inside or contains."""
+    covered = {pointer for hit in hits for pointer in hit.pointers}
+    return [
+        operation
+        for operation in operations
+        if not any(contains(operation, pointer) or contains(pointer, operation) for pointer in covered)
+    ]
+
+
+def build_loaded(root, document, adapter=None):
+    """root/document loaded and built: the parsed document, the loader's Source and the unit graph."""
+    source = load(root, document)
+    graph = (adapter or OpenApiAdapter()).build(source.document, source.uri, source.sha256)
+    return SimpleNamespace(document=source.document, source=source, graph=graph)
+
+
+@pytest.fixture(scope="session")
+def json_pointers():
+    """The pointer oracles a directory's own checks build on: escape, resolve (MISSING when a pointer
+    names nothing), contains and document_leaves."""
+    return SimpleNamespace(
+        escape=escape,
+        resolve=resolve,
+        missing=MISSING,
+        contains=contains,
+        document_leaves=document_leaves,
+    )
+
+
+@pytest.fixture(name="unresolved_pointers", scope="session")
+def unresolved_pointers_fixture():
+    """unresolved_pointers, for tests: the hit pointers that do not resolve in the document."""
+    return unresolved_pointers
+
+
+@pytest.fixture(name="uncovered_operations", scope="session")
+def uncovered_operations_fixture():
+    """uncovered_operations, for tests: the operations the union of the hits' pointers misses."""
+    return uncovered_operations
+
+
+@pytest.fixture(name="build_loaded", scope="session")
+def build_loaded_fixture():
+    """build_loaded, for tests: load root/document and build its unit graph."""
+    return build_loaded
