@@ -62,8 +62,15 @@ Modules are listed at module level, not file level.
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
   a constraint, shared by the retrievers and the filter; `contracts` holds
-  the per-query table row (`PerQueryRow`), versioned and schema-exported
-  to `schemas/` like the packages' contracts; `analysis` (with
+  the per-query table row (`PerQueryRow`) and the per-cell summary
+  (`CellSummary`, one line of `summaries.jsonl` per cell, workload,
+  condition and stage), versioned and schema-exported to `schemas/` like
+  the packages' contracts; `decision` applies the card's pre-registered
+  decision rule to the summaries (disqualification, the carried
+  configurations, the breadcrumb conditional, confirmation, breadcrumb
+  fallback, embedding re-check), called by the runner between stages;
+  `verdict` writes VERDICT.md from the summaries, the analysis output and
+  the run manifest, and nothing for a partial or stopped run; `analysis` (with
   `analysis.R`) fits the card's mixed-effects models in R over written
   per-query tables, run through Rscript; R is never imported by the
   harness.
@@ -79,6 +86,11 @@ Modules are listed at module level, not file level.
   unit graph, projects their segments to hits through the shared segment locator, links each
   component schema to the operations that reach it through reference edges, and expands a ranked
   component into those operations.
+  `texts` composes at index time the text a segment or chunk is indexed by: the
+  terse, descriptive, full and multi-view builders for unit segments, the leaf
+  text (Normalized Path and value) and the chunk's own text, each under the
+  breadcrumb level none, short or long; one text feeds the dense and the BM25
+  index, and none is stored in a unit record.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.

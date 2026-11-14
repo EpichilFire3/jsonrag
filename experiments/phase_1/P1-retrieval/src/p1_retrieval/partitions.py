@@ -145,18 +145,15 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
     hits = []
     for segment in segments:
         if segment.leaf is None:
-            nodes = (_copy_inherited(units[unit_id], graph) for unit_id in segment.units)
+            nodes = (copy_inherited(units[unit_id], graph) for unit_id in segment.units)
             text = "\n".join(json.dumps(node, separators=(",", ":"), ensure_ascii=False) for node in nodes)
         else:
-            pointer = segment.units[0].partition("#")[2] + segment.leaf
-            value = graph.resolve(pointer)
-            shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-            text = f"{normalize_path(graph.resolve(''), pointer)}: {shown}"
+            text = write_leaf_text(graph, segment.units[0].partition("#")[2] + segment.leaf)
         hits.append(Hit(document=graph.document, pointers=locator.locate(segment), text=text))
     return hits
 
 
-def _copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
+def copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
     """A unit's subtree with its path-level parameters copied in ahead of its own, as section 2.1 defines the operation
     level. Path-level servers are inherited too but are not copied: phase 0 copied parameters only."""
     node = graph.resolve(unit.id.partition("#")[2])
@@ -176,10 +173,23 @@ def _copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
 
 
 def find_owners(graph: UnitGraph, segments: Sequence[Segment]) -> list[NodeId | None]:
-    """Each segment's owning operation: its unit when that unit is an operation, so a leaf names the operation whose
-    /paths/<path>/<method> subtree holds it, and None when it lies outside every such subtree."""
-    operations = {unit.id for unit in graph.units if unit.type == "operation"}
-    return [segment.units[0] if segment.units[0] in operations else None for segment in segments]
+    """Each segment's owning operation, by find_owner of its unit; None for a unit the graph does not hold."""
+    units = {unit.id: unit for unit in graph.units}
+    return [find_owner(unit) if (unit := units.get(segment.units[0])) else None for segment in segments]
+
+
+def find_owner(unit: UnitRecord) -> NodeId | None:
+    """The owning operation of a segment of this unit: the unit when it is an operation, so a leaf names the operation
+    whose /paths/<path>/<method> subtree holds it, and None when it lies outside every such subtree."""
+    return unit.id if unit.type == "operation" else None
+
+
+def write_leaf_text(graph: UnitGraph, pointer: str) -> str:
+    """A leaf's text, as phase 0 wrote leaf records: its Normalized Path, ": ", and its value, a string as it is and
+    any other value as JSON. The leaf partition's hit and its embedded text both read it."""
+    value = graph.resolve(pointer)
+    shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return f"{normalize_path(graph.resolve(''), pointer)}: {shown}"
 
 
 def normalize_path(document: JsonValue, pointer: str) -> str:
