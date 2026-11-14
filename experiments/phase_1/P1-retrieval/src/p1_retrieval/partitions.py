@@ -173,10 +173,15 @@ def copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
 
 
 def find_owners(graph: UnitGraph, segments: Sequence[Segment]) -> list[NodeId | None]:
-    """Each segment's owning operation: its unit when that unit is an operation, so a leaf names the operation whose
-    /paths/<path>/<method> subtree holds it, and None when it lies outside every such subtree."""
-    operations = {unit.id for unit in graph.units if unit.type == "operation"}
-    return [segment.units[0] if segment.units[0] in operations else None for segment in segments]
+    """Each segment's owning operation, by find_owner of its unit; None for a unit the graph does not hold."""
+    units = {unit.id: unit for unit in graph.units}
+    return [find_owner(unit) if (unit := units.get(segment.units[0])) else None for segment in segments]
+
+
+def find_owner(unit: UnitRecord) -> NodeId | None:
+    """The owning operation of a segment of this unit: the unit when it is an operation, so a leaf names the operation
+    whose /paths/<path>/<method> subtree holds it, and None when it lies outside every such subtree."""
+    return unit.id if unit.type == "operation" else None
 
 
 def write_leaf_text(graph: UnitGraph, pointer: str) -> str:

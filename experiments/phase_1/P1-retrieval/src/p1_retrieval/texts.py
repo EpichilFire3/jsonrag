@@ -9,7 +9,7 @@ from typing import Literal, get_args
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, Segment, UnitGraph, UnitRecord
-from p1_retrieval.partitions import copy_inherited, write_leaf_text
+from p1_retrieval.partitions import copy_inherited, find_owner, write_leaf_text
 
 EmbeddedTextLevel = Literal["terse", "descriptive", "full", "multi-view"]
 BreadcrumbLevel = Literal["none", "short", "long"]
@@ -45,7 +45,9 @@ class UnitText:
             raise ValueError(f"{segment.units[0]} {segment.leaf} is a leaf segment, whose text LeafText builds")
         reader = self._reader = _Graph.reuse(self._reader, graph)
         units = [reader.units[unit_id] for unit_id in segment.units]
-        crumb = reader.write_breadcrumb(self._breadcrumb, units[0].id.partition("#")[2], reader.list_titles(units[0]))
+        crumb = reader.write_breadcrumb(
+            self._breadcrumb, units[0].id.partition("#")[2], reader.list_titles(units[0]), reader.find_owner(units[0])
+        )
         return tuple(
             "\n".join(filter(None, (crumb, "\n".join(reader.write_view(view, unit) for unit in units))))
             for view in self._views
@@ -65,8 +67,9 @@ class LeafText:
             raise ValueError(f"{segment.units} is not a leaf segment; UnitText builds its text")
         pointer = segment.units[0].partition("#")[2] + segment.leaf
         text = write_leaf_text(graph, pointer)
-        self._reader = _Graph.reuse(self._reader, graph)
-        crumb = self._reader.write_breadcrumb(self._breadcrumb, pointer, (self._reader.title,))
+        reader = self._reader = _Graph.reuse(self._reader, graph)
+        unit = reader.units[segment.units[0]]
+        crumb = reader.write_breadcrumb(self._breadcrumb, pointer, (reader.title,), reader.find_owner(unit))
         return ("\n".join(filter(None, (crumb, text))),)
 
 
@@ -78,7 +81,8 @@ def compose_chunk_text(hit: Hit, graph: UnitGraph, breadcrumb: BreadcrumbLevel) 
     if breadcrumb == "none":
         return hit.text
     reader = _Graph(graph)
-    crumb = reader.write_breadcrumb(breadcrumb, _share_prefix(hit.pointers), (reader.title,))
+    prefix = _share_prefix(hit.pointers)
+    crumb = reader.write_breadcrumb(breadcrumb, prefix, (reader.title,), reader.find_operation(prefix))
     return "\n".join(filter(None, (crumb, hit.text)))
 
 
@@ -97,8 +101,13 @@ class _Graph:
         indexing its units on every call made leaf texts cost a scan of the graph each."""
         return reader if reader is not None and reader.graph is graph else cls(graph)
 
+    def find_owner(self, unit: UnitRecord) -> UnitRecord | None:
+        """The owning operation of a segment of this unit, by the partitions' rule."""
+        owner = find_owner(unit)
+        return self.units[owner] if owner else None
+
     def find_operation(self, pointer: str) -> UnitRecord | None:
-        """The operation unit whose subtree holds the pointer. An operation holds no other unit."""
+        """The operation unit whose subtree holds a chunk's pointer. An operation holds no other unit."""
         tokens = pointer.split("/")
         for end in range(len(tokens), 0, -1):
             unit = self.units.get(f"{self.graph.document}#{'/'.join(tokens[:end])}")
@@ -113,12 +122,13 @@ class _Graph:
         summary = parent.text.get("/summary") if parent is not None and unit.type == "operation" else None
         return (self.title, summary) if summary else (self.title,)
 
-    def write_breadcrumb(self, level: BreadcrumbLevel, pointer: str, titles: Sequence[str]) -> str:
+    def write_breadcrumb(
+        self, level: BreadcrumbLevel, pointer: str, titles: Sequence[str], operation: UnitRecord | None
+    ) -> str:
         """Short is the owning operation's method and path; long is the parent titles, that method and path and the
         full pointer. A part that is empty (no owning operation, the root pointer) is left out."""
         if level == "none":
             return ""
-        operation = self.find_operation(pointer)
         method_path = operation.display_name if operation else ""
         if level == "short":
             return method_path
