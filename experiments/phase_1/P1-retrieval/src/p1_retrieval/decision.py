@@ -16,6 +16,7 @@ MARGIN = 0.03
 LATENCY_LIMIT = 0.2
 FALSE_NEGATIVE_LIMIT = 0.02
 CARRIED_AT_MOST = 2
+RECHECK_WORKLOADS: tuple[Workload, ...] = ("w-guru", "w-rest")
 CONTROL = Cell(partition="recursive-json", embedded_text=None, breadcrumb="none", retriever="dense", filter="off")
 COMPARATOR = Cell(partition="operation", embedded_text="full", breadcrumb="none", retriever="dense", filter="off")
 
@@ -240,12 +241,16 @@ def confirm(decision: GridDecision, summaries: Iterable[CellSummary]) -> Confirm
 
 
 def recheck(decision: GridDecision, summaries: Iterable[CellSummary]) -> Recheck:
-    """The embedding re-check on its decision rows (W-GURU's decision set and W-REST): each carried configuration
+    """The embedding re-check on its decision rows, W-GURU's decision set and W-REST: each carried configuration
     against the best E = full cell where its E is not full, and against the best H = long cell where its H is not
-    long. A loss beyond the margin is an E x M or H x M interaction for Gate 2."""
-    picked = select(summaries, "recheck")
-    rows: Keyed = {(row.workload, row.cell): row for row in picked}
-    workloads: list[Workload] = sorted({row.workload for row in picked})
+    long. A loss beyond the margin is an E x M or H x M interaction for Gate 2. A re-checked configuration without
+    a decisive row on either workload raises, as in the confirmation."""
+    rows: Keyed = {(row.workload, row.cell): row for row in select(summaries, "recheck")}
+    rechecked = [*decision.carried, *(c for c in (decision.best_full, decision.best_long) if c is not None)]
+    for workload in RECHECK_WORKLOADS:
+        for cell in rechecked:
+            if (workload, cell) not in rows:
+                raise ValueError(f"no {workload} row for {cell.id} in the re-check's summaries")
     pairs = {"embedded_text": (decision.best_full, "full"), "breadcrumb": (decision.best_long, "long")}
     compared: dict[str, list[Comparison]] = {}
     for factor, (alternative, level) in pairs.items():
@@ -253,6 +258,6 @@ def recheck(decision: GridDecision, summaries: Iterable[CellSummary]) -> Recheck
             _compare(rows, workload, cell, alternative)
             for cell in decision.carried
             if alternative is not None and getattr(cell, factor) not in (None, level)
-            for workload in workloads
+            for workload in RECHECK_WORKLOADS
         ]
     return Recheck(embedded_text=tuple(compared["embedded_text"]), breadcrumb=tuple(compared["breadcrumb"]))

@@ -228,7 +228,18 @@ def _report_recheck(decision: GridDecision, summaries: list[CellSummary]) -> lis
         f"Gate 2 decides whether {factor} is rerun with a second model."
         for factor, c in interactions
     ]
-    return lines if interactions else [*lines, "- No E x M or H x M interaction."]
+    if not interactions:
+        lines.append("- No E x M or H x M interaction.")
+    # Addendum 1 D: the runner re-embeds W-BIG only when the dry run projects the total within the cap, so a run that
+    # skipped it holds no W-BIG re-check row.
+    if any(row.stage == "recheck" and row.workload == "w-big" for row in summaries):
+        lines.append("- W-BIG was re-checked for the carried configurations; not decisive, it is reported below.")
+    else:
+        lines.append(
+            "- The W-BIG part of the re-check was skipped (Addendum 1 D: re-embedded only when the dry run projects "
+            "the total within the cap); the summaries hold no W-BIG re-check row."
+        )
+    return lines
 
 
 def _report_analysis(analysis: Analysis) -> list[str]:
@@ -436,9 +447,12 @@ def render_verdict(
 
 def write_verdict(directory: Path, rulings: Sequence[Ruling]) -> Path | None:
     """Write directory/VERDICT.md from directory/manifest.json and, in directory/results, the per-cell summaries and
-    the analysis output; return its path. A manifest whose status is partial or stopped gets no verdict and nothing
-    is written: the decision rule needs every cell."""
-    manifest = RunManifest.model_validate_json((directory / "manifest.json").read_text())
+    the analysis output; return its path. A directory without a manifest (a scratch run writes none) and a manifest
+    whose status is partial or stopped get no verdict, and nothing is written: the decision rule needs every cell."""
+    path = directory / "manifest.json"
+    if not path.exists():
+        return None
+    manifest = RunManifest.model_validate_json(path.read_text())
     if manifest.status != "complete":
         return None
     results = directory / "results"
