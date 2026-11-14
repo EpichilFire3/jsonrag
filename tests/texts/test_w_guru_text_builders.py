@@ -1,5 +1,5 @@
 """The text builders on W-GURU, the workload the grid runs them on: each of the twelve unit text builders
-passes the product package's text builder conformance suite on every operation and component segment of
+passes the product package's text builder conformance suite on every operation and component schema segment of
 every W-GURU document, and each of the three leaf text builders on every leaf segment of the Conjur
 document (.spec/p1-retrieval-build.md, Behaviour 8 and data flow step 3; ticket criterion 10).
 
@@ -17,18 +17,17 @@ from jsonrag.conformance import ConformanceError, check_text_builder
 from jsonrag.contracts import Segment
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
-from p1_retrieval.texts import LeafText, UnitText
+from p1_retrieval.texts import BREADCRUMB_LEVELS, EMBEDDED_TEXT_LEVELS, LeafText, UnitText
 
 CONJUR = "conjur.local__5.3.0__openapi.yaml"
-SEGMENT_UNIT_TYPES = frozenset({"operation", "schema", "parameter", "response"})
-
-LEVELS = ("terse", "descriptive", "full", "multi-view")
-BREADCRUMBS = ("none", "short", "long")
+SEGMENT_UNIT_TYPES = frozenset({"operation", "schema"})
 
 UNIT_BUILDERS = [
-    pytest.param(level, breadcrumb, id=f"{level}-{breadcrumb}") for level in LEVELS for breadcrumb in BREADCRUMBS
+    pytest.param(level, breadcrumb, id=f"{level}-{breadcrumb}")
+    for level in EMBEDDED_TEXT_LEVELS
+    for breadcrumb in BREADCRUMB_LEVELS
 ]
-BREADCRUMB_LEVELS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMBS]
+BREADCRUMBS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMB_LEVELS]
 
 
 def build_w_guru_graph(w_guru, name):
@@ -45,7 +44,8 @@ def w_guru_graphs(corpus_root):
 
 
 def unit_segments(graph):
-    """One segment per operation and component unit of the graph."""
+    """One segment per operation and component schema unit of the graph (only schemas become component
+    segments, orchestrator ruling R22b)."""
     return [Segment(units=(unit.id,), leaf=None) for unit in graph.units if unit.type in SEGMENT_UNIT_TYPES]
 
 
@@ -75,7 +75,7 @@ def test_unit_text_builder_passes_conformance_on_every_w_guru_document(level, br
     assert (len(documents), nonconforming(UnitText(level, breadcrumb), documents)) == (70, [])
 
 
-@pytest.mark.parametrize("breadcrumb", BREADCRUMB_LEVELS)
+@pytest.mark.parametrize("breadcrumb", BREADCRUMBS)
 def test_leaf_text_builder_passes_conformance_on_the_conjur_document(breadcrumb, w_guru_graphs, leaf_segment):
     graph = w_guru_graphs[CONJUR]
     documents = [(CONJUR, graph, held_leaf_segments(graph, leaf_segment))]

@@ -9,12 +9,13 @@ Normalized Path and the long breadcrumb are of the full pointer, never the relat
 A Normalized Path (RFC 9535, section 2.7) is "$" and one bracketed selector per reference token of the
 leaf's full JSON Pointer: a member name in single quotes, with RFC 6901's ~1 and ~0 undone, an apostrophe and
 a backslash escaped by a backslash, and a double quote and non-ASCII text as they are; an array index as a
-bare number. The value follows after ": ", the format of the implementation's printed examples; a string
-value is written as it is.
+bare number. The value follows after ": ", the format of the implementation's printed examples. A string
+value is written as it is, and any other value as its JSON text, as phase 0 wrote it.
 
 - long adds one line above the text: the document title, the owning operation's "<METHOD> <path>" when the
   leaf lies inside one operation's subtree, and the leaf's full JSON Pointer, joined by " > ". An empty
-  part is left out.
+  part is left out. A leaf keeps ruling R1 even where the operation's path item has a summary: /alerts
+  has one, "Alert collection", and it is not part of a leaf's breadcrumb (orchestrator ruling R24b).
 - short is the owning operation's "<METHOD> <path>" alone; a leaf outside every operation gets nothing.
 
 An operation's subtree is /paths/<path>/<method>, compared by whole reference tokens: a leaf under
@@ -120,7 +121,7 @@ def test_leaf_text_is_its_normalized_path_and_value(holder, leaf, text, alerts_g
             "/summary",
             "Alert service > GET /alerts > /paths/~1alerts/get/summary\n"
             "$['paths']['/alerts']['get']['summary']: List alerts",
-            id="operation-member",
+            id="operation-member-without-its-path-item-summary",
         ),
         pytest.param(
             "alerts_graph",
@@ -219,27 +220,42 @@ def test_short_breadcrumb_of_a_leaf_is_its_owning_operation(holder, leaf, text, 
     assert texts == (text,)
 
 
-# How phase 0 wrote a value that is not a string is not stated, so these assert the Normalized Path and the
-# ": " after it, and that the leaf gets a text at all.
+# Phase 0 wrote a value that is not a string as its JSON text (json.dumps with ensure_ascii off): false,
+# 0, null, [] and true.
 
 
 @pytest.mark.parametrize(
-    ("holder", "leaf", "head"),
+    ("holder", "leaf", "text"),
     [
-        pytest.param(UPDATE_ALERT, "/deprecated", "$['paths']['/alerts/{id}']['patch']['deprecated']: ", id="false"),
-        pytest.param(UPDATE_ALERT, "/x-rate-limit", "$['paths']['/alerts/{id}']['patch']['x-rate-limit']: ", id="zero"),
-        pytest.param(UPDATE_ALERT, "/x-note", "$['paths']['/alerts/{id}']['patch']['x-note']: ", id="null"),
-        pytest.param(UPDATE_ALERT, "/security", "$['paths']['/alerts/{id}']['patch']['security']: ", id="empty-array"),
+        pytest.param(
+            UPDATE_ALERT,
+            "/deprecated",
+            "$['paths']['/alerts/{id}']['patch']['deprecated']: false",
+            id="false",
+        ),
+        pytest.param(
+            UPDATE_ALERT,
+            "/x-rate-limit",
+            "$['paths']['/alerts/{id}']['patch']['x-rate-limit']: 0",
+            id="zero",
+        ),
+        pytest.param(UPDATE_ALERT, "/x-note", "$['paths']['/alerts/{id}']['patch']['x-note']: null", id="null"),
+        pytest.param(
+            UPDATE_ALERT,
+            "/security",
+            "$['paths']['/alerts/{id}']['patch']['security']: []",
+            id="empty-array",
+        ),
         pytest.param(
             ALERT_PATH_ITEM,
             "/parameters/1/required",
-            "$['paths']['/alerts/{id}']['parameters'][1]['required']: ",
+            "$['paths']['/alerts/{id}']['parameters'][1]['required']: true",
             id="true",
         ),
     ],
 )
-def test_leaf_text_of_a_non_string_value_starts_with_its_normalized_path(
-    holder, leaf, head, alerts_graph, leaf_segment
+def test_leaf_text_of_a_non_string_value_is_its_normalized_path_and_json_text(
+    holder, leaf, text, alerts_graph, leaf_segment
 ):
     texts = LeafText(NONE).build(leaf_segment(holder, leaf), alerts_graph)
-    assert [text[: len(head)] for text in texts] == [head]
+    assert texts == (text,)

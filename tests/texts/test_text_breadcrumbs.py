@@ -5,15 +5,16 @@ The card's H row: "none; long (method + path + full pointer + parent titles)"; s
 conditional, and which cells run it is PRB-07's and PRB-08's, not this ticket's.
 
 - long is one line above each text: the parent titles, the owning operation's "<METHOD> <path>" and the
-  segment's full JSON Pointer, joined by " > ". The pointer is the unit's own pointer, escapes and all. Of
-  an operation's ancestors only the spec card carries a title, info.title, so the parent titles are the
-  document title; the documents give their path items no summary, so no other reading of "parent" could add
-  a part here.
+  segment's full JSON Pointer, joined by " > ". The pointer is the unit's own pointer, escapes and all. The
+  parent titles are the titles of the operation's ancestors (orchestrator ruling R24b): the document title,
+  then the path item's summary when it has one. A path item's description is not a title. Leaves and chunks
+  keep ruling R1, with no path item summary (test_leaf_texts.py, test_chunk_texts.py).
 - short is the owning operation's "<METHOD> <path>" alone, on one line above each text.
 - none adds nothing, so each text is the builder's own output; test_operation_texts.py asserts that, every
   text there being under none.
 
-A part that is empty is left out: a component lies in no operation's subtree, so its long breadcrumb is
+A part that is empty is left out: a component schema (the only component that becomes a segment, R22b) lies
+in no operation's subtree, so its long breadcrumb is
 the title and its pointer, and its short breadcrumb is nothing. The document title is the spec card's
 display name, info.title, else the document's URI (orchestrator ruling R17e). The " > " separator and the
 one line above the text are the format of the implementation's printed examples (the ledger's surface
@@ -38,14 +39,14 @@ MULTI_VIEW = "multi-view"
 SHORT = "short"
 LONG = "long"
 
+LIST_ALERTS = Segment(units=("alerts.json#/paths/~1alerts/get",), leaf=None)
 UPDATE_ALERT = Segment(units=("alerts.json#/paths/~1alerts~1{id}/patch",), leaf=None)
 STORE_FILE = Segment(units=("alerts.json#/paths/~1~0user~1files~1{path}/put",), leaf=None)
 LIST_UNTITLED_ALERTS = Segment(units=("untitled.json#/paths/~1alerts/get",), leaf=None)
 LIST_PETS = Segment(units=("petstore-2.0.json#/paths/~1pets/get",), leaf=None)
 
 ALERT_SCHEMA = Segment(units=("alerts.json#/components/schemas/Alert",), leaf=None)
-TENANT_PARAMETER = Segment(units=("alerts.json#/components/parameters/Tenant",), leaf=None)
-NOT_FOUND_RESPONSE = Segment(units=("alerts.json#/components/responses/NotFound",), leaf=None)
+PAGE_SCHEMA = Segment(units=("alerts.json#/components/schemas/Page",), leaf=None)
 
 UPDATE_ALERT_LONG = "Alert service > PATCH /alerts/{id} > /paths/~1alerts~1{id}/patch"
 UPDATE_ALERT_SHORT = "PATCH /alerts/{id}"
@@ -58,7 +59,13 @@ UPDATE_ALERT_SHORT = "PATCH /alerts/{id}"
             "alerts_graph",
             UPDATE_ALERT,
             "Alert service > PATCH /alerts/{id} > /paths/~1alerts~1{id}/patch\nPATCH /alerts/{id}\nUpdate one alert",
-            id="braces-in-the-path",
+            id="path-item-description-is-not-a-title",
+        ),
+        pytest.param(
+            "alerts_graph",
+            LIST_ALERTS,
+            "Alert service > Alert collection > GET /alerts > /paths/~1alerts/get\nGET /alerts\nList alerts",
+            id="path-item-summary-is-a-parent-title",
         ),
         pytest.param(
             "alerts_graph",
@@ -139,9 +146,8 @@ def test_short_breadcrumb_heads_every_text_of_every_level(level, heads, alerts_g
 @pytest.mark.parametrize(
     ("segment", "breadcrumb"),
     [
-        pytest.param(ALERT_SCHEMA, "Alert service > /components/schemas/Alert", id="schema"),
-        pytest.param(TENANT_PARAMETER, "Alert service > /components/parameters/Tenant", id="parameter"),
-        pytest.param(NOT_FOUND_RESPONSE, "Alert service > /components/responses/NotFound", id="response"),
+        pytest.param(ALERT_SCHEMA, "Alert service > /components/schemas/Alert", id="titled-schema"),
+        pytest.param(PAGE_SCHEMA, "Alert service > /components/schemas/Page", id="untitled-schema"),
     ],
 )
 def test_long_breadcrumb_of_a_component_names_title_and_pointer_without_an_operation(
@@ -154,9 +160,8 @@ def test_long_breadcrumb_of_a_component_names_title_and_pointer_without_an_opera
 @pytest.mark.parametrize(
     ("segment", "display_name"),
     [
-        pytest.param(ALERT_SCHEMA, "schema:Alert", id="schema"),
-        pytest.param(TENANT_PARAMETER, "parameter:Tenant", id="parameter"),
-        pytest.param(NOT_FOUND_RESPONSE, "response:NotFound", id="response"),
+        pytest.param(ALERT_SCHEMA, "schema:Alert", id="titled-schema"),
+        pytest.param(PAGE_SCHEMA, "schema:Page", id="untitled-schema"),
     ],
 )
 def test_short_breadcrumb_adds_nothing_to_a_component_text(segment, display_name, alerts_graph):

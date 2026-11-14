@@ -7,6 +7,8 @@
   prefix, joined by " > ". The prefix is taken over whole reference tokens: /paths/~1alerts/post/summary
   and /paths/~1alerts~1{id}/get/operationId share /paths, not /paths/~1alerts; responses/200 and
   responses/206 share responses, not responses/20. An empty part is left out, the root pointer included.
+  A chunk keeps ruling R1 even under a path item with a summary: /alerts has one, and it is not part of a
+  chunk's breadcrumb (orchestrator ruling R24b).
 - short: the owning operation's "<METHOD> <path>" when there is one, else nothing.
 
 The hits are hand-built against the documents of conftest.py and named as their graphs name them; two more
@@ -59,7 +61,7 @@ def test_chunk_text_without_breadcrumb_is_its_own_text(hit, alerts_graph):
             "alerts_graph",
             alerts_chunk("/paths/~1alerts/get/summary"),
             "Alert service > GET /alerts > /paths/~1alerts/get/summary\na chunk of the minified document",
-            id="one-leaf-inside-an-operation",
+            id="one-leaf-inside-an-operation-without-its-path-item-summary",
         ),
         pytest.param(
             "alerts_graph",

@@ -6,23 +6,24 @@ and 10).
 The variants are the twelve unit text builders, four embedded text levels by three breadcrumb levels, and
 the three leaf text builders, one per breadcrumb level. The chunk text composition takes a hit, not a
 segment, so it is outside the text builder contract; it is held to the unchanged-records criterion with the
-builders. The segments are hand-built from the documents of conftest.py: every operation and component unit
-for the operation and operation+component partitions, and leaves of every kind for the leaf partition.
+builders. The levels are the ones p1_retrieval.texts exports. The segments are hand-built from the documents
+of conftest.py: every operation and component schema unit for the operation and operation+component
+partitions (only schemas become component segments, orchestrator ruling R22b), and leaves of every kind for
+the leaf partition.
 """
 
 import pytest
 
 from jsonrag.conformance import check_text_builder
 from jsonrag.contracts import Hit, Segment
-from p1_retrieval.texts import LeafText, UnitText, compose_chunk_text
-
-LEVELS = ("terse", "descriptive", "full", "multi-view")
-BREADCRUMBS = ("none", "short", "long")
+from p1_retrieval.texts import BREADCRUMB_LEVELS, EMBEDDED_TEXT_LEVELS, LeafText, UnitText, compose_chunk_text
 
 UNIT_BUILDERS = [
-    pytest.param(level, breadcrumb, id=f"{level}-{breadcrumb}") for level in LEVELS for breadcrumb in BREADCRUMBS
+    pytest.param(level, breadcrumb, id=f"{level}-{breadcrumb}")
+    for level in EMBEDDED_TEXT_LEVELS
+    for breadcrumb in BREADCRUMB_LEVELS
 ]
-BREADCRUMB_LEVELS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMBS]
+BREADCRUMBS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMB_LEVELS]
 
 ALERTS_UNIT_SEGMENTS = [
     Segment(units=(unit_id,), leaf=None)
@@ -33,9 +34,8 @@ ALERTS_UNIT_SEGMENTS = [
         "alerts.json#/paths/~1alerts~1{id}/patch",
         "alerts.json#/paths/~1~0user~1files~1{path}/put",
         "alerts.json#/components/schemas/Alert",
-        "alerts.json#/components/parameters/Tenant",
-        "alerts.json#/components/parameters/Verbose",
-        "alerts.json#/components/responses/NotFound",
+        "alerts.json#/components/schemas/Level",
+        "alerts.json#/components/schemas/Page",
     )
 ]
 
@@ -44,7 +44,6 @@ SWAGGER_UNIT_SEGMENTS = [
     for unit_id in (
         "petstore-2.0.json#/paths/~1pets/get",
         "petstore-2.0.json#/definitions/Pet",
-        "petstore-2.0.json#/parameters/Limit",
     )
 ]
 
@@ -85,7 +84,7 @@ def test_unit_text_builder_passes_the_text_builder_conformance_suite(level, brea
     assert check_text_builder(UnitText(level, breadcrumb), request.getfixturevalue(graph), segments) is None
 
 
-@pytest.mark.parametrize("breadcrumb", BREADCRUMB_LEVELS)
+@pytest.mark.parametrize("breadcrumb", BREADCRUMBS)
 def test_leaf_text_builder_passes_the_text_builder_conformance_suite(breadcrumb, alerts_graph, leaf_segment):
     segments = [leaf_segment(holder, leaf) for holder, leaf in ALERTS_LEAVES]
     assert check_text_builder(LeafText(breadcrumb), alerts_graph, segments) is None
@@ -100,7 +99,7 @@ def test_unit_text_building_leaves_every_unit_record_unchanged(level, breadcrumb
     assert alerts_graph.model_dump(mode="json") == before
 
 
-@pytest.mark.parametrize("breadcrumb", BREADCRUMB_LEVELS)
+@pytest.mark.parametrize("breadcrumb", BREADCRUMBS)
 def test_leaf_text_building_leaves_every_unit_record_unchanged(breadcrumb, alerts_graph, leaf_segment):
     before = alerts_graph.model_dump(mode="json")
     builder = LeafText(breadcrumb)
@@ -109,7 +108,7 @@ def test_leaf_text_building_leaves_every_unit_record_unchanged(breadcrumb, alert
     assert alerts_graph.model_dump(mode="json") == before
 
 
-@pytest.mark.parametrize("breadcrumb", BREADCRUMB_LEVELS)
+@pytest.mark.parametrize("breadcrumb", BREADCRUMBS)
 def test_chunk_text_composition_leaves_every_unit_record_unchanged(breadcrumb, alerts_graph):
     before = alerts_graph.model_dump(mode="json")
     for hit in ALERTS_CHUNKS:

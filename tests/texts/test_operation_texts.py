@@ -13,7 +13,9 @@ over terse, descriptive and full."
   parameter it references, by that parameter's name.
 - full holds "<METHOD> <path>", then the whole operation as JSON minus its examples and its requestBody,
   with the path-level parameters it inherits copied in ahead of its own and every $ref kept as written. An
-  example is any "example" or "examples" member; a schema property of either name is not an example.
+  example is any "example" or "examples" member; a schema property of either name is not an example, nor
+  is an x-example, x-examples or x-ms-examples extension, and a Swagger 2.0 body or formData parameter is
+  not a requestBody (orchestrator ruling R24c).
 - multi-view yields the terse, descriptive and full texts of the segment, in that order, for the ranking to
   take the maximum score over.
 
@@ -23,10 +25,13 @@ printed examples show (the ledger's surface facts); the content comes from the c
 compared as its first line and the JSON object after it, so key order and spacing, which the spec does not
 state, decide nothing.
 
-The card says nothing about a component segment's text. The component tests assert the documented surface
-of UnitText, the implementer's reading: a component (a schema, parameter or response unit) reads the same
-fields as an operation, its display name standing where an operation's method and path stand (R17e:
-"<type>:<component name>").
+The card says nothing about a component segment's text; orchestrator ruling R24a settles it. Only component
+schemas become segments (R22b). A schema reads each level the way an operation does: its display name
+("schema:<name>", R17e) stands for method and path, its JSON Schema title for the summary, its description
+for the description, and its own property names, written "properties: a, b" with no nested ones, for the
+parameter names. terse is the display name and the title; descriptive is the service title, the display
+name, the title, the description and the property names; full is the display name and the whole schema
+minus examples; multi-view yields the three. A part the schema lacks is left out.
 """
 
 import json
@@ -49,8 +54,26 @@ STORE_FILE = Segment(units=("alerts.json#/paths/~1~0user~1files~1{path}/put",), 
 LIST_PETS = Segment(units=("petstore-2.0.json#/paths/~1pets/get",), leaf=None)
 
 ALERT_SCHEMA = Segment(units=("alerts.json#/components/schemas/Alert",), leaf=None)
-TENANT_PARAMETER = Segment(units=("alerts.json#/components/parameters/Tenant",), leaf=None)
-NOT_FOUND_RESPONSE = Segment(units=("alerts.json#/components/responses/NotFound",), leaf=None)
+LEVEL_SCHEMA = Segment(units=("alerts.json#/components/schemas/Level",), leaf=None)
+PAGE_SCHEMA = Segment(units=("alerts.json#/components/schemas/Page",), leaf=None)
+
+ALERT_SCHEMA_TERSE = "schema:Alert\nMonitor alert"
+ALERT_SCHEMA_DESCRIPTIVE = (
+    "Alert service\nschema:Alert\nMonitor alert\nAn alert raised by a monitor.\nproperties: id, level, source"
+)
+ALERT_SCHEMA_FULL = (
+    "schema:Alert",
+    {
+        "description": "An alert raised by a monitor.",
+        "properties": {
+            "id": {"type": "string"},
+            "level": {"enum": ["info", "critical"], "type": "string"},
+            "source": {"properties": {"host": {"type": "string"}}, "type": "object"},
+        },
+        "title": "Monitor alert",
+        "type": "object",
+    },
+)
 
 UPDATE_ALERT_TERSE = "PATCH /alerts/{id}\nUpdate one alert"
 UPDATE_ALERT_DESCRIPTIVE = (
@@ -423,6 +446,68 @@ def test_full_text_keeps_schema_properties_named_example_and_examples(build_grap
     )
 
 
+# Orchestrator ruling R24c reads "minus examples and requestBody" literally: a Swagger 2.0 body or formData
+# parameter is not a requestBody, and an x-example, x-examples or x-ms-examples extension is not an example.
+
+
+@pytest.mark.parametrize(
+    "parameter",
+    [
+        pytest.param({"in": "body", "name": "pet", "schema": {"type": "object"}}, id="body"),
+        pytest.param({"in": "formData", "name": "tag", "type": "string"}, id="form-data"),
+    ],
+)
+def test_full_text_keeps_a_swagger_2_body_or_form_data_parameter(parameter, build_graph):
+    operation = {
+        "operationId": "createPet",
+        "parameters": [parameter],
+        "responses": {"201": {"description": "Created"}},
+        "summary": "Create a pet",
+    }
+    document = {
+        "info": {"title": "Petstore", "version": "1.0.0"},
+        "paths": {"/pets": {"post": operation}},
+        "swagger": "2.0",
+    }
+    graph = build_graph(document, "create-pet-2.0.json")
+    texts = UnitText(FULL, NONE).build(Segment(units=("create-pet-2.0.json#/paths/~1pets/post",), leaf=None), graph)
+    assert tuple(map(read_full, texts)) == (
+        (
+            "POST /pets",
+            {
+                "operationId": "createPet",
+                "parameters": [parameter],
+                "responses": {"201": {"description": "Created"}},
+                "summary": "Create a pet",
+            },
+        ),
+    )
+
+
+def test_full_text_keeps_example_extensions(build_graph):
+    operation = {
+        "operationId": "listAlerts",
+        "parameters": [{"in": "query", "name": "level", "schema": {"type": "string"}, "x-example": "critical"}],
+        "responses": {"200": {"description": "The alerts", "x-examples": {"one": "a single alert"}}},
+        "summary": "List alerts",
+        "x-ms-examples": {"List": "examples/list.json"},
+    }
+    graph = build_graph(one_operation_document("get", operation), "extensions.json")
+    texts = UnitText(FULL, NONE).build(Segment(units=("extensions.json#/paths/~1alerts/get",), leaf=None), graph)
+    assert tuple(map(read_full, texts)) == (
+        (
+            "GET /alerts",
+            {
+                "operationId": "listAlerts",
+                "parameters": [{"in": "query", "name": "level", "schema": {"type": "string"}, "x-example": "critical"}],
+                "responses": {"200": {"description": "The alerts", "x-examples": {"one": "a single alert"}}},
+                "summary": "List alerts",
+                "x-ms-examples": {"List": "examples/list.json"},
+            },
+        ),
+    )
+
+
 def test_multi_view_yields_the_terse_descriptive_and_full_texts_in_that_order(alerts_graph):
     texts = UnitText(MULTI_VIEW, NONE).build(UPDATE_ALERT, alerts_graph)
     assert (*texts[:2], *map(read_full, texts[2:])) == (
@@ -433,81 +518,68 @@ def test_multi_view_yields_the_terse_descriptive_and_full_texts_in_that_order(al
 
 
 @pytest.mark.parametrize(
-    ("segment", "full"),
+    ("segment", "terse"),
     [
+        pytest.param(ALERT_SCHEMA, ALERT_SCHEMA_TERSE, id="title-description-and-properties"),
+        pytest.param(LEVEL_SCHEMA, "schema:Level\nAlert level", id="title-without-properties"),
+        pytest.param(PAGE_SCHEMA, "schema:Page", id="no-title-left-out"),
+    ],
+)
+def test_component_schema_terse_text_is_its_display_name_and_title(segment, terse, alerts_graph):
+    texts = UnitText(TERSE, NONE).build(segment, alerts_graph)
+    assert texts == (terse,)
+
+
+@pytest.mark.parametrize(
+    ("segment", "descriptive"),
+    [
+        pytest.param(ALERT_SCHEMA, ALERT_SCHEMA_DESCRIPTIVE, id="own-property-names-not-nested-ones"),
         pytest.param(
-            ALERT_SCHEMA,
-            (
-                "schema:Alert",
-                {
-                    "description": "An alert raised by a monitor.",
-                    "properties": {
-                        "id": {"type": "string"},
-                        "level": {"enum": ["info", "critical"], "type": "string"},
-                    },
-                    "type": "object",
-                },
-            ),
-            id="schema",
+            LEVEL_SCHEMA,
+            "Alert service\nschema:Level\nAlert level",
+            id="no-description-and-no-properties-left-out",
         ),
         pytest.param(
-            TENANT_PARAMETER,
-            (
-                "parameter:Tenant",
-                {
-                    "description": "The tenant the caller acts for",
-                    "in": "header",
-                    "name": "X-Tenant",
-                    "schema": {"type": "string"},
-                },
-            ),
-            id="parameter",
-        ),
-        pytest.param(
-            NOT_FOUND_RESPONSE,
-            ("response:NotFound", {"description": "No alert has that number"}),
-            id="response",
+            PAGE_SCHEMA,
+            "Alert service\nschema:Page\nproperties: cursor",
+            id="no-title-and-no-description-left-out",
         ),
     ],
 )
-def test_component_full_text_is_its_display_name_and_the_whole_component(segment, full, alerts_graph):
+def test_component_schema_descriptive_text_holds_title_description_and_property_names(
+    segment, descriptive, alerts_graph
+):
+    texts = UnitText(DESCRIPTIVE, NONE).build(segment, alerts_graph)
+    assert texts == (descriptive,)
+
+
+@pytest.mark.parametrize(
+    ("segment", "full"),
+    [
+        pytest.param(ALERT_SCHEMA, ALERT_SCHEMA_FULL, id="whole-schema"),
+        pytest.param(
+            LEVEL_SCHEMA,
+            ("schema:Level", {"enum": ["info", "critical"], "title": "Alert level", "type": "string"}),
+            id="example-left-out",
+        ),
+        pytest.param(
+            PAGE_SCHEMA,
+            ("schema:Page", {"properties": {"cursor": {"type": "string"}}, "type": "object"}),
+            id="untitled-schema",
+        ),
+    ],
+)
+def test_component_schema_full_text_is_its_display_name_and_the_whole_schema_minus_examples(
+    segment, full, alerts_graph
+):
     texts = UnitText(FULL, NONE).build(segment, alerts_graph)
     assert tuple(map(read_full, texts)) == (full,)
 
 
-@pytest.mark.parametrize(
-    ("segment", "heading", "description"),
-    [
-        pytest.param(ALERT_SCHEMA, ["Alert service", "schema:Alert"], "An alert raised by a monitor.", id="schema"),
-        pytest.param(
-            TENANT_PARAMETER,
-            ["Alert service", "parameter:Tenant"],
-            "The tenant the caller acts for",
-            id="parameter",
-        ),
-        pytest.param(
-            NOT_FOUND_RESPONSE,
-            ["Alert service", "response:NotFound"],
-            "No alert has that number",
-            id="response",
-        ),
-    ],
-)
-def test_component_descriptive_text_names_the_component_where_an_operation_names_method_and_path(
-    segment, heading, description, alerts_graph
-):
-    texts = UnitText(DESCRIPTIVE, NONE).build(segment, alerts_graph)
-    assert [(text.split("\n")[:2], description in text.split("\n")) for text in texts] == [(heading, True)]
-
-
-@pytest.mark.parametrize(
-    ("segment", "display_name"),
-    [
-        pytest.param(ALERT_SCHEMA, "schema:Alert", id="schema"),
-        pytest.param(TENANT_PARAMETER, "parameter:Tenant", id="parameter"),
-        pytest.param(NOT_FOUND_RESPONSE, "response:NotFound", id="response"),
-    ],
-)
-def test_component_terse_text_starts_with_its_display_name(segment, display_name, alerts_graph):
-    texts = UnitText(TERSE, NONE).build(segment, alerts_graph)
-    assert [text.split("\n")[0] for text in texts] == [display_name]
+def test_component_schema_multi_view_yields_its_terse_descriptive_and_full_texts(alerts_graph):
+    texts = UnitText(MULTI_VIEW, NONE).build(ALERT_SCHEMA, alerts_graph)
+    assert (*texts[:2], *map(read_full, texts[2:])) == (
+        ALERT_SCHEMA_TERSE,
+        ALERT_SCHEMA_DESCRIPTIVE,
+        ALERT_SCHEMA_FULL,
+    )

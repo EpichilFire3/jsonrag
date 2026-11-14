@@ -10,9 +10,13 @@ spec card's id is the URI and "#" alone.
   braces, /~user/files/{path}. Path-level parameters given by $ref and inline; PATCH /alerts/{id} inherits
   both and adds one of each of its own, carries a request body, false, zero, null and an empty array;
   GET /alerts/{id} redeclares the path-level id parameter, so it inherits only the $ref one. GET /alerts
-  has two responses whose codes share leading characters, 200 and 206. One component of each kind: the
-  schema Alert, the parameters Tenant and Verbose, the response NotFound. info extension keys hold a
-  literal "~1", a backslash, an apostrophe, a double quote and non-ASCII text.
+  has two responses whose codes share leading characters, 200 and 206. /alerts carries a summary, a parent
+  title (orchestrator ruling R24b); /alerts/{id} carries only a description, which is not a title. Three
+  component schemas (ruling R24a): Alert with a title, a description and properties, one of them with
+  properties of its own; Level with a title and an example but no properties; Page with properties but no
+  title or description. Plus the parameters Tenant and Verbose and the response NotFound, which never become
+  segments (R22b). info extension keys hold a literal "~1", a backslash, an apostrophe, a double quote and
+  non-ASCII text.
 - untitled.json, OpenAPI 3.0 without info.title, so its document title is its URI (orchestrator ruling
   R17e: the spec card's display name is info.title, else the URI).
 - petstore-2.0.json, Swagger 2.0: one operation with a $ref parameter, one definition, one shared
@@ -51,9 +55,13 @@ ALERTS = {
                 "properties": {
                     "id": {"type": "string"},
                     "level": {"enum": ["info", "critical"], "type": "string"},
+                    "source": {"properties": {"host": {"type": "string"}}, "type": "object"},
                 },
+                "title": "Monitor alert",
                 "type": "object",
             },
+            "Level": {"enum": ["info", "critical"], "example": "critical", "title": "Alert level", "type": "string"},
+            "Page": {"properties": {"cursor": {"type": "string"}}, "type": "object"},
         },
     },
     "info": {
@@ -78,6 +86,7 @@ ALERTS = {
                 "summary": "List alerts",
             },
             "parameters": [{"$ref": "#/components/parameters/Tenant"}],
+            "summary": "Alert collection",
             "post": {
                 "operationId": "raiseAlert",
                 "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Alert"}}}},
@@ -86,6 +95,7 @@ ALERTS = {
             },
         },
         "/alerts/{id}": {
+            "description": "One alert, by its number",
             "get": {
                 "description": "Shows one alert with its level.",
                 "operationId": "showAlert",
