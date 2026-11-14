@@ -46,6 +46,15 @@ from jsonrag_eval import contracts as evaluation_contracts
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
+# Version changes a reader refuses while the code is at 0.x (requirement 11: another major, or any
+# part while at 0.x), as (dotted part, step) for move_version_part.
+VERSION_CHANGES = {
+    "major-newer": (0, 1),
+    "minor-newer": (1, 1),
+    "patch-newer": (2, 1),
+    "minor-older": (1, -1),
+}
+
 
 def find_corpus_directory():
     """eval/corpus/data under the main checkout, the parent of git's common directory; None when git
@@ -97,10 +106,40 @@ def read_version(contract):
     return contract.model_fields["schema_version"].default
 
 
-@pytest.fixture(name="read_version")
+def move_version_part(version, part, step):
+    """The version with one dotted part moved by step: the input of a refusal case."""
+    parts = version.split(".")
+    parts[part] = str(int(parts[part]) + step)
+    return ".".join(parts)
+
+
+def read_refusal_messages(refusal):
+    """The error messages of a contract's refusal, without the echoed input."""
+    return " | ".join(error["msg"] for error in refusal.value.errors())
+
+
+@pytest.fixture(name="read_refusal_messages", scope="session")
+def read_refusal_messages_fixture():
+    """read_refusal_messages, for tests: what a refusal says, without the input it echoes."""
+    return read_refusal_messages
+
+
+@pytest.fixture(name="read_version", scope="session")
 def read_version_fixture():
-    """read_version, for tests and for the fixtures that build payloads."""
+    """read_version, for tests and for the fixtures that build payloads or tables."""
     return read_version
+
+
+@pytest.fixture(name="move_version_part", scope="session")
+def move_version_part_fixture():
+    """move_version_part, for tests: a version with one dotted part moved."""
+    return move_version_part
+
+
+@pytest.fixture(params=list(VERSION_CHANGES.values()), ids=list(VERSION_CHANGES))
+def version_change(request):
+    """One of VERSION_CHANGES, as (part, step): a test taking it runs once per change."""
+    return request.param
 
 
 @pytest.fixture

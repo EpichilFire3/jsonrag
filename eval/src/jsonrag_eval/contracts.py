@@ -17,7 +17,7 @@ class FailedCell(Frozen):
 class RunManifest(Contract):
     """What a recorded run ran on and how it ended."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     commit: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")] = Field(
         description="HEAD when the run started."
     )

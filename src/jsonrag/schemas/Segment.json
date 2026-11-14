@@ -3,7 +3,7 @@
   "description": "What a partition strategy emits: one or more units, or one leaf of a unit.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },
