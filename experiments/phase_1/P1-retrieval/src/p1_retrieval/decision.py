@@ -7,6 +7,7 @@ from math import inf, isclose
 from typing import Literal
 
 from jsonrag_eval.queries import Workload
+from pydantic import Field
 
 from jsonrag.contracts import Frozen
 from p1_retrieval.contracts import Cell, CellSummary, Stage
@@ -28,6 +29,7 @@ def is_within_margin(difference: float) -> bool:
 class Disqualified(Frozen):
     cell: Cell
     reasons: tuple[str, ...]
+    has_failed_filter: bool = Field(description="The filter false-negative rate is among the reasons (ruling R23).")
 
 
 class GridDecision(Frozen):
@@ -79,7 +81,8 @@ class Recheck(Frozen):
         return tuple(c for c in (*self.embedded_text, *self.breadcrumb) if c.outcome == "loses")
 
 
-def _select(summaries: Iterable[CellSummary], stage: Stage) -> list[CellSummary]:
+def select(summaries: Iterable[CellSummary], stage: Stage) -> list[CellSummary]:
+    """The stage's rows on the decision set, the only rows the rule reads."""
     return [row for row in summaries if row.stage == stage and row.is_decisive]
 
 
@@ -117,7 +120,8 @@ def _disqualify(rows: Sequence[CellSummary]) -> list[Disqualified]:
         failed = (check for check in row.checks if not check.has_passed)
         reasons = [f"failed correctness check {check.name}: {check.detail}" for check in failed]
         rate = row.filter_false_negative_rate
-        if rate is not None and rate > FALSE_NEGATIVE_LIMIT:
+        has_failed_filter = rate is not None and rate > FALSE_NEGATIVE_LIMIT
+        if has_failed_filter:
             reasons.append(f"filter false-negative rate {rate:.1%} above {FALSE_NEGATIVE_LIMIT:.0%}")
         worst = slowest[row.cell.retriever]
         if worst.latency_p95 > LATENCY_LIMIT:
@@ -126,7 +130,9 @@ def _disqualify(rows: Sequence[CellSummary]) -> list[Disqualified]:
                 f"above {LATENCY_LIMIT * 1000:.0f} ms"
             )
         if reasons:
-            disqualified.append(Disqualified(cell=row.cell, reasons=tuple(reasons)))
+            disqualified.append(
+                Disqualified(cell=row.cell, reasons=tuple(reasons), has_failed_filter=has_failed_filter)
+            )
     return disqualified
 
 
@@ -149,7 +155,7 @@ def decide(summaries: Iterable[CellSummary]) -> GridDecision:
     within the margin in the card's order, the carried configurations (the top two, or one when only one is
     eligible), the best E = full and the best H = long cell among dense cells with F as the first carried
     configuration has it, and the H = short cells the conditional adds."""
-    rows = _select(summaries, "grid")
+    rows = select(summaries, "grid")
     disqualified = _disqualify(rows)
     excluded = {entry.cell.id for entry in disqualified}
     eligible = [row for row in rows if row.cell.id not in excluded]
@@ -192,7 +198,7 @@ def confirm(decision: GridDecision, summaries: Iterable[CellSummary]) -> Confirm
     + dense (beat or tie within the margin, or lose); the workloads where the rule's order of the carried
     configurations flips, which keeps both carried; and the breadcrumb fallback, which sets H none for the dense text
     of a carried configuration none of whose H levels beats or ties its H = none sibling on both workloads."""
-    rows: Keyed = {(row.workload, row.cell): row for row in _select(summaries, "confirmation")}
+    rows: Keyed = {(row.workload, row.cell): row for row in select(summaries, "confirmation")}
     workloads: tuple[Workload, ...] = ("w-rest", "w-soc")
     comparisons = [
         _compare(rows, workload, cell, versus)
@@ -237,7 +243,7 @@ def recheck(decision: GridDecision, summaries: Iterable[CellSummary]) -> Recheck
     """The embedding re-check on its decision rows (W-GURU's decision set and W-REST): each carried configuration
     against the best E = full cell where its E is not full, and against the best H = long cell where its H is not
     long. A loss beyond the margin is an E x M or H x M interaction for Gate 2."""
-    picked = _select(summaries, "recheck")
+    picked = select(summaries, "recheck")
     rows: Keyed = {(row.workload, row.cell): row for row in picked}
     workloads: list[Workload] = sorted({row.workload for row in picked})
     pairs = {"embedded_text": (decision.best_full, "full"), "breadcrumb": (decision.best_long, "long")}

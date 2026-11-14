@@ -22,6 +22,7 @@ from p1_retrieval.decision import (
     confirm,
     decide,
     recheck,
+    select,
 )
 
 VERDICT = "VERDICT.md"
@@ -204,6 +205,7 @@ def _report_recheck(decision: GridDecision, summaries: list[CellSummary]) -> lis
     result = recheck(decision, summaries)
     models = sorted({row.embedding_model for row in summaries if row.stage == "recheck"})
     rows = [("E", c) for c in result.embedded_text] + [("H", c) for c in result.breadcrumb]
+    interactions = [(factor, c) for factor, c in rows if c in result.interactions]
     lines = [
         f"## Embedding re-check under {', '.join(models) or 'no model'}",
         "",
@@ -217,7 +219,6 @@ def _report_recheck(decision: GridDecision, summaries: list[CellSummary]) -> lis
          for factor, c in rows),
     )
     lines.append("")
-    interactions = [(factor, c) for factor, c in rows if c.outcome == "loses"]
     lines += [
         f"- {factor} x M interaction: {_name(c.cell)} loses to {_name(c.versus)} beyond the margin on {c.workload}. "
         f"Gate 2 decides whether {factor} is rerun with a second model."
@@ -299,7 +300,8 @@ def _report_breakdowns(reported: list[CellSummary]) -> list[str]:
     return lines
 
 
-def _report_filter(grid: list[CellSummary]) -> list[str]:
+def _report_filter(decision: GridDecision, grid: list[CellSummary]) -> list[str]:
+    failed = {entry.cell.id for entry in decision.disqualified if entry.has_failed_filter}
     filtered = [row for row in grid if row.filter_false_negative_rate is not None]
     lines = [
         "## Filter false-negative rate (ruling R23)",
@@ -314,7 +316,7 @@ def _report_filter(grid: list[CellSummary]) -> list[str]:
     lines += _table(
         ["cell", "rate under R23", "literal reading", "queries rerun without the filter", "disqualified under R23"],
         ((_name(row.cell), f"{row.filter_false_negative_rate:.1%}", "0.0%", row.reruns,
-          "yes" if (row.filter_false_negative_rate or 0) > FALSE_NEGATIVE_LIMIT else "no")
+          "yes" if row.cell.id in failed else "no")
          for row in sorted(filtered, key=lambda row: row.cell.id)),
     )
     return lines
@@ -364,7 +366,7 @@ def render_verdict(
     manifest: RunManifest, summaries: list[CellSummary], analysis: Analysis, rulings: Sequence[Ruling]
 ) -> str:
     decision = decide(summaries)
-    grid = [row for row in summaries if row.stage == "grid" and row.is_decisive]
+    grid = select(summaries, "grid")
     named = [*decision.carried, *(c for c in (CONTROL, COMPARATOR) if c not in decision.carried)]
     reported = [row for cell in named for row in grid if row.cell == cell]
     revisions = ", ".join(f"{model} at {revision}" for model, revision in sorted(manifest.model_revisions.items()))
@@ -385,7 +387,7 @@ def render_verdict(
         "",
         *_report_breakdowns(reported),
         "",
-        *_report_filter(grid),
+        *_report_filter(decision, grid),
         "",
         *_report_sizes(grid),
         "",
