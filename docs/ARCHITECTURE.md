@@ -66,6 +66,10 @@ Modules are listed at module level, not file level.
   `analysis.R`) fits the card's mixed-effects models in R over written
   per-query tables, run through Rscript; R is never imported by the
   harness.
+  `filters` holds the rule-tier filter (F on): it extracts method, tag,
+  enum and path-fragment constraints from the query, keeps a candidate when
+  an operation its covered pointers attribute to passes, and reruns without
+  the filter when no candidate of an operation does.
   `chunkers` holds the two schema-blind baselines: window-512 (windows of W
   o200k_base tokens over minified JSON, W calibrated so at most 5 percent
   of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
