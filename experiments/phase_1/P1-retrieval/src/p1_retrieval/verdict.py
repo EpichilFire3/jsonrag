@@ -35,6 +35,7 @@ class Ruling(Frozen):
     key: str = Field(description='Such as "R23", or "#28 implementer".')
     title: str
     text: str
+    is_flagged: bool = Field(default=False, description="Marked FLAG FOR GATE 2 where it was ruled (ruling R25d).")
 
 
 class Contrast(Frozen):
@@ -441,7 +442,8 @@ def render_verdict(
         "Every gap-filling ruling, the orchestrator's and each reported on a PRB ticket, for the user to rule on.",
     ]
     for ruling in rulings:
-        lines += ["", f"### {ruling.key} {ruling.title}", "", ruling.text]
+        flag = " (flagged for Gate 2)" if ruling.is_flagged else ""
+        lines += ["", f"### {ruling.key} {ruling.title}{flag}", "", ruling.text]
     return "\n".join(lines) + "\n"
 
 
