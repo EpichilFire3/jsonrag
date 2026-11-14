@@ -176,8 +176,10 @@ def _report_confirmation(decision: GridDecision, summaries: list[CellSummary]) -
     lines = [
         "## Confirmation on W-REST and W-SOC",
         "",
-        f"The carried configurations against the control cell {_name(CONTROL)} and operation + full + dense "
-        f"{_name(COMPARATOR)}; beat or tie is within {MARGIN * 100:g} points of recall@10.",
+        (
+            f"The carried configurations against the control cell {_name(CONTROL)} and operation + full + dense "
+            f"{_name(COMPARATOR)}; beat or tie is within {MARGIN * 100:g} points of recall@10."
+        ),
         "",
         *_compared(confirmation.comparisons, "carried"),
         "",
@@ -209,8 +211,10 @@ def _report_recheck(decision: GridDecision, summaries: list[CellSummary]) -> lis
     lines = [
         f"## Embedding re-check under {', '.join(models) or 'no model'}",
         "",
-        f"Re-embedded: the carried configurations, {_name(decision.best_full)} (best E = full) and "
-        f"{_name(decision.best_long)} (best H = long).",
+        (
+            f"Re-embedded: the carried configurations, {_name(decision.best_full)} (best E = full) and "
+            f"{_name(decision.best_long)} (best H = long)."
+        ),
         "",
     ]
     lines += _table(
@@ -232,8 +236,10 @@ def _report_analysis(analysis: Analysis) -> list[str]:
     lines = [
         "## Analysis (models A and B, card Addendum 1 C)",
         "",
-        f"{run.get('r')}; lme4 {run.get('lme4')}; emmeans {run.get('emmeans')}; seed {run.get('seed')}; margin "
-        f"{run.get('margin')}. Effects: {run.get('effects')}.",
+        (
+            f"{run.get('r')}; lme4 {run.get('lme4')}; emmeans {run.get('emmeans')}; seed {run.get('seed')}; margin "
+            f"{run.get('margin')}. Effects: {run.get('effects')}."
+        ),
         "",
         "### Fit procedure",
         "",
@@ -246,10 +252,13 @@ def _report_analysis(analysis: Analysis) -> list[str]:
     dropped = "; ".join(f"model {f.model}: {f.dropped_columns or 'none'}" for f in analysis.fits)
     lines += [
         "",
-        "Limit of the card's analysis (ruling R14a): the grid never runs bm25-default with F = on, so the "
-        "pre-registered formula is not estimable as Addendum 1 C says. lme4 dropped the inestimable columns ("
-        f"{dropped}). Each contrast is computed where it is estimable: the retrievers compared at F off, the filter "
-        "over the three retrievers that run both F levels, short breadcrumb only over the cells that have it.",
+        (
+            "Limit of the card's analysis (ruling R14a): the grid never runs bm25-default with F = on, so the "
+            "pre-registered formula is not estimable as Addendum 1 C says. lme4 dropped the inestimable columns ("
+            f"{dropped}). Each contrast is computed where it is estimable: the retrievers compared at F off, the "
+            "filter over the three retrievers that run both F levels, short breadcrumb only over the cells that have "
+            "it."
+        ),
         "",
         "### Factor claims",
         "",
@@ -295,8 +304,13 @@ def _report_breakdowns(reported: list[CellSummary]) -> list[str]:
         ((_name(row.cell), _number((row.overall.full_set or {}).get(10)),
           _number((row.overall.pointer_recall or {}).get(10))) for row in reported),
     )
-    lines += ["", "Under operation+component a result list holds no component content, so a field-level gold pointer "
-              "under components never counts for pointer recall there (ruling R22e)."]
+    lines += [
+        "",
+        (
+            "Under operation+component a result list holds no component content, so a field-level gold pointer "
+            "under components never counts for pointer recall there (ruling R22e)."
+        ),
+    ]
     return lines
 
 
@@ -306,11 +320,13 @@ def _report_filter(decision: GridDecision, grid: list[CellSummary]) -> list[str]
     lines = [
         "## Filter false-negative rate (ruling R23)",
         "",
-        "Read literally, the card's clause counts only queries with no filterable term, which the filter never "
-        "narrows, so the rate is zero for every cell by construction. Under ruling R23 it is the share of "
-        "decision-set queries for which, after the rerun rule, some gold operation is outside the candidate set and "
-        f"no listed equivalent remains; F = on is disqualified under this reading when it exceeds "
-        f"{FALSE_NEGATIVE_LIMIT:.0%}. The user rules on the reading.",
+        (
+            "Read literally, the card's clause counts only queries with no filterable term, which the filter never "
+            "narrows, so the rate is zero for every cell by construction. Under ruling R23 it is the share of "
+            "decision-set queries for which, after the rerun rule, some gold operation is outside the candidate set "
+            f"and no listed equivalent remains; F = on is disqualified under this reading when it exceeds "
+            f"{FALSE_NEGATIVE_LIMIT:.0%}. The user rules on the reading."
+        ),
         "",
     ]
     lines += _table(
@@ -327,9 +343,15 @@ def _report_sizes(grid: list[CellSummary]) -> list[str]:
         (row.cell.partition, row.cell.embedded_text or "n/a", row.cell.breadcrumb): row.truncated_share
         for row in grid if row.truncated_share is not None
     }
-    lines = ["## Truncation and chunk sizes", "",
-             "Truncation per (partition, embedded text, breadcrumb), in the embedding model's own tokens; the "
-             "breadcrumb and the text share its 512 tokens (ruling R24d).", ""]
+    lines = [
+        "## Truncation and chunk sizes",
+        "",
+        (
+            "Truncation per (partition, embedded text, breadcrumb), in the embedding model's own tokens; the "
+            "breadcrumb and the text share its 512 tokens (ruling R24d)."
+        ),
+        "",
+    ]
     lines += _table(["partition", "embedded text", "breadcrumb", "truncated"],
                     ((*key, f"{share:.1%}") for key, share in sorted(truncation.items())))
     chunked = {(row.cell.partition, row.window, row.oversized, row.segments) for row in grid if row.window is not None}
@@ -373,9 +395,12 @@ def render_verdict(
     lines = [
         "# VERDICT: P1-retrieval",
         "",
-        f"Recorded run at commit `{manifest.commit}`, manifest status {manifest.status}. Models: {revisions}. Written "
-        "from the run's per-cell summaries, analysis output and manifest; the user rules on it at Gate 2. The margin "
-        f"is {MARGIN * 100:g} points of recall@10. A cell is named P.E.H.R.F, E left out where it does not apply.",
+        (
+            f"Recorded run at commit `{manifest.commit}`, manifest status {manifest.status}. Models: {revisions}. "
+            "Written from the run's per-cell summaries, analysis output and manifest; the user rules on it at Gate 2. "
+            f"The margin is {MARGIN * 100:g} points of recall@10. A cell is named P.E.H.R.F, E left out where it does "
+            "not apply."
+        ),
         "",
         *_report_grid(decision, grid),
         "",
@@ -395,8 +420,10 @@ def render_verdict(
         "",
         "## Spend",
         "",
-        f"Logged spend USD {manifest.cost_usd:.4f}. OpenRouter credit balance USD {manifest.credit_before:.4f} before "
-        f"the run and USD {manifest.credit_after:.4f} after.",
+        (
+            f"Logged spend USD {manifest.cost_usd:.4f}. OpenRouter credit balance USD {manifest.credit_before:.4f} "
+            f"before the run and USD {manifest.credit_after:.4f} after."
+        ),
         "",
         "## Rulings for Gate 2",
         "",
