@@ -31,7 +31,9 @@ class UnitText:
     partitions): one text, or for multi-view the terse, descriptive and full texts, each under the breadcrumb.
 
     A component reads the same fields as an operation, its display name standing where an operation's method and
-    path stand (an operation's display name is its method and path)."""
+    path stand (an operation's display name is its method and path). A component schema reads its title where an
+    operation reads its summary and its own property names where an operation reads its parameter names; its full
+    text is the whole schema minus examples. A part the unit lacks is left out."""
 
     def __init__(self, level: EmbeddedTextLevel, breadcrumb: BreadcrumbLevel) -> None:
         self._views = _VIEWS[level]
@@ -104,17 +106,21 @@ class _Graph:
         return " > ".join(filter(None, (self.title, method_path, pointer)))
 
     def write_view(self, view: _View, unit: UnitRecord) -> str:
+        headline = "/title" if unit.type == "schema" else "/summary"
         match view:
             case "terse":
-                parts = (unit.display_name, unit.text.get("/summary"))
+                parts = (unit.display_name, unit.text.get(headline))
             case "descriptive":
-                names = self.list_parameter_names(unit)
+                if unit.type == "schema":
+                    label, names = "properties", self.list_property_names(unit)
+                else:
+                    label, names = "parameters", self.list_parameter_names(unit)
                 parts = (
                     self.title,
                     unit.display_name,
-                    unit.text.get("/summary"),
+                    unit.text.get(headline),
                     unit.text.get("/description"),
-                    f"parameters: {', '.join(names)}" if names else None,
+                    f"{label}: {', '.join(names)}" if names else None,
                 )
             case "full":
                 node = self.graph.resolve(unit.id.partition("#")[2])
@@ -136,6 +142,12 @@ class _Graph:
         node = self.graph.resolve(unit.id.partition("#")[2])
         own = node.get("parameters") if isinstance(node, dict) else None
         return [*(self.graph.resolve(pointer) for pointer in inherited), *(own if isinstance(own, list) else ())]
+
+    def list_property_names(self, schema: UnitRecord) -> list[str]:
+        """The schema's own properties keys, not those of schemas nested in it."""
+        node = self.graph.resolve(schema.id.partition("#")[2])
+        properties = node.get("properties") if isinstance(node, dict) else None
+        return list(properties) if isinstance(properties, dict) else []
 
     def list_parameter_names(self, unit: UnitRecord) -> list[str]:
         """A $ref parameter is named by the parameter unit its ref edge targets."""
