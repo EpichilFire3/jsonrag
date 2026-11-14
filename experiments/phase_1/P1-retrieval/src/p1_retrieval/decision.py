@@ -9,7 +9,7 @@ from typing import Literal
 from jsonrag_eval.queries import Workload
 
 from jsonrag.contracts import Frozen
-from p1_retrieval.contracts import Cell, CellSummary
+from p1_retrieval.contracts import Cell, CellSummary, Stage
 
 MARGIN = 0.03
 LATENCY_LIMIT = 0.2
@@ -73,7 +73,7 @@ class Recheck(Frozen):
         return tuple(c for c in (*self.embedded_text, *self.breadcrumb) if c.outcome == "loses")
 
 
-def _select(summaries: Iterable[CellSummary], stage: str) -> list[CellSummary]:
+def _select(summaries: Iterable[CellSummary], stage: Stage) -> list[CellSummary]:
     return [row for row in summaries if row.stage == stage and row.is_decisive]
 
 

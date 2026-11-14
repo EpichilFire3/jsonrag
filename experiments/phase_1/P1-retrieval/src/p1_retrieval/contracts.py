@@ -12,6 +12,7 @@ from p1_retrieval.texts import BreadcrumbLevel, EmbeddedTextLevel
 
 PartitionLevel = Literal["window-512", "recursive-json", "leaf", "operation", "operation+component"]
 FilterLevel = Literal["off", "on"]
+Stage = Literal["grid", "confirmation", "recheck"]
 
 
 class PerQueryRow(Contract):
@@ -72,7 +73,7 @@ class CellSummary(Contract):
     schema_version: str = "0.1.0"
     cell: Cell
     embedding_model: str = Field(description="As configured, such as BAAI/bge-small-en-v1.5.")
-    stage: Literal["grid", "confirmation", "recheck"] = Field(
+    stage: Stage = Field(
         description="The conditional short-breadcrumb cells belong to the grid."
     )
     workload: Workload
