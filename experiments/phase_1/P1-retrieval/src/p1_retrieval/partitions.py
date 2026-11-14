@@ -115,7 +115,8 @@ def expand_components(
     """The top k of an operation+component ranking, as positions into the segments ranked. An operation takes its own
     slot. A component segment, a key of referrers, never does: the operations referencing it enter in its place,
     skipping those already listed and those outside candidates (the query's scope, less what its filters exclude),
-    best own score first, then those ranked does not score, in position order, which is document order."""
+    best own score first, then those ranked does not score, in position order, which is document order. ranked is the
+    ranking at full admitted depth, every candidate scored, so the k-cut here is the only cut."""
     scores = {hit.position: hit.score for hit in ranked}
     units = [segment.units[0] for segment in segments]
     operations = {unit: position for position, unit in enumerate(units) if unit not in referrers}
@@ -156,14 +157,14 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
 
 
 def _copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
-    """A unit's subtree with the values it inherits copied in: an operation's path-level parameters ahead of its own,
-    and the path-level servers, which it inherits only when it declares none."""
+    """A unit's subtree with its path-level parameters copied in ahead of its own, as section 2.1 defines the operation
+    level. Path-level servers are inherited too but are not copied: phase 0 copied parameters only."""
     node = graph.resolve(unit.id.partition("#")[2])
     copied: dict[str, list[JsonValue]] = {}
     items = dict.fromkeys((v.source.partition("#")[2], "/".join(v.path.split("/")[:3])) for v in unit.inherited)
     for source, item in items:
         _, key, *index = item.split("/")
-        if index:
+        if index and unescape(key) == "parameters":
             copied.setdefault(unescape(key), []).append(graph.resolve(source + item))
     if not copied or not isinstance(node, dict):
         return node
