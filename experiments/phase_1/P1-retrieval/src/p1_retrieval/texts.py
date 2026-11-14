@@ -4,7 +4,7 @@ Entry holds one tuple of texts that every retriever reads, so a breadcrumb level
 
 import json
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import JsonValue
 
@@ -13,6 +13,8 @@ from jsonrag.pointers import resolve, unescape
 
 EmbeddedTextLevel = Literal["terse", "descriptive", "full", "multi-view"]
 BreadcrumbLevel = Literal["none", "short", "long"]
+EMBEDDED_TEXT_LEVELS: tuple[EmbeddedTextLevel, ...] = get_args(EmbeddedTextLevel)
+BREADCRUMB_LEVELS: tuple[BreadcrumbLevel, ...] = get_args(BreadcrumbLevel)
 _View = Literal["terse", "descriptive", "full"]
 
 _VIEWS: dict[EmbeddedTextLevel, tuple[_View, ...]] = {
