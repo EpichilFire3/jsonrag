@@ -30,6 +30,15 @@ def find_missing_r() -> list[str]:
     return done.stdout.split()
 
 
+def read_r_versions() -> dict[str, str]:
+    """R's version string and the installed lme4 and emmeans versions, by name ("R", "lme4", "emmeans"), for the run
+    manifest."""
+    packages = ", ".join(f'as.character(packageVersion("{p}"))' for p in R_PACKAGES)
+    probe = f'cat(R.version.string, {packages}, sep = "\\t")'
+    done = subprocess.run(["Rscript", "-e", probe], capture_output=True, text=True, check=True, timeout=120)
+    return dict(zip(("R", *R_PACKAGES), done.stdout.split("\t"), strict=True))
+
+
 def run_analysis(tables: Path, seed: int = DEFAULT_SEED, timeout: float = DEFAULT_TIMEOUT) -> str:
     """Fit models A and B over the tables in the directory, write the outputs beside them, return stdout.
     timeout bounds the whole Rscript run, in seconds. A run that fails or times out raises
