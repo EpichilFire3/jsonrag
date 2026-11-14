@@ -40,11 +40,12 @@ class UnitText:
     def __init__(self, level: EmbeddedTextLevel, breadcrumb: BreadcrumbLevel) -> None:
         self._views = _VIEWS[level]
         self._breadcrumb: BreadcrumbLevel = breadcrumb
+        self._reader: _Graph | None = None
 
     def build(self, segment: Segment, graph: UnitGraph) -> tuple[str, ...]:
         if segment.leaf is not None:
             raise ValueError(f"{segment.units[0]} {segment.leaf} is a leaf segment, whose text LeafText builds")
-        reader = _Graph(graph)
+        reader = self._reader = _Graph.reuse(self._reader, graph)
         units = [reader.units[unit_id] for unit_id in segment.units]
         crumb = reader.write_breadcrumb(self._breadcrumb, units[0].id.partition("#")[2], reader.list_titles(units[0]))
         return tuple(
@@ -59,6 +60,7 @@ class LeafText:
 
     def __init__(self, breadcrumb: BreadcrumbLevel) -> None:
         self._breadcrumb: BreadcrumbLevel = breadcrumb
+        self._reader: _Graph | None = None
 
     def build(self, segment: Segment, graph: UnitGraph) -> tuple[str, ...]:
         if segment.leaf is None:
@@ -66,8 +68,8 @@ class LeafText:
         pointer = segment.units[0].partition("#")[2] + segment.leaf
         path, value = _normalize(graph.resolve(""), pointer)
         text = f"{path}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
-        reader = _Graph(graph)
-        crumb = reader.write_breadcrumb(self._breadcrumb, pointer, (reader.title,))
+        self._reader = _Graph.reuse(self._reader, graph)
+        crumb = self._reader.write_breadcrumb(self._breadcrumb, pointer, (self._reader.title,))
         return ("\n".join(filter(None, (crumb, text))),)
 
 
@@ -76,6 +78,8 @@ def compose_chunk_text(hit: Hit, graph: UnitGraph, breadcrumb: BreadcrumbLevel) 
     chunk's document. The breadcrumb's pointer is the longest common prefix of the chunk's covered pointers."""
     if hit.document != graph.document:
         raise ValueError(f"a chunk of {hit.document} given the unit graph of {graph.document}")
+    if breadcrumb == "none":
+        return hit.text
     reader = _Graph(graph)
     crumb = reader.write_breadcrumb(breadcrumb, _share_prefix(hit.pointers), (reader.title,))
     return "\n".join(filter(None, (crumb, hit.text)))
@@ -89,6 +93,12 @@ class _Graph:
         self.units = {unit.id: unit for unit in graph.units}
         root = self.units.get(f"{graph.document}#")
         self.title = root.display_name if root else graph.document
+
+    @classmethod
+    def reuse(cls, reader: "_Graph | None", graph: UnitGraph) -> "_Graph":
+        """reader when it reads this very graph, else a new one: a builder reads one graph for many segments, and
+        indexing its units on every call made leaf texts cost a scan of the graph each."""
+        return reader if reader is not None and reader.graph is graph else cls(graph)
 
     def find_operation(self, pointer: str) -> UnitRecord | None:
         """The operation unit whose subtree holds the pointer. An operation holds no other unit."""
