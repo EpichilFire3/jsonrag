@@ -7,6 +7,7 @@ from pydantic import Field
 
 from jsonrag.contracts import Contract
 from p1_retrieval.retrievers import RetrieverLevel
+from p1_retrieval.texts import BreadcrumbLevel, EmbeddedTextLevel
 
 
 class PerQueryRow(Contract):
@@ -15,10 +16,10 @@ class PerQueryRow(Contract):
 
     schema_version: str = "0.1.0"
     partition: Literal["window-512", "recursive-json", "leaf", "operation", "operation+component"]
-    embedded_text: Literal["terse", "descriptive", "full", "multi-view"] | None = Field(
+    embedded_text: EmbeddedTextLevel | None = Field(
         description="Null for the partitions other than operation and operation+component."
     )
-    breadcrumb: Literal["none", "short", "long"]
+    breadcrumb: BreadcrumbLevel
     retriever: RetrieverLevel
     filter: Literal["off", "on"]
     embedding_model: str = Field(description="As configured, such as BAAI/bge-small-en-v1.5.")
