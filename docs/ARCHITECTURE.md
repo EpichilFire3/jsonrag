@@ -60,11 +60,24 @@ Modules are listed at module level, not file level.
   never imported by the product. `retrievers` holds bm25-default,
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
-  a constraint, shared by the retrievers and the filter.
+  a constraint, shared by the retrievers and the filter; `contracts` holds
+  the per-query table row (`PerQueryRow`), versioned and schema-exported
+  to `schemas/` like the packages' contracts; `analysis` (with
+  `analysis.R`) fits the card's mixed-effects models in R over written
+  per-query tables, run through Rscript; R is never imported by the
+  harness.
+  `filters` holds the rule-tier filter (F on): it extracts method, tag,
+  enum and path-fragment constraints from the query, keeps a candidate when
+  an operation its covered pointers attribute to passes, and reruns without
+  the filter when no candidate of an operation does.
   `chunkers` holds the two schema-blind baselines: window-512 (windows of W
   o200k_base tokens over minified JSON, W calibrated so at most 5 percent
   of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
   RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
+  `partitions` holds the three graph partitions (operation, operation+component, leaf) over the
+  unit graph, projects their segments to hits through the shared segment locator, links each
+  component schema to the operations that reach it through reference edges, and expands a ranked
+  component into those operations.
   `texts` composes at index time the text a segment or chunk is indexed by: the
   terse, descriptive, full and multi-view builders for unit segments, the leaf
   text (Normalized Path and value) and the chunk's own text, each under the
@@ -72,7 +85,7 @@ Modules are listed at module level, not file level.
   index, and none is stored in a unit record.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages.
+  packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
@@ -126,7 +139,10 @@ harness, whose commands are in its `harness/README.md`.
   an artifact whose version differs (in the major version, or in any part
   while at 0.x) and names both. Its JSON Schema is committed, and a test
   fails when code and schema disagree. A change to one contract never
-  invalidates another contract's artifacts.
+  invalidates another contract's artifacts. The frozen tier is at 1.0.0:
+a breaking change to one of its contracts needs a major version bump
+with a note in the commit (the rule is also stated in the docstring of
+`contracts.py`).
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.

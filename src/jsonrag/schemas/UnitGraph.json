@@ -5,7 +5,7 @@
       "description": "A defect found while ingesting a document.",
       "properties": {
         "schema_version": {
-          "default": "0.1.0",
+          "default": "1.0.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -53,7 +53,7 @@
       "description": "A typed relation leaving a unit: structural, a resolved $ref, or a name-based link.",
       "properties": {
         "schema_version": {
-          "default": "0.1.0",
+          "default": "1.0.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -239,7 +239,7 @@
       "description": "One unit. Its values are keyed by path relative to the unit root; its references are edges.",
       "properties": {
         "schema_version": {
-          "default": "0.1.0",
+          "default": "1.0.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -426,7 +426,7 @@
   "description": "Everything an adapter emits for one document.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },
