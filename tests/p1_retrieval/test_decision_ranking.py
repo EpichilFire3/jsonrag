@@ -15,7 +15,7 @@ bge-small-en-v1.5 with human recall@5 of 0.20 unless the test says otherwise.
 import pytest
 
 from p1_retrieval.contracts import Check
-from p1_retrieval.decision import decide
+from p1_retrieval.decision import decide, is_within_margin
 
 FAILED_CHECK = Check(name="every returned id exists", has_passed=False, detail="2 returned ids do not resolve")
 
@@ -66,6 +66,20 @@ def test_margin_takes_a_cell_exactly_3_points_below_the_best(candidate_recall, e
         build_summary("operation.terse.none.dense.off", recall=candidate_recall, tokens=110.0, human_recall=0.10),
     ]
     assert decide(rows).ranked == cells(cell_of, *expected)
+
+
+@pytest.mark.parametrize(
+    ("difference", "expected"),
+    [
+        pytest.param(0.0, True, id="no-difference"),
+        pytest.param(0.0299, True, id="just-under-3-points"),
+        pytest.param(0.03, True, id="exactly-3-points"),
+        pytest.param(0.0301, False, id="just-over-3-points"),
+        pytest.param(0.05, False, id="5-points"),
+    ],
+)
+def test_margin_rule_takes_exactly_3_points_as_within(difference, expected):
+    assert is_within_margin(difference) is expected
 
 
 def test_recall_per_1k_precedes_human_recall_at_5(build_summary, cell_of):

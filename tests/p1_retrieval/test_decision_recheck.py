@@ -3,6 +3,8 @@
 each carried configuration is compared with the best E = full cell where its E is not full, and with
 the best H = long cell where its H is not long. A loss beyond the 3-point margin (exactly 3 points a
 tie) is an E x M or H x M interaction for Gate 2. Rows off the decision set (W-BIG) decide nothing.
+A re-checked configuration (carried, best E = full or best H = long) with no decisive row on W-GURU
+or W-REST is refused with ValueError (orchestrator ruling R25 e; surface after fix wave 1).
 
 The grid carries C1 = operation.terse.none.dense.off and C2 = operation+component.terse.none.dense.off
 (recall per 1k 3.0 and 2.5); the best E = full cell is BF = operation.full.none.dense.off and the best
@@ -132,6 +134,25 @@ def test_recheck_interaction_at_the_margin(c1_recall, interactions, build_summar
     assert triples(result.interactions) == {
         (workload, cell_of(cell), cell_of(versus)) for workload, cell, versus in interactions
     }
+
+
+@pytest.mark.parametrize(
+    ("missing", "off_set"),
+    [
+        pytest.param(("w-rest", C1), [], id="carried-without-w-rest"),
+        pytest.param(("w-guru", C2), [], id="carried-without-w-guru"),
+        pytest.param(("w-rest", BF), [], id="best-full-without-w-rest"),
+        pytest.param(("w-guru", BL), [], id="best-long-without-w-guru"),
+        pytest.param(("w-rest", C1), [("w-rest", C1)], id="carried-with-only-an-off-set-w-rest-row"),
+    ],
+)
+def test_recheck_refuses_a_configuration_without_a_decisive_row_on_a_recheck_workload(missing, off_set, build_summary):
+    # The error's message is not specified; the refusal is.
+    recalls = {key: recall for key, recall in RECALLS.items() if key != missing}
+    off_set_recalls = {key: 0.80 for key in off_set}
+    rows = [*recheck_rows(build_summary, recalls), *recheck_rows(build_summary, off_set_recalls, decisive=False)]
+    with pytest.raises(ValueError):
+        recheck(decide(grid_rows(build_summary)), rows)
 
 
 @pytest.mark.parametrize(
