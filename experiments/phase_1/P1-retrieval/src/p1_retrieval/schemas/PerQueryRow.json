@@ -1,0 +1,140 @@
+{
+  "additionalProperties": false,
+  "description": "One query retrieved under one cell: a row of the per-query result tables (per_query*.tsv,\ntab-separated, headed by these field names) that the analysis reads.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "partition": {
+      "enum": [
+        "window-512",
+        "recursive-json",
+        "leaf",
+        "operation",
+        "operation+component"
+      ],
+      "title": "Partition",
+      "type": "string"
+    },
+    "embedded_text": {
+      "anyOf": [
+        {
+          "enum": [
+            "terse",
+            "descriptive",
+            "full",
+            "multi-view"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null for the partitions other than operation and operation+component.",
+      "title": "Embedded Text"
+    },
+    "breadcrumb": {
+      "enum": [
+        "none",
+        "short",
+        "long"
+      ],
+      "title": "Breadcrumb",
+      "type": "string"
+    },
+    "retriever": {
+      "enum": [
+        "bm25-default",
+        "bm25-ident",
+        "dense",
+        "hybrid"
+      ],
+      "title": "Retriever",
+      "type": "string"
+    },
+    "filter": {
+      "enum": [
+        "off",
+        "on"
+      ],
+      "title": "Filter",
+      "type": "string"
+    },
+    "embedding_model": {
+      "description": "As configured, such as BAAI/bge-small-en-v1.5.",
+      "title": "Embedding Model",
+      "type": "string"
+    },
+    "condition": {
+      "description": "\"own\" for the query's own scope, else the pooled set it searched.",
+      "title": "Condition",
+      "type": "string"
+    },
+    "workload": {
+      "description": "The corpus workload id.",
+      "enum": [
+        "w-rest",
+        "w-soc",
+        "w-big",
+        "w-guru",
+        "w-pm"
+      ],
+      "title": "Workload",
+      "type": "string"
+    },
+    "document": {
+      "description": "Relative to its workload directory, as queries.jsonl names it.",
+      "title": "Document",
+      "type": "string"
+    },
+    "doc_ops": {
+      "description": "Operations in the document.",
+      "minimum": 0,
+      "title": "Doc Ops",
+      "type": "integer"
+    },
+    "query_id": {
+      "title": "Query Id",
+      "type": "string"
+    },
+    "style": {
+      "enum": [
+        "benchmark",
+        "llm",
+        "human"
+      ],
+      "title": "Style",
+      "type": "string"
+    },
+    "author": {
+      "title": "Author",
+      "type": "string"
+    },
+    "hit_at_10": {
+      "title": "Hit At 10",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "partition",
+    "embedded_text",
+    "breadcrumb",
+    "retriever",
+    "filter",
+    "embedding_model",
+    "condition",
+    "workload",
+    "document",
+    "doc_ops",
+    "query_id",
+    "style",
+    "author",
+    "hit_at_10"
+  ],
+  "title": "PerQueryRow",
+  "type": "object"
+}
