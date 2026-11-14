@@ -43,7 +43,6 @@ RUN_END_DEFAULTS = {
     "tables": {"operation-bge-small": "query,recall_at_10\nq-001,0.82\n"},
     "failed_cells": (),
     "stopped": False,
-    "verdict": None,
 }
 
 
@@ -182,7 +181,7 @@ def toy_repo(tmp_path, monkeypatch):
 
 @pytest.fixture
 def run_directory(tmp_path):
-    """An empty directory for a run to write its tables, manifest and verdict into."""
+    """An empty directory for a run to write its tables and manifest into."""
     directory = tmp_path / "run"
     directory.mkdir()
     return directory
@@ -190,8 +189,7 @@ def run_directory(tmp_path):
 
 @pytest.fixture
 def run_end_fields():
-    """Build the fields of a RunEnd: a run that finished its one cell, holding no verdict, changed by
-    the fields given. A test passes every field it asserts on, so its expectation is in its own
+    """Build the fields of a RunEnd: a run that finished its one cell, changed by the fields given. A test passes every field it asserts on, so its expectation is in its own
     file."""
 
     def build(**changes):

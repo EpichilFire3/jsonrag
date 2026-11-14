@@ -43,7 +43,8 @@ Modules are listed at module level, not file level.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
-  and writes a recorded run's tables, manifest and verdict; `queries`
+  and writes a recorded run's tables and manifest (the
+  verdict is written after the R analysis, not by the run end); `queries`
   loads queries and gold labels from the built corpus; `locators` gives
   every producer the minimal pointers a window, recursive-json chunk or
   segment covers; `scoring` attributes hits to operations, measures each
