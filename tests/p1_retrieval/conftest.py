@@ -249,9 +249,31 @@ def cell_of(cell_id):
     )
 
 
+def human_query(workload, recall, human_recall):
+    """The scored human-style query of one cell on one workload, as described above."""
+    return (
+        Strata(
+            workload=workload,
+            style="human",
+            quartile=2,
+            overlap="above 0.5",
+            has_identifier=True,
+            author="second-author",
+            specification=SPECIFICATIONS.get(workload),
+        ),
+        Score(
+            query=f"{workload}-q002",
+            recall={1: human_recall, 5: human_recall, 10: recall},
+            full_set=None,
+            reciprocal_rank=0.5,
+            pointer=None,
+        ),
+    )
+
+
 def breakdown_rows(workload, recall, human_recall):
     """The scorer's breakdown rows for one cell on one workload, as described above; with no human
-    recall, the llm query alone."""
+    recall, the llm query alone, so no style=human row exists."""
     specification = SPECIFICATIONS.get(workload)
     llm = (
         Strata(
@@ -271,25 +293,7 @@ def breakdown_rows(workload, recall, human_recall):
             pointer={1: True, 5: True, 10: True},
         ),
     )
-    human = (
-        Strata(
-            workload=workload,
-            style="human",
-            quartile=2,
-            overlap="above 0.5",
-            has_identifier=True,
-            author="second-author",
-            specification=specification,
-        ),
-        Score(
-            query=f"{workload}-q002",
-            recall={1: human_recall, 5: human_recall, 10: recall},
-            full_set=None,
-            reciprocal_rank=0.5,
-            pointer=None,
-        ),
-    )
-    scored = [llm] if human_recall is None else [llm, human]
+    scored = [llm] if human_recall is None else [llm, human_query(workload, recall, human_recall)]
     return tuple(report(scored))
 
 
