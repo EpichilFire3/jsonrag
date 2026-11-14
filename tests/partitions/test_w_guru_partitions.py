@@ -20,24 +20,23 @@ from types import SimpleNamespace
 import pytest
 
 from jsonrag.conformance import ConformanceError, check_partition
-from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import LeafPartition, OperationComponentPartition, OperationPartition, project_hits
 
 
 @pytest.fixture(scope="module")
-def w_guru(corpus_root):
-    """Every W-GURU document, loaded and built: its name, the parsed document and its unit graph."""
+def w_guru(corpus_root, build_loaded):
+    """Every W-GURU document, loaded and built by tests/conftest.py's build_loaded: its name, the parsed
+    document and its unit graph."""
     workload = corpus_root / "w-guru"
     names = sorted(path.name for path in workload.glob("*.yaml"))
     if not names:
         pytest.fail(f"no W-GURU document under {workload}; these tests read them and fail without them")
-    built = []
-    for name in names:
-        source = load(workload, name)
-        graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
-        built.append(SimpleNamespace(name=name, document=source.document, graph=graph))
-    return built
+    loaded = [build_loaded(workload, name, OpenApiAdapter(root=workload)) for name in names]
+    return [
+        SimpleNamespace(name=name, document=built.document, graph=built.graph)
+        for name, built in zip(names, loaded, strict=True)
+    ]
 
 
 def violations(documents, check):

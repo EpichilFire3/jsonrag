@@ -16,6 +16,7 @@ in test_component_expansion.py. Component segments attribute to no operation (or
 
 import pytest
 
+from operation_parts import answering, returning
 from p1_retrieval.partitions import OperationComponentPartition, find_owners, find_referrers
 
 INFO = {"title": "References", "version": "1.0.0"}
@@ -23,18 +24,6 @@ PET = "#/components/schemas/Pet"
 NODE = "#/components/schemas/Node"
 OBJECT = {"type": "object", "properties": {"name": {"type": "string"}}}
 OWNER_KEY = {"type": "string", "format": "uuid"}
-
-
-def answering(operation_id):
-    return {"operationId": operation_id, "responses": {"200": {"description": "OK"}}}
-
-
-def returning(reference, operation_id):
-    """An operation whose one response's JSON schema is the given reference."""
-    return {
-        "operationId": operation_id,
-        "responses": {"200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": reference}}}}},
-    }
 
 
 def openapi(paths, **components):

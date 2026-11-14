@@ -24,21 +24,12 @@ key order (ruling T13).
 import pytest
 
 from jsonrag.provisional import Ranked
+from operation_parts import returning
 from p1_retrieval.partitions import OperationComponentPartition, expand_components, find_referrers, project_hits
 
 INFO = {"title": "Expansion", "version": "1.0.0"}
 PET = "#/components/schemas/Pet"
 OBJECT = {"type": "object", "properties": {"name": {"type": "string"}}}
-
-
-def returning(reference, operation_id, description="OK"):
-    """An operation whose one response's JSON schema is the given reference, keys sorted at every level."""
-    return {
-        "operationId": operation_id,
-        "responses": {
-            "200": {"content": {"application/json": {"schema": {"$ref": reference}}}, "description": description},
-        },
-    }
 
 
 EXPANSION = {

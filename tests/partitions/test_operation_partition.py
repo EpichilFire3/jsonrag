@@ -1,6 +1,8 @@
 """The operation partition emits one segment per method and path, and an operation segment carries the
 path-level parameters section 2.1 copies into the operation level: its hit covers them and its text holds
-them (.spec/p1-retrieval-build.md, Behaviour 3; ticket criteria 1 and 2).
+them (.spec/p1-retrieval-build.md, Behaviour 3; ticket criteria 1 and 2). Only path-level parameters are
+copied into the text; path-level servers, which the operation unit also inherits, are not (orchestrator ruling
+R22g).
 
 An operation segment is its operation unit, and the path-level values it carries are the values that unit
 inherits under OpenAPI's override rule: an operation that redeclares a parameter with the same name and in
@@ -17,14 +19,11 @@ The criterion 1 checks over W-GURU itself are in test_w_guru_partitions.py.
 
 import pytest
 
+from operation_parts import answering
 from p1_retrieval.partitions import OperationPartition, project_hits
 
 SHOW_PET = "petstore-3.0.json#/paths/~1pets~1{petId}/get"
 REPLACE_PET = "petstore-3.0.json#/paths/~1pets~1{petId}/put"
-
-
-def answering(operation_id):
-    return {"operationId": operation_id, "responses": {"200": {"description": "OK"}}}
 
 
 # One path item with all eight methods beside every key a path item holds that is not an operation, and a
@@ -51,6 +50,23 @@ EVERY_METHOD = {
         "/health": {
             "summary": "A path item without operations",
             "parameters": [{"in": "query", "name": "verbose", "schema": {"type": "boolean"}}],
+        },
+    },
+}
+
+
+# A path item declaring servers and a parameter; neither operation declares servers of its own, so the
+# adapter has both operations inherit the path-level servers as well as the parameter, and section 2.1
+# copies only the parameter into the operation's text (orchestrator ruling R22g).
+SERVED = {
+    "openapi": "3.0.3",
+    "info": {"title": "Pets", "version": "1.0.0"},
+    "paths": {
+        "/pets": {
+            "servers": [{"url": "https://eu.pets.example.test/v1", "description": "EU region"}],
+            "parameters": [{"in": "header", "name": "X-Region-Tenant", "schema": {"type": "string"}}],
+            "get": answering("listPets"),
+            "post": answering("createPet"),
         },
     },
 }
@@ -133,6 +149,19 @@ def test_operation_segment_text_holds_the_path_level_parameter_values(build_grap
     graph = build_graph(petstore.document, petstore.name)
     text = hits_by_units(graph, OperationPartition().partition(graph))[(SHOW_PET,)].text
     assert [value in text for value in ("The pet to act on", "X-Tenant", "The tenant")] == [True, True, True]
+
+
+def test_operation_segment_text_leaves_out_the_path_level_servers(build_graph):
+    # R22g: path-level parameters are copied into the text, path-level servers are not. The parameter's name
+    # is asserted beside the servers' url and description, so the row shows inherited values are copied in
+    # this document while the servers are not.
+    graph = build_graph(SERVED, "served.json")
+    text = hits_by_units(graph, OperationPartition().partition(graph))[("served.json#/paths/~1pets/get",)].text
+    assert [value in text for value in ("X-Region-Tenant", "https://eu.pets.example.test/v1", "EU region")] == [
+        True,
+        False,
+        False,
+    ]
 
 
 def test_operation_redeclaring_a_path_level_parameter_covers_only_the_parameters_it_inherits(

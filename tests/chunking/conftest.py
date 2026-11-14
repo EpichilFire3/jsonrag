@@ -1,15 +1,10 @@
 """Shared by the baseline chunker tests (.spec/p1-retrieval-build.md, Behaviour 3 and 8).
 
 window-512 and recursive-json cut chunks from a document's raw text and emit hits directly, each hit
-covering the minimal set of RFC 6901 JSON Pointers its chunk covers. Two checks recur for both chunkers,
-so they live here as plain functions, handed to tests by fixtures the way tests/conftest.py hands out
-read_version: which covered pointers name nothing in the original document, and which operations no hit
-covers. They are written from RFC 6901 and requirement 20 rather than taken from a helper of the product
-or evaluation package, so a slip the chunkers' locator shares with such a helper cannot pass here.
-
-An operation is the subtree /paths/<path>/<method> (.spec/p1-harness-core.md, requirement 20). The union
-of a document's hits covers an operation when one of its covered pointers is the operation, lies inside
-it, or contains it, because a minimal set names a wholly covered subtree by its root.
+covering the minimal set of RFC 6901 JSON Pointers its chunk covers. The two checks both chunkers' tests
+make, which covered pointers name nothing in the original document and which operations no hit covers,
+are tests/conftest.py's unresolved_pointers and uncovered_operations fixtures, written from RFC 6901 and
+requirement 20 rather than taken from the product or evaluation package.
 
 The edge documents are small hand-written API descriptions, each with the operations it holds. Their keys
 are sorted at every level, so the minified text lists the leaves in one order whether or not the minifier
@@ -17,66 +12,9 @@ sorts keys. They carry the inputs the edge-case checklist names for a document: 
 non-ASCII and control characters, empty containers, null, false and an empty key, and a Swagger 2.0 root.
 """
 
-import re
 from types import SimpleNamespace
 
 import pytest
-
-ARRAY_INDEX = re.compile(r"0|[1-9][0-9]*")
-MISSING = object()
-
-
-def resolve(document, pointer):
-    """The value an RFC 6901 JSON Pointer names in the document, or MISSING when it names none. Each
-    reference token is unescaped ~1 to / first and ~0 to ~ second; an array index is 0 or a number without
-    a leading zero, below the array's length."""
-    if pointer == "":
-        return document
-    if not pointer.startswith("/"):
-        return MISSING
-    value = document
-    for token in pointer[1:].split("/"):
-        key = token.replace("~1", "/").replace("~0", "~")
-        if isinstance(value, dict) and key in value:
-            value = value[key]
-        elif isinstance(value, list) and ARRAY_INDEX.fullmatch(key) and int(key) < len(value):
-            value = value[int(key)]
-        else:
-            return MISSING
-    return value
-
-
-def contains(ancestor, pointer):
-    """Whether pointer is ancestor or lies inside it, comparing whole reference tokens."""
-    return ancestor == "" or pointer == ancestor or pointer.startswith(f"{ancestor}/")
-
-
-def unresolved_pointers(hits, document):
-    """Every covered pointer of the hits that names nothing in the document, in hit order."""
-    return [pointer for hit in hits for pointer in hit.pointers if resolve(document, pointer) is MISSING]
-
-
-def uncovered_operations(hits, operations):
-    """The operations, given as pointers, that no covered pointer of any hit is, lies inside or contains."""
-    covered = {pointer for hit in hits for pointer in hit.pointers}
-    return [
-        operation
-        for operation in operations
-        if not any(contains(operation, pointer) or contains(pointer, operation) for pointer in covered)
-    ]
-
-
-@pytest.fixture(name="unresolved_pointers")
-def unresolved_pointers_fixture():
-    """unresolved_pointers, for tests: the covered pointers that do not resolve in the document."""
-    return unresolved_pointers
-
-
-@pytest.fixture(name="uncovered_operations")
-def uncovered_operations_fixture():
-    """uncovered_operations, for tests: the operations the union of the hits' covered sets misses."""
-    return uncovered_operations
-
 
 TILDE_SLASH_AND_BRACES = SimpleNamespace(
     name="alerts.json",
