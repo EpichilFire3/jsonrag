@@ -15,7 +15,7 @@ from jsonrag.embedding_cache import make_cache_key
 from jsonrag.pointers import escape
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 from jsonrag.provisional import Entry
-from p1_retrieval.chunkers import count_o200k_tokens, count_oversized, cut_windows, split_recursive_json
+from p1_retrieval.chunkers import count_o200k_tokens, count_oversized, count_tokens, cut_windows, split_recursive_json
 from p1_retrieval.contracts import Cell, PartitionLevel
 from p1_retrieval.filters import RuleFilter
 from p1_retrieval.partitions import (
@@ -37,20 +37,9 @@ _PARTITIONS = {
 # and under OpenAI's per-request limits (2,048 inputs, 300,000 tokens) for the re-check's endpoint.
 _BATCH_TEXTS = 256
 _BATCH_TOKENS = 100_000
-# A tokenizer batch keeps every encoding alive at once: the 224,017 W-GURU leaf texts counted in one call ran this
-# 7 GB machine out of memory.
-_COUNT_CHUNK = 4096
-
-
-def count_tokens(embedder: Embedder, texts: Sequence[str], mode: InputMode) -> list[int]:
-    """The embedder's own token counts, asked for a chunk at a time."""
-    return [
-        count
-        for start in range(0, len(texts), _COUNT_CHUNK)
-        for count in embedder.count_tokens(texts[start : start + _COUNT_CHUNK], mode)
-    ]
-
-
+# A local model pads a call to its longest text: one call of 32 texts at bge-small's 512 tokens peaked 1.1 GB over its
+# base, 16 x 512 peaked 0.5 GB (measured, CPU arena off); the vectors do not change.
+LOCAL_CALL_TOKENS = 16 * 512
 class Build(NamedTuple):
     """One of the card's index builds; the cells sharing one differ only in retriever and filter."""
 
@@ -229,12 +218,20 @@ class Embeddings:
     """One embedding model's vectors for the texts a run needs, in memory by (mode, text). Filling sends only what the
     cache lacks, shortest first so a batch pads little, and writes each batch to the cache as it returns, so a crash
     hours into a fill keeps what was embedded. clip shortens a text the endpoint would refuse as too long; the cache
-    key is of the text sent."""
+    key is of the text sent. call_tokens bounds one model call: its texts times the longest one's tokens (the model
+    pads a call to it), cut at the input limit."""
 
-    def __init__(self, embedder: Embedder, cache: EmbeddingCache, clip: Callable[[str], str] | None = None) -> None:
+    def __init__(
+        self,
+        embedder: Embedder,
+        cache: EmbeddingCache,
+        clip: Callable[[str], str] | None = None,
+        call_tokens: int = _BATCH_TOKENS,
+    ) -> None:
         self.embedder = embedder
         self._cache = cache
         self._clip = clip
+        self._call_tokens = call_tokens
         self._memo: dict[tuple[InputMode, str], np.ndarray] = {}
         self.sent_tokens = 0
 
@@ -262,19 +259,34 @@ class Embeddings:
         unique = sorted(by_text, key=len)
         counts = count_tokens(self.embedder, unique, mode)
         batch: list[str] = []
-        size = 0
+        sizes: list[int] = []
         for text, count in [*zip(unique, counts, strict=True), (None, 0)]:
-            if batch and (text is None or len(batch) == _BATCH_TEXTS or size + count > _BATCH_TOKENS):
-                vectors = self.embedder.embed(batch, mode)
+            if batch and (text is None or len(batch) == _BATCH_TEXTS or sum(sizes) + count > _BATCH_TOKENS):
+                vectors = self._embed(batch, sizes, mode)
                 self._cache.put([make_cache_key(self.embedder, mode, t) for t in batch], vectors)
-                self.sent_tokens += size
+                self.sent_tokens += sum(sizes)
                 for sent_text, vector in zip(batch, vectors, strict=True):
                     for i in by_text[sent_text]:
                         self._memo[mode, wanted[i]] = vector
-                batch, size = [], 0
+                batch, sizes = [], []
             if text is not None:
                 batch.append(text)
-                size += count
+                sizes.append(count)
+
+    def _embed(self, texts: list[str], sizes: list[int], mode: InputMode) -> Vectors:
+        """One cache batch in calls of at most call_tokens padded tokens."""
+        calls: list[Vectors] = []
+        start = 0
+        while start < len(texts):
+            end, longest = start + 1, min(sizes[start], self.embedder.input_limit)
+            while end < len(texts):
+                longest = max(longest, min(sizes[end], self.embedder.input_limit))
+                if (end + 1 - start) * longest > self._call_tokens:
+                    break
+                end += 1
+            calls.append(self.embedder.embed(texts[start:end], mode))
+            start = end
+        return np.concatenate(calls)
 
     def forget(self, mode: InputMode) -> None:
         self._memo = {key: vector for key, vector in self._memo.items() if key[0] != mode}

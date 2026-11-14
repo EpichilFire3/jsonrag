@@ -10,6 +10,7 @@ import argparse
 import json
 import random
 import re
+import resource
 import subprocess
 import tempfile
 import time
@@ -39,7 +40,7 @@ from p1_retrieval.analysis import DEFAULT_SEED, DEFAULT_TIMEOUT, find_missing_r,
 from p1_retrieval.chunkers import calibrate_window
 from p1_retrieval.contracts import CONTRACTS, Cell, CellSummary, FilterLevel, PartitionLevel, PerQueryRow, Stage
 from p1_retrieval.decision import COMPARATOR, CONTROL, GridDecision, decide
-from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
+from p1_retrieval.indexes import LOCAL_CALL_TOKENS, Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import Answer, answer, summarize, write_rows
 from p1_retrieval.retrievers import RETRIEVER_LEVELS, RetrieverLevel
 from p1_retrieval.texts import EMBEDDED_TEXT_LEVELS, BreadcrumbLevel
@@ -238,8 +239,8 @@ class CardRun:
         self.cost_log = cost_log
         self.local = LocalEmbedder()
         self.cache = FileEmbeddingCache(Path(config.cache).expanduser())
-        self.vectors = Embeddings(self.local, self.cache)
-        self.diagnostics: list[Diagnostic] = []
+        self.vectors = Embeddings(self.local, self.cache, call_tokens=LOCAL_CALL_TOKENS)
+        self.diagnostics: dict[str, tuple[Diagnostic, ...]] = {}
         self.summaries: list[CellSummary] = []
         self.rows: dict[Stage, list[PerQueryRow]] = {}
         self.failed: list[FailedCell] = []
@@ -306,7 +307,7 @@ class CardRun:
         for file in sorted({file for query in queries for file in query.scope}):
             source = load(root, file)
             graphs[file] = OpenApiAdapter(root).build(source.document, source.uri, source.sha256)
-            self.diagnostics += graphs[file].diagnostics
+            self.diagnostics[f"{workload}/{file}"] = graphs[file].diagnostics
         counts = {file: sum(unit.type == "operation" for unit in graph.units) for file, graph in graphs.items()}
         operations = {q.doc: sum(counts[file] for file in q.scope) for q in queries}
         documents = {file: graph.resolve("") for file, graph in graphs.items()}
@@ -348,19 +349,20 @@ class CardRun:
         conditions: Sequence[tuple[Workload, str]],
         remote: dict[Workload, Embeddings] | None = None,
     ) -> None:
-        """Run the cells under each (workload, condition), build by build, local embedding unless remote gives a
-        workload's re-check vectors. A provider error while one build's texts are embedded fails that build's cells on
-        that workload; the others go on. The spend cap propagates."""
+        """Run the cells under each (workload, condition), one workload and one index build at a time, local
+        embedding unless remote gives a workload's re-check vectors. A build's cuts and vectors are released before the
+        next and a workload's graphs after its builds, read again when a later stage needs them (W-GURU's graphs hold
+        0.45 GB resident, measured; reading them again takes about a minute). A provider error while one build's texts
+        are embedded fails that build's cells on that workload; the others go on. The spend cap propagates."""
         builds: dict[Build, list[Cell]] = {}
         for cell in cells:
             builds.setdefault(Build.of(cell), []).append(cell)
         workloads: list[Workload] = list(dict.fromkeys(workload for workload, _ in conditions))
-        for build, members in builds.items():
-            for workload in workloads:
-                corpus = self.read(workload)
-                if not corpus.queries:
-                    continue
-                vectors = remote[workload] if remote else self.vectors
+        for workload in workloads:
+            if not self.read(workload).queries:
+                continue
+            vectors = remote[workload] if remote else self.vectors
+            for build, members in builds.items():
                 started = time.monotonic()
                 try:
                     count = self._run_build(stage, build, members, workload, conditions, vectors, remote is None)
@@ -372,10 +374,13 @@ class CardRun:
                     continue
                 finally:
                     vectors.forget("document")
+                elapsed = time.monotonic() - started
+                peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
                 self.report(
-                    f"{stage} {build.id} on {workload}: {len(members)} cells, {count} texts, "
-                    f"{time.monotonic() - started:.1f} s ({', '.join(c.id for c in members)})"
+                    f"{stage} {build.id} on {workload}: {len(members)} cells, {count} texts, {elapsed:.1f} s, peak RSS "
+                    f"{peak} MB ({', '.join(c.id for c in members)})"
                 )
+            del self._corpora[workload]
 
     def _run_build(
         self,
@@ -576,7 +581,7 @@ def run_card(path: Path, *, is_scratch: bool, report: Callable[[str], None]) -> 
         cost_usd=cost_log.total,
         credit_before=credit_before,
         credit_after=credit_after,
-        diagnostics=tuple(run.diagnostics),
+        diagnostics=tuple(d for found in run.diagnostics.values() for d in found),
         tables={f"per_query_{stage}": write_table(rows) for stage, rows in outcome.rows.items()},
         failed_cells=tuple(outcome.failed),
         stopped=outcome.status == "stopped",
