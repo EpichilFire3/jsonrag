@@ -9,7 +9,7 @@ from typing import Literal, get_args
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, Segment, UnitGraph, UnitRecord
-from jsonrag.pointers import resolve, unescape
+from p1_retrieval.partitions import normalize_path
 
 EmbeddedTextLevel = Literal["terse", "descriptive", "full", "multi-view"]
 BreadcrumbLevel = Literal["none", "short", "long"]
@@ -24,8 +24,6 @@ _VIEWS: dict[EmbeddedTextLevel, tuple[_View, ...]] = {
     "multi-view": ("terse", "descriptive", "full"),
 }
 _EXAMPLE_KEYS = frozenset({"example", "examples"})
-# RFC 9535 section 2.7, a normalized name selector: these escapes, and \u00xx for the other control characters.
-_ESCAPES = {"\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r", "'": "\\'", "\\": "\\\\"}
 
 
 class UnitText:
@@ -66,7 +64,7 @@ class LeafText:
         if segment.leaf is None:
             raise ValueError(f"{segment.units} is not a leaf segment; UnitText builds its text")
         pointer = segment.units[0].partition("#")[2] + segment.leaf
-        path, value = _normalize(graph.resolve(""), pointer)
+        path, value = normalize_path(graph.resolve(""), pointer), graph.resolve(pointer)
         text = f"{path}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
         self._reader = _Graph.reuse(self._reader, graph)
         crumb = self._reader.write_breadcrumb(self._breadcrumb, pointer, (self._reader.title,))
@@ -198,19 +196,6 @@ def _drop_examples(node: JsonValue, key: str = "") -> JsonValue:
     if isinstance(node, list):
         return [_drop_examples(item, key) for item in node]
     return node
-
-
-def _normalize(document: JsonValue, pointer: str) -> tuple[str, JsonValue]:
-    """The RFC 9535 Normalized Path of the node a JSON Pointer names, and the node."""
-    path, node = "$", document
-    for token in pointer.split("/")[1:]:
-        path += f"[{token}]" if isinstance(node, list) else f"[{_quote(unescape(token))}]"
-        node = resolve(node, f"/{token}")
-    return path, node
-
-
-def _quote(name: str) -> str:
-    return "'" + "".join(_ESCAPES.get(char, f"\\u{ord(char):04x}" if char < " " else char) for char in name) + "'"
 
 
 def _share_prefix(pointers: Sequence[str]) -> str:
