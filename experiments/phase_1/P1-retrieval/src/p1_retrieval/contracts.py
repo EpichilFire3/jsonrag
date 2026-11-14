@@ -19,7 +19,7 @@ class PerQueryRow(Contract):
     """One query retrieved under one cell: a row of the per-query result tables (per_query*.tsv,
     tab-separated, headed by these field names) that the analysis reads."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     partition: PartitionLevel
     embedded_text: EmbeddedTextLevel | None = Field(
         description="Null for the partitions other than operation and operation+component."
@@ -70,7 +70,7 @@ class CellSummary(Contract):
     """One cell's measures over one workload, condition and stage: a line of summaries.jsonl, which the decision rule
     and VERDICT.md read."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     cell: Cell
     embedding_model: str = Field(description="As configured, such as BAAI/bge-small-en-v1.5.")
     stage: Stage = Field(

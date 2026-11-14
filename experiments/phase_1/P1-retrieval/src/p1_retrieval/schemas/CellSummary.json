@@ -172,7 +172,7 @@
   "description": "One cell's measures over one workload, condition and stage: a line of summaries.jsonl, which the decision rule\nand VERDICT.md read.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },
