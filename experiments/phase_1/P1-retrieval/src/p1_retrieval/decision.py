@@ -19,6 +19,12 @@ CONTROL = Cell(partition="recursive-json", embedded_text=None, breadcrumb="none"
 COMPARATOR = Cell(partition="operation", embedded_text="full", breadcrumb="none", retriever="dense", filter="off")
 
 
+def is_within_margin(difference: float) -> bool:
+    """Whether two recall@10 values differing by this much tie under the card's margin; exactly 3 points is a tie,
+    and isclose keeps a float difference such as 0.80 - 0.77 from falling just outside."""
+    return abs(difference) <= MARGIN or isclose(abs(difference), MARGIN)
+
+
 class Disqualified(Frozen):
     cell: Cell
     reasons: tuple[str, ...]
@@ -47,7 +53,7 @@ class Comparison(Frozen):
     @property
     def outcome(self) -> Literal["beats", "ties", "loses"]:
         difference = self.recall - self.versus_recall
-        if abs(difference) <= MARGIN or isclose(abs(difference), MARGIN):
+        if is_within_margin(difference):
             return "ties"
         return "beats" if difference > 0 else "loses"
 
@@ -98,8 +104,7 @@ def rank(rows: Sequence[CellSummary]) -> list[CellSummary]:
     if not rows:
         return []
     best = max(row.overall.recall[10] for row in rows)
-    within = [r for r in rows if best - r.overall.recall[10] <= MARGIN or isclose(best - r.overall.recall[10], MARGIN)]
-    return sorted(within, key=_sort_key)
+    return sorted((r for r in rows if is_within_margin(best - r.overall.recall[10])), key=_sort_key)
 
 
 def _disqualify(rows: Sequence[CellSummary]) -> list[Disqualified]:
@@ -134,8 +139,7 @@ def _find_conditional(rows: Sequence[CellSummary]) -> list[Cell]:
         none_recall = recall.get(cell.model_copy(update={"breadcrumb": "none"}))
         if cell.breadcrumb != "long" or none_recall is None:
             continue
-        difference = abs(long_recall - none_recall)
-        if difference > MARGIN and not isclose(difference, MARGIN):
+        if not is_within_margin(long_recall - none_recall):
             short.append(cell.model_copy(update={"breadcrumb": "short"}))
     return sorted(short, key=lambda cell: cell.id)
 

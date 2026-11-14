@@ -16,6 +16,7 @@ from p1_retrieval.decision import (
     COMPARATOR,
     CONTROL,
     FALSE_NEGATIVE_LIMIT,
+    MARGIN,
     Comparison,
     GridDecision,
     confirm,
@@ -175,7 +176,7 @@ def _report_confirmation(decision: GridDecision, summaries: list[CellSummary]) -
         "## Confirmation on W-REST and W-SOC",
         "",
         f"The carried configurations against the control cell {_name(CONTROL)} and operation + full + dense "
-        f"{_name(COMPARATOR)}; beat or tie is within 3 points of recall@10.",
+        f"{_name(COMPARATOR)}; beat or tie is within {MARGIN * 100:g} points of recall@10.",
         "",
         *_compared(confirmation.comparisons, "carried"),
         "",
@@ -372,7 +373,7 @@ def render_verdict(
         "",
         f"Recorded run at commit `{manifest.commit}`, manifest status {manifest.status}. Models: {revisions}. Written "
         "from the run's per-cell summaries, analysis output and manifest; the user rules on it at Gate 2. The margin "
-        "is 3 points of recall@10. A cell is named P.E.H.R.F, E left out where it does not apply.",
+        f"is {MARGIN * 100:g} points of recall@10. A cell is named P.E.H.R.F, E left out where it does not apply.",
         "",
         *_report_grid(decision, grid),
         "",
