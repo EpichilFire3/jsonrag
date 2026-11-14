@@ -38,7 +38,6 @@ class RunEnd(Frozen):
     tables: Mapping[str, str]
     failed_cells: tuple[FailedCell, ...] = ()
     stopped: bool = False
-    verdict: str | None = None
 
 
 def read_contract_versions() -> dict[str, str]:
@@ -79,9 +78,10 @@ def check_recordable(repo: Path) -> RunPermit:
 
 def finish_run(repo: Path, directory: Path, end: RunEnd, permit: RunPermit | None) -> RunManifest | None:
     """Write what a recorded run owes (permit from check_recordable), and nothing for a scratch run
-    (permit None). A stopped or partial run writes the finished cells' tables and its manifest, never
-    a verdict: the decision rule needs every cell. A run that failed cells and was then stopped by the
-    cap is `stopped`, with its failed cells listed."""
+    (permit None). A run writes the finished cells' tables and its manifest, whether complete, partial
+    or stopped, and never a verdict: VERDICT.md is written after the R analysis, by the P1 member, and
+    only for a complete run. A run that failed cells and was then stopped by the cap is `stopped`, with
+    its failed cells listed."""
     if permit is None:
         return None
     status = "stopped" if end.stopped else "partial" if end.failed_cells else "complete"
@@ -105,6 +105,4 @@ def finish_run(repo: Path, directory: Path, end: RunEnd, permit: RunPermit | Non
     for cell, table in end.tables.items():
         (directory / "results" / f"{cell}.tsv").write_text(table)
     (directory / "manifest.json").write_text(manifest.model_dump_json(indent=2) + "\n")
-    if status == "complete" and end.verdict is not None:
-        (directory / "verdict.md").write_text(end.verdict)
     return manifest

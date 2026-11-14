@@ -24,6 +24,7 @@ from types import SimpleNamespace
 import pytest
 
 from jsonrag_eval.contracts import RunManifest
+from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
 from p1_retrieval.analysis import run_analysis
 from p1_retrieval.contracts import Check
 from p1_retrieval.decision import COMPARATOR, CONTROL
@@ -475,6 +476,28 @@ def test_verdict_lists_each_ruling_under_its_own_heading(ruling, written_run):
 def test_flagged_ruling_heading_says_it_is_flagged_for_gate_2(ruling, written_run):
     (heading,) = [line for line in heading_lines(written_run.text) if ruling.title in line]
     assert heading.rstrip().endswith("(flagged for Gate 2)") is ruling.is_flagged
+
+
+def test_complete_recorded_run_directory_holds_exactly_one_verdict_file_named_verdict_md(
+    toy_repo, run_directory, run_end_fields, step_4_analysis, build_summary, cell_of
+):
+    directory = run_directory
+    end = RunEnd(**run_end_fields())
+    finish_run(toy_repo.path, directory, end, permit=RunPermit(commit=toy_repo.head()))
+    results = directory / "results"
+    results.mkdir(exist_ok=True)
+    summaries = run_summaries(build_summary, cell_of)
+    (results / "summaries.jsonl").write_text(
+        "".join(f"{summary.model_dump_json()}\n" for summary in summaries), encoding="utf-8"
+    )
+    copy_analysis(step_4_analysis, results)
+    write_verdict(directory, RULINGS)
+    verdict_files = sorted(
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file() and "verdict" in path.name.lower()
+    )
+    assert verdict_files == ["VERDICT.md"]
 
 
 def test_no_verdict_is_returned_for_a_directory_without_a_manifest(tmp_path, step_4_analysis, build_summary, cell_of):
