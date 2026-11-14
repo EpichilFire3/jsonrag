@@ -10,9 +10,7 @@ from jsonrag.contracts import Contract, Frozen
 from p1_retrieval.retrievers import RetrieverLevel
 from p1_retrieval.texts import BreadcrumbLevel, EmbeddedTextLevel
 
-Partition = Literal["window-512", "recursive-json", "leaf", "operation", "operation+component"]
-EmbeddedText = EmbeddedTextLevel
-Breadcrumb = BreadcrumbLevel
+PartitionLevel = Literal["window-512", "recursive-json", "leaf", "operation", "operation+component"]
 FilterLevel = Literal["off", "on"]
 
 
@@ -21,11 +19,11 @@ class PerQueryRow(Contract):
     tab-separated, headed by these field names) that the analysis reads."""
 
     schema_version: str = "0.1.0"
-    partition: Partition
-    embedded_text: EmbeddedText | None = Field(
+    partition: PartitionLevel
+    embedded_text: EmbeddedTextLevel | None = Field(
         description="Null for the partitions other than operation and operation+component."
     )
-    breadcrumb: Breadcrumb
+    breadcrumb: BreadcrumbLevel
     retriever: RetrieverLevel
     filter: FilterLevel
     embedding_model: str = Field(description="As configured, such as BAAI/bge-small-en-v1.5.")
@@ -43,11 +41,11 @@ class Cell(Frozen):
     """One combination of the card's design factors, P, E, H, R and F; the embedding model is held apart, so the
     re-check runs the same cell under another model."""
 
-    partition: Partition
-    embedded_text: EmbeddedText | None = Field(
+    partition: PartitionLevel
+    embedded_text: EmbeddedTextLevel | None = Field(
         description="Null for the partitions other than operation and operation+component."
     )
-    breadcrumb: Breadcrumb
+    breadcrumb: BreadcrumbLevel
     retriever: RetrieverLevel
     filter: FilterLevel
 
