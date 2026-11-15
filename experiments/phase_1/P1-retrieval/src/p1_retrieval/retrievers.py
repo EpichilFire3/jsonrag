@@ -8,9 +8,9 @@ from typing import Literal, cast, get_args
 
 import bm25s
 import numpy as np
+
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Constraint, Entry, Ranked, Retriever
-
 from p1_retrieval.constraints import admits
 
 RRF_CONSTANT = 60

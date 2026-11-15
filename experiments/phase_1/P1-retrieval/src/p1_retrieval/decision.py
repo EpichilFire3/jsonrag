@@ -6,10 +6,10 @@ from collections.abc import Iterable, Sequence
 from math import inf, isclose
 from typing import Literal
 
-from jsonrag_eval.queries import Workload
 from pydantic import Field
 
 from jsonrag.contracts import Frozen
+from jsonrag_eval.queries import Workload
 from p1_retrieval.contracts import Cell, CellSummary, Stage
 
 MARGIN = 0.03
