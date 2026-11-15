@@ -60,10 +60,11 @@ class FillError(Exception):
 
 
 class GpuCacheFiller:
-    """One fill: a private Kaggle dataset of texts and a private GPU kernel, both called name
-    ("<user>/<slug>", new for each fill), staged and downloaded under workdir. embedder is the CPU
-    reference the kernel's vectors are checked against. cli is the Kaggle command line, which reads
-    KAGGLE_API_TOKEN from the environment."""
+    """One fill: a private Kaggle dataset of texts called name ("<user>/<slug>", new for each fill)
+    and a private GPU kernel called name with "-kernel" appended (Kaggle refuses a kernel whose id is
+    the dataset's), staged and downloaded under workdir. embedder is the CPU reference the kernel's
+    vectors are checked against. cli is the Kaggle command line, which reads KAGGLE_API_TOKEN from
+    the environment."""
 
     def __init__(
         self,
@@ -79,6 +80,7 @@ class GpuCacheFiller:
         self._embedder = embedder
         self._data_class: DataClass = DATA_CLASSES[workload]
         self._name = name
+        self._kernel_name = f"{name}-kernel"
         self._workdir = workdir
         self._cli = cli
         # Opened first, so a workdir a git checkout would track is refused before any text is staged in it.
@@ -117,7 +119,7 @@ class GpuCacheFiller:
         (dataset / "dataset-metadata.json").write_text(json.dumps(dataset_metadata, indent=1))
         (kernel / "fill.py").write_text(self._render_kernel(mode))
         kernel_metadata = {
-            "id": self._name, "title": slug, "code_file": "fill.py", "language": "python",
+            "id": self._kernel_name, "title": f"{slug}-kernel", "code_file": "fill.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_tpu": False,
             "enable_internet": True, "machine_shape": ACCELERATOR, "dataset_sources": [self._name],
             "competition_sources": [], "kernel_sources": [], "model_sources": [],
@@ -131,11 +133,11 @@ class GpuCacheFiller:
         up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine."""
         if not texts:
             raise FillError("a fill needs at least one text")
-        self._run("kernels", "output", self._name, "-p", str(self._workdir / "output"))
+        self._run("kernels", "output", self._kernel_name, "-p", str(self._workdir / "output"))
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
         if len(found) < len(keys):
-            raise FillError(f"kernel {self._name} returned {len(found)} of {len(keys)} vectors; has it finished?")
+            raise FillError(f"kernel {self._kernel_name} returned {len(found)} of {len(keys)} vectors; has it finished?")
         vectors = np.stack(found)
         rows = {text: row for row, text in enumerate(texts)}
         # Seeded, so a rerun checks the same texts; drawn from distinct texts, so a repeat never takes a place.
@@ -144,6 +146,6 @@ class GpuCacheFiller:
         cosines = (here * there).sum(axis=1) / (np.linalg.norm(here, axis=1) * np.linalg.norm(there, axis=1))
         lowest = float(cosines.min())
         if not (np.isfinite(lowest) and lowest >= MIN_COSINE):
-            raise FillError(f"kernel {self._name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts")
+            raise FillError(f"kernel {self._kernel_name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts")
         cache.put(keys, vectors)
         return lowest
