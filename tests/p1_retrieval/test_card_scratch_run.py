@@ -20,6 +20,13 @@ and failing runs name their own re-check revision, which the cache key carries, 
 requests reach the stub while every bge-small vector comes from the cache the normal run filled. With
 no W-BIG document in the slice, the projection without W-BIG is the whole projection.
 
+A fourth run, the cap run, follows the projection run and names the projection run's re-check revision.
+The projection run stopped after its dry run, so the cache holds exactly the dry run's re-check vectors:
+the cap run's dry run has nothing to send and projects the rest at the configured list price, far under
+the cap, and the re-check goes on. Its stub prices the first re-check reply it sends at USD 2.75 and every
+later one at 0, so the logged spend reaches the cap on the first request after the dry run and the logged
+total is exactly 2.75 (tests/remote/test_spend_control.py: the call that reaches the cap raises).
+
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
 that lets a connection reach only a loopback address and records any other attempt.
 """
@@ -60,6 +67,7 @@ SCRATCH_CELLS = (
 # The card's cap and the projection run's prices (module docstring).
 CAP_USD = 2.50
 FIRST_REPLY_COST = 2.40
+CAP_REPLY_COST = 2.75
 RECHECK_MODEL = "openai/text-embedding-3-large"
 LIST_PRICE_PER_TOKEN = 1.3e-7
 
@@ -84,6 +92,10 @@ CONFIRMATION_CONDITIONS = {
 W_BIG_CONDITIONS = {("w-big", "own"), ("w-big", "w-big-all")}
 
 LATENCY_FIELDS = {"latency_p50", "latency_p95"}
+
+# The retrievers that use the re-check's remote embedding; a BM25 configuration sends nothing (run.pyi,
+# CardRun.recheck and CardRun.run_cells).
+REMOTE_RETRIEVERS = {"dense", "hybrid"}
 
 
 class PersonAsked(BaseException):
@@ -280,8 +292,11 @@ def fail_first_batch(stub):
     stub.respond = respond_failing
 
 
-def scratch_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, label, arrange_stub=None):
-    """One scratch run of the card from its configuration file, its stub arranged first."""
+def scratch_run(
+    tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, label, arrange_stub=None, revision=None
+):
+    """One scratch run of the card from its configuration file, its stub arranged first. The re-check
+    revision is stub-<label> unless one is given."""
     workspace = tmp_path_factory.mktemp(f"{label}-run")
     card_directory = workspace / "card-directory"
     card_directory.mkdir()
@@ -293,7 +308,7 @@ def scratch_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_ca
         workspace,
         card_directory=card_directory,
         cache=embedding_cache,
-        recheck=recheck_table(stub, f"stub-{label}", write_keys(workspace)),
+        recheck=recheck_table(stub, revision or f"stub-{label}", write_keys(workspace)),
         documents=corpus_slice.documents,
     )
     report = []
@@ -338,10 +353,25 @@ def failing_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_ca
     )
 
 
+@pytest.fixture(scope="module")
+def cap_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, projection_run):
+    costs = itertools.chain([CAP_REPLY_COST], itertools.repeat(0.0))
+    return scratch_run(
+        tmp_path_factory,
+        make_provider_stub,
+        corpus_slice,
+        embedding_cache,
+        "cap",
+        lambda stub: price_replies(stub, costs),
+        revision="stub-projection",
+    )
+
+
 EVERY_RUN = [
     pytest.param("normal_run", id="normal"),
     pytest.param("projection_run", id="stopped-by-the-projection"),
     pytest.param("failing_run", id="partial-after-a-provider-failure"),
+    pytest.param("cap_run", id="stopped-by-the-logged-spend"),
 ]
 
 
@@ -501,6 +531,16 @@ def test_every_grid_summary_carries_the_cells_correctness_checks(normal_run):
     assert (grid != [], [summary.cell.id for summary in grid if not summary.checks]) == (True, [])
 
 
+# Criterion 9, Failure 17: a cell is never dropped from the tables, whatever its checks; the disqualified
+# listing is the decision rule's and VERDICT.md's (tests/p1_retrieval/test_decision_disqualification.py,
+# test_verdict_writing.py).
+
+
+def test_every_grid_cell_of_the_slice_has_its_per_query_rows_in_the_tables(normal_run):
+    tabled = {row_cell_id(row) for row in normal_run.outcome.rows["grid"]}
+    assert set(SCRATCH_CELLS) - tabled == set()
+
+
 # Criterion 10, Behaviour 11: the re-check through the factory's HTTP embedder with data_collection
 # deny, its first configuration a dry run.
 
@@ -535,6 +575,33 @@ def test_stopped_run_reports_the_cap_and_the_logged_total(projection_run):
     assert {CAP_USD, FIRST_REPLY_COST} - stated_amounts(projection_run.report) == set()
 
 
+def test_projection_that_stops_the_run_is_over_the_cap_without_w_big(projection_run):
+    assert projection_run.outcome.measured["recheck_projected_usd_no_w_big"] > CAP_USD
+
+
+# Criterion 11, Failure 18: logged spend reaching the cap stops the run while the projection is under it.
+
+
+def test_dry_run_with_nothing_to_send_projects_under_the_cap_so_the_recheck_goes_on(cap_run):
+    assert cap_run.outcome.measured["recheck_projected_usd_no_w_big"] < CAP_USD
+
+
+def test_logged_spend_reaching_the_cap_stops_the_run(cap_run):
+    assert cap_run.outcome.status == "stopped"
+
+
+def test_run_stopped_by_the_logged_spend_reports_the_cap_and_the_logged_total(cap_run):
+    assert {CAP_USD, CAP_REPLY_COST} - stated_amounts(cap_run.report) == set()
+
+
+def test_run_stopped_by_the_logged_spend_keeps_the_recheck_cells_it_finished(cap_run, projection_run):
+    assert recheck_results(projection_run) - recheck_results(cap_run) == set()
+
+
+def test_run_stopped_by_the_logged_spend_records_fewer_recheck_cells_than_a_complete_run(cap_run, normal_run):
+    assert recheck_results(cap_run) < recheck_results(normal_run)
+
+
 # Criterion 12, Failure 19: a cell failing past the retries.
 
 
@@ -549,6 +616,13 @@ def test_failed_cell_fails_with_the_providers_error(failing_run):
 def test_failed_cell_is_not_recorded_while_the_stages_other_cells_finish(failing_run, normal_run):
     finished = recheck_results(failing_run)
     assert (finished < recheck_results(normal_run), finished != set()) == (True, True)
+
+
+def test_provider_failure_leaves_unrecorded_only_recheck_cells_that_embed_remotely(failing_run, normal_run):
+    cells = {summary.cell.id: summary.cell for summary in summaries_at(normal_run, "recheck")}
+    unrecorded = recheck_results(normal_run) - recheck_results(failing_run)
+    retrievers = {cells[cell_id].retriever for cell_id, _, _ in unrecorded}
+    assert (unrecorded != set(), retrievers - REMOTE_RETRIEVERS) == (True, set())
 
 
 # Criterion 13, Failure 21: an endpoint the routing guard forbids for W-REST content stops the run before
