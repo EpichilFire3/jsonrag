@@ -3,7 +3,7 @@
   "description": "One query retrieved under one cell: a row of the per-query result tables (per_query*.tsv,\ntab-separated, headed by these field names) that the analysis reads.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },

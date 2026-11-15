@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import TypedDict
 
 from p1_retrieval.contracts import PerQueryRow
 
@@ -21,6 +22,12 @@ DEFAULT_SEED = 20261112
 DEFAULT_TIMEOUT = 4 * 3600
 
 
+class RVersions(TypedDict):
+    R: str
+    lme4: str
+    emmeans: str
+
+
 def find_missing_r() -> list[str]:
     """Names of whichever of Rscript, lme4 and emmeans is absent; empty when the analysis can run."""
     if shutil.which("Rscript") is None:
@@ -28,6 +35,15 @@ def find_missing_r() -> list[str]:
     probe = " ".join(f'if (!requireNamespace("{p}", quietly = TRUE)) cat("{p}\\n");' for p in R_PACKAGES)
     done = subprocess.run(["Rscript", "-e", probe], capture_output=True, text=True, check=True, timeout=120)
     return done.stdout.split()
+
+
+def read_r_versions() -> RVersions:
+    """R's version string and the installed lme4 and emmeans versions, for the run manifest."""
+    packages = ", ".join(f'as.character(packageVersion("{p}"))' for p in R_PACKAGES)
+    probe = f'cat(R.version.string, {packages}, sep = "\\t")'
+    done = subprocess.run(["Rscript", "-e", probe], capture_output=True, text=True, check=True, timeout=120)
+    r, lme4, emmeans = done.stdout.split("\t")
+    return RVersions(R=r, lme4=lme4, emmeans=emmeans)
 
 
 def run_analysis(tables: Path, seed: int = DEFAULT_SEED, timeout: float = DEFAULT_TIMEOUT) -> str:

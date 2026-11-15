@@ -42,10 +42,11 @@ Modules are listed at module level, not file level.
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
-  tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
-  and writes a recorded run's tables and manifest (the
-  verdict is written after the R analysis, not by the run end); `queries`
-  loads queries and gold labels from the built corpus; `locators` gives
+  tree, HEAD reachable from `development`, no frozen-tier contract, and no
+  contract of the experiment's own it is given, at 0.x) and writes a
+  recorded run's tables and manifest (the verdict is written after the R
+  analysis, not by the run end); `queries` loads queries and gold labels
+  from the built corpus; `locators` gives
   every producer the minimal pointers a window, recursive-json chunk or
   segment covers; `scoring` attributes hits to operations, measures each
   query and reports the measures per workload, style, size quartile,
@@ -91,6 +92,18 @@ Modules are listed at module level, not file level.
   text (Normalized Path and value) and the chunk's own text, each under the
   breadcrumb level none, short or long; one text feeds the dense and the BM25
   index, and none is stored in a unit record.
+  `run` is the card's one entry point (`python -m p1_retrieval.run card.toml
+  [--scratch]`, configured by `card.toml`): it runs the grid, the
+  conditional short-breadcrumb cells, the confirmation and the embedding
+  re-check in one run, applying `decision` between stages, and writes the
+  outputs through `jsonrag_eval.runs`, then the analysis and VERDICT.md;
+  it holds one workload and one index build in memory at a time, so a
+  card run fits about 3 GB;
+  `indexes` cuts each document under an index build, holds a query scope's
+  index and fills one model's vectors through the embedding cache, in
+  model calls bounded by padded tokens;
+  `measures` runs a cell over a scope and computes its per-query rows and
+  per-cell summary.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.

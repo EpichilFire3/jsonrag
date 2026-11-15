@@ -18,6 +18,9 @@ import csv
 import json
 import math
 import random
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -494,3 +497,41 @@ def regular_run(tmp_path_factory, table_version):
         write_per_query_table(directory, name, drawn_rows(rng, queries, table_version))
     run_analysis(directory)
     return AnalysisOutputs(directory)
+
+
+# R code printing, one per line, the package libraries R searches besides its base library.
+LIBRARIES_BESIDE_THE_BASE = 'cat(setdiff(normalizePath(.libPaths()), normalizePath(.Library)), sep = "\\n")'
+
+# The environment variables naming R's start-up files. Each is pointed at an empty file so that no
+# user or site start-up file can put the real libraries back on R's search path.
+R_START_UP_FILES = ("R_ENVIRON", "R_ENVIRON_USER", "R_PROFILE", "R_PROFILE_USER")
+
+
+@pytest.fixture
+def r_library_without(tmp_path, monkeypatch):
+    """Make R see every installed package except the ones named, with Rscript still on the path. Shared
+    by the R presence check's tests and the card entry point's R refusal tests."""
+    listed = subprocess.run(
+        [shutil.which("Rscript"), "-e", LIBRARIES_BESIDE_THE_BASE],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    libraries = [Path(line) for line in listed.stdout.splitlines()]
+    installed = {package.name: package for library in reversed(libraries) for package in library.iterdir()}
+    empty_file = tmp_path / "empty"
+    empty_file.write_text("")
+
+    def without(*hidden):
+        library = tmp_path / "library"
+        library.mkdir()
+        kept = {name: package for name, package in installed.items() if name not in hidden}
+        for name, package in kept.items():
+            (library / name).symlink_to(package)
+        monkeypatch.setenv("R_LIBS_USER", str(library))
+        monkeypatch.setenv("R_LIBS_SITE", str(library))
+        monkeypatch.delenv("R_LIBS", raising=False)
+        for variable in R_START_UP_FILES:
+            monkeypatch.setenv(variable, str(empty_file))
+
+    return without
