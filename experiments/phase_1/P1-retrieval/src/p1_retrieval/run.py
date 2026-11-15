@@ -367,7 +367,8 @@ class CardRun:
         embedding unless remote gives a workload's re-check vectors. A build's cuts and vectors are released before the
         next and a workload's graphs after its builds, read again when a later stage needs them (W-GURU's graphs hold
         0.45 GB resident, measured; reading them again takes about a minute). A provider error while one build's texts
-        are embedded fails that build's cells on that workload; the others go on. The spend cap propagates."""
+        are embedded fails the build's dense and hybrid cells on that workload, the only ones that use the remote
+        embedding; its BM25 cells and the other builds go on. The spend cap propagates."""
         builds: dict[Build, list[Cell]] = {}
         for cell in cells:
             builds.setdefault(Build.of(cell), []).append(cell)
@@ -379,20 +380,14 @@ class CardRun:
             for build, members in builds.items():
                 started = time.monotonic()
                 try:
-                    count = self._run_build(stage, build, members, workload, conditions, vectors, remote is None)
-                except ProviderError as error:
-                    self.failed += [
-                        FailedCell(cell=f"{stage} {workload} {cell.id}", error=str(error)) for cell in members
-                    ]
-                    self.report(f"{stage} {build.id} on {workload}: FAILED, {error}")
-                    continue
+                    count, ran = self._run_build(stage, build, members, workload, conditions, vectors, remote is None)
                 finally:
                     vectors.forget("document")
                 elapsed = time.monotonic() - started
                 peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
                 self.report(
-                    f"{stage} {build.id} on {workload}: {len(members)} cells, {count} texts, {elapsed:.1f} s, peak RSS "
-                    f"{peak} MB ({', '.join(c.id for c in members)})"
+                    f"{stage} {build.id} on {workload}: {len(ran)} cells, {count} texts, {elapsed:.1f} s, peak RSS "
+                    f"{peak} MB ({', '.join(c.id for c in ran)})"
                 )
             del self._corpora[workload]
 
@@ -405,13 +400,21 @@ class CardRun:
         conditions: Sequence[tuple[Workload, str]],
         vectors: Embeddings,
         is_local: bool,
-    ) -> int:
+    ) -> tuple[int, list[Cell]]:
+        """The build's text count and the cells that ran: a provider error filling the vectors fails the dense and
+        hybrid cells, recorded as failed, and the others run."""
         corpus = self.read(workload)
         pieces = {file: Piece(build, graph, self.window) for file, graph in corpus.graphs.items()}
         texts = [text for piece in pieces.values() for entry in piece.texts for text in entry]
-        if any(cell.retriever in ("dense", "hybrid") for cell in cells):
-            vectors.fill(texts, "document")
-            vectors.fill([query.text for query in corpus.queries], "query")
+        embeds = [cell for cell in cells if cell.retriever in ("dense", "hybrid")]
+        if embeds:
+            try:
+                vectors.fill(texts, "document")
+                vectors.fill([query.text for query in corpus.queries], "query")
+            except ProviderError as error:
+                self.failed += [FailedCell(cell=f"{stage} {workload} {cell.id}", error=str(error)) for cell in embeds]
+                self.report(f"{stage} {build.id} on {workload}: FAILED {len(embeds)} embedding cells, {error}")
+                cells = [cell for cell in cells if cell not in embeds]
         embedder = vectors.view(self.local if is_local else None)
         for condition in (condition for w, condition in conditions if w == workload):
             answers: dict[Cell, list[Answer]] = {cell: [] for cell in cells}
@@ -422,11 +425,11 @@ class CardRun:
             for cell, answered in answers.items():
                 self._record(stage, cell, answered, workload, condition, pieces, vectors.embedder)
         if build.partition == "recursive-json" and stage == "grid" and workload == "w-guru":
-            self.measured |= {
-                "recursive_json_chunks": sum(len(piece.hits) for piece in pieces.values()),
-                "recursive_json_over_window": sum(piece.oversized or 0 for piece in pieces.values()),
-            }
-        return len(texts)
+            self.measured.update(
+                recursive_json_chunks=sum(len(piece.hits) for piece in pieces.values()),
+                recursive_json_over_window=sum(piece.oversized or 0 for piece in pieces.values()),
+            )
+        return len(texts), list(cells)
 
     def _record(
         self,
