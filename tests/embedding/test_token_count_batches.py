@@ -6,7 +6,10 @@ Every literal count is hand-derived from the model's WordPiece tokenizer the way
 tests/embedding/test_local_embedder.py derives it: [CLS] and [SEP] add two tokens to every text,
 and "hello" is one token, so n words of "hello" are n + 2 tokens in either mode. The batch sizes
 are chosen past any plausible internal batch, so a count crosses several batch boundaries in one
-call; 5,003 and 5,004 are prime-adjacent so no batch size from 2 to 5,002 divides them evenly.
+call. The literal batch is 5,003 texts, a prime, so for every internal batch size from 2 to 5,002
+its last batch is a partial one. The chunk-equality batch is 5,004 texts, the twelve mixed texts
+repeated 417 times, and it is compared with the same texts counted in chunks of 1, 7, 1,000 and
+5,003.
 """
 
 import pytest
@@ -18,17 +21,19 @@ LONG_TEXT = "hello " * 300
 # One one-token word: 3 tokens.
 SHORT_TEXT = "hello"
 
-# One text of each string class edge-cases.md names for strings; their counts are not
+# "Given any texts" (ticket #35): one text each of empty, whitespace only, punctuation, precomposed
+# accents, combining accents, CJK, emoji with joiners, a zero-width space, control characters, an
+# SQL fragment, the literal string null, and a text over the input limit. Their counts are not
 # hand-derivable, so they are only compared between one call and chunked calls.
 MIXED_TEXTS = [
     "",
     "   ",
     "hello, world!",
-    "naïve café",
-    "été combining accents",
+    "na\N{LATIN SMALL LETTER I WITH DIAERESIS}ve caf\N{LATIN SMALL LETTER E WITH ACUTE}",
+    "e\N{COMBINING ACUTE ACCENT}te\N{COMBINING ACUTE ACCENT} combining accents",
     "日本語のテキストを数える",
-    "family \U0001F468‍\U0001F469‍\U0001F467 emoji with joiners",
-    "zero​width",
+    "family \U0001F468\N{ZERO WIDTH JOINER}\U0001F469\N{ZERO WIDTH JOINER}\U0001F467 emoji with joiners",
+    "zero\N{ZERO WIDTH SPACE}width",
     "tab\tand\nnewline\r\n",
     "SELECT * FROM leaves; -- not a query",
     "null",

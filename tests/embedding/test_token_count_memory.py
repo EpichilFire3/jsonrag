@@ -11,8 +11,11 @@ resident set just before the call, with the counts.
 The batch is 50,000 texts of 200 one-token words, 202 tokens each with [CLS] and [SEP]: 10,100,000
 tokens. Holding every encoding at once keeps all of them alive, at least 32 bytes each in ids, masks
 and offsets before any token string, over 300 MB. One batch of up to about a thousand such texts is a
-few tens of MB. The budget sits between the two (ruling in .implement-tests/35.md). The texts are one
-string repeated, so the input list itself is 400 KB and lies under the resident set before the call.
+few tens of MB. The ticket gives no number for the bound, only that the count "should hold memory
+bounded by its batch, as embedding already does", so the budget of 128 MiB sits between the two: a
+count that holds every encoding exceeds it, and one that holds a batch of up to about a thousand
+texts stays under it. The texts are one string repeated, so the input list itself is 400 KB and lies
+under the resident set before the call.
 """
 
 import json
