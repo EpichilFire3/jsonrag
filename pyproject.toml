@@ -26,6 +26,11 @@ dev = [
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
 
+[tool.ruff]
+# One root for every workspace member, so import order resolves the same from any directory.
+line-length = 120
+src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src"]
+
 [tool.pytest]
 testpaths = ["tests"]
 
