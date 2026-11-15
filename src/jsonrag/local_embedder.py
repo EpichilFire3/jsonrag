@@ -72,7 +72,9 @@ class LocalEmbedder(Embedder):
         return self._limit
 
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
-        return [len(e.ids) for e in self._counter.encode_batch(list(texts))]
+        # Encodings of a whole partition held at once ran a 7 GB machine out of memory (224,017 texts), so
+        # only one batch's encodings are alive at a time, as in embed.
+        return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
         rows = [self._embed_batch(batch) for batch in batched(texts, _BATCH)]
