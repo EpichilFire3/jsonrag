@@ -11,6 +11,8 @@
 .devops/
 .ship/
 .diagnose/
+.dispatch/
+.oneshot/
 .worktrees/
 .trail/
 .claude/*
@@ -29,6 +31,14 @@ nohup.out
 # python caches
 __pycache__/
 *.py[cod]
+.venv/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
 
 # evaluation corpus data (third-party files; rebuild with eval/corpus scripts)
 eval/corpus/data/
