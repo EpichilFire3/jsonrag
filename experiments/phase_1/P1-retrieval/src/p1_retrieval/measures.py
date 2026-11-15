@@ -5,11 +5,11 @@ from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 import numpy as np
-from jsonrag_eval.queries import Query, Workload
-from jsonrag_eval.scoring import Strata, report, score
 
 from jsonrag.contracts import Hit
 from jsonrag.protocols import Embedder
+from jsonrag_eval.queries import Query, Workload
+from jsonrag_eval.scoring import Strata, report, score
 from p1_retrieval.contracts import Cell, CellSummary, Check, PerQueryRow, Stage
 from p1_retrieval.indexes import Piece, Scope
 from p1_retrieval.partitions import expand_components

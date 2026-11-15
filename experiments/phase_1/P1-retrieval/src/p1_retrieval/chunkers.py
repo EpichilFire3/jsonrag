@@ -82,7 +82,7 @@ def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Hit]
     Those are counted, not cut. A scalar or null document has no keys to split at and raises ValueError."""
     if not isinstance(document, dict | list):
         # The document's shape is the value in error, which the contract (ValueError) refuses.
-        raise ValueError(  # noqa: TRY004
+        raise ValueError(
             f"{name} is not a JSON object or array, so recursive-json has no keys to split at"
         )
     # split_json annotates a dict but converts a top-level list to one first when convert_lists is on.

@@ -8,13 +8,13 @@ from itertools import pairwise
 from typing import NamedTuple
 
 import numpy as np
-from jsonrag_eval.queries import Operation
-from jsonrag_eval.scoring import operation_root, overlaps
 
 from jsonrag.contracts import InputMode, NodeId, Segment, UnitGraph
 from jsonrag.embedding_cache import flag_truncated, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 from jsonrag.provisional import Entry
+from jsonrag_eval.queries import Operation
+from jsonrag_eval.scoring import operation_root, overlaps
 from p1_retrieval.chunkers import count_o200k_tokens, count_oversized, cut_windows, split_recursive_json
 from p1_retrieval.contracts import Cell, PartitionLevel
 from p1_retrieval.filters import RuleFilter

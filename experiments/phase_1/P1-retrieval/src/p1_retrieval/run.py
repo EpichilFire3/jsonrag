@@ -20,13 +20,6 @@ from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
 
 import tiktoken
-from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.contracts import FailedCell
-from jsonrag_eval.queries import Query, Workload, load_queries
-from jsonrag_eval.routing import Provider
-from jsonrag_eval.runs import RunEnd, RunPermit, RunRefused, check_recordable, finish_run
-from jsonrag_eval.scoring import Strata, stratify
-from jsonrag_eval.spend import CostLog, SpendCapReached
 from pydantic import Field
 
 from jsonrag.contracts import Diagnostic, Frozen, UnitGraph
@@ -36,6 +29,13 @@ from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag.remote import ProviderError, ProviderPreferences
+from jsonrag_eval.clients import ClientFactory
+from jsonrag_eval.contracts import FailedCell
+from jsonrag_eval.queries import Query, Workload, load_queries
+from jsonrag_eval.routing import Provider
+from jsonrag_eval.runs import RunEnd, RunPermit, RunRefused, check_recordable, finish_run
+from jsonrag_eval.scoring import Strata, stratify
+from jsonrag_eval.spend import CostLog, SpendCapReached
 from p1_retrieval.analysis import DEFAULT_SEED, DEFAULT_TIMEOUT, find_missing_r, read_r_versions, run_analysis
 from p1_retrieval.chunkers import calibrate_window
 from p1_retrieval.contracts import CONTRACTS, Cell, CellSummary, FilterLevel, PartitionLevel, PerQueryRow, Stage
