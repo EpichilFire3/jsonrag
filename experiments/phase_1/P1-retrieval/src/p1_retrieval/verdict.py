@@ -7,10 +7,10 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from jsonrag_eval.contracts import RunManifest
 from pydantic import AliasChoices, Field
 
 from jsonrag.contracts import Frozen
+from jsonrag_eval.contracts import RunManifest
 from p1_retrieval.contracts import Cell, CellSummary
 from p1_retrieval.decision import (
     COMPARATOR,

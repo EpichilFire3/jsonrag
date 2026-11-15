@@ -7,12 +7,12 @@ import json
 from bisect import bisect_left
 from collections.abc import Collection, Iterator, Mapping, Sequence
 
-from jsonrag_eval.locators import SegmentLocator
 from pydantic import JsonValue
 
 from jsonrag.contracts import Hit, NodeId, Segment, UnitGraph, UnitRecord
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.provisional import PartitionStrategy, Ranked
+from jsonrag_eval.locators import SegmentLocator
 
 # RFC 9535, section 2.7: a member name in a Normalized Path escapes its quote, its backslash and every control
 # character, the five with a short form by that form.

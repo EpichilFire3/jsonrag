@@ -8,12 +8,11 @@ from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
-from jsonrag_eval.queries import Operation
-from jsonrag_eval.scoring import counts_for
-
 from jsonrag.contracts import Hit, Leaf, UnitGraph
 from jsonrag.pointers import unescape
 from jsonrag.provisional import Constraint
+from jsonrag_eval.queries import Operation
+from jsonrag_eval.scoring import counts_for
 from p1_retrieval.constraints import admits
 
 _TAG = re.compile(r"/tags/\d+")
