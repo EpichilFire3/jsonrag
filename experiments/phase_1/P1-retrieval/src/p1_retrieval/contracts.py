@@ -2,11 +2,11 @@
 from pathlib import Path
 from typing import Literal
 
-from jsonrag_eval.queries import Style, Workload
-from jsonrag_eval.scoring import Row
 from pydantic import Field
 
 from jsonrag.contracts import Contract, Frozen
+from jsonrag_eval.queries import Style, Workload
+from jsonrag_eval.scoring import Row
 from p1_retrieval.retrievers import RetrieverLevel
 from p1_retrieval.texts import BreadcrumbLevel, EmbeddedTextLevel
 
