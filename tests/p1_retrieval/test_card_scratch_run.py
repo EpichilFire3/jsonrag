@@ -27,6 +27,15 @@ the cap, and the re-check goes on. Its stub prices the first re-check reply it s
 later one at 0, so the logged spend reaches the cap on the first request after the dry run and the logged
 total is exactly 2.75 (tests/remote/test_spend_control.py: the call that reaches the cap raises).
 
+A fifth run, the W-BIG run, follows the normal run, names the normal run's re-check revision and adds the
+W-BIG document with the fewest operations to the slice, at a configured price of USD 1 a token. The
+normal run re-checked W-GURU and W-REST whole, so the cache leaves the dry run and the rest of the
+W-GURU and W-REST re-check nothing to send: the dry run projects at the configured price, the
+projection without W-BIG is under the cap, and the projection with W-BIG, priced at USD 1 for each of
+its tokens, is over it. The W-BIG part is dropped and reported and the re-check goes on (card, Addendum
+1 D; implementer ruling "within the cap is strictly under it"). The run's confirmation runs W-BIG per
+specification and under the W-BIG union, embedded locally with bge-small.
+
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
 that lets a connection reach only a loopback address and records any other attempt.
 """
@@ -40,6 +49,7 @@ import json
 import re
 import socket
 import threading
+import time
 from collections import defaultdict
 from types import SimpleNamespace
 
@@ -68,6 +78,13 @@ SCRATCH_CELLS = (
 CAP_USD = 2.50
 FIRST_REPLY_COST = 2.40
 CAP_REPLY_COST = 2.75
+# The W-BIG run's configured price: USD 1 a token, so any W-BIG re-check text of three or more tokens
+# projects over the cap.
+W_BIG_PRICE_PER_TOKEN = 1.0
+# The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a), and the latency run's
+# clock step, over it.
+LATENCY_LIMIT_SECONDS = 0.2
+CLOCK_STEP_SECONDS = 0.25
 RECHECK_MODEL = "openai/text-embedding-3-large"
 LIST_PRICE_PER_TOKEN = 1.3e-7
 
@@ -293,10 +310,20 @@ def fail_first_batch(stub):
 
 
 def scratch_run(
-    tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, label, arrange_stub=None, revision=None
+    tmp_path_factory,
+    make_provider_stub,
+    corpus_slice,
+    embedding_cache,
+    label,
+    arrange_stub=None,
+    revision=None,
+    documents=None,
+    price_per_token=LIST_PRICE_PER_TOKEN,
+    arrange_run=None,
 ):
-    """One scratch run of the card from its configuration file, its stub arranged first. The re-check
-    revision is stub-<label> unless one is given."""
+    """One scratch run of the card from its configuration file, its stub arranged first and arrange_run
+    given the run's monkeypatch. The re-check revision is stub-<label> and the documents the slice's
+    unless given."""
     workspace = tmp_path_factory.mktemp(f"{label}-run")
     card_directory = workspace / "card-directory"
     card_directory.mkdir()
@@ -308,14 +335,18 @@ def scratch_run(
         workspace,
         card_directory=card_directory,
         cache=embedding_cache,
-        recheck=recheck_table(stub, revision or f"stub-{label}", write_keys(workspace)),
-        documents=corpus_slice.documents,
+        recheck=recheck_table(
+            stub, revision or f"stub-{label}", write_keys(workspace), price_per_token=price_per_token
+        ),
+        documents=documents or corpus_slice.documents,
     )
     report = []
     off_machine = []
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
+            if arrange_run is not None:
+                arrange_run(patch)
             outcome = run_card(path, is_scratch=True, report=report.append)
     finally:
         stub.stop()
@@ -367,11 +398,72 @@ def cap_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache,
     )
 
 
+@pytest.fixture(scope="module")
+def w_big_document(corpus_root):
+    """The W-BIG document with the fewest operations."""
+    big = workload_directory(corpus_root, "w-big")
+    return min((count_operations(load(big, name).document), name) for name in documents_of(big))[1]
+
+
+@pytest.fixture(scope="module")
+def w_big_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run, w_big_document):
+    return scratch_run(
+        tmp_path_factory,
+        make_provider_stub,
+        corpus_slice,
+        embedding_cache,
+        "w-big",
+        revision="stub-normal",
+        documents={**corpus_slice.documents, "w-big": [w_big_document]},
+        price_per_token=W_BIG_PRICE_PER_TOKEN,
+    )
+
+
+class SteppedClock:
+    """The clock the retrievers' timing wrapper reads (Bundle, round 4, a): perf_counter moves on by step at
+    every reading, so every query's latency is at least step; the rest of the time module is the real one."""
+
+    def __init__(self, step):
+        self._step = step
+        self._readings = itertools.count()
+        self._lock = threading.Lock()
+
+    def perf_counter(self):
+        with self._lock:
+            return next(self._readings) * self._step
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
+def pin_retriever_clock(patch):
+    patch.setattr("p1_retrieval.retrievers.time", SteppedClock(CLOCK_STEP_SECONDS))
+
+
+@pytest.fixture(scope="module")
+def latency_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run):
+    return scratch_run(
+        tmp_path_factory,
+        make_provider_stub,
+        corpus_slice,
+        embedding_cache,
+        "latency",
+        revision="stub-normal",
+        arrange_run=pin_retriever_clock,
+    )
+
+
+# The runs whose re-check sends requests, and every run.
 EVERY_RUN = [
     pytest.param("normal_run", id="normal"),
     pytest.param("projection_run", id="stopped-by-the-projection"),
     pytest.param("failing_run", id="partial-after-a-provider-failure"),
     pytest.param("cap_run", id="stopped-by-the-logged-spend"),
+]
+ALL_RUNS = [
+    *EVERY_RUN,
+    pytest.param("w_big_run", id="w-big-part-dropped"),
+    pytest.param("latency_run", id="every-cell-over-the-latency-limit"),
 ]
 
 
@@ -510,7 +602,7 @@ def test_w_soc_row_counts_the_operations_of_every_service_file_of_its_domain(nor
 # Criterion 5, Behaviour 10: everything but the stubbed re-check stays on this machine.
 
 
-@pytest.mark.parametrize("run", EVERY_RUN)
+@pytest.mark.parametrize("run", ALL_RUNS)
 def test_scratch_run_opens_no_connection_off_this_machine(run, request):
     assert request.getfixturevalue(run).off_machine == []
 
@@ -518,7 +610,7 @@ def test_scratch_run_opens_no_connection_off_this_machine(run, request):
 # Criterion 8, Behaviour 9 and 14: a scratch run writes nothing in the card's directory, whatever its end.
 
 
-@pytest.mark.parametrize("run", EVERY_RUN)
+@pytest.mark.parametrize("run", ALL_RUNS)
 def test_scratch_run_writes_no_table_manifest_analysis_or_verdict(run, request):
     assert sorted(request.getfixturevalue(run).card_directory.rglob("*")) == []
 
@@ -539,6 +631,59 @@ def test_every_grid_summary_carries_the_cells_correctness_checks(normal_run):
 def test_every_grid_cell_of_the_slice_has_its_per_query_rows_in_the_tables(normal_run):
     tabled = {row_cell_id(row) for row in normal_run.outcome.rows["grid"]}
     assert set(SCRATCH_CELLS) - tabled == set()
+
+
+# Criterion 9, Failure 17, through the runner: the latency run's pinned clock puts every query at 250 ms or
+# more, over the card's 200 ms limit, so every retriever and with it every grid cell is disqualified; the
+# cells stay in the tables, the runner's decision report lists each, carries none, and the run goes on
+# (Bundle, round 4, b and c).
+
+
+def disqualified_by_latency(run):
+    """The slice's grid cells the report lists as disqualified for their retriever's p95 latency over 200 ms,
+    in the line Bundle round 4 (c) gives."""
+    return {
+        cell
+        for cell in SCRATCH_CELLS
+        for line in run.report
+        if re.match(
+            rf"  disqualified {re.escape(cell)}: .*retriever {re.escape(cell.split('.')[-2])} p95 latency "
+            r"\d+(?:\.\d+)? ms \(in [^)]+\) above 200 ms",
+            line,
+        )
+    }
+
+
+def test_grid_summaries_of_the_latency_run_hold_a_p95_over_the_limit(latency_run):
+    p95s = [summary.latency_p95 for summary in summaries_at(latency_run, "grid")]
+    assert (p95s != [], [p95 for p95 in p95s if p95 <= LATENCY_LIMIT_SECONDS]) == (True, [])
+
+
+def test_cell_over_the_latency_limit_is_listed_as_disqualified_by_the_runner(latency_run):
+    assert disqualified_by_latency(latency_run) == set(SCRATCH_CELLS)
+
+
+def test_cell_over_the_latency_limit_keeps_its_per_query_rows_in_the_tables(latency_run):
+    tabled = {row_cell_id(row) for row in latency_run.outcome.rows["grid"]}
+    assert set(SCRATCH_CELLS) - tabled == set()
+
+
+def test_cell_over_the_latency_limit_keeps_its_summary(latency_run):
+    summarised = {summary.cell.id for summary in summaries_at(latency_run, "grid")}
+    assert set(SCRATCH_CELLS) - summarised == set()
+
+
+def test_grid_with_every_cell_disqualified_carries_no_configuration(latency_run):
+    assert "grid decision: carried none" in "\n".join(latency_run.report)
+
+
+def test_run_with_every_grid_cell_disqualified_goes_on_to_complete(latency_run):
+    assert latency_run.outcome.status == "complete"
+
+
+def test_confirmation_after_carrying_none_runs_only_the_control_cell_and_operation_full_dense(latency_run):
+    confirmed = {summary.cell.id for summary in summaries_at(latency_run, "confirmation")}
+    assert confirmed == {CONTROL.id, COMPARATOR.id}
 
 
 # Criterion 10, Behaviour 11: the re-check through the factory's HTTP embedder with data_collection
@@ -600,6 +745,46 @@ def test_run_stopped_by_the_logged_spend_keeps_the_recheck_cells_it_finished(cap
 
 def test_run_stopped_by_the_logged_spend_records_fewer_recheck_cells_than_a_complete_run(cap_run, normal_run):
     assert recheck_results(cap_run) < recheck_results(normal_run)
+
+
+# Criterion 11, Addendum 1 D: a projection over the cap with W-BIG and under it without drops the W-BIG
+# part, reports it, and the re-check goes on.
+
+
+def test_w_big_run_projects_over_the_cap_with_w_big_and_under_it_without(w_big_run):
+    measured = w_big_run.outcome.measured
+    projections = (measured["recheck_projected_usd"], measured["recheck_projected_usd_no_w_big"])
+    assert (projections[0] > CAP_USD, projections[1] < CAP_USD) == (True, True)
+
+
+def test_w_big_part_projected_over_the_cap_is_dropped_from_the_recheck(w_big_run):
+    assert "w-big" not in {summary.workload for summary in summaries_at(w_big_run, "recheck")}
+
+
+def test_dropped_w_big_part_sends_nothing_to_the_recheck_endpoint(w_big_run):
+    assert embeddings_requests(w_big_run) == []
+
+
+def test_dropped_w_big_part_is_reported(w_big_run):
+    lines = [line.lower() for line in w_big_run.report]
+    assert [line for line in lines if "w-big" in line and ("drop" in line or "skip" in line)] != []
+
+
+def test_recheck_goes_on_to_complete_after_the_w_big_part_is_dropped(w_big_run):
+    assert w_big_run.outcome.status == "complete"
+
+
+def test_recheck_after_the_dropped_w_big_part_runs_every_configuration_on_w_guru_and_w_rest(w_big_run, normal_run):
+    assert recheck_results(w_big_run) == recheck_results(normal_run)
+
+
+# Criterion 3, Behaviour 10: with a W-BIG document in the slice, the confirmation runs W-BIG per
+# specification and under the W-BIG union.
+
+
+def test_confirmation_runs_w_big_per_specification_and_under_the_w_big_union(w_big_run):
+    covered = {(summary.workload, summary.condition) for summary in summaries_at(w_big_run, "confirmation")}
+    assert W_BIG_CONDITIONS - covered == set()
 
 
 # Criterion 12, Failure 19: a cell failing past the retries.
