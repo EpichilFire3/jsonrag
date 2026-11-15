@@ -17,7 +17,7 @@ import time
 import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, TypedDict
 
 import tiktoken
 from jsonrag_eval.clients import ClientFactory
@@ -58,6 +58,7 @@ QUERY_CONFIGURATIONS: tuple[tuple[RetrieverLevel, FilterLevel], ...] = (
     *((r, f) for r in RETRIEVER_LEVELS[1:] for f in _FILTER_LEVELS),
 )
 POOL_SIZES = (1, 10, 30)
+CORPUS = "eval/corpus/data"
 # Conditions are named in the per-query table and the summaries; "own" is the query's own scope.
 CONFIRMATION: tuple[tuple[Workload, str], ...] = (
     ("w-rest", "own"),
@@ -102,9 +103,7 @@ class Config(Frozen):
     directory."""
 
     directory: str = str(CARD.relative_to(REPO))
-    corpus: str = "eval/corpus/data"
     cache: str
-    seed: int = DEFAULT_SEED
     budget_minutes: float = 240
     rulings: tuple[str, ...] = ()
     ledgers: tuple[str, ...] = ()
@@ -121,12 +120,27 @@ class Corpus(NamedTuple):
     strata: dict[str, Strata]
 
 
+class Measured(TypedDict, total=False):
+    """What a run computed, for the [measured] table of the configuration as run."""
+
+    window: int
+    window_exceeding_share: float
+    recursive_json_chunks: int
+    recursive_json_over_window: int
+    recheck_projected_usd: float
+    recheck_projected_usd_no_w_big: float
+    recheck_w_big: str
+    R: str
+    lme4: str
+    emmeans: str
+
+
 class Outcome(NamedTuple):
     status: Literal["complete", "partial", "stopped"]
     summaries: list[CellSummary]
     rows: dict[Stage, list[PerQueryRow]]
     failed: list[FailedCell]
-    measured: dict[str, str | int | float]
+    measured: Measured
 
 
 def find_main_checkout() -> Path:
@@ -244,7 +258,7 @@ class CardRun:
         self.summaries: list[CellSummary] = []
         self.rows: dict[Stage, list[PerQueryRow]] = {}
         self.failed: list[FailedCell] = []
-        self.measured: dict[str, str | int | float] = {}
+        self.measured: Measured = {}
         self._corpora: dict[Workload, Corpus] = {}
         self.window = 0
         recheck = config.recheck
@@ -292,7 +306,7 @@ class CardRun:
         return self._corpora[workload]
 
     def _load(self, workload: Workload) -> Corpus:
-        root = (self.main / Path(self.config.corpus).expanduser()) / workload
+        root = (self.main / Path(CORPUS)) / workload
         queries = load_queries(workload, root.parent)
         chosen = self.config.scratch
         if chosen is not None:
@@ -320,7 +334,7 @@ class CardRun:
         graphs = self.read("w-guru").graphs.values()
         calibration = calibrate_window((graph.resolve("") for graph in graphs), self.local)
         self.window = calibration.size
-        self.measured |= {"window": calibration.size, "window_exceeding_share": calibration.exceeding_share}
+        self.measured.update(window=calibration.size, window_exceeding_share=calibration.exceeding_share)
         self.report(f"W = {calibration.size} ({calibration.exceeding_share:.2%} of W-GURU windows over the limit)")
 
     def _scope(self, workload: Workload, condition: str) -> dict[tuple[str, ...], list[Query]]:
@@ -334,7 +348,7 @@ class CardRun:
             elif condition.startswith("pool-"):
                 size = int(condition.removeprefix("pool-"))
                 others = [file for file in files if file != query.doc]
-                pool = random.Random(f"{self.config.seed}:{query.doc}:{size}")
+                pool = random.Random(f"{DEFAULT_SEED}:{query.doc}:{size}")
                 drawn = pool.sample(others, min(size - 1, len(others)))
                 scope = tuple(sorted({query.doc, *drawn}))
             else:
@@ -488,10 +502,9 @@ class CardRun:
         big = self._count_uncached(list(decision.carried), ("w-big",))
         without_big = self.cost_log.total + rate * remaining
         with_big = without_big + rate * big
-        self.measured |= {
-            "recheck_projected_usd": round(with_big, 6),
-            "recheck_projected_usd_no_w_big": round(without_big, 6),
-        }
+        self.measured.update(
+            recheck_projected_usd=round(with_big, 6), recheck_projected_usd_no_w_big=round(without_big, 6)
+        )
         self.report(
             f"dry run: logged USD {self.cost_log.total:.4f} for {sent} tokens; projected total USD {with_big:.4f} with "
             f"W-BIG, USD {without_big:.4f} without; cap USD {cap:.2f}"
@@ -541,7 +554,7 @@ class CardRun:
         return Outcome(status, self.summaries, self.rows, self.failed, self.measured)
 
 
-def write_measured(text: str, measured: dict[str, str | int | float]) -> str:
+def write_measured(text: str, measured: Measured) -> str:
     """The configuration as run: the file verbatim, then a [measured] table of what the run computed (W, its exceeding
     share and recursive-json's chunks over W, ruling R18c; the R versions; the re-check's projection)."""
     lines = [f"{key} = {json.dumps(value)}" for key, value in measured.items()]
@@ -556,14 +569,14 @@ def run_card(path: Path, *, is_scratch: bool, report: Callable[[str], None]) -> 
     text = path.read_text()
     config = Config.model_validate(tomllib.loads(text))
     permit: RunPermit | None = None
-    measured: dict[str, str | int | float] = {}
+    measured: Measured = {}
     if not is_scratch:
         if config.scratch is not None:
             raise RunRefused("recorded run refused: the configuration holds a [scratch] slice")
         permit = check_recordable(REPO, CONTRACTS)
         if missing := find_missing_r():
             raise RunRefused(f"recorded run refused: missing {', '.join(missing)}")
-        measured |= read_r_versions()
+        measured.update(**read_r_versions())
     directory = REPO / config.directory
     with tempfile.TemporaryDirectory() as scratch:
         cost_log = CostLog((Path(scratch) if is_scratch else directory) / "costs.tsv", config.recheck.cap_usd)
@@ -604,7 +617,7 @@ def record(run: CardRun, outcome: Outcome, end: RunEnd, permit: RunPermit, direc
     try:
         if timeout <= 0:
             raise subprocess.TimeoutExpired("Rscript", 0)
-        run_analysis(results, run.config.seed, timeout)
+        run_analysis(results, DEFAULT_SEED, timeout)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         run.report(f"analysis did not finish ({error}); manifest status stopped, no VERDICT.md")
         finish_run(REPO, directory, end.model_copy(update={"stopped": True}), permit)

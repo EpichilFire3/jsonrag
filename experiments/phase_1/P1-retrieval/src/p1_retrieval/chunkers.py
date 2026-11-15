@@ -10,7 +10,8 @@ from jsonrag_eval.locators import MinifiedText, locate_chunk
 from langchain_text_splitters import RecursiveJsonSplitter
 from pydantic import JsonValue, TypeAdapter
 
-from jsonrag.contracts import Hit, InputMode
+from jsonrag.contracts import Hit
+from jsonrag.embedding_cache import flag_truncated
 from jsonrag.protocols import Embedder
 
 O200K = tiktoken.get_encoding("o200k_base")
@@ -34,20 +35,6 @@ def _cut(text: str, size: int) -> list[tuple[int, int]]:
     return [(start, end) for start, end in zip(starts, [*starts[1:], len(text)], strict=True) if start < end]
 
 
-# A tokenizer batch keeps every encoding alive at once: the 224,017 W-GURU leaf texts counted in one call ran this
-# 7 GB machine out of memory, and calibrating W this way held 1.6 GB.
-_COUNT_CHUNK = 1024
-
-
-def count_tokens(embedder: Embedder, texts: Sequence[str], mode: InputMode) -> list[int]:
-    """The embedder's own token counts, asked for a chunk at a time."""
-    return [
-        count
-        for start in range(0, len(texts), _COUNT_CHUNK)
-        for count in embedder.count_tokens(texts[start : start + _COUNT_CHUNK], mode)
-    ]
-
-
 def calibrate_window(documents: Iterable[JsonValue], embedder: Embedder) -> WindowCalibration:
     """The largest size, searched from the embedder's input limit down in steps of WINDOW_STEP, for which at
     most MAX_EXCEEDING_SHARE of the documents' windows exceed that limit in the embedder's own tokens, as it
@@ -57,7 +44,7 @@ def calibrate_window(documents: Iterable[JsonValue], embedder: Embedder) -> Wind
         raise ValueError("no documents to calibrate the window size on")
     for size in range(embedder.input_limit, 0, -WINDOW_STEP):
         windows = [text[start:end] for text in texts for start, end in _cut(text, size)]
-        exceeding = sum(count > embedder.input_limit for count in count_tokens(embedder, windows, "document"))
+        exceeding = sum(flag_truncated(embedder, windows, "document"))
         if exceeding <= MAX_EXCEEDING_SHARE * len(windows):
             return WindowCalibration(size, exceeding / len(windows))
     raise ValueError(f"no window size of at least {WINDOW_STEP} tokens keeps the exceeding share within bounds")
@@ -94,7 +81,10 @@ def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Hit]
     splitter does not count the ancestor keys it nests a value in, and an oversized value joins the open chunk.
     Those are counted, not cut. A scalar or null document has no keys to split at and raises ValueError."""
     if not isinstance(document, dict | list):
-        raise ValueError(f"{name} is not a JSON object or array, so recursive-json has no keys to split at")
+        # The document's shape is the value in error, which the contract (ValueError) refuses.
+        raise ValueError(  # noqa: TRY004
+            f"{name} is not a JSON object or array, so recursive-json has no keys to split at"
+        )
     # split_json annotates a dict but converts a top-level list to one first when convert_lists is on.
     splitter_input = cast(dict[str, JsonValue], document)
     chunks = _CHUNKS.validate_python(_TokenSplitter(max_chunk_size=size).split_json(splitter_input, convert_lists=True))

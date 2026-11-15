@@ -8,7 +8,6 @@ from pathlib import Path
 from jsonrag.contracts import CONTRACTS as PRODUCT_CONTRACTS
 from jsonrag.contracts import Contract, Diagnostic, Frozen
 from jsonrag.protocols import VERSIONS as PROTOCOL_VERSIONS
-
 from jsonrag_eval.contracts import CONTRACTS as EVALUATION_CONTRACTS
 from jsonrag_eval.contracts import FailedCell, RunManifest
 
@@ -53,7 +52,7 @@ def read_contract_versions(contracts: Sequence[type[Contract]] = ()) -> dict[str
 
 def _git(repo: Path, *args: str, accepted: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
     """Any exit code outside `accepted` raises: a failed git command is never read as an answer."""
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=60)
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=60, check=False)
     if done.returncode not in accepted:
         raise subprocess.CalledProcessError(done.returncode, done.args, done.stdout, done.stderr)
     return done

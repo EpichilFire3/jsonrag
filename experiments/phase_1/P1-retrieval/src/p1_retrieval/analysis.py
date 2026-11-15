@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import TypedDict
 
 from p1_retrieval.contracts import PerQueryRow
 
@@ -19,6 +20,12 @@ R_PACKAGES = ("lme4", "emmeans")
 DEFAULT_SEED = 20261112
 # The card's run budget is 240 minutes; a recorded run passes what remains of it.
 DEFAULT_TIMEOUT = 4 * 3600
+
+
+class RVersions(TypedDict):
+    R: str
+    lme4: str
+    emmeans: str
 
 
 def find_missing_r() -> list[str]:
@@ -30,13 +37,13 @@ def find_missing_r() -> list[str]:
     return done.stdout.split()
 
 
-def read_r_versions() -> dict[str, str]:
-    """R's version string and the installed lme4 and emmeans versions, by name ("R", "lme4", "emmeans"), for the run
-    manifest."""
+def read_r_versions() -> RVersions:
+    """R's version string and the installed lme4 and emmeans versions, for the run manifest."""
     packages = ", ".join(f'as.character(packageVersion("{p}"))' for p in R_PACKAGES)
     probe = f'cat(R.version.string, {packages}, sep = "\\t")'
     done = subprocess.run(["Rscript", "-e", probe], capture_output=True, text=True, check=True, timeout=120)
-    return dict(zip(("R", *R_PACKAGES), done.stdout.split("\t"), strict=True))
+    r, lme4, emmeans = done.stdout.split("\t")
+    return RVersions(R=r, lme4=lme4, emmeans=emmeans)
 
 
 def run_analysis(tables: Path, seed: int = DEFAULT_SEED, timeout: float = DEFAULT_TIMEOUT) -> str:

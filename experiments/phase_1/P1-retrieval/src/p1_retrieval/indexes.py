@@ -9,13 +9,13 @@ from typing import NamedTuple
 
 import numpy as np
 from jsonrag_eval.queries import Operation
+from jsonrag_eval.scoring import operation_root, overlaps
 
 from jsonrag.contracts import InputMode, NodeId, Segment, UnitGraph
-from jsonrag.embedding_cache import make_cache_key
-from jsonrag.pointers import escape
+from jsonrag.embedding_cache import flag_truncated, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 from jsonrag.provisional import Entry
-from p1_retrieval.chunkers import count_o200k_tokens, count_oversized, count_tokens, cut_windows, split_recursive_json
+from p1_retrieval.chunkers import count_o200k_tokens, count_oversized, cut_windows, split_recursive_json
 from p1_retrieval.contracts import Cell, PartitionLevel
 from p1_retrieval.filters import RuleFilter
 from p1_retrieval.partitions import (
@@ -105,18 +105,24 @@ class Piece:
         self._truncated: dict[str, tuple[int, int]] = {}
 
     def find(self, root: str) -> set[int]:
-        """The positions of the hits that count for the operation rooted at root, by the scorer's rule: a covered
-        pointer equal to the root, above it or under it ("0" follows "/", so those under it sort between root/ and
-        root0)."""
+        """The positions of the hits that count for the operation rooted at root: the scorer's overlap rule, narrowed
+        by the sorted pointer index to the candidates it can hold (a covered pointer equal to the root, above it, or
+        under it: "0" follows "/", so those under it sort between root/ and root0) and decided by the scorer's own
+        function."""
         tokens = root.split("/")
-        found: set[int] = set()
+        candidates: set[int] = set()
         for pointer in ("/".join(tokens[:end]) for end in range(1, len(tokens) + 1)):
             at = bisect_left(self._located, pointer)
             while at < len(self._located) and self._located[at] == pointer:
-                found.add(self._positions[at])
+                candidates.add(self._positions[at])
                 at += 1
         under = slice(bisect_left(self._located, root + "/"), bisect_left(self._located, root + "0"))
-        return found | set(self._positions[under])
+        candidates.update(self._positions[under])
+        return {
+            position
+            for position in candidates
+            if any(overlaps(pointer, root) for pointer in self.hits[position].pointers)
+        }
 
     def _check(self) -> dict[str, Tally]:
         """The card's checks on the cut: every covered pointer resolves (RFC 6901); the hits cover every operation; a
@@ -161,8 +167,7 @@ class Piece:
         """Of the piece's embedded texts, how many the model truncates, in its own tokens, and how many there are."""
         if embedder.model not in self._truncated:
             texts = [text for entry in self.texts for text in entry]
-            counts = count_tokens(embedder, texts, "document")
-            self._truncated[embedder.model] = (sum(count > embedder.input_limit for count in counts), len(texts))
+            self._truncated[embedder.model] = (sum(flag_truncated(embedder, texts, "document")), len(texts))
         return self._truncated[embedder.model]
 
 
@@ -205,7 +210,7 @@ class Scope:
 
     def find(self, operation: Operation) -> set[int]:
         """The positions in the scope of the hits counting for the operation; none when its file is outside."""
-        root = f"/paths/{escape(operation.path)}/{operation.method.lower()}"
+        root = operation_root(operation)
         return {
             start + position
             for start, piece in zip(self.starts, self.pieces, strict=True)
@@ -249,7 +254,7 @@ class Embeddings:
         """Tokens the model would be sent to fill these texts."""
         _, sent, missing = self._find_missing(texts, mode)
         unique = list(dict.fromkeys(sent[i] for i in missing))
-        return sum(count_tokens(self.embedder, unique, mode))
+        return sum(self.embedder.count_tokens(unique, mode))
 
     def fill(self, texts: Iterable[str], mode: InputMode) -> None:
         wanted, sent, missing = self._find_missing(texts, mode)
@@ -257,7 +262,7 @@ class Embeddings:
         for i in missing:
             by_text.setdefault(sent[i], []).append(i)
         unique = sorted(by_text, key=len)
-        counts = count_tokens(self.embedder, unique, mode)
+        counts = self.embedder.count_tokens(unique, mode)
         batch: list[str] = []
         sizes: list[int] = []
         for text, count in [*zip(unique, counts, strict=True), (None, 0)]:
