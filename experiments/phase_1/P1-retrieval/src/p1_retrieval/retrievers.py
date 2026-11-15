@@ -4,13 +4,13 @@ hybrid. Every one ranks every admitted candidate, so an entry that matches nothi
 import re
 import time
 from collections.abc import Callable, Collection, Sequence
-from typing import Literal, get_args
+from typing import Literal, cast, get_args
 
 import bm25s
 import numpy as np
+
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Constraint, Entry, Ranked, Retriever
-
 from p1_retrieval.constraints import admits
 
 RRF_CONSTANT = 60
@@ -25,7 +25,8 @@ _IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-
 def tokenize_default(text: str) -> list[str]:
     """The library's default tokenizer: lower-case, word runs of two or more characters, English
     stopwords dropped."""
-    return bm25s.tokenize(text, return_ids=False, show_progress=False)[0]
+    # With return_ids=False the library returns token strings; its signature types the result as a union.
+    return cast(list[list[str]], bm25s.tokenize(text, return_ids=False, show_progress=False))[0]
 
 
 def split_identifiers(text: str) -> list[str]:
