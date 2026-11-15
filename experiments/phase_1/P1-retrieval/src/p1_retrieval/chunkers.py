@@ -6,13 +6,13 @@ from collections.abc import Iterable, Sequence
 from typing import Any, NamedTuple, cast
 
 import tiktoken
-from jsonrag_eval.locators import MinifiedText, locate_chunk
 from langchain_text_splitters import RecursiveJsonSplitter
 from pydantic import JsonValue, TypeAdapter
 
 from jsonrag.contracts import Hit
 from jsonrag.embedding_cache import flag_truncated
 from jsonrag.protocols import Embedder
+from jsonrag_eval.locators import MinifiedText, locate_chunk
 
 O200K = tiktoken.get_encoding("o200k_base")
 WINDOW_STEP = 32
