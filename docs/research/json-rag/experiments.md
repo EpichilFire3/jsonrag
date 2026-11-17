@@ -141,10 +141,12 @@ the large and medium models sat at 90-97.5 percent validity, so the spread betwe
 points, Kimi versus DeepSeek, p = 0.25) is not a demonstrated difference. The user carried one model
 per size class rather than the rule's literal pair (DeepSeek + Kimi). gpt-oss-20b ran 31 of 40 tasks
 before Groq's 200,000 tokens per day stopped it. Spend: USD 0.29. P0-llm-frontier (Claude Sonnet 5,
-reasoning off) agreed on C1 (+5.0) and differed on C2 by one task of 40 (-2.5, under the margin),
-decided as agreement: the frontier model re-checks only the final configuration. Spend: USD 1.12;
-Claude's tokenizer counts about 1.58x o200k_base on this content. Both runs, as they ran, are in
-experiments/phase_0/.
+reasoning off) agreed on C1 (+5.0) and differed on C2 by one task of 40 (-2.5, under the margin).
+The card's rule, set before the run, returned "neither": the carried models' C2 effects were exactly
+0, which have no sign to agree with, and the A/A floor was 0, so neither "agree" nor "diverge" held
+as written. The user decided it as agreement: the frontier model re-checks only the final
+configuration. Spend: USD 1.12; Claude's tokenizer counts about 1.58x o200k_base on this content.
+Both runs, as they ran, are in experiments/phase_0/.
 
 ### 2.3 Blocking factors (stratified, never screened away)
 
