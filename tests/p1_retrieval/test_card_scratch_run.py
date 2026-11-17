@@ -34,7 +34,14 @@ W-GURU and W-REST re-check nothing to send: the dry run projects at the configur
 projection without W-BIG is under the cap, and the projection with W-BIG, priced at USD 1 for each of
 its tokens, is over it. The W-BIG part is dropped and reported and the re-check goes on (card, Addendum
 1 D; implementer ruling "within the cap is strictly under it"). The run's confirmation runs W-BIG per
-specification and under the W-BIG union, embedded locally with bge-small.
+specification and under the W-BIG union. Embedding the W-BIG document locally with bge-small took
+952 s (ticket #37), and no assertion here reads what those vectors rank. So before the W-BIG run, the
+shared cache gets a seeded unit vector under the local embedder's real key for every document-mode text
+the confirmation cuts from that document: each build of the normal run's confirmation cells, at the
+normal run's window, with the document built as tests/openapi builds the corpus. Only keys the cache
+lacks are put, so no vector an earlier run embedded is replaced. The run then reads those texts' vectors
+from the cache; its W-BIG measures mean nothing, and no test asserts them. The re-check's drop branch
+reads only the W-BIG token count, which the stand-in vectors leave as it is.
 
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
 that lets a connection reach only a loopback address and records any other attempt.
@@ -53,12 +60,16 @@ import time
 from collections import defaultdict
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
+from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
+from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.routing import RoutingError
 from jsonrag_eval.runs import RunRefused
 from p1_retrieval.decision import COMPARATOR, CONTROL
+from p1_retrieval.indexes import Build, Piece
 from p1_retrieval.run import run_card
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
@@ -81,6 +92,8 @@ CAP_REPLY_COST = 2.75
 # The W-BIG run's configured price: USD 1 a token, so any W-BIG re-check text of three or more tokens
 # projects over the cap.
 W_BIG_PRICE_PER_TOKEN = 1.0
+# The seed of the stand-in vectors the cache holds for the W-BIG document's texts (module docstring).
+W_BIG_VECTOR_SEED = 37
 # The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a), and the latency run's
 # clock step, over it.
 LATENCY_LIMIT_SECONDS = 0.2
@@ -406,12 +419,32 @@ def w_big_document(corpus_root):
 
 
 @pytest.fixture(scope="module")
-def w_big_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run, w_big_document):
+def w_big_cached(corpus_root, build_loaded, bge_small, embedding_cache, normal_run, w_big_document):
+    """The shared cache, also holding a seeded unit vector under bge-small's key for every distinct
+    document-mode text the W-BIG run's confirmation cuts from its document; only keys the cache lacks
+    are put (module docstring)."""
+    big = workload_directory(corpus_root, "w-big")
+    graph = build_loaded(big, w_big_document, OpenApiAdapter(root=big)).graph
+    window = normal_run.outcome.measured["window"]
+    confirmed = {Build.of(summary.cell) for summary in summaries_at(normal_run, "confirmation")}
+    builds = sorted(confirmed, key=lambda build: build.id)
+    texts = dict.fromkeys(text for build in builds for entry in Piece(build, graph, window).texts for text in entry)
+    cache = FileEmbeddingCache(embedding_cache)
+    keys = [make_cache_key(bge_small, "document", text) for text in texts]
+    missing = [key for key, row in zip(keys, cache.get(keys), strict=True) if row is None]
+    dimension = np.asarray(bge_small.embed(["W-BIG"], "document")).shape[1]
+    rows = np.random.default_rng(W_BIG_VECTOR_SEED).standard_normal((len(missing), dimension))
+    cache.put(missing, (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32))
+    return embedding_cache
+
+
+@pytest.fixture(scope="module")
+def w_big_run(tmp_path_factory, make_provider_stub, corpus_slice, w_big_cached, w_big_document):
     return scratch_run(
         tmp_path_factory,
         make_provider_stub,
         corpus_slice,
-        embedding_cache,
+        w_big_cached,
         "w-big",
         revision="stub-normal",
         documents={**corpus_slice.documents, "w-big": [w_big_document]},
