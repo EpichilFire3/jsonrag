@@ -36,6 +36,11 @@ CUDA library preload become no-ops, "cuda" becomes "cpu", /kaggle/input, /kaggle
 /tmp/src point into the test's temporary directory, and Hugging Face runs offline against the
 local model cache. Each rewrite must find its text in the script, so a rewrite meant to keep the
 run offline cannot miss silently.
+
+A fill named "<user>/<slug>" pushes a private dataset with that id, and a private GPU kernel with
+the id "<user>/<slug>-kernel" that lists the dataset among its dataset sources. Kaggle refuses a
+kernel push whose id equals its dataset's (409 Conflict). The download asks Kaggle for that
+kernel's output.
 """
 
 import json
@@ -54,6 +59,7 @@ from jsonrag_eval.routing import RoutingError
 
 FAKE_KAGGLE_CLI = Path(__file__).with_name("fake_kaggle_cli.py")
 FILL_NAME = "toy-researcher/json-rag-cache-fill"
+FILL_KERNEL = "toy-researcher/json-rag-cache-fill-kernel"
 KERNEL_SEED = 2026
 
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
@@ -224,6 +230,14 @@ class FakeKaggle:
         """fill.py, as the kernel push sent it."""
         return (self.root / "received" / "kernel" / "fill.py").read_text(encoding="utf-8")
 
+    def received_dataset_metadata(self) -> dict:
+        """dataset-metadata.json, as the dataset create sent it."""
+        return json.loads((self.root / "received" / "dataset" / "dataset-metadata.json").read_text(encoding="utf-8"))
+
+    def received_kernel_metadata(self) -> dict:
+        """kernel-metadata.json, as the kernel push sent it."""
+        return json.loads((self.root / "received" / "kernel" / "kernel-metadata.json").read_text(encoding="utf-8"))
+
     def received_texts(self) -> list[str]:
         """The texts in the dataset Kaggle received: texts.jsonl, one JSON string per line."""
         content = (self.root / "received" / "dataset" / "texts.jsonl").read_text(encoding="utf-8")
@@ -314,6 +328,30 @@ def test_filler_upload_of_open_content_sends_the_texts_to_kaggle(build_filler, k
 def test_filler_upload_sends_each_text_unchanged(open_filler, kaggle, no_hosted_endpoint, texts):
     open_filler.upload(texts, "document")
     assert sorted(kaggle.received_texts()) == sorted(texts)
+
+
+def test_filler_upload_pushes_a_kernel_whose_id_is_the_fill_name_with_a_kernel_suffix_not_the_dataset_id(
+    open_filler, kaggle, no_hosted_endpoint
+):
+    open_filler.upload(OPEN_TEXTS, "document")
+    ids = (kaggle.received_dataset_metadata()["id"], kaggle.received_kernel_metadata()["id"])
+    assert ids == (FILL_NAME, FILL_KERNEL)
+
+
+def test_filler_upload_pushes_a_kernel_whose_dataset_sources_name_the_fill_dataset(
+    open_filler, kaggle, no_hosted_endpoint
+):
+    open_filler.upload(OPEN_TEXTS, "document")
+    assert FILL_NAME in kaggle.received_kernel_metadata()["dataset_sources"]
+
+
+def test_filler_download_asks_kaggle_for_the_output_of_the_fill_kernel(
+    open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
+):
+    rows = kernel_rows(cpu_rows(THREE_TEXTS), [AGREEING] * 3)
+    kaggle.leave_kernel_output(bge_small_at_pinned_revision, "document", THREE_TEXTS, rows)
+    open_filler.download(FileEmbeddingCache(cache_root), THREE_TEXTS, "document")
+    assert [invocation[:3] for invocation in kaggle.invocations()] == [["kernels", "output", FILL_KERNEL]]
 
 
 @pytest.mark.parametrize("mode", INPUT_MODES)
