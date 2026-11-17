@@ -38,6 +38,7 @@ class LocalEmbedder(Embedder):
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError(f"revision must be a 40-hex commit hash, got {revision!r}")
         self._model, self._revision = model, revision
+        self._provider: Provider = provider
 
         def fetch(name: str) -> str:
             return hf_hub_download(model, name, revision=revision)
@@ -71,6 +72,10 @@ class LocalEmbedder(Embedder):
     @property
     def revision(self) -> str:
         return self._revision
+
+    @property
+    def provider(self) -> Provider:
+        return self._provider
 
     @property
     def input_limit(self) -> int:

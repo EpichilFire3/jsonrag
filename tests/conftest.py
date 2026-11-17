@@ -53,6 +53,10 @@ provider. An unscripted embeddings request is answered with one deterministic un
 input text, so the embedder conformance suite can run against the stub; any other unscripted request
 is answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of
 another scope builds its own through `make_provider_stub`.
+
+The network guard `no_hosted_endpoint` is shared too. It refuses every IPv4 and IPv6 connection the
+test process opens. A directory switches it on for all of its tests (tests/retrieval), or a test
+takes it by name (the GPU cache filler's upload tests).
 """
 
 import hashlib
@@ -60,6 +64,7 @@ import json
 import math
 import re
 import shutil
+import socket
 import subprocess
 import threading
 from collections import deque
@@ -180,6 +185,34 @@ def version_change(request):
 def data_contracts():
     """Every data contract the two packages list."""
     return DATA_CONTRACTS
+
+
+class HostedEndpointCalled(BaseException):
+    """A test tried to open a network connection off this machine. A BaseException, so no
+    library's `except Exception` fallback can swallow it."""
+
+
+@pytest.fixture
+def no_hosted_endpoint(monkeypatch):
+    """Refuses every IPv4 and IPv6 connection for the length of one test, and returns the exception a
+    refused connection raises."""
+    connect = socket.socket.connect
+    connect_ex = socket.socket.connect_ex
+    network_families = (socket.AF_INET, socket.AF_INET6)
+
+    def refuse_connect(sock, address):
+        if sock.family in network_families:
+            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
+        return connect(sock, address)
+
+    def refuse_connect_ex(sock, address):
+        if sock.family in network_families:
+            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
+        return connect_ex(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse_connect_ex)
+    return HostedEndpointCalled
 
 
 _PREFIXES = {"document": "passage: ", "query": "query: "}
