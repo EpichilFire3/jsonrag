@@ -1,0 +1,349 @@
+{
+  "$defs": {
+    "Cell": {
+      "additionalProperties": false,
+      "description": "One combination of the card's design factors, P, E, H, R and F; the embedding model is held apart, so the\nre-check runs the same cell under another model.",
+      "properties": {
+        "partition": {
+          "enum": [
+            "window-512",
+            "recursive-json",
+            "leaf",
+            "operation",
+            "operation+component"
+          ],
+          "title": "Partition",
+          "type": "string"
+        },
+        "embedded_text": {
+          "anyOf": [
+            {
+              "enum": [
+                "terse",
+                "descriptive",
+                "full",
+                "multi-view"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for the partitions other than operation and operation+component.",
+          "title": "Embedded Text"
+        },
+        "breadcrumb": {
+          "enum": [
+            "none",
+            "short",
+            "long"
+          ],
+          "title": "Breadcrumb",
+          "type": "string"
+        },
+        "retriever": {
+          "enum": [
+            "bm25-default",
+            "bm25-ident",
+            "dense",
+            "hybrid"
+          ],
+          "title": "Retriever",
+          "type": "string"
+        },
+        "filter": {
+          "enum": [
+            "off",
+            "on"
+          ],
+          "title": "Filter",
+          "type": "string"
+        }
+      },
+      "required": [
+        "partition",
+        "embedded_text",
+        "breadcrumb",
+        "retriever",
+        "filter"
+      ],
+      "title": "Cell",
+      "type": "object"
+    },
+    "Check": {
+      "additionalProperties": false,
+      "description": "One of the card's correctness checks on one cell.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "has_passed": {
+          "title": "Has Passed",
+          "type": "boolean"
+        },
+        "detail": {
+          "description": "What failed; empty when the check passed.",
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "has_passed",
+        "detail"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
+    "Row": {
+      "additionalProperties": false,
+      "description": "The mean measures of one group in one breakdown.",
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "group": {
+          "title": "Group",
+          "type": "string"
+        },
+        "queries": {
+          "title": "Queries",
+          "type": "integer"
+        },
+        "recall": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Recall",
+          "type": "object"
+        },
+        "mrr": {
+          "title": "Mrr",
+          "type": "number"
+        },
+        "full_set": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Over the group's multi-operation queries; null when it has none.",
+          "title": "Full Set"
+        },
+        "pointer_recall": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Over the group's queries with a gold pointer; null when it has none.",
+          "title": "Pointer Recall"
+        }
+      },
+      "required": [
+        "by",
+        "group",
+        "queries",
+        "recall",
+        "mrr",
+        "full_set",
+        "pointer_recall"
+      ],
+      "title": "Row",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One cell's measures over one workload, condition and stage: a line of summaries.jsonl, which the decision rule\nand VERDICT.md read.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "cell": {
+      "$ref": "#/$defs/Cell"
+    },
+    "embedding_model": {
+      "description": "As configured, such as BAAI/bge-small-en-v1.5.",
+      "title": "Embedding Model",
+      "type": "string"
+    },
+    "stage": {
+      "description": "The conditional short-breadcrumb cells belong to the grid.",
+      "enum": [
+        "grid",
+        "confirmation",
+        "recheck"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "workload": {
+      "enum": [
+        "w-rest",
+        "w-soc",
+        "w-big",
+        "w-guru",
+        "w-pm"
+      ],
+      "title": "Workload",
+      "type": "string"
+    },
+    "condition": {
+      "description": "\"own\" for the queries' own scopes, else the pooled set searched.",
+      "title": "Condition",
+      "type": "string"
+    },
+    "is_decisive": {
+      "description": "Whether the decision rule reads the row: own-scope W-GURU queries on documents with more than 10 operations (the card's decision set), and own-scope W-REST and W-SOC; false for the other W-GURU documents, W-BIG and every pooled condition.",
+      "title": "Is Decisive",
+      "type": "boolean"
+    },
+    "breakdowns": {
+      "description": "The scorer's report over the row's queries; its one workload row holds the row's overall measures.",
+      "items": {
+        "$ref": "#/$defs/Row"
+      },
+      "title": "Breakdowns",
+      "type": "array"
+    },
+    "injected_tokens": {
+      "description": "Mean tokens injected at k = 10.",
+      "exclusiveMinimum": 0,
+      "title": "Injected Tokens",
+      "type": "number"
+    },
+    "latency_p50": {
+      "description": "Seconds per query, the query embedding included.",
+      "minimum": 0,
+      "title": "Latency P50",
+      "type": "number"
+    },
+    "latency_p95": {
+      "description": "Seconds per query, the query embedding included.",
+      "minimum": 0,
+      "title": "Latency P95",
+      "type": "number"
+    },
+    "filter_false_negative_rate": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The share of the row's queries for which, after the rerun rule, some gold operation is outside the candidate set and no listed equivalent remains in it (ruling R23); null at F off.",
+      "title": "Filter False Negative Rate"
+    },
+    "reruns": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Queries rerun without the filter; null at F off.",
+      "title": "Reruns"
+    },
+    "checks": {
+      "description": "The card's correctness checks other than the filter false-negative rate, which has its own field.",
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
+    "indexes": {
+      "description": "Indexes the cell's retrieval needs, the first complexity criterion.",
+      "minimum": 1,
+      "title": "Indexes",
+      "type": "integer"
+    },
+    "segments": {
+      "description": "Segments or chunks indexed over the row's documents.",
+      "minimum": 0,
+      "title": "Segments",
+      "type": "integer"
+    },
+    "truncated_share": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Of the embedded texts of the cell's partition, embedded text and breadcrumb, the share the embedding model truncates, in its own tokens; null for a cell that embeds nothing.",
+      "title": "Truncated Share"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "W, the o200k_base size window-512 and recursive-json cut at; null for the other partitions.",
+      "title": "Window"
+    },
+    "oversized": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "recursive-json chunks over W, counted and not cut (ruling R18); null for the other partitions.",
+      "title": "Oversized"
+    }
+  },
+  "required": [
+    "schema_version",
+    "cell",
+    "embedding_model",
+    "stage",
+    "workload",
+    "condition",
+    "is_decisive",
+    "breakdowns",
+    "injected_tokens",
+    "latency_p50",
+    "latency_p95",
+    "filter_false_negative_rate",
+    "reruns",
+    "checks",
+    "indexes",
+    "segments",
+    "truncated_share",
+    "window",
+    "oversized"
+  ],
+  "title": "CellSummary",
+  "type": "object"
+}

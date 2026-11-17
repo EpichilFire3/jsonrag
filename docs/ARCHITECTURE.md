@@ -23,7 +23,15 @@ Modules are listed at module level, not file level.
   `schema_version`; `protocols` the frozen-tier behaviour contracts
   (adapter, embedder, embedding cache); `provisional` the P1 factor
   contracts (partition strategy, text builder, retriever, filter), public
-  but provisional until the P1 verdict; `local_embedder` the ONNX embedder
+  but provisional until the P1 verdict; `loader` parses JSON and YAML 1.2
+  (ruamel round-trip, positions kept) under byte, depth, unit-count and
+  alias caps and re-attaches a graph to its source under a root, checked
+  by sha256; `openapi`
+  is the one adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
+  graph (operations, path items, components, reusable parameters and
+  responses, a spec card; leaf classes F, T, V, R; inherited path-level
+  values; typed reference edges with Tarjan cycle flags; diagnostics);
+  `pointers` resolves and escapes RFC 6901 pointers; `local_embedder` the ONNX embedder
   run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
   the file cache (numpy shards plus a JSONL manifest per model revision) and
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
@@ -34,9 +42,11 @@ Modules are listed at module level, not file level.
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
-  tree, HEAD reachable from `development`, no frozen-tier contract at 0.x)
-  and writes a recorded run's tables, manifest and verdict; `queries`
-  loads queries and gold labels from the built corpus; `locators` gives
+  tree, HEAD reachable from `development`, no frozen-tier contract, and no
+  contract of the experiment's own it is given, at 0.x) and writes a
+  recorded run's tables and manifest (the verdict is written after the R
+  analysis, not by the run end); `queries` loads queries and gold labels
+  from the built corpus; `locators` gives
   every producer the minimal pointers a window, recursive-json chunk or
   segment covers; `scoring` attributes hits to operations, measures each
   query and reports the measures per workload, style, size quartile,
@@ -55,10 +65,51 @@ Modules are listed at module level, not file level.
   never imported by the product. `retrievers` holds bm25-default,
   bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
   `constraints` holds the one definition of when filterable values meet
-  a constraint, shared by the retrievers and the filter.
+  a constraint, shared by the retrievers and the filter; `contracts` holds
+  the per-query table row (`PerQueryRow`) and the per-cell summary
+  (`CellSummary`, one line of `summaries.jsonl` per cell, workload,
+  condition and stage), versioned and schema-exported to `schemas/` like
+  the packages' contracts; `decision` applies the card's pre-registered
+  decision rule to the summaries (disqualification, the carried
+  configurations, the breadcrumb conditional, confirmation, breadcrumb
+  fallback, embedding re-check), called by the runner between stages;
+  `verdict` writes VERDICT.md from the summaries, the analysis output and
+  the run manifest, and nothing for a partial or stopped run; `analysis` (with
+  `analysis.R`) fits the card's mixed-effects models in R over written
+  per-query tables, run through Rscript; R is never imported by the
+  harness.
+  `filters` holds the rule-tier filter (F on): it extracts method, tag,
+  enum and path-fragment constraints from the query, keeps a candidate when
+  an operation its covered pointers attribute to passes, and reruns without
+  the filter when no candidate of an operation does.
+  `chunkers` holds the two schema-blind baselines: window-512 (windows of W
+  o200k_base tokens over minified JSON, W calibrated so at most 5 percent
+  of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
+  RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
+  `partitions` holds the three graph partitions (operation, operation+component, leaf) over the
+  unit graph, projects their segments to hits through the shared segment locator, links each
+  component schema to the operations that reach it through reference edges, and expands a ranked
+  component into those operations.
+  `texts` composes at index time the text a segment or chunk is indexed by: the
+  terse, descriptive, full and multi-view builders for unit segments, the leaf
+  text (Normalized Path and value) and the chunk's own text, each under the
+  breadcrumb level none, short or long; one text feeds the dense and the BM25
+  index, and none is stored in a unit record.
+  `run` is the card's one entry point (`python -m p1_retrieval.run card.toml
+  [--scratch]`, configured by `card.toml`): it runs the grid, the
+  conditional short-breadcrumb cells, the confirmation and the embedding
+  re-check in one run, applying `decision` between stages, and writes the
+  outputs through `jsonrag_eval.runs`, then the analysis and VERDICT.md;
+  it holds one workload and one index build in memory at a time, so a
+  card run fits about 3 GB;
+  `indexes` cuts each document under an index build, holds a query scope's
+  index and fills one model's vectors through the embedding cache, in
+  model calls bounded by padded tokens;
+  `measures` runs a cell over a scope and computes its per-query rows and
+  per-cell summary.
   A recorded run's outputs are written in this directory.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages.
+  packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
@@ -101,6 +152,10 @@ from the environment; no package declares the Kaggle tooling.
 - Experiment code (factor variants, baselines, their dependencies such as
   bm25s) lives in the card's workspace member until Gate 2 promotes a
   winner; the product package never depends on it.
+- Every unit id is the document's path relative to its workload
+  directory (the name gold labels use, the same on every machine) plus a
+  pointer into the original document; no document is converted between
+  OpenAPI versions, and the adapter is the only family-aware code.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
 - A recorded run starts only from a clean tree at a commit reachable from
@@ -110,7 +165,10 @@ from the environment; no package declares the Kaggle tooling.
   an artifact whose version differs (in the major version, or in any part
   while at 0.x) and names both. Its JSON Schema is committed, and a test
   fails when code and schema disagree. A change to one contract never
-  invalidates another contract's artifacts.
+  invalidates another contract's artifacts. The frozen tier is at 1.0.0:
+a breaking change to one of its contracts needs a major version bump
+with a note in the commit (the rule is also stated in the docstring of
+`contracts.py`).
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.

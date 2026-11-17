@@ -3,6 +3,12 @@
 Every serialised object carries the schema_version of its own contract, so a change to one contract
 never invalidates another contract's artifacts. The JSON Schema of every contract is committed under
 schemas/; scripts/export_schemas.py rewrites it and find_stale_schemas reports drift.
+
+Frozen at 1.0.0 (the three protocols in protocols.py and every data contract): a breaking change to
+one (a field removed, renamed, retyped or made required, or a meaning changed) needs a major version
+bump of that contract, the schema re-exported, and a note in the commit that makes it. An additive
+change with a default is a minor bump. The provisional contracts (provisional.py) carry no version
+until the P1 verdict freezes them.
 """
 import json
 from collections.abc import Iterable
@@ -13,6 +19,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
+    PrivateAttr,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -20,12 +28,15 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from jsonrag import pointers
+
 Pointer = Annotated[str, StringConstraints(pattern=r"^(/([^/~]|~[01])*)*$")]
 NodeId = Annotated[str, StringConstraints(pattern=r"^[^#]+#(/([^/~]|~[01])*)*$")]
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 # Empty containers are leaves: `security: []` turns authentication off, so dropping it would lose meaning.
 Leaf = str | int | float | bool | None | tuple[()] | Annotated[dict[str, str], Field(max_length=0)]
 LeafClass = Literal["F", "T", "V", "R"]
+CycleFlag = Literal["required_only", "array", "polymorphic"]
 InputMode = Literal["document", "query"]
 
 
@@ -63,7 +74,7 @@ class Contract(Frozen):
 class Diagnostic(Contract):
     """A defect found while ingesting a document."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     code: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")]
     severity: Literal["error", "warning", "info"]
     document: str
@@ -74,18 +85,18 @@ class Diagnostic(Contract):
 class Edge(Contract):
     """A typed relation leaving a unit: structural, a resolved $ref, or a name-based link."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     type: Literal["parent", "child", "ref", "name"]
     source: NodeId
     path: Pointer | None = Field(
-        None, description="Where the reference sits, relative to the source unit's root."
+        default=None, description="Where the reference sits, relative to the source unit's root."
     )
     reference: str | None = Field(
-        None, description="The reference as written: a $ref value or a variable name."
+        default=None, description="The reference as written: a $ref value or a variable name."
     )
     target: NodeId | None = Field(description="Null when the reference is unresolved.")
-    cycle: tuple[Literal["required_only", "array", "polymorphic"], ...] | None = Field(
-        None,
+    cycle: tuple[CycleFlag, ...] | None = Field(
+        default=None,
         description="Null when the edge is in no cycle; otherwise how the cycle can terminate.",
     )
 
@@ -107,7 +118,7 @@ class Position(Frozen):
 class UnitRecord(Contract):
     """One unit. Its values are keyed by path relative to the unit root; its references are edges."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     id: NodeId
     type: str
     display_name: str
@@ -125,20 +136,49 @@ class UnitRecord(Contract):
     )
 
 
+class _Attached:
+    """A unit graph's parsed source and the sha256 it was attached under. Any two compare equal, so the
+    source stays out of a graph's equality, which is a comparison of its serialised fields."""
+
+    __slots__ = ("document", "sha256")
+
+    def __init__(self, sha256: str | None = None, document: JsonValue = None) -> None:
+        self.sha256 = sha256
+        self.document = document
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Attached)
+
+
 class UnitGraph(Contract):
     """Everything an adapter emits for one document."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     document: str
     sha256: Sha256 = Field(description="Of the source document's bytes.")
     units: tuple[UnitRecord, ...] = ()
     diagnostics: tuple[Diagnostic, ...] = ()
+    _source: _Attached = PrivateAttr(default_factory=_Attached)
+
+    def attach(self, document: JsonValue, sha256: str) -> None:
+        """Attach the parsed source document. Refused, naming both digests, when its sha256 is not the
+        one this graph records: the units would point into a document they were not built from."""
+        if sha256 != self.sha256:
+            raise ValueError(f"{self.document}: source sha256 {sha256} differs from the graph's {self.sha256}")
+        self._source = _Attached(sha256, document)
+
+    def resolve(self, pointer: str) -> JsonValue:
+        """The node of the attached source document at an RFC 6901 pointer, such as a unit's subtree."""
+        # model_copy carries private attributes, so a copy with another sha256 still holds this source.
+        if self._source.sha256 != self.sha256:
+            raise ValueError(f"{self.document}: no source attached at sha256 {self.sha256}; reattach it")
+        return pointers.resolve(self._source.document, pointer)
 
 
 class Segment(Contract):
     """What a partition strategy emits: one or more units, or one leaf of a unit."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     units: tuple[NodeId, ...] = Field(min_length=1)
     leaf: Pointer | None = Field(None, description="Relative to the root of the segment's one unit.")
 
@@ -152,7 +192,7 @@ class Segment(Contract):
 class Hit(Contract):
     """What the scorer reads. Segments project to hits; baseline chunkers emit them directly."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     document: str
     pointers: tuple[Pointer, ...] = Field(description="The minimal set the content covers.")
     text: str
@@ -168,7 +208,7 @@ class Hit(Contract):
 class EmbeddingCacheEntry(Contract):
     """One line of a cache manifest: the content address of a vector and its row in a shard."""
 
-    schema_version: str = "0.1.0"
+    schema_version: str = "1.0.0"
     model: str
     revision: str
     input_mode: InputMode

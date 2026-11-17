@@ -1,0 +1,50 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "Stripe-style cyclic subset", "version": "2024-01-01"},
+  "paths": {
+    "/v1/customers/{customer}": {
+      "get": {
+        "operationId": "GetCustomersCustomer",
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/customer"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "customer": {
+        "type": "object",
+        "required": ["sources"],
+        "properties": {
+          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/source"}}
+        }
+      },
+      "source": {
+        "type": "object",
+        "required": ["charge"],
+        "properties": {
+          "charge": {"anyOf": [{"maxLength": 5000, "type": "string"}, {"$ref": "#/components/schemas/charge"}]}
+        }
+      },
+      "charge": {
+        "type": "object",
+        "required": ["account"],
+        "properties": {
+          "account": {"$ref": "#/components/schemas/account"},
+          "amount": {"$ref": "#/components/schemas/amount"}
+        }
+      },
+      "account": {
+        "type": "object",
+        "properties": {
+          "customer": {"$ref": "#/components/schemas/customer"}
+        }
+      },
+      "amount": {"type": "integer"}
+    }
+  }
+}

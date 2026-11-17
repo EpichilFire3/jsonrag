@@ -40,7 +40,7 @@ repos:
           Agent working files never ship: ledgers, scratch, and notes at the repo root.
           Unstage them; documentation goes under docs/, and a note that matters goes in a
           report or a ticket.
-        files: '^(\.(brainstorm|research|experiment|recon|spec|implement|implement-tests|run-tests|wizard|devops|ship|diagnose|worktrees)/|(temp|scratch|\.planning)/|(?!(README|CHANGELOG|CLAUDE|AGENTS|CONTRIBUTING|LICENSE|SECURITY)\.md$)[^/]+\.md$)'
+        files: '^(\.(brainstorm|research|experiment|recon|spec|implement|implement-tests|run-tests|wizard|devops|ship|diagnose|worktrees|oneshot)/|(temp|scratch|\.planning)/|(?!(README|CHANGELOG|CLAUDE|AGENTS|CONTRIBUTING|LICENSE|SECURITY)\.md$)[^/]+\.md$)'
 
       # Conventional Commits subject. For a repo whose history is plain imperative
       # sentences, swap the entry for the one in skills/ship/hooks.md.
@@ -79,6 +79,20 @@ repos:
           bash -c 'd=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); d=${d#origin/};
           if [ -n "$d" ] && [ "$PRE_COMMIT_REMOTE_BRANCH" = "refs/heads/$d" ]; then
           echo "Push to $d, the default branch. It is reached only through a PR merged with --merge."; exit 1; fi'
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+      # Only main and development live on origin; ticket branches stay on the machine and
+      # reach GitHub through ship's merge into the target (manage-tickets/github.md).
+      # A hotfix/ branch is pushed for its PR into main (devops/release.md). Tags pass.
+      - id: push-long-lived-only
+        name: only main and development go to origin
+        language: system
+        entry: >-
+          bash -c 'b="$PRE_COMMIT_REMOTE_BRANCH"; case "$b" in
+          ""|refs/tags/*|refs/heads/main|refs/heads/master|refs/heads/development|refs/heads/hotfix/*) exit 0;; esac;
+          echo "Push of ${b#refs/heads/}: ticket branches stay on this machine. Only main and development live on origin; ship merges the branch into the target (development, or main in a main-only repo) and pushes that."; exit 1'
         pass_filenames: false
         always_run: true
         stages: [pre-push]

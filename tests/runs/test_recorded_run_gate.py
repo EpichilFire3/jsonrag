@@ -3,10 +3,10 @@ and no contract of the frozen tier is still at a 0.x version; otherwise it refus
 says which condition failed. A git that fails is never read as a clean tree
 (.spec/p1-harness-core.md, requirements 24 and 41).
 
-Every frozen-tier contract is at 0.x until PHC-08 sets the tier to 1.0 (the suites in
-tests/contracts assert this), so at this commit every recorded run refuses. A test of the tree or of
-the branch therefore asserts what the refusal says: the condition that failed is named, and a
-condition that holds is not.
+Every frozen-tier contract is at 1.0 since PHC-08 (the suites in tests/contracts assert this), so a
+clean tree at a commit reachable from `development` gets a permit, and a refusal never names a
+contract. No contract of the frozen tier can be at 0.x from a black box, so the refusal for a 0.x
+contract is not tested here.
 """
 
 import re
@@ -15,16 +15,7 @@ from operator import methodcaller
 
 import pytest
 
-from jsonrag.contracts import UnitRecord
-from jsonrag.protocols import VERSIONS, Adapter, Embedder, EmbeddingCache
 from jsonrag_eval.runs import RunRefused, check_recordable
-
-FROZEN_PROTOCOLS = [
-    pytest.param("Adapter", Adapter, id="Adapter"),
-    pytest.param("Embedder", Embedder, id="Embedder"),
-    pytest.param("EmbeddingCache", EmbeddingCache, id="EmbeddingCache"),
-]
-
 
 def read_words(message):
     """The words of a refusal message, so a contract name is matched whole."""
@@ -54,11 +45,9 @@ def test_recorded_run_refuses_a_dirty_tree_saying_the_tree_is_dirty(toy_repo, ar
         pytest.param(methodcaller("add_ignored_corpus_file"), id="ignored-corpus-file"),
     ],
 )
-def test_recorded_run_refusal_on_a_clean_tree_does_not_call_the_tree_dirty(toy_repo, arrange):
+def test_recorded_run_on_a_clean_tree_at_development_gets_a_permit_for_head(toy_repo, arrange):
     arrange(toy_repo)
-    with pytest.raises(RunRefused) as refusal:
-        check_recordable(toy_repo.path)
-    assert "dirty" not in str(refusal.value).lower()
+    assert check_recordable(toy_repo.path).commit == toy_repo.head()
 
 
 @pytest.mark.parametrize(
@@ -84,11 +73,9 @@ def test_recorded_run_refuses_a_head_not_reachable_from_development_naming_devel
         pytest.param(methodcaller("check_out_merged_branch"), id="branch-development-merged"),
     ],
 )
-def test_recorded_run_refusal_at_a_head_reachable_from_development_does_not_name_development(toy_repo, arrange):
+def test_recorded_run_at_a_head_reachable_from_development_gets_a_permit_for_head(toy_repo, arrange):
     arrange(toy_repo)
-    with pytest.raises(RunRefused) as refusal:
-        check_recordable(toy_repo.path)
-    assert "development" not in str(refusal.value)
+    assert check_recordable(toy_repo.path).commit == toy_repo.head()
 
 
 def test_recorded_run_refusal_names_every_condition_that_failed(toy_repo):
@@ -100,22 +87,13 @@ def test_recorded_run_refusal_names_every_condition_that_failed(toy_repo):
     assert ("dirty" in message.lower(), "development" in message) == (True, True)
 
 
-def test_recorded_run_with_no_development_ref_names_it_in_one_refusal_with_the_dirty_tree_and_0x_contracts(
-    toy_repo, read_version
-):
-    version = read_version(UnitRecord)
-    assert version.startswith("0."), "this case needs UnitRecord at 0.x; PHC-08 moves the frozen tier to 1.0"
+def test_recorded_run_with_no_development_ref_names_it_in_one_refusal_with_the_dirty_tree(toy_repo):
     toy_repo.drop_development()
     toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     message = str(refusal.value)
-    assert (
-        "dirty" in message.lower(),
-        "development" in message,
-        "UnitRecord" in read_words(message),
-        version in message,
-    ) == (True, True, True, True)
+    assert ("dirty" in message.lower(), "development" in message) == (True, True)
 
 
 @pytest.mark.parametrize(
@@ -132,28 +110,19 @@ def test_recorded_run_raises_a_failing_git_instead_of_reading_a_clean_tree(toy_r
         check_recordable(toy_repo.path)
 
 
-def test_recorded_run_refuses_while_a_frozen_data_contract_is_at_0x_naming_it_and_its_version(
-    toy_repo, read_version, data_contract
-):
-    contract = data_contract.__name__
-    version = read_version(data_contract)
-    assert version.startswith("0."), f"this case needs {contract} at 0.x; PHC-08 moves the frozen tier to 1.0"
+def test_recorded_run_refusal_does_not_name_a_frozen_data_contract(toy_repo, data_contract):
+    toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
-    message = str(refusal.value)
-    assert (contract in read_words(message), version in message) == (True, True)
+    assert data_contract.__name__ not in read_words(str(refusal.value))
 
 
-@pytest.mark.parametrize(("contract", "protocol"), FROZEN_PROTOCOLS)
-def test_recorded_run_refuses_while_a_frozen_protocol_is_at_0x_naming_it_and_its_version(
-    toy_repo, contract, protocol
-):
-    version = VERSIONS[protocol]
-    assert version.startswith("0."), f"this case needs {contract} at 0.x; PHC-08 moves the frozen tier to 1.0"
+@pytest.mark.parametrize("contract", ["Adapter", "Embedder", "EmbeddingCache"])
+def test_recorded_run_refusal_does_not_name_a_frozen_protocol(toy_repo, contract):
+    toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
-    message = str(refusal.value)
-    assert (contract in read_words(message), version in message) == (True, True)
+    assert contract not in read_words(str(refusal.value))
 
 
 @pytest.mark.parametrize(
@@ -166,6 +135,7 @@ def test_recorded_run_refuses_while_a_frozen_protocol_is_at_0x_naming_it_and_its
     ],
 )
 def test_recorded_run_refusal_does_not_name_a_provisional_contract(toy_repo, contract):
+    toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
     assert contract not in read_words(str(refusal.value))

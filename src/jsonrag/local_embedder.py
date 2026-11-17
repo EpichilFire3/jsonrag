@@ -54,7 +54,12 @@ class LocalEmbedder(Embedder):
         self._encoder.enable_truncation(max_length=self._limit)
         self._encoder.enable_padding()
         wanted = _PROVIDER_NAMES[provider]
-        self._session = onnxruntime.InferenceSession(fetch("onnx/model.onnx"), providers=[wanted])
+        # The CPU arena keeps the largest activations any call needed and fragments as input lengths vary: filling
+        # W-GURU's windows shortest first grew it to 2.9 GB resident. Without it a call's memory is freed when it ends;
+        # vectors are bit-identical either way (measured).
+        options = onnxruntime.SessionOptions()
+        options.enable_cpu_mem_arena = False
+        self._session = onnxruntime.InferenceSession(fetch("onnx/model.onnx"), options, providers=[wanted])
         # onnxruntime falls back to the CPU without error, which would make a "cuda" run silently slow.
         if self._session.get_providers()[0] != wanted:
             raise RuntimeError(f"{wanted} is not available: onnxruntime runs {self._session.get_providers()}")
@@ -77,7 +82,9 @@ class LocalEmbedder(Embedder):
         return self._limit
 
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
-        return [len(e.ids) for e in self._counter.encode_batch(list(texts))]
+        # Encodings of a whole partition held at once ran a 7 GB machine out of memory (224,017 texts), so
+        # only one batch's encodings are alive at a time, as in embed.
+        return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
         rows = [self._embed_batch(batch) for batch in batched(texts, _BATCH)]

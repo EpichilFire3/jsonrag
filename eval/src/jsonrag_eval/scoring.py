@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import Field, JsonValue
 
 from jsonrag.contracts import Frozen, Hit
-from jsonrag_eval.locators import escape
+from jsonrag.pointers import escape
 from jsonrag_eval.queries import Operation, Query, Style, Workload
 
 # bm25s 0.3.16's English stopwords (bm25s.stopwords.STOPWORDS_EN), which both BM25 tokenizers drop; copied
@@ -25,8 +25,14 @@ OverlapBin = Literal["0 to 0.2", "0.2 to 0.5", "above 0.5"]
 _BINS: tuple[tuple[float, OverlapBin], ...] = ((0.2, "0 to 0.2"), (0.5, "0.2 to 0.5"), (1.0, "above 0.5"))
 
 
-def _overlaps(pointer: str, other: str) -> bool:
+def overlaps(pointer: str, other: str) -> bool:
+    """Whether the pointers are equal or one lies inside the other."""
     return pointer == other or pointer.startswith(other + "/") or other.startswith(pointer + "/")
+
+
+def operation_root(operation: Operation) -> str:
+    """The pointer of the operation's own subtree, /paths/<path>/<method>."""
+    return f"/paths/{escape(operation.path)}/{operation.method.lower()}"
 
 
 def counts_for(hit: Hit, operation: Operation) -> bool:
@@ -34,8 +40,8 @@ def counts_for(hit: Hit, operation: Operation) -> bool:
     under components (2.0: definitions, parameters, responses) or under a path item's parameters lies outside
     every such subtree and credits no operation, however many reference it: transitive credit let a query-blind
     list of the most-referenced components score recall@10 0.985 (P1 card, Addendum 1)."""
-    root = f"/paths/{escape(operation.path)}/{operation.method.lower()}"
-    return hit.document == operation.file and any(_overlaps(pointer, root) for pointer in hit.pointers)
+    root = operation_root(operation)
+    return hit.document == operation.file and any(overlaps(pointer, root) for pointer in hit.pointers)
 
 
 class Score(Frozen):
@@ -65,7 +71,7 @@ def score(query: Query, hits: Sequence[Hit], ks: Sequence[int]) -> Score:
     covering = (
         rank
         for rank, hit in enumerate(hits, 1)
-        if target is not None and hit.document == query.doc and any(_overlaps(p, target) for p in hit.pointers)
+        if target is not None and hit.document == query.doc and any(overlaps(p, target) for p in hit.pointers)
     )
     pointer_rank = min(covering, default=inf)
     return Score(

@@ -3,7 +3,7 @@
   "description": "One line of a cache manifest: the content address of a vector and its row in a shard.",
   "properties": {
     "schema_version": {
-      "default": "0.1.0",
+      "default": "1.0.0",
       "title": "Schema Version",
       "type": "string"
     },
