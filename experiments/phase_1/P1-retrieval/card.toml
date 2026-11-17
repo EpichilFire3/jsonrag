@@ -4,7 +4,7 @@
 # outside every checkout. Arms, measures and the decision rule are the card's and are not configured here.
 
 cache = "~/.cache/json-rag/embeddings"
-budget_minutes = 240
+budget_minutes = 720
 rulings = [".implement/_orch/rulings.md"]
 ledgers = [
     ".implement/24.md",
@@ -25,7 +25,7 @@ model = "openai/text-embedding-3-large"
 revision = "openrouter-api"
 input_limit = 8191
 data_collection = "deny"
-cap_usd = 2.50
+cap_usd = 4.00
 # USD 0.13 per million tokens, the list price phase 0 recorded; prices a reply that carries no usage.cost.
 price_per_token = 1.3e-7
 keys = "~/.config/json-rag/keys.env"
