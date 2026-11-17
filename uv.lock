@@ -316,6 +316,7 @@ dev = [
     { name = "jsonrag-eval" },
     { name = "p1-retrieval" },
     { name = "pytest" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -334,6 +335,7 @@ dev = [
     { name = "jsonrag-eval", editable = "eval" },
     { name = "p1-retrieval", editable = "experiments/phase_1/P1-retrieval" },
     { name = "pytest", specifier = ">=9.2" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
 ]
 
 [[package]]
