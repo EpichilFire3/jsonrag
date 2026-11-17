@@ -36,15 +36,20 @@ its tokens, is over it. The W-BIG part is dropped and reported and the re-check 
 1 D; implementer ruling "within the cap is strictly under it"). The run's confirmation runs W-BIG per
 specification and under the W-BIG union. Embedding the W-BIG document locally with bge-small took
 952 s (ticket #37), and no assertion here reads what those vectors rank. So before the W-BIG run, the
-shared cache gets a seeded unit vector under the local embedder's real key for every document-mode text
-the confirmation cuts from that document: each build of the normal run's confirmation cells, at the
-normal run's window, with the document built as tests/openapi builds the corpus. Only keys the cache
-lacks are put, so no vector an earlier run embedded is replaced. The run then reads those texts' vectors
+shared cache gets a seeded unit vector under the local embedder's real key for every text the run
+embeds locally. Those are the document-mode texts the confirmation cuts from that document, for each
+build of the normal run's confirmation cells with a dense or hybrid cell, at the normal run's window,
+with the document loaded from w-big/ and built by OpenApiAdapter rooted there. They also include the
+query-mode text of each of that document's W-BIG queries. Only keys the cache lacks are put, so no
+vector an earlier run embedded is replaced. The run then reads those texts' vectors
 from the cache; its W-BIG measures mean nothing, and no test asserts them. The re-check's drop branch
 reads only the W-BIG token count, which the stand-in vectors leave as it is.
 
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
-that lets a connection reach only a loopback address and records any other attempt.
+that lets a connection reach only a loopback address and records any other attempt. Every run reads a
+pinned retriever clock (Bundle, round 4, a). It steps 1 ms a reading, far under the card's 200 ms
+limit, so a loaded machine cannot disqualify cells on latency and change what a run carries. The
+latency run alone steps 250 ms, over the limit.
 """
 
 import builtins
@@ -66,6 +71,7 @@ import pytest
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.queries import load_queries
 from jsonrag_eval.routing import RoutingError
 from jsonrag_eval.runs import RunRefused
 from p1_retrieval.decision import COMPARATOR, CONTROL
@@ -98,6 +104,9 @@ W_BIG_VECTOR_SEED = 37
 # clock step, over it.
 LATENCY_LIMIT_SECONDS = 0.2
 CLOCK_STEP_SECONDS = 0.25
+# The clock step of every other run: 1 ms, 200 times under the limit, so no retriever's p95 crosses it
+# however loaded the machine is, and every run's grid decision is the same (module docstring).
+UNDER_THE_LIMIT_STEP_SECONDS = 0.001
 RECHECK_MODEL = "openai/text-embedding-3-large"
 LIST_PRICE_PER_TOKEN = 1.3e-7
 
@@ -358,6 +367,7 @@ def scratch_run(
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
+            patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_THE_LIMIT_STEP_SECONDS))
             if arrange_run is not None:
                 arrange_run(patch)
             outcome = run_card(path, is_scratch=True, report=report.append)
@@ -420,17 +430,30 @@ def w_big_document(corpus_root):
 
 @pytest.fixture(scope="module")
 def w_big_cached(corpus_root, build_loaded, bge_small, embedding_cache, normal_run, w_big_document):
-    """The shared cache, also holding a seeded unit vector under bge-small's key for every distinct
-    document-mode text the W-BIG run's confirmation cuts from its document; only keys the cache lacks
-    are put (module docstring)."""
-    big = workload_directory(corpus_root, "w-big")
-    graph = build_loaded(big, w_big_document, OpenApiAdapter(root=big)).graph
+    """The shared cache, also holding a seeded unit vector under bge-small's key for every text the
+    W-BIG run embeds locally: the document-mode texts of each confirmation build with a dense or hybrid
+    cell, cut from the W-BIG document, and the query-mode text of each of that document's W-BIG queries
+    (Bundle, round 2, a to e). Only keys the cache lacks are put (module docstring)."""
+    root = corpus_root / "w-big"
+    graph = build_loaded(root, w_big_document, OpenApiAdapter(root=root)).graph
     window = normal_run.outcome.measured["window"]
-    confirmed = {Build.of(summary.cell) for summary in summaries_at(normal_run, "confirmation")}
-    builds = sorted(confirmed, key=lambda build: build.id)
-    texts = dict.fromkeys(text for build in builds for entry in Piece(build, graph, window).texts for text in entry)
+    embedding = {
+        Build.of(summary.cell)
+        for summary in summaries_at(normal_run, "confirmation")
+        if summary.cell.retriever in REMOTE_RETRIEVERS
+    }
+    builds = sorted(embedding, key=lambda build: build.id)
+    documents = dict.fromkeys(
+        text for build in builds for entry in Piece(build, graph, window).texts for text in entry
+    )
+    queries = dict.fromkeys(
+        query.text for query in load_queries("w-big", root=corpus_root) if query.doc == w_big_document
+    )
     cache = FileEmbeddingCache(embedding_cache)
-    keys = [make_cache_key(bge_small, "document", text) for text in texts]
+    keys = [
+        *(make_cache_key(bge_small, "document", text) for text in documents),
+        *(make_cache_key(bge_small, "query", text) for text in queries),
+    ]
     missing = [key for key, row in zip(keys, cache.get(keys), strict=True) if row is None]
     dimension = np.asarray(bge_small.embed(["W-BIG"], "document")).shape[1]
     rows = np.random.default_rng(W_BIG_VECTOR_SEED).standard_normal((len(missing), dimension))
