@@ -67,6 +67,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import yaml
 
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
@@ -100,13 +101,13 @@ CAP_REPLY_COST = 2.75
 W_BIG_PRICE_PER_TOKEN = 1.0
 # The seed of the stand-in vectors the cache holds for the W-BIG document's texts (module docstring).
 W_BIG_VECTOR_SEED = 37
-# The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a), and the latency run's
-# clock step, over it.
+# The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a). The two clock steps
+# are named by where they sit against it: the latency run's step, over it.
 LATENCY_LIMIT_SECONDS = 0.2
-CLOCK_STEP_SECONDS = 0.25
+OVER_LIMIT_STEP_SECONDS = 0.25
 # The clock step of every other run: 1 ms, 200 times under the limit, so no retriever's p95 crosses it
 # however loaded the machine is, and every run's grid decision is the same (module docstring).
-UNDER_THE_LIMIT_STEP_SECONDS = 0.001
+UNDER_LIMIT_STEP_SECONDS = 0.001
 RECHECK_MODEL = "openai/text-embedding-3-large"
 LIST_PRICE_PER_TOKEN = 1.3e-7
 
@@ -167,13 +168,20 @@ def documents_of(directory):
     return sorted({row["doc"] for row in read_rows(directory / "queries.jsonl")})
 
 
+def parse_document(directory, name):
+    """A W-GURU or W-REST document parsed by PyYAML's C loader, only to count its operations: the
+    product loader's round-trip parse of the 70 W-GURU documents took 42 s of the normal run's setup,
+    this one 5 s, with the same count for every W-GURU and W-REST document (ticket #37 ledger)."""
+    return yaml.load((directory / name).read_text(encoding="utf-8"), Loader=yaml.CSafeLoader)
+
+
 @pytest.fixture(scope="module")
 def corpus_slice(corpus_root):
     """The scratch slice's documents by workload, and the operations each counts (module docstring)."""
     guru = workload_directory(corpus_root, "w-guru")
-    guru_operations = {name: count_operations(load(guru, name).document) for name in documents_of(guru)}
+    guru_operations = {name: count_operations(parse_document(guru, name)) for name in documents_of(guru)}
     rest = workload_directory(corpus_root, "w-rest")
-    rest_operations = {name: count_operations(load(rest, name).document) for name in documents_of(rest)}
+    rest_operations = {name: count_operations(parse_document(rest, name)) for name in documents_of(rest)}
     soc = workload_directory(corpus_root, "w-soc")
     soc_files = {name: sorted((soc / name).rglob("openapi.json")) for name in documents_of(soc)}
     soc_operations = {
@@ -367,7 +375,7 @@ def scratch_run(
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
-            patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_THE_LIMIT_STEP_SECONDS))
+            patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_LIMIT_STEP_SECONDS))
             if arrange_run is not None:
                 arrange_run(patch)
             outcome = run_card(path, is_scratch=True, report=report.append)
@@ -493,7 +501,7 @@ class SteppedClock:
 
 
 def pin_retriever_clock(patch):
-    patch.setattr("p1_retrieval.retrievers.time", SteppedClock(CLOCK_STEP_SECONDS))
+    patch.setattr("p1_retrieval.retrievers.time", SteppedClock(OVER_LIMIT_STEP_SECONDS))
 
 
 @pytest.fixture(scope="module")
