@@ -4,7 +4,7 @@
 # outside every checkout. Arms, measures and the decision rule are the card's and are not configured here.
 
 cache = "~/.cache/json-rag/embeddings"
-budget_minutes = 240
+budget_minutes = 720
 rulings = [".implement/_orch/rulings.md"]
 ledgers = [
     ".implement/24.md",
