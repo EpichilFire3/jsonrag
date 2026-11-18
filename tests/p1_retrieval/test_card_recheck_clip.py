@@ -42,7 +42,7 @@ class FillOutlastedItsTime(Exception):
 
 
 @contextmanager
-def within(seconds):
+def enforce_deadline(seconds):
     """Raise FillOutlastedItsTime in the block if it runs longer than seconds."""
 
     def expire(signum, frame):
@@ -87,7 +87,7 @@ def recheck_run(tmp_path, run_directory, provider_stub, monkeypatch):
 
 def fill_one(run, stub, text):
     """The text sent to the stub when the re-check's W-GURU embeddings fill it as a document."""
-    with within(FILL_SECONDS):
+    with enforce_deadline(FILL_SECONDS):
         run.remote["w-guru"].fill([text], "document")
     requests = [received.body for received in stub.received if (received.method, received.path) == EMBEDDINGS]
     [sent] = [text for body in requests for text in body["input"]]
@@ -95,7 +95,7 @@ def fill_one(run, stub, text):
 
 
 @pytest.mark.parametrize("tokens", LENGTHS)
-def test_recheck_fill_sends_a_text_cut_to_the_input_limit_and_returns(tokens, recheck_run, provider_stub):
+def test_fill_cuts_to_limit(tokens, recheck_run, provider_stub):
     text = ONE_TOKEN * tokens
     sent = fill_one(recheck_run, provider_stub, text)
     assert text.startswith(sent)
