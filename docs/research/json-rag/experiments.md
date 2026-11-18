@@ -894,6 +894,30 @@ sampled cells, none of them on the leaf partition, found no genuine cause and th
 200 ms. The attempt wrote no recall figures, but its log showed which configurations the grid carried
 without hybrid (item E).
 
+### D. Filter false-negative rate
+
+What: the rate that decides is taken over the decision-set queries: the share for which, after the
+rerun rule, some gold operation is outside the candidate set and none of its listed equivalents remains
+in it. A filter-on cell above 2 percent is disqualified. The literal reading of Correctness, queries
+that contain no filterable term, is reported beside it; it is zero by construction, because a query
+with no extracted term is never filtered.
+Why: under the literal reading the disqualifier could never fire. The user ruled on 2026-11-18, before
+the recorded run and after seeing rates of 7.3 to 8.8 percent in the void first attempt (item E). This
+card's filter does not change. A filter that extracts terms differently is a follow-up experiment after
+this card's Gate 2.
+
+### E. Void first attempt
+
+What: a recorded run started on 2026-11-18 at commit 81d3582 stalled in the embedding re-check's dry run
+and was stopped by hand after nearly 8 hours. It recorded no results and spent nothing. It is void; the
+run after this addendum is the recorded run.
+Why void: the re-check's clip did not return for a text over the model's 8,191-token input limit
+(ticket #43).
+Interim figures seen in its log, none of them a result: 89 of the 157 grid cells disqualified, 67 on the
+filter false-negative rate (7.3 percent for window-512, 8.5 for recursive-json, 8.8 for the other
+partitions), 44 on hybrid's 212 ms, 22 of them on both; the grid carried operation + multi-view + H none
++ dense + F off and operation + full + H none + dense + F off.
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?
