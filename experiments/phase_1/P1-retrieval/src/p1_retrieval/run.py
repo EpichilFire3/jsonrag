@@ -288,10 +288,12 @@ class CardRun:
         """The text cut to the re-check model's input limit in its own tokens, as the model would truncate it."""
         limit = self.config.recheck.input_limit
         ids = _RECHECK_ENCODING.encode(text, disallowed_special=())
-        while len(ids) > limit:
-            text = _RECHECK_ENCODING.decode(ids[:limit])
-            ids, limit = _RECHECK_ENCODING.encode(text, disallowed_special=()), limit - 8
-        return text
+        # A decoded cut can re-encode longer than the cut (a character split across tokens): the cut backs off, the
+        # bound stays the limit, or a clean cut of exactly limit tokens is never accepted (#43).
+        clipped, cut = text, limit
+        while len(_RECHECK_ENCODING.encode(clipped, disallowed_special=())) > limit:
+            clipped, cut = _RECHECK_ENCODING.decode(ids[:cut]), max(cut - 8, 0)
+        return clipped
 
     def read_balance(self) -> float:
         """The OpenRouter credit balance; 0 for another provider, which has none."""
