@@ -918,6 +918,14 @@ filter false-negative rate (7.3 percent for window-512, 8.5 for recursive-json, 
 partitions), 44 on hybrid's 212 ms, 22 of them on both; the grid carried operation + multi-view + H none +
 dense + F off and operation + full + H none + dense + F off.
 
+### F. Analysis time limit
+
+What: the analysis may use what remains of the 720-minute budget (item A); it was at most 4 hours (item A's
+sentence). The limit only stops the process: it enters no fit and no decision, so no result depends on it.
+Why: the full-size timing of 36 min 45 s used a table with no short-breadcrumb cells, so the real run's
+analysis time is unknown, and a recorded run should not lose its verdict to a cap chosen from that timing. The
+user's decision of 2026-11-18.
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?
