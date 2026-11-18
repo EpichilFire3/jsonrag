@@ -18,3 +18,16 @@ Follow-ups:
 
 Note, later on 2026-11-09: OpenRouter makes reasoning mandatory for claude-sonnet-5.5, so the
 frontier card moved to anthropic/claude-sonnet-5 with reasoning off (see ../P0-llm-frontier).
+
+## Addendum 1 (user decision, 2026-11-17): keep all three models
+
+Card addendum 1 completed the small arm (gpt-oss-20b on Groq, 40 of 40 tasks, zero OpenRouter
+spend); see verdict.md, Addendum 1. The addendum rule's outcome is a swap: small diverges from the
+control by 7.5 points against medium's 5.0, so the rule carries the control plus small in place of
+the control plus medium. The margin is one task, and neither small-minus-control difference is
+significant (p 0.52 and 0.25).
+
+Chose (2026-11-17): carry all three models into phases 2 and 3: DeepSeek V4.1 Flash (control),
+Gemma 4 31B (medium) and gpt-oss-20b (small). The 2026-11-09 decision stands and the small arm is
+added to it.
+Why: the swap rests on a one-task margin, so the user keeps all three rather than dropping Gemma.

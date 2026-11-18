@@ -214,3 +214,32 @@ Every replayed number is within 2.5 points (one task) of the original, which is 
   - Dry run: USD 0.00079.
 - OpenRouter credit: total 10. Usage went from USD 0.00000065 before to USD 0.286347 after, which matches the logged spend.
 - Groq: the free tier's daily token allowance for gpt-oss-20b was used up (200,000 tokens).
+
+## Addendum 1 (2026-11-17): the small arm completed
+
+Run under the locked harness (tag harness-lock, unchanged; `git diff harness-lock -- harness` is empty) and card-addendum-1. Zero OpenRouter calls, zero spend. Analysis in `analysis.addendum1.json`; ledger rows stage `measure`/`aa` for arm small, dated 2026-11-17.
+
+Dates: 159 small-arm rows (31 complete blocks plus 4 calls of the next) ran on 2026-11-09; the other 41 calls (the remaining 9 blocks) ran on 2026-11-17, 22:42 to 22:52 IST. Old cached replies were reused, not re-sampled, as approved. The small arm is therefore two sessions on two days, a drift check was declined by the user.
+
+Small arm, 40 of 40 tasks (gpt-oss-20b on Groq, reasoning_effort low):
+
+| Render | Valid |
+|---|---|
+| pointers-minified | 70.0 |
+| stub-minified | 82.5 |
+| stub-pretty | 82.5 |
+| stub-compact | 75.0 |
+
+| Effect (points) | Small | 95% paired bootstrap CI | sign-flip p | Discordant | Control | Small minus control (CI, p) |
+|---|---|---|---|---|---|---|
+| C1 (stub-minified - pointers) | +12.5 | [-2.5, +27.5] | 0.229 | 11/40 | +5.0 | +7.5 [-7.5, +22.5], p 0.519 |
+| C2 (compact - pretty) | -7.5 | [-17.5, +0.0] | 0.257 | 3/40 | 0.0 | -7.5 [-17.5, +0.0], p 0.248 |
+| A/A (rep2 - rep1) | 0.0 | [0.0, 0.0] | 1.000 | 0/40 | 0.0 | - |
+
+Rule outcome (addendum rule, point estimates, paired over 40 tasks): small's divergence from the control is max(|12.5 - 5.0|, |-7.5 - 0.0|) = 7.5 points, larger than the medium arm's 5.0. **Carry the control plus small into phases 2 and 3** (this replaces the earlier carry of control plus medium). The Stable branch does not apply (C1 spread 7.5 > 3; C2 signs conflict: small -7.5 against Kimi +2.5).
+
+Caution, in the verdict's own terms: neither small-minus-control difference is statistically distinguishable from 0 (p 0.52 and 0.25), and the 7.5 against 5.0 margin is one task (2.5 points); the rule was fixed on point estimates and is met, but it is a thin win over medium. Failures are mostly unparseable replies (small: 27 of 160 rep1 calls; C2: 8 of 10 compact failures are prose or non-JSON), so the small arm's C2 drop is partly instruction following, as flagged earlier. The 31-task partial had a divergence of 6.5 points (below Kimi's 7.5 under the per-arm rule); completing it moved the divergence to 7.5, which flips the carry.
+
+Token usage, small arm (per call; Groq, cost 0): mean input 1,309 (p90 2,447), output 137 (p90 210), reasoning 35 (p90 70), cap hit share 0. By render, mean input: pointers 809, stub-minified 1,338, stub-pretty 1,790, stub-compact 1,268.
+
+Groq: 200,000 tokens per day allowed the 41 calls; 959 of 1,000 daily requests remained at the end. Corpus verify: 0 failures before and after. Not replayed (the card's addendum does not ask for it; one run plus the in-block A/A cell).

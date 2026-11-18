@@ -245,3 +245,35 @@ OPENROUTER_API_KEY. There is no Gemini key.
   environment variable), for open embedding models. GPU and internet in a kernel need a
   phone-verified account; an unverified account's kernel runs silently on CPU with no network.
   Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.
+
+## Addendum 1 (2026-11-17, completing the small arm)
+
+Approved by the user on 2026-11-17, after the verdict at commit 3cc526c. Where this addendum and the
+text above differ, this addendum wins.
+
+What: run the small arm's remaining 9 of 40 task blocks (openai/gpt-oss-20b on Groq's free tier,
+reasoning_effort "low") under the locked harness (tag harness-lock, unchanged), so the small arm is
+complete. The 31 finished blocks are kept as they ran: their cached replies are reused and not
+re-sampled (the user declined a drift re-check of old blocks). No other arm runs. No OpenRouter
+call: zero spend.
+
+Rule (the user's reading, fixed before the run; replaces "Unstable" above): a bucket is a size
+class: large (the control, DeepSeek v4.1 Flash), medium (Gemma 4 31B), small (gpt-oss-20b). Kimi is
+a large-class model, not a bucket of its own. With the small arm complete, compute its divergence
+from the control as above: the largest absolute difference in the C1 or C2 effect, on point
+estimates, paired over the 40 tasks. If it exceeds the medium arm's divergence (5.0 points), carry
+the control plus small into phases 2 and 3; otherwise carry the control plus medium (the current
+carry). A tie keeps medium. The Stable branch cannot apply: C1 is already unstable across the
+finished arms.
+
+Report: an addendum section at the end of verdict.md with the full-40 small arm (validity per
+render, C1 and C2 with paired bootstrap intervals and sign-flip p, A/A, small minus control), the
+rule's outcome under this addendum, the dates on which the 31 and the 9 blocks ran, and token usage.
+The verdict text above that section stays as it is.
+
+Budget: 60 minutes wall clock. Groq free tier: 1,000 requests per day, 8,000 tokens per minute,
+200,000 tokens per day. If Groq stops the arm again, report it partial as before.
+
+Out of bounds: as above, plus no CPU-heavy work (no test suites, builds or benchmarks beyond the
+harness selftest and corpus verify): the machine is hosting a recorded run that measures retrieval
+latency.
