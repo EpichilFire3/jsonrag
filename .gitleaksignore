@@ -1,2 +1,3 @@
-# gitleaks false positives: sha256 file digests and pinned git commits, not secrets.
+# gitleaks false positives: sha256 file digests, pinned git commits and one line of prose, not secrets.
 eval/corpus/authoring/expansion-2026-11-11/draw/draw_record.json:generic-api-key:104
+experiments/phase_1/P1-retrieval/VERDICT.md:generic-api-key:1138
