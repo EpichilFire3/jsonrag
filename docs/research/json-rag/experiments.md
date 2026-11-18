@@ -915,8 +915,8 @@ Why void: the re-check's clip did not return for a text over the model's 8,191-t
 (ticket #43).
 Interim figures seen in its log, none of them a result: 89 of the 157 grid cells disqualified, 67 on the
 filter false-negative rate (7.3 percent for window-512, 8.5 for recursive-json, 8.8 for the other
-partitions), 44 on hybrid's 212 ms, 22 of them on both; the grid carried operation + multi-view + H none
-+ dense + F off and operation + full + H none + dense + F off.
+partitions), 44 on hybrid's 212 ms, 22 of them on both; the grid carried operation + multi-view + H none +
+dense + F off and operation + full + H none + dense + F off.
 
 ---
 
