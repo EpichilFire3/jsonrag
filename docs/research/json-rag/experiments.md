@@ -862,6 +862,26 @@ large scale, which no W-GURU document shows; W-BIG and the pooled scope do. Equi
 large documents from penalising a correct but undrawn operation. A second author and the validation
 steps answer the objection that one model wrote the test set.
 
+## Addendum 2 (2026-11-18, before the recorded run)
+
+Changes the user accepted on 2026-11-17 and 2026-11-18, after Gate 1 and before the recorded run. Each
+states what changes and why. Where this addendum and the text above differ, this addendum wins.
+
+### A. Run budget
+
+What: 720 minutes wall clock (was 240).
+Why: the budget sets only the analysis timeout, the lesser of 4 hours and what remains of the budget.
+At 240 minutes a slow run would reach the analysis with too little time left and record no verdict.
+The user's instruction of 2026-11-17: "raise the budget minutes please, don't fail a slow task right
+at the end".
+
+### B. Re-check hard cap
+
+What: USD 4.00 (was USD 2.50, Addendum 1 D).
+Why: a re-check that carries a leaf configuration projects about USD 3.2, over the old cap, and the run
+would stop before its analysis. The user approved the raise on 2026-11-17 ("credit: approve upto $4").
+It stays a hard cap.
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?

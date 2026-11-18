@@ -18,7 +18,7 @@ from p1_retrieval.contracts import PerQueryRow
 R_SCRIPT = Path(__file__).with_name("analysis.R")
 R_PACKAGES = ("lme4", "emmeans")
 DEFAULT_SEED = 20261112
-# The card's run budget is 240 minutes; a recorded run passes what remains of it.
+# The longest the analysis may run; a recorded run passes what remains of the card's budget when that is less.
 DEFAULT_TIMEOUT = 4 * 3600
 
 
