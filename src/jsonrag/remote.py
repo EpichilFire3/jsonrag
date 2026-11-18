@@ -75,7 +75,7 @@ def _send_json(
     """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
     refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
     doubling jittered backoff, ATTEMPTS tries in all; any other 4xx raises at once. A failure with no HTTP status
-    raises ProviderError with status 0. Only an accepted reply is metered: one without usage raises MissingCost."""
+    raises ProviderError with status 0; a reply that came with a status keeps it. Only an accepted reply is metered: one without usage raises MissingCost."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -87,16 +87,25 @@ def _send_json(
     while True:
         attempt += 1
         cause: Exception | None = None
+        status, text = 0, ""
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-                status, text = response.status, response.read().decode()
-            payload: dict[str, JsonValue] = json.loads(text)
+                status = response.status
+                text = response.read().decode()
+            payload = json.loads(text)
+            if not isinstance(payload, dict):
+                raise ValueError("reply is not a JSON object")
         except urllib.error.HTTPError as error:
-            status, text, cause = error.code, error.read().decode(errors="replace"), error
+            status, cause = error.code, error
+            try:
+                text = error.read().decode(errors="replace")
+            except (OSError, http.client.HTTPException):
+                text = str(error)
             if status != 429 and status < 500:
                 raise ProviderError(status, text) from error
         except (OSError, http.client.HTTPException, ValueError) as error:
-            status, text, cause = 0, str(error), error
+            text = f"{text}\n{error}" if text else str(error)
+            cause = error
         else:
             if not required or payload.get(required):
                 if meter:
