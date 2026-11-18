@@ -1,0 +1,3 @@
+model	fit_step	step_1	step_2	step_3	step_4	rows	dropped_columns	queries	interaction
+A	1	clean	not run	not run	not reached	94200	partitionleaf:breadcrumbshort partitionoperation:breadcrumbshort partitionoperation+component:breadcrumbshort partitionwindow-512:breadcrumbshort breadcrumbshort:retrieverbm25-ident breadcrumbshort:retrieverhybrid retrieverbm25-default:filteron	600	fitted
+B	1	clean	not run	not run	not reached	67200	retrieverbm25-default:filteron	600	fitted
