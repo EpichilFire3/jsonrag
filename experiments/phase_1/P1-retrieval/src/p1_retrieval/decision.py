@@ -13,7 +13,7 @@ from jsonrag_eval.queries import Workload
 from p1_retrieval.contracts import Cell, CellSummary, Stage
 
 MARGIN = 0.03
-LATENCY_LIMIT = 0.2
+LATENCY_LIMIT = 0.25
 FALSE_NEGATIVE_LIMIT = 0.02
 CARRIED_AT_MOST = 2
 RECHECK_WORKLOADS: tuple[Workload, ...] = ("w-guru", "w-rest")

@@ -882,6 +882,18 @@ Why: a re-check that carries a leaf configuration projects about USD 3.2, over t
 would stop before its analysis. The user approved the raise on 2026-11-17 ("credit: approve upto $4").
 It stays a hard cap.
 
+### C. Latency limit
+
+What: a retriever whose worst p95 query latency is above 250 ms is disqualified (was 200 ms, Decision
+rule).
+Why: the user's decision of 2026-11-18: latency should not be a bar, especially not at p95.
+Disclosure: this value was set after seeing data. The void first attempt (item E) measured hybrid at
+212 ms in its slowest cell, leaf + H none + F off, and the 200 ms limit disqualified hybrid in every
+cell. Before that attempt the user had allowed 350 ms if the latency proved genuine; a scratch run of
+sampled cells, none of them on the leaf partition, found no genuine cause and the limit stayed at
+200 ms. The attempt wrote no recall figures, but its log showed which configurations the grid carried
+without hybrid (item E).
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?

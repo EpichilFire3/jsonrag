@@ -47,9 +47,9 @@ reads only the W-BIG token count, which the stand-in vectors leave as it is.
 
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
 that lets a connection reach only a loopback address and records any other attempt. Every run reads a
-pinned retriever clock (Bundle, round 4, a). It steps 1 ms a reading, far under the card's 200 ms
+pinned retriever clock (Bundle, round 4, a). It steps 1 ms a reading, far under the card's 250 ms
 limit, so a loaded machine cannot disqualify cells on latency and change what a run carries. The
-latency run alone steps 250 ms, over the limit.
+latency run alone steps 300 ms, over the limit.
 """
 
 import builtins
@@ -101,11 +101,11 @@ CAP_REPLY_COST = 2.75
 W_BIG_PRICE_PER_TOKEN = 1.0
 # The seed of the stand-in vectors the cache holds for the W-BIG document's texts (module docstring).
 W_BIG_VECTOR_SEED = 37
-# The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a). The two clock steps
+# The card's latency limit, 250 ms on a retriever's worst p95 (Bundle, round 4, a). The two clock steps
 # are named by where they sit against it: the latency run's step, over it.
-LATENCY_LIMIT_SECONDS = 0.2
-OVER_LIMIT_STEP_SECONDS = 0.25
-# The clock step of every other run: 1 ms, 200 times under the limit, so no retriever's p95 crosses it
+LATENCY_LIMIT_SECONDS = 0.25
+OVER_LIMIT_STEP_SECONDS = 0.3
+# The clock step of every other run: 1 ms, 250 times under the limit, so no retriever's p95 crosses it
 # however loaded the machine is, and every run's grid decision is the same (module docstring).
 UNDER_LIMIT_STEP_SECONDS = 0.001
 RECHECK_MODEL = "openai/text-embedding-3-large"
@@ -697,14 +697,14 @@ def test_every_grid_cell_of_the_slice_has_its_per_query_rows_in_the_tables(norma
     assert set(SCRATCH_CELLS) - tabled == set()
 
 
-# Criterion 9, Failure 17, through the runner: the latency run's pinned clock puts every query at 250 ms or
-# more, over the card's 200 ms limit, so every retriever and with it every grid cell is disqualified; the
+# Criterion 9, Failure 17, through the runner: the latency run's pinned clock puts every query at 300 ms or
+# more, over the card's 250 ms limit, so every retriever and with it every grid cell is disqualified; the
 # cells stay in the tables, the runner's decision report lists each, carries none, and the run goes on
 # (Bundle, round 4, b and c).
 
 
 def disqualified_by_latency(run):
-    """The slice's grid cells the report lists as disqualified for their retriever's p95 latency over 200 ms,
+    """The slice's grid cells the report lists as disqualified for their retriever's p95 latency over 250 ms,
     in the line Bundle round 4 (c) gives."""
     return {
         cell
@@ -712,7 +712,7 @@ def disqualified_by_latency(run):
         for line in run.report
         if re.match(
             rf"  disqualified {re.escape(cell)}: .*retriever {re.escape(cell.split('.')[-2])} p95 latency "
-            r"\d+(?:\.\d+)? ms \(in [^)]+\) above 200 ms",
+            r"\d+(?:\.\d+)? ms \(in [^)]+\) above 250 ms",
             line,
         )
     }
