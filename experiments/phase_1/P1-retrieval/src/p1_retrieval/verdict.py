@@ -337,7 +337,7 @@ def _report_filter(decision: GridDecision, grid: list[CellSummary]) -> list[str]
             "narrows, so the rate is zero for every cell by construction. Under ruling R23 it is the share of "
             "decision-set queries for which, after the rerun rule, some gold operation is outside the candidate set "
             f"and no listed equivalent remains; F = on is disqualified under this reading when it exceeds "
-            f"{FALSE_NEGATIVE_LIMIT:.0%}. The user rules on the reading."
+            f"{FALSE_NEGATIVE_LIMIT:.0%}. The user ruled for this reading on 2026-11-18 (the card's Addendum 2 D)."
         ),
         "",
     ]

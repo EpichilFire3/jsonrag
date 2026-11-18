@@ -862,6 +862,62 @@ large scale, which no W-GURU document shows; W-BIG and the pooled scope do. Equi
 large documents from penalising a correct but undrawn operation. A second author and the validation
 steps answer the objection that one model wrote the test set.
 
+## Addendum 2 (2026-11-18, before the recorded run)
+
+Changes the user accepted on 2026-11-17 and 2026-11-18, after Gate 1 and before the recorded run. Each
+states what changes and why. Where this addendum and the text above differ, this addendum wins.
+
+### A. Run budget
+
+What: 720 minutes wall clock (was 240).
+Why: the budget sets only the analysis timeout, the lesser of 4 hours and what remains of the budget.
+At 240 minutes a slow run would reach the analysis with too little time left and record no verdict.
+The user's instruction of 2026-11-17: "raise the budget minutes please, don't fail a slow task right
+at the end".
+
+### B. Re-check hard cap
+
+What: USD 4.00 (was USD 2.50, Addendum 1 D).
+Why: a re-check that carries a leaf configuration projects about USD 3.2, over the old cap, and the run
+would stop before its analysis. The user approved the raise on 2026-11-17 ("credit: approve upto $4").
+It stays a hard cap.
+
+### C. Latency limit
+
+What: a retriever whose worst p95 query latency is above 250 ms is disqualified (was 200 ms, Decision
+rule).
+Why: the user's decision of 2026-11-18: latency should not be a bar, especially not at p95.
+Disclosure: this value was set after seeing data. The void first attempt (item E) measured hybrid at
+212 ms in its slowest cell, leaf + H none + F off, and the 200 ms limit disqualified hybrid in every
+cell. Before that attempt the user had allowed 350 ms if the latency proved genuine; a scratch run of
+sampled cells, none of them on the leaf partition, found no genuine cause and the limit stayed at
+200 ms. The attempt wrote no recall figures, but its log showed which configurations the grid carried
+without hybrid (item E).
+
+### D. Filter false-negative rate
+
+What: the rate that decides is taken over the decision-set queries: the share for which, after the
+rerun rule, some gold operation is outside the candidate set and none of its listed equivalents remains
+in it. A filter-on cell above 2 percent is disqualified. The literal reading of Correctness, queries
+that contain no filterable term, is reported beside it; it is zero by construction, because a query
+with no extracted term is never filtered.
+Why: under the literal reading the disqualifier could never fire. The user ruled on 2026-11-18, before
+the recorded run and after seeing rates of 7.3 to 8.8 percent in the void first attempt (item E). This
+card's filter does not change. A filter that extracts terms differently is a follow-up experiment after
+this card's Gate 2.
+
+### E. Void first attempt
+
+What: a recorded run started on 2026-11-18 at commit 81d3582 stalled in the embedding re-check's dry run
+and was stopped by hand after nearly 8 hours. It recorded no results and spent nothing. It is void; the
+run after this addendum is the recorded run.
+Why void: the re-check's clip did not return for a text over the model's 8,191-token input limit
+(ticket #43).
+Interim figures seen in its log, none of them a result: 89 of the 157 grid cells disqualified, 67 on the
+filter false-negative rate (7.3 percent for window-512, 8.5 for recursive-json, 8.8 for the other
+partitions), 44 on hybrid's 212 ms, 22 of them on both; the grid carried operation + multi-view + H none +
+dense + F off and operation + full + H none + dense + F off.
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?
