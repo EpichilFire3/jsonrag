@@ -75,7 +75,8 @@ def _send_json(
     """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
     refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
     doubling jittered backoff, ATTEMPTS tries in all; any other 4xx raises at once. A failure with no HTTP status
-    raises ProviderError with status 0; a reply that came with a status keeps it. Only an accepted reply is metered: one without usage raises MissingCost."""
+    raises ProviderError with status 0; a reply that came with a status keeps it.
+    Only an accepted reply is metered: one without usage raises MissingCost."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -94,7 +95,7 @@ def _send_json(
                 text = response.read().decode()
             payload = json.loads(text)
             if not isinstance(payload, dict):
-                raise ValueError("reply is not a JSON object")
+                raise TypeError("reply is not a JSON object")
         except urllib.error.HTTPError as error:
             status, cause = error.code, error
             try:
@@ -103,7 +104,7 @@ def _send_json(
                 text = str(error)
             if status != 429 and status < 500:
                 raise ProviderError(status, text) from error
-        except (OSError, http.client.HTTPException, ValueError) as error:
+        except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
             text = f"{text}\n{error}" if text else str(error)
             cause = error
         else:
