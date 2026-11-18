@@ -92,7 +92,11 @@ def _send_json(
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
                 status = response.status
-                text = response.read().decode()
+                try:
+                    text = response.read().decode()
+                except http.client.IncompleteRead as cut:
+                    text = cut.partial.decode(errors="replace")
+                    raise
             payload = json.loads(text)
             if not isinstance(payload, dict):
                 raise TypeError("reply is not a JSON object")
@@ -100,6 +104,9 @@ def _send_json(
             status, cause = error.code, error
             try:
                 text = error.read().decode(errors="replace")
+            except http.client.IncompleteRead as cut:
+                sent = cut.partial.decode(errors="replace")
+                text = f"{sent}\n{cut}" if sent else str(cut)
             except (OSError, http.client.HTTPException):
                 text = str(error)
             if status != 429 and status < 500:
