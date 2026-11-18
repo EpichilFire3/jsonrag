@@ -28,5 +28,7 @@ data_collection = "deny"
 cap_usd = 4.00
 # USD 0.13 per million tokens, the list price phase 0 recorded; prices a reply that carries no usage.cost.
 price_per_token = 1.3e-7
+# The base of the re-check's doubling jittered backoff between its five attempts: the four waits come to about 4 minutes.
+backoff_seconds = 15.0
 keys = "~/.config/json-rag/keys.env"
 key = "OPENROUTER_API_KEY"

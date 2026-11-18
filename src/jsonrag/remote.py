@@ -1,4 +1,5 @@
 """The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
+import http.client
 import json
 import random
 import time
@@ -69,9 +70,13 @@ def _send_json(
     body: Mapping[str, JsonValue] | None = None,
     meter: SpendMeter | None = None,
     backoff: float = BACKOFF_SECONDS,
+    required: str | None = None,
 ) -> dict[str, JsonValue]:
-    """POST body as JSON, or GET when body is None. HTTP 429 and 5xx are retried with doubling
-    jittered backoff, ATTEMPTS tries in all; any other failure raises at once."""
+    """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
+    refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
+    doubling jittered backoff, ATTEMPTS tries in all; any other 4xx raises at once. A failure with no HTTP status
+    raises ProviderError with status 0; a reply that came with a status keeps it.
+    Only an accepted reply is metered: one without usage raises MissingCost."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -81,19 +86,43 @@ def _send_json(
     )
     attempt = 0
     while True:
+        attempt += 1
+        cause: Exception | None = None
+        status, text = 0, ""
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-                payload: dict[str, JsonValue] = json.load(response)
+                status = response.status
+                try:
+                    text = response.read().decode()
+                except http.client.IncompleteRead as cut:
+                    text = cut.partial.decode(errors="replace")
+                    raise
+            payload = json.loads(text)
+            if not isinstance(payload, dict):
+                raise TypeError("reply is not a JSON object")
         except urllib.error.HTTPError as error:
-            attempt += 1
-            if (error.code != 429 and error.code < 500) or attempt == ATTEMPTS:
-                raise ProviderError(error.code, error.read().decode(errors="replace")) from error
-            time.sleep(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
+            status, cause = error.code, error
+            try:
+                text = error.read().decode(errors="replace")
+            except http.client.IncompleteRead as cut:
+                sent = cut.partial.decode(errors="replace")
+                text = f"{sent}\n{cut}" if sent else str(cut)
+            except (OSError, http.client.HTTPException):
+                text = str(error)
+            if status != 429 and status < 500:
+                raise ProviderError(status, text) from error
+        except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
+            text = f"{text}\n{error}" if text else str(error)
+            cause = error
         else:
-            if meter:
-                usage = _Priced.model_validate(payload).usage or _Usage()
-                meter.record(usage.cost, usage.total_tokens)
-            return payload
+            if not required or payload.get(required):
+                if meter:
+                    usage = _Priced.model_validate(payload).usage or _Usage()
+                    meter.record(usage.cost, usage.total_tokens)
+                return payload
+        if attempt == ATTEMPTS:
+            raise ProviderError(status, text) from cause
+        time.sleep(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
 
 
 class HttpEmbedder(Embedder):
@@ -148,6 +177,6 @@ class HttpEmbedder(Embedder):
         }
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        payload = _send_json(self._url, self._api_key, body, self._meter, self._backoff)
+        payload = _send_json(self._url, self._api_key, body, self._meter, self._backoff, required="data")
         items = sorted(_Embeddings.model_validate(payload).data, key=lambda item: item.index)
         return np.array([item.embedding for item in items], dtype=np.float32)

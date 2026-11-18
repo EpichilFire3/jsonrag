@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, JsonValue
 
 from jsonrag.contracts import Frozen, InputMode
-from jsonrag.remote import HttpEmbedder, ProviderPreferences, SpendMeter, _send_json
+from jsonrag.remote import BACKOFF_SECONDS, HttpEmbedder, ProviderPreferences, SpendMeter, _send_json
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -75,7 +75,7 @@ class ChatClient:
 
 def read_credit(base_url: str, api_key: str) -> float:
     """The OpenRouter credit still unspent."""
-    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key))
+    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key, required="data"))
     return reply.data.total_credits - reply.data.total_usage
 
 
@@ -114,6 +114,7 @@ class ClientFactory:
         routing: ProviderPreferences,
         base_url: str | None = None,
         price_per_token: float | None = None,
+        backoff: float = BACKOFF_SECONDS,
     ) -> HttpEmbedder:
         return HttpEmbedder(
             base_url=self._route(provider, base_url, routing),
@@ -125,6 +126,7 @@ class ClientFactory:
             token_counter=token_counter,
             routing=routing,
             meter=self._meter(provider, model, price_per_token),
+            backoff=backoff,
         )
 
     def llm(
