@@ -120,6 +120,13 @@ Modules are listed at module level, not file level.
   serialisation, with its o200k_base token count and its over-budget and
   over-cap flags; `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
+  `stage_2a` measures all 36 cells on every W-BIG operation and every W-GURU
+  gold operation with no LLM call (`python -m p2_assembly.stage_2a
+  [--documents NAME ...] [--output DIR]`): tokens under o200k_base and the
+  three models' tokenizers, budget fit, inlined coverage, round-trip, the `x-`
+  token share and the once-per-operation versus cycles-only comparison, with
+  over-cap and library-failure renders tabled apart; `stage_limits` holds the
+  stage's 60-minute budget and 10-minute stall stop.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
