@@ -96,7 +96,7 @@ def estimated_record():
     return estimate_ceiling(steps, COMMIT, clock=clock, report=reported.append)
 
 
-def estimate_forty_five_and_one():
+def estimate_45_and_1():
     """The estimator over a "tables" step of forty-five.json (45 operations) and one.json (1 operation): the record
     it writes and the names the step's work was given."""
     timed = TimedWork()
@@ -114,8 +114,8 @@ def estimate_forty_five_and_one():
 
 @pytest.fixture(scope="module")
 def forty_five_and_one():
-    """estimate_forty_five_and_one, run once for the tests that read it."""
-    return estimate_forty_five_and_one()
+    """estimate_45_and_1, run once for the tests that read it."""
+    return estimate_45_and_1()
 
 
 def hand_record(steps):
@@ -206,8 +206,8 @@ def test_ceiling_record_samples_the_only_unit_of_a_one_unit_document(forty_five_
 
 
 def test_estimate_draws_the_same_sample_for_the_same_corpus_twice():
-    first, _ = estimate_forty_five_and_one()
-    second, _ = estimate_forty_five_and_one()
+    first, _ = estimate_45_and_1()
+    second, _ = estimate_45_and_1()
     assert {document: sorted(units) for document, units in first.sample["tables"].items()} == {
         document: sorted(units) for document, units in second.sample["tables"].items()
     }
