@@ -147,33 +147,38 @@ class _Passes:
             index += 1
 
 
-def _library_nodes(obj: object, full_schema: JsonObject, refs: set[str], nodes: list[int]) -> None:
+def _library_nodes(obj: object, full_schema: JsonObject, refs: set[str], nodes: list[int], resolved: set[str]) -> None:
     """Counts the tree langchain's dereference_refs (skip_keys=[]) builds from obj, without building it: every dict
     with a "$ref" key is a reference wherever it sits, a cycle is a reference already being resolved by its text as
-    written, and its siblings are kept. A reference the library cannot resolve raises here as it does there."""
+    written, and its siblings are kept. A reference the library cannot resolve raises here as it does there. `resolved`
+    collects the same-document pointers it resolves, which are the components its tree inlines."""
     nodes[0] += 1
     if nodes[0] > NODE_CAP:
         raise _OverCap
     if isinstance(obj, list):
         for item in obj:
-            _library_nodes(item, full_schema, refs, nodes)
+            _library_nodes(item, full_schema, refs, nodes, resolved)
     elif isinstance(obj, dict):
         ref = obj.get("$ref")
         if "$ref" in obj and ref not in refs:
             refs.add(ref)
-            _library_nodes(_retrieve_ref(ref, full_schema), full_schema, refs, nodes)
+            if isinstance(ref, str) and ref.startswith("#"):
+                resolved.add(unquote(ref[1:]))
+            _library_nodes(_retrieve_ref(ref, full_schema), full_schema, refs, nodes, resolved)
             refs.remove(ref)
         for key, value in obj.items():
             if key != "$ref":
-                _library_nodes(value, full_schema, refs, nodes)
+                _library_nodes(value, full_schema, refs, nodes, resolved)
 
 
-def _library_fits(node: JsonValue, full_schema: JsonObject) -> bool:
+def _library_pointers(node: JsonValue, full_schema: JsonObject) -> frozenset[str] | None:
+    """The pointers the library's traversal resolves, None when it passes the node cap."""
+    resolved: set[str] = set()
     try:
-        _library_nodes(node, full_schema, set(), [0])
+        _library_nodes(node, full_schema, set(), [0], resolved)
     except _OverCap:
-        return False
-    return True
+        return None
+    return frozenset(resolved)
 
 
 def find_operation(graph: UnitGraph, operation_id: str) -> UnitRecord:
@@ -240,17 +245,16 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         # Requirement 55: what the library raises for a reference it cannot process (a pointer it cannot walk, a
         # `$ref` that is not a string) is the render's result, not a stop.
         try:
-            is_fitting = _library_fits(node, full_schema)
+            pointers = _library_pointers(node, full_schema)
             tree = (
-                dereference_refs(cast(JsonObject, node), full_schema=full_schema, skip_keys=[]) if is_fitting else None
+                dereference_refs(cast(JsonObject, node), full_schema=full_schema, skip_keys=[])
+                if pointers is not None
+                else None
             )
         except _LIBRARY_ERRORS as error:
             failure = f"{type(error).__name__}: {error}"
             return {serialisation: Render("", None, None, library_failure=failure) for serialisation in SERIALISATIONS}
-        # The library's tree does not say which pointers it inlined; it inlines every reference it resolves, as
-        # inline-stub's expansion does, so that expansion's set stands for it.
-        stub = _expand(graph, node, None) if tree is not None else None
-        expansion = _Expansion(tree, False, stub.inlined if stub else frozenset(), False) if tree is not None else None
+        expansion = None if tree is None or pointers is None else _Expansion(tree, False, pointers, False)
     else:
         expansion = _expand(graph, node, None)
     if expansion is None:
