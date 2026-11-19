@@ -116,7 +116,9 @@ def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[Factua
     """Render every 2b task operation once per policy of CHECKED_CELLS, one document held at a time, check round-trip
     for each serialisation in each cell it is sent in, then hand the results and the candidates' p95 tokens (inline-stub)
     to `decide_cells`. A render over the node cap is recorded in `over_cap`, not counted as a failure. Raises
-    HarnessBugError when pretty, minified or unquoted fails round-trip in any 2b cell."""
+    HarnessBugError naming each failing operation,
+    policy and serialisation when pretty, minified or unquoted fails round-trip in any 2b cell; `main` then writes no
+    plan and exits with the error."""
     workload = corpus / "w-guru"
     operations: dict[str, set[str]] = defaultdict(set)
     for task in (*requests, *factuals):
@@ -125,6 +127,7 @@ def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[Factua
     tokens: dict[Serialisation, list[int]] = defaultdict(list)
     round_trip: dict[Serialisation, bool] = {}
     over_cap: list[str] = []
+    failures: list[str] = []
     for doc, ids in sorted(operations.items()):
         source = load(workload, doc)
         graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
@@ -138,9 +141,13 @@ def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[Factua
                         if item not in over_cap:
                             over_cap.append(item)
                         continue
+                    if not render.is_round_trip and serialisation in REQUIRED:
+                        failures.append(f"{operation} {policy} {serialisation}")
                     round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
                     if policy == ANCHOR.policy and render.tokens is not None:
                         tokens[serialisation].append(render.tokens)
+    if failures:
+        raise HarnessBugError("failed round-trip, so no plan is frozen: " + "; ".join(failures))
     p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
     cells, sixth, holm = decide_cells(round_trip, p95)
     return Plan2b(SEED, requests, factuals, cells, p95, round_trip, over_cap, sixth, holm)
