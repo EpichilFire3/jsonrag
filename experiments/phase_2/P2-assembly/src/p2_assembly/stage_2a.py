@@ -344,18 +344,19 @@ class Measurements:
         )
 
     def reachability_table(self) -> str:
-        """The share of gold field pointers visible, per workload and policy, judged on the minified render (requirement
-        69); a pointer whose render has no text counts as not visible."""
-        groups: dict[tuple[Workload, Policy], list[bool]] = defaultdict(list)
+        """The share of gold field pointers visible, per workload and policy, judged on the minified render
+        (requirement 69). A pointer whose render has no text is left out of `pointers` and the share, and counted in
+        `no_text`; its rows in the field table say which."""
+        groups: dict[tuple[Workload, Policy], list[FieldResult]] = defaultdict(list)
         for result in self.fields:
-            if result.serialisation != "minified":
-                continue
-            groups[result.workload, result.policy].append(result.is_visible)
-        rows = [
-            [workload, policy, len(seen), sum(seen), f"{sum(seen) / len(seen):.4f}"]
-            for (workload, policy), seen in sorted(groups.items())
-        ]
-        return _tsv(["workload", "policy", "pointers", "visible", "visible_share"], rows)
+            if result.serialisation == "minified":
+                groups[result.workload, result.policy].append(result)
+        rows = []
+        for (workload, policy), results in sorted(groups.items()):
+            judged = [result.is_visible for result in results if result.render == "rendered"]
+            share = f"{sum(judged) / len(judged):.4f}" if judged else ""
+            rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
+        return _tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
 
     def excluded_table(self) -> str:
         return _tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
