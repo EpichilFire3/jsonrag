@@ -86,10 +86,9 @@ def pinned_client(tmp_path, base_url, *, backoff=0.0):
 
 @pytest.fixture
 def recorded_waits(monkeypatch):
-    """The waits jsonrag.remote asks for, in order, with the jitter draw fixed at 1.0."""
+    """The waits jsonrag.remote asks for, in order. Only the clock is replaced; the random module is left alone."""
     waits = []
     monkeypatch.setattr(remote.time, "sleep", waits.append)
-    monkeypatch.setattr(remote.random, "uniform", lambda low, high: 1.0)
     return waits
 
 

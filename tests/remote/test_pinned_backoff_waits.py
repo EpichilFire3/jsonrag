@@ -7,11 +7,13 @@ Every kind of transient failure is retried with that backoff (Failure 35, narrow
 transport errors, statuses 408, 409, 425, 429 and 5xx, and error payloads, a 200 whose first choice carries no
 message included (Failure 54). A refused status is not retried, so it adds no wait.
 
-The clock and the jitter are the external boundaries here: jsonrag.remote waits through its time module and
-draws through its random module, and both are replaced for one test, as tests/remote/test_retry_backoff_waits.py
-does, so no test waits and each wait is a literal. The jitter draw is fixed at 1.0 (ruling 2). Answers come
-from the provider stub in tests/conftest.py; transport faults from the wire-fault endpoint in
-tests/wire_faults.py, through the `faulty_endpoint` fixture.
+The clock is the external boundary here: jsonrag.remote waits through its time module, which is replaced for
+one test to record each wait, so no test waits and each wait is a literal. Nothing else is replaced: phase 0's
+harness waits "time.sleep(delay); delay = min(delay * 2, 120)" with no random factor, so the pinned waits are
+the exact schedule, and a random factor on any wait fails the equality (ledger ruling 2, now the assertion).
+Every base below is a power-of-two multiple of 1/8, so each wait is exact in binary floating point and the
+schedule is compared with ==. Answers come from the provider stub in tests/conftest.py; transport faults from
+the wire-fault endpoint in tests/wire_faults.py, through the `faulty_endpoint` fixture.
 """
 
 import json
@@ -106,10 +108,9 @@ def pinned_client(tmp_path, base_url, backoff):
 
 @pytest.fixture
 def recorded_waits(monkeypatch):
-    """The waits jsonrag.remote asks for, in order, with the jitter draw fixed at 1.0."""
+    """The waits jsonrag.remote asks for, in order. Only the clock is replaced; the random module is left alone."""
     waits = []
     monkeypatch.setattr(remote.time, "sleep", waits.append)
-    monkeypatch.setattr(remote.random, "uniform", lambda low, high: 1.0)
     return waits
 
 
@@ -121,7 +122,7 @@ def test_pinned_call_failing_seven_times_waits_the_doubling_backoff_held_at_120_
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
     chat = pinned_client(tmp_path, provider_stub.base_url, backoff)
     chat.complete(QUESTION)
-    assert recorded_waits == pytest.approx(expected)
+    assert recorded_waits == expected
 
 
 def test_pinned_call_answered_on_the_first_attempt_does_not_wait(recorded_waits, tmp_path, provider_stub):
@@ -139,7 +140,7 @@ def test_pinned_call_waits_the_doubling_backoff_after_each_transient_answer(
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
     chat = pinned_client(tmp_path, provider_stub.base_url, 15.0)
     chat.complete(QUESTION)
-    assert recorded_waits == pytest.approx([15.0, 30.0, 60.0])
+    assert recorded_waits == [15.0, 30.0, 60.0]
 
 
 @pytest.mark.parametrize("failure", TRANSPORT_FAILURES)
@@ -149,7 +150,7 @@ def test_pinned_call_waits_the_doubling_backoff_after_each_transport_failure(
     endpoint = faulty_endpoint(failure, failure, failure, GOOD)
     chat = pinned_client(tmp_path, endpoint.base_url, 15.0)
     chat.complete(QUESTION)
-    assert recorded_waits == pytest.approx([15.0, 30.0, 60.0])
+    assert recorded_waits == [15.0, 30.0, 60.0]
 
 
 def test_pinned_call_refused_after_one_transient_failure_waits_once(recorded_waits, tmp_path, provider_stub):
@@ -159,4 +160,4 @@ def test_pinned_call_refused_after_one_transient_failure_waits_once(recorded_wai
     chat = pinned_client(tmp_path, provider_stub.base_url, 15.0)
     with pytest.raises(ProviderError):
         chat.complete(QUESTION)
-    assert recorded_waits == pytest.approx([15.0])
+    assert recorded_waits == [15.0]
