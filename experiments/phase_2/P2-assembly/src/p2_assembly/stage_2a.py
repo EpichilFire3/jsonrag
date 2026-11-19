@@ -9,6 +9,7 @@ import argparse
 import json
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal, NamedTuple, get_args
 
@@ -30,6 +31,7 @@ from p2_assembly.ceiling import (
     CeilingRecord,
     TimedStep,
     current_commit,
+    draw_sample,
     estimate_ceiling,
     read_ceiling,
     write_record,
@@ -73,13 +75,14 @@ class Cell(NamedTuple):
 
 
 class FieldResult(NamedTuple):
-    """One gold field pointer judged in the render of its gold operation under one policy."""
+    """One gold field pointer judged in the render of its gold operation under one policy and serialisation."""
 
     workload: Workload
     document: str
     query: str
     pointer: str
     policy: Policy
+    serialisation: Serialisation
     render: Literal["rendered", "over the node cap", "library failure"]
     is_visible: bool
 
@@ -217,20 +220,33 @@ class Measurements:
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
         self.fields: list[FieldResult] = []
+        self.field_renders: dict[tuple[str, str, str], dict[tuple[Policy, Serialisation], Render]] = {}
+        self.fields_judged = 0
         self.shares: dict[Workload, _Shares] = {workload: _Shares() for workload in WORKLOADS}
         self.operations = 0
 
     def measure(
-        self, workload: Workload, document: str, graph: UnitGraph, operation_id: str, progress: Callable[[str], None]
+        self,
+        workload: Workload,
+        document: str,
+        graph: UnitGraph,
+        operation_id: str,
+        progress: Callable[[str], None],
+        has_gold_field: bool = False,
     ) -> None:
+        """Renders the operation under every policy for the tables. When it is the gold operation of a field-level
+        query, each render's policy, serialisation and inlined components are kept for judge_field (requirement 69)."""
         operation = find_operation(graph, operation_id)
         name = operation.display_name
+        kept = self.field_renders.setdefault((workload, document, operation_id), {}) if has_gold_field else None
         references = measure_references(graph, operation_id)
         shares = self.shares[workload]
         for policy in POLICIES:
             progress(f"2a {workload}/{document} {name} {policy}")
             renders = render_operation(graph, operation_id, policy)
             for serialisation, render in renders.items():
+                if kept is not None:
+                    kept[policy, serialisation] = replace(render, text="", tree=None)
                 if render.tokens is None:
                     self.cells.append(Cell(workload, policy, serialisation, None, None, None))
                     continue
@@ -254,12 +270,12 @@ class Measurements:
     def judge_field(
         self, workload: Workload, document: Document, target: FieldTarget, progress: Callable[[str], None]
     ) -> None:
-        """Requirement 41: the gold field is judged in the render of its own gold operation under each policy. The
-        render is the minified one, the anchor serialisation: a budgeted policy keeps the deepest pass its
-        serialisation's text fits, so the pass depends on it, and the spec asks for one result per policy."""
-        for policy in POLICIES:
-            progress(f"2a {workload}/{document.name} {target.query} field {policy}")
-            render = render_operation(document.graph, target.operation, policy)["minified"]
+        """Requirements 41 and 69: the gold field is judged in the renders measure() made of its gold operation, under
+        each policy and serialisation, with no second render. The operation must have been measured with
+        has_gold_field."""
+        progress(f"2a {workload}/{document.name} {target.query} field")
+        renders = self.field_renders[workload, document.name, target.operation]
+        for (policy, serialisation), render in renders.items():
             kind = (
                 "library failure"
                 if render.library_failure
@@ -269,8 +285,9 @@ class Measurements:
             )
             visible = is_field_visible(document.graph, target.operation, render, target.pointer)
             self.fields.append(
-                FieldResult(workload, document.name, target.query, target.pointer, policy, kind, visible)
+                FieldResult(workload, document.name, target.query, target.pointer, policy, serialisation, kind, visible)
             )
+        self.fields_judged += 1
 
     def cell_table(self) -> str:
         groups: dict[tuple[Workload, Policy, Serialisation], list[Cell]] = defaultdict(list)
@@ -322,15 +339,17 @@ class Measurements:
 
     def field_table(self) -> str:
         return _tsv(
-            ["workload", "document", "query", "pointer", "policy", "render", "visibility"],
-            [(*result[:6], "visible" if result.is_visible else "not-visible") for result in self.fields],
+            ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"],
+            [(*result[:7], "visible" if result.is_visible else "not-visible") for result in self.fields],
         )
 
     def reachability_table(self) -> str:
-        """The share of gold field pointers visible, per workload and policy; a pointer whose render has no text
-        counts as not visible."""
+        """The share of gold field pointers visible, per workload and policy, judged on the minified render (requirement
+        69); a pointer whose render has no text counts as not visible."""
         groups: dict[tuple[Workload, Policy], list[bool]] = defaultdict(list)
         for result in self.fields:
+            if result.serialisation != "minified":
+                continue
             groups[result.workload, result.policy].append(result.is_visible)
         rows = [
             [workload, policy, len(seen), sum(seen), f"{sum(seen) / len(seen):.4f}"]
@@ -374,10 +393,20 @@ def estimate_stage_2a(
         workload, document = by_label[label]
         measurements.measure(workload, document.name, document.graph, operation, lambda _: None)
 
+    # The field step judges from renders the tables step made, so the renders of the fields it will sample are made
+    # first, outside the clock, into the measurements the field step reads.
+    judged = Measurements(_Counter())
+    judged.counter = measurements.counter
+    for workload, document in by_label.values():
+        for query in draw_sample([target.query for target in document.fields]):
+            operation = next(target.operation for target in document.fields if target.query == query)
+            if (workload, document.name, operation) not in judged.field_renders:
+                judged.measure(workload, document.name, document.graph, operation, lambda _: None, True)
+
     def run_fields(label: str, query: str) -> None:
         workload, document = by_label[label]
         target = next(target for target in document.fields if target.query == query)
-        measurements.judge_field(workload, document, target, lambda _: None)
+        judged.judge_field(workload, document, target, lambda _: None)
 
     tables = TimedStep(TABLES_STEP, {label: found.operations for label, (_, found) in by_label.items()}, run_tables)
     fields = TimedStep(
@@ -412,12 +441,23 @@ def run_stage_2a(
             for workload in WORKLOADS:
                 for document in _documents(workload, root, documents):
                     report(f"2a {workload}/{document.name}: {len(document.operations)} operations")
+                    field_operations = {target.operation for target in document.fields}
                     for operation in document.operations:
-                        measurements.measure(workload, document.name, document.graph, operation, limits.progress)
+                        measurements.measure(
+                            workload,
+                            document.name,
+                            document.graph,
+                            operation,
+                            limits.progress,
+                            operation in field_operations,
+                        )
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")
+                    report(f"2a {workload}/{document.name}: {len(document.fields)} gold fields")
                     for target in document.fields:
                         measurements.judge_field(workload, document, target, limits.progress)
+                        if measurements.fields_judged % PROGRESS_EVERY == 0:
+                            report(f"2a {measurements.fields_judged} gold fields judged")
     except StageStopped as stopped:
         status = stopped.reason
         running = stopped.stage

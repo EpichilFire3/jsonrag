@@ -13,7 +13,7 @@ from pydantic import JsonValue
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.openapi import NAME_MAPS
 from p1_retrieval.chunkers import count_o200k_tokens
-from p1_retrieval.partitions import copy_inherited
+from p1_retrieval.partitions import copied_parameter_pointers, copy_inherited
 from p2_assembly.serialisations import SERIALISATIONS, Serialisation, is_round_trip, write
 
 Policy = Literal["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
@@ -224,20 +224,37 @@ def measure_references(graph: UnitGraph, operation_id: str) -> References:
 
 
 def is_field_visible(graph: UnitGraph, operation_id: str, render: Render, pointer: str) -> bool:
-    """Requirements 9 and 41: whether the content at the document pointer is in this render of the operation. It is
-    when the pointer lies in the operation itself, in its copied path-level parameters, or under a component the
-    render inlined; a component shown later as `$seen` or `$circular` was inlined first and counts, one behind
-    `$omitted` or an unexpanded `$ref` does not. A render with no text shows nothing."""
-    if render.tree is None:
+    """Requirements 9, 41 and 68: whether the content at the document pointer is in this render of the operation. The
+    pointer must lie in the operation itself, in a path-level parameter the render copies, or under a component the
+    render inlined (one shown later as `$seen` or `$circular` was inlined first and counts). A field whose own node is
+    a `$ref` counts only when the reference is expanded: each target along its chain of references is inlined. A render
+    with no text shows nothing."""
+    if render.tokens is None:
         return False
     unit = find_operation(graph, operation_id)
-    path_level = (
-        v.source.partition("#")[2] + "/parameters" for v in unit.inherited if v.path.startswith("/parameters/")
-    )
-    return any(
-        pointer == shown or pointer.startswith(f"{shown}/")
-        for shown in (unit.id.partition("#")[2], *path_level, *render.inlined)
-    )
+    shown = (unit.id.partition("#")[2], *copied_parameter_pointers(unit), *render.inlined)
+    if not any(pointer == place or pointer.startswith(f"{place}/") for place in shown):
+        return False
+    return _is_expanded(graph, pointer, render.inlined)
+
+
+def _is_expanded(graph: UnitGraph, pointer: str, inlined: frozenset[str]) -> bool:
+    """Whether the node at the pointer, if it is a reference, has its content in the render: every target along the
+    chain is among the inlined components (a cycle of references is inlined all the way round)."""
+    followed: set[str] = set()
+    node = graph.resolve(pointer)
+    while isinstance(node, dict) and isinstance(ref := node.get("$ref"), str):
+        target = unquote(ref[1:])
+        if not ref.startswith("#") or target not in inlined:
+            return False
+        if target in followed:
+            return True
+        followed.add(target)
+        try:
+            node = graph.resolve(target)
+        except LookupError:
+            return False
+    return True
 
 
 def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
