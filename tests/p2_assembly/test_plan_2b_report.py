@@ -17,8 +17,8 @@ import pytest
 from p2_assembly.plan_2b import Cell, Plan2b, report
 
 OVER_CAP = [
-    "w-guru-orders.json#/paths/~1orders/post pointers minified",
-    "w-guru-orders.json#/paths/~1orders~1{id}/get budgeted-1k minified",
+    "pointers w-guru-orders.json#/paths/~1orders/post",
+    "budgeted-1k w-guru-orders.json#/paths/~1orders~1{id}/get",
 ]
 
 
