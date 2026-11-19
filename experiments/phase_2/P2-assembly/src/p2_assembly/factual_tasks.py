@@ -296,14 +296,14 @@ def report(selection: FactualSelection, mismatches: list[str]) -> str:
     lines = [f"{len(selection.tasks)} factual tasks; eligible facts by depth {selection.eligible} (2 is 2 or more)"]
     lines.append(f"by depth {counts}")
     lines += [
-        f"depth {depth} holds {counts.get(depth, 0)}, not {PER_DEPTH}"
+        f"depth {depth} holds {counts.get(depth, 0)}, not {PER_DEPTH}: short by {PER_DEPTH - counts.get(depth, 0)}"
         for depth in DEPTHS
         if counts.get(depth, 0) != PER_DEPTH
     ]
     lines.append(f"by kind {dict(Counter(t.kind for t in selection.tasks))}")
     lines.append(f"by answer {dict(Counter(repr(t.answer) for t in selection.tasks if isinstance(t.answer, bool)))}")
     operations = Counter(t.operation for t in selection.tasks)
-    lines.append(f"{len(operations)} operations, at most {max(operations.values())} tasks in one")
+    lines.append(f"{len(operations)} operations, at most {max(operations.values(), default=0)} tasks in one")
     lines.append(
         f"re-derived {len(selection.tasks) - len(mismatches)} of {len(selection.tasks)} answers from the documents"
     )
