@@ -44,6 +44,10 @@ class ProviderPreferences(Frozen):
     that no preference is given."""
 
     data_collection: Literal["allow", "deny"] | None = None
+    order: tuple[str, ...] | None = None
+    allow_fallbacks: bool | None = None
+    require_parameters: bool | None = None
+    quantizations: tuple[str, ...] | None = None
 
 
 class _Usage(BaseModel):
@@ -71,11 +75,13 @@ def _send_json(
     meter: SpendMeter | None = None,
     backoff: float = BACKOFF_SECONDS,
     required: str | None = None,
+    attempts: int = ATTEMPTS,
+    retry_any_status: bool = False,
 ) -> dict[str, JsonValue]:
     """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
     refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
-    doubling jittered backoff, ATTEMPTS tries in all; any other 4xx raises at once. A failure with no HTTP status
-    raises ProviderError with status 0; a reply that came with a status keeps it.
+    doubling jittered backoff, `attempts` tries in all; any other 4xx raises at once, unless retry_any_status.
+    A failure with no HTTP status raises ProviderError with status 0; a reply that came with a status keeps it.
     Only an accepted reply is metered: one without usage raises MissingCost."""
     if meter:
         meter.check()
@@ -109,7 +115,7 @@ def _send_json(
                 text = f"{sent}\n{cut}" if sent else str(cut)
             except (OSError, http.client.HTTPException):
                 text = str(error)
-            if status != 429 and status < 500:
+            if status != 429 and status < 500 and not retry_any_status:
                 raise ProviderError(status, text) from error
         except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
             text = f"{text}\n{error}" if text else str(error)
@@ -120,7 +126,7 @@ def _send_json(
                     usage = _Priced.model_validate(payload).usage or _Usage()
                     meter.record(usage.cost, usage.total_tokens)
                 return payload
-        if attempt == ATTEMPTS:
+        if attempt == attempts:
             raise ProviderError(status, text) from cause
         time.sleep(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
 

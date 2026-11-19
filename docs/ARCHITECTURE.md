@@ -54,7 +54,9 @@ Modules are listed at module level, not file level.
   data classes and the routing guard; `spend` the cost log with its hard
   cap; `clients` the client factory, the only constructor of remote
   embedders and LLM clients, which also holds the chat client and reads the
-  credit balance (`ClientFactory.credit`); `filler` the GPU cache filler,
+  credit balance (`ClientFactory.credit`); `pinned` the stage 2b models'
+  pinned endpoints and fixed settings, the response cache and the pause
+  (`ClientFactory.pinned_llm`); `filler` the GPU cache filler,
   which passes the routing guard, embeds open content on a Kaggle GPU with
   the local embedder on the CUDA provider, and puts the vectors into the
   shared cache once a 200-text sample agrees with the CPU; `schemas/` the

@@ -4,7 +4,7 @@ import threading
 import time
 from pathlib import Path
 
-HEADER = "timestamp\tcost_usd\testimated\n"
+HEADER = "timestamp\tcost_usd\testimated\tmodel\tprovider\n"
 
 
 class SpendCapReached(Exception):
@@ -36,34 +36,38 @@ class CostLog:
         if self.total >= self.hard_cap:
             raise SpendCapReached(self.hard_cap, self.total)
 
-    def append(self, cost: float, estimated: bool) -> None:
+    def append(self, cost: float, estimated: bool, model: str = "", provider: str = "") -> None:
         with self._lock:
             with self.path.open("a") as log:
-                log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{cost:.8f}\t{int(estimated)}\n")
+                log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{cost:.8f}\t{int(estimated)}\t{model}\t{provider}\n")
             self.total += cost
             self.check()
 
 
 class ModelMeter:
-    """Logs one model's paid calls. A reply without usage.cost is logged at the configured price per
-    token, marked estimated, and counts toward the cap; with no price the call fails closed. A free
-    model's reply without a cost, and no configured price, logs nothing."""
+    """Logs one model's paid calls, each with its model and provider. A reply without usage.cost is logged at
+    the configured price per token, marked estimated, and counts toward the cap; with no price the call fails
+    closed. A free model's reply without a cost, and no configured price, logs nothing."""
 
-    def __init__(self, log: CostLog, price_per_token: float | None, is_paid: bool):
+    def __init__(
+        self, log: CostLog, price_per_token: float | None, is_paid: bool, model: str = "", provider: str = ""
+    ):
         self._log = log
         self._price = price_per_token
         self._is_paid = is_paid
+        self._model = model
+        self._provider = provider
 
     def check(self) -> None:
         self._log.check()
 
     def record(self, cost: float | None, tokens: int) -> None:
         if cost is not None:
-            self._log.append(cost, estimated=False)
+            self._log.append(cost, False, self._model, self._provider)
         elif self._price is None and not self._is_paid:
             return
         elif self._price is not None and tokens > 0:
-            self._log.append(tokens * self._price, estimated=True)
+            self._log.append(tokens * self._price, True, self._model, self._provider)
         elif self._price is None:
             raise MissingCost("a paid reply carries no usage.cost and no price is configured")
         else:

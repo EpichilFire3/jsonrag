@@ -6,7 +6,16 @@ from typing import Literal
 from pydantic import BaseModel, JsonValue
 
 from jsonrag.contracts import Frozen, InputMode
-from jsonrag.remote import BACKOFF_SECONDS, HttpEmbedder, ProviderPreferences, SpendMeter, _send_json
+from jsonrag.remote import (
+    BACKOFF_SECONDS,
+    HttpEmbedder,
+    ProviderError,
+    ProviderPreferences,
+    SpendMeter,
+    _send_json,
+)
+from jsonrag_eval import pinned
+from jsonrag_eval.pinned import PINS, Pin, ResponseCache, RunPaused
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -24,7 +33,7 @@ class ChatMessage(Frozen):
 
 
 class _Reply(BaseModel):
-    content: str
+    content: str | None = None
 
 
 class _Choice(BaseModel):
@@ -45,7 +54,9 @@ class _CreditReply(BaseModel):
 
 
 class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint."""
+    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends stage 2b's fixed settings,
+    retries every failed call up to 8 attempts, answers a repeated request from its cache, and raises
+    RunPaused when a call uses all its attempts."""
 
     def __init__(
         self,
@@ -55,22 +66,47 @@ class ChatClient:
         model: str,
         routing: ProviderPreferences,
         meter: SpendMeter | None,
+        pin: Pin | None = None,
+        cache: ResponseCache | None = None,
+        backoff: float = BACKOFF_SECONDS,
     ):
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._api_key = api_key
         self._model = model
         self._routing = routing
         self._meter = meter
+        self._pin = pin
+        self._cache = cache
+        self._backoff = backoff
 
-    def complete(self, messages: Sequence[ChatMessage]) -> str:
+    def complete(self, messages: Sequence[ChatMessage], repeat: int = 1) -> str:
+        """repeat tags a second sample of the same request (the A/A repeat), which the cache keeps apart."""
         body: dict[str, JsonValue] = {
             "model": self._model,
             "messages": [message.model_dump(mode="json") for message in messages],
         }
+        if self._pin:
+            body |= pinned.SETTINGS | {"reasoning": dict(self._pin.reasoning)}
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        reply = _Completion.model_validate(_send_json(self._url, self._api_key, body, self._meter))
-        return reply.choices[0].message.content
+        if self._cache and (cached := self._cache.get(self._url, body, repeat)) is not None:
+            return cached
+        try:
+            if self._pin:
+                payload = _send_json(
+                    self._url, self._api_key, body, self._meter, self._backoff,
+                    required="choices", attempts=pinned.ATTEMPTS, retry_any_status=True,
+                )
+            else:
+                payload = _send_json(self._url, self._api_key, body, self._meter)
+        except ProviderError as error:
+            if not self._pin:
+                raise
+            raise RunPaused(self._model, self._pin.provider, error) from error
+        content = _Completion.model_validate(payload).choices[0].message.content or ""
+        if self._cache:
+            self._cache.put(self._url, body, repeat, content)
+        return content
 
 
 def read_credit(base_url: str, api_key: str) -> float:
@@ -94,12 +130,14 @@ class ClientFactory:
         check_route(self._data_class, provider, url, routing)
         return url
 
-    def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter:
+    def _meter(
+        self, provider: Provider, model: str, price_per_token: float | None, served_by: str | None = None
+    ) -> SpendMeter:
         """Every reply reporting usage.cost is logged, whatever the provider. A reply without one is
         estimated when a price is configured; with none, only a hosted provider's non-free model
         fails, and a local or free call logs nothing."""
         is_paid = provider not in ("local", "groq") and not model.endswith(":free")
-        return ModelMeter(self._cost_log, price_per_token, is_paid)
+        return ModelMeter(self._cost_log, price_per_token, is_paid, model, served_by or provider)
 
     def embedder(
         self,
@@ -145,6 +183,29 @@ class ClientFactory:
             model=model,
             routing=routing,
             meter=self._meter(provider, model, price_per_token),
+        )
+
+    def pinned_llm(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        cache: ResponseCache,
+        base_url: str | None = None,
+        backoff: float = pinned.BACKOFF_SECONDS,
+    ) -> ChatClient:
+        """A stage 2b client for one of the pinned models, reached through OpenRouter."""
+        pin = PINS[model]
+        routing = pin.routing()
+        return ChatClient(
+            base_url=self._route("openrouter", base_url, routing),
+            api_key=api_key,
+            model=model,
+            routing=routing,
+            meter=self._meter("openrouter", model, None, pin.provider),
+            pin=pin,
+            cache=cache,
+            backoff=backoff,
         )
 
     def credit(self, api_key: str, base_url: str | None = None) -> float:
