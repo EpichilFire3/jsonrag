@@ -19,8 +19,8 @@ from pydantic import JsonValue
 from jsonrag.contracts import UnitGraph
 from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
-from jsonrag.pointers import escape
 from jsonrag_eval.queries import Query, load_queries
+from jsonrag_eval.scoring import operation_root
 from p1_retrieval.partitions import copy_inherited
 from p2_assembly.operation import JsonObject, render_operation
 
@@ -68,19 +68,19 @@ def _is_required_input(graph: UnitGraph, param: JsonValue) -> bool:
     )
 
 
-def _chain_depth(
+def measure_chain_depth(
     graph: UnitGraph, node: JsonValue, path: frozenset[str] = frozenset(), is_name_map: bool = False
 ) -> int:
     """The most `$ref`s one chain of them passes through in node, 0 when it holds none. A reference back onto the
     chain counts as one and is not followed. Which sites are references is the adapter's rule, as in operation.py: an
     x- value is opaque and a key of a name-map mapping is a name."""
     if isinstance(node, list):
-        return max((_chain_depth(graph, item, path) for item in node), default=0)
+        return max((measure_chain_depth(graph, item, path) for item in node), default=0)
     if not isinstance(node, dict):
         return 0
     depth = max(
         (
-            _chain_depth(graph, value, path, key in NAME_MAPS and not is_name_map)
+            measure_chain_depth(graph, value, path, key in NAME_MAPS and not is_name_map)
             for key, value in node.items()
             if (key != "$ref" or is_name_map) and not (key.startswith("x-") and not is_name_map)
         ),
@@ -94,13 +94,13 @@ def _chain_depth(
         target = graph.resolve(pointer)
     except LookupError:
         return max(depth, 1)
-    return max(depth, 1 + (0 if pointer in path else _chain_depth(graph, target, path | {pointer})))
+    return max(depth, 1 + (0 if pointer in path else measure_chain_depth(graph, target, path | {pointer})))
 
 
-def _funnel_stages(queries: list[Query], phase_0_ids: set[str], kinds: dict[str, str]) -> list[tuple[str, list[Query]]]:
+def count_funnel_stages(queries: list[Query], phase_0_ids: set[str]) -> list[tuple[str, list[Query]]]:
     """The filters that need no document, each with the queries that pass it and all those before."""
     stages = [
-        ("single-operation queries of kind op", lambda q: kinds[q.id] == "op" and len(q.gold) == 1),
+        ("single-operation queries of kind op", lambda q: q.kind == "op" and len(q.gold) == 1),
         ("not ending in a question mark", lambda q: not q.text.rstrip().endswith("?")),
         ("outside phase 0's tasks", lambda q: q.id not in phase_0_ids),
     ]
@@ -117,12 +117,8 @@ def select_request_tasks(corpus: Path) -> Selection:
     them."""
     workload = corpus / "w-guru"
     queries = load_queries("w-guru", corpus)
-    kinds = {
-        row["id"]: row["kind"]
-        for row in map(json.loads, (workload / "query_meta.jsonl").read_text(encoding="utf-8").splitlines())
-    }
     phase_0_ids = {task["id"] for task in json.loads(PHASE_0_TASKS.read_text(encoding="utf-8"))["tasks"]}
-    stages = _funnel_stages(queries, phase_0_ids, kinds)
+    stages = count_funnel_stages(queries, phase_0_ids)
     funnel = [("W-GURU queries", len(queries)), *((name, len(passing)) for name, passing in stages)]
     survivors = stages[-1][1]
 
@@ -132,7 +128,7 @@ def select_request_tasks(corpus: Path) -> Selection:
         graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
         for query in (q for q in survivors if q.doc == doc):
             gold = query.gold[0]
-            operation = f"{doc}#/paths/{escape(gold.path)}/{gold.method.lower()}"
+            operation = f"{doc}#{operation_root(gold.operations[0])}"
             node = cast(JsonObject, copy_inherited(next(u for u in graph.units if u.id == operation), graph))
             request = [
                 *cast(list[JsonValue], node.get("parameters", [])),
@@ -141,7 +137,7 @@ def select_request_tasks(corpus: Path) -> Selection:
             if "requestBody" not in node and not any(_is_required_input(graph, item) for item in request):
                 continue
             has_input.append(query)
-            depth = _chain_depth(graph, request)
+            depth = measure_chain_depth(graph, request)
             if depth == 0:
                 continue
             has_ref.append(query)
