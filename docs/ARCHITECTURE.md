@@ -141,6 +141,12 @@ Modules are listed at module level, not file level.
   operation, under the size limit), re-derives every answer from a fresh read of
   its document by pointer and records them in `factual_tasks.json`:
   `python -m p2_assembly.factual_tasks <corpus> <output.json>`.
+  `plan_2b` freezes stage 2b before any LLM call: it reads both task records, renders
+  every task operation under each 2b policy (round-trip checked per cell), names the sixth cell (the cheapest of
+  ts-like, yaml and flat-paths by p95 o200k_base tokens among those that round-trip;
+  a failing pretty, minified or unquoted is a harness-bug stop) and records the
+  tasks and the cell list in `plan_2b.json`:
+  `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
