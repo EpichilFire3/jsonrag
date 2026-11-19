@@ -59,9 +59,12 @@ def _write_yaml(value: JsonValue) -> str:
     yaml = YAML(typ="safe")
     yaml.default_flow_style = False
     yaml.allow_unicode = True
+    yaml.sort_base_mapping_type_on_output = False  # the default sorts; the other five keep member order
     yaml.width = 2**31 - 1  # the default folds a long description over lines, which costs tokens and reads worse
     out = io.StringIO()
-    yaml.dump(value, out)
+    # A document read from YAML holds the loader's CommentedMaps, which the safe dumper refuses, and keeps an alias as
+    # one shared container, which it would write as an &id001 anchor. A fresh plain copy has neither.
+    yaml.dump(json.loads(_write_minified(value)), out)
     return out.getvalue()
 
 
