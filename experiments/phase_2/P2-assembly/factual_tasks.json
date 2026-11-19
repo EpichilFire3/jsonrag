@@ -243,10 +243,10 @@
    "kind": "enum",
    "logical": "/responses/200/content/application~1json/schema/properties/Payslip/properties/DeductionLines/items/properties/CalculationType",
    "physical": "/components/schemas/DeductionTypeCalculationType",
-   "subject": "UNDER18",
+   "subject": "VIC",
    "depth": 4,
    "answer": false,
-   "question": "In the operation `GET /Payslip/{PayslipID}`, with every $ref replaced by its target, is the value \"UNDER18\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/Payslip/properties/DeductionLines/items/properties/CalculationType?"
+   "question": "In the operation `GET /Payslip/{PayslipID}`, with every $ref replaced by its target, is the value \"VIC\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/Payslip/properties/DeductionLines/items/properties/CalculationType?"
   },
   {
    "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
@@ -386,10 +386,10 @@
    "kind": "enum",
    "logical": "/responses/200/schema/items/properties/type",
    "physical": "/definitions/facility/properties/type",
-   "subject": "ACTIVE",
+   "subject": "ESCALATOR",
    "depth": 1,
-   "answer": false,
-   "question": "In the operation `GET /facilities`, with every $ref replaced by its target, is the value \"ACTIVE\" one of the enum values declared at /responses/200/schema/items/properties/type?"
+   "answer": true,
+   "question": "In the operation `GET /facilities`, with every $ref replaced by its target, is the value \"ESCALATOR\" one of the enum values declared at /responses/200/schema/items/properties/type?"
   },
   {
    "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
@@ -639,10 +639,10 @@
    "kind": "enum",
    "logical": "/responses/200/content/application~1json/schema/items/properties/severity",
    "physical": "/components/schemas/Findings/items/properties/severity",
-   "subject": "person",
+   "subject": "keyword",
    "depth": 1,
    "answer": false,
-   "question": "In the operation `GET /getfindings/{scanId}`, with every $ref replaced by its target, is the value \"person\" one of the enum values declared at /responses/200/content/application~1json/schema/items/properties/severity?"
+   "question": "In the operation `GET /getfindings/{scanId}`, with every $ref replaced by its target, is the value \"keyword\" one of the enum values declared at /responses/200/content/application~1json/schema/items/properties/severity?"
   },
   {
    "doc": "flickr.com__1.0.0__openapi.yaml",
@@ -815,10 +815,10 @@
    "kind": "enum",
    "logical": "/responses/200/schema/properties/rights",
    "physical": "/definitions/SharedAccessSignatureAuthorizationRule/properties/rights",
-   "subject": "Free",
+   "subject": "DeviceConnect",
    "depth": 1,
-   "answer": false,
-   "question": "In the operation `POST /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Devices/IotHubs/{resourceName}/IotHubKeys/{keyName}/listkeys`, with every $ref replaced by its target, is the value \"Free\" one of the enum values declared at /responses/200/schema/properties/rights?"
+   "answer": true,
+   "question": "In the operation `POST /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Devices/IotHubs/{resourceName}/IotHubKeys/{keyName}/listkeys`, with every $ref replaced by its target, is the value \"DeviceConnect\" one of the enum values declared at /responses/200/schema/properties/rights?"
   },
   {
    "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
@@ -947,10 +947,10 @@
    "kind": "enum",
    "logical": "/parameters/7/schema",
    "physical": "/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.UpdateRateBasedRule/post/parameters/0/schema",
-   "subject": "IP",
+   "subject": "IPMatch",
    "depth": 0,
    "answer": false,
-   "question": "In the operation `POST /#X-Amz-Target=AWSWAF_Regional_20161128.UpdateRateBasedRule`, with every $ref replaced by its target, is the value \"IP\" one of the enum values declared at /parameters/7/schema?"
+   "question": "In the operation `POST /#X-Amz-Target=AWSWAF_Regional_20161128.UpdateRateBasedRule`, with every $ref replaced by its target, is the value \"IPMatch\" one of the enum values declared at /parameters/7/schema?"
   },
   {
    "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
@@ -1057,10 +1057,10 @@
    "kind": "enum",
    "logical": "/responses/400/content/application~1json/schema/properties/code",
    "physical": "/components/schemas/ApiError/properties/code",
-   "subject": "QUALITY_CHECK_PERFORMED",
+   "subject": "gtin",
    "depth": 1,
    "answer": false,
-   "question": "In the operation `PUT /api/v1/transfers/{id4n}/sendInfo`, with every $ref replaced by its target, is the value \"QUALITY_CHECK_PERFORMED\" one of the enum values declared at /responses/400/content/application~1json/schema/properties/code?"
+   "question": "In the operation `PUT /api/v1/transfers/{id4n}/sendInfo`, with every $ref replaced by its target, is the value \"gtin\" one of the enum values declared at /responses/400/content/application~1json/schema/properties/code?"
   },
   {
    "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
@@ -1068,10 +1068,10 @@
    "kind": "enum",
    "logical": "/responses/200/content/application~1json/schema/properties/Alias/allOf/0/properties/RoutingStrategy/allOf/0/properties/Type/allOf/0",
    "physical": "/components/schemas/RoutingStrategyType",
-   "subject": "us-east-1",
+   "subject": "us-gov-east-1",
    "depth": 4,
    "answer": false,
-   "question": "In the operation `POST /#X-Amz-Target=GameLift.CreateAlias`, with every $ref replaced by its target, is the value \"us-east-1\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/Alias/allOf/0/properties/RoutingStrategy/allOf/0/properties/Type/allOf/0?"
+   "question": "In the operation `POST /#X-Amz-Target=GameLift.CreateAlias`, with every $ref replaced by its target, is the value \"us-gov-east-1\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/Alias/allOf/0/properties/RoutingStrategy/allOf/0/properties/Type/allOf/0?"
   },
   {
    "doc": "patrowl.local__1.0.0__openapi.yaml",
@@ -1090,10 +1090,10 @@
    "kind": "enum",
    "logical": "/parameters/7/schema",
    "physical": "/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.PutLoggingConfiguration/post/parameters/0/schema",
-   "subject": "SZ",
+   "subject": "SizeConstraint",
    "depth": 0,
    "answer": false,
-   "question": "In the operation `POST /#X-Amz-Target=AWSWAF_Regional_20161128.PutLoggingConfiguration`, with every $ref replaced by its target, is the value \"SZ\" one of the enum values declared at /parameters/7/schema?"
+   "question": "In the operation `POST /#X-Amz-Target=AWSWAF_Regional_20161128.PutLoggingConfiguration`, with every $ref replaced by its target, is the value \"SizeConstraint\" one of the enum values declared at /parameters/7/schema?"
   },
   {
    "doc": "tcgdex.net__2.0.0__openapi.yaml",
@@ -1299,10 +1299,10 @@
    "kind": "enum",
    "logical": "/responses/401/content/application~1json/schema/properties/code",
    "physical": "/components/schemas/ApiError/properties/code",
-   "subject": "ROUTING_COLLECTION",
+   "subject": "PRODUCTION_FINISHED",
    "depth": 1,
    "answer": false,
-   "question": "In the operation `GET /api/v1/documents/{id4n}/{organizationId}/{fileName}`, with every $ref replaced by its target, is the value \"ROUTING_COLLECTION\" one of the enum values declared at /responses/401/content/application~1json/schema/properties/code?"
+   "question": "In the operation `GET /api/v1/documents/{id4n}/{organizationId}/{fileName}`, with every $ref replaced by its target, is the value \"PRODUCTION_FINISHED\" one of the enum values declared at /responses/401/content/application~1json/schema/properties/code?"
   },
   {
    "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
@@ -1321,10 +1321,10 @@
    "kind": "enum",
    "logical": "/parameters/7/schema",
    "physical": "/paths/~1#X-Amz-Target=RedshiftServerless.GetNamespace/post/parameters/0/schema",
-   "subject": "RedshiftServerless.UntagResource",
+   "subject": "RedshiftServerless.UpdateEndpointAccess",
    "depth": 0,
    "answer": false,
-   "question": "In the operation `POST /#X-Amz-Target=RedshiftServerless.GetNamespace`, with every $ref replaced by its target, is the value \"RedshiftServerless.UntagResource\" one of the enum values declared at /parameters/7/schema?"
+   "question": "In the operation `POST /#X-Amz-Target=RedshiftServerless.GetNamespace`, with every $ref replaced by its target, is the value \"RedshiftServerless.UpdateEndpointAccess\" one of the enum values declared at /parameters/7/schema?"
   },
   {
    "doc": "dnd5eapi.co__0.1__openapi.yaml",
@@ -1453,10 +1453,10 @@
    "kind": "enum",
    "logical": "/requestBody/content/application~1json/schema/properties/complianceRegime",
    "physical": "/components/schemas/GoogleCloudAssuredworkloadsV1beta1Workload/properties/complianceRegime",
-   "subject": "UNRESOLVED",
+   "subject": "REMEDIATION_LIST_DENIED_VALUES_ORG_POLICY_VIOLATION",
    "depth": 1,
    "answer": false,
-   "question": "In the operation `POST /v1beta1/{parent}/workloads`, with every $ref replaced by its target, is the value \"UNRESOLVED\" one of the enum values declared at /requestBody/content/application~1json/schema/properties/complianceRegime?"
+   "question": "In the operation `POST /v1beta1/{parent}/workloads`, with every $ref replaced by its target, is the value \"REMEDIATION_LIST_DENIED_VALUES_ORG_POLICY_VIOLATION\" one of the enum values declared at /requestBody/content/application~1json/schema/properties/complianceRegime?"
   },
   {
    "doc": "amazonaws.com__pinpoint__2016-12-01__openapi.yaml",
@@ -1475,10 +1475,10 @@
    "kind": "enum",
    "logical": "/parameters/7/schema",
    "physical": "/paths/~1#X-Amz-Target=DirectoryService_20150416.EnableRadius/post/parameters/0/schema",
-   "subject": "DirectoryService_20150416.UpdateSettings",
+   "subject": "DirectoryService_20150416.UpdateTrust",
    "depth": 0,
    "answer": false,
-   "question": "In the operation `POST /#X-Amz-Target=DirectoryService_20150416.EnableRadius`, with every $ref replaced by its target, is the value \"DirectoryService_20150416.UpdateSettings\" one of the enum values declared at /parameters/7/schema?"
+   "question": "In the operation `POST /#X-Amz-Target=DirectoryService_20150416.EnableRadius`, with every $ref replaced by its target, is the value \"DirectoryService_20150416.UpdateTrust\" one of the enum values declared at /parameters/7/schema?"
   },
   {
    "doc": "apache.org__airflow__2.5.3__openapi.yaml",
@@ -1508,10 +1508,10 @@
    "kind": "enum",
    "logical": "/responses/200/content/application~1json/schema/properties/violations/items/properties/state",
    "physical": "/components/schemas/GoogleCloudAssuredworkloadsV1beta1Violation/properties/state",
-   "subject": "PARTNER_UNSPECIFIED",
+   "subject": "REMEDIATION_BOOLEAN_ORG_POLICY_VIOLATION",
    "depth": 2,
    "answer": false,
-   "question": "In the operation `GET /v1beta1/{parent}/violations`, with every $ref replaced by its target, is the value \"PARTNER_UNSPECIFIED\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/violations/items/properties/state?"
+   "question": "In the operation `GET /v1beta1/{parent}/violations`, with every $ref replaced by its target, is the value \"REMEDIATION_BOOLEAN_ORG_POLICY_VIOLATION\" one of the enum values declared at /responses/200/content/application~1json/schema/properties/violations/items/properties/state?"
   },
   {
    "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",

@@ -17,10 +17,10 @@ from urllib.parse import unquote
 
 from pydantic import JsonValue
 
-from jsonrag.contracts import UnitGraph
+from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
-from jsonrag.pointers import escape, resolve
+from jsonrag.pointers import escape, resolve, unescape
 from jsonrag_eval.queries import load_queries
 from jsonrag_eval.scoring import operation_root
 from p1_retrieval.partitions import copy_inherited
@@ -36,7 +36,6 @@ DEPTHS = (0, 1, 2)  # 2 stands for 2 or more
 # Values that are data, not schema: a property named `type` inside an example must not read as a fact. This also
 # skips a `default` response under `responses`, whose subtree holds no fact the other responses do not.
 _OPAQUE = frozenset({"enum", "default", "example", "examples", "const"})
-_ENUM_DRAWS = 20
 
 QUESTIONS: dict[Kind, str] = {
     "required": "is the property {at} required by the object that declares it?",
@@ -68,18 +67,16 @@ class FactualSelection:
     tasks: list[FactualTask]
 
     def counts(self) -> dict[int, int]:
-        return {depth: count for depth in DEPTHS if (count := Counter(min(t.depth, 2) for t in self.tasks)[depth])}
+        by_depth = Counter(min(t.depth, 2) for t in self.tasks)
+        return {depth: by_depth[depth] for depth in DEPTHS}
 
 
 def _normalise(value: JsonValue) -> Answer | None:
-    """A plain scalar for a number, a boolean or a string, None for anything else: the loader's round-trip types are
-    subclasses and would not compare equal in type to a re-derived value."""
-    if isinstance(value, bool):
+    """The atomic answer a default or a declared value stands for: a number or boolean as it is, a string (a
+    NonJsonText, the loader's marker for a value YAML holds that JSON does not, becomes a plain str). A list, an object
+    or null has no atomic answer, and gives None."""
+    if isinstance(value, bool | int | float):
         return value
-    if isinstance(value, int):
-        return int(value)
-    if isinstance(value, float):
-        return float(value)
     return str(value) if isinstance(value, str) else None
 
 
@@ -151,8 +148,8 @@ class _FactWalker:
         if "default" in node and (default := _normalise(node["default"])) is not None:
             self.add("default", logical, physical, hops, default)
         for kind in ("minimum", "maximum"):
-            if isinstance(node.get(kind), int | float) and not isinstance(node[kind], bool):
-                self.add(kind, logical, physical, hops, node[kind])
+            if isinstance(bound := node.get(kind), int | float) and not isinstance(bound, bool):
+                self.add(kind, logical, physical, hops, bound)
         members = node.get("enum")
         if isinstance(members, list) and members and all(isinstance(m, str) for m in members):
             self.add_enum(cast(list[str], members), logical, physical, hops)
@@ -160,13 +157,13 @@ class _FactWalker:
     def add_enum(self, members: list[str], logical: str, physical: str, hops: int) -> None:
         """A member half the time, otherwise a value of another enum of the document that is not one of them."""
         rng = random.Random(f"{SEED}/{self.doc}/{self.operation}/{logical}")
-        others = (rng.choice(self.enum_values) for _ in range(_ENUM_DRAWS)) if self.enum_values else ()
-        outsider = next((value for value in others if value not in members), None)
+        outsiders = [value for value in self.enum_values if value not in members]
+        outsider = rng.choice(outsiders) if outsiders else None
         is_member = outsider is None or rng.random() < 0.5
         self.add("enum", logical, physical, hops, is_member, subject=rng.choice(members) if is_member else outsider)
 
     def add(
-        self, kind: Kind, logical: str, physical: str, hops: int, answer: JsonValue, subject: str | None = None
+        self, kind: Kind, logical: str, physical: str, hops: int, answer: Answer, subject: str | None = None
     ) -> None:
         question = f"In the operation `{self.name}`, with every $ref replaced by its target, "
         question += QUESTIONS[kind].format(at=logical or "the operation", value=json.dumps(subject))
@@ -179,54 +176,63 @@ class _FactWalker:
                 physical,
                 subject,
                 hops,
-                cast(Answer, _normalise(answer)),
+                answer,
                 question,
             )
         )
 
 
-def _locate_parameters(graph: UnitGraph, operation: str) -> dict[str, str]:
-    """Where the document declares each parameter of the merged list copy_inherited builds: the path item's ahead of
-    the operation's own, so an own parameter's logical index is shifted by the path-level count."""
-    pointer = operation.partition("#")[2]
-    item = pointer.rsplit("/", 1)[0]
-    origins = {}
-    for owner in (item, pointer):
-        parameters = cast(JsonObject, graph.resolve(owner)).get("parameters", [])
-        count = len(cast(list[JsonValue], parameters))
-        origins.update({f"/parameters/{len(origins) + i}": f"{owner}/parameters/{i}" for i in range(count)})
+def _locate_parameters(graph: UnitGraph, unit: UnitRecord) -> dict[str, str]:
+    """Where the document declares each parameter of the merged list copy_inherited builds: the inherited ones, as
+    the adapter's merge rule left them in unit.inherited (an overridden path-level parameter is absent), ahead of the
+    operation's own, so an own parameter's logical index is shifted by the number inherited."""
+    pointer = unit.id.partition("#")[2]
+    origins: dict[str, str] = {}
+    for source, item in dict.fromkeys(
+        (v.source.partition("#")[2], "/".join(v.path.split("/")[:3])) for v in unit.inherited
+    ):
+        _, key, *index = item.split("/")
+        if index and unescape(key) == "parameters":
+            origins[f"/parameters/{len(origins)}"] = source + item
+    own = cast(JsonObject, graph.resolve(pointer)).get("parameters", [])
+    for i in range(len(cast(list[JsonValue], own))):
+        origins[f"/parameters/{len(origins)}"] = f"{pointer}/parameters/{i}"
     return origins
 
 
-def _pick(candidates: dict[str, list[FactualTask]]) -> list[FactualTask]:
-    """50 per depth where the operations hold them, at most 2 per operation; a depth that falls short is filled from
-    the others. Rounds go one task per operation first so the tasks spread, and the scarcest depth is served first."""
+def choose_factual_tasks(candidates: dict[str, list[FactualTask]]) -> list[FactualTask]:
+    """The factual tasks to run, from the candidates of each operation (operation id to the tasks the walker yields).
+    PER_DEPTH per reference depth (2 stands for 2 or more) where the candidates hold them, and at most PER_OPERATION
+    from one operation. The depths are served scarcest first, each to its fill target before the next, so a depth with
+    fewer than PER_DEPTH eligible tasks gets every task it can hold; the shortfall is then filled from the other
+    depths, up to PER_DEPTH * len(DEPTHS) in all, as far as the per-operation limit allows. Within a depth, one task
+    per operation goes before a second, and the least used kind goes first so rare kinds are not drowned. Seeded: the
+    same candidates give the same list, in a shuffled order."""
     rng = random.Random(SEED)
     operations = sorted(candidates)
     rng.shuffle(operations)
     chosen: dict[str, list[FactualTask]] = {operation: [] for operation in operations}
-    used: Counter[Kind] = Counter()  # the least used kind goes first, or `type` would drown the rare kinds
+    used: Counter[Kind] = Counter()
 
-    def take(operation: str, depth: int | None) -> bool:
+    def take(operation: str, depth: int | None) -> None:
         pool = [
             t
             for t in candidates[operation]
             if t not in chosen[operation] and (depth is None or min(t.depth, 2) == depth)
         ]
         if not pool or len(chosen[operation]) >= PER_OPERATION:
-            return False
+            return
         kinds: list[Kind] = sorted({t.kind for t in pool})
         kind = min(kinds, key=lambda k: (used[k], rng.random()))
         used[kind] += 1
         chosen[operation].append(rng.choice([t for t in pool if t.kind == kind]))
-        return True
 
     def count(depth: int | None) -> int:
         return sum(1 for ts in chosen.values() for t in ts if depth is None or min(t.depth, 2) == depth)
 
     scarcity = Counter(min(t.depth, 2) for ts in candidates.values() for t in ts)
-    for _ in range(PER_OPERATION):
-        for depth in sorted(DEPTHS, key=lambda d: scarcity[d]):
+    for depth in sorted(DEPTHS, key=lambda d: scarcity[d]):
+        for _ in range(PER_OPERATION):
             for operation in operations:
                 if count(depth) < PER_DEPTH:
                     take(operation, depth)
@@ -255,13 +261,13 @@ def select_factual_tasks(corpus: Path) -> FactualSelection:
         enum_values = _list_enum_values(source.document)
         for operation in sorted(wanted[doc]):
             walker = _FactWalker(graph, doc, operation, units[operation].display_name, enum_values)
-            walker.origins = _locate_parameters(graph, operation)
+            walker.origins = _locate_parameters(graph, units[operation])
             node = copy_inherited(units[operation], graph)
             walker.walk(node, "", operation.partition("#")[2], 0)
             if walker.tasks and render_operation(graph, operation, "inline-stub")["pretty"].fits(TOKEN_LIMIT):
                 candidates[operation] = walker.tasks
     eligible = Counter(min(t.depth, 2) for tasks in candidates.values() for t in tasks)
-    return FactualSelection(SEED, {depth: eligible[depth] for depth in DEPTHS}, _pick(candidates))
+    return FactualSelection(SEED, {depth: eligible[depth] for depth in DEPTHS}, choose_factual_tasks(candidates))
 
 
 def rederive(document: JsonValue, task: FactualTask) -> Answer | None:
@@ -296,9 +302,9 @@ def report(selection: FactualSelection, mismatches: list[str]) -> str:
     lines = [f"{len(selection.tasks)} factual tasks; eligible facts by depth {selection.eligible} (2 is 2 or more)"]
     lines.append(f"by depth {counts}")
     lines += [
-        f"depth {depth} holds {counts.get(depth, 0)}, not {PER_DEPTH}: short by {PER_DEPTH - counts.get(depth, 0)}"
+        f"depth {depth} holds {counts[depth]}, not {PER_DEPTH}: short by {PER_DEPTH - counts[depth]}"
         for depth in DEPTHS
-        if counts.get(depth, 0) != PER_DEPTH
+        if counts[depth] < PER_DEPTH
     ]
     lines.append(f"by kind {dict(Counter(t.kind for t in selection.tasks))}")
     lines.append(f"by answer {dict(Counter(repr(t.answer) for t in selection.tasks if isinstance(t.answer, bool)))}")
