@@ -153,23 +153,27 @@ def project_hits(graph: UnitGraph, segments: Sequence[Segment]) -> list[Hit]:
     return hits
 
 
+def copied_parameter_pointers(unit: UnitRecord) -> list[str]:
+    """The document pointers of the path-level parameters a unit inherits, which copy_inherited copies in: one per
+    parameter, in the path item's order, an overridden one left out because the adapter leaves it out of `inherited`."""
+    items = dict.fromkeys((v.source.partition("#")[2], "/".join(v.path.split("/")[:3])) for v in unit.inherited)
+    pointers = []
+    for source, item in items:
+        _, key, *index = item.split("/")
+        if index and unescape(key) == "parameters":
+            pointers.append(source + item)
+    return pointers
+
+
 def copy_inherited(unit: UnitRecord, graph: UnitGraph) -> JsonValue:
     """A unit's subtree with its path-level parameters copied in ahead of its own, as section 2.1 defines the operation
     level. Path-level servers are inherited too but are not copied: phase 0 copied parameters only."""
     node = graph.resolve(unit.id.partition("#")[2])
-    copied: dict[str, list[JsonValue]] = {}
-    items = dict.fromkeys((v.source.partition("#")[2], "/".join(v.path.split("/")[:3])) for v in unit.inherited)
-    for source, item in items:
-        _, key, *index = item.split("/")
-        if index and unescape(key) == "parameters":
-            copied.setdefault(unescape(key), []).append(graph.resolve(source + item))
-    if not copied or not isinstance(node, dict):
+    values = [graph.resolve(pointer) for pointer in copied_parameter_pointers(unit)]
+    if not values or not isinstance(node, dict):
         return node
-    copy = dict(node)
-    for key, values in copied.items():
-        own = copy.get(key, [])
-        copy[key] = [*values, *(own if isinstance(own, list) else [own])]
-    return copy
+    own = node.get("parameters", [])
+    return {**node, "parameters": [*values, *(own if isinstance(own, list) else [own])]}
 
 
 def find_owners(graph: UnitGraph, segments: Sequence[Segment]) -> list[NodeId | None]:
