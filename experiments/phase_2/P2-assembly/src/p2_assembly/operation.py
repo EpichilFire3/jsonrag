@@ -208,9 +208,7 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
             )
         except _LIBRARY_ERRORS as error:
             failure = f"{type(error).__name__}: {error}"
-            return {
-                serialisation: Render("", None, None, library_failure=failure) for serialisation in SERIALISATIONS
-            }
+            return {serialisation: Render("", None, None, library_failure=failure) for serialisation in SERIALISATIONS}
     else:
         expansion = _expand(graph, node, None)
         tree = expansion.tree if expansion else None
