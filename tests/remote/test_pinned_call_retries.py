@@ -7,9 +7,11 @@ provider that is down, pauses the run, and the provider is never switched.
 Answers come from the provider stub in tests/conftest.py, scripted per attempt; transport faults on the wire
 come from the shared loopback endpoint in tests/wire_faults.py, built through the `faulty_endpoint` fixture,
 which misbehaves per connection and counts each connection as one attempt. Every client is built
-with a zero backoff base, so no test waits; the backoff schedule is not asserted (ledger ruling 10). Every
-error status is retried, 4xx included, because Failure 35 retries error statuses without restriction (ruling
-4); a 200 that is not JSON carries no model reply and is retried as a transport error (ruling 5).
+with a zero backoff base, so no test waits; the backoff schedule is asserted in
+tests/remote/test_pinned_backoff_waits.py. Addendum 2 Failure 53 narrows the retried statuses to 408, 409,
+425, 429 and 5xx (ticket #72 criterion 2); any other status fails the call at once, which
+tests/remote/test_pinned_refused_statuses.py asserts. A 200 that is not JSON carries no model reply and is
+retried as a transport error (ruling 5).
 """
 
 import json
@@ -57,12 +59,15 @@ REPLIES_RETURNED_WHOLE = [
 ]
 
 STUB_FAILURES = [
-    pytest.param(400, FAILURE_BODY, "application/json", id="400-bad-request"),
-    pytest.param(404, FAILURE_BODY, "application/json", id="404-not-found"),
+    pytest.param(408, FAILURE_BODY, "application/json", id="408-request-timeout"),
+    pytest.param(409, FAILURE_BODY, "application/json", id="409-conflict"),
+    pytest.param(425, FAILURE_BODY, "application/json", id="425-too-early"),
     pytest.param(429, FAILURE_BODY, "application/json", id="429-too-many-requests"),
     pytest.param(500, FAILURE_BODY, "application/json", id="500-internal-error"),
     pytest.param(502, FAILURE_BODY, "application/json", id="502-bad-gateway"),
     pytest.param(503, FAILURE_BODY, "application/json", id="503-unavailable"),
+    pytest.param(504, FAILURE_BODY, "application/json", id="504-gateway-timeout"),
+    pytest.param(599, FAILURE_BODY, "application/json", id="599-top-of-5xx"),
     pytest.param(
         200,
         '{"error": {"message": "Provider returned error", "code": 502}}',
@@ -172,9 +177,9 @@ def test_pinned_call_counts_every_failure_kind_against_the_same_eight_attempts(t
     provider_stub.answer("chat/completions", 500, FAILURE_BODY)
     provider_stub.answer("chat/completions", 200, "<html><body>upstream</body></html>", content_type="text/html")
     provider_stub.answer("chat/completions", 503, FAILURE_BODY)
-    provider_stub.answer("chat/completions", 404, FAILURE_BODY)
+    provider_stub.answer("chat/completions", 408, FAILURE_BODY)
     provider_stub.answer("chat/completions", 502, FAILURE_BODY)
-    provider_stub.answer("chat/completions", 400, FAILURE_BODY)
+    provider_stub.answer("chat/completions", 425, FAILURE_BODY)
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK))
     chat = pinned_client(tmp_path, provider_stub.base_url)
     with pytest.raises(RunPaused):
