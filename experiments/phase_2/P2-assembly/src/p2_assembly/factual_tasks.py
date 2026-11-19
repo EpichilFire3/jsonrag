@@ -214,32 +214,40 @@ def choose_factual_tasks(candidates: dict[str, list[FactualTask]]) -> list[Factu
     chosen: dict[str, list[FactualTask]] = {operation: [] for operation in operations}
     used: Counter[Kind] = Counter()
 
-    def take(operation: str, depth: int | None) -> None:
-        pool = [
+    def pool_of(operation: str, depth: int | None) -> list[FactualTask]:
+        if len(chosen[operation]) >= PER_OPERATION:
+            return []
+        return [
             t
             for t in candidates[operation]
             if t not in chosen[operation] and (depth is None or min(t.depth, 2) == depth)
         ]
-        if not pool or len(chosen[operation]) >= PER_OPERATION:
-            return
-        kinds: list[Kind] = sorted({t.kind for t in pool})
+
+    def take(depth: int | None) -> bool:
+        """One choice: among the operations with the fewest tasks chosen so far that still hold a candidate, the least
+        used kind over all of their pools, then a random operation and task of that kind. False when none is left."""
+        pools = {operation: pool_of(operation, depth) for operation in operations}
+        open_operations = [operation for operation, pool in pools.items() if pool]
+        if not open_operations:
+            return False
+        fewest = min(len(chosen[operation]) for operation in open_operations)
+        level = [operation for operation in open_operations if len(chosen[operation]) == fewest]
+        kinds: list[Kind] = sorted({t.kind for operation in level for t in pools[operation]})
         kind = min(kinds, key=lambda k: (used[k], rng.random()))
+        operation = rng.choice([o for o in level if any(t.kind == kind for t in pools[o])])
         used[kind] += 1
-        chosen[operation].append(rng.choice([t for t in pool if t.kind == kind]))
+        chosen[operation].append(rng.choice([t for t in pools[operation] if t.kind == kind]))
+        return True
 
     def count(depth: int | None) -> int:
         return sum(1 for ts in chosen.values() for t in ts if depth is None or min(t.depth, 2) == depth)
 
     scarcity = Counter(min(t.depth, 2) for ts in candidates.values() for t in ts)
     for depth in sorted(DEPTHS, key=lambda d: scarcity[d]):
-        for _ in range(PER_OPERATION):
-            for operation in operations:
-                if count(depth) < PER_DEPTH:
-                    take(operation, depth)
-    for _ in range(PER_OPERATION):
-        for operation in operations:
-            if count(None) < PER_DEPTH * len(DEPTHS):
-                take(operation, None)
+        while count(depth) < PER_DEPTH and take(depth):
+            pass
+    while count(None) < PER_DEPTH * len(DEPTHS) and take(None):
+        pass
     tasks = sorted((t for ts in chosen.values() for t in ts), key=lambda t: (t.doc, t.operation, t.logical, t.kind))
     rng.shuffle(tasks)
     return tasks
