@@ -47,21 +47,36 @@ class CostLog:
 class ModelMeter:
     """Logs one model's paid calls, each with its model and provider. A reply without usage.cost is logged at
     the configured price per token, marked estimated, and counts toward the cap; with no price the call fails
-    closed. A free model's reply without a cost, and no configured price, logs nothing."""
+    closed. A free model's reply without a cost, and no configured price, logs nothing. With a deferred stop,
+    the call that reaches the cap still returns its reply; the stop comes from check(), before the next call."""
 
     def __init__(
-        self, log: CostLog, price_per_token: float | None, is_paid: bool, model: str = "", provider: str = ""
+        self,
+        log: CostLog,
+        price_per_token: float | None,
+        is_paid: bool,
+        model: str = "",
+        provider: str = "",
+        is_stop_deferred: bool = False,
     ):
         self._log = log
         self._price = price_per_token
         self._is_paid = is_paid
         self._model = model
         self._provider = provider
+        self._is_stop_deferred = is_stop_deferred
 
     def check(self) -> None:
         self._log.check()
 
     def record(self, cost: float | None, tokens: int) -> None:
+        try:
+            self._record(cost, tokens)
+        except SpendCapReached:
+            if not self._is_stop_deferred:
+                raise
+
+    def _record(self, cost: float | None, tokens: int) -> None:
         if cost is not None:
             self._log.append(cost, False, self._model, self._provider)
         elif self._price is None and not self._is_paid:

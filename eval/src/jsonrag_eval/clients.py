@@ -137,7 +137,7 @@ class ClientFactory:
         estimated when a price is configured; with none, only a hosted provider's non-free model
         fails, and a local or free call logs nothing."""
         is_paid = provider not in ("local", "groq") and not model.endswith(":free")
-        return ModelMeter(self._cost_log, price_per_token, is_paid, model, served_by or provider)
+        return ModelMeter(self._cost_log, price_per_token, is_paid, model, served_by or provider, served_by is not None)
 
     def embedder(
         self,
