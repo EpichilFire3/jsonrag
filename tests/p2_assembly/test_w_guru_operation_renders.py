@@ -44,9 +44,7 @@ def w_guru_renders(corpus_root, build_loaded):
     names = sorted(path.name for path in workload.glob("*.yaml"))
     if not names:
         pytest.fail(f"no W-GURU document under {workload}; these tests read them and fail without them")
-    return {
-        name: render_document(build_loaded(workload, name, OpenApiAdapter(root=workload)).graph) for name in names
-    }
+    return {name: render_document(build_loaded(workload, name, OpenApiAdapter(root=workload)).graph) for name in names}
 
 
 def violations(documents, check):

@@ -9,6 +9,11 @@ checklist's strings, numbers, nulls, collections and keys, each inside an object
 are. Yaml, ts-like and flat-paths are the candidates for the sixth cell and may fail round-trip (spec,
 failure item 32), so no value is asserted to pass under them; every serialisation must still report a fail
 when the text reads back to something else, or to nothing.
+
+Addendum 2, Behaviour 51, separates the two tests: unquoted passes only on exactly the same JSON value, as pretty
+and minified do, while flat-paths keeps the card's test, the same set of (pointer, value) pairs. An array and an
+object keyed by its indexes hold the same pairs as different JSON, so the first three fail on that swap and
+flat-paths passes, the one value it is asserted to pass on.
 """
 
 import pytest
@@ -58,7 +63,7 @@ VALUES = [
     pytest.param({"edge": "東京"}, id="cjk"),
     pytest.param({"edge": "مرحبا"}, id="right-to-left"),
     pytest.param({"edge": "\U0001f469‍\U0001f469‍\U0001f467"}, id="emoji-with-joiners"),
-    pytest.param({"edge": "a​b"}, id="zero-width-space"),
+    pytest.param({"edge": "a\N{ZERO WIDTH SPACE}b"}, id="zero-width-space"),
     # Strings: control characters, quotes and escapes.
     pytest.param({"edge": "line\nbreak"}, id="newline"),
     pytest.param({"edge": "carriage\rreturn"}, id="carriage-return"),
@@ -116,6 +121,12 @@ OTHER_DOGS = [
     ),
 ]
 
+# Values with the same (pointer, value) pairs, /edge/0 to "a" and /edge/1 to "b", though their JSON differs.
+SAME_PAIRS = [
+    pytest.param({"edge": ["a", "b"]}, {"edge": {"0": "a", "1": "b"}}, id="array-against-object-with-index-keys"),
+    pytest.param({"edge": {"0": "a", "1": "b"}}, {"edge": ["a", "b"]}, id="object-with-index-keys-against-array"),
+]
+
 
 def test_serialisations_are_the_six_the_card_names():
     assert sorted(SERIALISATIONS) == SIX
@@ -151,3 +162,16 @@ def test_round_trip_check_fails_for_truncated_text(serialisation):
 @pytest.mark.parametrize("serialisation", SIX)
 def test_round_trip_check_fails_for_empty_text(serialisation):
     assert is_round_trip("", DOG, serialisation) is False
+
+
+@pytest.mark.parametrize(("value", "other"), SAME_PAIRS)
+@pytest.mark.parametrize("serialisation", LOSSLESS)
+def test_lossless_round_trip_fails_for_another_shape_with_the_same_pointer_value_pairs(serialisation, value, other):
+    text = write(value, serialisation)
+    assert is_round_trip(text, other, serialisation) is False
+
+
+@pytest.mark.parametrize(("value", "other"), SAME_PAIRS)
+def test_flat_paths_round_trip_passes_for_another_shape_with_the_same_pointer_value_pairs(value, other):
+    text = write(value, "flat-paths")
+    assert is_round_trip(text, other, "flat-paths") is True
