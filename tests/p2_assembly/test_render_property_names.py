@@ -7,7 +7,8 @@ builds its own. getDeployment references Deployment, whose property x-kubernetes
 property is expanded like any other entry, so Rule is inlined there. getManifest references Manifest, which has a
 property named $ref whose schema is a plain string schema: it is kept as a property, not read as a reference.
 Every render here is small, so each budgeted policy keeps the whole expansion. Deref-control on a property named
-$ref is not asserted (parked as a divergence on #57); pointers expands nothing.
+$ref is a library failure (requirement 55), asserted in tests/p2_assembly/test_deref_control_library_failures.py;
+pointers expands nothing.
 """
 
 import copy
