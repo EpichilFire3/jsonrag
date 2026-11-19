@@ -163,7 +163,13 @@ def test_free_local_reply_without_usage_cost_and_no_price_logs_nothing(tmp_path,
 
 
 def test_meter_with_no_price_raises_missing_cost_for_a_reply_without_usage_cost(tmp_path):
-    meter = ModelMeter(CostLog(tmp_path / "costs.tsv", hard_cap=10.0), price_per_token=None, is_paid=True)
+    meter = ModelMeter(
+        CostLog(tmp_path / "costs.tsv", hard_cap=10.0),
+        price_per_token=None,
+        is_paid=True,
+        model="openai/text-embedding-3-small",
+        provider="local",
+    )
     with pytest.raises(MissingCost):
         meter.record(cost=None, tokens=8)
 

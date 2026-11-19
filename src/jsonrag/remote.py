@@ -1,6 +1,7 @@
 """The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
 import http.client
 import json
+import math
 import random
 import time
 import urllib.error
@@ -33,9 +34,10 @@ class SpendMeter(Protocol):
         """Raises when the spend cap is already reached; called before each call is sent."""
         ...
 
-    def record(self, cost: float | None, tokens: int) -> None:
-        """Logs one paid call from its reply: usage.cost, None when the reply has none, and the
-        usage's total tokens. Raises when the logged total has reached the cap."""
+    def record(self, cost: float | None, tokens: int, model: str | None = None, provider: str | None = None) -> None:
+        """Logs one paid call from its reply: usage.cost, None when the reply has none, the usage's
+        total tokens, and the model and provider the reply reports, None when it names none. Raises
+        when the logged total has reached the cap."""
         ...
 
 
@@ -44,6 +46,10 @@ class ProviderPreferences(Frozen):
     that no preference is given."""
 
     data_collection: Literal["allow", "deny"] | None = None
+    order: tuple[str, ...] | None = None
+    allow_fallbacks: bool | None = None
+    require_parameters: bool | None = None
+    quantizations: tuple[str, ...] | None = None
 
 
 class _Usage(BaseModel):
@@ -53,6 +59,8 @@ class _Usage(BaseModel):
 
 class _Priced(BaseModel):
     usage: _Usage | None = None
+    model: str | None = None
+    provider: str | None = None
 
 
 class _Item(BaseModel):
@@ -71,11 +79,14 @@ def _send_json(
     meter: SpendMeter | None = None,
     backoff: float = BACKOFF_SECONDS,
     required: str | None = None,
+    attempts: int = ATTEMPTS,
+    retry_any_status: bool = False,
+    max_backoff: float = math.inf,
 ) -> dict[str, JsonValue]:
     """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
     refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
-    doubling jittered backoff, ATTEMPTS tries in all; any other 4xx raises at once. A failure with no HTTP status
-    raises ProviderError with status 0; a reply that came with a status keeps it.
+    doubling jittered backoff, each wait at most max_backoff, `attempts` tries in all; any other 4xx raises at once, unless retry_any_status.
+    A failure with no HTTP status raises ProviderError with status 0; a reply that came with a status keeps it.
     Only an accepted reply is metered: one without usage raises MissingCost."""
     if meter:
         meter.check()
@@ -109,7 +120,7 @@ def _send_json(
                 text = f"{sent}\n{cut}" if sent else str(cut)
             except (OSError, http.client.HTTPException):
                 text = str(error)
-            if status != 429 and status < 500:
+            if status != 429 and status < 500 and not retry_any_status:
                 raise ProviderError(status, text) from error
         except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
             text = f"{text}\n{error}" if text else str(error)
@@ -117,12 +128,13 @@ def _send_json(
         else:
             if not required or payload.get(required):
                 if meter:
-                    usage = _Priced.model_validate(payload).usage or _Usage()
-                    meter.record(usage.cost, usage.total_tokens)
+                    priced = _Priced.model_validate(payload)
+                    usage = priced.usage or _Usage()
+                    meter.record(usage.cost, usage.total_tokens, priced.model, priced.provider)
                 return payload
-        if attempt == ATTEMPTS:
+        if attempt == attempts:
             raise ProviderError(status, text) from cause
-        time.sleep(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5))
+        time.sleep(min(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5), max_backoff))
 
 
 class HttpEmbedder(Embedder):
