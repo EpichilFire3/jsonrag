@@ -13,8 +13,9 @@ from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderPreferences
 
 ATTEMPTS = 8
-# Phase 0's first delay; the wait doubles from here, so a down provider is waited on for minutes.
+# Phase 0's first delay and its ceiling: the wait doubles from the first, up to the ceiling.
 BACKOFF_SECONDS = 5.0
+MAX_BACKOFF_SECONDS = 120.0
 SETTINGS: dict[str, JsonValue] = {
     "temperature": 0,
     "seed": 20261109,
@@ -57,25 +58,32 @@ class RunPaused(Exception):
         self.provider = provider
 
 
+class Completion(Frozen):
+    """A reply's content, and the model and provider it reports, None for one it does not name."""
+
+    content: str
+    model: str | None
+    provider: str | None
+
+
 class ResponseCache:
-    """One file per accepted reply, keyed by the endpoint, the full request body and a repeat tag, so a
-    repeat of the same request is a separate entry."""
+    """One file per accepted reply, keyed by the endpoint and the full request body."""
 
     def __init__(self, directory: Path):
         self._directory = directory
         directory.mkdir(parents=True, exist_ok=True)
 
-    def _path(self, url: str, body: Mapping[str, JsonValue], repeat: int) -> Path:
-        key = hashlib.sha256(json.dumps([url, body, repeat], sort_keys=True).encode()).hexdigest()
-        return self._directory / f"{key}.txt"
+    def _path(self, url: str, body: Mapping[str, JsonValue]) -> Path:
+        key = hashlib.sha256(json.dumps([url, body], sort_keys=True).encode()).hexdigest()
+        return self._directory / f"{key}.json"
 
-    def get(self, url: str, body: Mapping[str, JsonValue], repeat: int) -> str | None:
-        path = self._path(url, body, repeat)
-        return path.read_text() if path.exists() else None
+    def get(self, url: str, body: Mapping[str, JsonValue]) -> Completion | None:
+        path = self._path(url, body)
+        return Completion.model_validate_json(path.read_text()) if path.exists() else None
 
-    def put(self, url: str, body: Mapping[str, JsonValue], repeat: int, content: str) -> None:
-        path = self._path(url, body, repeat)
+    def put(self, url: str, body: Mapping[str, JsonValue], completion: Completion) -> None:
+        path = self._path(url, body)
         # A crash between write and rename leaves no half-written entry for a resume to trust.
         partial = path.with_suffix(".partial")
-        partial.write_text(content)
+        partial.write_text(completion.model_dump_json())
         os.replace(partial, path)

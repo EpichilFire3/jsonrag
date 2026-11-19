@@ -36,7 +36,7 @@ class CostLog:
         if self.total >= self.hard_cap:
             raise SpendCapReached(self.hard_cap, self.total)
 
-    def append(self, cost: float, estimated: bool, model: str = "", provider: str = "") -> None:
+    def append(self, cost: float, estimated: bool, model: str, provider: str) -> None:
         with self._lock:
             with self.path.open("a") as log:
                 log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{cost:.8f}\t{int(estimated)}\t{model}\t{provider}\n")
@@ -45,7 +45,8 @@ class CostLog:
 
 
 class ModelMeter:
-    """Logs one model's paid calls, each with its model and provider. A reply without usage.cost is logged at
+    """Logs one model's paid calls, each with the model and provider its reply reports, or the ones it was built with
+    when the reply names none. A reply without usage.cost is logged at
     the configured price per token, marked estimated, and counts toward the cap; with no price the call fails
     closed. A free model's reply without a cost, and no configured price, logs nothing. With a deferred stop,
     the call that reaches the cap still returns its reply; the stop comes from check(), before the next call."""
@@ -55,8 +56,8 @@ class ModelMeter:
         log: CostLog,
         price_per_token: float | None,
         is_paid: bool,
-        model: str = "",
-        provider: str = "",
+        model: str,
+        provider: str,
         is_stop_deferred: bool = False,
     ):
         self._log = log
@@ -69,20 +70,20 @@ class ModelMeter:
     def check(self) -> None:
         self._log.check()
 
-    def record(self, cost: float | None, tokens: int) -> None:
+    def record(self, cost: float | None, tokens: int, model: str | None = None, provider: str | None = None) -> None:
         try:
-            self._record(cost, tokens)
+            self._record(cost, tokens, model or self._model, provider or self._provider)
         except SpendCapReached:
             if not self._is_stop_deferred:
                 raise
 
-    def _record(self, cost: float | None, tokens: int) -> None:
+    def _record(self, cost: float | None, tokens: int, model: str, provider: str) -> None:
         if cost is not None:
-            self._log.append(cost, False, self._model, self._provider)
+            self._log.append(cost, False, model, provider)
         elif self._price is None and not self._is_paid:
             return
         elif self._price is not None and tokens > 0:
-            self._log.append(tokens * self._price, True, self._model, self._provider)
+            self._log.append(tokens * self._price, True, model, provider)
         elif self._price is None:
             raise MissingCost("a paid reply carries no usage.cost and no price is configured")
         else:

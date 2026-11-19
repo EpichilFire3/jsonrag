@@ -15,7 +15,7 @@ from jsonrag.remote import (
     _send_json,
 )
 from jsonrag_eval import pinned
-from jsonrag_eval.pinned import PINS, Pin, ResponseCache, RunPaused
+from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache, RunPaused
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -42,6 +42,8 @@ class _Choice(BaseModel):
 
 class _Completion(BaseModel):
     choices: list[_Choice]
+    model: str | None = None
+    provider: str | None = None
 
 
 class _Credits(BaseModel):
@@ -79,8 +81,8 @@ class ChatClient:
         self._cache = cache
         self._backoff = backoff
 
-    def complete(self, messages: Sequence[ChatMessage], repeat: int = 1) -> str:
-        """repeat tags a second sample of the same request (the A/A repeat), which the cache keeps apart."""
+    def complete(self, messages: Sequence[ChatMessage]) -> Completion:
+        """The reply's content with the model and provider that served it, whether sent now or answered from the cache."""
         body: dict[str, JsonValue] = {
             "model": self._model,
             "messages": [message.model_dump(mode="json") for message in messages],
@@ -89,13 +91,20 @@ class ChatClient:
             body |= pinned.SETTINGS | {"reasoning": dict(self._pin.reasoning)}
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        if self._cache and (cached := self._cache.get(self._url, body, repeat)) is not None:
+        if self._cache and (cached := self._cache.get(self._url, body)) is not None:
             return cached
         try:
             if self._pin:
                 payload = _send_json(
-                    self._url, self._api_key, body, self._meter, self._backoff,
-                    required="choices", attempts=pinned.ATTEMPTS, retry_any_status=True,
+                    self._url,
+                    self._api_key,
+                    body,
+                    self._meter,
+                    self._backoff,
+                    required="choices",
+                    attempts=pinned.ATTEMPTS,
+                    retry_any_status=True,
+                    max_backoff=pinned.MAX_BACKOFF_SECONDS,
                 )
             else:
                 payload = _send_json(self._url, self._api_key, body, self._meter)
@@ -103,10 +112,13 @@ class ChatClient:
             if not self._pin:
                 raise
             raise RunPaused(self._model, self._pin.provider, error) from error
-        content = _Completion.model_validate(payload).choices[0].message.content or ""
+        reply = _Completion.model_validate(payload)
+        completion = Completion(
+            content=reply.choices[0].message.content or "", model=reply.model, provider=reply.provider
+        )
         if self._cache:
-            self._cache.put(self._url, body, repeat, content)
-        return content
+            self._cache.put(self._url, body, completion)
+        return completion
 
 
 def read_credit(base_url: str, api_key: str) -> float:
@@ -131,13 +143,13 @@ class ClientFactory:
         return url
 
     def _meter(
-        self, provider: Provider, model: str, price_per_token: float | None, served_by: str | None = None
+        self, provider: Provider, model: str, price_per_token: float | None, is_stop_deferred: bool = False
     ) -> SpendMeter:
         """Every reply reporting usage.cost is logged, whatever the provider. A reply without one is
         estimated when a price is configured; with none, only a hosted provider's non-free model
         fails, and a local or free call logs nothing."""
         is_paid = provider not in ("local", "groq") and not model.endswith(":free")
-        return ModelMeter(self._cost_log, price_per_token, is_paid, model, served_by or provider, served_by is not None)
+        return ModelMeter(self._cost_log, price_per_token, is_paid, model, provider, is_stop_deferred)
 
     def embedder(
         self,
@@ -202,7 +214,7 @@ class ClientFactory:
             api_key=api_key,
             model=model,
             routing=routing,
-            meter=self._meter("openrouter", model, None, pin.provider),
+            meter=self._meter("openrouter", model, None, is_stop_deferred=True),
             pin=pin,
             cache=cache,
             backoff=backoff,
