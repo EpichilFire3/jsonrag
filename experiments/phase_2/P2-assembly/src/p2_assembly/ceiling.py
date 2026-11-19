@@ -2,8 +2,7 @@
 sample of its own units, the time is extrapolated by each document's unit count, and the ceiling is 120% of the
 total, rounded up to the whole minute. The estimate is written as a record the stage reads its ceiling from.
 
-A later step (field reachability, list cost) joins by being a `TimedStep` in the estimator's list and a name in
-`STAGE_2A_STEPS`."""
+A later step (list cost) joins by being a `TimedStep` in the estimator's list and a name in `STAGE_2A_STEPS`."""
 
 import json
 import math
@@ -19,7 +18,8 @@ SEED = 20261109
 SAMPLE_PER_DOCUMENT = 30
 HEADROOM = 1.2
 TABLES_STEP = "tables"
-STAGE_2A_STEPS = (TABLES_STEP,)  # every step stage 2a runs; the record must have timed each of them
+FIELDS_STEP = "field-reachability"
+STAGE_2A_STEPS = (TABLES_STEP, FIELDS_STEP)  # every step stage 2a runs; the record must have timed each of them
 
 
 class TimedStep(NamedTuple):

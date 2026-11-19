@@ -1,5 +1,5 @@
 """Stage 2a: the card's 36 cells (6 reference policies x 6 serialisations) measured on every W-BIG operation and every
-W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 8, 31, 40, 46 and 55).
+W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 9, 31, 40, 41, 46, 55 and 57).
 
 `python -m p2_assembly.stage_2a --estimate RECORD` times the stage on a sample and writes the ceiling record;
 `python -m p2_assembly.stage_2a --ceiling RECORD [--output DIR]` runs the stage under the ceiling that record holds.
@@ -23,6 +23,7 @@ from jsonrag_eval.queries import Workload, load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
 from p1_retrieval.run import CORPUS, find_main_checkout
 from p2_assembly.ceiling import (
+    FIELDS_STEP,
     STAGE_2A_STEPS,
     TABLES_STEP,
     CeilingError,
@@ -39,6 +40,7 @@ from p2_assembly.operation import (
     References,
     Render,
     find_operation,
+    is_field_visible,
     measure_references,
     render_operation,
 )
@@ -68,6 +70,33 @@ class Cell(NamedTuple):
     tokens: Mapping[str, int] | None
     is_round_trip: bool | None
     coverage: float | None  # None when the operation's parameters, body and 2xx responses reach no component
+
+
+class FieldResult(NamedTuple):
+    """One gold field pointer judged in the render of its gold operation under one policy."""
+
+    workload: Workload
+    document: str
+    query: str
+    pointer: str
+    policy: Policy
+    render: Literal["rendered", "over the node cap", "library failure"]
+    is_visible: bool
+
+
+class FieldTarget(NamedTuple):
+    """A field-level query's gold field, with the operation it was asked of."""
+
+    query: str
+    operation: str
+    pointer: str
+
+
+class Document(NamedTuple):
+    name: str
+    graph: UnitGraph
+    operations: list[str]  # the ids of the operations the tables measure
+    fields: list[FieldTarget]  # the gold field pointers reachability judges
 
 
 class Excluded(NamedTuple):
@@ -132,11 +161,9 @@ def _operations(graph: UnitGraph, gold: Sequence[tuple[str, str]] | None) -> lis
     return [operations[f"{method} {path}"] for method, path in gold]
 
 
-def _documents(
-    workload: Workload, root: Path, only: Collection[str] | None
-) -> Iterator[tuple[str, UnitGraph, list[str]]]:
-    """Each document the stage measures, with its graph and the ids of the operations it measures there: W-BIG's every
-    operation, W-GURU's gold operations (the gold labels, not their equivalents)."""
+def _documents(workload: Workload, root: Path, only: Collection[str] | None) -> Iterator[Document]:
+    """Each document the stage measures: W-BIG's every operation, W-GURU's gold operations (the gold labels, not
+    their equivalents), and the gold field pointers of its field-level queries."""
     queries = load_queries(workload, root)
     gold: dict[str, dict[tuple[str, str], None]] = defaultdict(dict)
     for query in sorted(queries, key=lambda q: q.id):
@@ -147,7 +174,16 @@ def _documents(
             continue
         source = load(root / workload, document)
         graph = OpenApiAdapter(root / workload).build(source.document, source.uri, source.sha256)
-        yield document, graph, _operations(graph, None if workload == "w-big" else list(gold[document]))
+        fields = [
+            FieldTarget(
+                query.id, _operations(graph, [(query.gold[0].method, query.gold[0].path)])[0], query.gold_pointer
+            )
+            for query in sorted(queries, key=lambda q: q.id)
+            if query.doc == document and query.gold_pointer is not None
+        ]
+        yield Document(
+            document, graph, _operations(graph, None if workload == "w-big" else list(gold[document])), fields
+        )
 
 
 def _coverage(render: Render, references: References) -> float | None:
@@ -180,6 +216,7 @@ class Measurements:
         self.counter = counter
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
+        self.fields: list[FieldResult] = []
         self.shares: dict[Workload, _Shares] = {workload: _Shares() for workload in WORKLOADS}
         self.operations = 0
 
@@ -213,6 +250,27 @@ class Measurements:
         shares.operations += 1
         shares.same_text += references.is_cycles_only_same
         self.operations += 1
+
+    def judge_field(
+        self, workload: Workload, document: Document, target: FieldTarget, progress: Callable[[str], None]
+    ) -> None:
+        """Requirement 41: the gold field is judged in the render of its own gold operation under each policy. The
+        render is the minified one, the anchor serialisation: a budgeted policy keeps the deepest pass its
+        serialisation's text fits, so the pass depends on it, and the spec asks for one result per policy."""
+        for policy in POLICIES:
+            progress(f"2a {workload}/{document.name} {target.query} field {policy}")
+            render = render_operation(document.graph, target.operation, policy)["minified"]
+            kind = (
+                "library failure"
+                if render.library_failure
+                else "over the node cap"
+                if render.is_over_cap
+                else "rendered"
+            )
+            visible = is_field_visible(document.graph, target.operation, render, target.pointer)
+            self.fields.append(
+                FieldResult(workload, document.name, target.query, target.pointer, policy, kind, visible)
+            )
 
     def cell_table(self) -> str:
         groups: dict[tuple[Workload, Policy, Serialisation], list[Cell]] = defaultdict(list)
@@ -262,6 +320,24 @@ class Measurements:
             rows,
         )
 
+    def field_table(self) -> str:
+        return _tsv(
+            ["workload", "document", "query", "pointer", "policy", "render", "visibility"],
+            [(*result[:6], "visible" if result.is_visible else "not-visible") for result in self.fields],
+        )
+
+    def reachability_table(self) -> str:
+        """The share of gold field pointers visible, per workload and policy; a pointer whose render has no text
+        counts as not visible."""
+        groups: dict[tuple[Workload, Policy], list[bool]] = defaultdict(list)
+        for result in self.fields:
+            groups[result.workload, result.policy].append(result.is_visible)
+        rows = [
+            [workload, policy, len(seen), sum(seen), f"{sum(seen) / len(seen):.4f}"]
+            for (workload, policy), seen in sorted(groups.items())
+        ]
+        return _tsv(["workload", "policy", "pointers", "visible", "visible_share"], rows)
+
     def excluded_table(self) -> str:
         return _tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
 
@@ -274,12 +350,10 @@ def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, 
     return float(median), float(p95), float(max(counts))
 
 
-def _stage_units(root: Path, only: Collection[str] | None) -> dict[tuple[Workload, str], tuple[UnitGraph, list[str]]]:
-    """Every (workload, document) the stage measures with its graph and operations, W-GURU's first."""
+def _stage_units(root: Path, only: Collection[str] | None) -> dict[tuple[Workload, str], Document]:
+    """Every (workload, document) the stage measures, W-GURU's first."""
     return {
-        (workload, document): (graph, operations)
-        for workload in WORKLOADS
-        for document, graph, operations in _documents(workload, root, only)
+        (workload, document.name): document for workload in WORKLOADS for document in _documents(workload, root, only)
     }
 
 
@@ -294,16 +368,24 @@ def estimate_stage_2a(
     measurements = Measurements(_Counter())
     measurements.counter.count_others("")  # load the tokenizers before the clock starts
 
-    by_label: dict[str, tuple[Workload, str, UnitGraph, list[str]]] = {
-        f"{workload}/{document}": (workload, document, *found) for (workload, document), found in units.items()
-    }
+    by_label = {f"{workload}/{document}": (workload, found) for (workload, document), found in units.items()}
 
     def run_tables(label: str, operation: str) -> None:
-        workload, document, graph, _ = by_label[label]
-        measurements.measure(workload, document, graph, operation, lambda _: None)
+        workload, document = by_label[label]
+        measurements.measure(workload, document.name, document.graph, operation, lambda _: None)
 
-    tables = TimedStep(TABLES_STEP, {label: found[3] for label, found in by_label.items()}, run_tables)
-    return estimate_ceiling([tables], current_commit(), report=report)
+    def run_fields(label: str, query: str) -> None:
+        workload, document = by_label[label]
+        target = next(target for target in document.fields if target.query == query)
+        measurements.judge_field(workload, document, target, lambda _: None)
+
+    tables = TimedStep(TABLES_STEP, {label: found.operations for label, (_, found) in by_label.items()}, run_tables)
+    fields = TimedStep(
+        FIELDS_STEP,
+        {label: [target.query for target in found.fields] for label, (_, found) in by_label.items()},
+        run_fields,
+    )
+    return estimate_ceiling([tables, fields], current_commit(), report=report)
 
 
 def run_stage_2a(
@@ -328,12 +410,14 @@ def run_stage_2a(
     try:
         with limits:
             for workload in WORKLOADS:
-                for document, graph, operations in _documents(workload, root, documents):
-                    report(f"2a {workload}/{document}: {len(operations)} operations")
-                    for operation in operations:
-                        measurements.measure(workload, document, graph, operation, limits.progress)
+                for document in _documents(workload, root, documents):
+                    report(f"2a {workload}/{document.name}: {len(document.operations)} operations")
+                    for operation in document.operations:
+                        measurements.measure(workload, document.name, document.graph, operation, limits.progress)
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")
+                    for target in document.fields:
+                        measurements.judge_field(workload, document, target, limits.progress)
     except StageStopped as stopped:
         status = stopped.reason
         running = stopped.stage
@@ -342,6 +426,8 @@ def run_stage_2a(
         "stage_2a_cells": measurements.cell_table(),
         "stage_2a_shares": measurements.share_table(),
         "stage_2a_excluded": measurements.excluded_table(),
+        "stage_2a_fields": measurements.field_table(),
+        "stage_2a_reachability": measurements.reachability_table(),
         "stage_2a_status": _tsv(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
@@ -367,6 +453,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
     result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling)
     print(result.tables["stage_2a_cells"], end="")
+    print(result.tables["stage_2a_reachability"], end="")
     if arguments.output is not None:
         arguments.output.mkdir(parents=True, exist_ok=True)
         for name, table in result.tables.items():

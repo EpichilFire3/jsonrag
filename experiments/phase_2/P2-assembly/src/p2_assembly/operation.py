@@ -223,6 +223,23 @@ def measure_references(graph: UnitGraph, operation_id: str) -> References:
     return References(reachable.inlined, weights, not whole.has_seen)
 
 
+def is_field_visible(graph: UnitGraph, operation_id: str, render: Render, pointer: str) -> bool:
+    """Requirements 9 and 41: whether the content at the document pointer is in this render of the operation. It is
+    when the pointer lies in the operation itself, in its copied path-level parameters, or under a component the
+    render inlined; a component shown later as `$seen` or `$circular` was inlined first and counts, one behind
+    `$omitted` or an unexpanded `$ref` does not. A render with no text shows nothing."""
+    if render.tree is None:
+        return False
+    unit = find_operation(graph, operation_id)
+    path_level = (
+        v.source.partition("#")[2] + "/parameters" for v in unit.inherited if v.path.startswith("/parameters/")
+    )
+    return any(
+        pointer == shown or pointer.startswith(f"{shown}/")
+        for shown in (unit.id.partition("#")[2], *path_level, *render.inlined)
+    )
+
+
 def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
     """The operation's method and path on a first line, then its object with the path-level parameters copied in and
     every `x-` key and example kept, its references handled by the policy, in each serialisation. The method and path
