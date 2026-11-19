@@ -872,10 +872,10 @@ def judged_fields(model_counter):
     registry = build_graph(REGISTRY, REGISTRY_NAME, REGISTRY_SHA)
     fan_out = build_graph(FAN_OUT, FAN_OUT_NAME, FAN_OUT_SHA)
     judged = [
-        ("w-guru", Document(RESCUES_NAME, rescues, [GET_DOG_RECORD], [LINEAGE_TARGET]), LINEAGE_TARGET),
-        ("w-guru", Document(REGISTRY_NAME, registry, [GET_MANIFEST], [MANIFEST_TARGET]), MANIFEST_TARGET),
-        ("w-guru", Document(FAN_OUT_NAME, fan_out, [LIST_TIERS], [TIERS_TARGET]), TIERS_TARGET),
-        ("w-big", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET]), DOG_TARGET),
+        ("w-guru", Document(RESCUES_NAME, rescues, [GET_DOG_RECORD], [LINEAGE_TARGET], []), LINEAGE_TARGET),
+        ("w-guru", Document(REGISTRY_NAME, registry, [GET_MANIFEST], [MANIFEST_TARGET], []), MANIFEST_TARGET),
+        ("w-guru", Document(FAN_OUT_NAME, fan_out, [LIST_TIERS], [TIERS_TARGET], []), TIERS_TARGET),
+        ("w-big", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET], []), DOG_TARGET),
     ]
     for workload, document, target in judged:
         measure_and_judge(measurements, workload, document, target)
@@ -969,7 +969,7 @@ def test_judge_field_refuses_an_operation_not_measured_for_its_gold_field(model_
     reported = []
     rescues = build_graph(RESCUES, RESCUES_NAME, RESCUES_SHA)
     measurements.measure("w-guru", RESCUES_NAME, rescues, LIST_DOGS, reported.append)
-    document = Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET])
+    document = Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET], [])
     with pytest.raises(KeyError):
         measurements.judge_field("w-guru", document, DOG_TARGET, reported.append)
     assert measurements.fields == []
@@ -1150,7 +1150,9 @@ def w_guru_only_reachability(model_counter, read_table):
     """The stage_2a_reachability table after one W-GURU gold field was judged and no W-BIG one."""
     measurements = Measurements(model_counter)
     rescues = build_graph(RESCUES, RESCUES_NAME, RESCUES_SHA)
-    measure_and_judge(measurements, "w-guru", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET]), DOG_TARGET)
+    measure_and_judge(
+        measurements, "w-guru", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET], []), DOG_TARGET
+    )
     return read_table(measurements.reachability_table())
 
 
@@ -1169,10 +1171,13 @@ def share_measurements(model_counter):
     clubs = build_graph(CLUBS, CLUBS_NAME, CLUBS_SHA)
     registry = build_graph(REGISTRY, REGISTRY_NAME, REGISTRY_SHA)
     measure_and_judge(
-        measurements, "w-guru", Document(CLUBS_NAME, clubs, [GET_SHOW_RESULTS], [SHOW_TARGET]), SHOW_TARGET
+        measurements, "w-guru", Document(CLUBS_NAME, clubs, [GET_SHOW_RESULTS], [SHOW_TARGET], []), SHOW_TARGET
     )
     measure_and_judge(
-        measurements, "w-big", Document(REGISTRY_NAME, registry, [GET_MANIFEST], [MANIFEST_TARGET]), MANIFEST_TARGET
+        measurements,
+        "w-big",
+        Document(REGISTRY_NAME, registry, [GET_MANIFEST], [MANIFEST_TARGET], []),
+        MANIFEST_TARGET,
     )
     return measurements
 
