@@ -3,14 +3,14 @@ client passes the routing guard and writes to the run's cost log."""
 from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from jsonrag.contracts import Frozen, InputMode
 from jsonrag.remote import (
     BACKOFF_SECONDS,
     HttpEmbedder,
-    ProviderError,
     ProviderPreferences,
+    RetriesExhausted,
     SpendMeter,
     _send_json,
 )
@@ -46,6 +46,14 @@ class _Completion(BaseModel):
     provider: str | None = None
 
 
+def _has_message(payload: dict[str, JsonValue]) -> bool:
+    try:
+        _Completion.model_validate(payload)
+    except ValidationError:
+        return False
+    return True
+
+
 class _Credits(BaseModel):
     total_credits: float
     total_usage: float
@@ -57,8 +65,8 @@ class _CreditReply(BaseModel):
 
 class ChatClient:
     """An OpenAI-compatible /chat/completions endpoint. A pinned client sends stage 2b's fixed settings,
-    retries every failed call up to 8 attempts, answers a repeated request from its cache, and raises
-    RunPaused when a call uses all its attempts."""
+    retries a transient failure up to 8 attempts, fails any other error status at once, answers a repeated
+    request from its cache, and raises RunPaused when a call uses all its attempts."""
 
     def __init__(
         self,
@@ -103,12 +111,14 @@ class ChatClient:
                     self._backoff,
                     required="choices",
                     attempts=pinned.ATTEMPTS,
-                    retry_any_status=True,
+                    also_retried=pinned.ALSO_RETRIED_STATUSES,
+                    is_reply=_has_message,
                     max_backoff=pinned.MAX_BACKOFF_SECONDS,
+                    jitter=False,
                 )
             else:
                 payload = _send_json(self._url, self._api_key, body, self._meter)
-        except ProviderError as error:
+        except RetriesExhausted as error:
             if not self._pin:
                 raise
             raise RunPaused(self._model, self._pin.provider, error) from error
