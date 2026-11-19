@@ -68,19 +68,19 @@ def _is_required_input(graph: UnitGraph, param: JsonValue) -> bool:
     )
 
 
-def measure_chain_depth(
+def _measure_chain_depth(
     graph: UnitGraph, node: JsonValue, path: frozenset[str] = frozenset(), is_name_map: bool = False
 ) -> int:
     """The most `$ref`s one chain of them passes through in node, 0 when it holds none. A reference back onto the
     chain counts as one and is not followed. Which sites are references is the adapter's rule, as in operation.py: an
     x- value is opaque and a key of a name-map mapping is a name."""
     if isinstance(node, list):
-        return max((measure_chain_depth(graph, item, path) for item in node), default=0)
+        return max((_measure_chain_depth(graph, item, path) for item in node), default=0)
     if not isinstance(node, dict):
         return 0
     depth = max(
         (
-            measure_chain_depth(graph, value, path, key in NAME_MAPS and not is_name_map)
+            _measure_chain_depth(graph, value, path, key in NAME_MAPS and not is_name_map)
             for key, value in node.items()
             if (key != "$ref" or is_name_map) and not (key.startswith("x-") and not is_name_map)
         ),
@@ -94,10 +94,10 @@ def measure_chain_depth(
         target = graph.resolve(pointer)
     except LookupError:
         return max(depth, 1)
-    return max(depth, 1 + (0 if pointer in path else measure_chain_depth(graph, target, path | {pointer})))
+    return max(depth, 1 + (0 if pointer in path else _measure_chain_depth(graph, target, path | {pointer})))
 
 
-def count_funnel_stages(queries: list[Query], phase_0_ids: set[str]) -> list[tuple[str, list[Query]]]:
+def _list_funnel_stages(queries: list[Query], phase_0_ids: set[str]) -> list[tuple[str, list[Query]]]:
     """The filters that need no document, each with the queries that pass it and all those before."""
     stages = [
         ("single-operation queries of kind op", lambda q: q.kind == "op" and len(q.gold) == 1),
@@ -118,7 +118,7 @@ def select_request_tasks(corpus: Path) -> Selection:
     workload = corpus / "w-guru"
     queries = load_queries("w-guru", corpus)
     phase_0_ids = {task["id"] for task in json.loads(PHASE_0_TASKS.read_text(encoding="utf-8"))["tasks"]}
-    stages = count_funnel_stages(queries, phase_0_ids)
+    stages = _list_funnel_stages(queries, phase_0_ids)
     funnel = [("W-GURU queries", len(queries)), *((name, len(passing)) for name, passing in stages)]
     survivors = stages[-1][1]
 
@@ -137,7 +137,7 @@ def select_request_tasks(corpus: Path) -> Selection:
             if "requestBody" not in node and not any(_is_required_input(graph, item) for item in request):
                 continue
             has_input.append(query)
-            depth = measure_chain_depth(graph, request)
+            depth = _measure_chain_depth(graph, request)
             if depth == 0:
                 continue
             has_ref.append(query)
