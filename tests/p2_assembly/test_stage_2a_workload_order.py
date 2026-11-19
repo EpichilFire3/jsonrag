@@ -35,28 +35,10 @@ RENDER_STEP = re.compile(
 RARE_POLL = 3600.0
 
 
-class LateAfterWBigClock:
-    """A clock that notes the step its limits hold at every reading, in the order first seen, and reads 0 seconds
-    until a W-BIG step has been seen; from then on it moves `late` seconds at every reading. `limits` is set once the
-    limits it serves are built."""
-
-    def __init__(self, late: float) -> None:
-        self.now = 0.0
-        self.late = late
-        self.limits: StageLimits | None = None
-        self.steps: list[str] = []
-
-    def __call__(self) -> float:
-        held = self.limits.stage if self.limits is not None else ""
-        self.steps += [held] if held and held not in self.steps else []
-        self.now += self.late if any(step.startswith("2a w-big/") for step in self.steps) else 0.0
-        return self.now
-
-
 @pytest.fixture(scope="module")
-def ordered_run(corpus_root):
+def ordered_run(corpus_root, late_after_w_big_clock):
     """The run's result and the steps its limits held, in the order first seen."""
-    clock = LateAfterWBigClock(3660.0)
+    clock = late_after_w_big_clock(3660.0)
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
     clock.limits = limits
     reported = []

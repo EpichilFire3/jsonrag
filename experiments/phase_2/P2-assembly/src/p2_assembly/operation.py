@@ -37,6 +37,13 @@ class Render:
     inlined: frozenset[str] = frozenset()  # pointers of the components whose content the render holds
     tree: JsonValue = field(default=None, compare=False, repr=False)  # the object as written, None without text
 
+    @property
+    def outcome(self) -> Literal["rendered", "over the node cap", "library failure"]:
+        """What became of the render: text, or why there is none."""
+        if self.library_failure:
+            return "library failure"
+        return "over the node cap" if self.is_over_cap else "rendered"
+
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
         return self.tokens is not None and self.tokens <= budget

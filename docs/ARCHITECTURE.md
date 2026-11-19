@@ -122,7 +122,7 @@ Modules are listed at module level, not file level.
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
   `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
   first, then every W-BIG operation (`python -m p2_assembly.stage_2a
-  [--documents NAME ...] [--output DIR] [--estimate RECORD | --ceiling RECORD]`):
+  [--documents NAME ...] [--output DIR] [--plan PLAN] [--estimate RECORD | --ceiling RECORD]`):
   tokens under o200k_base and the three models' tokenizers, budget fit,
   field-count-weighted inlined coverage, round-trip, the `x-` token share on
   inline-stub + minified and the once-per-operation versus cycles-only
@@ -130,6 +130,14 @@ Modules are listed at module level, not file level.
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
   share per workload and policy.
+  `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
+  pointers, budgeted-1k x the six serialisations, read from those renders,
+  written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
+  the 2b task operations, and stops the run on a pretty, minified or unquoted
+  round-trip failure under any policy, or when `--plan plan_2b.json` names another
+  sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
+  any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
+  over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
   `ceiling` estimates the stage from a seeded sample of each step's units and
   writes the record whose ceiling (120% of the estimate) the stage requires;
   `stage_limits` enforces that ceiling and the 10-minute stall stop.

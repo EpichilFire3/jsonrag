@@ -46,6 +46,8 @@ from p2_assembly.operation import (
     measure_references,
     render_operation,
 )
+from p2_assembly.operation_rows import ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
+from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
 
@@ -115,6 +117,9 @@ class Stage2aResult(NamedTuple):
     status: Status
     stage: str  # what was running when the stage was stopped, empty when complete
     tables: Mapping[str, str]
+    operation_rows: Sequence[OperationRow]  # requirement 66: typed rows, written by `main` beside the tables
+    sixth: SixthCheck | None  # the rows' sixth cell against the plan's; None with no plan, or W-GURU not completed
+    stop: str  # why the run stops before list cost and stage 2b (requirements 32 and 66), empty when it continues
 
 
 class _Shares:
@@ -219,6 +224,8 @@ class Measurements:
         self.counter = counter
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
+        self.operation_rows: list[OperationRow] = []
+        self.failures: list[str] = []  # requirement 32: pretty, minified or unquoted renders that failed round-trip
         self.fields: list[FieldResult] = []
         self.field_renders: dict[tuple[str, str, str], dict[tuple[Policy, Serialisation], Render]] = {}
         self.fields_judged = 0
@@ -244,6 +251,12 @@ class Measurements:
         for policy in POLICIES:
             progress(f"2a {workload}/{document} {name} {policy}")
             renders = render_operation(graph, operation_id, policy)
+            if workload == "w-guru" and policy in ROW_POLICIES:
+                self.operation_rows += make_rows(document, operation_id, policy, renders.items())
+            self.failures += required_failures(
+                (operation_id, policy, serialisation, render.tokens, render.is_round_trip)
+                for serialisation, render in renders.items()
+            )
             for serialisation, render in renders.items():
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
@@ -254,9 +267,8 @@ class Measurements:
                 tokens = {"o200k_base": render.tokens, **self.counter.count_others(render.text)}
                 self.cells.append(Cell(workload, policy, serialisation, tokens, render.is_round_trip, coverage))
             first = next(iter(renders.values()))
-            if first.is_over_cap or first.library_failure:
-                reason = "library failure" if first.library_failure else "over the node cap"
-                self.excluded.append(Excluded(workload, document, name, policy, reason, first.library_failure or ""))
+            if (outcome := first.outcome) != "rendered":
+                self.excluded.append(Excluded(workload, document, name, policy, outcome, first.library_failure or ""))
             if policy == "inline-stub":
                 stub = renders["minified"]
                 if stub.tokens is None:
@@ -276,13 +288,7 @@ class Measurements:
         progress(f"2a {workload}/{document.name} {target.query} field")
         renders = self.field_renders[workload, document.name, target.operation]
         for (policy, serialisation), render in renders.items():
-            kind = (
-                "library failure"
-                if render.library_failure
-                else "over the node cap"
-                if render.is_over_cap
-                else "rendered"
-            )
+            kind = render.outcome
             visible = is_field_visible(document.graph, target.operation, render, target.pointer)
             self.fields.append(
                 FieldResult(workload, document.name, target.query, target.pointer, policy, serialisation, kind, visible)
@@ -424,11 +430,19 @@ def run_stage_2a(
     report: Callable[[str], None] = print,
     root: Path | None = None,
     ceiling: Path | None = None,
+    plan: PlanNames | None = None,
 ) -> Stage2aResult:
     """Measure every cell, W-GURU's operations first. The ceiling is the one the record at `ceiling` holds (a
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
-    that was running."""
+    that was running. A pretty, minified or unquoted render that fails round-trip under any policy stops the run
+    when its operation is measured, W-BIG's included. Given the frozen plan's names, a sixth cell the rows name
+    differently from the plan's stops it when W-GURU is complete, before any W-BIG operation is measured. Either is
+    the result's `stop`, and the tables and rows measured so far are kept. A run over the whole corpus (no
+    `documents`) needs the plan; a subset may omit it. The sixth cell is compared only when every task operation of
+    the plan was measured (SixthCheck.outcome says "not checked" otherwise)"""
+    if documents is None and plan is None:
+        raise ValueError("a run over the whole corpus needs the frozen plan: pass plan, or limit it with documents")
     if limits is None:
         if ceiling is None:
             raise CeilingError("stage 2a needs a ceiling record: pass the path the estimator wrote")
@@ -437,6 +451,8 @@ def run_stage_2a(
     measurements = Measurements(_Counter())
     status: Status = "complete"
     running = ""
+    stop = ""
+    sixth: SixthCheck | None = None
     try:
         with limits:
             for workload in WORKLOADS:
@@ -452,6 +468,10 @@ def run_stage_2a(
                             limits.progress,
                             operation in field_operations,
                         )
+                        if measurements.failures:
+                            raise HarnessBugError(
+                                "failed round-trip, a harness bug: " + "; ".join(measurements.failures)
+                            )
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")
                     report(f"2a {workload}/{document.name}: {len(document.fields)} gold fields")
@@ -459,6 +479,14 @@ def run_stage_2a(
                         measurements.judge_field(workload, document, target, limits.progress)
                         if measurements.fields_judged % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.fields_judged} gold fields judged")
+                # Requirement 66: the rows are complete with W-GURU's documents, so a stop is found before W-BIG.
+                if workload == "w-guru" and plan:
+                    sixth = check_sixth(measurements.operation_rows, plan)
+                    stop = sixth.stop
+                    if stop:
+                        break
+    except HarnessBugError as bug:
+        stop = str(bug)
     except StageStopped as stopped:
         status = stopped.reason
         running = stopped.stage
@@ -473,7 +501,20 @@ def run_stage_2a(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
     }
-    return Stage2aResult(status, running, tables)
+    return Stage2aResult(status, running, tables, measurements.operation_rows, sixth, stop)
+
+
+def _sixth_table(result: Stage2aResult) -> str:
+    """The sixth cell the rows name, the plan's, whether they were compared, and any stop reason: the record of
+    criterion 9 on a run that continues, and the one place a stop is written down."""
+    sixth = result.sixth
+    row = (
+        [sixth.rows_sixth or "", sixth.plan_sixth or "", sixth.outcome, sixth.measured, sixth.expected]
+        if sixth
+        else [""] * 5
+    )
+    header = ["rows_sixth", "plan_sixth", "check", "task_operations_measured", "task_operations_in_plan", "stop"]
+    return _tsv(header, [[*row, result.stop]])
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -482,6 +523,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--output", type=Path, help="write the tables here; without it nothing is written")
     parser.add_argument("--estimate", type=Path, help="time the stage on a sample and write the ceiling record here")
     parser.add_argument("--ceiling", type=Path, help="the ceiling record the run reads its ceiling from")
+    parser.add_argument("--plan", type=Path, help="the frozen plan; its sixth cell is checked against the rows")
     arguments = parser.parse_args(argv)
 
     def report(line: str) -> None:
@@ -492,13 +534,21 @@ def main(argv: Sequence[str] | None = None) -> None:
         write_record(record, arguments.estimate)
         print(f"ceiling {record.ceiling_minutes} min (estimate {record.estimate_seconds:.1f} s)")
         return
-    result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling)
+    plan = read_plan_names(arguments.plan) if arguments.plan else None
+    result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling, plan=plan)
     print(result.tables["stage_2a_cells"], end="")
     print(result.tables["stage_2a_reachability"], end="")
+    sixth_table = _sixth_table(result)
+    print(sixth_table, end="")
     if arguments.output is not None:
         arguments.output.mkdir(parents=True, exist_ok=True)
         for name, table in result.tables.items():
             (arguments.output / f"{name}.tsv").write_text(table)
+        rows = _tsv(OperationRow._fields, result.operation_rows)
+        (arguments.output / "stage_2a_operation_rows.tsv").write_text(rows)
+        (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
+    if result.stop:
+        raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 
 
 if __name__ == "__main__":
