@@ -115,8 +115,10 @@ Modules are listed at module level, not file level.
   that imports the product's contracts and P1's partitions and is never
   imported by the product. `operation` renders one operation whole (method
   and path on a first line, then its object with path-level parameters
-  copied in, `x-` keys and examples kept, `$ref`s left as pointers) in each
-  serialisation; `serialisations` writes the six serialisations (pretty,
+  copied in, `x-` keys and examples kept) under a reference policy
+  (deref-control, pointers, inline-stub, budgeted-1k, 4k, 16k) in each
+  serialisation, with its o200k_base token count and its over-budget and
+  over-cap flags; `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
