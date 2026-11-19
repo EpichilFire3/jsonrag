@@ -7,17 +7,20 @@ model tokenizers; o200k_base decides. The model tokenizers are the external boun
 counter of tests/p2_assembly/conftest.py, whose counts are 50,001, 50,002 and 50,003 for any text.
 
 Inlined coverage is the card's: of the distinct schema nodes reachable from parameters, request body and 2xx
-responses, each cycle traversed once, the fraction present inline.
+responses, each cycle traversed once, the fraction present inline. Addendum 4, requirement 59 weights it by field
+count: a reachable component weighs its own `properties` count, at least 1, and an operation's coverage is its
+inlined weight over its reachable weight.
 
 The hand document is built through the real OpenAPI adapter. getDog's 200 response references Dog, which
 references Lineage, whose description is 1,500 words of "hello": 1,500 tokens under o200k_base whatever the
 serialisation (tests/p2_assembly/test_budgeted_renders.py relies on the same). Its 404 response references Problem,
-which a 2xx response does not reach. So two components are reachable, Dog and Lineage:
-- pointers inlines nothing: 0 of 2.
-- deref-control and inline-stub inline every reference: 2 of 2.
+which a 2xx response does not reach. So two components are reachable, Dog (2 properties, weight 2) and Lineage (no
+properties, weight 1), a reachable weight of 3:
+- pointers inlines nothing: 0 of 3.
+- deref-control and inline-stub inline every reference: 3 of 3.
 - budgeted-1k keeps pass 1, Dog and Problem inlined and Lineage cut, since pass 2 holds the long text and is over
-  1,000 tokens: Dog alone of the two, 1 of 2.
-- budgeted-4k and budgeted-16k keep the whole expansion, about 1,500 tokens: 2 of 2.
+  1,000 tokens: Dog alone of the two, 2 of 3.
+- budgeted-4k and budgeted-16k keep the whole expansion, about 1,500 tokens: 3 of 3.
 """
 
 import copy
@@ -162,7 +165,7 @@ def test_cell_o200k_base_count_of_the_whole_expansion_holds_the_long_text(get_do
         pytest.param("pointers", 0.0, id="pointers-inlines-nothing"),
         pytest.param("deref-control", 1.0, id="deref-control-inlines-both"),
         pytest.param("inline-stub", 1.0, id="inline-stub-inlines-both"),
-        pytest.param("budgeted-1k", 0.5, id="budgeted-1k-cuts-lineage"),
+        pytest.param("budgeted-1k", 2 / 3, id="budgeted-1k-cuts-lineage"),
         pytest.param("budgeted-4k", 1.0, id="budgeted-4k-keeps-the-whole-expansion"),
         pytest.param("budgeted-16k", 1.0, id="budgeted-16k-keeps-the-whole-expansion"),
     ],

@@ -1,6 +1,6 @@
 """The wall-clock budget and the stall rule held around a stage (.spec/p2-assembly-card.md, Failure and edge behaviour
-40; Addendum 1, requirement 46; technical constraint: stage 2a has a 60-minute wall-clock budget; ticket #58
-criteria 5 and 6).
+40; Addendum 1, requirement 46; Addendum 4, requirement 56: the budget is the stage's ceiling, with no fixed default;
+ticket #58 criteria 5 and 6).
 
 When a stage outlasts what remains of the wall-clock budget, the run stops and records which stage was running. A
 run with no progress for 10 minutes counts as stalled and stops itself, whether the stage is making calls or doing
@@ -8,8 +8,8 @@ local work. StageLimits is held around a stage; the stage reports progress, and 
 the reason ("budget" or "stalled") and the stage. A stage inside one long step reports nothing, so a watchdog stops
 it; the long step here is a bounded pure-Python loop, which the watchdog's interrupt reaches.
 
-The clock is the test's own: it reads whatever the test last set, so no test waits for time to pass. The stage 2a
-values are used where both limits matter: a 3,600-second budget and a 600-second stall time. A test of the budget
+The clock is the test's own: it reads whatever the test last set, so no test waits for time to pass. Where both
+limits matter the tests use a 3,600-second budget, a ceiling of their own choosing, and the 600-second stall time. A test of the budget
 alone sets the stall time above the budget, so only the budget can stop it. Elapsed time exactly at a limit is not
 tested: "outlasts" and "for 10 minutes" do not say whether equality stops.
 """
@@ -61,9 +61,14 @@ def hold_a_long_step(limits, clock, now):
         take_a_long_step()
 
 
-def test_stage_limits_default_to_the_stage_2a_budget_and_the_stall_time():
-    limits = StageLimits()
-    assert (limits.budget_seconds, limits.stall_seconds) == (3600, 600)
+def test_stage_limits_default_to_the_stall_time():
+    assert StageLimits(budget_seconds=480.0).stall_seconds == 600
+
+
+def test_stage_limits_have_no_default_budget():
+    # Addendum 4, requirement 56: the fixed 60 minutes is gone; a stage's budget is its ceiling, always given.
+    with pytest.raises(TypeError):
+        StageLimits()
 
 
 def test_stage_limits_stop_a_stage_that_outlasts_the_budget():

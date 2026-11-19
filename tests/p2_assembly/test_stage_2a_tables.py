@@ -15,7 +15,10 @@ whose counts (50,001 and up) fit no budget, so a fit that read a model's count i
 The kennels document is built through the real OpenAPI adapter, as tests/p2_assembly/test_stage_2a_cells.py builds
 it: getDog reaches Dog and Lineage from its 200 response (Lineage's description is 1,500 words of "hello", 1,500
 o200k_base tokens) and Problem from its 404 response, and carries the `x-kennel-club` key. Measured alone for W-BIG,
-its coverage is 0 under pointers, 1/2 under budgeted-1k (Lineage cut) and 1 under the other four policies.
+its coverage is 0 under pointers and 1 under deref-control, inline-stub, budgeted-4k and budgeted-16k. Coverage is
+weighted by field count (Addendum 4, requirement 59): Dog has 2 properties and Lineage none, so weighs 1; under
+budgeted-1k Lineage is cut, 2 of 3. Over-cap renders and library failures stay out of the coverage mean, and the
+shares table counts the inline-stub + minified renders over the cap that its x- share leaves out (requirement 58).
 
 The mix is measured for W-GURU, five operations:
 - getDog: under pointers it fits every budget; expanded it holds the long text, over 1k and under 4k.
@@ -252,12 +255,13 @@ def w_guru_rows(table, policy):
 
 
 def test_cell_table_header_names_the_cell_the_token_statistics_the_fits_round_trip_and_coverage(get_dog_cells):
+    # Addendum 4 adds coverage_operations; the bundle does not place it, so the tail is compared sorted.
     header, _ = get_dog_cells
-    assert (header[:5], header[5:8], sorted(header[8:17]), header[17:]) == (
+    assert (header[:5], header[5:8], sorted(header[8:17]), sorted(header[17:])) == (
         ["workload", "policy", "serialisation", "operations", "excluded"],
         ["median_o200k_base", "p95_o200k_base", "max_o200k_base"],
         sorted(MODEL_STATISTICS),
-        ["fit_1k", "fit_4k", "fit_16k", "round_trip_share", "coverage_mean"],
+        sorted(["fit_1k", "fit_4k", "fit_16k", "round_trip_share", "coverage_mean", "coverage_operations"]),
     )
 
 
@@ -287,7 +291,7 @@ def test_cell_table_reports_median_p95_and_max_under_each_model_tokenizer(get_do
         pytest.param("pointers", 0.0, id="pointers-inlines-nothing"),
         pytest.param("deref-control", 1.0, id="deref-control-inlines-both"),
         pytest.param("inline-stub", 1.0, id="inline-stub-inlines-both"),
-        pytest.param("budgeted-1k", 0.5, id="budgeted-1k-cuts-lineage"),
+        pytest.param("budgeted-1k", 2 / 3, id="budgeted-1k-cuts-lineage"),
         pytest.param("budgeted-4k", 1.0, id="budgeted-4k-keeps-the-whole-expansion"),
         pytest.param("budgeted-16k", 1.0, id="budgeted-16k-keeps-the-whole-expansion"),
     ],
@@ -346,6 +350,18 @@ def test_cell_table_counts_the_excluded_renders_in_their_cells(mix_cells):
     }
 
 
+def test_cell_table_coverage_leaves_over_cap_and_library_failure_renders_out_of_the_mean(mix_cells):
+    # Under deref-control listTiers is over the cap and getManifest a library failure; getKennelHistory and
+    # listKennels reach nothing. getDog alone enters the mean, fully inlined.
+    rows = w_guru_rows(mix_cells, "deref-control")
+    columns = ["coverage_mean", "coverage_operations"]
+    assert {
+        (serialisation, column): float(record[column]) for serialisation, record in rows.items() for column in columns
+    } == pytest.approx(
+        dict.fromkeys([(serialisation, column) for serialisation in SIX for column in columns], 1.0), abs=FRACTION
+    )
+
+
 def test_cell_table_token_statistics_keep_the_median_below_the_one_long_operation(mix_cells):
     # Under pointers only getKennelHistory holds the long text: four of five counts are small.
     rows = w_guru_rows(mix_cells, "pointers")
@@ -356,8 +372,29 @@ def test_cell_table_token_statistics_keep_the_median_below_the_one_long_operatio
 
 
 def test_share_table_header_names_the_workload_and_the_two_shares(mix_shares):
+    # Addendum 4 adds extension_share_over_cap; the bundle does not place it, so the columns after workload are
+    # compared sorted.
     header, _ = mix_shares
-    assert header == ["workload", "operations", "extension_token_share", "once_per_operation_equals_cycles_only_share"]
+    assert (header[0], sorted(header[1:])) == (
+        "workload",
+        sorted(
+            [
+                "operations",
+                "extension_token_share",
+                "once_per_operation_equals_cycles_only_share",
+                "extension_share_over_cap",
+            ]
+        ),
+    )
+
+
+def test_share_table_counts_no_over_cap_extension_render_when_only_deref_control_passes_the_cap(mix_shares):
+    # listTiers passes the node cap under deref-control only; the x- share reads inline-stub + minified.
+    _, records = mix_shares
+    assert {record["workload"]: float(record["extension_share_over_cap"]) for record in records} == {
+        "w-big": 0.0,
+        "w-guru": 0.0,
+    }
 
 
 def test_share_table_has_one_row_per_workload_with_its_operations(mix_shares):

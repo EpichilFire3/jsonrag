@@ -1,6 +1,7 @@
 """A stage 2a run over the pinned corpus (.spec/p2-assembly-card.md, Behaviour 6 and 7; Failure and edge behaviour 40;
-Addendum 1, requirement 46; technical constraints: stage 2a has a 60-minute budget and writes its results when it
-ends; ticket #58 criteria 1, 2, 5 and 6).
+Addendum 1, requirement 46; technical constraint: each stage writes its results when it ends; ticket #58 criteria 1,
+2, 5 and 6). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
+requirement 56 as a test seam.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. Each run is restricted to one
 small W-GURU document holding gold operations, sheetlabs.com__vedic-society__1.2__swagger.yaml: W-BIG's documents

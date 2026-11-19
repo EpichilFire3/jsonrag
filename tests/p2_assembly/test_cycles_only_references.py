@@ -2,7 +2,8 @@
 text (.spec/p2-assembly-card.md, Behaviour 6 and 8; ticket #58 criterion 3).
 
 Inlined coverage counts the distinct schema nodes reachable from parameters, request body and 2xx responses, each
-cycle traversed once. Their string form is not given, so the reachable set is asserted by its size.
+cycle traversed once. Their string form is not given, so the reachable set is asserted by its size. Each reachable
+component weighs its own `properties` count, at least 1 (Addendum 4, requirement 59), asserted as the sorted weights.
 
 Once-per-operation inlining (inline-stub) inlines a component the first time it occurs and marks a later revisit
 outside a cycle $seen; cycles-only inlining would inline that revisit again. Both mark a reference on the expansion
@@ -195,6 +196,21 @@ def test_reachable_components_are_counted_once_from_parameters_request_body_and_
     operation, reachable, pens_graph
 ):
     assert len(measure_references(pens_graph, operation).reachable) == reachable
+
+
+@pytest.mark.parametrize(
+    ("operation", "weights"),
+    [
+        pytest.param(LIST_DOGS, [1], id="list-dogs-dog-one-property"),
+        pytest.param(REGISTER_PEDIGREE, [2], id="register-pedigree-two-properties-once"),
+        pytest.param(LIST_OWNERS, [2, 2], id="list-owners-two-components-two-properties-each"),
+        pytest.param(SEARCH_DOGS, [1], id="search-dogs-no-properties-weighs-one"),
+        pytest.param(COUNT_KENNELS, [], id="count-kennels-no-reference"),
+    ],
+)
+def test_reachable_components_weigh_their_own_property_count_at_least_one(operation, weights, pens_graph):
+    # Addendum 4, requirement 59: a reachable component weighs its own `properties` count, at least 1.
+    assert sorted(measure_references(pens_graph, operation).weights.values()) == weights
 
 
 @pytest.mark.parametrize(
