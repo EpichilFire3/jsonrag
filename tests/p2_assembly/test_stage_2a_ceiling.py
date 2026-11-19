@@ -2,9 +2,10 @@
 
 Stage 2a's ceiling is the one its record holds: the fixed 60 minutes is gone. The stage refuses to start without a
 record, or with one whose timed steps are not every step it will run, and names what is missing. At this commit stage
-2a runs the "tables" step alone (field reachability and list cost are other tickets'), so "tables" stands where the
-spec's Given names field reachability. The estimator's units for that step are W-BIG operations and W-GURU gold
-operations, timed on a seeded sample.
+2a runs two steps, "tables" and "field-reachability" (list cost is another ticket's), so a record that did not time
+field reachability is refused, as the spec's Given states. The estimator's units are W-BIG operations and W-GURU gold
+operations for the tables, and gold field pointers, by field query id, for field reachability, timed on a seeded
+sample.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. Every run and estimate is
 restricted to one small W-GURU document, sheetlabs.com__vedic-society__1.2__swagger.yaml, which holds one gold
@@ -66,14 +67,26 @@ def test_stage_2a_refuses_a_ceiling_record_that_did_not_time_the_tables_step(cor
         run_small_document(corpus_root, path)
 
 
+def test_stage_2a_refuses_a_ceiling_record_that_did_not_time_field_reachability(corpus_root, tmp_path):
+    # Requirement 56's Given: a record that did not time field reachability is refused, naming what is missing.
+    path = tmp_path / "ceiling.json"
+    write_record(record_of(("tables",), 60), path)
+    with pytest.raises(CeilingError, match="field-reachability"):
+        run_small_document(corpus_root, path)
+
+
 def test_stage_2a_stops_when_the_ceiling_the_record_holds_runs_out(corpus_root, tmp_path):
     path = tmp_path / "ceiling.json"
-    write_record(record_of(("tables",), 0), path)
+    write_record(record_of(("tables", "field-reachability"), 0), path)
     assert run_small_document(corpus_root, path).status == "budget"
 
 
-def test_estimate_of_stage_2a_times_the_tables_step(small_estimate):
-    assert tuple(small_estimate.steps) == ("tables",)
+def test_estimate_of_stage_2a_times_the_tables_and_field_reachability_steps(small_estimate):
+    assert sorted(small_estimate.steps) == ["field-reachability", "tables"]
+
+
+def test_estimate_of_stage_2a_records_a_sample_for_each_step(small_estimate):
+    assert sorted(small_estimate.sample) == ["field-reachability", "tables"]
 
 
 def test_estimate_of_stage_2a_samples_the_gold_operation_of_a_w_guru_document(small_estimate):

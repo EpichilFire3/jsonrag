@@ -1,6 +1,6 @@
 """A stage 2a run over the pinned corpus (.spec/p2-assembly-card.md, Behaviour 6 and 7; Failure and edge behaviour 40;
 Addendum 1, requirement 46; technical constraint: each stage writes its results when it ends; ticket #58 criteria 1,
-2, 5 and 6). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
+2, 5 and 6; ticket #59 criterion 1: the run also writes the field reachability tables). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
 requirement 56 as a test seam.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. Each run is restricted to one
@@ -15,7 +15,8 @@ reading: 3,660 seconds against a 3,600-second budget and a stall time it never r
 600-second stall time and a budget it never reaches. The clock starts on steps, not readings, so the stop falls at
 the second or third of the six renders however often the stage reads it, and the step running is a render. Progress is reported per render
 as "2a <workload>/<document> <operation name> <policy>", and the result and the status table hold the step running
-when the stage stopped. Each run is made once for the module; the watchdog polls rarely, so the stage's own progress
+when the stage stopped. The document's two gold field queries, guru-56-02 and guru-56-06 (the built corpus's
+w-guru/queries.jsonl), give the finished run's field table twelve rows. Each run is made once for the module; the watchdog polls rarely, so the stage's own progress
 calls meet each limit.
 """
 
@@ -29,7 +30,16 @@ from p2_assembly.stage_limits import StageLimits
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 POLICIES = ["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
-TABLES = ["stage_2a_cells", "stage_2a_excluded", "stage_2a_shares", "stage_2a_status"]
+SORTED_POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control", "inline-stub", "pointers"]
+GOLD_FIELD_QUERIES = ["guru-56-02", "guru-56-06"]
+TABLES = [
+    "stage_2a_cells",
+    "stage_2a_excluded",
+    "stage_2a_fields",
+    "stage_2a_reachability",
+    "stage_2a_shares",
+    "stage_2a_status",
+]
 TOKEN_STATISTICS = [
     f"{statistic}_{name}"
     for name in ("o200k_base", "deepseek-v4.1-flash", "gemma-4-31b", "gpt-oss-20b")
@@ -120,7 +130,7 @@ def test_finished_run_ends_with_status_complete(finished_run):
     assert finished_run.status == "complete"
 
 
-def test_finished_run_writes_the_four_tables(finished_run):
+def test_finished_run_writes_the_six_tables(finished_run):
     assert sorted(finished_run.tables) == TABLES
 
 
@@ -129,6 +139,21 @@ def test_finished_run_reports_every_cell_of_the_measured_workload(finished_run, 
     assert {(record["policy"], record["serialisation"]) for record in records if record["workload"] == "w-guru"} == {
         (policy, serialisation) for policy in POLICIES for serialisation in SIX
     }
+
+
+def test_finished_run_judges_each_gold_field_pointer_of_the_document_under_every_policy(finished_run, read_table):
+    # The document's two gold field queries, guru-56-02 and guru-56-06, each judged once per policy.
+    _, records = read_table(finished_run.tables["stage_2a_fields"])
+    assert sorted(
+        (record["workload"], record["document"], record["query"], record["policy"]) for record in records
+    ) == [("w-guru", SMALL_W_GURU, query, policy) for query in GOLD_FIELD_QUERIES for policy in SORTED_POLICIES]
+
+
+def test_finished_run_reachability_table_counts_the_two_pointers_per_policy(finished_run, read_table):
+    _, records = read_table(finished_run.tables["stage_2a_reachability"])
+    assert sorted((record["workload"], record["policy"], float(record["pointers"])) for record in records) == [
+        ("w-guru", policy, 2.0) for policy in SORTED_POLICIES
+    ]
 
 
 def test_finished_run_counts_tokens_under_the_four_tokenizers(finished_run, read_table):
@@ -162,7 +187,7 @@ def test_run_stopped_by_the_budget_records_the_render_running(budget_run):
     assert (budget_run.stage, is_render_step(budget_run.stage)) == (budget_run.stage, True)
 
 
-def test_run_stopped_by_the_budget_writes_the_four_tables(budget_run):
+def test_run_stopped_by_the_budget_writes_the_six_tables(budget_run):
     assert sorted(budget_run.tables) == TABLES
 
 
