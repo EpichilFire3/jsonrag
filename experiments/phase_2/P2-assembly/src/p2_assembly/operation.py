@@ -21,8 +21,9 @@ Policy = Literal["deref-control", "pointers", "inline-stub", "budgeted-1k", "bud
 BUDGETS = {"budgeted-1k": 1_000, "budgeted-4k": 4_000, "budgeted-16k": 16_000}
 NODE_CAP = 2_000_000  # requirement 31: an expansion past this is recorded as over the cap and not rendered
 
+_LIBRARY_ERRORS = (KeyError, ValueError, TypeError, AttributeError)  # what _retrieve_ref and the traversal raise
+
 JsonObject = dict[str, JsonValue]
-count_tokens = count_o200k_tokens  # the name tests/p2_assembly/test_budgeted_renders.py imports
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Render:
     tokens: int | None  # None when over the cap: no count a reader could take for a real one
     is_over_budget: bool = False
     is_over_cap: bool = False
+    library_failure: str | None = None  # the library's error when deref-control cannot process the operation
 
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
@@ -197,8 +199,18 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         # The library has no node cap, and a cyclic or shared component can make its output exponential, so its
         # traversal is first counted here, nothing built, to find out whether it passes the cap.
         full_schema = cast(JsonObject, graph.resolve(""))
-        is_fitting = _library_fits(node, full_schema)
-        tree = dereference_refs(cast(JsonObject, node), full_schema=full_schema, skip_keys=[]) if is_fitting else None
+        # Requirement 55: what the library raises for a reference it cannot process (a pointer it cannot walk, a
+        # `$ref` that is not a string) is the render's result, not a stop.
+        try:
+            is_fitting = _library_fits(node, full_schema)
+            tree = (
+                dereference_refs(cast(JsonObject, node), full_schema=full_schema, skip_keys=[]) if is_fitting else None
+            )
+        except _LIBRARY_ERRORS as error:
+            failure = f"{type(error).__name__}: {error}"
+            return {
+                serialisation: Render("", None, None, library_failure=failure) for serialisation in SERIALISATIONS
+            }
     else:
         expansion = _expand(graph, node, None)
         tree = expansion.tree if expansion else None
