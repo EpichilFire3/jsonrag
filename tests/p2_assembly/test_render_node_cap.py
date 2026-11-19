@@ -2,7 +2,10 @@
 
 A render that passes 2,000,000 nodes is recorded as over the cap, counts as fitting no budget, and does not stop
 the run: render_operation returns its renders instead of raising. Reporting it in the stage tables is ASM-04's.
-What an over-cap render holds as text and tokens the spec does not say, so nothing here asserts it.
+It is reported apart from the token statistics, so it carries no token count, and it carries no round-trip result,
+since a round-trip failure of pretty, minified or unquoted stops the run (spec 32): both are None in every
+serialisation (Render.fits: "An over-cap render has no text and no token count, and fits no budget"). What its
+text holds is not asserted.
 
 The hand document is a fan-out: Tier0 to Tier21 each reference the next tier twice, as left and right, and Tier22
 is a string schema. Deref-control inlines every occurrence, so the expansion of listTiers copies Tier22
@@ -88,6 +91,28 @@ def test_render_past_the_node_cap_is_recorded_over_the_cap(over_cap_renders):
         "ts-like": True,
         "unquoted": True,
         "yaml": True,
+    }
+
+
+def test_render_past_the_node_cap_has_no_token_count(over_cap_renders):
+    assert {serialisation: render.tokens for serialisation, render in over_cap_renders.items()} == {
+        "flat-paths": None,
+        "minified": None,
+        "pretty": None,
+        "ts-like": None,
+        "unquoted": None,
+        "yaml": None,
+    }
+
+
+def test_render_past_the_node_cap_has_no_round_trip_result(over_cap_renders):
+    assert {serialisation: render.is_round_trip for serialisation, render in over_cap_renders.items()} == {
+        "flat-paths": None,
+        "minified": None,
+        "pretty": None,
+        "ts-like": None,
+        "unquoted": None,
+        "yaml": None,
     }
 
 
