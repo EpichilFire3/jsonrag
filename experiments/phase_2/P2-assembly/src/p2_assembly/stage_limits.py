@@ -57,8 +57,9 @@ class StageLimits:
 
     def progress(self, stage: str) -> None:
         self.stage = stage
+        reason = self.find_overrun()
         self.last_progress = self.clock()
-        if reason := self.find_overrun():
+        if reason:
             raise StageStopped(reason, stage)
 
     def find_overrun(self) -> Reason | None:
