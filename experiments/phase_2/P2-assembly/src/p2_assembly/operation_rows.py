@@ -8,7 +8,7 @@ from typing import Literal, NamedTuple
 import numpy as np
 
 from p2_assembly.operation import Policy, Render
-from p2_assembly.plan_2b import Cell, PlanNames, cheapest_candidate, check_rows, required_failures
+from p2_assembly.plan_2b import Cell, PlanNames, cheapest_candidate, check_rows
 from p2_assembly.serialisations import Serialisation
 
 ROW_POLICIES: tuple[Policy, ...] = ("inline-stub", "pointers", "budgeted-1k")
@@ -25,11 +25,11 @@ class OperationRow(NamedTuple):
 
 
 class SixthCheck(NamedTuple):
-    """The sixth cell the rows name against the plan's. `rows` is None when the rows name no cell or the comparison
-    was not made; `measured` of the plan's `expected` task operations have rows."""
+    """The sixth cell the rows name against the plan's. `rows_sixth` is None when the rows name no cell or the
+    comparison was not made; `measured` of the plan's `expected` task operations have rows."""
 
-    rows: Serialisation | None
-    plan: Serialisation | None
+    rows_sixth: Serialisation | None
+    plan_sixth: Serialisation | None
     outcome: Literal["same", "differs", "not checked"]
     measured: int
     expected: int
@@ -39,7 +39,8 @@ class SixthCheck(NamedTuple):
         """Both names when they differ, else empty."""
         if self.outcome != "differs":
             return ""
-        return f"the rows name {self.rows or 'no sixth cell'} and the plan names {self.plan or 'no sixth cell'}"
+        rows, plan = self.rows_sixth or "no sixth cell", self.plan_sixth or "no sixth cell"
+        return f"the rows name {rows} and the plan names {plan}"
 
 
 def make_rows(
@@ -65,7 +66,8 @@ def p95_tokens(rows: Iterable[OperationRow], cell: Cell, operations: Collection[
 
 def name_sixth(rows: Sequence[OperationRow], operations: Collection[tuple[str, str]]) -> Serialisation | None:
     """Requirement 11 over the rows of `operations`, by the plan's own rule (`plan_2b.check_rows`); None when no
-    candidate can be named, whatever the rows hold. A required serialisation's failure is `find_stop`'s."""
+    candidate can be named, whatever the rows hold. A required serialisation's failure stops the run in stage 2a, not
+    here."""
     in_scope = [
         (row.operation, row.policy, row.serialisation, row.tokens, row.is_round_trip)
         for row in rows
@@ -83,15 +85,3 @@ def check_sixth(rows: Sequence[OperationRow], plan: PlanNames) -> SixthCheck:
         return SixthCheck(None, plan.sixth, "not checked", measured, len(plan.operations))
     named = name_sixth(rows, plan.operations)
     return SixthCheck(named, plan.sixth, "same" if named == plan.sixth else "differs", measured, measured)
-
-
-def find_stop(rows: Sequence[OperationRow], plan: PlanNames | None) -> str:
-    """Why the run stops, or "" when it continues: a pretty, minified or unquoted row that fails round-trip under any
-    policy (requirement 32), else the rows' sixth cell differing from the plan's (requirement 66). Without a plan
-    only the first is checked."""
-    failures = required_failures(
-        (row.operation, row.policy, row.serialisation, row.tokens, row.is_round_trip) for row in rows
-    )
-    if failures:
-        return "failed round-trip, a harness bug: " + "; ".join(failures)
-    return check_sixth(rows, plan).stop if plan else ""

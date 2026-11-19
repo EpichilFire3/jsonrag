@@ -435,12 +435,12 @@ def run_stage_2a(
     """Measure every cell, W-GURU's operations first. The ceiling is the one the record at `ceiling` holds (a
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
-    that was running. A pretty, minified or unquoted row that fails round-trip, or, given the frozen plan's names, a
-    sixth cell the rows name differently from the plan, is the result's `stop`. It is found when W-GURU is complete,
-    before any W-BIG operation is measured, and the tables and rows measured so far are kept. A pretty, minified or
-    unquoted failure under any policy stops the run when its operation is measured. A run over the whole corpus
-    (no `documents`) needs the plan; a subset may omit it. The sixth cell is compared only when every task operation
-    of the plan was measured (SixthCheck.outcome says "not checked" otherwise)."""
+    that was running. A pretty, minified or unquoted render that fails round-trip under any policy stops the run
+    when its operation is measured, W-BIG's included. Given the frozen plan's names, a sixth cell the rows name
+    differently from the plan's stops it when W-GURU is complete, before any W-BIG operation is measured. Either is
+    the result's `stop`, and the tables and rows measured so far are kept. A run over the whole corpus (no
+    `documents`) needs the plan; a subset may omit it. The sixth cell is compared only when every task operation of
+    the plan was measured (SixthCheck.outcome says "not checked" otherwise)"""
     if documents is None and plan is None:
         raise ValueError("a run over the whole corpus needs the frozen plan: pass plan, or limit it with documents")
     if limits is None:
@@ -508,7 +508,11 @@ def _sixth_table(result: Stage2aResult) -> str:
     """The sixth cell the rows name, the plan's, whether they were compared, and any stop reason: the record of
     criterion 9 on a run that continues, and the one place a stop is written down."""
     sixth = result.sixth
-    row = [sixth.rows or "", sixth.plan or "", sixth.outcome, sixth.measured, sixth.expected] if sixth else [""] * 5
+    row = (
+        [sixth.rows_sixth or "", sixth.plan_sixth or "", sixth.outcome, sixth.measured, sixth.expected]
+        if sixth
+        else [""] * 5
+    )
     header = ["rows_sixth", "plan_sixth", "check", "task_operations_measured", "task_operations_in_plan", "stop"]
     return _tsv(header, [[*row, result.stop]])
 
