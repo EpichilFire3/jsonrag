@@ -100,19 +100,17 @@ def notes_shares(model_counter, read_table):
 
 @pytest.fixture(scope="module")
 def referenced_note_shares(model_counter, read_table):
-    """The shares table of getReferencedNote measured alone for W-GURU: its one record."""
+    """The W-GURU record of the shares table after getReferencedNote is measured alone for W-GURU."""
     measurements = Measurements(model_counter)
     reported = []
     graph = OpenApiAdapter().build(copy.deepcopy(REFERENCED), REFERENCED_NAME, REFERENCED_SHA)
     measurements.measure("w-guru", REFERENCED_NAME, graph, GET_REFERENCED_NOTE, reported.append)
     _, records = read_table(measurements.share_table())
-    return records
+    return {record["workload"]: record for record in records}["w-guru"]
 
 
 def test_extension_token_share_counts_the_x_key_of_a_referenced_component(referenced_note_shares):
-    assert [float(record["extension_token_share"]) for record in referenced_note_shares] == pytest.approx(
-        [1.0], abs=FRACTION
-    )
+    assert float(referenced_note_shares["extension_token_share"]) == pytest.approx(1.0, abs=FRACTION)
 
 
 def test_extension_token_share_of_a_workload_is_the_unweighted_mean_over_its_operations(notes_shares):
