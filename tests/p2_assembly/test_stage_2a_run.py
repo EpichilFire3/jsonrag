@@ -1,6 +1,7 @@
 """A stage 2a run over the pinned corpus (.spec/p2-assembly-card.md, Behaviour 6 and 7; Failure and edge behaviour 40;
 Addendum 1, requirement 46; technical constraint: each stage writes its results when it ends; ticket #58 criteria 1,
-2, 5 and 6; ticket #59 criterion 1: the run also writes the field reachability tables). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
+2, 5 and 6; ticket #59 criterion 1: the run also writes the field reachability tables; ticket #63, Behaviour 10: and
+the list cost table, stage_2a_list_cost). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
 requirement 56 as a test seam.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. Each run is restricted to one
@@ -37,6 +38,7 @@ TABLES = [
     "stage_2a_cells",
     "stage_2a_excluded",
     "stage_2a_fields",
+    "stage_2a_list_cost",
     "stage_2a_reachability",
     "stage_2a_shares",
     "stage_2a_status",
@@ -140,7 +142,7 @@ def test_finished_run_ends_with_status_complete(finished_run):
     assert finished_run.status == "complete"
 
 
-def test_finished_run_writes_the_six_tables(finished_run):
+def test_finished_run_writes_the_seven_tables(finished_run):
     assert sorted(finished_run.tables) == TABLES
 
 
@@ -209,7 +211,7 @@ def test_run_stopped_by_the_budget_records_the_render_running(budget_run):
     assert (budget_run.stage, is_render_step(budget_run.stage)) == (budget_run.stage, True)
 
 
-def test_run_stopped_by_the_budget_writes_the_six_tables(budget_run):
+def test_run_stopped_by_the_budget_writes_the_seven_tables(budget_run):
     assert sorted(budget_run.tables) == TABLES
 
 

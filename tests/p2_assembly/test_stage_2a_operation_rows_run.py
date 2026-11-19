@@ -40,6 +40,7 @@ TABLES = [
     "stage_2a_cells",
     "stage_2a_excluded",
     "stage_2a_fields",
+    "stage_2a_list_cost",
     "stage_2a_reachability",
     "stage_2a_shares",
     "stage_2a_status",
