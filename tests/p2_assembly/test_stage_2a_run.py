@@ -8,12 +8,14 @@ are too large to run whole in a test. The run counts tokens under the real model
 Face by pinned revision, so these tests need the network or a populated Hugging Face cache.
 
 Every run gets its own StageLimits with the test's clock, so none waits on the wall clock. The finished run's clock
-never moves. The budget run's clock moves 100 seconds a reading against a 3,600-second budget and a stall time it
-never reaches; the stall run's clock moves 10 seconds a reading for 20 readings, then 700 seconds a reading against a
-600-second stall time and a budget it never reaches. Either way the stop comes after the stage has measured a while,
-so the step running is a render. Progress is reported per render as "2a <workload>/<document> <operation name>
-<policy>", and the result and the status table hold the step running when the stage stopped. Each run is made once
-for the module; the watchdog polls rarely, so the stage's own progress calls meet each limit.
+never moves. The document has one gold operation, so a run reports progress six times, once per policy. The budget
+and stall runs' clock stands at 0 seconds until the limits have held two different render steps, then moves at every
+reading: 3,660 seconds against a 3,600-second budget and a stall time it never reaches, or 601 seconds against a
+600-second stall time and a budget it never reaches. The clock starts on steps, not readings, so the stop falls at
+the second or third of the six renders however often the stage reads it, and the step running is a render. Progress is reported per render
+as "2a <workload>/<document> <operation name> <policy>", and the result and the status table hold the step running
+when the stage stopped. Each run is made once for the module; the watchdog polls rarely, so the stage's own progress
+calls meet each limit.
 """
 
 import re
@@ -40,20 +42,48 @@ RARE_POLL = 3600.0
 
 
 class StepClock:
-    """A clock that moves `step` seconds at each reading, and `jump` seconds at each reading after `jump_after`."""
+    """A clock that moves `step` seconds at each reading."""
 
-    def __init__(self, step: float, jump_after: int | None = None, jump: float = 0.0) -> None:
+    def __init__(self, step: float) -> None:
         self.now = 0.0
-        self.readings = 0
         self.step = step
-        self.jump_after = jump_after
-        self.jump = jump
 
     def __call__(self) -> float:
-        self.readings += 1
-        is_jumping = self.jump_after is not None and self.readings > self.jump_after
-        self.now += self.jump if is_jumping else self.step
+        self.now += self.step
         return self.now
+
+
+class StillUntilTwoStepsClock:
+    """A clock that reads 0 seconds until the limits it serves have held two different steps, and from then on moves
+    `step` seconds at every reading.
+
+    It notes the step the limits hold at each reading, so it starts on the stage's progress, not on how many times
+    it is read; once started, any two readings are at least `step` seconds apart. `limits` is set once the limits it
+    serves are built.
+    """
+
+    def __init__(self, step: float) -> None:
+        self.now = 0.0
+        self.step = step
+        self.limits: StageLimits | None = None
+        self.steps: set[str] = set()
+
+    def __call__(self) -> float:
+        held = self.limits.stage if self.limits is not None else ""
+        self.steps |= {held} - {""}
+        self.now += self.step if len(self.steps) >= 2 else 0.0
+        return self.now
+
+
+def limits_late_after_two_steps(late, budget_seconds, stall_seconds):
+    """StageLimits whose clock stands at 0 seconds until the stage has reported two different steps, then moves
+    `late` seconds at every reading."""
+    clock = StillUntilTwoStepsClock(late)
+    limits = StageLimits(
+        budget_seconds=budget_seconds, stall_seconds=stall_seconds, clock=clock, poll_seconds=RARE_POLL
+    )
+    clock.limits = limits
+    return limits
 
 
 def run_small_document(corpus_root, limits):
@@ -71,22 +101,17 @@ def finished_run(corpus_root):
 
 @pytest.fixture(scope="module")
 def budget_run(corpus_root):
-    """The small document measured until 3,600 seconds of the test's clock have passed."""
-    limits = StageLimits(
-        budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=StepClock(100.0), poll_seconds=RARE_POLL
-    )
+    """The small document measured until, at its second or third render, 3,660 seconds have passed since the stage
+    began: past the 3,600-second budget."""
+    limits = limits_late_after_two_steps(late=3660.0, budget_seconds=3600.0, stall_seconds=1_000_000_000.0)
     return run_small_document(corpus_root, limits)
 
 
 @pytest.fixture(scope="module")
 def stall_run(corpus_root):
-    """The small document measured until a gap between progress reports passes 600 seconds of the test's clock."""
-    limits = StageLimits(
-        budget_seconds=1_000_000_000.0,
-        stall_seconds=600.0,
-        clock=StepClock(10.0, jump_after=20, jump=700.0),
-        poll_seconds=RARE_POLL,
-    )
+    """The small document measured until, at its second or third render, 601 seconds have passed since the last
+    progress report: past the 600-second stall time."""
+    limits = limits_late_after_two_steps(late=601.0, budget_seconds=1_000_000_000.0, stall_seconds=600.0)
     return run_small_document(corpus_root, limits)
 
 
