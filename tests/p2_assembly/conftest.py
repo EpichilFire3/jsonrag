@@ -10,11 +10,16 @@ is not counted here.
 read_table reads the stage's tables, which are tab-separated text with a header row first, one record per line and
 a trailing newline; the table tests and the run tests both read them.
 
+json_rows turns task rows into canonical JSON text, sorted, so two task lists compare by value and JSON type in any
+order; the factual task tests and the 2b plan tests both compare task lists with it.
+
 Factual tasks (Behaviour 14 and 15): the factual selection over the built corpus is made once per session, because
 both files read it and making it reads every gold operation of W-GURU. Each specification a selected task names is
 loaded once, the way the #60 request-task tests load one: the loader, named by its path relative to the W-GURU
 workload, then the adapter.
 """
+
+import json
 
 import pytest
 
@@ -49,6 +54,17 @@ def read_table(text):
 def read_table_fixture():
     """read_table, for tests: a stage 2a table's header and records."""
     return read_table
+
+
+def json_rows(rows):
+    """Rows as canonical JSON text, sorted, so two task lists compare by value and JSON type, in any order."""
+    return sorted(json.dumps(row, sort_keys=True) for row in rows)
+
+
+@pytest.fixture(name="json_rows", scope="session")
+def json_rows_fixture():
+    """json_rows, for tests: task rows as sorted canonical JSON text."""
+    return json_rows
 
 
 @pytest.fixture(scope="session")

@@ -58,11 +58,6 @@ def operation_method_and_path(operation):
     return method.lower(), path
 
 
-def json_rows(rows):
-    """Rows as canonical JSON text, sorted, so two task lists compare by value and JSON type, in any order."""
-    return sorted(json.dumps(row, sort_keys=True) for row in rows)
-
-
 def enum_value_spellings(node):
     """Every value of every enum list under node, spelt with str() and as JSON text."""
     if isinstance(node, dict):
@@ -178,7 +173,7 @@ def test_main_records_seed_20261109(written_record):
     assert written_record["seed"] == 20261109
 
 
-def test_main_records_every_task_of_the_selection(written_record, factual_selection):
+def test_main_records_every_task_of_the_selection(written_record, factual_selection, json_rows):
     assert json_rows(written_record["tasks"]) == json_rows(asdict(task) for task in factual_selection.tasks)
 
 
@@ -190,7 +185,7 @@ def test_main_records_the_nine_fields_of_every_task(written_record):
     assert [sorted(row) for row in written_record["tasks"] if set(row) != TASK_FIELDS] == []
 
 
-def test_committed_record_lists_the_selection_tasks(factual_selection):
+def test_committed_record_lists_the_selection_tasks(factual_selection, json_rows):
     committed = json.loads(COMMITTED_RECORD.read_text(encoding="utf-8"))
     assert json_rows(committed["tasks"]) == json_rows(asdict(task) for task in factual_selection.tasks)
 
