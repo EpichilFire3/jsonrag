@@ -114,6 +114,7 @@ class ChatClient:
                     also_retried=pinned.ALSO_RETRIED_STATUSES,
                     is_reply=_has_message,
                     max_backoff=pinned.MAX_BACKOFF_SECONDS,
+                    jitter=False,
                 )
             else:
                 payload = _send_json(self._url, self._api_key, body, self._meter)

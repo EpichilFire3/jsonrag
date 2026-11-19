@@ -87,10 +87,11 @@ def _send_json(
     also_retried: frozenset[int] = frozenset(),
     is_reply: Callable[[dict[str, JsonValue]], bool] = lambda payload: True,
     max_backoff: float = math.inf,
+    jitter: bool = True,
 ) -> dict[str, JsonValue]:
     """POST body as JSON, or GET when body is None. HTTP 429, 5xx and the statuses in also_retried, a connection that
     drops, times out or is refused, a reply cut short or not JSON, a 200 reply whose required key is missing or empty,
-    and a 200 reply is_reply refuses are retried with doubling jittered backoff, each wait at most max_backoff,
+    and a 200 reply is_reply refuses are retried with doubling backoff, jittered unless jitter is False, each wait at most max_backoff,
     `attempts` tries in all, the last failure raising RetriesExhausted; any other 4xx raises ProviderError at once.
     A failure with no HTTP status raises with status 0; a reply that came with a status keeps it.
     Every reply that carries the required key is metered, one is_reply refuses included, since the provider
@@ -145,7 +146,8 @@ def _send_json(
             meter.check()
         if attempt == attempts:
             raise RetriesExhausted(status, text) from cause
-        time.sleep(min(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5), max_backoff))
+        wait = backoff * 2 ** (attempt - 1) * (random.uniform(0.5, 1.5) if jitter else 1)
+        time.sleep(min(wait, max_backoff))
 
 
 class HttpEmbedder(Embedder):
