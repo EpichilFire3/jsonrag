@@ -110,6 +110,14 @@ Modules are listed at module level, not file level.
   `measures` runs a cell over a scope and computes its per-query rows and
   per-cell summary.
   A recorded run's outputs are written in this directory.
+- `experiments/phase_2/P2-assembly/`: the P2-assembly card's research code,
+  a uv workspace member (distribution `p2-assembly`, package `p2_assembly`)
+  that imports the product's contracts and P1's partitions and is never
+  imported by the product. `operation` renders one operation whole (method
+  and path on a first line, then its object with path-level parameters
+  copied in, `x-` keys and examples kept, `$ref`s left as pointers) in each
+  serialisation; `serialisations` writes the six serialisations (pretty,
+  minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
