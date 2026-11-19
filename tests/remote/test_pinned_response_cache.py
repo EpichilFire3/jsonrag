@@ -1,14 +1,18 @@
 """Resuming a paused stage 2b run from the response cache (.spec/p2-assembly-card.md, Failure 39 and Addendum 1
 Failure 45; ticket #64 criterion 6). A pause is a clean stop; rerunning the same command resumes it: calls
 already in the response cache are not sent again and cost nothing, so the logged cost rises only by the new
-calls. The cache keeps one entry per accepted reply, keyed by the endpoint, the full request body and a repeat
-tag, so a repeat of the same request is a separate entry.
+calls. The cache keeps one entry per accepted reply, keyed by the endpoint and the full request body.
+
+A reply names the model and provider that served it (spec Verification: "Every 2b row names the model and
+provider that served it"), and a pinned call returns those, whether it was sent now or answered from the cache.
+The served-provider cases script a reply that reports a model and provider other than the pin's, so a client
+that returned the pin instead would fail them.
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory,
 as a second process would build them. The paused first run is arranged through the same pinned client: one
 call answered and cached at USD 0.25, then a call whose eight attempts all fail, which pauses the run. Replies
 come from the provider stub in tests/conftest.py, scripted per attempt, and name the requested model and its
-pinned provider. Costs are binary-exact.
+pinned provider unless a case says otherwise. Costs are binary-exact.
 """
 
 import csv
@@ -17,7 +21,7 @@ import json
 import pytest
 
 from jsonrag_eval.clients import ChatMessage, ClientFactory
-from jsonrag_eval.pinned import ResponseCache, RunPaused
+from jsonrag_eval.pinned import Completion, ResponseCache, RunPaused
 from jsonrag_eval.spend import CostLog
 
 API_KEY = "sk-or-v1-stub"
@@ -26,6 +30,10 @@ DEEPSEEK = "deepseek/deepseek-v4.1-flash"
 GEMMA = "google/gemma-4-31b-it"
 GPT_OSS = "openai/gpt-oss-20b"
 REPLY_PROVIDER = {DEEPSEEK: "DeepInfra", GEMMA: "Novita", GPT_OSS: "Groq"}
+# What a reply to a DeepSeek call reports when another deployment served it: neither the pin's model id nor
+# any pinned provider.
+SERVED_MODEL = "deepseek/deepseek-v4.1-flash-20261101"
+SERVED_PROVIDER = "Chutes"
 FAILURE_BODY = '{"error": {"message": "Provider returned error"}}'
 FIRST = [ChatMessage(role="user", content="Which operation lists the pets?")]
 SECOND = [ChatMessage(role="user", content="Which operation creates a pet?")]
@@ -38,39 +46,46 @@ CACHE_BODY = {
     "seed": 20261109,
     "max_tokens": 1024,
 }
+CACHED = Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra")
 
 DIFFERING_CALLS = [
-    pytest.param(DEEPSEEK, SECOND, 1, id="another-question"),
-    pytest.param(DEEPSEEK, FIRST, 2, id="a-repeat-of-the-same-question"),
-    pytest.param(GEMMA, FIRST, 1, id="the-same-question-to-another-model"),
+    pytest.param(DEEPSEEK, SECOND, id="another-question"),
+    pytest.param(GEMMA, FIRST, id="the-same-question-to-another-model"),
 ]
 
-CACHED_CONTENTS = [
-    pytest.param("GET /pets", id="plain-answer"),
-    pytest.param("", id="empty-answer"),
-    pytest.param("列出所有宠物", id="cjk"),
-    pytest.param('{"method": "GET", "path": ', id="unparseable-json"),
-    pytest.param("GET /pets " * 2000, id="twenty-thousand-characters"),
+CACHED_COMPLETIONS = [
+    pytest.param(Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra"), id="plain-answer"),
+    pytest.param(Completion(content="", model=DEEPSEEK, provider="DeepInfra"), id="empty-answer"),
+    pytest.param(Completion(content="列出所有宠物", model=DEEPSEEK, provider="DeepInfra"), id="cjk"),
+    pytest.param(
+        Completion(content='{"method": "GET", "path": ', model=DEEPSEEK, provider="DeepInfra"), id="unparseable-json"
+    ),
+    pytest.param(
+        Completion(content="GET /pets " * 2000, model=DEEPSEEK, provider="DeepInfra"), id="twenty-thousand-characters"
+    ),
+    pytest.param(
+        Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER),
+        id="served-by-another-model-and-provider",
+    ),
 ]
 
 DIFFERING_LOOKUPS = [
-    pytest.param(CACHE_URL, CACHE_BODY, 2, id="another-repeat-tag"),
     pytest.param(
         CACHE_URL,
         {**CACHE_BODY, "messages": [{"role": "user", "content": "Which operation creates a pet?"}]},
-        1,
         id="another-question-in-the-body",
     ),
-    pytest.param(CACHE_URL, {**CACHE_BODY, "model": GEMMA}, 1, id="another-model-in-the-body"),
-    pytest.param("https://openrouter.ai/api/v1/embeddings", CACHE_BODY, 1, id="another-endpoint"),
+    pytest.param(CACHE_URL, {**CACHE_BODY, "model": GEMMA}, id="another-model-in-the-body"),
+    pytest.param("https://openrouter.ai/api/v1/embeddings", CACHE_BODY, id="another-endpoint"),
 ]
 
 
-def completion_body(content, model, *, cost):
-    """A whole OpenRouter chat completion from the model's pinned endpoint, answering with content."""
+def served_completion_body(content, model, provider, *, cost):
+    """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones
+    that served it."""
     payload = {
         "id": "gen-1763510400-stub",
-        "provider": REPLY_PROVIDER[model],
+        "provider": provider,
         "model": model,
         "object": "chat.completion",
         "created": 1763510400,
@@ -84,6 +99,11 @@ def completion_body(content, model, *, cost):
         "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": cost},
     }
     return json.dumps(payload)
+
+
+def completion_body(content, model, *, cost):
+    """A whole OpenRouter chat completion from the model's pinned endpoint, answering with content."""
+    return served_completion_body(content, model, REPLY_PROVIDER[model], cost=cost)
 
 
 def logged_costs(path):
@@ -130,7 +150,7 @@ def cache_directory(tmp_path):
 def test_rerun_after_a_pause_does_not_resend_a_call_cached_before_it(paused_run, tmp_path, provider_stub):
     chat = pinned_client(tmp_path, provider_stub)
     answer = chat.complete(FIRST)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 9)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 9)
 
 
 def test_rerun_after_a_pause_logs_no_cost_for_a_call_cached_before_it(paused_run, tmp_path, provider_stub):
@@ -143,7 +163,7 @@ def test_rerun_after_a_pause_sends_the_call_that_paused_it(paused_run, tmp_path,
     provider_stub.answer("chat/completions", 200, completion_body("POST /pets", DEEPSEEK, cost=0.5))
     chat = pinned_client(tmp_path, provider_stub)
     answer = chat.complete(SECOND)
-    assert (answer, len(provider_stub.received)) == ("POST /pets", 10)
+    assert (answer.content, len(provider_stub.received)) == ("POST /pets", 10)
 
 
 def test_rerun_after_a_pause_logs_only_the_cost_of_the_new_call(paused_run, tmp_path, provider_stub):
@@ -158,31 +178,50 @@ def test_identical_call_in_a_new_run_is_answered_from_the_cache(tmp_path, provid
     pinned_client(tmp_path, provider_stub).complete(FIRST)
     chat = pinned_client(tmp_path, provider_stub)
     answer = chat.complete(FIRST)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 1)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 1)
 
 
-@pytest.mark.parametrize(("model", "messages", "repeat"), DIFFERING_CALLS)
-def test_pinned_call_that_differs_from_a_cached_one_is_sent(model, messages, repeat, tmp_path, provider_stub):
+@pytest.mark.parametrize(("model", "messages"), DIFFERING_CALLS)
+def test_pinned_call_that_differs_from_a_cached_one_is_sent(model, messages, tmp_path, provider_stub):
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, cost=0.25))
-    pinned_client(tmp_path, provider_stub).complete(FIRST, repeat=1)
+    pinned_client(tmp_path, provider_stub).complete(FIRST)
     provider_stub.answer("chat/completions", 200, completion_body("POST /pets", model, cost=0.25))
     chat = pinned_client(tmp_path, provider_stub, model)
-    answer = chat.complete(messages, repeat=repeat)
-    assert (answer, len(provider_stub.received)) == ("POST /pets", 2)
+    answer = chat.complete(messages)
+    assert (answer.content, len(provider_stub.received)) == ("POST /pets", 2)
 
 
-@pytest.mark.parametrize("content", CACHED_CONTENTS)
-def test_response_cache_returns_a_reply_put_by_an_earlier_run(content, cache_directory):
-    ResponseCache(cache_directory).put(CACHE_URL, CACHE_BODY, 1, content)
-    assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY, 1) == content
+def test_pinned_call_returns_the_model_and_provider_its_reply_reports(tmp_path, provider_stub):
+    provider_stub.answer(
+        "chat/completions", 200, served_completion_body("GET /pets", SERVED_MODEL, SERVED_PROVIDER, cost=0.25)
+    )
+    chat = pinned_client(tmp_path, provider_stub)
+    answer = chat.complete(FIRST)
+    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER)
 
 
-@pytest.mark.parametrize(("url", "body", "repeat"), DIFFERING_LOOKUPS)
-def test_response_cache_misses_a_request_that_differs(url, body, repeat, cache_directory):
+def test_call_answered_from_the_cache_returns_the_model_and_provider_its_reply_reported(tmp_path, provider_stub):
+    provider_stub.answer(
+        "chat/completions", 200, served_completion_body("GET /pets", SERVED_MODEL, SERVED_PROVIDER, cost=0.25)
+    )
+    pinned_client(tmp_path, provider_stub).complete(FIRST)
+    chat = pinned_client(tmp_path, provider_stub)
+    answer = chat.complete(FIRST)
+    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER)
+
+
+@pytest.mark.parametrize("completion", CACHED_COMPLETIONS)
+def test_response_cache_returns_a_reply_put_by_an_earlier_run(completion, cache_directory):
+    ResponseCache(cache_directory).put(CACHE_URL, CACHE_BODY, completion)
+    assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY) == completion
+
+
+@pytest.mark.parametrize(("url", "body"), DIFFERING_LOOKUPS)
+def test_response_cache_misses_a_request_that_differs(url, body, cache_directory):
     cache = ResponseCache(cache_directory)
-    cache.put(CACHE_URL, CACHE_BODY, 1, "GET /pets")
-    assert cache.get(url, body, repeat) is None
+    cache.put(CACHE_URL, CACHE_BODY, CACHED)
+    assert cache.get(url, body) is None
 
 
 def test_response_cache_returns_none_for_a_request_never_put(cache_directory):
-    assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY, 1) is None
+    assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY) is None

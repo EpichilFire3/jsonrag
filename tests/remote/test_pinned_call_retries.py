@@ -5,27 +5,21 @@ it is retried for up to 8 attempts and is never scored as a miss. A call that us
 provider that is down, pauses the run, and the provider is never switched.
 
 Answers come from the provider stub in tests/conftest.py, scripted per attempt; transport faults on the wire
-come from a loopback endpoint in this file that misbehaves per connection, as in
-tests/remote/test_transport_fault_retries.py, and counts each connection as one attempt. Every client is built
+come from the shared loopback endpoint in tests/wire_faults.py, built through the `faulty_endpoint` fixture,
+which misbehaves per connection and counts each connection as one attempt. Every client is built
 with a zero backoff base, so no test waits; the backoff schedule is not asserted (ledger ruling 10). Every
 error status is retried, 4xx included, because Failure 35 retries error statuses without restriction (ruling
 4); a 200 that is not JSON carries no model reply and is retried as a transport error (ruling 5).
 """
 
-import http
 import json
-import re
-import socket
-import socketserver
-import struct
-import threading
-from collections import deque
 
 import pytest
 
 from jsonrag_eval.clients import ChatMessage, ClientFactory
 from jsonrag_eval.pinned import ResponseCache, RunPaused
 from jsonrag_eval.spend import CostLog
+from wire_faults import closed_port_url, drop_after_request, drop_on_accept, reply, reset_after_request, send
 
 API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
@@ -122,67 +116,10 @@ def pinned_client(tmp_path, base_url, model=DEEPSEEK):
     )
 
 
-# The wire-fault endpoint: one scripted action per connection, each connection one attempt.
+# Wire-fault actions for the shared endpoint: one scripted action per connection, each connection one attempt.
 
-
-def http_reply(status, body, *, declared=None):
-    """The bytes of one HTTP reply; declared states a Content-Length other than the body's own."""
-    length = len(body) if declared is None else declared
-    head = (
-        f"HTTP/1.1 {status} {http.HTTPStatus(status).phrase}\r\n"
-        "Content-Type: application/json\r\n"
-        f"Content-Length: {length}\r\n"
-        "Connection: close\r\n\r\n"
-    )
-    return head.encode() + body
-
-
-def read_request(connection):
-    """Read one whole HTTP request, so that what follows is seen as a reply to it."""
-    received = b""
-    while b"\r\n\r\n" not in received:
-        chunk = connection.recv(65536)
-        if not chunk:
-            return
-        received += chunk
-    head, _, body = received.partition(b"\r\n\r\n")
-    match = re.search(rb"(?i)content-length:\s*(\d+)", head)
-    length = int(match[1]) if match else 0
-    while len(body) < length:
-        chunk = connection.recv(65536)
-        if not chunk:
-            return
-        body += chunk
-
-
-def drop_on_accept(connection):
-    connection.close()
-
-
-def drop_after_request(connection):
-    read_request(connection)
-    connection.close()
-
-
-def reset_after_request(connection):
-    read_request(connection)
-    connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-    connection.close()
-
-
-def send(raw):
-    """Answer the request with raw bytes, then close the connection."""
-
-    def action(connection):
-        read_request(connection)
-        connection.sendall(raw)
-
-    return action
-
-
-GOOD = send(http_reply(200, completion_body("GET /pets", DEEPSEEK).encode()))
-UNSCRIPTED = send(http_reply(418, b'{"error": "no answer scripted for this attempt"}'))
-TRUNCATED_200 = send(http_reply(200, b'{"id": "gen-1763510400-stub", "choi', declared=400))
+GOOD = send(reply(200, completion_body("GET /pets", DEEPSEEK).encode()))
+TRUNCATED_200 = send(reply(200, b'{"id": "gen-1763510400-stub", "choi', declared=400))
 
 TRANSPORT_FAILURES = [
     pytest.param(drop_on_accept, id="connection-dropped-on-accept"),
@@ -190,73 +127,6 @@ TRANSPORT_FAILURES = [
     pytest.param(reset_after_request, id="connection-reset-before-the-reply"),
     pytest.param(TRUNCATED_200, id="200-truncated"),
 ]
-
-
-class _Listener(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
-    daemon_threads = True
-    block_on_close = False
-
-
-class _Handler(socketserver.BaseRequestHandler):
-    def handle(self):
-        self.server.endpoint.serve(self.request)
-
-
-class WireFaultEndpoint:
-    """A loopback endpoint that takes the next scripted action for each connection it accepts, and answers
-    an unscripted connection 418."""
-
-    def __init__(self, script):
-        self.attempts = 0
-        self._script = deque(script)
-        self._lock = threading.Lock()
-        self._server = _Listener(("127.0.0.1", 0), _Handler)
-        self._server.endpoint = self
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-        self.base_url = f"http://127.0.0.1:{self._server.server_address[1]}/api/v1"
-
-    def start(self):
-        self._thread.start()
-
-    def stop(self):
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
-
-    def serve(self, connection):
-        with self._lock:
-            self.attempts += 1
-            action = self._script.popleft() if self._script else UNSCRIPTED
-        connection.settimeout(10.0)
-        try:
-            action(connection)
-        except OSError:
-            return
-
-
-@pytest.fixture
-def wire_fault_endpoint():
-    """Build a started endpoint from the actions given, one per attempt."""
-    started = []
-
-    def build(*script):
-        endpoint = WireFaultEndpoint(script)
-        endpoint.start()
-        started.append(endpoint)
-        return endpoint
-
-    yield build
-    for endpoint in started:
-        endpoint.stop()
-
-
-def closed_port_url():
-    """A loopback address nothing listens on: a pinned provider that is down."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    return f"http://127.0.0.1:{port}/api/v1"
 
 
 @pytest.mark.parametrize(("content", "finish_reason"), REPLIES_THAT_ARRIVE)
@@ -272,7 +142,7 @@ def test_pinned_call_sends_a_reply_that_arrives_once(content, finish_reason, tmp
 def test_pinned_call_returns_the_reply_content_whole(content, tmp_path, provider_stub):
     provider_stub.answer("chat/completions", 200, completion_body(content, DEEPSEEK))
     chat = pinned_client(tmp_path, provider_stub.base_url)
-    assert chat.complete(QUESTION) == content
+    assert chat.complete(QUESTION).content == content
 
 
 @pytest.mark.parametrize(("status", "body", "content_type"), STUB_FAILURES)
@@ -283,7 +153,7 @@ def test_pinned_call_answers_on_the_eighth_attempt_after_seven_failures(
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK))
     chat = pinned_client(tmp_path, provider_stub.base_url)
     answer = chat.complete(QUESTION)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 8)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 8)
 
 
 @pytest.mark.parametrize(("status", "body", "content_type"), STUB_FAILURES)
@@ -313,16 +183,16 @@ def test_pinned_call_counts_every_failure_kind_against_the_same_eight_attempts(t
 
 
 @pytest.mark.parametrize("failure", TRANSPORT_FAILURES)
-def test_pinned_call_answers_after_two_transport_failures(failure, tmp_path, wire_fault_endpoint):
-    endpoint = wire_fault_endpoint(failure, failure, GOOD)
+def test_pinned_call_answers_after_two_transport_failures(failure, tmp_path, faulty_endpoint):
+    endpoint = faulty_endpoint(failure, failure, GOOD)
     chat = pinned_client(tmp_path, endpoint.base_url)
     answer = chat.complete(QUESTION)
-    assert (answer, endpoint.attempts) == ("GET /pets", 3)
+    assert (answer.content, endpoint.attempts) == ("GET /pets", 3)
 
 
 @pytest.mark.parametrize("failure", TRANSPORT_FAILURES)
-def test_pinned_call_pauses_after_eight_transport_failures(failure, tmp_path, wire_fault_endpoint):
-    endpoint = wire_fault_endpoint(*[failure] * 8, GOOD)
+def test_pinned_call_pauses_after_eight_transport_failures(failure, tmp_path, faulty_endpoint):
+    endpoint = faulty_endpoint(*[failure] * 8, GOOD)
     chat = pinned_client(tmp_path, endpoint.base_url)
     with pytest.raises(RunPaused):
         chat.complete(QUESTION)

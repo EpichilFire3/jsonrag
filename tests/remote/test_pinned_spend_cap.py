@@ -9,6 +9,10 @@ it (ledger ruling 7); whether the call whose own cost reaches the cap returns or
 8). Replies come from the provider stub in tests/conftest.py, name the requested model and the provider
 OpenRouter reports for its pinned endpoint (ruling 6), and the cost log is read back as the tab-separated file
 it is published as, by its header's columns. Costs are binary-exact where a sum is compared.
+
+The cost log shows which deployment was paid for (spec Technical constraints: "The cost log records model and
+provider for every paid call ... Rules out: a cost log that cannot show which deployment was paid for."), so
+one case scripts a reply that reports a model and provider other than the pin's, and the row must name those.
 """
 
 import csv
@@ -27,6 +31,10 @@ DEEPSEEK = "deepseek/deepseek-v4.1-flash"
 GEMMA = "google/gemma-4-31b-it"
 GPT_OSS = "openai/gpt-oss-20b"
 REPLY_PROVIDER = {DEEPSEEK: "DeepInfra", GEMMA: "Novita", GPT_OSS: "Groq"}
+# What a reply to a DeepSeek call reports when another deployment served it: neither the pin's model id nor
+# any pinned provider.
+SERVED_MODEL = "deepseek/deepseek-v4.1-flash-20261101"
+SERVED_PROVIDER = "Chutes"
 QUESTION = [ChatMessage(role="user", content="Which operation lists the pets?")]
 FAILURE_BODY = '{"error": {"message": "Provider returned error"}}'
 
@@ -49,9 +57,15 @@ PINS = [
 
 def completion_body(content, model, *, cost):
     """A whole OpenRouter chat completion from the model's pinned endpoint, answering with content."""
+    return served_completion_body(content, model, REPLY_PROVIDER[model], cost=cost)
+
+
+def served_completion_body(content, model, provider, *, cost):
+    """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones
+    that served it."""
     payload = {
         "id": "gen-1763510400-stub",
-        "provider": REPLY_PROVIDER[model],
+        "provider": provider,
         "model": model,
         "object": "chat.completion",
         "created": 1763510400,
@@ -124,7 +138,7 @@ def test_pinned_call_one_cent_below_the_cap_is_sent(tmp_path, provider_stub):
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, cost=0.0078125))
     chat = pinned_client(tmp_path, provider_stub, cost_log_with_spend(tmp_path / "costs.tsv", 2.99))
     answer = chat.complete(QUESTION)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 1)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 1)
 
 
 def test_rerun_continues_the_spend_cap_from_the_existing_cost_log(tmp_path, provider_stub):
@@ -145,6 +159,17 @@ def test_paid_pinned_call_logs_its_model_and_provider(model, provider_name, tmp_
     chat.complete(QUESTION)
     logged = [(row["model"], provider_name in row["provider"].lower()) for row in read_cost_log(log_path)]
     assert logged == [(model, True)]
+
+
+def test_paid_pinned_call_logs_the_model_and_provider_its_reply_reports(tmp_path, provider_stub):
+    log_path = tmp_path / "costs.tsv"
+    provider_stub.answer(
+        "chat/completions", 200, served_completion_body("GET /pets", SERVED_MODEL, SERVED_PROVIDER, cost=0.125)
+    )
+    chat = pinned_client(tmp_path, provider_stub, CostLog(log_path, hard_cap=HARD_CAP))
+    chat.complete(QUESTION)
+    logged = [(row["model"], row["provider"]) for row in read_cost_log(log_path)]
+    assert logged == [(SERVED_MODEL, SERVED_PROVIDER)]
 
 
 def test_retried_pinned_call_logs_one_paid_row(tmp_path, provider_stub):
