@@ -1,7 +1,7 @@
 """The factual tasks of the P2-assembly experiment (the spec's requirements 14 and 15, and 33 for a depth with too few):
 questions generated from W-GURU's specifications with no LLM, each with one atomic answer, then every answer re-derived
 from a fresh read of its source document by pointer. Prints the counts by depth, kind and answer and the re-derivation
-result, and records the tasks.
+result, and records the tasks; on any mismatch it records nothing, names each one and exits 1.
 
     python -m p2_assembly.factual_tasks <corpus directory> <output.json>
 """
@@ -319,10 +319,10 @@ def report(selection: FactualSelection, mismatches: list[str]) -> str:
 def main(corpus: Path, output: Path) -> None:
     selection = select_factual_tasks(corpus)
     mismatches = list_mismatches(corpus, selection.tasks)
-    output.write_text(json.dumps(asdict(selection), indent=1) + "\n", encoding="utf-8")
     print(report(selection, mismatches))
     if mismatches:
         raise SystemExit(1)
+    output.write_text(json.dumps(asdict(selection), indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
