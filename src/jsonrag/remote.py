@@ -29,6 +29,10 @@ class ProviderError(Exception):
         self.body = body
 
 
+class RetriesExhausted(ProviderError):
+    """A transient failure that used all its attempts, as opposed to one that failed the call at once."""
+
+
 class SpendMeter(Protocol):
     def check(self) -> None:
         """Raises when the spend cap is already reached; called before each call is sent."""
@@ -80,14 +84,17 @@ def _send_json(
     backoff: float = BACKOFF_SECONDS,
     required: str | None = None,
     attempts: int = ATTEMPTS,
-    retry_any_status: bool = False,
+    also_retried: frozenset[int] = frozenset(),
+    is_reply: Callable[[dict[str, JsonValue]], bool] = lambda payload: True,
     max_backoff: float = math.inf,
 ) -> dict[str, JsonValue]:
-    """POST body as JSON, or GET when body is None. HTTP 429 and 5xx, a connection that drops, times out or is
-    refused, a reply cut short or not JSON, and a 200 reply whose required key is missing or empty are retried with
-    doubling jittered backoff, each wait at most max_backoff, `attempts` tries in all; any other 4xx raises at once, unless retry_any_status.
-    A failure with no HTTP status raises ProviderError with status 0; a reply that came with a status keeps it.
-    Only an accepted reply is metered: one without usage raises MissingCost."""
+    """POST body as JSON, or GET when body is None. HTTP 429, 5xx and the statuses in also_retried, a connection that
+    drops, times out or is refused, a reply cut short or not JSON, a 200 reply whose required key is missing or empty,
+    and a 200 reply is_reply refuses are retried with doubling jittered backoff, each wait at most max_backoff,
+    `attempts` tries in all, the last failure raising RetriesExhausted; any other 4xx raises ProviderError at once.
+    A failure with no HTTP status raises with status 0; a reply that came with a status keeps it.
+    Every reply that carries the required key is metered, one is_reply refuses included, since the provider
+    billed it: one without usage raises MissingCost."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -120,7 +127,7 @@ def _send_json(
                 text = f"{sent}\n{cut}" if sent else str(cut)
             except (OSError, http.client.HTTPException):
                 text = str(error)
-            if status != 429 and status < 500 and not retry_any_status:
+            if status != 429 and status < 500 and status not in also_retried:
                 raise ProviderError(status, text) from error
         except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
             text = f"{text}\n{error}" if text else str(error)
@@ -131,9 +138,10 @@ def _send_json(
                     priced = _Priced.model_validate(payload)
                     usage = priced.usage or _Usage()
                     meter.record(usage.cost, usage.total_tokens, priced.model, priced.provider)
-                return payload
+                if is_reply(payload):
+                    return payload
         if attempt == attempts:
-            raise ProviderError(status, text) from cause
+            raise RetriesExhausted(status, text) from cause
         time.sleep(min(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5), max_backoff))
 
 
