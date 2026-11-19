@@ -11,6 +11,7 @@ operations, inline-stub rendered, among those whose every render round-trips.
 import json
 import sys
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -20,7 +21,7 @@ import numpy as np
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.factual_tasks import FactualTask
-from p2_assembly.operation import Policy, render_operation
+from p2_assembly.operation import Policy, Render, render_operation
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.tasks import SEED, RequestTask
 
@@ -112,43 +113,72 @@ def decide_cells(round_trip: dict[Serialisation, bool], p95_tokens: dict[Seriali
     return CellDecision(cells, sixth, len(cells) - 1)
 
 
+class RenderChecks(NamedTuple):
+    round_trip: dict[Serialisation, bool]
+    p95_tokens: dict[Serialisation, float]
+    over_cap: list[str]
+
+
+def check_renders(renders: Iterable[tuple[str, Policy, dict[Serialisation, Render]]]) -> RenderChecks:
+    """The round-trip bookkeeping of `freeze_plan`, over renders given as plain values.
+
+    `renders` yields (operation id, policy, the render_operation result for that policy: serialisation to Render); it
+    is read once, lazily. Only the (policy, serialisation) pairs in CHECKED_CELLS are read; the rest are ignored.
+
+    Returns `RenderChecks`:
+    - `round_trip`: per serialisation, True when every checked render of it, in every cell, round-tripped. A
+      serialisation with no checked render that carries a result (all over the cap, or never given) is absent.
+    - `p95_tokens`: per CANDIDATE, p95 o200k_base tokens over its inline-stub renders that have a token count,
+      whether or not they round-tripped; absent when it has none.
+    - `over_cap`: "<policy> <operation id>" for each checked render whose `is_round_trip` is None, once each, in
+      first-seen order. Such a render is not a round-trip failure and is read for nothing else.
+
+    Raises HarnessBugError, after reading every render, when a checked pretty, minified or unquoted render has
+    `is_round_trip` False. The text is "failed round-trip, so no plan is frozen: " followed by
+    "<operation id> <policy> <serialisation>" for each such render, in input order, joined by "; "."""
+    tokens: dict[Serialisation, list[int]] = defaultdict(list)
+    round_trip: dict[Serialisation, bool] = {}
+    over_cap: list[str] = []
+    failures: list[str] = []
+    for operation, policy, by_serialisation in renders:
+        for serialisation, render in by_serialisation.items():
+            if Cell(policy, serialisation) not in CHECKED_CELLS:
+                continue
+            if render.is_round_trip is None:
+                item = f"{policy} {operation}"
+                if item not in over_cap:
+                    over_cap.append(item)
+                continue
+            if not render.is_round_trip and serialisation in REQUIRED:
+                failures.append(f"{operation} {policy} {serialisation}")
+            round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
+            if policy == ANCHOR.policy and render.tokens is not None:
+                tokens[serialisation].append(render.tokens)
+    if failures:
+        raise HarnessBugError("failed round-trip, so no plan is frozen: " + "; ".join(failures))
+    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
+    return RenderChecks(round_trip, p95, over_cap)
+
+
 def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[FactualTask]) -> Plan2b:
-    """Render every 2b task operation once per policy of CHECKED_CELLS, one document held at a time, check round-trip
-    for each serialisation in each cell it is sent in, then hand the results and the candidates' p95 tokens (inline-stub)
-    to `decide_cells`. A render over the node cap is recorded in `over_cap`, not counted as a failure. Raises
-    HarnessBugError naming each failing operation,
-    policy and serialisation when pretty, minified or unquoted fails round-trip in any 2b cell; `main` then writes no
-    plan and exits with the error."""
+    """Render every 2b task operation once per policy of CHECKED_CELLS, one document held at a time, check the renders
+    with `check_renders`, then hand its round-trip results and p95 tokens to `decide_cells`. Raises HarnessBugError as
+    `check_renders` does; `main` then writes no plan and exits with the error."""
     workload = corpus / "w-guru"
     operations: dict[str, set[str]] = defaultdict(set)
     for task in (*requests, *factuals):
         operations[task.doc].add(task.operation)
     policies = list(dict.fromkeys(cell.policy for cell in CHECKED_CELLS))
-    tokens: dict[Serialisation, list[int]] = defaultdict(list)
-    round_trip: dict[Serialisation, bool] = {}
-    over_cap: list[str] = []
-    failures: list[str] = []
-    for doc, ids in sorted(operations.items()):
-        source = load(workload, doc)
-        graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
-        for operation in sorted(ids):
-            for policy in policies:
-                for serialisation, render in render_operation(graph, operation, policy).items():
-                    if Cell(policy, serialisation) not in CHECKED_CELLS:
-                        continue
-                    if render.is_round_trip is None:
-                        item = f"{policy} {operation}"
-                        if item not in over_cap:
-                            over_cap.append(item)
-                        continue
-                    if not render.is_round_trip and serialisation in REQUIRED:
-                        failures.append(f"{operation} {policy} {serialisation}")
-                    round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
-                    if policy == ANCHOR.policy and render.tokens is not None:
-                        tokens[serialisation].append(render.tokens)
-    if failures:
-        raise HarnessBugError("failed round-trip, so no plan is frozen: " + "; ".join(failures))
-    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
+
+    def renders() -> Iterator[tuple[str, Policy, dict[Serialisation, Render]]]:
+        for doc, ids in sorted(operations.items()):
+            source = load(workload, doc)
+            graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
+            for operation in sorted(ids):
+                for policy in policies:
+                    yield operation, policy, render_operation(graph, operation, policy)
+
+    round_trip, p95, over_cap = check_renders(renders())
     cells, sixth, holm = decide_cells(round_trip, p95)
     return Plan2b(SEED, requests, factuals, cells, p95, round_trip, over_cap, sixth, holm)
 
