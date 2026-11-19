@@ -35,7 +35,6 @@ TOKENIZERS = {
 COUNTED = ("o200k_base", *TOKENIZERS)
 WORKLOADS: tuple[Workload, ...] = ("w-big", "w-guru")
 POLICIES: tuple[Policy, ...] = get_args(Policy)
-SERIALISATIONS: tuple[Serialisation, ...] = get_args(Serialisation)
 Status = Literal["complete", "budget", "stalled"]
 PROGRESS_EVERY = 100  # operations between progress lines
 
@@ -149,7 +148,8 @@ class Measurements:
     def measure(
         self, workload: Workload, document: str, graph: UnitGraph, operation_id: str, progress: Callable[[str], None]
     ) -> None:
-        name = next(unit.display_name for unit in graph.units if unit.id == operation_id)
+        operation = find_operation(graph, operation_id)
+        name = operation.display_name
         references = measure_references(graph, operation_id)
         shares = self.shares[workload]
         for policy in POLICIES:
@@ -170,9 +170,11 @@ class Measurements:
             if first.is_over_cap or first.library_failure:
                 reason = "library failure" if first.library_failure else "over the node cap"
                 self.excluded.append(Excluded(workload, document, name, policy, reason, first.library_failure or ""))
-            if policy == "pointers" and first.tokens is not None:
-                node = copy_inherited(find_operation(graph, operation_id), graph)
-                shares.total_tokens += first.tokens
+            minified = renders["minified"].tokens
+            if policy == "pointers" and minified is not None:
+                # Both sides of the share are minified o200k_base tokens: the `x-` members are counted as minified JSON.
+                node = copy_inherited(operation, graph)
+                shares.total_tokens += minified
                 shares.extension_tokens += sum(
                     count_o200k_tokens(
                         f"{json.dumps(key)}:{json.dumps(value, separators=(',', ':'), ensure_ascii=False)}"
@@ -197,7 +199,7 @@ class Measurements:
             row: list[object] = [workload, policy, serialisation, len(cells), len(cells) - len(measured)]
             for name in COUNTED:
                 counts = [cell.tokens[name] for cell in measured if cell.tokens]
-                row += [f"{stat:.0f}" for stat in _summary(counts)]
+                row += [f"{stat:.0f}" if stat is not None else "" for stat in _summary(counts)]
             o200k = [cell.tokens["o200k_base"] for cell in measured if cell.tokens]
             row += [f"{sum(count <= budget for count in o200k) / len(cells):.4f}" for budget in BUDGETS.values()]
             row.append(
@@ -226,10 +228,10 @@ class Measurements:
         return _tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
 
 
-def _summary(counts: Sequence[int]) -> tuple[float, float, float]:
-    """Median, p95 and maximum; empty when nothing was measured."""
+def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, None, None]:
+    """Median, p95 and maximum; None for each when nothing was measured, written as an empty field."""
     if not counts:
-        return float("nan"), float("nan"), float("nan")
+        return None, None, None
     median, p95 = np.percentile(counts, [50, 95])
     return float(median), float(p95), float(max(counts))
 
