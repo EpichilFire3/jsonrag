@@ -119,7 +119,13 @@ def test_metered_embed_logs_no_cost_for_a_reply_without_its_payload(
 def test_fail_closed_meter_never_sees_a_reply_without_its_payload(tmp_path, provider_stub, embedder_arguments):
     log_path = tmp_path / "costs.tsv"
     provider_stub.answer("embeddings", 200, ERROR_BODY, times=5)
-    meter = ModelMeter(CostLog(log_path, hard_cap=10.0), price_per_token=None, is_paid=True)
+    meter = ModelMeter(
+        CostLog(log_path, hard_cap=10.0),
+        price_per_token=None,
+        is_paid=True,
+        model=embedder_arguments["model"],
+        provider="local",
+    )
     embedder = HttpEmbedder(**embedder_arguments, routing=DENY, meter=meter, backoff=0.0)
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
@@ -177,14 +183,14 @@ def test_chat_client_answers_after_a_200_that_is_not_an_object(body, provider_st
     provider_stub.answer("chat/completions", 200, body)
     provider_stub.answer_completion("GET /pets", cost=0.125)
     answer = chat_client(llm_arguments).complete(QUESTION)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 2)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 2)
 
 
 def test_chat_client_accepts_a_200_on_the_first_attempt_whatever_its_data_key_holds(provider_stub, llm_arguments):
     reply = {"choices": [{"index": 0, "message": {"role": "assistant", "content": "GET /pets"}}], "data": []}
     provider_stub.answer("chat/completions", 200, json.dumps(reply))
     answer = chat_client(llm_arguments).complete(QUESTION)
-    assert (answer, len(provider_stub.received)) == ("GET /pets", 1)
+    assert (answer.content, len(provider_stub.received)) == ("GET /pets", 1)
 
 
 @pytest.mark.parametrize("body", CREDIT_WITHOUT_PAYLOAD)

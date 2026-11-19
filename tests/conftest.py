@@ -54,6 +54,11 @@ input text, so the embedder conformance suite can run against the stub; any othe
 is answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of
 another scope builds its own through `make_provider_stub`.
 
+The wire-fault endpoint is shared by the remote-client tests that need a fault the provider stub cannot
+make: a connection dropped or reset, or a reply cut short. It lives in tests/wire_faults.py, beside this
+file, whose actions a test file imports for its parametrize tables; `faulty_endpoint` builds started
+endpoints from those actions, one per attempt, and stops them when the test ends.
+
 The network guard `no_hosted_endpoint` is shared too. It refuses every IPv4 and IPv6 connection the
 test process opens. A directory switches it on for all of its tests (tests/retrieval), or a test
 takes it by name (the GPU cache filler's upload tests).
@@ -75,6 +80,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from wire_faults import FaultyEndpoint
 
 from jsonrag import contracts as product_contracts
 from jsonrag.loader import load
@@ -711,6 +717,22 @@ def provider_stub():
     stub.start()
     yield stub
     stub.stop()
+
+
+@pytest.fixture
+def faulty_endpoint():
+    """Build a started wire-fault endpoint from the actions given, one per attempt (tests/wire_faults.py)."""
+    started = []
+
+    def build(*script):
+        endpoint = FaultyEndpoint(script)
+        endpoint.start()
+        started.append(endpoint)
+        return endpoint
+
+    yield build
+    for endpoint in started:
+        endpoint.stop()
 
 
 @pytest.fixture

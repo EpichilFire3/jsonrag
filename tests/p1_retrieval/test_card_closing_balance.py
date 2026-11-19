@@ -117,7 +117,9 @@ class RecordedRunHarness:
             def run(self):
                 harness.runs_started += 1
                 for cost in costs:
-                    self.cost_log.append(cost, estimated=False)
+                    self.cost_log.append(
+                        cost, estimated=False, model="openai/text-embedding-3-large", provider="local"
+                    )
                 return Outcome(status=status, summaries=[], rows={}, failed=[], measured={})
 
         def keep_record(run, outcome, end, permit, directory, timeout):
