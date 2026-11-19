@@ -123,6 +123,11 @@ Modules are listed at module level, not file level.
   `tasks` selects the request-construction tasks from W-GURU (the spec's
   requirement 13 filters, in the seed's order) and records their query ids in
   `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
+  `factual_tasks` generates the 150 factual tasks from W-GURU's specifications
+  with no LLM (50 each at reference depth 0, 1 and 2 or more, at most 2 per
+  operation, under the size limit), re-derives every answer from a fresh read of
+  its document by pointer and records them in `factual_tasks.json`:
+  `python -m p2_assembly.factual_tasks <corpus> <output.json>`.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
