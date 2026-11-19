@@ -316,13 +316,39 @@ def report(selection: FactualSelection, mismatches: list[str]) -> str:
     return "\n".join([*lines, *mismatches])
 
 
-def main(corpus: Path, output: Path) -> None:
-    selection = select_factual_tasks(corpus)
+class MismatchError(Exception):
+    """Raised by record_factual_tasks when a re-derived answer differs from its recorded one. `mismatches` holds one line
+    per differing task (document and pointer, kind, recorded and derived answer), `selection` the selection that was
+    checked. When it is raised the output file has not been written or touched."""
+
+    def __init__(self, selection: FactualSelection, mismatches: list[str]) -> None:
+        super().__init__(f"{len(mismatches)} re-derived answers differ from the recorded ones")
+        self.selection = selection
+        self.mismatches = mismatches
+
+
+def record_factual_tasks(corpus: Path, selection: FactualSelection, output: Path) -> str:
+    """Re-derive every task of the given selection from a fresh read of its document under the corpus directory, and
+    write the selection to `output` as JSON only when no answer differs. Returns the report text. Raises MismatchError,
+    carrying each mismatch, when any differs; the output is then left exactly as it was (an existing record unchanged,
+    none created)."""
     mismatches = list_mismatches(corpus, selection.tasks)
-    print(report(selection, mismatches))
     if mismatches:
-        raise SystemExit(1)
+        raise MismatchError(selection, mismatches)
+    text = report(selection, mismatches)
     output.write_text(json.dumps(asdict(selection), indent=1) + "\n", encoding="utf-8")
+    return text
+
+
+def main(corpus: Path, output: Path) -> None:
+    """Select the factual tasks of the corpus, print the report and record them through record_factual_tasks. On a
+    MismatchError it prints the report with each mismatch named, writes nothing and raises SystemExit(1)."""
+    selection = select_factual_tasks(corpus)
+    try:
+        print(record_factual_tasks(corpus, selection, output))
+    except MismatchError as error:
+        print(report(error.selection, error.mismatches))
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":
