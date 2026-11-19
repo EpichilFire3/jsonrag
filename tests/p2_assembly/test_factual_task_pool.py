@@ -7,8 +7,9 @@ not a member; when the document holds no such value, the question names a member
 
 Each test builds a corpus of its own, laid out as the built corpus is: <corpus>/w-guru holds one specification
 beside queries.jsonl (one query whose gold operations are the specification's four operations), query_meta.jsonl,
-an empty gold_equiv.jsonl and validation.jsonl, and copies of the built corpus's licences.json, sample.json and
-VALIDATION.json. The specification's only enum is ["open", "closed"], repeated in each operation, so the document
+an empty gold_equiv.jsonl and validation.jsonl, a sample.json of its own recording the specification's quartile
+(load_queries refuses a W-GURU query whose document has no quartile), and copies of the built corpus's
+licences.json and VALIDATION.json. The specification's only enum is ["open", "closed"], repeated in each operation, so the document
 holds no value outside its members. Every fact sits at reference depth 0 and the corpus holds at most a few per
 operation, so the depth is short and the generator takes every fact it can hold within at most 2 per operation.
 The query id is a real W-GURU id: one of phase 0's for the pool test, one outside phase 0's for the enum test, read
@@ -28,7 +29,8 @@ PHASE_0_TASK_FILE = CHECKOUT / "experiments" / "phase_0" / "P0-llm-screen" / "ha
 DOCUMENT = "toy.example__1.0.0__openapi.json"
 TOY_PATHS = ("/toys/alpha", "/toys/bravo", "/toys/charlie", "/toys/delta")
 MEMBERS = ["open", "closed"]
-COPIED_W_GURU_FILES = ("licences.json", "sample.json")
+COPIED_W_GURU_FILES = ("licences.json",)
+SAMPLE = {"docs": [{"doc": DOCUMENT, "quartile": 1}], "expansion_2026_11_11": {"docs": []}}
 
 
 def toy_specification():
@@ -69,6 +71,7 @@ def build_hand_corpus(root, built_corpus, query_id):
     write_lines(workload / "query_meta.jsonl", [{"id": query_id, "kind": "op", "persona": None, "author": "claude"}])
     write_lines(workload / "gold_equiv.jsonl", [])
     write_lines(workload / "validation.jsonl", [])
+    (workload / "sample.json").write_text(json.dumps(SAMPLE, indent=2), encoding="utf-8")
     for name in COPIED_W_GURU_FILES:
         shutil.copyfile(built_corpus / "w-guru" / name, workload / name)
     shutil.copyfile(built_corpus / "VALIDATION.json", root / "VALIDATION.json")
