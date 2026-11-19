@@ -12,6 +12,9 @@ count is asserted as a whole number standing alone in the report. Every task ask
 answer, and every name and pointer is spelt in letters, so none of 64, 23, 63 or 27 can appear by accident
 through the counts by kind or by answer. Depth 1's count equals its eligible count, as it must when a depth is
 short; depths 0 and 2 tell a reported count from a reported eligible count.
+
+Only a depth below 50 falls short. Depths 0 and 2 hold 64 and 63 after the fill, 14 and 13 above 50, and neither
+number appears in the report unless a depth above 50 is reported with a shortfall (as 50 - 64 = -14, or as 14).
 """
 
 import re
@@ -58,6 +61,12 @@ DEPTH_COUNTS = [
 ]
 
 
+DEPTH_EXCESSES = [
+    pytest.param(14, id="depth-0-holds-64"),
+    pytest.param(13, id="depth-2-holds-63"),
+]
+
+
 @pytest.fixture
 def short_selection():
     """150 tasks with depth 1 short: 64, 23 and 63 at depths 0, 1 and 2."""
@@ -77,6 +86,17 @@ def test_report_names_the_count_at_each_depth(count, short_selection):
 def test_report_names_how_far_a_depth_fell_short(short_selection):
     text = report(short_selection, [])
     assert re.search(r"(?<!\d)27(?!\d)", text) is not None
+
+
+@pytest.mark.parametrize("excess", DEPTH_EXCESSES)
+def test_report_names_no_shortfall_for_a_depth_holding_more_than_50(excess, short_selection):
+    text = report(short_selection, [])
+    assert re.search(rf"(?<!\d){excess}(?!\d)", text) is None
+
+
+def test_counts_of_an_empty_selection_name_every_depth_with_0():
+    empty = FactualSelection(seed=20261109, eligible={0: 0, 1: 0, 2: 0}, tasks=[])
+    assert empty.counts() == {0: 0, 1: 0, 2: 0}
 
 
 def test_report_of_an_empty_selection_names_a_shortfall_of_50():
