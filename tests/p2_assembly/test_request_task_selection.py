@@ -47,7 +47,7 @@ def contains_ref(node):
     return False
 
 
-def dereferenced(document, node, resolve):
+def follow_reference(document, node, resolve):
     """node with its local $ref followed until it is an object without one; {} when it names nothing."""
     for _ in range(REFERENCE_HOPS):
         if not (isinstance(node, dict) and "$ref" in node):
@@ -56,30 +56,27 @@ def dereferenced(document, node, resolve):
     return node if isinstance(node, dict) else {}
 
 
-def as_object(value):
-    """value when it is an object, otherwise {}: an operation or path item the pointer does not find has nothing."""
-    return value if isinstance(value, dict) else {}
-
-
 def read_operation(task, document, graph, resolve):
     """What the filter checks read for one selected task, from its specification as written."""
     pointer = task.operation.split("#", 1)[1]
     path_item_pointer, method = pointer.rsplit("/", 1)
-    path_item = as_object(resolve(document, path_item_pointer))
-    operation = as_object(resolve(document, pointer))
+    path_item = resolve(document, path_item_pointer)
+    path_item = path_item if isinstance(path_item, dict) else {}
+    operation = resolve(document, pointer)
+    operation = operation if isinstance(operation, dict) else {}
     written_parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]
     return SimpleNamespace(
         query_id=task.query_id,
         method=method,
         path=path_item_pointer[len("/paths/") :].replace("~1", "/").replace("~0", "~"),
-        parameters=[dereferenced(document, parameter, resolve) for parameter in written_parameters],
+        parameters=[follow_reference(document, parameter, resolve) for parameter in written_parameters],
         has_request_body="requestBody" in operation,
         request_side=[written_parameters, operation.get("requestBody")],
         stub_pretty_tokens=count_o200k_tokens(render_operation(graph, task.operation, "inline-stub")["pretty"].text),
     )
 
 
-def has_required_non_path_parameter_or_request_body(read):
+def meets_parameter_or_body_filter(read):
     """The filter of requirement 13, read permissively."""
     return read.has_request_body or any(
         parameter.get("in") in REQUEST_BODY_LOCATIONS
@@ -212,9 +209,7 @@ def test_every_selected_task_operation_is_its_query_gold_operation(selected_oper
 
 
 def test_every_selected_task_has_a_required_non_path_parameter_or_a_request_body(selected_operations):
-    assert [
-        read.query_id for read in selected_operations if not has_required_non_path_parameter_or_request_body(read)
-    ] == []
+    assert [read.query_id for read in selected_operations if not meets_parameter_or_body_filter(read)] == []
 
 
 def test_every_selected_task_has_a_ref_on_the_request_side(selected_operations):

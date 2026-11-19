@@ -52,11 +52,6 @@ DIFFERENCES = [
 ]
 
 
-def whole_number(value):
-    """A pattern for value as a number of its own, not part of a longer one."""
-    return rf"(?<!\d){value}(?!\d)"
-
-
 @pytest.fixture
 def seven_task_selection():
     """A selection of seven tasks, every figure of which differs from the card's."""
@@ -76,10 +71,10 @@ def test_counts_by_depth_are_the_selection_own_tasks_with_3_standing_for_3_or_mo
 @pytest.mark.parametrize(("card", "delta"), DIFFERENCES)
 def test_report_names_each_difference_from_the_card(card, delta, seven_task_selection):
     text = report(seven_task_selection)
-    assert re.search(f"{whole_number(card)}|{whole_number(delta)}", text) is not None
+    assert re.search(rf"(?<!\d){card}(?!\d)|(?<!\d){delta}(?!\d)", text) is not None
 
 
 def test_report_of_an_empty_selection_names_the_card_count():
     empty = Selection(seed=20261109, funnel=[(label, 0) for label, _ in FUNNEL], tasks=[])
     text = report(empty)
-    assert re.search(whole_number(116), text) is not None
+    assert re.search(r"(?<!\d)116(?!\d)", text) is not None
