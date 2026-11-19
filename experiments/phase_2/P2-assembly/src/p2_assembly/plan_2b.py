@@ -48,6 +48,11 @@ FIXED_CELLS = (
 CHECKED_CELLS = (*FIXED_CELLS, *(Cell("inline-stub", name) for name in CANDIDATES))
 
 
+# One checked render without its text: operation id, policy, serialisation, o200k_base tokens, round-trip result.
+# A render with no text (over the node cap) has None for both.
+CheckedRow = tuple[str, Policy, Serialisation, int | None, bool | None]
+
+
 class HarnessBugError(Exception):
     """A serialisation 2b depends on failed round-trip on a task operation: requirement 32 stops the run."""
 
@@ -86,10 +91,32 @@ def load_tasks(requests: Path, factuals: Path) -> tuple[list[RequestTask], list[
     )
 
 
+class PlanNames(NamedTuple):
+    """What the frozen plan holds that stage 2a checks: its sixth serialisation and its task operations."""
+
+    sixth: Serialisation | None
+    operations: frozenset[tuple[str, str]]  # (document, operation id)
+
+
+def read_plan_names(path: Path) -> PlanNames:
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    tasks = (*plan["request_tasks"], *plan["factual_tasks"])
+    return PlanNames(plan["sixth"], frozenset((task["doc"], task["operation"]) for task in tasks))
+
+
 class CellDecision(NamedTuple):
     cells: list[Cell]  # the anchor first
     sixth: Serialisation | None
     holm_contrasts: int  # the non-anchor cells
+
+
+def cheapest_candidate(
+    round_trip: dict[Serialisation, bool], p95_tokens: dict[Serialisation, float]
+) -> Serialisation | None:
+    """Requirement 11: the cheapest of CANDIDATES by p95 tokens among those that round-tripped; None when none did.
+    A candidate absent from either map counts as not measured and is left out."""
+    passed = {name: p95_tokens[name] for name in CANDIDATES if round_trip.get(name, False) and name in p95_tokens}
+    return min(passed, key=lambda name: passed[name]) if passed else None
 
 
 def decide_cells(round_trip: dict[Serialisation, bool], p95_tokens: dict[Serialisation, float]) -> CellDecision:
@@ -107,8 +134,7 @@ def decide_cells(round_trip: dict[Serialisation, bool], p95_tokens: dict[Seriali
     broken = [name for name in REQUIRED if not round_trip.get(name, False)]
     if broken:
         raise HarnessBugError(f"{', '.join(broken)} failed round-trip on a task operation")
-    passed = {name: p95_tokens[name] for name in CANDIDATES if round_trip.get(name, False) and name in p95_tokens}
-    sixth = min(passed, key=lambda name: passed[name]) if passed else None
+    sixth = cheapest_candidate(round_trip, p95_tokens)
     cells = [*FIXED_CELLS, *([Cell("inline-stub", sixth)] if sixth else [])]
     return CellDecision(cells, sixth, len(cells) - 1)
 
@@ -119,45 +145,59 @@ class RenderChecks(NamedTuple):
     over_cap: list[str]
 
 
+def required_failures(rows: Iterable[CheckedRow]) -> list[str]:
+    """ "<operation id> <policy> <serialisation>" of each row where pretty, minified or unquoted failed round-trip, in
+    input order (requirement 32). A row with no text is not a failure."""
+    return [
+        f"{operation} {policy} {serialisation}"
+        for operation, policy, serialisation, _, is_round_trip in rows
+        if serialisation in REQUIRED and is_round_trip is False
+    ]
+
+
+def check_rows(rows: Iterable[CheckedRow]) -> tuple[RenderChecks, list[str]]:
+    """Requirements 11 and 65's bookkeeping over rows, the one place it is written: `freeze_plan` reaches it through
+    `check_renders` and stage 2a over its own rows. Only the (policy, serialisation) pairs in CHECKED_CELLS are read.
+
+    Returns `RenderChecks`, and the `required_failures` among the checked rows; raising on them is the caller's:
+    - `round_trip`: per serialisation, True when every checked row of it, in every cell, round-tripped. A
+      serialisation with no checked row that carries a result (all over the cap, or never given) is absent.
+    - `p95_tokens`: per CANDIDATE, p95 o200k_base tokens over its inline-stub rows that have a token count, whether
+      or not they round-tripped; absent when it has none.
+    - `over_cap`: "<policy> <operation id>" for each checked row whose round-trip result is None, once each, in
+      first-seen order. Such a row is not a round-trip failure and is read for nothing else."""
+    checked = [row for row in rows if Cell(row[1], row[2]) in CHECKED_CELLS]
+    tokens: dict[Serialisation, list[int]] = defaultdict(list)
+    round_trip: dict[Serialisation, bool] = {}
+    over_cap: list[str] = []
+    for operation, policy, serialisation, count, is_round_trip in checked:
+        if is_round_trip is None:
+            item = f"{policy} {operation}"
+            if item not in over_cap:
+                over_cap.append(item)
+            continue
+        round_trip[serialisation] = round_trip.get(serialisation, True) and is_round_trip
+        if policy == ANCHOR.policy and count is not None:
+            tokens[serialisation].append(count)
+    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
+    return RenderChecks(round_trip, p95, over_cap), required_failures(checked)
+
+
 def check_renders(renders: Iterable[tuple[str, Policy, dict[Serialisation, Render]]]) -> RenderChecks:
-    """The round-trip bookkeeping of `freeze_plan`, over renders given as plain values.
-
-    `renders` yields (operation id, policy, the render_operation result for that policy: serialisation to Render); it
-    is read once, lazily. Only the (policy, serialisation) pairs in CHECKED_CELLS are read; the rest are ignored.
-
-    Returns `RenderChecks`:
-    - `round_trip`: per serialisation, True when every checked render of it, in every cell, round-tripped. A
-      serialisation with no checked render that carries a result (all over the cap, or never given) is absent.
-    - `p95_tokens`: per CANDIDATE, p95 o200k_base tokens over its inline-stub renders that have a token count,
-      whether or not they round-tripped; absent when it has none.
-    - `over_cap`: "<policy> <operation id>" for each checked render whose `is_round_trip` is None, once each, in
-      first-seen order. Such a render is not a round-trip failure and is read for nothing else.
+    """`check_rows` over renders given as plain values: (operation id, policy, the render_operation result for that
+    policy: serialisation to Render), read once, lazily.
 
     Raises HarnessBugError, after reading every render, when a checked pretty, minified or unquoted render has
     `is_round_trip` False. The text is "failed round-trip, so no plan is frozen: " followed by
     "<operation id> <policy> <serialisation>" for each such render, in input order, joined by "; "."""
-    tokens: dict[Serialisation, list[int]] = defaultdict(list)
-    round_trip: dict[Serialisation, bool] = {}
-    over_cap: list[str] = []
-    failures: list[str] = []
-    for operation, policy, by_serialisation in renders:
-        for serialisation, render in by_serialisation.items():
-            if Cell(policy, serialisation) not in CHECKED_CELLS:
-                continue
-            if render.is_round_trip is None:
-                item = f"{policy} {operation}"
-                if item not in over_cap:
-                    over_cap.append(item)
-                continue
-            if not render.is_round_trip and serialisation in REQUIRED:
-                failures.append(f"{operation} {policy} {serialisation}")
-            round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
-            if policy == ANCHOR.policy and render.tokens is not None:
-                tokens[serialisation].append(render.tokens)
+    checks, failures = check_rows(
+        (operation, policy, serialisation, render.tokens, render.is_round_trip)
+        for operation, policy, by_serialisation in renders
+        for serialisation, render in by_serialisation.items()
+    )
     if failures:
         raise HarnessBugError("failed round-trip, so no plan is frozen: " + "; ".join(failures))
-    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
-    return RenderChecks(round_trip, p95, over_cap)
+    return checks
 
 
 def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[FactualTask]) -> Plan2b:

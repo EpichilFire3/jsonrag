@@ -2,15 +2,13 @@
 operation, per 2b policy and per serialisation, read from the renders the stage already makes. They name the sixth
 2b cell and give requirement 24's tie-break each cell's p95 tokens over the 2b task operations."""
 
-import json
 from collections.abc import Collection, Iterable, Sequence
-from pathlib import Path
 from typing import Literal, NamedTuple
 
 import numpy as np
 
 from p2_assembly.operation import Policy, Render
-from p2_assembly.plan_2b import ANCHOR, CANDIDATES, REQUIRED, Cell, decide_cells
+from p2_assembly.plan_2b import Cell, PlanNames, cheapest_candidate, check_rows, required_failures
 from p2_assembly.serialisations import Serialisation
 
 ROW_POLICIES: tuple[Policy, ...] = ("inline-stub", "pointers", "budgeted-1k")
@@ -26,34 +24,33 @@ class OperationRow(NamedTuple):
     flag: Literal["over the node cap", "library failure"] | None
 
 
-class PlanNames(NamedTuple):
-    """What the frozen plan holds that stage 2a checks: its sixth serialisation and its task operations."""
+class SixthCheck(NamedTuple):
+    """The sixth cell the rows name against the plan's. `rows` is None when the rows name no cell or the comparison
+    was not made; `measured` of the plan's `expected` task operations have rows."""
 
-    sixth: Serialisation | None
-    operations: frozenset[tuple[str, str]]  # (document, operation id)
+    rows: Serialisation | None
+    plan: Serialisation | None
+    outcome: Literal["same", "differs", "not checked"]
+    measured: int
+    expected: int
 
-
-def read_plan_names(path: Path) -> PlanNames:
-    plan = json.loads(path.read_text(encoding="utf-8"))
-    tasks = (*plan["request_tasks"], *plan["factual_tasks"])
-    return PlanNames(plan["sixth"], frozenset((task["doc"], task["operation"]) for task in tasks))
+    @property
+    def stop(self) -> str:
+        """Both names when they differ, else empty."""
+        if self.outcome != "differs":
+            return ""
+        return f"the rows name {self.rows or 'no sixth cell'} and the plan names {self.plan or 'no sixth cell'}"
 
 
 def make_rows(
     document: str, operation: str, policy: Policy, renders: Iterable[tuple[Serialisation, Render]]
 ) -> list[OperationRow]:
-    return [
-        OperationRow(
-            document,
-            operation,
-            policy,
-            serialisation,
-            render.tokens,
-            render.is_round_trip,
-            "library failure" if render.library_failure else "over the node cap" if render.is_over_cap else None,
-        )
-        for serialisation, render in renders
-    ]
+    rows = []
+    for serialisation, render in renders:
+        outcome = render.outcome
+        flag = None if outcome == "rendered" else outcome
+        rows.append(OperationRow(document, operation, policy, serialisation, render.tokens, render.is_round_trip, flag))
+    return rows
 
 
 def p95_tokens(rows: Iterable[OperationRow], cell: Cell, operations: Collection[tuple[str, str]]) -> float | None:
@@ -67,34 +64,34 @@ def p95_tokens(rows: Iterable[OperationRow], cell: Cell, operations: Collection[
 
 
 def name_sixth(rows: Sequence[OperationRow], operations: Collection[tuple[str, str]]) -> Serialisation | None:
-    """Requirement 11, by the rule the plan applies: the cheapest candidate by inline-stub p95 over `operations`,
-    among those whose every inline-stub render there round-trips."""
-    in_scope = [row for row in rows if row.policy == ANCHOR.policy and (row.document, row.operation) in operations]
-    round_trip: dict[Serialisation, bool] = {}
-    for row in in_scope:
-        if row.is_round_trip is not None:
-            round_trip[row.serialisation] = round_trip.get(row.serialisation, True) and row.is_round_trip
-    p95: dict[Serialisation, float] = {}
-    for name in CANDIDATES:
-        if (value := p95_tokens(in_scope, Cell(ANCHOR.policy, name), operations)) is not None:
-            p95[name] = value
-    return decide_cells(round_trip, p95).sixth
+    """Requirement 11 over the rows of `operations`, by the plan's own rule (`plan_2b.check_rows`); None when no
+    candidate can be named, whatever the rows hold. A required serialisation's failure is `find_stop`'s."""
+    in_scope = [
+        (row.operation, row.policy, row.serialisation, row.tokens, row.is_round_trip)
+        for row in rows
+        if (row.document, row.operation) in operations
+    ]
+    checks, _ = check_rows(in_scope)
+    return cheapest_candidate(checks.round_trip, checks.p95_tokens)
+
+
+def check_sixth(rows: Sequence[OperationRow], plan: PlanNames) -> SixthCheck:
+    """Names the sixth cell from the rows and compares it with the plan's, only when every task operation of the plan
+    has rows; otherwise the comparison is "not checked"."""
+    measured = len({(row.document, row.operation) for row in rows} & plan.operations)
+    if measured < len(plan.operations):
+        return SixthCheck(None, plan.sixth, "not checked", measured, len(plan.operations))
+    named = name_sixth(rows, plan.operations)
+    return SixthCheck(named, plan.sixth, "same" if named == plan.sixth else "differs", measured, measured)
 
 
 def find_stop(rows: Sequence[OperationRow], plan: PlanNames | None) -> str:
     """Why the run stops, or "" when it continues: a pretty, minified or unquoted row that fails round-trip under any
-    policy (requirement 32), else the rows' sixth cell differing from the plan's (requirement 66). Without a plan, or
-    with no row of a task operation (a scratch run on other documents), only the first is checked."""
-    failures = [
-        f"{row.document} {row.operation} {row.policy} {row.serialisation}"
-        for row in rows
-        if row.serialisation in REQUIRED and row.is_round_trip is False
-    ]
+    policy (requirement 32), else the rows' sixth cell differing from the plan's (requirement 66). Without a plan
+    only the first is checked."""
+    failures = required_failures(
+        (row.operation, row.policy, row.serialisation, row.tokens, row.is_round_trip) for row in rows
+    )
     if failures:
         return "failed round-trip, a harness bug: " + "; ".join(failures)
-    if plan is None or not any((row.document, row.operation) in plan.operations for row in rows):
-        return ""
-    named = name_sixth(rows, plan.operations)
-    if named == plan.sixth:
-        return ""
-    return f"the rows name {named or 'no sixth cell'} and the plan names {plan.sixth or 'no sixth cell'}"
+    return check_sixth(rows, plan).stop if plan else ""
