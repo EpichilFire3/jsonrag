@@ -323,8 +323,9 @@ def run_stage_2a(
     """Measure every cell, W-GURU's operations first. The ceiling is the one the record at `ceiling` holds (a
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
-    that was running. A pretty, minified or unquoted row that fails round-trip, or, in a complete run given the frozen
-    plan's names, a sixth cell the rows name differently from the plan, is the result's `stop`; the tables are kept."""
+    that was running. A pretty, minified or unquoted row that fails round-trip, or, given the frozen plan's names, a
+    sixth cell the rows name differently from the plan, is the result's `stop`. It is found when W-GURU is complete,
+    before any W-BIG operation is measured, and the tables and rows measured so far are kept."""
     if limits is None:
         if ceiling is None:
             raise CeilingError("stage 2a needs a ceiling record: pass the path the estimator wrote")
@@ -333,6 +334,7 @@ def run_stage_2a(
     measurements = Measurements(_Counter())
     status: Status = "complete"
     running = ""
+    stop = ""
     try:
         with limits:
             for workload in WORKLOADS:
@@ -342,6 +344,10 @@ def run_stage_2a(
                         measurements.measure(workload, document, graph, operation, limits.progress)
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")
+                # Requirement 66: the rows are complete with W-GURU, so a stop is found before W-BIG is measured.
+                stop = find_stop(measurements.operation_rows, plan)
+                if stop:
+                    break
     except StageStopped as stopped:
         status = stopped.reason
         running = stopped.stage
@@ -354,7 +360,7 @@ def run_stage_2a(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
     }
-    stop = find_stop(measurements.operation_rows, plan if status == "complete" else None)
+    stop = stop or find_stop(measurements.operation_rows, None)
     return Stage2aResult(status, running, tables, measurements.operation_rows, stop)
 
 
