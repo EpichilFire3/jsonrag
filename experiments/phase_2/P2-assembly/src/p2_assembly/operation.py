@@ -4,10 +4,11 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from itertools import islice
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, cast
 from urllib.parse import unquote
 
 import tiktoken
+from langchain_core.utils.json_schema import dereference_refs
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitGraph
@@ -19,6 +20,7 @@ Policy = Literal["deref-control", "pointers", "inline-stub", "budgeted-1k", "bud
 BUDGETS = {"budgeted-1k": 1_000, "budgeted-4k": 4_000, "budgeted-16k": 16_000}
 NODE_CAP = 2_000_000  # requirement 31: an expansion past this is recorded as over the cap and not rendered
 
+JsonObject = dict[str, JsonValue]
 _O200K = tiktoken.get_encoding("o200k_base")
 
 
@@ -46,7 +48,8 @@ class _Expansion(NamedTuple):
 
 class _Expander:
     """Inlines the document's own `$ref`s in a node. Deref-control inlines every occurrence and turns a reference on
-    the expansion path into `{}`, as langchain's dereference_refs does. Otherwise a reference on the path becomes
+    the expansion path into `{}`, as langchain's dereference_refs does; it only measures size, as the library writes
+    deref-control's output. Otherwise a reference on the path becomes
     `$circular` and any other revisit `$seen`; with a depth limit a reference that many hops deep becomes `$omitted`.
     A marker carries the `$ref` as written."""
 
@@ -162,10 +165,17 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         }
     if policy == "pointers":
         return {serialisation: render(node, serialisation) for serialisation in SERIALISATIONS}
+    # The library has no node cap, and a cyclic or shared component can make its output exponential, so the same
+    # expansion is first run here, its tree thrown away, to find out whether it passes the cap.
     expansion = _expand(graph, node, policy == "deref-control", None)
     if expansion is None:
         return {serialisation: Render("", False, 0, is_over_cap=True) for serialisation in SERIALISATIONS}
-    return {serialisation: render(expansion.tree, serialisation) for serialisation in SERIALISATIONS}
+    tree = (
+        dereference_refs(cast(JsonObject, node), full_schema=cast(JsonObject, graph.resolve("")), skip_keys=[])
+        if policy == "deref-control"
+        else expansion.tree
+    )
+    return {serialisation: render(tree, serialisation) for serialisation in SERIALISATIONS}
 
 
 def _keep_deepest(
