@@ -4,8 +4,8 @@ ticket #63 criteria 1 to 4).
 List cost ranks each query's own document under both configurations P1 carried, operation.terse.long.hybrid.off and
 operation.multi-view.none.dense.off, and sums the o200k_base tokens of the top 5, 10 and 20 operations as each 2b cell
 renders them. Retrieval does not pool operations across documents. The table has one row per workload,
-configuration, 2b cell and k: how many lists, how many hold a render with no text (left out of every statistic), how
-many are shorter than k, then mean, p95 and the shares above 4,000 and above 8,000 tokens over every list, a short
+configuration, 2b cell and k: how many lists, how many hold a render with no text (none here; how the statistics treat
+one is tests/p2_assembly/test_list_cost_statistics.py's), how many are shorter than k, then mean, p95 and the shares above 4,000 and above 8,000 tokens over every list, a short
 list summed as it is, and the same four over the full-length lists alone. Means and p95s are whole numbers, shares
 carry 4 decimals and a statistic over no list is an empty field. Shares are compared to within 0.0001.
 
@@ -79,45 +79,79 @@ SHARE = 0.0001
 GROUPS = [(configuration, cell.policy, cell.serialisation) for configuration in CONFIGURATIONS for cell in CELLS]
 
 
-def hello(words):
-    """A description of `words` words, each "hello"."""
-    return " ".join(["hello"] * words)
-
-
-def operation(operation_id, words):
-    """One GET operation answering 200, with a description of `words` words of "hello", or none at 0."""
-    described = {"description": hello(words)} if words else {}
-    return {"operationId": operation_id, **described, "responses": {"200": {"description": "Done"}}}
-
-
-def document(title, operations):
-    """An OpenAPI 3.0.3 document of GET operations, given as (path, operation id, description words)."""
-    return {
-        "openapi": "3.0.3",
-        "info": {"title": title, "version": "1.0.0"},
-        "paths": {path: {"get": operation(operation_id, words)} for path, operation_id, words in operations},
-    }
-
+HELLO_1000 = " ".join(["hello"] * 1000)
+HELLO_10000 = " ".join(["hello"] * 10000)
 
 FIVE_NAME = "five.json"
 TWO_NAME = "two.json"
 ONE_NAME = "one.json"
 
-FIVE = document(
-    "Five kennel reports",
-    [
-        ("/reports/one", "getReportOne", 1000),
-        ("/reports/two", "getReportTwo", 1000),
-        ("/reports/three", "getReportThree", 1000),
-        ("/reports/four", "getReportFour", 1000),
-        ("/reports/five", "getReportFive", 1000),
-    ],
-)
-TWO = document(
-    "Two kennel archives",
-    [("/archives/old", "getOldArchive", 10000), ("/archives/new", "getNewArchive", 10000)],
-)
-ONE = document("One kennel list", [("/kennels", "listKennels", 0)])
+FIVE = {
+    "openapi": "3.0.3",
+    "info": {"title": "Five kennel reports", "version": "1.0.0"},
+    "paths": {
+        "/reports/one": {
+            "get": {
+                "operationId": "getReportOne",
+                "description": HELLO_1000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+        "/reports/two": {
+            "get": {
+                "operationId": "getReportTwo",
+                "description": HELLO_1000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+        "/reports/three": {
+            "get": {
+                "operationId": "getReportThree",
+                "description": HELLO_1000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+        "/reports/four": {
+            "get": {
+                "operationId": "getReportFour",
+                "description": HELLO_1000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+        "/reports/five": {
+            "get": {
+                "operationId": "getReportFive",
+                "description": HELLO_1000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+    },
+}
+TWO = {
+    "openapi": "3.0.3",
+    "info": {"title": "Two kennel archives", "version": "1.0.0"},
+    "paths": {
+        "/archives/old": {
+            "get": {
+                "operationId": "getOldArchive",
+                "description": HELLO_10000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+        "/archives/new": {
+            "get": {
+                "operationId": "getNewArchive",
+                "description": HELLO_10000,
+                "responses": {"200": {"description": "Done"}},
+            }
+        },
+    },
+}
+ONE = {
+    "openapi": "3.0.3",
+    "info": {"title": "One kennel list", "version": "1.0.0"},
+    "paths": {"/kennels": {"get": {"operationId": "listKennels", "responses": {"200": {"description": "Done"}}}}},
+}
 
 SHAS = {
     FIVE_NAME: "1f0e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",

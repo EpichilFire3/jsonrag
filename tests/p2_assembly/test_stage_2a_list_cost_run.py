@@ -8,7 +8,10 @@ counts tokens under the real model tokenizers, so these tests need the network o
 
 Requirement 56: the estimator's units for list cost are queries, sampled per document, 10% rounded up and at least 1
 (requirement 63): 1 of adafruit's 10 decision queries. Had it sampled the document's operations, over 10 of them, it
-would time at least 2.
+would time at least 2. The index build is a step of its own whose unit is the document: one for adafruit.
+
+A document without decision queries gets no index build and no list cost: the small W-GURU document the other stage
+2a run tests use (SMALL_W_GURU) holds none. Its run's clock never moves and notes every step its limits hold.
 
 Requirement 57: stage 2a runs all of its W-GURU work, list cost on W-GURU's decision queries included, before any W-BIG
 work. The run is given kubernetes_swagger.json, a W-BIG document, first and adafruit second, with no plan, behind the
@@ -24,11 +27,12 @@ lists. Each run and estimate is made once for the module.
 import pytest
 
 from jsonrag_eval.queries import load_queries
-from p2_assembly.ceiling import LIST_COST_STEP
+from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP
 from p2_assembly.stage_2a import estimate_stage_2a, run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
 ADAFRUIT = "adafruit.com__2.0.0__swagger.yaml"
+SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 W_BIG_DOCUMENT = "kubernetes_swagger.json"
 CONFIGURATIONS = ("operation.terse.long.hybrid.off", "operation.multi-view.none.dense.off")
 CELLS = [
@@ -74,6 +78,25 @@ def test_estimate_of_list_cost_samples_one_of_a_documents_ten_decision_queries(a
     assert [
         (len(units), set(units) <= adafruit_query_ids) for units in adafruit_estimate.sample[LIST_COST_STEP].values()
     ] == [(1, True)]
+
+
+def test_estimate_of_the_list_index_build_times_one_unit_for_a_document_with_decision_queries(adafruit_estimate):
+    assert [len(units) for units in adafruit_estimate.sample[LIST_INDEX_STEP].values()] == [1]
+
+
+@pytest.fixture(scope="module")
+def small_document_steps(corpus_root, late_after_w_big_clock):
+    """The steps the limits held, in the order first seen, in a run over the small W-GURU document alone."""
+    clock = late_after_w_big_clock(0.0)
+    limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
+    clock.limits = limits
+    reported = []
+    run_stage_2a(documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=corpus_root)
+    return clock.steps
+
+
+def test_stage_2a_builds_no_index_for_a_document_without_decision_queries(small_document_steps):
+    assert [step for step in small_document_steps if " list cost" in step] == []
 
 
 def test_stage_2a_runs_list_cost_on_w_guru_before_any_w_big_work(stopped_in_w_big):

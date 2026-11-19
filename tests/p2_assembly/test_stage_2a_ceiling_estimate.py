@@ -19,6 +19,12 @@ tables step pooled its documents' samples); 120% is 446.4 seconds, 7.44 minutes,
 
 Requirement 63's Given is a "tables" step over forty-five.json, a document of 45 operations, of which 5 are timed;
 beside it one.json holds a single operation, which is timed.
+
+List cost builds a document's index once, before its queries, as a step of its own whose one unit per document is the
+build (Behaviour 10). Here g.json's index build costs 60 seconds and its 20 queries 2 seconds each: the build is timed
+once and scaled by its one unit, 60 seconds, and 2 of the queries are sampled, mean 2, so 40 seconds; the estimate is
+100 seconds (1,240 if the build were scaled by the document's query count). 120% is 120 seconds, a ceiling of 2
+minutes.
 """
 
 import pytest
@@ -41,10 +47,14 @@ A_UNITS = ["a-1", "a-2", "a-3", "a-4"]
 B_UNITS = [f"b-{number:02d}" for number in range(1, 61)]
 C_UNITS = ["c-1", "c-2", "c-3", "c-4", "c-5"]
 UNITS = {"a.json": A_UNITS, "b.json": B_UNITS, "c.json": C_UNITS}
+G_INDEX = "g-index"
+G_QUERIES = [f"g-query-{number:02d}" for number in range(1, 21)]
 UNIT_SECONDS = {
     **dict.fromkeys(A_UNITS, 3.0),
     **dict.fromkeys(B_UNITS, 5.0),
     **dict.fromkeys(C_UNITS, 12.0),
+    G_INDEX: 60.0,
+    **dict.fromkeys(G_QUERIES, 2.0),
 }
 
 OPERATIONS = [f"op-{number:03d}" for number in range(101)]
@@ -110,6 +120,18 @@ def estimate_45_and_1():
     reported = []
     record = estimate_ceiling(steps, COMMIT, clock=timed, report=reported.append)
     return record, timed.names
+
+
+@pytest.fixture(scope="module")
+def index_and_queries_record():
+    """The record the estimator writes for g.json's index build and its 20 queries, as two steps."""
+    clock = WorkClock()
+    steps = [
+        TimedStep(name="list-index", units={"g.json": [G_INDEX]}, run=clock.work),
+        TimedStep(name="list-cost", units={"g.json": G_QUERIES}, run=clock.work),
+    ]
+    reported = []
+    return estimate_ceiling(steps, COMMIT, clock=clock, report=reported.append)
 
 
 @pytest.fixture(scope="module")
@@ -282,3 +304,18 @@ def test_reading_a_record_that_did_not_time_a_required_step_names_the_step(tmp_p
     write_record(hand_record(("tables",)), path)
     with pytest.raises(CeilingError, match="references"):
         read_ceiling(path, required=("tables", "references"))
+
+
+def test_estimate_counts_a_documents_index_build_once_beside_its_extrapolated_queries(index_and_queries_record):
+    assert index_and_queries_record.estimate_seconds == pytest.approx(100.0)
+
+
+def test_ceiling_of_an_index_build_and_its_queries_is_120_percent_rounded_up(index_and_queries_record):
+    assert index_and_queries_record.ceiling_minutes == 2
+
+
+def test_estimate_samples_the_one_index_build_and_10_percent_of_the_queries(index_and_queries_record):
+    assert {
+        step: {document: len(units) for document, units in documents.items()}
+        for step, documents in index_and_queries_record.sample.items()
+    } == {"list-index": {"g.json": 1}, "list-cost": {"g.json": 2}}
