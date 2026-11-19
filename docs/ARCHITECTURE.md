@@ -126,7 +126,10 @@ Modules are listed at module level, not file level.
   tokens under o200k_base and the three models' tokenizers, budget fit,
   field-count-weighted inlined coverage, round-trip, the `x-` token share on
   inline-stub + minified and the once-per-operation versus cycles-only
-  comparison, with over-cap and library-failure renders tabled apart.
+  comparison, with over-cap and library-failure renders tabled apart, and
+  whether each gold field pointer is visible in its operation's render under
+  every policy (`operation.is_field_visible`), tabled per pointer and as a
+  share per workload and policy.
   `ceiling` estimates the stage from a seeded sample of each step's units and
   writes the record whose ceiling (120% of the estimate) the stage requires;
   `stage_limits` enforces that ceiling and the 10-minute stall stop.
