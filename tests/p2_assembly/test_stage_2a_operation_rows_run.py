@@ -5,27 +5,33 @@ Verification: rerunning the decision rule on the recorded tables reproduces the 
 
 Stage 2a writes one row per W-GURU gold operation, per 2b policy (inline-stub, pointers, budgeted-1k) and per
 serialisation, read from the renders it already makes. Once its W-GURU tables are written it names the sixth cell from
-the rows of the 2b task operations; when that name differs from the plan's, the run stops before list cost and stage
-2b, so before any W-BIG operation is measured, and reports both names. The tables and rows measured so far are kept.
+the rows of the 2b task operations and compares it with the plan's, only when every task operation of the plan was
+measured; the result's sixth-cell record holds the rows' name, the plan's, the outcome ("same", "differs" or "not
+checked") and how many of the plan's task operations were measured. When the names differ, the run stops before list
+cost and stage 2b, so before any W-BIG operation is measured, and reports both names. The tables and rows measured so
+far are kept. A run over the whole corpus needs the plan.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture; the run counts tokens under the
 real model tokenizers, so it needs the network or a populated Hugging Face cache. The small W-GURU document,
 sheetlabs.com__vedic-society__1.2__swagger.yaml, has one gold operation, and every one of its renders has text. The
 plans given here name that operation as their task operation; its id is read from a run without a plan, because the
 bundle does not carry it, and the plans name the sixth cell that run's rows name, or another candidate. The planned
-runs are given kubernetes_swagger.json, a W-BIG document, as well; their clock stands at 0 seconds until a W-BIG step
-is seen and then moves 3,660 seconds at every reading, past a 3,600-second budget, so a run that went on into W-BIG
-stops within its first W-BIG renders instead of measuring a large document whole. Each run is made once for the module.
+runs that may go on are given kubernetes_swagger.json, a W-BIG document, as well, behind the shared
+LateAfterWBigClock, so a run that went on into W-BIG stops within its first W-BIG renders instead of measuring a large
+document whole. The whole-corpus run's clock is past its budget at every reading, so a run that did not refuse would
+stop at once. Each run is made once for the module.
 """
 
 import pytest
 
-from p2_assembly.operation_rows import PlanNames, name_sixth
+from p2_assembly.operation_rows import SixthCheck, name_sixth
+from p2_assembly.plan_2b import PlanNames
 from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 W_BIG_DOCUMENT = "kubernetes_swagger.json"
+ABSENT_TASK_OPERATION = ("w-guru-absent.yaml", "getNothing")
 ROW_POLICIES = ["budgeted-1k", "inline-stub", "pointers"]
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 GRID = [(policy, serialisation) for policy in ROW_POLICIES for serialisation in SIX]
@@ -41,33 +47,15 @@ TABLES = [
 RARE_POLL = 3600.0
 
 
-class LateAfterWBigClock:
-    """A clock that notes the step its limits hold at every reading, in the order first seen, and reads 0 seconds
-    until a W-BIG step has been seen; from then on it moves `late` seconds at every reading. `limits` is set once the
-    limits it serves are built."""
+class AlwaysLateClock:
+    """A clock that moves 3,660 seconds at every reading."""
 
-    def __init__(self, late: float) -> None:
+    def __init__(self) -> None:
         self.now = 0.0
-        self.late = late
-        self.limits: StageLimits | None = None
-        self.steps: list[str] = []
 
     def __call__(self) -> float:
-        held = self.limits.stage if self.limits is not None else ""
-        self.steps += [held] if held and held not in self.steps else []
-        self.now += self.late if any(step.startswith("2a w-big/") for step in self.steps) else 0.0
+        self.now += 3660.0
         return self.now
-
-
-def run_documents(corpus_root, documents, plan):
-    """Stage 2a over the documents under the plan given, with a clock that ends any W-BIG work at once; the result
-    and the steps its limits held, in the order first seen."""
-    clock = LateAfterWBigClock(3660.0)
-    limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
-    clock.limits = limits
-    reported = []
-    result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus_root, plan=plan)
-    return result, clock.steps
 
 
 def w_big_steps(steps):
@@ -76,9 +64,25 @@ def w_big_steps(steps):
 
 
 @pytest.fixture(scope="module")
-def unplanned_run(corpus_root):
+def run_documents(corpus_root, late_after_w_big_clock):
+    """Run stage 2a over the documents under the plan given, with a clock that ends any W-BIG work at once; the result
+    and the steps its limits held, in the order first seen."""
+
+    def run(documents, plan):
+        clock = late_after_w_big_clock(3660.0)
+        limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
+        clock.limits = limits
+        reported = []
+        result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus_root, plan=plan)
+        return result, clock.steps
+
+    return run
+
+
+@pytest.fixture(scope="module")
+def unplanned_run(run_documents):
     """The small W-GURU document measured to the end with no plan."""
-    result, _ = run_documents(corpus_root, [SMALL_W_GURU], None)
+    result, _ = run_documents([SMALL_W_GURU], None)
     return result
 
 
@@ -101,15 +105,23 @@ def other_sixth(rows_sixth):
 
 
 @pytest.fixture(scope="module")
-def matched_run(corpus_root, small_operations, rows_sixth):
+def matched_run(run_documents, small_operations, rows_sixth):
     """The W-BIG and small W-GURU documents under a plan naming the sixth cell the rows name."""
-    return run_documents(corpus_root, [W_BIG_DOCUMENT, SMALL_W_GURU], PlanNames(rows_sixth, small_operations))
+    return run_documents([W_BIG_DOCUMENT, SMALL_W_GURU], PlanNames(rows_sixth, small_operations))
 
 
 @pytest.fixture(scope="module")
-def mismatched_run(corpus_root, small_operations, other_sixth):
+def mismatched_run(run_documents, small_operations, other_sixth):
     """The W-BIG and small W-GURU documents under a plan naming another candidate than the rows name."""
-    return run_documents(corpus_root, [W_BIG_DOCUMENT, SMALL_W_GURU], PlanNames(other_sixth, small_operations))
+    return run_documents([W_BIG_DOCUMENT, SMALL_W_GURU], PlanNames(other_sixth, small_operations))
+
+
+@pytest.fixture(scope="module")
+def partly_measured_run(run_documents, small_operations, other_sixth):
+    """The small W-GURU document under a plan naming another candidate and a second task operation, in a document
+    the run is not given."""
+    result, _ = run_documents([SMALL_W_GURU], PlanNames(other_sixth, small_operations | {ABSENT_TASK_OPERATION}))
+    return result
 
 
 def test_stage_2a_writes_one_row_per_policy_and_serialisation_of_the_gold_operation(unplanned_run):
@@ -148,6 +160,16 @@ def test_run_whose_rows_name_the_plans_sixth_continues_into_w_big(matched_run):
     assert (result.stop, len(w_big_steps(steps)) > 0) == ("", True)
 
 
+def test_run_whose_rows_name_the_plans_sixth_records_the_same_sixth_cell(matched_run, rows_sixth):
+    result, _ = matched_run
+    assert result.sixth == SixthCheck(rows=rows_sixth, plan=rows_sixth, outcome="same", measured=1, expected=1)
+
+
+def test_run_stopped_by_the_plan_records_both_sixth_cells_as_differing(mismatched_run, rows_sixth, other_sixth):
+    result, _ = mismatched_run
+    assert result.sixth == SixthCheck(rows=rows_sixth, plan=other_sixth, outcome="differs", measured=1, expected=1)
+
+
 def test_run_stopped_by_the_plan_reports_the_rows_name_and_the_plans_name(mismatched_run, rows_sixth, other_sixth):
     result, _ = mismatched_run
     assert (rows_sixth in result.stop, other_sixth in result.stop) == (True, True)
@@ -176,3 +198,23 @@ def test_rerun_of_the_sixth_cell_rule_on_the_recorded_rows_reproduces_the_name_t
     result, _ = mismatched_run
     rerun = name_sixth(result.operation_rows, small_operations)
     assert (rerun != other_sixth, rerun in result.stop) == (True, True)
+
+
+def test_run_that_did_not_measure_every_task_operation_of_the_plan_records_the_sixth_cell_not_checked(
+    partly_measured_run,
+):
+    sixth = partly_measured_run.sixth
+    assert (sixth.outcome, sixth.measured, sixth.expected) == ("not checked", 1, 2)
+
+
+def test_run_that_did_not_measure_every_task_operation_of_the_plan_does_not_stop(partly_measured_run):
+    assert partly_measured_run.stop == ""
+
+
+def test_whole_corpus_run_without_a_plan_is_refused(corpus_root):
+    limits = StageLimits(
+        budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=AlwaysLateClock(), poll_seconds=RARE_POLL
+    )
+    reported = []
+    with pytest.raises(ValueError, match=r"(?i)plan"):
+        run_stage_2a(documents=None, limits=limits, report=reported.append, root=corpus_root, plan=None)

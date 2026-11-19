@@ -17,14 +17,26 @@ Factual tasks (Behaviour 14 and 15): the factual selection over the built corpus
 both files read it and making it reads every gold operation of W-GURU. Each specification a selected task names is
 loaded once, the way the #60 request-task tests load one: the loader, named by its path relative to the W-GURU
 workload, then the adapter.
+
+Stage 2a's per-operation rows (Addendum 6, requirement 66): operation_row_grid builds hand-made OperationRow values
+for the naming, p95 and stop tests. Each operation has a row under each of the three 2b policies (inline-stub,
+pointers, budgeted-1k) for each of the six serialisations, round-tripping at the counts given and with no flag,
+unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json.
+
+LateAfterWBigClock is shared by the stage 2a runs that are given a W-BIG document beside a small W-GURU one: it notes
+the step its limits hold at every reading and stands at 0 seconds until a W-BIG step is seen, then moves `late`
+seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
 """
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.factual_tasks import select_factual_tasks
+from p2_assembly.operation_rows import OperationRow
+from p2_assembly.stage_limits import StageLimits
 
 MODEL_COUNTS = {"deepseek-v4.1-flash": 50_001, "gemma-4-31b": 50_002, "gpt-oss-20b": 50_003}
 
@@ -81,3 +93,83 @@ def factual_documents(factual_selection, corpus_root, build_loaded):
         name: build_loaded(workload, name, OpenApiAdapter(root=workload))
         for name in sorted({task.doc for task in factual_selection.tasks})
     }
+
+
+ROW_POLICIES = ("inline-stub", "pointers", "budgeted-1k")
+ROW_SERIALISATIONS = ("pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths")
+ROWS_DOCUMENT = "w-guru-orders.json"
+ROWS_LIST_ORDERS = "listOrders"
+ROWS_DELETE_ORDER = "deleteOrder"
+ROWS_TASK_OPERATIONS = frozenset({(ROWS_DOCUMENT, ROWS_LIST_ORDERS), (ROWS_DOCUMENT, ROWS_DELETE_ORDER)})
+
+
+def every_policy(tokens):
+    """Counts per serialisation, the same under each of the three 2b policies."""
+    return {policy: tokens for policy in ROW_POLICIES}
+
+
+def operation_rows(document, operation, tokens, changes=None):
+    """The 18 rows of one operation: every serialisation under the three 2b policies, round-tripping with the count
+    tokens[policy][serialisation] and no flag, with each (policy, serialisation) row in changes altered by the fields
+    given."""
+    changes = changes or {}
+    return [
+        OperationRow(document, operation, policy, serialisation, tokens[policy][serialisation], True, None)._replace(
+            **changes.get((policy, serialisation), {})
+        )
+        for policy in ROW_POLICIES
+        for serialisation in ROW_SERIALISATIONS
+    ]
+
+
+def task_rows(tokens, changes=None, others=()):
+    """The rows of the two task operations at the same counts per serialisation under every policy, with changes
+    made to deleteOrder's rows, then the rows of each other operation in others, given as (document, operation,
+    counts per serialisation, changes)."""
+    return [
+        *operation_rows(ROWS_DOCUMENT, ROWS_LIST_ORDERS, every_policy(tokens)),
+        *operation_rows(ROWS_DOCUMENT, ROWS_DELETE_ORDER, every_policy(tokens), changes),
+        *(
+            row
+            for document, operation, other_tokens, other_changes in others
+            for row in operation_rows(document, operation, every_policy(other_tokens), other_changes)
+        ),
+    ]
+
+
+@pytest.fixture(name="operation_row_grid", scope="session")
+def operation_row_grid_fixture():
+    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use."""
+    return SimpleNamespace(
+        operation_rows=operation_rows,
+        every_policy=every_policy,
+        task_rows=task_rows,
+        document=ROWS_DOCUMENT,
+        list_orders=ROWS_LIST_ORDERS,
+        delete_order=ROWS_DELETE_ORDER,
+        task_operations=ROWS_TASK_OPERATIONS,
+    )
+
+
+class LateAfterWBigClock:
+    """A clock that notes the step its limits hold at every reading, in the order first seen, and reads 0 seconds
+    until a W-BIG step has been seen; from then on it moves `late` seconds at every reading. `limits` is set once the
+    limits it serves are built."""
+
+    def __init__(self, late: float) -> None:
+        self.now = 0.0
+        self.late = late
+        self.limits: StageLimits | None = None
+        self.steps: list[str] = []
+
+    def __call__(self) -> float:
+        held = self.limits.stage if self.limits is not None else ""
+        self.steps += [held] if held and held not in self.steps else []
+        self.now += self.late if any(step.startswith("2a w-big/") for step in self.steps) else 0.0
+        return self.now
+
+
+@pytest.fixture(name="late_after_w_big_clock", scope="session")
+def late_after_w_big_clock_fixture():
+    """LateAfterWBigClock, for module fixtures: call it with the seconds to move once a W-BIG step is seen."""
+    return LateAfterWBigClock

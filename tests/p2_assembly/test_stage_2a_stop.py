@@ -1,25 +1,27 @@
-"""When stage 2a stops the run after its W-GURU tables (.spec/p2-assembly-card.md, Failure 32, Addendum 6
-requirements 65 and 66; ticket #75 criteria 3, 4, 6 and 7).
+"""When stage 2a stops the run (.spec/p2-assembly-card.md, Failure 32, Addendum 6 requirements 65 and 66; ticket #75
+criteria 3, 4, 6 and 7).
 
-A pretty, minified or unquoted row that fails round-trip under any of the three 2b policies stops the run, in any
-combination, because that failure means a harness bug (requirement 32). A candidate's row (ts-like, yaml, flat-paths)
-outside the cells 2b sends is recorded and stops nothing; a render over the node cap counts as over the cap, not as a
-round-trip failure. Once its W-GURU tables are written, stage 2a names the sixth cell from the rows of the 2b task
-operations by requirement 11's rule; when that name differs from the frozen plan's, the run stops and reports both
-names. Without a plan, or with no row of a task operation (a scratch run on other documents), only the round-trip
-rule applies. find_stop returns why the run stops, or "" when it continues; the spec gives no wording for the
-round-trip stop, so only that it stops is asserted.
+A pretty, minified or unquoted row that fails round-trip under any policy stage 2a renders stops the run, in any
+combination, because that failure means a harness bug (requirement 32); the stop names the failing operation, policy
+and serialisation. A candidate's row (ts-like, yaml, flat-paths) outside the cells 2b sends is recorded and stops
+nothing; a render over the node cap or a library failure has no text and is not a round-trip failure. Once its W-GURU
+tables are written, stage 2a names the sixth cell from the rows of the 2b task operations by requirement 11's rule and
+compares it with the frozen plan's, only when every task operation of the plan has rows; when the names differ the run
+stops and reports both. Without a plan only the round-trip rule applies. find_stop returns why the run stops, or ""
+when it continues; check_sixth returns the comparison as a SixthCheck (the rows' name, the plan's, the outcome "same",
+"differs" or "not checked", and how many of the plan's task operations have rows).
 
-Every case is hand-built from OperationRow values: each operation has a row under each 2b policy for each
-serialisation, round-tripping at the counts given (yaml the cheapest candidate unless the case says otherwise), unless
-the case alters a row. The committed plan record, experiments/phase_2/P2-assembly/plan_2b.json, names yaml.
+Every case is hand-built from OperationRow values through the shared operation_row_grid (tests/p2_assembly/
+conftest.py): yaml is the cheapest candidate unless the case says otherwise. The committed plan record,
+experiments/phase_2/P2-assembly/plan_2b.json, names yaml.
 """
 
 from pathlib import Path
 
 import pytest
 
-from p2_assembly.operation_rows import OperationRow, PlanNames, find_stop, read_plan_names
+from p2_assembly.operation_rows import OperationRow, SixthCheck, check_sixth, find_stop
+from p2_assembly.plan_2b import PlanNames, read_plan_names
 
 DOCUMENT = "w-guru-orders.json"
 OTHER_DOCUMENT = "w-guru-billing.json"
@@ -28,8 +30,6 @@ DELETE_ORDER = "deleteOrder"
 LIST_INVOICES = "listInvoices"
 TASK_OPERATIONS = frozenset({(DOCUMENT, LIST_ORDERS), (DOCUMENT, DELETE_ORDER)})
 YAML_PLAN = PlanNames(sixth="yaml", operations=TASK_OPERATIONS)
-POLICIES = ("inline-stub", "pointers", "budgeted-1k")
-SIX = ("pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths")
 COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
 
 YAML_CHEAPEST = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 455, "yaml": 382, "flat-paths": 617}
@@ -37,27 +37,12 @@ TS_LIKE_CHEAPEST = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 
 
 FAILS = {"is_round_trip": False}
 OVER_CAP = {"tokens": None, "is_round_trip": None, "flag": "over the node cap"}
-
-
-def operation_rows(document, operation, tokens, changes=None):
-    """The 18 rows of one operation: every serialisation under the three 2b policies, round-tripping with the count
-    in tokens and no flag, with each (policy, serialisation) row in changes altered by the fields given."""
-    changes = changes or {}
-    return [
-        OperationRow(document, operation, policy, serialisation, tokens[serialisation], True, None)._replace(
-            **changes.get((policy, serialisation), {})
-        )
-        for policy in POLICIES
-        for serialisation in SIX
-    ]
-
-
-def task_rows(tokens, changes=None):
-    """The rows of the two task operations at the same counts, with changes made to deleteOrder's rows."""
-    return [
-        *operation_rows(DOCUMENT, LIST_ORDERS, tokens),
-        *operation_rows(DOCUMENT, DELETE_ORDER, tokens, changes),
-    ]
+LIBRARY_FAILURE = {"tokens": None, "is_round_trip": None, "flag": "library failure"}
+NO_CANDIDATE_PASSES = {
+    ("inline-stub", "ts-like"): FAILS,
+    ("inline-stub", "yaml"): FAILS,
+    ("inline-stub", "flat-paths"): FAILS,
+}
 
 
 @pytest.mark.parametrize(
@@ -74,35 +59,46 @@ def task_rows(tokens, changes=None):
         pytest.param("budgeted-1k", "unquoted", id="budgeted-1k-unquoted"),
     ],
 )
-def test_find_stop_stops_when_a_required_row_fails_round_trip(policy, serialisation):
-    rows = task_rows(YAML_CHEAPEST, {(policy, serialisation): FAILS})
+def test_find_stop_stops_when_a_required_row_fails_round_trip(policy, serialisation, operation_row_grid):
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, {(policy, serialisation): FAILS})
     assert find_stop(rows, None) != ""
 
 
-def test_find_stop_stops_on_required_failures_in_combination():
-    rows = [
-        *operation_rows(DOCUMENT, LIST_ORDERS, YAML_CHEAPEST, {("pointers", "pretty"): FAILS}),
-        *operation_rows(
-            DOCUMENT,
-            DELETE_ORDER,
-            YAML_CHEAPEST,
-            {("budgeted-1k", "unquoted"): FAILS, ("inline-stub", "minified"): FAILS},
-        ),
-    ]
+def test_find_stop_stops_on_required_failures_in_combination(operation_row_grid):
+    rows = operation_row_grid.task_rows(
+        YAML_CHEAPEST,
+        {("budgeted-1k", "unquoted"): FAILS, ("inline-stub", "minified"): FAILS},
+        ((DOCUMENT, LIST_INVOICES, YAML_CHEAPEST, {("pointers", "pretty"): FAILS}),),
+    )
     assert find_stop(rows, None) != ""
 
 
-def test_find_stop_stops_on_a_required_failure_when_rows_and_plan_name_the_same_cell():
-    rows = task_rows(YAML_CHEAPEST, {("inline-stub", "unquoted"): FAILS})
+def test_find_stop_stops_on_a_required_failure_when_rows_and_plan_name_the_same_cell(operation_row_grid):
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, {("inline-stub", "unquoted"): FAILS})
     assert find_stop(rows, YAML_PLAN) != ""
 
 
-def test_find_stop_stops_on_a_required_failure_of_an_operation_outside_the_task_operations():
-    rows = [
-        *task_rows(YAML_CHEAPEST),
-        *operation_rows(OTHER_DOCUMENT, LIST_INVOICES, YAML_CHEAPEST, {("pointers", "minified"): FAILS}),
-    ]
+def test_find_stop_stops_on_a_required_failure_of_an_operation_outside_the_task_operations(operation_row_grid):
+    rows = operation_row_grid.task_rows(
+        YAML_CHEAPEST, others=((OTHER_DOCUMENT, LIST_INVOICES, YAML_CHEAPEST, {("pointers", "minified"): FAILS}),)
+    )
     assert find_stop(rows, YAML_PLAN) != ""
+
+
+@pytest.mark.parametrize(
+    ("policy", "serialisation"),
+    [
+        pytest.param("deref-control", "pretty", id="deref-control-pretty"),
+        pytest.param("budgeted-4k", "minified", id="budgeted-4k-minified"),
+        pytest.param("budgeted-16k", "unquoted", id="budgeted-16k-unquoted"),
+    ],
+)
+def test_find_stop_stops_naming_a_required_failure_under_a_policy_outside_the_grid(
+    policy, serialisation, operation_row_grid
+):
+    failing = OperationRow(OTHER_DOCUMENT, LIST_INVOICES, policy, serialisation, 700, False, None)
+    stop = find_stop([*operation_row_grid.task_rows(YAML_CHEAPEST), failing], None)
+    assert (LIST_INVOICES in stop, policy in stop, serialisation in stop) == (True, True, True)
 
 
 @pytest.mark.parametrize(
@@ -119,58 +115,90 @@ def test_find_stop_stops_on_a_required_failure_of_an_operation_outside_the_task_
     ],
 )
 def test_find_stop_continues_when_a_candidate_row_outside_the_2b_cells_fails_or_is_over_the_cap(
-    policy, serialisation, change
+    policy, serialisation, change, operation_row_grid
 ):
-    rows = task_rows(YAML_CHEAPEST, {(policy, serialisation): change})
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, {(policy, serialisation): change})
     assert find_stop(rows, YAML_PLAN) == ""
 
 
 @pytest.mark.parametrize(
-    ("policy", "serialisation"),
+    ("policy", "serialisation", "change"),
     [
-        pytest.param("inline-stub", "pretty", id="inline-stub-pretty"),
-        pytest.param("pointers", "minified", id="pointers-minified"),
-        pytest.param("budgeted-1k", "unquoted", id="budgeted-1k-unquoted"),
+        pytest.param("inline-stub", "pretty", OVER_CAP, id="inline-stub-pretty-over-the-cap"),
+        pytest.param("pointers", "minified", OVER_CAP, id="pointers-minified-over-the-cap"),
+        pytest.param("budgeted-1k", "unquoted", OVER_CAP, id="budgeted-1k-unquoted-over-the-cap"),
+        pytest.param("inline-stub", "minified", LIBRARY_FAILURE, id="inline-stub-minified-library-failure"),
+        pytest.param("pointers", "pretty", LIBRARY_FAILURE, id="pointers-pretty-library-failure"),
+        pytest.param("budgeted-1k", "minified", LIBRARY_FAILURE, id="budgeted-1k-minified-library-failure"),
     ],
 )
-def test_find_stop_does_not_stop_on_a_required_row_over_the_cap(policy, serialisation):
-    rows = task_rows(YAML_CHEAPEST, {(policy, serialisation): OVER_CAP})
+def test_find_stop_does_not_stop_on_a_required_row_with_no_text(policy, serialisation, change, operation_row_grid):
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, {(policy, serialisation): change})
     assert find_stop(rows, YAML_PLAN) == ""
 
 
-def test_find_stop_continues_when_rows_and_plan_both_name_yaml():
-    assert find_stop(task_rows(YAML_CHEAPEST), YAML_PLAN) == ""
+def test_find_stop_continues_when_rows_and_plan_both_name_yaml(operation_row_grid):
+    assert find_stop(operation_row_grid.task_rows(YAML_CHEAPEST), YAML_PLAN) == ""
 
 
-def test_find_stop_stops_reporting_both_names_when_rows_name_ts_like_and_plan_names_yaml():
-    stop = find_stop(task_rows(TS_LIKE_CHEAPEST), YAML_PLAN)
+def test_find_stop_stops_reporting_both_names_when_rows_name_ts_like_and_plan_names_yaml(operation_row_grid):
+    stop = find_stop(operation_row_grid.task_rows(TS_LIKE_CHEAPEST), YAML_PLAN)
     assert ("ts-like" in stop, "yaml" in stop) == (True, True)
 
 
-def test_find_stop_names_the_sixth_from_task_operation_rows_only():
+def test_find_stop_names_the_sixth_from_task_operation_rows_only(operation_row_grid):
     # On listInvoices, not a task operation, ts-like is the cheapest; over the task operations yaml is.
-    rows = [*task_rows(YAML_CHEAPEST), *operation_rows(DOCUMENT, LIST_INVOICES, TS_LIKE_CHEAPEST)]
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, others=((DOCUMENT, LIST_INVOICES, TS_LIKE_CHEAPEST, None),))
     assert find_stop(rows, YAML_PLAN) == ""
 
 
-def test_find_stop_stops_when_rows_name_no_cell_and_the_plan_names_yaml():
-    rows = task_rows(
-        YAML_CHEAPEST,
-        {("inline-stub", "ts-like"): FAILS, ("inline-stub", "yaml"): FAILS, ("inline-stub", "flat-paths"): FAILS},
-    )
+def test_find_stop_stops_when_rows_name_no_cell_and_the_plan_names_yaml(operation_row_grid):
+    rows = operation_row_grid.task_rows(YAML_CHEAPEST, NO_CANDIDATE_PASSES)
     assert "yaml" in find_stop(rows, YAML_PLAN)
 
 
-def test_find_stop_checks_only_round_trip_without_a_plan():
-    assert find_stop(task_rows(TS_LIKE_CHEAPEST), None) == ""
+def test_find_stop_checks_only_round_trip_without_a_plan(operation_row_grid):
+    assert find_stop(operation_row_grid.task_rows(TS_LIKE_CHEAPEST), None) == ""
 
 
-def test_find_stop_checks_only_round_trip_when_no_row_is_a_task_operation():
+def test_find_stop_checks_only_round_trip_when_no_row_is_a_task_operation(operation_row_grid):
     rows = [
-        *operation_rows(OTHER_DOCUMENT, LIST_INVOICES, TS_LIKE_CHEAPEST),
-        *operation_rows(OTHER_DOCUMENT, LIST_ORDERS, TS_LIKE_CHEAPEST),
+        *operation_row_grid.operation_rows(
+            OTHER_DOCUMENT, LIST_INVOICES, operation_row_grid.every_policy(TS_LIKE_CHEAPEST)
+        ),
+        *operation_row_grid.operation_rows(
+            OTHER_DOCUMENT, LIST_ORDERS, operation_row_grid.every_policy(TS_LIKE_CHEAPEST)
+        ),
     ]
     assert find_stop(rows, YAML_PLAN) == ""
+
+
+def test_check_sixth_records_the_same_name_when_rows_and_plan_both_name_yaml(operation_row_grid):
+    assert check_sixth(operation_row_grid.task_rows(YAML_CHEAPEST), YAML_PLAN) == SixthCheck(
+        rows="yaml", plan="yaml", outcome="same", measured=2, expected=2
+    )
+
+
+def test_check_sixth_records_both_names_when_they_differ(operation_row_grid):
+    assert check_sixth(operation_row_grid.task_rows(TS_LIKE_CHEAPEST), YAML_PLAN) == SixthCheck(
+        rows="ts-like", plan="yaml", outcome="differs", measured=2, expected=2
+    )
+
+
+def test_check_sixth_stop_reports_both_names_when_they_differ(operation_row_grid):
+    stop = check_sixth(operation_row_grid.task_rows(TS_LIKE_CHEAPEST), YAML_PLAN).stop
+    assert ("ts-like" in stop, "yaml" in stop) == (True, True)
+
+
+def test_check_sixth_stop_is_empty_when_the_names_are_the_same(operation_row_grid):
+    assert check_sixth(operation_row_grid.task_rows(YAML_CHEAPEST), YAML_PLAN).stop == ""
+
+
+def test_check_sixth_does_not_compare_when_a_task_operation_of_the_plan_has_no_rows(operation_row_grid):
+    # The plan has a third task operation the rows do not hold; the rows would name ts-like against the plan's yaml.
+    plan = PlanNames(sixth="yaml", operations=TASK_OPERATIONS | {(OTHER_DOCUMENT, LIST_INVOICES)})
+    check = check_sixth(operation_row_grid.task_rows(TS_LIKE_CHEAPEST), plan)
+    assert (check.rows, check.outcome, check.measured, check.expected, check.stop) == (None, "not checked", 2, 3, "")
 
 
 def test_committed_plan_names_yaml_as_the_sixth_cell():
