@@ -138,6 +138,14 @@ Modules are listed at module level, not file level.
   sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
   any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
   over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
+  `list_cost` ranks each W-GURU decision query and W-BIG query within its own
+  document under both configurations P1 carried (operation.terse.long.hybrid.off,
+  operation.multi-view.none.dense.off, on bge-small vectors from the embedding
+  cache) and sums the rendered o200k_base tokens of the top 5, 10 and 20 under each
+  2b cell (the five fixed cells and the sixth), into `stage_2a_list_cost.tsv`: mean,
+  p95, the share above 4,000 and 8,000 tokens, the short and over-cap lists counted
+  apart and the statistics repeated over full-length lists; it runs after each
+  workload's other steps.
   `ceiling` estimates the stage from a seeded sample of each step's units and
   writes the record whose ceiling (120% of the estimate) the stage requires;
   `stage_limits` enforces that ceiling and the 10-minute stall stop.

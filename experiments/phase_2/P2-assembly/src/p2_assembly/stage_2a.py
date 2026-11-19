@@ -1,5 +1,5 @@
 """Stage 2a: the card's 36 cells (6 reference policies x 6 serialisations) measured on every W-BIG operation and every
-W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 9, 31, 40, 41, 46, 55 and 57).
+W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 10, 31, 40, 41, 46, 55 and 57).
 
 `python -m p2_assembly.stage_2a --estimate RECORD` times the stage on a sample and writes the ceiling record;
 `python -m p2_assembly.stage_2a --ceiling RECORD [--output DIR]` runs the stage under the ceiling that record holds.
@@ -20,11 +20,12 @@ from tokenizers import Tokenizer
 from jsonrag.contracts import UnitGraph
 from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
-from jsonrag_eval.queries import Workload, load_queries
+from jsonrag_eval.queries import Query, Workload, load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
-from p1_retrieval.run import CORPUS, find_main_checkout
+from p1_retrieval.run import CORPUS, find_main_checkout, is_decisive
 from p2_assembly.ceiling import (
     FIELDS_STEP,
+    LIST_COST_STEP,
     STAGE_2A_STEPS,
     TABLES_STEP,
     CeilingError,
@@ -36,6 +37,7 @@ from p2_assembly.ceiling import (
     read_ceiling,
     write_record,
 )
+from p2_assembly.list_cost import ListCost, cells_for
 from p2_assembly.operation import (
     BUDGETS,
     Policy,
@@ -102,6 +104,7 @@ class Document(NamedTuple):
     graph: UnitGraph
     operations: list[str]  # the ids of the operations the tables measure
     fields: list[FieldTarget]  # the gold field pointers reachability judges
+    queries: list[Query]  # the queries list cost ranks this document for: W-BIG's, W-GURU's decision queries
 
 
 class Excluded(NamedTuple):
@@ -189,8 +192,18 @@ def _documents(workload: Workload, root: Path, only: Collection[str] | None) -> 
             for query in sorted(queries, key=lambda q: q.id)
             if query.doc == document and query.gold_pointer is not None
         ]
+        size = sum(unit.type == "operation" for unit in graph.units)
+        decision = [
+            query
+            for query in sorted(queries, key=lambda q: q.id)
+            if query.doc == document and (workload == "w-big" or is_decisive(query, "own", size))
+        ]
         yield Document(
-            document, graph, _operations(graph, None if workload == "w-big" else list(gold[document])), fields
+            document,
+            graph,
+            _operations(graph, None if workload == "w-big" else list(gold[document])),
+            fields,
+            decision,
         )
 
 
@@ -394,7 +407,9 @@ def estimate_stage_2a(
     measurements = Measurements(_Counter())
     measurements.counter.count_others("")  # load the tokenizers before the clock starts
 
-    by_label = {f"{workload}/{document}": (workload, found) for (workload, document), found in units.items()}
+    by_label: dict[str, tuple[Workload, Document]] = {
+        f"{workload}/{document}": (workload, found) for (workload, document), found in units.items()
+    }
 
     def run_tables(label: str, operation: str) -> None:
         workload, document = by_label[label]
@@ -415,13 +430,28 @@ def estimate_stage_2a(
         target = next(target for target in document.fields if target.query == query)
         judged.judge_field(workload, document, target, lambda _: None)
 
+    lists = ListCost(cells_for(None))
+
+    def prepare_lists(label: str) -> None:
+        lists.prepare(by_label[label][1])
+
+    def run_lists(label: str, query: str) -> None:
+        workload, document = by_label[label]
+        lists.measure(workload, document, next(q for q in document.queries if q.id == query), lambda _: None)
+
     tables = TimedStep(TABLES_STEP, {label: found.operations for label, (_, found) in by_label.items()}, run_tables)
     fields = TimedStep(
         FIELDS_STEP,
         {label: [target.query for target in found.fields] for label, (_, found) in by_label.items()},
         run_fields,
     )
-    return estimate_ceiling([tables, fields], current_commit(), report=report)
+    queries = TimedStep(
+        LIST_COST_STEP,
+        {label: [query.id for query in found.queries] for label, (_, found) in by_label.items()},
+        run_lists,
+        prepare_lists,
+    )
+    return estimate_ceiling([tables, fields, queries], current_commit(), report=report)
 
 
 def run_stage_2a(
@@ -449,6 +479,7 @@ def run_stage_2a(
         limits = StageLimits(read_ceiling(ceiling, STAGE_2A_STEPS).ceiling_seconds)
     root = root or find_main_checkout() / CORPUS
     measurements = Measurements(_Counter())
+    lists = ListCost(cells_for(plan))
     status: Status = "complete"
     running = ""
     stop = ""
@@ -456,7 +487,8 @@ def run_stage_2a(
     try:
         with limits:
             for workload in WORKLOADS:
-                for document in _documents(workload, root, documents):
+                workload_documents = list(_documents(workload, root, documents))
+                for document in workload_documents:
                     report(f"2a {workload}/{document.name}: {len(document.operations)} operations")
                     field_operations = {target.operation for target in document.fields}
                     for operation in document.operations:
@@ -485,6 +517,14 @@ def run_stage_2a(
                     stop = sixth.stop
                     if stop:
                         break
+                # Requirement 57: list cost is the last of a workload's steps, so W-GURU's is whole before W-BIG starts.
+                for document in workload_documents:
+                    report(f"2a {workload}/{document.name}: list cost of {len(document.queries)} queries")
+                    limits.progress(f"2a {workload}/{document.name} list cost index")
+                    lists.prepare(document)
+                    for query in document.queries:
+                        lists.measure(workload, document, query, limits.progress)
+                    lists.release(document)
     except HarnessBugError as bug:
         stop = str(bug)
     except StageStopped as stopped:
@@ -497,6 +537,7 @@ def run_stage_2a(
         "stage_2a_excluded": measurements.excluded_table(),
         "stage_2a_fields": measurements.field_table(),
         "stage_2a_reachability": measurements.reachability_table(),
+        "stage_2a_list_cost": lists.table(),
         "stage_2a_status": _tsv(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),

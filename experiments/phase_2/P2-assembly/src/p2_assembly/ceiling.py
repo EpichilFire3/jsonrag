@@ -2,7 +2,7 @@
 10% sample of its own units, the time is extrapolated by each document's unit count, and the ceiling is 120% of the
 total, rounded up to the whole minute. The estimate is written as a record the stage reads its ceiling from.
 
-A later step (list cost) joins by being a `TimedStep` in the estimator's list and a name in `STAGE_2A_STEPS`."""
+A later step joins by being a `TimedStep` in the estimator's list and a name in `STAGE_2A_STEPS`."""
 
 import json
 import math
@@ -19,16 +19,20 @@ SAMPLE_PERCENT = 10
 HEADROOM = 1.2
 TABLES_STEP = "tables"
 FIELDS_STEP = "field-reachability"
-STAGE_2A_STEPS = (TABLES_STEP, FIELDS_STEP)  # every step stage 2a runs; the record must have timed each of them
+LIST_COST_STEP = "list-cost"
+# Every step stage 2a runs; the record must have timed each of them.
+STAGE_2A_STEPS = (TABLES_STEP, FIELDS_STEP, LIST_COST_STEP)
 
 
 class TimedStep(NamedTuple):
     """A step of the stage: `units` maps each document to the units the step iterates over there, `run` does the
-    step's work on one unit of one document."""
+    step's work on one unit of one document. `prepare`, when given, does the work a document needs once before its
+    units, and its time counts once per document, not once per unit."""
 
     name: str
     units: Mapping[str, Sequence[str]]
     run: Callable[[str, str], None]
+    prepare: Callable[[str], None] | None = None
 
 
 class CeilingError(Exception):
@@ -72,7 +76,7 @@ def estimate_ceiling(
     report: Callable[[str], None] = print,
 ) -> CeilingRecord:
     """Time every step on its sample and extrapolate: a document's time is its sample's mean time per unit by its
-    unit count."""
+    unit count, plus its one-time preparation."""
     total = 0.0
     sample: dict[str, dict[str, list[str]]] = {}
     for step in steps:
@@ -84,6 +88,10 @@ def estimate_ceiling(
             if not drawn:
                 continue
             started = clock()
+            if step.prepare:
+                step.prepare(document)
+                step_total += clock() - started
+                started = clock()
             for unit in drawn:
                 step.run(document, unit)
             step_total += (clock() - started) / len(drawn) * len(units)
