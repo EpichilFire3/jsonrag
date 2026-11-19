@@ -23,8 +23,6 @@ from p2_assembly.plan_2b import cheapest_candidate, check_rows, decide_cells, re
 
 ORDERS_GET = "w-guru-orders.json#/paths/~1orders/get"
 ORDER_DELETE = "w-guru-orders.json#/paths/~1orders~1{id}/delete"
-POLICIES = ("inline-stub", "pointers", "budgeted-1k")
-TOKENS = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 455, "yaml": 382, "flat-paths": 617}
 P95 = {"ts-like": 455.0, "yaml": 382.0, "flat-paths": 617.0}
 ALL_ROUND_TRIP = {
     "pretty": True,
@@ -35,17 +33,6 @@ ALL_ROUND_TRIP = {
     "flat-paths": True,
 }
 NO_ROUND_TRIP_YAML = {"pretty": True, "minified": True, "unquoted": True, "ts-like": True, "flat-paths": True}
-
-
-def checked_rows(operation, changes=None):
-    """The rows of one operation under the three 2b policies, every serialisation round-tripping at TOKENS, with each
-    (policy, serialisation) row in changes given as its (tokens, round-trip) instead."""
-    changes = changes or {}
-    return [
-        (operation, policy, serialisation, *changes.get((policy, serialisation), (tokens, True)))
-        for policy in POLICIES
-        for serialisation, tokens in TOKENS.items()
-    ]
 
 
 DECISIONS = [
@@ -73,33 +60,33 @@ def test_cheapest_candidate_leaves_out_a_candidate_with_no_p95_tokens():
     assert cheapest_candidate(ALL_ROUND_TRIP, {"ts-like": 455.0, "flat-paths": 617.0}) == "ts-like"
 
 
-def test_check_rows_records_a_failing_candidate_as_the_plan_does():
-    checks, _ = check_rows(checked_rows(ORDERS_GET, {("inline-stub", "yaml"): (382, False)}))
+def test_check_rows_records_a_failing_candidate_as_the_plan_does(operation_row_grid):
+    checks, _ = check_rows(operation_row_grid.checked_rows(ORDERS_GET, {("inline-stub", "yaml"): (382, False)}))
     assert checks.round_trip == {**ALL_ROUND_TRIP, "yaml": False}
 
 
-def test_check_rows_keeps_the_p95_tokens_of_a_failing_candidate_as_the_plan_does():
-    checks, _ = check_rows(checked_rows(ORDERS_GET, {("inline-stub", "yaml"): (382, False)}))
+def test_check_rows_keeps_the_p95_tokens_of_a_failing_candidate_as_the_plan_does(operation_row_grid):
+    checks, _ = check_rows(operation_row_grid.checked_rows(ORDERS_GET, {("inline-stub", "yaml"): (382, False)}))
     assert checks.p95_tokens == pytest.approx(P95)
 
 
-def test_check_rows_returns_a_checked_required_failure_without_raising():
+def test_check_rows_returns_a_checked_required_failure_without_raising(operation_row_grid):
     _, failures = check_rows(
         [
-            *checked_rows(ORDERS_GET, {("inline-stub", "pretty"): (900, False)}),
-            *checked_rows(ORDER_DELETE, {("budgeted-1k", "minified"): (400, False)}),
+            *operation_row_grid.checked_rows(ORDERS_GET, {("inline-stub", "pretty"): (900, False)}),
+            *operation_row_grid.checked_rows(ORDER_DELETE, {("budgeted-1k", "minified"): (400, False)}),
         ]
     )
     assert failures == [f"{ORDERS_GET} inline-stub pretty", f"{ORDER_DELETE} budgeted-1k minified"]
 
 
-def test_check_rows_reads_no_failure_outside_the_cells_2b_sends():
-    _, failures = check_rows(checked_rows(ORDERS_GET, {("pointers", "pretty"): (900, False)}))
+def test_check_rows_reads_no_failure_outside_the_cells_2b_sends(operation_row_grid):
+    _, failures = check_rows(operation_row_grid.checked_rows(ORDERS_GET, {("pointers", "pretty"): (900, False)}))
     assert failures == []
 
 
-def test_check_rows_names_a_checked_row_over_the_cap_by_policy_and_operation():
-    checks, _ = check_rows(checked_rows(ORDERS_GET, {("pointers", "minified"): (None, None)}))
+def test_check_rows_names_a_checked_row_over_the_cap_by_policy_and_operation(operation_row_grid):
+    checks, _ = check_rows(operation_row_grid.checked_rows(ORDERS_GET, {("pointers", "minified"): (None, None)}))
     assert checks.over_cap == [f"pointers {ORDERS_GET}"]
 
 

@@ -21,7 +21,9 @@ workload, then the adapter.
 Stage 2a's per-operation rows (Addendum 6, requirement 66): operation_row_grid builds hand-made OperationRow values
 for the naming, p95 and stop tests. Each operation has a row under each of the three 2b policies (inline-stub,
 pointers, budgeted-1k) for each of the six serialisations, round-tripping at the counts given and with no flag,
-unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json.
+unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json. checked_rows
+builds the same grid as the plan's rows, (operation id, policy, serialisation, tokens, round-trip), the shape
+plan_2b.check_rows and plan_2b.required_failures read.
 
 LateAfterWBigClock is shared by the stage 2a runs that are given a W-BIG document beside a small W-GURU one: it notes
 the step its limits hold at every reading and stands at 0 seconds until a W-BIG step is seen, then moves `late`
@@ -137,13 +139,30 @@ def task_rows(tokens, changes=None, others=()):
     ]
 
 
+CHECKED_TOKENS = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 455, "yaml": 382, "flat-paths": 617}
+
+
+def checked_rows(operation, changes=None):
+    """The plan's rows of one operation, (operation id, policy, serialisation, tokens, round-trip), under the three 2b
+    policies, every serialisation round-tripping at CHECKED_TOKENS, with each (policy, serialisation) row in changes
+    given as its (tokens, round-trip) instead."""
+    changes = changes or {}
+    return [
+        (operation, policy, serialisation, *changes.get((policy, serialisation), (tokens, True)))
+        for policy in ROW_POLICIES
+        for serialisation, tokens in CHECKED_TOKENS.items()
+    ]
+
+
 @pytest.fixture(name="operation_row_grid", scope="session")
 def operation_row_grid_fixture():
-    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use."""
+    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use, and
+    checked_rows, the plan's rows of one operation."""
     return SimpleNamespace(
         operation_rows=operation_rows,
         every_policy=every_policy,
         task_rows=task_rows,
+        checked_rows=checked_rows,
         document=ROWS_DOCUMENT,
         list_orders=ROWS_LIST_ORDERS,
         delete_order=ROWS_DELETE_ORDER,

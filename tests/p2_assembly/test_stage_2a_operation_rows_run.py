@@ -162,12 +162,16 @@ def test_run_whose_rows_name_the_plans_sixth_continues_into_w_big(matched_run):
 
 def test_run_whose_rows_name_the_plans_sixth_records_the_same_sixth_cell(matched_run, rows_sixth):
     result, _ = matched_run
-    assert result.sixth == SixthCheck(rows=rows_sixth, plan=rows_sixth, outcome="same", measured=1, expected=1)
+    assert result.sixth == SixthCheck(
+        rows_sixth=rows_sixth, plan_sixth=rows_sixth, outcome="same", measured=1, expected=1
+    )
 
 
 def test_run_stopped_by_the_plan_records_both_sixth_cells_as_differing(mismatched_run, rows_sixth, other_sixth):
     result, _ = mismatched_run
-    assert result.sixth == SixthCheck(rows=rows_sixth, plan=other_sixth, outcome="differs", measured=1, expected=1)
+    assert result.sixth == SixthCheck(
+        rows_sixth=rows_sixth, plan_sixth=other_sixth, outcome="differs", measured=1, expected=1
+    )
 
 
 def test_run_stopped_by_the_plan_reports_the_rows_name_and_the_plans_name(mismatched_run, rows_sixth, other_sixth):
