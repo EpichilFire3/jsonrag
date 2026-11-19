@@ -120,6 +120,16 @@ Modules are listed at module level, not file level.
   serialisation, with its o200k_base token count and its over-budget and
   over-cap flags; `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
+  `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
+  first, then every W-BIG operation (`python -m p2_assembly.stage_2a
+  [--documents NAME ...] [--output DIR] [--estimate RECORD | --ceiling RECORD]`):
+  tokens under o200k_base and the three models' tokenizers, budget fit,
+  field-count-weighted inlined coverage, round-trip, the `x-` token share on
+  inline-stub + minified and the once-per-operation versus cycles-only
+  comparison, with over-cap and library-failure renders tabled apart.
+  `ceiling` estimates the stage from a seeded sample of each step's units and
+  writes the record whose ceiling (120% of the estimate) the stage requires;
+  `stage_limits` enforces that ceiling and the 10-minute stall stop.
   `tasks` selects the request-construction tasks from W-GURU (the spec's
   requirement 13 filters, in the seed's order) and records their query ids in
   `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
