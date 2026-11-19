@@ -1,2 +1,0 @@
-# Recorded phase 0 tables are exact copies of the runs, and an empty last TSV field is data.
-experiments/phase_0/**/results.tsv -whitespace

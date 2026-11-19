@@ -136,8 +136,9 @@ it truncating two thirds of operation segments; the P1 embedding re-check covers
 
 Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09, amended 2026-11-17): phases 2 and 3 carry
 three models: deepseek/deepseek-v4.1-flash, google/gemma-4-31b-it and openai/gpt-oss-20b. The C1 effect (inline-stub minus pointers)
-had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat, but
-the large and medium models sat at 90-97.5 percent validity, so the spread between models (7.5
+had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat for the large and
+medium models, which sat at 90-97.5 percent validity. gpt-oss-20b did not: its C2 was -7.5 points
+(95% CI [-17.5, 0.0], signs conflict across models) and its validity was 70.0 to 82.5 percent. So the spread between models (7.5
 points, Kimi versus DeepSeek, p = 0.25) is not a demonstrated difference. The user carried one model
 per size class rather than the rule's literal pair (DeepSeek + Kimi). gpt-oss-20b first ran 31 of 40
 tasks before Groq's 200,000 tokens per day stopped it. Card addendum 1 completed that arm (40 of 40,

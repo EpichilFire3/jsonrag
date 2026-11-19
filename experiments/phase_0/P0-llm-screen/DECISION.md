@@ -28,6 +28,5 @@ the control plus medium. The margin is one task, and neither small-minus-control
 significant (p 0.52 and 0.25).
 
 Chose (2026-11-17): carry all three models into phases 2 and 3: DeepSeek V4.1 Flash (control),
-Gemma 4 31B (medium) and gpt-oss-20b (small). The 2026-11-09 decision stands and the small arm is
-added to it.
-Why: the swap rests on a one-task margin, so the user keeps all three rather than dropping Gemma.
+Gemma 4 31B (medium) and gpt-oss-20b (small). This reverses the 2026-11-09 rejection of
+gpt-oss-20b. The user's words: "keep all 3, i'll top up openrouter if required".
