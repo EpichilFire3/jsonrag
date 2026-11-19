@@ -2613,6 +2613,15 @@
   "yaml": 3703.1999999999994,
   "flat-paths": 8618.649999999996
  },
+ "round_trip": {
+  "pretty": true,
+  "minified": true,
+  "yaml": true,
+  "ts-like": true,
+  "flat-paths": true,
+  "unquoted": true
+ },
+ "over_cap": [],
  "sixth": "yaml",
  "holm_contrasts": 5
 }

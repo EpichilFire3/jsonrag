@@ -34,8 +34,8 @@ class Cell(NamedTuple):
 
 
 ANCHOR = Cell("inline-stub", "minified")
-# Requirement 16: the anchor first, then the other five. The sixth is appended by freeze_plan. Deref-control + pretty
-# is measured in 2a only.
+# Requirement 16: the anchor first, then four more; decide_cells appends the sixth. Deref-control + pretty is measured
+# in 2a only.
 FIXED_CELLS = (
     ANCHOR,
     Cell("pointers", "minified"),
@@ -43,6 +43,8 @@ FIXED_CELLS = (
     Cell("inline-stub", "pretty"),
     Cell("inline-stub", "unquoted"),
 )
+# Requirement 65: every serialisation 2b sends, under the policy of each cell it is sent in, is checked for round-trip.
+CHECKED_CELLS = (*FIXED_CELLS, *(Cell("inline-stub", name) for name in CANDIDATES))
 
 
 class HarnessBugError(Exception):
@@ -55,18 +57,25 @@ class Plan2b:
     request_tasks: list[RequestTask]
     factual_tasks: list[FactualTask]  # no query ids, requirement 60
     cells: list[Cell]  # the anchor first
-    p95_tokens: dict[Serialisation, float]  # each candidate that passed round-trip, o200k_base over the task operations
+    p95_tokens: dict[Serialisation, float]  # every candidate with a measured render, round-trip or not
+    round_trip: dict[Serialisation, bool]  # per serialisation: every checked render in every 2b cell round-tripped
+    over_cap: list[str]  # "policy operation" of each checked render over the node cap, not a round-trip failure
     sixth: Serialisation | None  # None when no candidate passed
     holm_contrasts: int  # the non-anchor cells that ran in the six-cell stage
 
-    def render(self) -> str:
-        lines = [f"{len(self.request_tasks)} request tasks, {len(self.factual_tasks)} factual tasks"]
-        lines += [f"cell {n}: {cell.policy} + {cell.serialisation}" for n, cell in enumerate(self.cells, 1)]
-        lines += [f"p95 o200k_base tokens, {name}: {p95:.0f}" for name, p95 in self.p95_tokens.items()]
-        lines.append(
-            f"sixth cell: {self.sixth or 'none passed round-trip'}; Holm family {self.holm_contrasts} contrasts"
-        )
-        return "\n".join(lines)
+
+def report(plan: Plan2b) -> str:
+    """The task counts, the cells, each candidate's p95 tokens with its round-trip result, the renders over the cap,
+    the sixth cell and the size of the Holm family."""
+    lines = [f"{len(plan.request_tasks)} request tasks, {len(plan.factual_tasks)} factual tasks"]
+    lines += [f"cell {n}: {cell.policy} + {cell.serialisation}" for n, cell in enumerate(plan.cells, 1)]
+    lines += [
+        f"p95 o200k_base tokens, {name}: {p95:.0f}, round-trip {'passed' if plan.round_trip.get(name) else 'failed'}"
+        for name, p95 in plan.p95_tokens.items()
+    ]
+    lines += [f"over the node cap, not a round-trip failure: {item}" for item in plan.over_cap]
+    lines.append(f"sixth cell: {plan.sixth or 'none passed round-trip'}; Holm family {plan.holm_contrasts} contrasts")
+    return "\n".join(lines)
 
 
 def load_tasks(requests: Path, factuals: Path) -> tuple[list[RequestTask], list[FactualTask]]:
@@ -97,39 +106,50 @@ def decide_cells(round_trip: dict[Serialisation, bool], p95_tokens: dict[Seriali
     broken = [name for name in REQUIRED if not round_trip.get(name, False)]
     if broken:
         raise HarnessBugError(f"{', '.join(broken)} failed round-trip on a task operation")
-    passed = {name: p95_tokens[name] for name in CANDIDATES if round_trip.get(name, False)}
+    passed = {name: p95_tokens[name] for name in CANDIDATES if round_trip.get(name, False) and name in p95_tokens}
     sixth = min(passed, key=lambda name: passed[name]) if passed else None
     cells = [*FIXED_CELLS, *([Cell("inline-stub", sixth)] if sixth else [])]
     return CellDecision(cells, sixth, len(cells) - 1)
 
 
 def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[FactualTask]) -> Plan2b:
-    """Render every 2b task operation once under inline-stub, one document held at a time, then hand the round-trip
-    results and p95 tokens to `decide_cells`. Raises HarnessBugError when pretty, minified or unquoted fails
-    round-trip on any of them."""
+    """Render every 2b task operation once per policy of CHECKED_CELLS, one document held at a time, check round-trip
+    for each serialisation in each cell it is sent in, then hand the results and the candidates' p95 tokens (inline-stub)
+    to `decide_cells`. A render over the node cap is recorded in `over_cap`, not counted as a failure. Raises
+    HarnessBugError when pretty, minified or unquoted fails round-trip in any 2b cell."""
     workload = corpus / "w-guru"
     operations: dict[str, set[str]] = defaultdict(set)
     for task in (*requests, *factuals):
         operations[task.doc].add(task.operation)
+    policies = list(dict.fromkeys(cell.policy for cell in CHECKED_CELLS))
     tokens: dict[Serialisation, list[int]] = defaultdict(list)
     round_trip: dict[Serialisation, bool] = {}
+    over_cap: list[str] = []
     for doc, ids in sorted(operations.items()):
         source = load(workload, doc)
         graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
         for operation in sorted(ids):
-            for serialisation, render in render_operation(graph, operation, "inline-stub").items():
-                round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
-                if render.is_round_trip and render.tokens is not None:
-                    tokens[serialisation].append(render.tokens)
-    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if round_trip.get(name, False)}
+            for policy in policies:
+                for serialisation, render in render_operation(graph, operation, policy).items():
+                    if Cell(policy, serialisation) not in CHECKED_CELLS:
+                        continue
+                    if render.is_round_trip is None:
+                        item = f"{policy} {operation}"
+                        if item not in over_cap:
+                            over_cap.append(item)
+                        continue
+                    round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
+                    if policy == ANCHOR.policy and render.tokens is not None:
+                        tokens[serialisation].append(render.tokens)
+    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if tokens[name]}
     cells, sixth, holm = decide_cells(round_trip, p95)
-    return Plan2b(SEED, requests, factuals, cells, p95, sixth, holm)
+    return Plan2b(SEED, requests, factuals, cells, p95, round_trip, over_cap, sixth, holm)
 
 
 def main(corpus: Path, requests: Path, factuals: Path, output: Path) -> None:
     plan = freeze_plan(corpus, *load_tasks(requests, factuals))
     output.write_text(json.dumps(asdict(plan), indent=1) + "\n", encoding="utf-8")
-    print(plan.render())
+    print(report(plan))
 
 
 if __name__ == "__main__":
