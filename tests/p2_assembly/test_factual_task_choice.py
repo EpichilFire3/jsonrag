@@ -11,6 +11,12 @@ Each scenario is a hand-built set of candidates, written as (the depths of one o
 operations). Every expected count is derived by hand from those bounds and is the only split they allow: where one
 other depth holds exactly 50, or every depth is held to what it can hold, the fill can come from one place only.
 No candidate is deeper than 2, because whether a task's depth is raw or folded into 2 is not stated.
+
+Kinds are chosen least-used first, one choice at a time, within the per-depth and per-operation limits (Addendum 5,
+requirement 61). The kind scenarios give depth 0 kinds in unequal supply, one task per operation, and give depths 1
+and 2 kinds depth 0 does not have, so the expected counts are the same whether "least used" is counted within the
+depth or across the selection, and whichever kind wins a tie. Choosing one at a time, the least used kind next,
+uses the kinds evenly until the scarcest runs out, then the rest evenly.
 """
 
 from collections import Counter
@@ -46,6 +52,59 @@ def candidates_of(shape):
             operation = f"atlas.yaml#/paths/~1op{len(candidates)}/get"
             candidates[operation] = [field_task(operation, depth, index) for index, depth in enumerate(depths)]
     return candidates
+
+
+KIND_ANSWERS = {
+    "required": (None, True),
+    "type": (None, "string"),
+    "default": (None, "none"),
+    "minimum": (None, 1),
+    "maximum": (None, 100),
+    "enum": ("active", True),
+}
+
+
+def kind_task(operation, depth, kind):
+    """A task of the given kind about the operation's first parameter, with an answer of that kind."""
+    pointer = operation.split("#", 1)[1]
+    logical = f"{pointer}/parameters/0/schema"
+    subject, answer = KIND_ANSWERS[kind]
+    return FactualTask(
+        doc="atlas.yaml",
+        operation=operation,
+        kind=kind,
+        logical=logical,
+        physical=logical,
+        subject=subject,
+        depth=depth,
+        answer=answer,
+        question=f"What is the {kind} of the schema at {logical}?",
+    )
+
+
+def kind_candidates(shape):
+    """Candidates keyed by operation id: for each (depth, kind, operations) entry, that many operations, each holding
+    one task of that kind at that depth."""
+    candidates = {}
+    for depth, kind, operations in shape:
+        for _ in range(operations):
+            operation = f"atlas.yaml#/paths/~1kind{len(candidates)}/get"
+            candidates[operation] = [kind_task(operation, depth, kind)]
+    return candidates
+
+
+KIND_SCENARIOS = [
+    pytest.param(
+        ((0, "required", 100), (0, "minimum", 25), (1, "type", 60), (2, "default", 60)),
+        {"required": 25, "minimum": 25, "type": 50, "default": 50},
+        id="two-kinds-at-depth-0-even-until-minimum-runs-out",
+    ),
+    pytest.param(
+        ((0, "required", 100), (0, "minimum", 20), (0, "enum", 10), (1, "type", 60), (2, "default", 60)),
+        {"required": 20, "minimum": 20, "enum": 10, "type": 50, "default": 50},
+        id="three-kinds-at-depth-0-enum-runs-out-at-10-then-even",
+    ),
+]
 
 
 def depth_counts(tasks):
@@ -113,3 +172,9 @@ def test_every_chosen_task_is_a_candidate_chosen_once(shape, expected):
 
 def test_the_same_candidates_give_the_same_list(first_choice):
     assert choose_factual_tasks(candidates_of(DEPTH_1_SHORT_BY_27)) == first_choice
+
+
+@pytest.mark.parametrize(("shape", "expected"), KIND_SCENARIOS)
+def test_choice_takes_the_least_used_kind_first(shape, expected):
+    chosen = choose_factual_tasks(kind_candidates(shape))
+    assert dict(Counter(task.kind for task in chosen)) == expected

@@ -12,6 +12,13 @@ The corpus is read-only data, read for real through the shared corpus_root fixtu
 for the session (tests/p2_assembly/conftest.py); one test makes it a second time with every network connection
 refused, which is how "no LLM call" is observed, since the network is the only way to reach one. The size limit
 is checked by rendering each selected operation from its specification and counting the tokens here.
+
+Addendum 5 (requirements 60 and 61): no query id is recorded for a factual task. A factual question names its fact
+by its logical pointer within the operation, written as if every $ref were replaced by its target, so no logical
+pointer passes through a $ref and no question names the place a reference led to; the answer is never a pointer.
+An enum question answered false names a value taken from another enum in the same document that is not a member.
+Each document's enum values are gathered here from the specification as the loader parses it, in both the str and
+the JSON spelling, so a subject spelt either way is found.
 """
 
 import json
@@ -54,6 +61,23 @@ def operation_method_and_path(operation):
 def json_rows(rows):
     """Rows as canonical JSON text, sorted, so two task lists compare by value and JSON type, in any order."""
     return sorted(json.dumps(row, sort_keys=True) for row in rows)
+
+
+def enum_value_spellings(node):
+    """Every value of every enum list under node, spelt with str() and as JSON text."""
+    if isinstance(node, dict):
+        members = node["enum"] if isinstance(node.get("enum"), list) else []
+        own = {spelling for value in members for spelling in (str(value), json.dumps(value, default=str))}
+        return own.union(*(enum_value_spellings(value) for value in node.values()))
+    if isinstance(node, list):
+        return set().union(*(enum_value_spellings(value) for value in node))
+    return set()
+
+
+@pytest.fixture(scope="module")
+def document_enum_values(factual_documents):
+    """The spellings of every enum value of each selected task's specification, by document name."""
+    return {name: enum_value_spellings(loaded.document) for name, loaded in factual_documents.items()}
 
 
 @pytest.fixture(scope="module")
@@ -169,3 +193,41 @@ def test_main_records_the_nine_fields_of_every_task(written_record):
 def test_committed_record_lists_the_selection_tasks(factual_selection):
     committed = json.loads(COMMITTED_RECORD.read_text(encoding="utf-8"))
     assert json_rows(committed["tasks"]) == json_rows(asdict(task) for task in factual_selection.tasks)
+
+
+def test_main_records_no_query_id(written_record):
+    keys = [*written_record, *(key for row in written_record["tasks"] for key in row)]
+    assert sorted({key for key in keys if "query" in key.lower()}) == []
+
+
+def test_no_task_logical_pointer_passes_through_a_ref(factual_selection):
+    assert [
+        (task.operation, task.logical) for task in factual_selection.tasks if "$ref" in task.logical.split("/")
+    ] == []
+
+
+def test_no_question_names_the_physical_pointer_of_a_referenced_fact(factual_selection):
+    assert [
+        (task.operation, task.physical, task.question)
+        for task in factual_selection.tasks
+        if task.depth >= 1 and task.physical != task.logical and task.physical in task.question
+    ] == []
+
+
+def test_no_task_answer_is_a_pointer(factual_selection):
+    assert [
+        (task.operation, task.kind, task.answer)
+        for task in factual_selection.tasks
+        if isinstance(task.answer, str)
+        and (task.answer.startswith("#/") or task.answer in (task.logical, task.physical))
+    ] == []
+
+
+def test_every_enum_task_answered_false_names_a_value_of_another_enum_in_its_document(
+    factual_selection, document_enum_values
+):
+    assert [
+        (task.operation, task.logical, task.subject)
+        for task in factual_selection.tasks
+        if task.kind == "enum" and task.answer is False and task.subject not in document_enum_values[task.doc]
+    ] == []
