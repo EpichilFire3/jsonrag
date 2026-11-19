@@ -150,11 +150,6 @@ class _Reader:
         self.skip()
         return self.text[self.position] if self.position < len(self.text) else ""
 
-    def take(self, expected: str) -> None:
-        if self.peek() != expected:
-            raise ValueError(f"expected {expected!r} at {self.position}")
-        self.position += 1
-
     def read_quoted(self) -> str:
         value, self.position = json.JSONDecoder().raw_decode(self.text, self.position)
         return value
@@ -203,7 +198,9 @@ class _Reader:
 
             def read_pair() -> None:
                 key = self.read_key()
-                self.take(":")
+                if self.peek() != ":":
+                    raise ValueError(f"expected ':' at {self.position}")
+                self.position += 1
                 mapping[key] = self.read_value()
 
             self.read_members("}", read_pair)
