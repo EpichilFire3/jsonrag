@@ -62,6 +62,7 @@ class Query(Frozen):
         "files stay, so a hit from any other file still never counts."
     )
     quartile: int | None = Field(description="W-GURU's operation-count quartile of doc; null elsewhere.")
+    kind: str | None = Field(default=None, description="query_meta.jsonl's kind; null where a workload has none.")
 
 
 class _Row(Frozen):
@@ -160,6 +161,7 @@ def load_queries(workload: Workload, root: Path = CORPUS) -> list[Query]:
                 author=author,
                 scope=scope,
                 quartile=quartiles.get(row.doc),
+                kind=meta[qid].kind if with_meta else None,
             )
         )
     return queries

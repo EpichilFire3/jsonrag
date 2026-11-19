@@ -120,6 +120,9 @@ Modules are listed at module level, not file level.
   serialisation, with its o200k_base token count and its over-budget and
   over-cap flags; `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
+  `tasks` selects the request-construction tasks from W-GURU (the spec's
+  requirement 13 filters, in the seed's order) and records their query ids in
+  `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
