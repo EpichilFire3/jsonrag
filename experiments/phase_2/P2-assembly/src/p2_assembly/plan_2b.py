@@ -76,32 +76,54 @@ def load_tasks(requests: Path, factuals: Path) -> tuple[list[RequestTask], list[
     )
 
 
+class CellDecision(NamedTuple):
+    cells: list[Cell]  # the anchor first
+    sixth: Serialisation | None
+    holm_contrasts: int  # the non-anchor cells
+
+
+def decide_cells(round_trip: dict[Serialisation, bool], p95_tokens: dict[Serialisation, float]) -> CellDecision:
+    """Decide the 2b cell list from measurements, with no rendering.
+
+    `round_trip` maps a serialisation to whether every render of it over the task operations round-tripped; a
+    serialisation absent from it counts as not measured and fails. `p95_tokens` maps a serialisation to its p95
+    o200k_base tokens over those operations; only candidates that round-tripped are read from it.
+
+    Raises HarnessBugError when pretty, minified or unquoted did not round-trip (requirement 32). Otherwise the sixth
+    serialisation is the cheapest, by p95 tokens, of the CANDIDATES that round-tripped; the cells are FIXED_CELLS plus
+    inline-stub with the sixth, and the Holm family is every cell but the anchor. When no candidate passed there is no
+    sixth: five cells and a Holm family of four contrasts.
+    """
+    broken = [name for name in REQUIRED if not round_trip.get(name, False)]
+    if broken:
+        raise HarnessBugError(f"{', '.join(broken)} failed round-trip on a task operation")
+    passed = {name: p95_tokens[name] for name in CANDIDATES if round_trip.get(name, False)}
+    sixth = min(passed, key=lambda name: passed[name]) if passed else None
+    cells = [*FIXED_CELLS, *([Cell("inline-stub", sixth)] if sixth else [])]
+    return CellDecision(cells, sixth, len(cells) - 1)
+
+
 def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[FactualTask]) -> Plan2b:
-    """Render every 2b task operation once under inline-stub, one document held at a time. Raises HarnessBugError when
-    pretty, minified or unquoted fails round-trip on any of them."""
+    """Render every 2b task operation once under inline-stub, one document held at a time, then hand the round-trip
+    results and p95 tokens to `decide_cells`. Raises HarnessBugError when pretty, minified or unquoted fails
+    round-trip on any of them."""
     workload = corpus / "w-guru"
     operations: dict[str, set[str]] = defaultdict(set)
     for task in (*requests, *factuals):
         operations[task.doc].add(task.operation)
     tokens: dict[Serialisation, list[int]] = defaultdict(list)
-    failed: set[Serialisation] = set()
+    round_trip: dict[Serialisation, bool] = {}
     for doc, ids in sorted(operations.items()):
         source = load(workload, doc)
         graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
         for operation in sorted(ids):
             for serialisation, render in render_operation(graph, operation, "inline-stub").items():
-                if not render.is_round_trip:
-                    if serialisation in REQUIRED:
-                        raise HarnessBugError(f"{serialisation} failed round-trip on {operation}")
-                    failed.add(serialisation)
-                elif render.tokens is not None:
+                round_trip[serialisation] = round_trip.get(serialisation, True) and render.is_round_trip
+                if render.is_round_trip and render.tokens is not None:
                     tokens[serialisation].append(render.tokens)
-    p95: dict[Serialisation, float] = {
-        name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if name not in failed
-    }
-    sixth = min(p95, key=lambda name: p95[name]) if p95 else None
-    cells = [*FIXED_CELLS, *([Cell("inline-stub", sixth)] if sixth else [])]
-    return Plan2b(SEED, requests, factuals, cells, p95, sixth, len(cells) - 1)
+    p95 = {name: float(np.percentile(tokens[name], 95)) for name in CANDIDATES if round_trip.get(name, False)}
+    cells, sixth, holm = decide_cells(round_trip, p95)
+    return Plan2b(SEED, requests, factuals, cells, p95, sixth, holm)
 
 
 def main(corpus: Path, requests: Path, factuals: Path, output: Path) -> None:
