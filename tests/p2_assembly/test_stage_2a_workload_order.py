@@ -5,7 +5,9 @@ the order given would start with W-BIG. The corpus is read-only data, read for r
 fixture; the run counts tokens under the real model tokenizers, so it needs the network or a populated Hugging Face
 cache.
 
-Progress is reported per render as "2a <workload>/<document> <operation name> <policy>". The run's clock is the
+Progress is reported per table render as "2a <workload>/<document> <operation name> <policy>" and per field
+reachability judgement as "2a <workload>/<document> <query> field <policy>"; the render-step tests below keep only
+the table renders. The run's clock is the
 test's own: it notes, at every reading, the step its limits hold, and stands at 0 seconds until it has seen a W-BIG
 step; from then on it moves 3,660 seconds at every reading, past a 3,600-second budget, so the stage stops within the
 first W-BIG renders instead of measuring a large document whole. The small W-GURU document has one gold operation, so
@@ -27,7 +29,7 @@ POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control", "inli
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 GOLD_FIELD_QUERIES = ["guru-56-02", "guru-56-06"]
 RENDER_STEP = re.compile(
-    r"2a (?P<workload>w-guru|w-big)/\S+ .+ "
+    r"2a (?P<workload>w-guru|w-big)/\S+ (?P<label>.+) "
     r"(?P<policy>deref-control|pointers|inline-stub|budgeted-1k|budgeted-4k|budgeted-16k)"
 )
 RARE_POLL = 3600.0
@@ -66,10 +68,15 @@ def ordered_run(corpus_root):
 
 @pytest.fixture(scope="module")
 def render_steps_in_order(ordered_run):
-    """The render steps the run held, in the order first seen, as (workload, policy) pairs."""
+    """The table-render steps the run held, in the order first seen, as (workload, policy) pairs. The field
+    reachability steps ("2a <workload>/<document> <query> field <policy>") are left out."""
     _, steps = ordered_run
     matches = [RENDER_STEP.fullmatch(step) for step in steps]
-    return [(match["workload"], match["policy"]) for match in matches if match is not None]
+    return [
+        (match["workload"], match["policy"])
+        for match in matches
+        if match is not None and not match["label"].endswith(" field")
+    ]
 
 
 def test_stage_2a_measures_w_guru_before_w_big(render_steps_in_order):
