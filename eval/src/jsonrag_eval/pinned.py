@@ -13,6 +13,8 @@ from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderPreferences
 
 ATTEMPTS = 8
+# Statuses retried beyond the shared 429 and 5xx; any other error status fails the call at once.
+ALSO_RETRIED_STATUSES = frozenset({408, 409, 425})
 # Phase 0's first delay and its ceiling: the wait doubles from the first, up to the ceiling.
 BACKOFF_SECONDS = 5.0
 MAX_BACKOFF_SECONDS = 120.0
