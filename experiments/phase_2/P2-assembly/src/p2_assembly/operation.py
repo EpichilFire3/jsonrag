@@ -10,7 +10,7 @@ from urllib.parse import unquote
 from langchain_core.utils.json_schema import _retrieve_ref, dereference_refs
 from pydantic import JsonValue
 
-from jsonrag.contracts import UnitGraph
+from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.openapi import NAME_MAPS
 from p1_retrieval.chunkers import count_o200k_tokens
 from p1_retrieval.partitions import copy_inherited
@@ -34,6 +34,7 @@ class Render:
     is_over_budget: bool = False
     is_over_cap: bool = False
     library_failure: str | None = None  # the library's error when deref-control cannot process the operation
+    inlined: frozenset[str] = frozenset()  # pointers of the components whose content the render holds
 
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
@@ -47,6 +48,8 @@ class _OverCap(Exception):
 class _Expansion(NamedTuple):
     tree: JsonValue
     has_omitted: bool
+    inlined: frozenset[str]
+    has_seen: bool
 
 
 class _Expander:
@@ -59,6 +62,7 @@ class _Expander:
         self.graph = graph
         self.depth_limit = depth_limit
         self.has_omitted = False
+        self.has_seen = False
         self.nodes = 0
         self.seen: set[str] = set()
         self.path: set[str] = set()
@@ -91,6 +95,7 @@ class _Expander:
         if pointer in self.path:
             return {"$circular": ref}
         if pointer in self.seen:
+            self.has_seen = True
             return {"$seen": ref}
         if self.depth_limit is not None and hops >= self.depth_limit:
             self.has_omitted = True
@@ -109,7 +114,7 @@ def _expand(graph: UnitGraph, node: JsonValue, depth_limit: int | None) -> _Expa
     """The node with its references handled, None when that passes the node cap."""
     expander = _Expander(graph, depth_limit)
     try:
-        return _Expansion(expander.expand(node), expander.has_omitted)
+        return _Expansion(expander.expand(node), expander.has_omitted, frozenset(expander.seen), expander.has_seen)
     except _OverCap:
         return None
 
@@ -119,25 +124,25 @@ class _Passes:
     cap. Passes are built when first asked for and shared by every serialisation."""
 
     def __init__(self, graph: UnitGraph, node: JsonValue) -> None:
-        self.cache = [node]
+        self.cache = [_Expansion(node, False, frozenset(), False)]
         self.later = self.generate(graph, node)
 
-    def generate(self, graph: UnitGraph, node: JsonValue) -> Iterator[JsonValue]:
+    def generate(self, graph: UnitGraph, node: JsonValue) -> Iterator[_Expansion]:
         depth = 1
         while expansion := _expand(graph, node, depth):
-            yield expansion.tree
+            yield expansion
             if not expansion.has_omitted:
                 return
             depth += 1
 
-    def __iter__(self) -> Iterator[JsonValue]:
+    def __iter__(self) -> Iterator[_Expansion]:
         index = 0
         while True:
             if index == len(self.cache):
-                tree = next(self.later, None)
-                if tree is None:
+                expansion = next(self.later, None)
+                if expansion is None:
                     return
-                self.cache.append(tree)
+                self.cache.append(expansion)
             yield self.cache[index]
             index += 1
 
@@ -171,6 +176,33 @@ def _library_fits(node: JsonValue, full_schema: JsonObject) -> bool:
     return True
 
 
+def find_operation(graph: UnitGraph, operation_id: str) -> UnitRecord:
+    return next(unit for unit in graph.units if unit.id == operation_id and unit.type == "operation")
+
+
+class References(NamedTuple):
+    reachable: frozenset[str]  # pointers of the components the parameters, request body and 2xx responses reach
+    is_cycles_only_same: bool  # inline-stub's text is what inlining every occurrence but a cycle's would give
+
+
+def measure_references(graph: UnitGraph, operation_id: str) -> References:
+    """The operation's references as the card's inlined coverage and the cycles-only comparison need them. A component
+    is reached once however often or by whatever cycle; a `$seen` marker is exactly a site cycles-only inlining would
+    expand, so the two texts are the same when inline-stub emits none. An operation past the node cap has neither
+    set nor comparison, and is `References(frozenset(), False)`."""
+    node = copy_inherited(find_operation(graph, operation_id), graph)
+    if not isinstance(node, dict):
+        return References(frozenset(), True)
+    responses = node.get("responses")
+    successes = {k: v for k, v in responses.items() if str(k).startswith("2")} if isinstance(responses, dict) else {}
+    kept = {"parameters": node.get("parameters"), "requestBody": node.get("requestBody"), "responses": successes}
+    reachable = _expand(graph, kept, None)
+    whole = _expand(graph, node, None)
+    if reachable is None or whole is None:
+        return References(frozenset(), False)
+    return References(reachable.inlined, not whole.has_seen)
+
+
 def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
     """The operation's method and path on a first line, then its object with the path-level parameters copied in and
     every `x-` key and example kept, its references handled by the policy, in each serialisation. The method and path
@@ -179,13 +211,18 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
 
     A budgeted policy keeps, per serialisation, the deepest pass whose text is within its budget. When even the
     unexpanded render is over it, that render is sent whole and flagged. A render past the node cap has no text."""
-    unit = next(unit for unit in graph.units if unit.id == operation_id and unit.type == "operation")
+    unit = find_operation(graph, operation_id)
     node = copy_inherited(unit, graph)
 
-    def render(tree: JsonValue, serialisation: Serialisation) -> Render:
-        body = write(tree, serialisation)
+    def render(expansion: _Expansion, serialisation: Serialisation) -> Render:
+        body = write(expansion.tree, serialisation)
         text = f"{unit.display_name}\n{body}"
-        return Render(text, is_round_trip(body, tree, serialisation), count_o200k_tokens(text))
+        return Render(
+            text,
+            is_round_trip(body, expansion.tree, serialisation),
+            count_o200k_tokens(text),
+            inlined=expansion.inlined,
+        )
 
     if policy in BUDGETS:
         passes = _Passes(graph, node)
@@ -193,9 +230,10 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
             serialisation: _keep_deepest(passes, render, serialisation, BUDGETS[policy])
             for serialisation in SERIALISATIONS
         }
+    expansion: _Expansion | None
     if policy == "pointers":
-        return {serialisation: render(node, serialisation) for serialisation in SERIALISATIONS}
-    if policy == "deref-control":
+        expansion = _Expansion(node, False, frozenset(), False)
+    elif policy == "deref-control":
         # The library has no node cap, and a cyclic or shared component can make its output exponential, so its
         # traversal is first counted here, nothing built, to find out whether it passes the cap.
         full_schema = cast(JsonObject, graph.resolve(""))
@@ -209,24 +247,27 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         except _LIBRARY_ERRORS as error:
             failure = f"{type(error).__name__}: {error}"
             return {serialisation: Render("", None, None, library_failure=failure) for serialisation in SERIALISATIONS}
+        # The library's tree does not say which pointers it inlined; it inlines every reference it resolves, as
+        # inline-stub's expansion does, so that expansion's set stands for it.
+        stub = _expand(graph, node, None) if tree is not None else None
+        expansion = _Expansion(tree, False, stub.inlined if stub else frozenset(), False) if tree is not None else None
     else:
         expansion = _expand(graph, node, None)
-        tree = expansion.tree if expansion else None
-    if tree is None:
+    if expansion is None:
         return {serialisation: Render("", None, None, is_over_cap=True) for serialisation in SERIALISATIONS}
-    return {serialisation: render(tree, serialisation) for serialisation in SERIALISATIONS}
+    return {serialisation: render(expansion, serialisation) for serialisation in SERIALISATIONS}
 
 
 def _keep_deepest(
-    passes: _Passes, render: Callable[[JsonValue, Serialisation], Render], serialisation: Serialisation, budget: int
+    passes: _Passes, render: Callable[[_Expansion, Serialisation], Render], serialisation: Serialisation, budget: int
 ) -> Render:
     """A pass is not always larger than the one before (a reference cut at one depth is met again, shallower, in a
     later place), so every pass is tried and the last one within the budget is kept."""
     kept = render(passes.cache[0], serialisation)
     if not kept.fits(budget):
         return replace(kept, is_over_budget=True)
-    for tree in islice(passes, 1, None):
-        candidate = render(tree, serialisation)
+    for expansion in islice(passes, 1, None):
+        candidate = render(expansion, serialisation)
         if candidate.fits(budget):
             kept = candidate
     return kept
