@@ -1,0 +1,18 @@
+[project]
+name = "p2-assembly"
+version = "0.1.0"
+description = "The P2-assembly experiment's variant code: reference policies and serialisations. Promoted into jsonrag only after Gate 2."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "jsonrag",
+    "p1-retrieval",
+    "ruamel-yaml>=0.19.1",
+]
+
+[tool.uv.sources]
+jsonrag = { workspace = true }
+p1-retrieval = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
