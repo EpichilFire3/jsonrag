@@ -76,3 +76,40 @@ is empty.
 **Extracted filter.** A constraint the rule tier pulls out of the query text itself (method words, tag
 names, enum values, path fragments). It can be wrong, so when it leaves no candidate the query reruns
 without it. Not an explicit filter.
+
+**Reference policy.** How assembly treats a `$ref` when it renders an operation: left as a pointer, inlined,
+or inlined up to a token budget.
+
+**Serialisation.** The text format a rendered operation is written in, such as pretty JSON, minified JSON,
+YAML or unquoted notation. Independent of the reference policy.
+
+**Unquoted notation.** A lossless serialisation: JSON structure with quotes left out where that is
+unambiguous. Phase 0 called it compact. Not TSCG, which is lossy.
+
+**Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
+reference cycle renders as `$circular`; any other revisit renders as `$seen`.
+
+**Reference depth.** The number of `$ref` hops between an operation and the schema node that holds a fact.
+
+**Request-construction task.** A task built from a single-operation query phrased as an action, graded by
+validating the planned request against the operation.
+
+**Factual task.** A question generated from a specification, with one atomic answer such as a type, an enum
+value or whether a field is required, graded by exact match.
+
+**Anchor.** The cell every other cell of an accuracy stage is compared with.
+
+**Clearly worse.** A cell whose accuracy loss against the anchor exceeds the margin and whose Holm-corrected sign-flip test
+gives p below 0.05.
+
+**Clearly better.** A cell whose accuracy gain against the anchor exceeds the margin and whose Holm-corrected sign-flip test
+gives p below 0.05.
+
+**Equivalent.** A cell whose whole 95 percent paired bootstrap interval against the anchor lies within the margin.
+
+**Unresolved.** A cell that is not clearly worse, clearly better or equivalent: the data cannot separate it from the anchor.
+
+**Field reachability.** Whether a gold field's content is visible in the render of its gold operation under a given reference
+policy and budget.
+
+**Token budget.** The largest number of tokens of specification text that assembly may put in a prompt. It limits size, not money.

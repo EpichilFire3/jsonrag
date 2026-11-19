@@ -134,13 +134,17 @@ text-embedding-3-large, so no pair flips beyond the margin. bge-small's operatio
 window-512 is smaller on large documents than the full-set result suggested, which is consistent with
 it truncating two thirds of operation segments; the P1 embedding re-check covers that.
 
-Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09): phases 2 and 3 carry
-deepseek/deepseek-v4.1-flash and google/gemma-4-31b-it. The C1 effect (inline-stub minus pointers)
-had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat, but
-the large and medium models sat at 90-97.5 percent validity, so the spread between models (7.5
+Phase 0 outcome, L (P0-llm-screen, decided 2026-11-09, amended 2026-11-17): phases 2 and 3 carry
+three models: deepseek/deepseek-v4.1-flash, google/gemma-4-31b-it and openai/gpt-oss-20b. The C1 effect (inline-stub minus pointers)
+had the same sign for every model (+5.0 to +12.5 points) and C2 (compact minus pretty) was flat for the large and
+medium models, which sat at 90-97.5 percent validity. gpt-oss-20b did not: its C2 was -7.5 points
+(95% CI [-17.5, 0.0], signs conflict across models) and its validity was 70.0 to 82.5 percent. So the spread between models (7.5
 points, Kimi versus DeepSeek, p = 0.25) is not a demonstrated difference. The user carried one model
-per size class rather than the rule's literal pair (DeepSeek + Kimi). gpt-oss-20b ran 31 of 40 tasks
-before Groq's 200,000 tokens per day stopped it. Spend: USD 0.29. P0-llm-frontier (Claude Sonnet 5,
+per size class rather than the rule's literal pair (DeepSeek + Kimi). gpt-oss-20b first ran 31 of 40
+tasks before Groq's 200,000 tokens per day stopped it. Card addendum 1 completed that arm (40 of 40,
+no OpenRouter spend). The addendum rule's outcome is a swap: small diverges from the control by 7.5
+points against medium's 5.0 (one task of margin, neither difference significant), which replaces
+medium with small. The user decided on 2026-11-17 to keep all three models. Spend: USD 0.29. P0-llm-frontier (Claude Sonnet 5,
 reasoning off) agreed on C1 (+5.0) and differed on C2 by one task of 40 (-2.5, under the margin),
 decided as agreement: the frontier model re-checks only the final configuration. Spend: USD 1.12;
 Claude's tokenizer counts about 1.58x o200k_base on this content. Both runs, as they ran, are in
