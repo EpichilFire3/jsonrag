@@ -30,7 +30,14 @@ ROW_POLICIES = ["budgeted-1k", "inline-stub", "pointers"]
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 GRID = [(policy, serialisation) for policy in ROW_POLICIES for serialisation in SIX]
 CANDIDATES = ("ts-like", "yaml", "flat-paths")
-TABLES = ["stage_2a_cells", "stage_2a_excluded", "stage_2a_shares", "stage_2a_status"]
+TABLES = [
+    "stage_2a_cells",
+    "stage_2a_excluded",
+    "stage_2a_fields",
+    "stage_2a_reachability",
+    "stage_2a_shares",
+    "stage_2a_status",
+]
 RARE_POLL = 3600.0
 
 
@@ -158,7 +165,7 @@ def test_run_stopped_by_the_plan_keeps_every_w_guru_row(mismatched_run):
     ]
 
 
-def test_run_stopped_by_the_plan_writes_the_four_tables(mismatched_run):
+def test_run_stopped_by_the_plan_writes_every_stage_2a_table(mismatched_run):
     result, _ = mismatched_run
     assert sorted(result.tables) == TABLES
 
