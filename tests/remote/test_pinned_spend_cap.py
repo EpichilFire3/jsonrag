@@ -74,9 +74,14 @@ def read_cost_log(path):
 
 
 def cost_log_with_spend(path, logged):
-    """A cost log at path, capped at USD 3.00, that already holds one paid DeepSeek call of logged dollars."""
+    """A cost log at path, capped at USD 3.00, that already holds one paid DeepSeek call of logged dollars.
+    The append that brings the logged total to the cap writes its row and then raises SpendCapReached
+    (tests/remote/test_spend_control.py), so that stop is the arrangement here, not the behaviour under test."""
     log = CostLog(path, hard_cap=HARD_CAP)
-    log.append(logged, False, model=DEEPSEEK, provider="DeepInfra")
+    try:
+        log.append(logged, False, model=DEEPSEEK, provider="DeepInfra")
+    except SpendCapReached:
+        return log
     return log
 
 
