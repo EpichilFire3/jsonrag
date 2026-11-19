@@ -26,6 +26,7 @@ from p1_retrieval.run import CORPUS, find_main_checkout, is_decisive
 from p2_assembly.ceiling import (
     FIELDS_STEP,
     LIST_COST_STEP,
+    LIST_INDEX_STEP,
     STAGE_2A_STEPS,
     TABLES_STEP,
     CeilingError,
@@ -37,7 +38,7 @@ from p2_assembly.ceiling import (
     read_ceiling,
     write_record,
 )
-from p2_assembly.list_cost import ListCost, cells_for
+from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import (
     BUDGETS,
     Policy,
@@ -52,6 +53,7 @@ from p2_assembly.operation_rows import ROW_POLICIES, OperationRow, SixthCheck, c
 from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.tsv import format_tsv
 
 # Each model's own tokenizer, at the revision measured; o200k_base decides and is counted by the render itself.
 TOKENIZERS = {
@@ -226,10 +228,6 @@ def _extension_share(render: Render) -> float:
     return members / render.tokens if render.tokens else 0.0
 
 
-def _tsv(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
-    return "\n".join("\t".join(str(field) for field in line) for line in (header, *rows)) + "\n"
-
-
 class Measurements:
     """What the stage has measured so far; its tables are written from whatever it holds when it ends."""
 
@@ -332,7 +330,7 @@ class Measurements:
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
             row.append(len(coverages))
             rows.append(row)
-        return _tsv(header, rows)
+        return format_tsv(header, rows)
 
     def share_table(self) -> str:
         rows = [
@@ -345,7 +343,7 @@ class Measurements:
             ]
             for workload, shares in self.shares.items()
         ]
-        return _tsv(
+        return format_tsv(
             [
                 "workload",
                 "operations",
@@ -357,7 +355,7 @@ class Measurements:
         )
 
     def field_table(self) -> str:
-        return _tsv(
+        return format_tsv(
             ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"],
             [(*result[:7], "visible" if result.is_visible else "not-visible") for result in self.fields],
         )
@@ -375,10 +373,10 @@ class Measurements:
             judged = [result.is_visible for result in results if result.render == "rendered"]
             share = f"{sum(judged) / len(judged):.4f}" if judged else ""
             rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
-        return _tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
+        return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
 
     def excluded_table(self) -> str:
-        return _tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
+        return format_tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
 
 
 def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, None, None]:
@@ -430,9 +428,9 @@ def estimate_stage_2a(
         target = next(target for target in document.fields if target.query == query)
         judged.judge_field(workload, document, target, lambda _: None)
 
-    lists = ListCost(cells_for(None))
+    lists = ListCost(choose_cells(None))
 
-    def prepare_lists(label: str) -> None:
+    def run_list_index(label: str, _: str) -> None:
         lists.prepare(by_label[label][1])
 
     def run_lists(label: str, query: str) -> None:
@@ -445,13 +443,18 @@ def estimate_stage_2a(
         {label: [target.query for target in found.fields] for label, (_, found) in by_label.items()},
         run_fields,
     )
-    queries = TimedStep(
+    # The index step runs first and its index stays held, so the list-cost step's queries do not time the build again.
+    list_index = TimedStep(
+        LIST_INDEX_STEP,
+        {label: [label] if found.queries else [] for label, (_, found) in by_label.items()},
+        run_list_index,
+    )
+    list_cost = TimedStep(
         LIST_COST_STEP,
         {label: [query.id for query in found.queries] for label, (_, found) in by_label.items()},
         run_lists,
-        prepare_lists,
     )
-    return estimate_ceiling([tables, fields, queries], current_commit(), report=report)
+    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), report=report)
 
 
 def run_stage_2a(
@@ -479,7 +482,7 @@ def run_stage_2a(
         limits = StageLimits(read_ceiling(ceiling, STAGE_2A_STEPS).ceiling_seconds)
     root = root or find_main_checkout() / CORPUS
     measurements = Measurements(_Counter())
-    lists = ListCost(cells_for(plan))
+    lists = ListCost(choose_cells(plan))
     status: Status = "complete"
     running = ""
     stop = ""
@@ -519,6 +522,8 @@ def run_stage_2a(
                         break
                 # Requirement 57: list cost is the last of a workload's steps, so W-GURU's is whole before W-BIG starts.
                 for document in workload_documents:
+                    if not document.queries:
+                        continue
                     report(f"2a {workload}/{document.name}: list cost of {len(document.queries)} queries")
                     limits.progress(f"2a {workload}/{document.name} list cost index")
                     lists.prepare(document)
@@ -538,7 +543,7 @@ def run_stage_2a(
         "stage_2a_fields": measurements.field_table(),
         "stage_2a_reachability": measurements.reachability_table(),
         "stage_2a_list_cost": lists.table(),
-        "stage_2a_status": _tsv(
+        "stage_2a_status": format_tsv(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
     }
@@ -555,7 +560,7 @@ def _sixth_table(result: Stage2aResult) -> str:
         else [""] * 5
     )
     header = ["rows_sixth", "plan_sixth", "check", "task_operations_measured", "task_operations_in_plan", "stop"]
-    return _tsv(header, [[*row, result.stop]])
+    return format_tsv(header, [[*row, result.stop]])
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -585,7 +590,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         arguments.output.mkdir(parents=True, exist_ok=True)
         for name, table in result.tables.items():
             (arguments.output / f"{name}.tsv").write_text(table)
-        rows = _tsv(OperationRow._fields, result.operation_rows)
+        rows = format_tsv(OperationRow._fields, result.operation_rows)
         (arguments.output / "stage_2a_operation_rows.tsv").write_text(rows)
         (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
     if result.stop:

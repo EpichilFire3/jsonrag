@@ -19,20 +19,19 @@ SAMPLE_PERCENT = 10
 HEADROOM = 1.2
 TABLES_STEP = "tables"
 FIELDS_STEP = "field-reachability"
+LIST_INDEX_STEP = "list-index"  # one unit per document: the build of its list-cost index
 LIST_COST_STEP = "list-cost"
 # Every step stage 2a runs; the record must have timed each of them.
-STAGE_2A_STEPS = (TABLES_STEP, FIELDS_STEP, LIST_COST_STEP)
+STAGE_2A_STEPS = (TABLES_STEP, FIELDS_STEP, LIST_INDEX_STEP, LIST_COST_STEP)
 
 
 class TimedStep(NamedTuple):
     """A step of the stage: `units` maps each document to the units the step iterates over there, `run` does the
-    step's work on one unit of one document. `prepare`, when given, does the work a document needs once before its
-    units, and its time counts once per document, not once per unit."""
+    step's work on one unit of one document."""
 
     name: str
     units: Mapping[str, Sequence[str]]
     run: Callable[[str, str], None]
-    prepare: Callable[[str], None] | None = None
 
 
 class CeilingError(Exception):
@@ -88,10 +87,6 @@ def estimate_ceiling(
             if not drawn:
                 continue
             started = clock()
-            if step.prepare:
-                step.prepare(document)
-                step_total += clock() - started
-                started = clock()
             for unit in drawn:
                 step.run(document, unit)
             step_total += (clock() - started) / len(drawn) * len(units)

@@ -5,6 +5,7 @@ Retrieval ranks only the operations of the query's own document, on bge-small ve
 cache (a vector the cache lacks is computed locally; nothing here calls a paid endpoint). The lead runs with the long
 breadcrumb as P1 measured it."""
 
+import tomllib
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -19,11 +20,12 @@ from jsonrag_eval.queries import Query, Workload
 from p1_retrieval.contracts import Cell as Configuration
 from p1_retrieval.indexes import LOCAL_CALL_TOKENS, Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import KS
+from p1_retrieval.run import CARD, Config
 from p2_assembly.operation import Policy, render_operation
 from p2_assembly.plan_2b import CANDIDATES, FIXED_CELLS, Cell, PlanNames
 from p2_assembly.serialisations import Serialisation
+from p2_assembly.tsv import format_tsv
 
-EMBEDDING_CACHE = Path("~/.cache/json-rag/embeddings")  # P1's card.toml cache
 CARRIED = (
     Configuration(partition="operation", embedded_text="terse", breadcrumb="long", retriever="hybrid", filter="off"),
     Configuration(
@@ -52,34 +54,49 @@ class DocumentLists(Protocol):
     def queries(self) -> Sequence[Query]: ...
 
 
-def cells_for(plan: PlanNames | None) -> tuple[Cell, ...]:
+def read_embedding_cache() -> Path:
+    """The embedding cache directory P1's configuration names."""
+    config = Config.model_validate(tomllib.loads((CARD / "card.toml").read_text()))
+    return Path(config.cache).expanduser()
+
+
+def choose_cells(plan: PlanNames | None) -> tuple[Cell, ...]:
     """The five fixed 2b cells and the sixth, which is the plan's; a scratch run with no plan renders under each
     candidate, which prices the same policies."""
     sixths = CANDIDATES if plan is None else (plan.sixth,) if plan.sixth else ()
     return (*FIXED_CELLS, *(Cell("inline-stub", name) for name in sixths))
 
 
-def _statistics(sizes: Sequence[int]) -> list[str]:
-    """Mean, p95 and the share above each threshold, empty fields when there is no list."""
-    if not sizes:
+def summarise_lists(lists: Sequence[ListSum]) -> list[str]:
+    """Mean, p95 and the share above each threshold, empty fields when there is no list. A list with no text fits no
+    budget, so the shares count it above every threshold; it is no token count, so the mean and p95 leave it out."""
+    if not lists:
         return [""] * (2 + len(THRESHOLDS))
-    shares = [f"{sum(size > limit for size in sizes) / len(sizes):.4f}" for limit in THRESHOLDS]
-    return [f"{np.mean(sizes):.0f}", f"{np.percentile(sizes, 95):.0f}", *shares]
+    sizes = [item.tokens for item in lists if item.tokens is not None]
+    shares = [
+        f"{sum(item.tokens is None or item.tokens > limit for item in lists) / len(lists):.4f}" for limit in THRESHOLDS
+    ]
+    tokens = [f"{np.mean(sizes):.0f}", f"{np.percentile(sizes, 95):.0f}"] if sizes else ["", ""]
+    return [*tokens, *shares]
 
 
 class ListCost:
     """Ranks each query's own document under both carried configurations and sums the rendered tokens of its top
     results, a document's index built when its first query arrives."""
 
-    def __init__(self, cells: Sequence[Cell], cache: Path = EMBEDDING_CACHE) -> None:
+    def __init__(self, cells: Sequence[Cell], cache: Path | None = None) -> None:
         self.cells = cells
         self.embedder = LocalEmbedder()
-        self.vectors = Embeddings(self.embedder, FileEmbeddingCache(cache.expanduser()), call_tokens=LOCAL_CALL_TOKENS)
+        self.vectors = Embeddings(
+            self.embedder,
+            FileEmbeddingCache((cache or read_embedding_cache()).expanduser()),
+            call_tokens=LOCAL_CALL_TOKENS,
+        )
         self.lists: dict[tuple[Workload, str, Cell, int], list[ListSum]] = defaultdict(list)
         self._scopes: dict[tuple[str, str], Scope] = {}
         self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, int | None]] = {}
 
-    def _scope(self, document: DocumentLists, configuration: Configuration) -> Scope:
+    def find_scope(self, document: DocumentLists, configuration: Configuration) -> Scope:
         key = document.name, configuration.id
         if key not in self._scopes:
             piece = Piece(Build.of(configuration), document.graph, 0)
@@ -91,7 +108,7 @@ class ListCost:
     def prepare(self, document: DocumentLists) -> None:
         """Builds the document's index under both configurations, filling their vectors."""
         for configuration in CARRIED:
-            self._scope(document, configuration)
+            self.find_scope(document, configuration)
 
     def _count(
         self, document: DocumentLists, operation: str, policy: Policy, serialisation: Serialisation
@@ -107,7 +124,7 @@ class ListCost:
     ) -> None:
         for configuration in CARRIED:
             progress(f"2a {workload}/{document.name} {query.id} list cost {configuration.id}")
-            scope = self._scope(document, configuration)
+            scope = self.find_scope(document, configuration)
             ranked = scope.search(configuration.retriever, self.vectors.view(None)).retrieve(
                 query.text, max(KS), candidates=range(len(scope.hits)), explicit=(), extracted=()
             )
@@ -128,18 +145,17 @@ class ListCost:
 
     def table(self) -> str:
         """One row per workload, configuration, 2b cell and k. A list holding a render with no text is counted in
-        `over_cap_lists` and left out of every statistic (requirement 31). The statistics run over every list, a short
-        one summed as it is (requirement 78), and again over the full-length lists alone."""
+        `over_cap_lists`, counts as fitting no budget in the shares and is left out of the mean and p95 (requirement
+        31). The statistics run over every list, a short one summed as it is (requirement 78), and again over the
+        full-length lists alone."""
         header = ["workload", "configuration", "policy", "serialisation", "k", "lists", "over_cap_lists", "short_lists"]
         stats = ["mean", "p95", *(f"share_above_{limit}" for limit in THRESHOLDS)]
         header += stats + [f"full_{name}" for name in stats]
-        lines = ["\t".join(header)]
+        rows: list[list[object]] = []
         for (workload, configuration, cell, k), lists in sorted(self.lists.items()):
-            measured = [item for item in lists if item.tokens is not None]
-            sizes = [item.tokens for item in measured if item.tokens is not None]
-            full = [item.tokens for item in measured if not item.is_short and item.tokens is not None]
-            row = [workload, configuration, cell.policy, cell.serialisation, k, len(lists)]
-            row += [len(lists) - len(measured), sum(item.is_short for item in lists)]
-            row += _statistics(sizes) + _statistics(full)
-            lines.append("\t".join(str(field) for field in row))
-        return "\n".join(lines) + "\n"
+            over_cap = sum(item.tokens is None for item in lists)
+            row: list[object] = [workload, configuration, cell.policy, cell.serialisation, k, len(lists)]
+            row += [over_cap, sum(item.is_short for item in lists)]
+            row += summarise_lists(lists) + summarise_lists([item for item in lists if not item.is_short])
+            rows.append(row)
+        return format_tsv(header, rows)
