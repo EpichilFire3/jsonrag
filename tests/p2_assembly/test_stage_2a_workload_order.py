@@ -12,8 +12,8 @@ test's own: it notes, at every reading, the step its limits hold, and stands at 
 step; from then on it moves 3,660 seconds at every reading, past a 3,600-second budget, so the stage stops within the
 first W-BIG renders instead of measuring a large document whole. The small W-GURU document has one gold operation, so
 its renders are six steps, one per policy, and its rows in the cells table are its 36 cells of one operation each.
-Its two gold field queries, guru-56-02 and guru-56-06, give twelve W-GURU rows in the field table, one per query and
-policy (ticket #59).
+Its two gold field queries, guru-56-02 and guru-56-06, give 72 W-GURU rows in the field table, one per query, policy
+and serialisation (ticket #59; Addendum 7, requirement 69).
 """
 
 import re
@@ -104,9 +104,13 @@ def test_stop_during_w_big_leaves_every_w_guru_row_in_the_tables(ordered_run, re
 
 def test_stop_during_w_big_leaves_every_w_guru_field_row_in_the_tables(ordered_run, read_table):
     # Requirement 57 for the field reachability step: the small W-GURU document's two gold field queries are judged
-    # under every policy before any W-BIG work, so a stop during W-BIG leaves all twelve rows.
+    # under every policy and serialisation before any W-BIG work, so a stop during W-BIG leaves all 72 rows.
     result, _ = ordered_run
     _, records = read_table(result.tables["stage_2a_fields"])
-    assert sorted((record["query"], record["policy"]) for record in records if record["workload"] == "w-guru") == [
-        (query, policy) for query in GOLD_FIELD_QUERIES for policy in POLICIES
+    assert sorted(
+        (record["query"], record["policy"], record["serialisation"])
+        for record in records
+        if record["workload"] == "w-guru"
+    ) == [
+        (query, policy, serialisation) for query in GOLD_FIELD_QUERIES for policy in POLICIES for serialisation in SIX
     ]

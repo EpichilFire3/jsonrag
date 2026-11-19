@@ -1,17 +1,23 @@
 """Stage 2a field reachability: whether a gold field's content is visible in the render of its gold operation
-(.spec/p2-assembly-card.md, Behaviour 9; Addendum 1, requirement 41; Failure and edge behaviour 31 and 55; ticket #59
-criteria 1 to 3).
+(.spec/p2-assembly-card.md, Behaviour 9; Addendum 1, requirement 41; Addendum 7, requirements 68 and 69; Failure and
+edge behaviour 31 and 55; ticket #59 criteria 1 to 3).
 
 A gold field pointer is a plain RFC 6901 pointer into its document, as a query's gold_pointer is. It is judged in the
-render of its own gold operation under each reference policy, never in another render or in the whole document. A
-field in the operation itself or in its copied path-level parameters is visible; one under a component the render
-inlined is visible, and stays visible when the component is later shown as `$seen` or `$circular`; one behind
-`$omitted` or an unexpanded `$ref` is not. A render with no text (over the node cap, or a library failure) shows
-nothing. The budgets are the three budgeted policies, so one result per policy is one per policy and budget. The
-renders judged here are the minified ones, the serialisation Measurements.judge_field judges.
+render of its own gold operation under each reference policy and serialisation, never in another render or in the
+whole document. A field in the operation itself or in a path-level parameter the render copies is visible; one under
+a component the render inlined is visible, and stays visible when the component is later shown as `$seen` or
+`$circular`; one behind `$omitted` or an unexpanded `$ref` is not. A field whose own node is a `$ref` counts only when
+that reference is expanded: its target, along a chain of references, is inlined in the render; a bare `$ref`, a
+description beside it, or a site cut as `$omitted` do not count, unless the same target is inlined elsewhere in the
+same render (requirement 68). A path-level parameter the operation overrides is not copied, so it does not count. A
+render with no text (over the node cap, or a library failure) shows nothing. The budgets are the three budgeted
+policies, so one result per policy is one per policy and budget. Only a budgeted policy can judge differently by
+serialisation, since its kept pass is chosen on each serialisation's own text (requirement 69). The single-render
+tests below judge the minified render unless they name another.
 
 The hand documents are built through the real OpenAPI adapter, as tests/p2_assembly/test_reference_policy_renders.py
-builds its own:
+builds its own. Passes expand depth-first in member order, the request body before the responses, and a site cut as
+`$omitted` does not mark its target seen (tests/p2_assembly/test_budgeted_renders.py, transfers):
 - rescues.json. adoptDog references Dog twice outside a cycle (request body, then 201 response), so the stub-marker
   policies inline Dog first and mark the second $seen. registerPedigree references Pedigree, which references itself:
   its sire is $circular. listOwners reaches Owner, whose Kennel references Owner back as $circular. listDogs
@@ -24,10 +30,24 @@ builds its own:
 - registry.json. getManifest reaches Manifest, which holds a property named $ref: deref-control is a library failure
   there (requirement 55), and the other policies render it as usual.
 - fanout.json. listTiers reaches a fan-out of 22 tiers: its deref-control render passes the node cap (requirement 31).
+- clubs.json. enterShow's request body references Entry, whose history references Lineage (the 1,500 words) and
+  whose tag references Tag; its 201 response references Tag. Pass 1 inlines Entry, cuts both of its references as
+  $omitted and inlines the response's Tag; pass 2 inlines Lineage and is over 1,000 tokens. So budgeted-1k keeps
+  pass 1: Entry's tag is cut but Tag is inlined elsewhere in the render, Entry's history is cut and Lineage is
+  inlined nowhere, as requirement 68's IngressClassSpec example. getCurrentTag's response is a $ref to Tag with a
+  description beside it. listKennelDogs overrides its path's kennelId parameter and inherits its breed parameter.
+  getShowResults references ShowResults, a schema nested eight properties deep over 40 integer leaves: minified it
+  is a few hundred tokens, but flat-paths writes each leaf's whole path on its line, well over 1,000 tokens, so
+  budgeted-1k keeps the pass with ShowResults inlined under minified and the unexpanded pass under flat-paths.
+- aliases.json. getRegistration's response references LineageAlias, which is itself a $ref to Lineage: under
+  budgeted-1k the chain is not inlined to its end, under budgeted-4k it is.
 
-The stage_2a_fields table has one row per result, its visibility written "visible" or "not-visible". The
-stage_2a_reachability table has one row per (workload, policy) with at least one judged pointer, sorted by workload
-then policy, its share a decimal with four decimals.
+judge_field judges a gold field in the renders measure() made of its gold operation, so each Measurements below
+measures the operation with has_gold_field before judging. The stage_2a_fields table has one row per result, one per
+pointer, policy and serialisation, its visibility written "visible" or "not-visible". The stage_2a_reachability table
+is judged on minified rows only: one row per (workload, policy), sorted by workload then policy, `pointers` counting
+the renders with text, its share a decimal with four decimals (empty when `pointers` is 0), and `no_text` counting
+the over-cap and library-failure renders left out of the share.
 """
 
 import copy
@@ -35,12 +55,14 @@ import copy
 import pytest
 
 from jsonrag.openapi import OpenApiAdapter
-from p2_assembly.operation import is_field_visible, render_operation
+from p1_retrieval.partitions import copied_parameter_pointers
+from p2_assembly.operation import find_operation, is_field_visible, render_operation
 from p2_assembly.stage_2a import Document, FieldResult, FieldTarget, Measurements
 
 POLICIES = ["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
 STUB_MARKER_POLICIES = ["inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
-DEREF_FAILURE_OTHER_EXPANDING_POLICIES = ["inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
+EXPANDING_POLICIES = ["deref-control", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
+SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 JUDGED = "minified"
 
 HELLO_1500 = " ".join(["hello"] * 1500)
@@ -66,8 +88,10 @@ SHELTER_ID_DESCRIPTION = "/components/parameters/ShelterId/description"
 ADOPTION_FEE = "/paths/~1dogs~1adoptions/post/x-adoption-fee"
 ADOPTION_EXAMPLE_NAME = "/paths/~1dogs~1adoptions/post/requestBody/content/application~1json/example/name"
 LIST_DOGS_OPERATION_ID = "/paths/~1dogs/get/operationId"
-KENNEL_HISTORY_DESCRIPTION = "/paths/~1kennels~1history/get/description"
+HISTORY_DESCRIPTION = "/paths/~1kennels~1history/get/description"
 SHELTER_PARAMETER = "/paths/~1shelters~1{shelterId}~1dogs/parameters/0"
+LIST_DOGS_SCHEMA = "/paths/~1dogs/get/responses/200/content/application~1json/schema"
+HISTORY_SCHEMA = "/paths/~1kennels~1history/get/responses/200/content/application~1json/schema"
 
 RESCUES = {
     "openapi": "3.0.3",
@@ -291,6 +315,195 @@ FAN_OUT = {
     },
 }
 
+CLUBS_SHA = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+CLUBS_NAME = "clubs.json"
+ENTER_SHOW = "clubs.json#/paths/~1shows/post"
+GET_CURRENT_TAG = "clubs.json#/paths/~1tags~1current/get"
+LIST_KENNEL_DOGS = "clubs.json#/paths/~1kennels~1{kennelId}~1dogs/get"
+GET_SHOW_RESULTS = "clubs.json#/paths/~1results/get"
+
+ENTRY_HISTORY = "/components/schemas/Entry/properties/history"
+ENTRY_TAG = "/components/schemas/Entry/properties/tag"
+CURRENT_TAG_SCHEMA = "/paths/~1tags~1current/get/responses/200/content/application~1json/schema"
+OVERRIDDEN_KENNEL_ID = "/paths/~1kennels~1{kennelId}~1dogs/parameters/0/description"
+COPIED_BREED = "/paths/~1kennels~1{kennelId}~1dogs/parameters/1/description"
+COPIED_BREED_PARAMETER = "/paths/~1kennels~1{kennelId}~1dogs/parameters/1"
+SHOW_RESULTS_SUMMARY = "/components/schemas/ShowResults/description"
+
+RESULT_LEAVES = 40
+PLACEMENT_TALLIES = {
+    "properties": {f"a{index}": {"type": "integer"} for index in range(RESULT_LEAVES)},
+    "type": "object",
+}
+
+# Eight properties deep: each leaf's flat-paths line carries every one of these names.
+SHOW_RESULTS = {
+    "description": "Results of the national championship show",
+    "properties": {
+        "nationalChampionshipRounds": {
+            "properties": {
+                "regionalQualifyingHeats": {
+                    "properties": {
+                        "breedGroupStandings": {
+                            "properties": {
+                                "judgingPanelAssessments": {
+                                    "properties": {
+                                        "conformationScoreSheets": {
+                                            "properties": {
+                                                "movementAndGaitRatings": {
+                                                    "properties": {
+                                                        "temperamentObservations": {
+                                                            "properties": {"finalPlacementTallies": PLACEMENT_TALLIES},
+                                                            "type": "object",
+                                                        },
+                                                    },
+                                                    "type": "object",
+                                                },
+                                            },
+                                            "type": "object",
+                                        },
+                                    },
+                                    "type": "object",
+                                },
+                            },
+                            "type": "object",
+                        },
+                    },
+                    "type": "object",
+                },
+            },
+            "type": "object",
+        },
+    },
+    "type": "object",
+}
+
+CLUBS = {
+    "openapi": "3.0.3",
+    "info": {"title": "Kennel Club Service", "version": "4.0.0"},
+    "paths": {
+        "/shows": {
+            "post": {
+                "operationId": "enterShow",
+                "requestBody": {
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Entry"}}},
+                },
+                "responses": {
+                    "201": {
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Tag"}}},
+                        "description": "Entered",
+                    },
+                },
+            },
+        },
+        "/tags/current": {
+            "get": {
+                "operationId": "getCurrentTag",
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Tag",
+                                    "description": "The ring tag issued at the show",
+                                },
+                            },
+                        },
+                        "description": "The current tag",
+                    },
+                },
+            },
+        },
+        "/kennels/{kennelId}/dogs": {
+            "parameters": [
+                {
+                    "description": "Kennel number as the path names it",
+                    "in": "path",
+                    "name": "kennelId",
+                    "required": True,
+                    "schema": {"type": "string"},
+                },
+                {
+                    "description": "Breed filter shared by the path",
+                    "in": "query",
+                    "name": "breed",
+                    "schema": {"type": "string"},
+                },
+            ],
+            "get": {
+                "operationId": "listKennelDogs",
+                "parameters": [
+                    {
+                        "description": "Kennel number as the operation names it",
+                        "in": "path",
+                        "name": "kennelId",
+                        "required": True,
+                        "schema": {"type": "string"},
+                    },
+                ],
+                "responses": {"200": {"description": "The kennel's dogs"}},
+            },
+        },
+        "/results": {
+            "get": {
+                "operationId": "getShowResults",
+                "responses": {
+                    "200": {
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShowResults"}}},
+                        "description": "The show results",
+                    },
+                },
+            },
+        },
+    },
+    "components": {
+        "schemas": {
+            "Entry": {
+                "properties": {
+                    "history": {"$ref": "#/components/schemas/Lineage"},
+                    "tag": {"$ref": "#/components/schemas/Tag"},
+                },
+                "type": "object",
+            },
+            "Lineage": {"description": HELLO_1500, "type": "string"},
+            "ShowResults": SHOW_RESULTS,
+            "Tag": {
+                "properties": {"ring": {"description": "Ring number worn at the show", "type": "string"}},
+                "type": "object",
+            },
+        },
+    },
+}
+
+ALIASES_SHA = "fd61a03af4f77d870fc21e05e7e80678095c92d808cfb3b5c279ee04c74aca13"
+ALIASES_NAME = "aliases.json"
+GET_REGISTRATION = "aliases.json#/paths/~1registrations/get"
+REGISTRATION_SCHEMA = "/paths/~1registrations/get/responses/200/content/application~1json/schema"
+
+ALIASES = {
+    "openapi": "3.0.3",
+    "info": {"title": "Pedigree Alias Service", "version": "1.0.0"},
+    "paths": {
+        "/registrations": {
+            "get": {
+                "operationId": "getRegistration",
+                "responses": {
+                    "200": {
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LineageAlias"}}},
+                        "description": "The registration",
+                    },
+                },
+            },
+        },
+    },
+    "components": {
+        "schemas": {
+            "Lineage": {"description": HELLO_1500, "type": "string"},
+            "LineageAlias": {"$ref": "#/components/schemas/Lineage"},
+        },
+    },
+}
+
 
 def build_graph(document, name, sha):
     """The unit graph the OpenAPI adapter builds from a copy of a hand document."""
@@ -309,15 +522,28 @@ def registry_graph():
     return build_graph(REGISTRY, REGISTRY_NAME, REGISTRY_SHA)
 
 
-def judged_render(graph, operation, policy):
-    """The render of the operation under the policy that field reachability judges: the minified one."""
+@pytest.fixture(scope="module")
+def clubs_graph():
+    """The clubs unit graph: enterShow, getCurrentTag, listKennelDogs and getShowResults."""
+    return build_graph(CLUBS, CLUBS_NAME, CLUBS_SHA)
+
+
+@pytest.fixture(scope="module")
+def aliases_graph():
+    """The aliases unit graph: getRegistration, whose response is a $ref to a $ref."""
+    return build_graph(ALIASES, ALIASES_NAME, ALIASES_SHA)
+
+
+def render_minified(graph, operation, policy):
+    """The minified render of the operation under the policy, the serialisation the reachability share is judged
+    on."""
     return render_operation(graph, operation, policy)[JUDGED]
 
 
 @pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
 def test_field_of_a_component_inlined_then_shown_as_seen_counts_as_visible(policy, rescues_graph):
     # adoptDog: Dog inlined in the request body, then a $seen marker in the 201 response.
-    render = judged_render(rescues_graph, ADOPT_DOG, policy)
+    render = render_minified(rescues_graph, ADOPT_DOG, policy)
     assert is_field_visible(rescues_graph, ADOPT_DOG, render, DOG_MICROCHIP) is True
 
 
@@ -333,18 +559,18 @@ def test_field_of_a_component_inlined_then_shown_as_seen_counts_as_visible(polic
 def test_field_of_a_component_inlined_then_shown_as_circular_counts_as_visible(
     policy, operation, pointer, rescues_graph
 ):
-    render = judged_render(rescues_graph, operation, policy)
+    render = render_minified(rescues_graph, operation, policy)
     assert is_field_visible(rescues_graph, operation, render, pointer) is True
 
 
 def test_field_behind_an_omitted_marker_does_not_count_as_visible(rescues_graph):
     # budgeted-1k keeps getDogRecord's pass with DogRecord inlined and Lineage $omitted.
-    render = judged_render(rescues_graph, GET_DOG_RECORD, "budgeted-1k")
+    render = render_minified(rescues_graph, GET_DOG_RECORD, "budgeted-1k")
     assert is_field_visible(rescues_graph, GET_DOG_RECORD, render, LINEAGE) is False
 
 
 def test_field_inlined_above_an_omitted_marker_counts_as_visible(rescues_graph):
-    render = judged_render(rescues_graph, GET_DOG_RECORD, "budgeted-1k")
+    render = render_minified(rescues_graph, GET_DOG_RECORD, "budgeted-1k")
     assert is_field_visible(rescues_graph, GET_DOG_RECORD, render, DOG_RECORD_NAME) is True
 
 
@@ -361,7 +587,7 @@ def test_field_inlined_above_an_omitted_marker_counts_as_visible(rescues_graph):
     ],
 )
 def test_field_behind_an_unexpanded_ref_does_not_count_as_visible(operation, policy, pointer, rescues_graph):
-    render = judged_render(rescues_graph, operation, policy)
+    render = render_minified(rescues_graph, operation, policy)
     assert is_field_visible(rescues_graph, operation, render, pointer) is False
 
 
@@ -374,7 +600,7 @@ def test_field_behind_an_unexpanded_ref_does_not_count_as_visible(operation, pol
 )
 def test_field_outside_paths_reached_through_a_ref_follows_the_policy(policy, visible, rescues_graph):
     # Requirement 41's example: a field under /components reached through a $ref from its gold operation.
-    render = judged_render(rescues_graph, LIST_DOGS, policy)
+    render = render_minified(rescues_graph, LIST_DOGS, policy)
     assert is_field_visible(rescues_graph, LIST_DOGS, render, DOG_MICROCHIP) is visible
 
 
@@ -389,7 +615,7 @@ def test_field_outside_paths_reached_through_a_ref_follows_the_policy(policy, vi
     ],
 )
 def test_field_behind_a_ref_counts_as_visible_once_the_policy_inlines_it(operation, policy, pointer, rescues_graph):
-    render = judged_render(rescues_graph, operation, policy)
+    render = render_minified(rescues_graph, operation, policy)
     assert is_field_visible(rescues_graph, operation, render, pointer) is True
 
 
@@ -402,19 +628,20 @@ def test_field_behind_a_ref_counts_as_visible_once_the_policy_inlines_it(operati
 )
 @pytest.mark.parametrize("policy", POLICIES)
 def test_field_in_the_operation_itself_counts_as_visible_under_every_policy(policy, pointer, rescues_graph):
-    render = judged_render(rescues_graph, ADOPT_DOG, policy)
+    render = render_minified(rescues_graph, ADOPT_DOG, policy)
     assert is_field_visible(rescues_graph, ADOPT_DOG, render, pointer) is True
 
 
 def test_field_of_an_operation_sent_whole_over_its_budget_counts_as_visible(rescues_graph):
     # getKennelHistory's own description is over 1,000 tokens: budgeted-1k sends its unexpanded render whole.
-    render = judged_render(rescues_graph, GET_KENNEL_HISTORY, "budgeted-1k")
-    assert is_field_visible(rescues_graph, GET_KENNEL_HISTORY, render, KENNEL_HISTORY_DESCRIPTION) is True
+    render = render_minified(rescues_graph, GET_KENNEL_HISTORY, "budgeted-1k")
+    assert is_field_visible(rescues_graph, GET_KENNEL_HISTORY, render, HISTORY_DESCRIPTION) is True
 
 
-@pytest.mark.parametrize("policy", POLICIES)
-def test_copied_path_level_parameter_counts_as_visible_under_every_policy(policy, rescues_graph):
-    render = judged_render(rescues_graph, LIST_SHELTER_DOGS, policy)
+@pytest.mark.parametrize("policy", EXPANDING_POLICIES)
+def test_copied_path_level_parameter_counts_as_visible_under_every_expanding_policy(policy, rescues_graph):
+    # The parameter's own node is a $ref to ShelterId: requirement 68 counts it once the render expands it.
+    render = render_minified(rescues_graph, LIST_SHELTER_DOGS, policy)
     assert is_field_visible(rescues_graph, LIST_SHELTER_DOGS, render, SHELTER_PARAMETER) is True
 
 
@@ -431,7 +658,7 @@ def test_copied_path_level_parameter_counts_as_visible_under_every_policy(policy
 )
 def test_field_outside_the_render_of_its_operation_does_not_count_as_visible(policy, pointer, rescues_graph):
     # Judged in adoptDog's render, which inlines Dog and nothing else.
-    render = judged_render(rescues_graph, ADOPT_DOG, policy)
+    render = render_minified(rescues_graph, ADOPT_DOG, policy)
     assert is_field_visible(rescues_graph, ADOPT_DOG, render, pointer) is False
 
 
@@ -444,24 +671,163 @@ def test_field_outside_the_render_of_its_operation_does_not_count_as_visible(pol
 )
 def test_render_with_no_text_shows_no_field(pointer, registry_graph):
     # getManifest's deref-control render is a library failure: it has no text.
-    render = judged_render(registry_graph, GET_MANIFEST, "deref-control")
+    render = render_minified(registry_graph, GET_MANIFEST, "deref-control")
     assert is_field_visible(registry_graph, GET_MANIFEST, render, pointer) is False
 
 
-@pytest.mark.parametrize("policy", DEREF_FAILURE_OTHER_EXPANDING_POLICIES)
+@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
 def test_other_policies_show_the_field_of_an_operation_deref_control_fails_on(policy, registry_graph):
-    render = judged_render(registry_graph, GET_MANIFEST, policy)
+    render = render_minified(registry_graph, GET_MANIFEST, policy)
     assert is_field_visible(registry_graph, GET_MANIFEST, render, MANIFEST_KIND) is True
+
+
+# Requirement 68: a gold field whose own node is a $ref.
+
+
+@pytest.mark.parametrize(
+    ("operation", "policy", "pointer"),
+    [
+        pytest.param(LIST_DOGS, "pointers", LIST_DOGS_SCHEMA, id="operation-schema-ref-left-as-written-by-pointers"),
+        pytest.param(
+            GET_KENNEL_HISTORY, "budgeted-1k", HISTORY_SCHEMA, id="operation-schema-ref-no-pass-expands-sent-whole"
+        ),
+        pytest.param(
+            LIST_SHELTER_DOGS, "pointers", SHELTER_PARAMETER, id="path-level-parameter-given-as-a-ref-under-pointers"
+        ),
+    ],
+)
+def test_field_whose_node_is_a_bare_ref_does_not_count_as_visible(operation, policy, pointer, rescues_graph):
+    render = render_minified(rescues_graph, operation, policy)
+    assert is_field_visible(rescues_graph, operation, render, pointer) is False
+
+
+@pytest.mark.parametrize(
+    ("operation", "policy", "pointer"),
+    [
+        pytest.param(LIST_DOGS, "inline-stub", LIST_DOGS_SCHEMA, id="inline-stub-expands-the-operation-schema-ref"),
+        pytest.param(LIST_DOGS, "deref-control", LIST_DOGS_SCHEMA, id="deref-control-expands-the-operation-schema-ref"),
+        pytest.param(
+            GET_KENNEL_HISTORY, "budgeted-4k", HISTORY_SCHEMA, id="budgeted-4k-expands-the-ref-budgeted-1k-leaves"
+        ),
+    ],
+)
+def test_field_whose_node_is_a_ref_counts_as_visible_once_the_render_expands_it(
+    operation, policy, pointer, rescues_graph
+):
+    render = render_minified(rescues_graph, operation, policy)
+    assert is_field_visible(rescues_graph, operation, render, pointer) is True
+
+
+def test_field_whose_node_is_a_ref_cut_as_omitted_does_not_count_as_visible(clubs_graph):
+    # Requirement 68's IngressClassSpec example: budgeted-1k keeps enterShow's pass with Entry inlined and its history
+    # shown as {"$omitted": ...}; Lineage is inlined nowhere else in that render.
+    render = render_minified(clubs_graph, ENTER_SHOW, "budgeted-1k")
+    assert is_field_visible(clubs_graph, ENTER_SHOW, render, ENTRY_HISTORY) is False
+
+
+def test_field_whose_node_is_a_ref_cut_as_omitted_counts_as_visible_when_its_target_is_inlined_elsewhere(clubs_graph):
+    # The same kept pass cuts Entry's tag as $omitted and inlines Tag in the 201 response.
+    render = render_minified(clubs_graph, ENTER_SHOW, "budgeted-1k")
+    assert is_field_visible(clubs_graph, ENTER_SHOW, render, ENTRY_TAG) is True
+
+
+@pytest.mark.parametrize(
+    "pointer",
+    [
+        pytest.param(ENTRY_HISTORY, id="history-ref-to-lineage"),
+        pytest.param(ENTRY_TAG, id="tag-ref-to-tag"),
+    ],
+)
+def test_field_whose_node_is_a_ref_counts_as_visible_when_a_larger_budget_expands_it(pointer, clubs_graph):
+    # budgeted-4k keeps enterShow's whole expansion: Lineage and Tag are inlined under Entry.
+    render = render_minified(clubs_graph, ENTER_SHOW, "budgeted-4k")
+    assert is_field_visible(clubs_graph, ENTER_SHOW, render, pointer) is True
+
+
+@pytest.mark.parametrize(
+    ("policy", "visible"),
+    [
+        pytest.param("pointers", False, id="pointers-leaves-the-chain-unexpanded"),
+        pytest.param("budgeted-1k", False, id="budgeted-1k-does-not-inline-the-chain-to-its-end"),
+        pytest.param("budgeted-4k", True, id="budgeted-4k-inlines-the-whole-chain"),
+        pytest.param("inline-stub", True, id="inline-stub-inlines-the-whole-chain"),
+    ],
+)
+def test_field_whose_node_is_a_ref_to_a_ref_counts_only_when_the_whole_chain_is_inlined(policy, visible, aliases_graph):
+    render = render_minified(aliases_graph, GET_REGISTRATION, policy)
+    assert is_field_visible(aliases_graph, GET_REGISTRATION, render, REGISTRATION_SCHEMA) is visible
+
+
+@pytest.mark.parametrize(
+    ("policy", "visible"),
+    [
+        pytest.param("pointers", False, id="pointers-shows-only-the-description-beside-the-ref"),
+        pytest.param("inline-stub", True, id="inline-stub-inlines-the-target"),
+    ],
+)
+def test_field_whose_ref_has_a_description_beside_it_counts_only_when_its_target_is_inlined(
+    policy, visible, clubs_graph
+):
+    render = render_minified(clubs_graph, GET_CURRENT_TAG, policy)
+    assert is_field_visible(clubs_graph, GET_CURRENT_TAG, render, CURRENT_TAG_SCHEMA) is visible
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+def test_path_level_parameter_the_operation_overrides_does_not_count_as_visible(policy, clubs_graph):
+    render = render_minified(clubs_graph, LIST_KENNEL_DOGS, policy)
+    assert is_field_visible(clubs_graph, LIST_KENNEL_DOGS, render, OVERRIDDEN_KENNEL_ID) is False
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+def test_path_level_parameter_the_operation_does_not_override_counts_as_visible_under_every_policy(policy, clubs_graph):
+    render = render_minified(clubs_graph, LIST_KENNEL_DOGS, policy)
+    assert is_field_visible(clubs_graph, LIST_KENNEL_DOGS, render, COPIED_BREED) is True
+
+
+def test_copied_parameter_pointers_leave_out_the_path_level_parameter_the_operation_overrides(clubs_graph):
+    unit = find_operation(clubs_graph, LIST_KENNEL_DOGS)
+    assert copied_parameter_pointers(unit) == [COPIED_BREED_PARAMETER]
+
+
+# Requirement 69: each serialisation's render is judged.
+
+
+@pytest.mark.parametrize(
+    ("serialisation", "visible"),
+    [
+        pytest.param("minified", True, id="minified-keeps-the-pass-with-show-results-inlined"),
+        pytest.param("flat-paths", False, id="flat-paths-keeps-the-unexpanded-pass"),
+    ],
+)
+def test_budgeted_policy_judges_the_field_on_the_pass_each_serialisation_keeps(serialisation, visible, clubs_graph):
+    render = render_operation(clubs_graph, GET_SHOW_RESULTS, "budgeted-1k")[serialisation]
+    assert is_field_visible(clubs_graph, GET_SHOW_RESULTS, render, SHOW_RESULTS_SUMMARY) is visible
+
+
+@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(
+    ("policy", "visible"),
+    [
+        pytest.param("deref-control", True, id="deref-control"),
+        pytest.param("pointers", False, id="pointers"),
+        pytest.param("inline-stub", True, id="inline-stub"),
+    ],
+)
+def test_unbudgeted_policy_judges_the_field_alike_in_every_serialisation(policy, visible, serialisation, clubs_graph):
+    render = render_operation(clubs_graph, GET_SHOW_RESULTS, policy)[serialisation]
+    assert is_field_visible(clubs_graph, GET_SHOW_RESULTS, render, SHOW_RESULTS_SUMMARY) is visible
 
 
 LINEAGE_TARGET = FieldTarget(query="q-field-lineage", operation=GET_DOG_RECORD, pointer=LINEAGE)
 MANIFEST_TARGET = FieldTarget(query="q-field-manifest-kind", operation=GET_MANIFEST, pointer=MANIFEST_KIND)
 TIERS_TARGET = FieldTarget(query="q-field-tiers", operation=LIST_TIERS, pointer=LIST_TIERS_OPERATION_ID)
 DOG_TARGET = FieldTarget(query="q-field-dog-microchip", operation=LIST_DOGS, pointer=DOG_MICROCHIP)
+SHOW_TARGET = FieldTarget(query="q-field-show-results", operation=GET_SHOW_RESULTS, pointer=SHOW_RESULTS_SUMMARY)
 
 
-def results(workload, document, query, pointer, outcomes):
-    """The FieldResults expected for one gold field, from (policy, render, is_visible) triples written out."""
+def build_results(workload, document, query, pointer, outcomes):
+    """The FieldResults expected for one gold field, from (policy, render, is_visible) triples written out, each the
+    same in all six serialisations (none of these renders differs by serialisation)."""
     return sorted(
         FieldResult(
             workload=workload,
@@ -469,18 +835,39 @@ def results(workload, document, query, pointer, outcomes):
             query=query,
             pointer=pointer,
             policy=policy,
+            serialisation=serialisation,
             render=render,
             is_visible=is_visible,
         )
         for policy, render, is_visible in outcomes
+        for serialisation in SIX
     )
+
+
+def expand_rows(workload, document, pointer, outcomes):
+    """The field-table rows expected for one gold field, from (policy, render, visibility) triples written out, each
+    the same in all six serialisations."""
+    return sorted(
+        (workload, document, pointer, policy, serialisation, render, visibility)
+        for policy, render, visibility in outcomes
+        for serialisation in SIX
+    )
+
+
+def measure_and_judge(measurements, workload, document, target):
+    """Measure the target's gold operation for the tables, keeping its renders for the gold field, then judge the
+    field in them."""
+    reported = []
+    measurements.measure(
+        workload, document.name, document.graph, target.operation, reported.append, has_gold_field=True
+    )
+    measurements.judge_field(workload, document, target, reported.append)
 
 
 @pytest.fixture(scope="module")
 def judged_fields(model_counter):
     """Measurements after judging three W-GURU gold fields and one W-BIG gold field, each in its own document."""
     measurements = Measurements(model_counter)
-    reported = []
     rescues = build_graph(RESCUES, RESCUES_NAME, RESCUES_SHA)
     registry = build_graph(REGISTRY, REGISTRY_NAME, REGISTRY_SHA)
     fan_out = build_graph(FAN_OUT, FAN_OUT_NAME, FAN_OUT_SHA)
@@ -491,7 +878,7 @@ def judged_fields(model_counter):
         ("w-big", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET]), DOG_TARGET),
     ]
     for workload, document, target in judged:
-        measurements.judge_field(workload, document, target, reported.append)
+        measure_and_judge(measurements, workload, document, target)
     return measurements
 
 
@@ -500,7 +887,7 @@ def judged_fields(model_counter):
     [
         pytest.param(
             "q-field-lineage",
-            results(
+            build_results(
                 "w-guru",
                 "rescues.json",
                 "q-field-lineage",
@@ -518,7 +905,7 @@ def judged_fields(model_counter):
         ),
         pytest.param(
             "q-field-manifest-kind",
-            results(
+            build_results(
                 "w-guru",
                 "registry.json",
                 "q-field-manifest-kind",
@@ -536,7 +923,7 @@ def judged_fields(model_counter):
         ),
         pytest.param(
             "q-field-tiers",
-            results(
+            build_results(
                 "w-guru",
                 "fanout.json",
                 "q-field-tiers",
@@ -554,7 +941,7 @@ def judged_fields(model_counter):
         ),
         pytest.param(
             "q-field-dog-microchip",
-            results(
+            build_results(
                 "w-big",
                 "rescues.json",
                 "q-field-dog-microchip",
@@ -572,8 +959,20 @@ def judged_fields(model_counter):
         ),
     ],
 )
-def test_judge_field_gives_one_result_per_policy_for_its_gold_pointer(query, expected, judged_fields):
+def test_judge_field_gives_one_result_per_policy_and_serialisation_for_its_gold_pointer(query, expected, judged_fields):
     assert sorted(result for result in judged_fields.fields if result.query == query) == expected
+
+
+def test_judge_field_refuses_an_operation_not_measured_for_its_gold_field(model_counter):
+    # Requirement 69: the field is judged from the renders the tables already made, with no second render.
+    measurements = Measurements(model_counter)
+    reported = []
+    rescues = build_graph(RESCUES, RESCUES_NAME, RESCUES_SHA)
+    measurements.measure("w-guru", RESCUES_NAME, rescues, LIST_DOGS, reported.append)
+    document = Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET])
+    with pytest.raises(KeyError):
+        measurements.judge_field("w-guru", document, DOG_TARGET, reported.append)
+    assert measurements.fields == []
 
 
 @pytest.fixture(scope="module")
@@ -590,7 +989,7 @@ def reachability_table(judged_fields, read_table):
 
 def test_field_table_header_names_the_result_fields(field_table):
     header, _ = field_table
-    assert header == ["workload", "document", "query", "pointer", "policy", "render", "visibility"]
+    assert header == ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"]
 
 
 @pytest.mark.parametrize(
@@ -598,55 +997,75 @@ def test_field_table_header_names_the_result_fields(field_table):
     [
         pytest.param(
             "q-field-lineage",
-            [
-                ("w-guru", "rescues.json", LINEAGE, "budgeted-16k", "rendered", "visible"),
-                ("w-guru", "rescues.json", LINEAGE, "budgeted-1k", "rendered", "not-visible"),
-                ("w-guru", "rescues.json", LINEAGE, "budgeted-4k", "rendered", "visible"),
-                ("w-guru", "rescues.json", LINEAGE, "deref-control", "rendered", "visible"),
-                ("w-guru", "rescues.json", LINEAGE, "inline-stub", "rendered", "visible"),
-                ("w-guru", "rescues.json", LINEAGE, "pointers", "rendered", "not-visible"),
-            ],
+            expand_rows(
+                "w-guru",
+                "rescues.json",
+                LINEAGE,
+                [
+                    ("budgeted-16k", "rendered", "visible"),
+                    ("budgeted-1k", "rendered", "not-visible"),
+                    ("budgeted-4k", "rendered", "visible"),
+                    ("deref-control", "rendered", "visible"),
+                    ("inline-stub", "rendered", "visible"),
+                    ("pointers", "rendered", "not-visible"),
+                ],
+            ),
             id="lineage-cut-under-budgeted-1k",
         ),
         pytest.param(
             "q-field-manifest-kind",
-            [
-                ("w-guru", "registry.json", MANIFEST_KIND, "budgeted-16k", "rendered", "visible"),
-                ("w-guru", "registry.json", MANIFEST_KIND, "budgeted-1k", "rendered", "visible"),
-                ("w-guru", "registry.json", MANIFEST_KIND, "budgeted-4k", "rendered", "visible"),
-                ("w-guru", "registry.json", MANIFEST_KIND, "deref-control", "library failure", "not-visible"),
-                ("w-guru", "registry.json", MANIFEST_KIND, "inline-stub", "rendered", "visible"),
-                ("w-guru", "registry.json", MANIFEST_KIND, "pointers", "rendered", "not-visible"),
-            ],
+            expand_rows(
+                "w-guru",
+                "registry.json",
+                MANIFEST_KIND,
+                [
+                    ("budgeted-16k", "rendered", "visible"),
+                    ("budgeted-1k", "rendered", "visible"),
+                    ("budgeted-4k", "rendered", "visible"),
+                    ("deref-control", "library failure", "not-visible"),
+                    ("inline-stub", "rendered", "visible"),
+                    ("pointers", "rendered", "not-visible"),
+                ],
+            ),
             id="manifest-deref-control-library-failure",
         ),
         pytest.param(
             "q-field-tiers",
-            [
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "budgeted-16k", "rendered", "visible"),
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "budgeted-1k", "rendered", "visible"),
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "budgeted-4k", "rendered", "visible"),
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "deref-control", "over the node cap", "not-visible"),
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "inline-stub", "rendered", "visible"),
-                ("w-guru", "fanout.json", LIST_TIERS_OPERATION_ID, "pointers", "rendered", "visible"),
-            ],
+            expand_rows(
+                "w-guru",
+                "fanout.json",
+                LIST_TIERS_OPERATION_ID,
+                [
+                    ("budgeted-16k", "rendered", "visible"),
+                    ("budgeted-1k", "rendered", "visible"),
+                    ("budgeted-4k", "rendered", "visible"),
+                    ("deref-control", "over the node cap", "not-visible"),
+                    ("inline-stub", "rendered", "visible"),
+                    ("pointers", "rendered", "visible"),
+                ],
+            ),
             id="tiers-deref-control-over-the-node-cap",
         ),
         pytest.param(
             "q-field-dog-microchip",
-            [
-                ("w-big", "rescues.json", DOG_MICROCHIP, "budgeted-16k", "rendered", "visible"),
-                ("w-big", "rescues.json", DOG_MICROCHIP, "budgeted-1k", "rendered", "visible"),
-                ("w-big", "rescues.json", DOG_MICROCHIP, "budgeted-4k", "rendered", "visible"),
-                ("w-big", "rescues.json", DOG_MICROCHIP, "deref-control", "rendered", "visible"),
-                ("w-big", "rescues.json", DOG_MICROCHIP, "inline-stub", "rendered", "visible"),
-                ("w-big", "rescues.json", DOG_MICROCHIP, "pointers", "rendered", "not-visible"),
-            ],
+            expand_rows(
+                "w-big",
+                "rescues.json",
+                DOG_MICROCHIP,
+                [
+                    ("budgeted-16k", "rendered", "visible"),
+                    ("budgeted-1k", "rendered", "visible"),
+                    ("budgeted-4k", "rendered", "visible"),
+                    ("deref-control", "rendered", "visible"),
+                    ("inline-stub", "rendered", "visible"),
+                    ("pointers", "rendered", "not-visible"),
+                ],
+            ),
             id="w-big-dog-behind-a-ref",
         ),
     ],
 )
-def test_field_table_holds_one_row_per_policy_for_each_gold_pointer(query, expected, field_table):
+def test_field_table_holds_one_row_per_policy_and_serialisation_for_each_gold_pointer(query, expected, field_table):
     _, records = field_table
     assert (
         sorted(
@@ -655,6 +1074,7 @@ def test_field_table_holds_one_row_per_policy_for_each_gold_pointer(query, expec
                 record["document"],
                 record["pointer"],
                 record["policy"],
+                record["serialisation"],
                 record["render"],
                 record["visibility"],
             )
@@ -665,31 +1085,38 @@ def test_field_table_holds_one_row_per_policy_for_each_gold_pointer(query, expec
     )
 
 
-def test_reachability_table_header_names_the_cell_the_counts_and_the_share(reachability_table):
+def test_reachability_table_header_names_the_cell_the_counts_the_share_and_the_renders_with_no_text(
+    reachability_table,
+):
     header, _ = reachability_table
-    assert header == ["workload", "policy", "pointers", "visible", "visible_share"]
+    assert header == ["workload", "policy", "pointers", "visible", "visible_share", "no_text"]
 
 
 def test_reachability_table_counts_visible_pointers_per_workload_and_policy(reachability_table):
     # W-GURU judged three pointers (Lineage, Manifest kind, listTiers' operationId), W-BIG one (Dog's microchip
-    # code). A render with no text (Manifest's library failure, listTiers over the cap) counts as not visible.
+    # code), each counted once, on its minified render. Under deref-control Manifest's library failure and listTiers'
+    # over-cap render have no text: they are left out of `pointers` and counted in `no_text`.
     _, records = reachability_table
     assert {
-        (record["workload"], record["policy"]): (float(record["pointers"]), float(record["visible"]))
+        (record["workload"], record["policy"]): (
+            float(record["pointers"]),
+            float(record["visible"]),
+            float(record["no_text"]),
+        )
         for record in records
     } == {
-        ("w-big", "deref-control"): (1.0, 1.0),
-        ("w-big", "pointers"): (1.0, 0.0),
-        ("w-big", "inline-stub"): (1.0, 1.0),
-        ("w-big", "budgeted-1k"): (1.0, 1.0),
-        ("w-big", "budgeted-4k"): (1.0, 1.0),
-        ("w-big", "budgeted-16k"): (1.0, 1.0),
-        ("w-guru", "deref-control"): (3.0, 1.0),
-        ("w-guru", "pointers"): (3.0, 1.0),
-        ("w-guru", "inline-stub"): (3.0, 3.0),
-        ("w-guru", "budgeted-1k"): (3.0, 2.0),
-        ("w-guru", "budgeted-4k"): (3.0, 3.0),
-        ("w-guru", "budgeted-16k"): (3.0, 3.0),
+        ("w-big", "deref-control"): (1.0, 1.0, 0.0),
+        ("w-big", "pointers"): (1.0, 0.0, 0.0),
+        ("w-big", "inline-stub"): (1.0, 1.0, 0.0),
+        ("w-big", "budgeted-1k"): (1.0, 1.0, 0.0),
+        ("w-big", "budgeted-4k"): (1.0, 1.0, 0.0),
+        ("w-big", "budgeted-16k"): (1.0, 1.0, 0.0),
+        ("w-guru", "deref-control"): (1.0, 1.0, 2.0),
+        ("w-guru", "pointers"): (3.0, 1.0, 0.0),
+        ("w-guru", "inline-stub"): (3.0, 3.0, 0.0),
+        ("w-guru", "budgeted-1k"): (3.0, 2.0, 0.0),
+        ("w-guru", "budgeted-4k"): (3.0, 3.0, 0.0),
+        ("w-guru", "budgeted-16k"): (3.0, 3.0, 0.0),
     }
 
 
@@ -702,7 +1129,7 @@ def test_reachability_table_writes_the_visible_share_with_four_decimals(reachabi
         ("w-big", "budgeted-1k"): "1.0000",
         ("w-big", "budgeted-4k"): "1.0000",
         ("w-big", "budgeted-16k"): "1.0000",
-        ("w-guru", "deref-control"): "0.3333",
+        ("w-guru", "deref-control"): "1.0000",
         ("w-guru", "pointers"): "0.3333",
         ("w-guru", "inline-stub"): "1.0000",
         ("w-guru", "budgeted-1k"): "0.6667",
@@ -722,11 +1149,8 @@ def test_reachability_table_rows_are_sorted_by_workload(reachability_table):
 def w_guru_only_reachability(model_counter, read_table):
     """The stage_2a_reachability table after one W-GURU gold field was judged and no W-BIG one."""
     measurements = Measurements(model_counter)
-    reported = []
     rescues = build_graph(RESCUES, RESCUES_NAME, RESCUES_SHA)
-    measurements.judge_field(
-        "w-guru", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET]), DOG_TARGET, reported.append
-    )
+    measure_and_judge(measurements, "w-guru", Document(RESCUES_NAME, rescues, [LIST_DOGS], [DOG_TARGET]), DOG_TARGET)
     return read_table(measurements.reachability_table())
 
 
@@ -735,3 +1159,62 @@ def test_reachability_table_has_no_row_for_a_workload_with_no_judged_pointer(w_g
     assert sorted((record["workload"], record["policy"]) for record in records) == sorted(
         ("w-guru", policy) for policy in POLICIES
     )
+
+
+@pytest.fixture(scope="module")
+def share_measurements(model_counter):
+    """Measurements after judging getShowResults' gold field for W-GURU, whose budgeted-1k pass differs by
+    serialisation, and getManifest's for W-BIG, whose deref-control render is its one render with no text."""
+    measurements = Measurements(model_counter)
+    clubs = build_graph(CLUBS, CLUBS_NAME, CLUBS_SHA)
+    registry = build_graph(REGISTRY, REGISTRY_NAME, REGISTRY_SHA)
+    measure_and_judge(
+        measurements, "w-guru", Document(CLUBS_NAME, clubs, [GET_SHOW_RESULTS], [SHOW_TARGET]), SHOW_TARGET
+    )
+    measure_and_judge(
+        measurements, "w-big", Document(REGISTRY_NAME, registry, [GET_MANIFEST], [MANIFEST_TARGET]), MANIFEST_TARGET
+    )
+    return measurements
+
+
+@pytest.fixture(scope="module")
+def share_fields(share_measurements, read_table):
+    """The stage_2a_fields table of share_measurements: its header and records."""
+    return read_table(share_measurements.field_table())
+
+
+@pytest.fixture(scope="module")
+def share_reachability(share_measurements, read_table):
+    """The stage_2a_reachability table of share_measurements: its header and records."""
+    return read_table(share_measurements.reachability_table())
+
+
+def test_field_table_judges_a_budgeted_policy_on_each_serialisation_s_own_kept_pass(share_fields):
+    _, records = share_fields
+    assert {
+        record["serialisation"]: record["visibility"]
+        for record in records
+        if record["query"] == "q-field-show-results"
+        and record["policy"] == "budgeted-1k"
+        and record["serialisation"] in ("minified", "flat-paths")
+    } == {"flat-paths": "not-visible", "minified": "visible"}
+
+
+def test_reachability_share_is_judged_on_the_minified_render(share_reachability):
+    # Minified shows ShowResults under budgeted-1k and flat-paths does not: the share counts the one minified render.
+    _, records = share_reachability
+    assert [
+        (float(record["pointers"]), float(record["visible"]), record["visible_share"])
+        for record in records
+        if (record["workload"], record["policy"]) == ("w-guru", "budgeted-1k")
+    ] == [(1.0, 1.0, "1.0000")]
+
+
+def test_reachability_table_leaves_a_render_with_no_text_out_of_the_share(share_reachability):
+    # getManifest's deref-control render is a library failure, W-BIG's only pointer under that policy.
+    _, records = share_reachability
+    assert [
+        (float(record["pointers"]), float(record["visible"]), record["visible_share"], float(record["no_text"]))
+        for record in records
+        if (record["workload"], record["policy"]) == ("w-big", "deref-control")
+    ] == [(0.0, 0.0, "", 1.0)]

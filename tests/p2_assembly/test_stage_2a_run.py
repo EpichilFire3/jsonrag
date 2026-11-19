@@ -16,8 +16,9 @@ reading: 3,660 seconds against a 3,600-second budget and a stall time it never r
 the second or third of the six renders however often the stage reads it, and the step running is a render. Progress is reported per render
 as "2a <workload>/<document> <operation name> <policy>", and the result and the status table hold the step running
 when the stage stopped. The document's two gold field queries, guru-56-02 and guru-56-06 (the built corpus's
-w-guru/queries.jsonl), give the finished run's field table twelve rows. Each run is made once for the module; the watchdog polls rarely, so the stage's own progress
-calls meet each limit.
+w-guru/queries.jsonl), give the finished run's field table seventy-two rows, one per query, policy and serialisation
+(Addendum 7, requirement 69), and the run reports "2a <workload>/<document>: N gold fields" for the document. Each run
+is made once for the module; the watchdog polls rarely, so the stage's own progress calls meet each limit.
 """
 
 import re
@@ -104,10 +105,19 @@ def run_small_document(corpus_root, limits):
 
 
 @pytest.fixture(scope="module")
-def finished_run(corpus_root):
-    """The small document measured to the end: its clock never moves."""
+def finished_and_reported(corpus_root):
+    """The small document measured to the end, its clock never moving: the run's result and the lines it reported."""
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=600.0, clock=StepClock(0.0), poll_seconds=RARE_POLL)
-    return run_small_document(corpus_root, limits)
+    reported = []
+    result = run_stage_2a(documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=corpus_root)
+    return result, reported
+
+
+@pytest.fixture(scope="module")
+def finished_run(finished_and_reported):
+    """The small document measured to the end: its clock never moves."""
+    result, _ = finished_and_reported
+    return result
 
 
 @pytest.fixture(scope="module")
@@ -141,12 +151,24 @@ def test_finished_run_reports_every_cell_of_the_measured_workload(finished_run, 
     }
 
 
-def test_finished_run_judges_each_gold_field_pointer_of_the_document_under_every_policy(finished_run, read_table):
-    # The document's two gold field queries, guru-56-02 and guru-56-06, each judged once per policy.
+def test_finished_run_judges_each_gold_field_pointer_of_the_document_under_every_policy_and_serialisation(
+    finished_run, read_table
+):
     _, records = read_table(finished_run.tables["stage_2a_fields"])
     assert sorted(
-        (record["workload"], record["document"], record["query"], record["policy"]) for record in records
-    ) == [("w-guru", SMALL_W_GURU, query, policy) for query in GOLD_FIELD_QUERIES for policy in SORTED_POLICIES]
+        (record["workload"], record["document"], record["query"], record["policy"], record["serialisation"])
+        for record in records
+    ) == [
+        ("w-guru", SMALL_W_GURU, query, policy, serialisation)
+        for query in GOLD_FIELD_QUERIES
+        for policy in SORTED_POLICIES
+        for serialisation in SIX
+    ]
+
+
+def test_finished_run_reports_the_gold_field_count_of_the_document(finished_and_reported):
+    _, reported = finished_and_reported
+    assert [line for line in reported if line.endswith(" gold fields")] == [f"2a w-guru/{SMALL_W_GURU}: 2 gold fields"]
 
 
 def test_finished_run_reachability_table_counts_the_two_pointers_per_policy(finished_run, read_table):
