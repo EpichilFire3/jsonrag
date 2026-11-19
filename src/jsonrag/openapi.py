@@ -43,7 +43,7 @@ _MAPPING_KINDS = frozenset({"path_item", "operation"})
 # Keywords whose mapping is keyed by names: an x- or $ref key in one is a name, such as Kubernetes'
 # x-kubernetes-validations property, not an extension or a reference. The entries' values are schemas
 # again, so a property named properties (Azure's ARM documents hold many) is not a name map.
-_NAME_MAPS = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
+NAME_MAPS = frozenset({"properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"})
 
 
 @dataclass(frozen=True)
@@ -305,7 +305,7 @@ class _Build:
                         continue
                     self.diagnose("structure.ref_not_string", "warning", child_pointer, "a $ref that is not a string")
                 extension = name.startswith("x-") and not is_name_map
-                child_is_name_map = name in _NAME_MAPS and not is_name_map
+                child_is_name_map = name in NAME_MAPS and not is_name_map
                 own[name] = self.visit(
                     item, unit, child_path, child_pointer, name, is_opaque or extension, child_is_name_map
                 )
