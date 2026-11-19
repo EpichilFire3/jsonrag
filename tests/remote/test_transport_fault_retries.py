@@ -22,10 +22,10 @@ from email.message import Message
 
 import numpy as np
 import pytest
+from wire_faults import closed_port_url, drop_after_request, drop_on_accept, reply, reset_after_request, send
 
 from jsonrag import remote
 from jsonrag.remote import HttpEmbedder, ProviderError, ProviderPreferences
-from wire_faults import closed_port_url, drop_after_request, drop_on_accept, reply, reset_after_request, send
 
 ROUTING = ProviderPreferences(data_collection="deny")
 # More than any truncated reply below sends, so the reader always comes up short.

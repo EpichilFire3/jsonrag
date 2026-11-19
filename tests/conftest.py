@@ -80,6 +80,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from wire_faults import FaultyEndpoint
 
 from jsonrag import contracts as product_contracts
 from jsonrag.loader import load
@@ -87,7 +88,6 @@ from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
-from wire_faults import FaultyEndpoint
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 

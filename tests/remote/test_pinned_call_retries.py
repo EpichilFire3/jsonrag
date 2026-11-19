@@ -15,11 +15,11 @@ error status is retried, 4xx included, because Failure 35 retries error statuses
 import json
 
 import pytest
+from wire_faults import closed_port_url, drop_after_request, drop_on_accept, reply, reset_after_request, send
 
 from jsonrag_eval.clients import ChatMessage, ClientFactory
 from jsonrag_eval.pinned import ResponseCache, RunPaused
 from jsonrag_eval.spend import CostLog
-from wire_faults import closed_port_url, drop_after_request, drop_on_accept, reply, reset_after_request, send
 
 API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
