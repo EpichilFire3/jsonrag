@@ -94,7 +94,8 @@ def _send_json(
     `attempts` tries in all, the last failure raising RetriesExhausted; any other 4xx raises ProviderError at once.
     A failure with no HTTP status raises with status 0; a reply that came with a status keeps it.
     Every reply that carries the required key is metered, one is_reply refuses included, since the provider
-    billed it: one without usage raises MissingCost."""
+    billed it: one without usage raises MissingCost.
+    A deferred stop is raised before the next attempt, not after the attempt that reached the cap."""
     if meter:
         meter.check()
     request = urllib.request.Request(
@@ -140,6 +141,8 @@ def _send_json(
                     meter.record(usage.cost, usage.total_tokens, priced.model, priced.provider)
                 if is_reply(payload):
                     return payload
+        if meter:
+            meter.check()
         if attempt == attempts:
             raise RetriesExhausted(status, text) from cause
         time.sleep(min(backoff * 2 ** (attempt - 1) * random.uniform(0.5, 1.5), max_backoff))
