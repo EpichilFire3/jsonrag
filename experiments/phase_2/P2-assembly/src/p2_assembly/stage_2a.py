@@ -42,6 +42,7 @@ from p2_assembly.operation import (
     measure_references,
     render_operation,
 )
+from p2_assembly.operation_rows import ROW_POLICIES, OperationRow, PlanNames, find_stop, make_rows, read_plan_names
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
 
@@ -83,6 +84,8 @@ class Stage2aResult(NamedTuple):
     status: Status
     stage: str  # what was running when the stage was stopped, empty when complete
     tables: Mapping[str, str]
+    operation_rows: Sequence[OperationRow]  # requirement 66; not a table, so the four tables stay the stage's tables
+    stop: str  # why the run stops before list cost and stage 2b (requirements 32 and 66), empty when it continues
 
 
 class _Shares:
@@ -180,6 +183,7 @@ class Measurements:
         self.counter = counter
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
+        self.operation_rows: list[OperationRow] = []
         self.shares: dict[Workload, _Shares] = {workload: _Shares() for workload in WORKLOADS}
         self.operations = 0
 
@@ -193,6 +197,8 @@ class Measurements:
         for policy in POLICIES:
             progress(f"2a {workload}/{document} {name} {policy}")
             renders = render_operation(graph, operation_id, policy)
+            if workload == "w-guru" and policy in ROW_POLICIES:
+                self.operation_rows += make_rows(document, operation_id, policy, renders.items())
             for serialisation, render in renders.items():
                 if render.tokens is None:
                     self.cells.append(Cell(workload, policy, serialisation, None, None, None))
@@ -312,11 +318,13 @@ def run_stage_2a(
     report: Callable[[str], None] = print,
     root: Path | None = None,
     ceiling: Path | None = None,
+    plan: PlanNames | None = None,
 ) -> Stage2aResult:
     """Measure every cell, W-GURU's operations first. The ceiling is the one the record at `ceiling` holds (a
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
-    that was running."""
+    that was running. A pretty, minified or unquoted row that fails round-trip, or, in a complete run given the frozen
+    plan's names, a sixth cell the rows name differently from the plan, is the result's `stop`; the tables are kept."""
     if limits is None:
         if ceiling is None:
             raise CeilingError("stage 2a needs a ceiling record: pass the path the estimator wrote")
@@ -346,7 +354,8 @@ def run_stage_2a(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
     }
-    return Stage2aResult(status, running, tables)
+    stop = find_stop(measurements.operation_rows, plan if status == "complete" else None)
+    return Stage2aResult(status, running, tables, measurements.operation_rows, stop)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -355,6 +364,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--output", type=Path, help="write the tables here; without it nothing is written")
     parser.add_argument("--estimate", type=Path, help="time the stage on a sample and write the ceiling record here")
     parser.add_argument("--ceiling", type=Path, help="the ceiling record the run reads its ceiling from")
+    parser.add_argument("--plan", type=Path, help="the frozen plan; its sixth cell is checked against the rows")
     arguments = parser.parse_args(argv)
 
     def report(line: str) -> None:
@@ -365,12 +375,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         write_record(record, arguments.estimate)
         print(f"ceiling {record.ceiling_minutes} min (estimate {record.estimate_seconds:.1f} s)")
         return
-    result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling)
+    plan = read_plan_names(arguments.plan) if arguments.plan else None
+    result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling, plan=plan)
     print(result.tables["stage_2a_cells"], end="")
     if arguments.output is not None:
         arguments.output.mkdir(parents=True, exist_ok=True)
         for name, table in result.tables.items():
             (arguments.output / f"{name}.tsv").write_text(table)
+        rows = _tsv(OperationRow._fields, result.operation_rows)
+        (arguments.output / "stage_2a_operation_rows.tsv").write_text(rows)
+    if result.stop:
+        raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 
 
 if __name__ == "__main__":
