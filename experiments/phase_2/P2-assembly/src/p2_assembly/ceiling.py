@@ -1,5 +1,5 @@
-"""Stage 2a's measured wall-clock ceiling (the P2-assembly spec, requirement 56): each step of the stage is run on a
-sample of its own units, the time is extrapolated by each document's unit count, and the ceiling is 120% of the
+"""Stage 2a's measured wall-clock ceiling (the P2-assembly spec, requirements 56 and 63): each step of the stage is run on a
+10% sample of its own units, the time is extrapolated by each document's unit count, and the ceiling is 120% of the
 total, rounded up to the whole minute. The estimate is written as a record the stage reads its ceiling from.
 
 A later step (list cost) joins by being a `TimedStep` in the estimator's list and a name in `STAGE_2A_STEPS`."""
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 SEED = 20261109
-SAMPLE_PER_DOCUMENT = 30
+SAMPLE_PERCENT = 10
 HEADROOM = 1.2
 TABLES_STEP = "tables"
 FIELDS_STEP = "field-reachability"
@@ -54,11 +54,10 @@ def ceiling_minutes(estimate_seconds: float) -> int:
 
 
 def draw_sample(units: Sequence[str]) -> list[str]:
-    """Up to SAMPLE_PER_DOCUMENT of the units drawn with the seed, all of them when there are fewer."""
+    """SAMPLE_PERCENT of the units, rounded up and at least 1, drawn with the seed (requirement 63)."""
     ordered = sorted(units)
-    if len(ordered) <= SAMPLE_PER_DOCUMENT:
-        return ordered
-    return random.Random(SEED).sample(ordered, SAMPLE_PER_DOCUMENT)
+    size = -(-len(ordered) * SAMPLE_PERCENT // 100)
+    return random.Random(SEED).sample(ordered, size)
 
 
 def current_commit() -> str:
