@@ -1008,6 +1008,298 @@ model; yaml is dominated on tokens by minified JSON.
 
 Default (section 3).
 
+## Addendum 1 (2026-11-19, approved at Gate 1)
+
+Approved by the user at Gate 1 on 2026-11-19, with the rulings in section N.
+
+Changes the user accepted on 2026-11-18, after reviewing the P2-assembly card against phase 0's results. Each states
+what changes and why. Where this addendum and the card differ, this addendum wins.
+
+### A. Question and scope
+
+What: the card's question stands: decide the reference policy, its budget and the default serialisation. Stage 2a
+measures every W-BIG operation and every W-GURU gold operation. Stage 2b measures accuracy on W-GURU operations whose
+stub-pretty render is at most 6,000 o200k_base tokens.
+
+Why: the user excluded large operations from this card, and ruled W-BIG out of 2b because operations from large
+specifications prove little once large operations are excluded.
+
+What the results can support:
+- Tokens, budget fit and inlined coverage on Stripe, GitHub, Kubernetes and W-GURU.
+- Request validity and factual accuracy on W-GURU operations up to the limit, for three LLMs of different size.
+
+What they cannot support:
+- Any accuracy claim above 6,000 tokens, or on W-BIG.
+- Accuracy of the 4k and 16k budgets: under the limit they cut almost nothing.
+- Any claim about TSCG, multi-operation tasks, retrieval, agent loops or frontier models.
+- Accuracy inside a real result list. Each 2b task supplies the right operation alone, so 2b is an upper bound on what a
+  ten-result list delivers.
+- A list-level token budget. P2 measures budgets per result and reports what lists cost; it sets no list limit.
+
+### B. Models and routing
+
+What: three models, each pinned to one OpenRouter endpoint. Every request sends temperature 0, seed 20261109,
+max_tokens 1,024, `usage: {"include": true}`, no response_format, and
+`provider: {"order": [<endpoint>], "allow_fallbacks": false, "require_parameters": true, "data_collection": "deny"}`.
+
+| size | model | endpoint | list price, USD per million in / out | reasoning |
+|---|---|---|---|---|
+| large | deepseek/deepseek-v4.1-flash | DeepInfra, fp8 | 0.14 / 0.42 | disabled |
+| medium | google/gemma-4-31b-it | Novita, bf16 | 0.14 / 0.40 | disabled |
+| small | openai/gpt-oss-20b | Groq, precision undisclosed | 0.075 / 0.30 | effort low |
+
+Prices and endpoints were read from OpenRouter on 2026-11-18. The run pins and records what it actually used.
+
+Why: phase 0's cheapest-provider routing landed on 4-bit deployments and could change during a run. Pinning makes the
+run reproducible. `require_parameters` stops an endpoint from silently dropping temperature or seed.
+
+Groq publishes no bit format for this deployment. Its model page says TruePoint Numerics "reduces precision only in
+areas that don't affect accuracy", and OpenAI's model card says gpt-oss was post-trained and evaluated with MXFP4. The
+verdict reports Groq's precision as undisclosed.
+
+Checks before the measured run:
+- Dry run: 5 tasks per model. Every request must be accepted under the routing above, including `data_collection:
+  "deny"`, and must resolve to the pinned provider. If not, the run stops and the user decides.
+- Bridge check: phase 0 called Groq directly, and this card goes through OpenRouter. Run phase 0's 40 tasks on its
+  stub-minified render through the new route (about USD 0.006) and compare with phase 0's rep1 rows. If validity differs
+  by more than 3 points, the run stops and the user decides.
+
+### C. Renders
+
+What: every cell renders the whole operation: method, path and the operation object with path-level parameters copied
+in. Nothing is removed: `x-` keys and examples stay.
+
+Why: the user's decision, which keeps the content the same as phase 0's. Paper section 11.5 says to strip extensions
+that are not LLM-facing, so the paper must state this departure. 2a reports what the `x-` keys cost in tokens.
+
+Reference policies:
+- deref-control: as in the card.
+- pointers: as in the card.
+- inline-stub: inline each component the first time it occurs in an operation. A reference on the current expansion
+  path renders as `{"$circular": "<pointer>"}`. Any other later occurrence renders as `{"$seen": "<pointer>"}`.
+- budgeted-1k, 4k, 16k: expand one reference level per pass and keep the deepest pass under the budget, with the same
+  markers, and `{"$omitted": "<pointer>"}` for cut subtrees. A budget applies to one operation (one result), and is counted
+  in o200k_base on the final rendered text of that cell's serialisation.
+
+Why per result: 2b gives each task one operation, so a per-result budget is what it can measure. Paper section 11.5 applies a budget to
+a whole ranked list. P1's lists at k = 10 already average 4,025 and 4,308 tokens before any reference is expanded, so a list budget
+needs a rule for dividing it across results. That rule is P3's to set, where full lists are tested.
+
+Why the inline-stub change: phase 0 stubbed only cycles, so a component used twice was pasted twice, and size can grow
+exponentially on shared schemas (paper section 6.3).
+
+Serialisations: pretty, minified, yaml, ts-like, flat-paths and unquoted.
+- unquoted replaces compact. It is phase 0's lossless notation: JSON structure with quotes left out where unambiguous.
+- TSCG is not an arm. It is lossy and built for tool definitions, so it cannot meet the card's round-trip rule.
+
+A render that passes 2,000,000 nodes is recorded as over the cap and counts as fitting no budget.
+
+Renders carry no separate breadcrumb line. Method, path and operationId are already in the render. Paper section 11.5 puts a
+one-line breadcrumb in every render, so the paper must state this departure.
+
+### D. Stage 2a (free)
+
+What: the card's 36 cells, with unquoted in place of compact. Measured, in addition to the card's list:
+- tokens under o200k_base and under the tokenizers of DeepSeek v4.1 Flash, Gemma 4 31B and gpt-oss-20b, replacing
+  Qwen2.5;
+- the token share of `x-` keys per workload;
+- the share of operations where once-per-operation and cycles-only inlining give identical text;
+- field reachability: for each of the 240 gold field pointers (180 W-GURU, 60 W-BIG), whether the field's content is visible in
+  the render of its gold operation, per reference policy and budget. A field behind a `$seen` marker counts as visible when it
+  was inlined earlier in the same render. A field behind `$omitted` or an unexpanded `$ref` does not;
+- list cost: the total rendered tokens of the top 5, 10 and 20 results, mean and p95, for both configurations P1 carried, under each
+  2b cell's render, on P1's 600 W-GURU decision queries and the 300 W-BIG queries, with the share of lists above 4,000 and 8,000
+  tokens. Retrieval reuses the cached bge-small embeddings, so this makes no paid call. The lead runs in the form P1 measured.
+
+Why field reachability: 72 of the 120 field queries in P1's decision set have their gold field outside `/paths`, so an operation
+unit could score at most 0.400 on pointer recall. Whether the model can see those fields depends on the reference policy.
+
+Correctness check: the pointers + minified render must equal P1's hit text for the same operation, plus method and path.
+
+The card's Pareto pruning is removed. 2a instead names the sixth cell of 2b: the cheapest of ts-like, yaml and flat-paths
+by p95 o200k_base tokens among those that pass round-trip. If none passes, 2b has five cells.
+
+Why: coverage depends on the policy and not on the format, so the cheapest format wins at every coverage level. The
+card's rule would have sent only that format and pretty to the LLMs.
+
+### E. Stage 2b cells
+
+What: six cells around one anchor, stub-minified.
+
+| cell | what it tests |
+|---|---|
+| inline-stub + minified | the anchor |
+| pointers + minified | reference policy |
+| budgeted-1k + minified | reference policy |
+| inline-stub + pretty | serialisation |
+| inline-stub + unquoted | serialisation |
+| inline-stub + the format 2a names | serialisation |
+
+The card's control cell, deref-control + pretty, is measured in 2a only. Its naive cell, pointers + minified, is in the table above.
+
+Each task also repeats the anchor with the response cache bypassed: the A/A noise floor. That makes 7 calls per task
+per model.
+
+Convergence cell: when the winning policy and the winning serialisation are not already one tested cell, their
+combination runs once on the same tasks and models. It is compared with the anchor as a single contrast per model and metric,
+outside the Holm family of section H: clearly worse means a loss above 3 points with a sign-flip p below 0.05. If it is clearly
+worse on DeepSeek or Gemma, the default falls back to the better single-factor winner.
+
+Why budgeted-1k: a 6,000-token pretty render is about 4,200 to 4,500 tokens minified, so 16k never cuts a 2b task and 4k
+cuts almost none.
+
+### F. Tasks
+
+What: 266 tasks from W-GURU, fixed with seed 20261109 before any LLM call. Phase 0's 40 tasks are excluded. Query ids are
+recorded, so P3-agent can draw from the rest.
+
+Request-construction tasks: every eligible query, 116 as counted on 2026-11-19 (the target was 150):
+- single-operation queries of kind `op`, phrased as actions (not ending in a question mark);
+- the gold operation has a required non-path parameter or a request body (phase 0's rule);
+- at least one `$ref` on the request side;
+- stub-pretty render of at most 6,000 o200k_base tokens;
+- reported by the deepest `$ref` chain on the request side: 59 at depth 1, 30 at depth 2 and 27 at depth 3 or more;
+- 92 llm-style and 24 human-style. Human-style is reported separately and does not decide.
+
+The count, from 638 single-operation queries: 297 phrased as actions, 274 outside phase 0's 40, 167 with a required non-path
+parameter or a body, 130 with a `$ref` on the request side, 116 within the size limit. They cover 107 operations in 35 documents. The
+build recounts with its own renders and reports any difference.
+
+Factual tasks, 150:
+- generated from the specifications, with no LLM involved;
+- one atomic answer each: whether a field is required, its declared type, its default, its minimum or maximum, or whether
+  a named value is in its enum;
+- 50 each at reference depth 0, 1, and 2 or more;
+- at most 2 tasks per operation, from operations under the size limit;
+- the answer is re-derived from the source document by pointer before the run.
+
+Why: 10 of phase 0's 40 tasks were questions about a field, and all 19 of gpt-oss-20b's prose replies answered queries
+ending in a question mark. The existing field queries cannot be exact-matched, because their gold pointers lead to schema
+objects and not to atomic values.
+
+Prompts: request tasks use phase 0's prompt unchanged. Factual tasks use one fixed prompt asking for `{"answer": <value>}`.
+Neither explains the serialisation.
+
+### G. Grading
+
+What:
+- Request validity: phase 0's grader, unchanged.
+- Factual accuracy: exact match after JSON parsing. Numbers compare numerically and strings are case-sensitive. A fact the
+  render does not show is still graded, so a wrong or missing answer counts as a miss.
+- Every reply is scored twice. Strict is primary and decides. Repaired is secondary: it only appends missing closing
+  brackets at the end of the reply.
+
+Why: the 7 unparseable gpt-oss-20b replies on action-phrased tasks are all JSON with a closing bracket missing. Two scores
+separate syntax slips from comprehension without extra calls. JSON mode is off because it would hide that failure, and strict
+schema mode would hand the model the schema that the reference policies are compared on.
+
+### H. Decision rule (replaces the card's 2b rule)
+
+What: each non-anchor cell is compared with the anchor, per model and per metric (request validity, factual accuracy), paired
+by task. The Holm family is the non-anchor cells that ran in the six-cell stage (five, or four if 2a names no sixth cell), within
+one model and metric.
+- Clearly worse: the loss is above 3 points and the Holm-corrected sign-flip test gives p below 0.05. The cell is eliminated.
+- Clearly better: the gain is above 3 points and the Holm-corrected sign-flip test gives p below 0.05.
+- Equivalent: the whole 95 percent paired bootstrap interval lies within 3 points.
+- Unresolved: none of these. The cell stays in.
+
+Choosing:
+1. A cell clearly worse on DeepSeek or Gemma is eliminated.
+2. Among the survivors, prefer a cell clearly better on request validity, then on factual accuracy, then the lowest p95
+   tokens (differences under 2 percent tie), then lower complexity. This chooses the default configuration.
+3. If the default is clearly worse on gpt-oss-20b alone, carry a second configuration for small models: the best surviving cell
+   on gpt-oss-20b under the same order. Never more than two configurations.
+4. Default budget: 1k if budgeted-1k is not clearly worse. Otherwise 4k, and the verdict states that its accuracy is untested.
+
+Why: the card's exception could never apply: a loss counts only above 3 points, and the exception needed a loss under 2.
+When 10 percent of tasks disagree, a loss of about 11 points is reliably caught on the 92 llm-style request tasks that decide and about 9
+points on the 150 factual tasks, so smaller losses may stay unresolved. The verdict must say so whenever a cheaper unresolved cell wins.
+
+### I. Hypotheses (replaces the card's)
+
+- deref-control exceeds 16k tokens at p95 on Stripe. inline-stub is smaller than deref-control there.
+- minified and the best of ts-like, yaml and flat-paths save tokens against pretty with no clearly worse result on DeepSeek or
+  Gemma.
+- unquoted costs gpt-oss-20b accuracy more than it costs the larger models.
+- pointers is clearly worse on factual tasks at reference depth 1 or more.
+- budgeted-1k loses factual accuracy as reference depth grows.
+
+### J. Spend, budget and execution
+
+- Estimate: USD 1.33: USD 1.16 for 266 tasks x 7 calls x 3 models, USD 0.17 for the convergence cell, and under USD 0.01 for the
+  bridge check. Input sizes come from phase 0.
+- Hard cap: USD 3.00 of logged cost, covering the dry run, the bridge check and the convergence cell. The run stops at the cap. If
+  the dry run projects more than the cap, it stops and reports.
+- The card's "free tiers only" is removed. No carried model has a usable free route for this load.
+- No frontier model is called. The re-check phase 0 promised moves to the final configuration after P3.
+- Wall clock: 2a 60 minutes, 2b 240 minutes.
+- Every paid call is logged to costs.tsv with its model and provider. The OpenRouter balance is read before the run and again
+  after billing has settled.
+- Failures: transport errors are retried with backoff, as in phase 0, and a reply that arrives is never retried. If a pinned
+  provider is down, the run pauses and resumes from the response cache. It never switches provider.
+- No replay. The A/A cell measures repeat noise within the run.
+- Execution: built through the ticket pipeline in experiments/phase_2/P2-assembly/. A recorded run starts from a clean tree at a
+  commit reachable from development, and writes VERDICT.md. Gate 2 is the user's ruling on it.
+- Nothing runs on this machine while a run that measures latency is in progress.
+- Runner safeguards, as acceptance criteria of P2's build (from #44 to #47): every stage is bounded by what remains of the budget and
+  records which stage stopped; long stages print progress and a stalled run stops itself within minutes; each stage writes its results
+  when it ends; a no-spend preflight runs every per-operation step on the corpus's worst-case inputs before the recorded run.
+- Before the recorded run: #32 is merged to development, #53 has landed, and the approved addendum and the glossary are committed.
+
+### K. What P1's Gate 2 settled
+
+| item | fill | status |
+|---|---|---|
+| Unit handed to assembly | one operation: the minified subtree with `$ref`s as pointers and path-level parameters copied in | settled by P1's verdict |
+| k | 10, P1's operating point; list figures also report 5 and 20. P3 sets the k that is injected | settled for P2 |
+| Budget scope | per result. 2a reports list cost at k = 5, 10 and 20. P3 sets any list limit and how it is divided | decided by the user, 2026-11-19 |
+| Two-operation tasks | excluded from 2b; P3 tests 1 to 3 operations | decided by the user, 2026-11-19 |
+| Retriever and breadcrumb | no effect on 2b, because each task is given its gold operation and P1's breadcrumb changes only indexed text | settled by P1's verdict |
+
+### L. Follow-ups outside this card
+
+- P3-agent's card must gain the Sonnet 5 re-check of the final configuration before its Gate 1, must draw tasks from query ids
+  P2 did not use, and must set the list-level token budget and how it is divided across results.
+- Paper section 11.5 must state that the measured renders keep `x-` keys and carry no separate breadcrumb line, and that P2 measured
+  budgets per result.
+- Compare Sonnet 5 with gpt-oss-20b from phase 0's existing rows, with no new calls. Descriptive only.
+
+### M. Rulings made while drafting (accepted by the user, 2026-11-19)
+
+- "Clearly worse" and "clearly better" are defined numerically as in section H, with the Holm family stated there.
+- The convergence cell's single-contrast test and its fallback in section E.
+- How field reachability treats `$seen` and `$omitted` in section D.
+- The list-cost measure's scope in section D: both carried configurations, W-GURU's decision queries and W-BIG, and the 4,000 and
+  8,000-token thresholds.
+- The bridge check's stop rule of 3 points.
+- Factual depth strata of 50 tasks each, and at most 2 factual tasks per operation.
+- The factual answer format and the matching rules in section G.
+- The revised hypotheses in section I.
+- No replay.
+
+### N. Gate 1 rulings (the user, 2026-11-19)
+
+Where this section differs from the sections above, this section wins.
+
+1. 2b runs with the 116 eligible request tasks. No further queries are written first.
+2. Human-style tasks do not decide. Request validity is decided on the 92 llm-style tasks, and all 116 are reported.
+3. A cell counts as clearly better only when it is clearly better on both DeepSeek and Gemma. When several are, the one with the fewest p95
+   tokens goes forward. The default-budget rule uses the same two models, on both metrics.
+4. Convergence: the winning policy and the winning serialisation are each chosen within their own factor, under the order in section H. The
+   convergence cell becomes the default unless it is clearly worse, and the small-model check applies to it.
+5. p95 tokens, for naming the sixth cell and for breaking ties, covers the 2b task operations.
+6. An operation over the budget before any reference is expanded is sent unexpanded and flagged. It is never truncated.
+7. If pretty, minified or unquoted fails round-trip, the run stops, because that failure means a harness bug.
+8. A run stopped at the spend cap or the wall-clock budget keeps its rows, is marked stopped and chooses no default.
+9. Retries follow phase 0: up to 8 attempts. Error statuses and error payloads are retried and are not scored as misses. A call that uses all
+   8 attempts pauses the run.
+10. Each hypothesis in section I is judged by the contrast it names, and is reported as unresolved when the data cannot separate the cells.
+11. If a reference depth has fewer than 50 eligible factual tasks, the shortfall is filled from the other depths and the verdict reports the
+    count per depth.
+12. A stall is 10 minutes without progress.
+13. Stage 2a: a field behind `$circular` counts as visible, over-cap renders are reported separately from the token statistics, and list-cost
+    retrieval stays within each query's own document.
+
 ---
 
 # Experiment: Implicit context injection, explicit retrieval tools, or both?
