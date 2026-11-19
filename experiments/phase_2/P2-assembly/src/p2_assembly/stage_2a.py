@@ -1,8 +1,9 @@
 """Stage 2a: the card's 36 cells (6 reference policies x 6 serialisations) measured on every W-BIG operation and every
 W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 8, 31, 40, 46 and 55).
 
-`python -m p2_assembly.stage_2a [--documents NAME ...] [--output DIR]`: with --documents only those documents are
-measured, and with no --output nothing is written."""
+`python -m p2_assembly.stage_2a --estimate RECORD` times the stage on a sample and writes the ceiling record;
+`python -m p2_assembly.stage_2a --ceiling RECORD [--output DIR]` runs the stage under the ceiling that record holds.
+--documents limits either to those documents, and with no --output nothing is written."""
 
 import argparse
 import json
@@ -20,9 +21,27 @@ from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
 from jsonrag_eval.queries import Workload, load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
-from p1_retrieval.partitions import copy_inherited
 from p1_retrieval.run import CORPUS, find_main_checkout
-from p2_assembly.operation import BUDGETS, Policy, find_operation, measure_references, render_operation
+from p2_assembly.ceiling import (
+    STAGE_2A_STEPS,
+    TABLES_STEP,
+    CeilingError,
+    CeilingRecord,
+    TimedStep,
+    current_commit,
+    estimate_ceiling,
+    read_ceiling,
+    write_record,
+)
+from p2_assembly.operation import (
+    BUDGETS,
+    Policy,
+    References,
+    Render,
+    find_operation,
+    measure_references,
+    render_operation,
+)
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
 
@@ -33,7 +52,7 @@ TOKENIZERS = {
     "gpt-oss-20b": ("openai/gpt-oss-20b", "6cee5e81ee83917806bbde320786a8fb61efebee"),
 }
 COUNTED = ("o200k_base", *TOKENIZERS)
-WORKLOADS: tuple[Workload, ...] = ("w-big", "w-guru")
+WORKLOADS: tuple[Workload, ...] = ("w-guru", "w-big")  # requirement 57: W-GURU first, then W-BIG
 POLICIES: tuple[Policy, ...] = get_args(Policy)
 Status = Literal["complete", "budget", "stalled"]
 PROGRESS_EVERY = 100  # operations between progress lines
@@ -70,8 +89,8 @@ class _Shares:
     def __init__(self) -> None:
         self.operations = 0
         self.same_text = 0
-        self.extension_tokens = 0
-        self.total_tokens = 0
+        self.over_cap = 0  # operations whose inline-stub render is over the node cap, left out of the mean
+        self.extension_shares: list[float] = []  # per operation, requirement 58
 
 
 class _Counter:
@@ -131,6 +150,25 @@ def _documents(
         yield document, graph, _operations(graph, None if workload == "w-big" else list(gold[document]))
 
 
+def _coverage(render: Render, references: References) -> float | None:
+    """Requirement 59: the weight of the reachable components the render inlines over the reachable weight; None
+    when the operation reaches no weight."""
+    total = sum(references.weights.values())
+    if total == 0:
+        return None
+    return sum(weight for pointer, weight in references.weights.items() if pointer in render.inlined) / total
+
+
+def _extension_share(render: Render) -> float:
+    """Requirement 58: the o200k_base tokens of the render's `x-` members, each as minified JSON on its own, over the
+    tokens of the render as sent (its method-and-path line included)."""
+    members = sum(
+        count_o200k_tokens(f"{json.dumps(key)}:{json.dumps(value, separators=(',', ':'), ensure_ascii=False)}")
+        for key, value in _extension_members(render.tree)
+    )
+    return members / render.tokens if render.tokens else 0.0
+
+
 def _tsv(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
     return "\n".join("\t".join(str(field) for field in line) for line in (header, *rows)) + "\n"
 
@@ -159,28 +197,19 @@ class Measurements:
                 if render.tokens is None:
                     self.cells.append(Cell(workload, policy, serialisation, None, None, None))
                     continue
-                coverage = (
-                    len(render.inlined & references.reachable) / len(references.reachable)
-                    if references.reachable
-                    else None
-                )
+                coverage = _coverage(render, references)
                 tokens = {"o200k_base": render.tokens, **self.counter.count_others(render.text)}
                 self.cells.append(Cell(workload, policy, serialisation, tokens, render.is_round_trip, coverage))
             first = next(iter(renders.values()))
             if first.is_over_cap or first.library_failure:
                 reason = "library failure" if first.library_failure else "over the node cap"
                 self.excluded.append(Excluded(workload, document, name, policy, reason, first.library_failure or ""))
-            minified = renders["minified"].tokens
-            if policy == "pointers" and minified is not None:
-                # Both sides of the share are minified o200k_base tokens: the `x-` members are counted as minified JSON.
-                node = copy_inherited(operation, graph)
-                shares.total_tokens += minified
-                shares.extension_tokens += sum(
-                    count_o200k_tokens(
-                        f"{json.dumps(key)}:{json.dumps(value, separators=(',', ':'), ensure_ascii=False)}"
-                    )
-                    for key, value in _extension_members(node)
-                )
+            if policy == "inline-stub":
+                stub = renders["minified"]
+                if stub.tokens is None:
+                    shares.over_cap += 1
+                else:
+                    shares.extension_shares.append(_extension_share(stub))
         shares.operations += 1
         shares.same_text += references.is_cycles_only_same
         self.operations += 1
@@ -192,7 +221,7 @@ class Measurements:
         header = ["workload", "policy", "serialisation", "operations", "excluded"]
         header += [f"{stat}_{name}" for name in COUNTED for stat in ("median", "p95", "max")]
         header += [f"fit_{budget // 1000}k" for budget in BUDGETS.values()]
-        header += ["round_trip_share", "coverage_mean"]
+        header += ["round_trip_share", "coverage_mean", "coverage_operations"]
         rows = []
         for (workload, policy, serialisation), cells in sorted(groups.items()):
             measured = [cell for cell in cells if cell.tokens is not None]
@@ -207,6 +236,7 @@ class Measurements:
             )
             coverages = [cell.coverage for cell in measured if cell.coverage is not None]
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
+            row.append(len(coverages))
             rows.append(row)
         return _tsv(header, rows)
 
@@ -215,13 +245,21 @@ class Measurements:
             [
                 workload,
                 shares.operations,
-                f"{shares.extension_tokens / shares.total_tokens:.4f}" if shares.total_tokens else "",
+                shares.over_cap,
+                f"{sum(shares.extension_shares) / len(shares.extension_shares):.4f}" if shares.extension_shares else "",
                 f"{shares.same_text / shares.operations:.4f}" if shares.operations else "",
             ]
             for workload, shares in self.shares.items()
         ]
         return _tsv(
-            ["workload", "operations", "extension_token_share", "once_per_operation_equals_cycles_only_share"], rows
+            [
+                "workload",
+                "operations",
+                "extension_share_over_cap",
+                "extension_token_share",
+                "once_per_operation_equals_cycles_only_share",
+            ],
+            rows,
         )
 
     def excluded_table(self) -> str:
@@ -236,17 +274,55 @@ def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, 
     return float(median), float(p95), float(max(counts))
 
 
+def _stage_units(root: Path, only: Collection[str] | None) -> dict[tuple[Workload, str], tuple[UnitGraph, list[str]]]:
+    """Every (workload, document) the stage measures with its graph and operations, W-GURU's first."""
+    return {
+        (workload, document): (graph, operations)
+        for workload in WORKLOADS
+        for document, graph, operations in _documents(workload, root, only)
+    }
+
+
+def estimate_stage_2a(
+    documents: Collection[str] | None = None,
+    report: Callable[[str], None] = print,
+    root: Path | None = None,
+) -> CeilingRecord:
+    """Time the steps stage 2a runs on a sample of their units (requirement 56). Free: no LLM call."""
+    root = root or find_main_checkout() / CORPUS
+    units = _stage_units(root, documents)
+    measurements = Measurements(_Counter())
+    measurements.counter.count_others("")  # load the tokenizers before the clock starts
+
+    by_label: dict[str, tuple[Workload, str, UnitGraph, list[str]]] = {
+        f"{workload}/{document}": (workload, document, *found) for (workload, document), found in units.items()
+    }
+
+    def run_tables(label: str, operation: str) -> None:
+        workload, document, graph, _ = by_label[label]
+        measurements.measure(workload, document, graph, operation, lambda _: None)
+
+    tables = TimedStep(TABLES_STEP, {label: found[3] for label, found in by_label.items()}, run_tables)
+    return estimate_ceiling([tables], current_commit(), report=report)
+
+
 def run_stage_2a(
     documents: Collection[str] | None = None,
     limits: StageLimits | None = None,
     report: Callable[[str], None] = print,
     root: Path | None = None,
+    ceiling: Path | None = None,
 ) -> Stage2aResult:
-    """Measure every cell. The stage stops when its wall-clock budget runs out or it stalls, and then its tables hold
-    what was measured and its result names the step that was running."""
+    """Measure every cell, W-GURU's operations first. The ceiling is the one the record at `ceiling` holds (a
+    CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
+    when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
+    that was running."""
+    if limits is None:
+        if ceiling is None:
+            raise CeilingError("stage 2a needs a ceiling record: pass the path the estimator wrote")
+        limits = StageLimits(read_ceiling(ceiling, STAGE_2A_STEPS).ceiling_seconds)
     root = root or find_main_checkout() / CORPUS
     measurements = Measurements(_Counter())
-    limits = limits or StageLimits()
     status: Status = "complete"
     running = ""
     try:
@@ -277,8 +353,19 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m p2_assembly.stage_2a", description="Run stage 2a of the P2 card.")
     parser.add_argument("--documents", nargs="+", help="measure only these documents (a scratch subset)")
     parser.add_argument("--output", type=Path, help="write the tables here; without it nothing is written")
+    parser.add_argument("--estimate", type=Path, help="time the stage on a sample and write the ceiling record here")
+    parser.add_argument("--ceiling", type=Path, help="the ceiling record the run reads its ceiling from")
     arguments = parser.parse_args(argv)
-    result = run_stage_2a(arguments.documents, report=lambda line: print(line, flush=True))
+
+    def report(line: str) -> None:
+        print(line, flush=True)
+
+    if arguments.estimate is not None:
+        record = estimate_stage_2a(arguments.documents, report=report)
+        write_record(record, arguments.estimate)
+        print(f"ceiling {record.ceiling_minutes} min (estimate {record.estimate_seconds:.1f} s)")
+        return
+    result = run_stage_2a(arguments.documents, report=report, ceiling=arguments.ceiling)
     print(result.tables["stage_2a_cells"], end="")
     if arguments.output is not None:
         arguments.output.mkdir(parents=True, exist_ok=True)

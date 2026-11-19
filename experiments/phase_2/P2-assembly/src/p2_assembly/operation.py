@@ -1,8 +1,8 @@
 """One whole operation written under a reference policy and in each serialisation (the P2-assembly spec, requirements
 1 to 5)."""
 
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from itertools import islice
 from typing import Literal, NamedTuple, cast
 from urllib.parse import unquote
@@ -35,6 +35,7 @@ class Render:
     is_over_cap: bool = False
     library_failure: str | None = None  # the library's error when deref-control cannot process the operation
     inlined: frozenset[str] = frozenset()  # pointers of the components whose content the render holds
+    tree: JsonValue = field(default=None, compare=False, repr=False)  # the object as written, None without text
 
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
@@ -187,25 +188,39 @@ def find_operation(graph: UnitGraph, operation_id: str) -> UnitRecord:
 
 class References(NamedTuple):
     reachable: frozenset[str]  # pointers of the components the parameters, request body and 2xx responses reach
+    weights: Mapping[str, int]  # each reachable pointer's field-count weight (requirement 59)
     is_cycles_only_same: bool  # inline-stub's text is what inlining every occurrence but a cycle's would give
+
+
+def _weight(pointer: str, graph: UnitGraph) -> int:
+    """Requirement 59: a schema component weighs the properties it declares in its own `properties` (at least 1);
+    any other component (parameter, response, request body, header ...) weighs 0 and is still followed. A schema is
+    a target under `components/schemas` or `definitions`, or a `schema` member of a wrapper."""
+    segments = pointer.split("/")
+    if not (segments[1:3] == ["components", "schemas"] or segments[1:2] == ["definitions"] or segments[-1] == "schema"):
+        return 0
+    target = graph.resolve(pointer)
+    properties = target.get("properties") if isinstance(target, dict) else None
+    return max(1, len(properties)) if isinstance(properties, dict) else 1
 
 
 def measure_references(graph: UnitGraph, operation_id: str) -> References:
     """The operation's references as the card's inlined coverage and the cycles-only comparison need them. A component
     is reached once however often or by whatever cycle; a `$seen` marker is exactly a site cycles-only inlining would
     expand, so the two texts are the same when inline-stub emits none. An operation past the node cap has neither
-    set nor comparison, and is `References(frozenset(), False)`."""
+    set nor comparison, and is `References(frozenset(), {}, False)`."""
     node = copy_inherited(find_operation(graph, operation_id), graph)
     if not isinstance(node, dict):
-        return References(frozenset(), True)
+        return References(frozenset(), {}, True)
     responses = node.get("responses")
     successes = {k: v for k, v in responses.items() if str(k).startswith("2")} if isinstance(responses, dict) else {}
     kept = {"parameters": node.get("parameters"), "requestBody": node.get("requestBody"), "responses": successes}
     reachable = _expand(graph, kept, None)
     whole = _expand(graph, node, None)
     if reachable is None or whole is None:
-        return References(frozenset(), False)
-    return References(reachable.inlined, not whole.has_seen)
+        return References(frozenset(), {}, False)
+    weights = {pointer: _weight(pointer, graph) for pointer in reachable.inlined}
+    return References(reachable.inlined, weights, not whole.has_seen)
 
 
 def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
@@ -227,6 +242,7 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
             is_round_trip(body, expansion.tree, serialisation),
             count_o200k_tokens(text),
             inlined=expansion.inlined,
+            tree=expansion.tree,
         )
 
     if policy in BUDGETS:

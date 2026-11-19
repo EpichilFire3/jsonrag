@@ -1,4 +1,5 @@
-"""A stage's wall-clock budget and its stall rule (the P2-assembly spec, requirements 40 and 46)."""
+"""A stage's wall-clock budget, which the caller supplies, and its stall rule (the P2-assembly spec, requirements 40,
+46 and 56)."""
 
 import _thread
 import threading
@@ -26,7 +27,7 @@ class StageLimits:
 
     def __init__(
         self,
-        budget_seconds: float = 60 * 60,
+        budget_seconds: float,
         stall_seconds: float = 10 * 60,
         clock: Callable[[], float] = time.monotonic,
         poll_seconds: float = 1.0,
