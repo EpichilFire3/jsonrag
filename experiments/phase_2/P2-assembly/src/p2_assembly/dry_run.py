@@ -36,6 +36,7 @@ from p2_assembly.stage_2a import TokenCounter
 from p2_assembly.tasks import SEED
 
 SPEND_CAP_USD = 3.00
+REPEAT_TAG = "A/A repeat"
 DRAWN_PER_KIND = 2
 COUNTER_NAMES = {  # each pinned model's name among the counter's tokenizers
     "deepseek/deepseek-v4.1-flash": "deepseek-v4.1-flash",
@@ -133,17 +134,50 @@ def choose_dry_run(model: str, plan: Plan2b, inventory: Inventory, tokens: Token
     return chosen
 
 
+class DistinctCall(NamedTuple):
+    """One call the six-cell stage sends per model: the cells whose text for the task is this one, or the anchor's
+    A/A repeat (`is_repeat`, which no cache answers for another call)."""
+
+    task: str
+    messages: tuple[ChatMessage, ...]
+    cells: tuple[Cell, ...]
+    is_repeat: bool
+
+
+def list_distinct_calls(plan: Plan2b, inventory: Inventory) -> list[DistinctCall]:
+    """The six-cell stage's calls, task by task: each distinct text of a task across the cells one call (requirement
+    70), then the anchor's A/A repeat of that task (requirement 52). The one rule the dry run's projection and the
+    measured run's loop and ceiling share."""
+    anchor = plan.cells[0]
+    groups: dict[str, dict[tuple[ChatMessage, ...], list[Cell]]] = {}
+    for (task, cell), messages in inventory.six.items():
+        groups.setdefault(task, {}).setdefault(messages, []).append(cell)
+    calls: list[DistinctCall] = []
+    for task, by_text in groups.items():
+        calls += [DistinctCall(task, messages, tuple(cells), False) for messages, cells in by_text.items()]
+        if (task, anchor) in inventory.six:
+            calls.append(DistinctCall(task, inventory.six[task, anchor], (anchor,), True))
+    return calls
+
+
+def list_convergence_calls(inventory: Inventory) -> dict[Cell, list[Planned]]:
+    """What each convergence candidate would add: its distinct texts that no cell of the six already sends for the
+    task, which share that cell's call (requirement 70)."""
+    sent = {(task, messages) for (task, _), messages in inventory.six.items()}
+    added: dict[Cell, list[Planned]] = {}
+    for cell, planned in inventory.convergence.items():
+        fresh = {(call.task, call.messages): call for call in planned if (call.task, call.messages) not in sent}
+        added[cell] = list(fresh.values())
+    return added
+
+
 def list_certain_calls(model: str, plan: Plan2b, inventory: Inventory) -> list[Planned]:
     """What the run sends whichever way the decision falls: each distinct text of a task across the six cells (requirement
     70), the anchor's A/A repeat of each task, and for gpt-oss-20b the bridge check."""
-    calls: list[Planned] = []
-    seen: set[tuple[str, tuple[ChatMessage, ...]]] = set()
-    for (task, cell), messages in inventory.six.items():
-        if (task, messages) not in seen:
-            seen.add((task, messages))
-            calls.append(Planned(task, cell.label, messages))
-        if cell == plan.cells[0]:
-            calls.append(Planned(task, "A/A repeat", messages))
+    calls = [
+        Planned(call.task, REPEAT_TAG if call.is_repeat else call.cells[0].label, call.messages)
+        for call in list_distinct_calls(plan, inventory)
+    ]
     return [*calls, *(inventory.bridge if model == SMALL_MODEL else [])]
 
 
@@ -173,7 +207,7 @@ def project_model(
 ) -> ModelProjection:
     """The certain calls plus the convergence cell that would cost most."""
     certain = project(model, list_certain_calls(model, plan, inventory), tokens, prices, output)
-    candidates = [project(model, calls, tokens, prices, output) for calls in inventory.convergence.values()]
+    candidates = [project(model, calls, tokens, prices, output) for calls in list_convergence_calls(inventory).values()]
     worst = max(candidates, key=lambda c: c.input_usd + c.output_usd, default=None)
     if worst is None:
         return certain

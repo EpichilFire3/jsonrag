@@ -29,13 +29,14 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+from pydantic import ValidationError
+
 from jsonrag.contracts import Frozen
-from jsonrag.remote import Attempt
 from jsonrag_eval.clients import ChatMessage
 from jsonrag_eval.pinned import PINS, Completion, RunPaused, Usage
 from jsonrag_eval.spend import CostLog
 from p2_assembly.ceiling import ceiling_minutes, current_commit, draw_sample
-from p2_assembly.dry_run import Inventory
+from p2_assembly.dry_run import REPEAT_TAG, Inventory, list_convergence_calls, list_distinct_calls
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.gates import Endpoint, GateStopped, require_gates, send
 from p2_assembly.plan_2b import Plan2b
@@ -45,7 +46,6 @@ from p2_assembly.tasks import RequestTask
 ROWS = "measured_rows.jsonl"
 STATUS = "run_status.json"
 CACHE = "response_cache"
-REPEAT_TAG = "A/A repeat"
 CEILING_STAGE = "ceiling sample"
 SIX_CELL_STAGE = "six-cell stage"
 STALL_SECONDS = 600.0  # requirement 40's ten minutes without progress
@@ -65,6 +65,20 @@ class RunRefused(Exception):
         )
         self.state: State = state
         self.reason = reason
+
+
+class RunPlanChanged(RunRefused):
+    """A rerun under a plan other than the one the recorded run was started with: refused like a stopped run, with the
+    record untouched."""
+
+    def __init__(self, directory: Path, state: State) -> None:
+        Exception.__init__(self, f"the run recorded in {directory} belongs to another plan")
+        self.state = state
+        self.reason = "another plan"
+
+
+class RunRecordError(Exception):
+    """The run's status or rows file cannot be read: it names the path."""
 
 
 class MeasuredRow(Frozen):
@@ -121,29 +135,28 @@ class Call(NamedTuple):
 
 def list_calls(plan: Plan2b, inventory: Inventory) -> list[Call]:
     """The calls of the six-cell stage in task order, a task's cells with identical text one call, then its repeat."""
-    anchor = plan.cells[0]
-    calls: list[Call] = []
-    for task in sorted((*plan.request_tasks, *plan.factual_tasks), key=derive_task_id):
-        task_id = derive_task_id(task)
-        kind: Kind = "request" if isinstance(task, RequestTask) else "factual"
-        groups: dict[tuple[ChatMessage, ...], list[str]] = {}
-        for cell in plan.cells:
-            if (task_id, cell) in inventory.six:
-                groups.setdefault(inventory.six[task_id, cell], []).append(cell.label)
-        calls += [Call(task_id, kind, messages, tuple(labels), "") for messages, labels in groups.items()]
-        if (task_id, anchor) in inventory.six:
-            calls.append(Call(task_id, kind, inventory.six[task_id, anchor], (anchor.label,), REPEAT_TAG))
-    return calls
+    kinds: dict[str, Kind] = {
+        derive_task_id(task): "request" if isinstance(task, RequestTask) else "factual"
+        for task in (*plan.request_tasks, *plan.factual_tasks)
+    }
+    distinct = sorted(
+        list_distinct_calls(plan, inventory), key=lambda call: call.task
+    )  # stable: a repeat follows its task
+    return [
+        Call(
+            call.task,
+            kinds[call.task],
+            call.messages,
+            tuple(cell.label for cell in call.cells),
+            REPEAT_TAG if call.is_repeat else "",
+        )
+        for call in distinct
+    ]
 
 
 def count_convergence_calls(inventory: Inventory) -> int:
-    """The calls per model the convergence cell could add: for the pairing that would add most, the tasks whose text
-    in it no cell of the six already sends (an identical text shares that cell's call, requirement 70)."""
-    sent = {(task, messages) for (task, _), messages in inventory.six.items()}
-    return max(
-        (sum((call.task, call.messages) not in sent for call in planned) for planned in inventory.convergence.values()),
-        default=0,
-    )
+    """The calls per model the convergence cell could add: those of the pairing that would add most."""
+    return max((len(added) for added in list_convergence_calls(inventory).values()), default=0)
 
 
 def extrapolate(durations: list[float], calls: int) -> tuple[float, int]:
@@ -158,16 +171,30 @@ def hash_plan(plan: Plan2b) -> str:
 
 def read_status(directory: Path) -> RunStatus | None:
     path = directory / STATUS
-    return RunStatus.model_validate_json(path.read_text(encoding="utf-8")) if path.is_file() else None
+    if not path.is_file():
+        return None
+    try:
+        return RunStatus.model_validate_json(path.read_text(encoding="utf-8"))
+    except (ValidationError, UnicodeDecodeError) as error:
+        raise RunRecordError(f"the run status at {path} is unreadable ({type(error).__name__}: {error})") from error
 
 
 def read_rows(directory: Path) -> list[MeasuredRow]:
     path = directory / ROWS
     if not path.is_file():
         return []
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise RunRecordError(f"{path} is unreadable ({error})") from error
     # A write cut short leaves a last line with no newline: it is not a row.
-    return [MeasuredRow.model_validate_json(line) for line in text.split("\n")[:-1]]
+    rows: list[MeasuredRow] = []
+    for number, line in enumerate(text.split("\n")[:-1], start=1):
+        try:
+            rows.append(MeasuredRow.model_validate_json(line))
+        except ValidationError as error:
+            raise RunRecordError(f"row {number} of {path} is unreadable ({type(error).__name__}: {error})") from error
+    return rows
 
 
 class _Stage:
@@ -194,7 +221,7 @@ class _Stage:
         if previous and previous.state in ("stopped", "complete"):
             raise RunRefused(directory, previous.state, previous.reason)
         if previous and previous.plan_hash != self.plan_hash:
-            raise ValueError(f"the run recorded in {directory} belongs to another plan")
+            raise RunPlanChanged(directory, previous.state)
         self.ceiling = previous.ceiling_minutes if previous else None
         self.estimate = previous.estimate_seconds if previous else None
         self.elapsed_before = previous.elapsed_seconds if previous else 0.0
@@ -205,11 +232,13 @@ class _Stage:
         rows = self._keep_whole_calls(read_rows(directory))
         self.done = {(row.model, row.call) for row in rows}
         self.durations = {(row.model, row.call): row.duration_seconds or 0.0 for row in rows}
-        self.sent = len(self.done)
         self.stage = SIX_CELL_STAGE if self.ceiling is not None else CEILING_STAGE
         self.call = ""
-        self.limits = StageLimits(self._remaining(), stall_seconds, clock)
-        self.clients = {model: endpoint.make_client(model, directory / CACHE, self._attempt_progress) for model in PINS}
+        self.limits = StageLimits(self.measure_remaining(), stall_seconds, clock)
+        self.clients = {
+            model: endpoint.make_client(model, directory / CACHE, lambda _: self.limits.progress(self.stage))
+            for model in PINS
+        }
 
     def _keep_whole_calls(self, rows: list[MeasuredRow]) -> list[MeasuredRow]:
         """The rows of the calls that have all their rows, which the file is rewritten to hold when a cut write left
@@ -225,14 +254,11 @@ class _Stage:
             _write_whole(path, text)
         return kept
 
-    def _remaining(self) -> float:
+    def measure_remaining(self) -> float:
         """What the ceiling leaves, none being set yet is no limit."""
         return math.inf if self.ceiling is None else self.ceiling * 60.0 - self.elapsed_before
 
-    def _attempt_progress(self, _: Attempt) -> None:
-        self.limits.progress(self.stage)
-
-    def status(self, state: State, reason: str) -> RunStatus:
+    def write_status(self, state: State, reason: str) -> RunStatus:
         status = RunStatus(
             state=state,
             reason=reason,
@@ -249,7 +275,7 @@ class _Stage:
         return status
 
     def run(self) -> RunStatus:
-        self.status("running", "")
+        self.write_status("running", "")
         try:
             with self.limits:
                 if self.ceiling is None:
@@ -259,23 +285,23 @@ class _Stage:
                 self.send_calls(self.calls)
         except StageStopped as stopped:
             self.stage = stopped.stage
-            return self.status("stopped", stopped.reason)
+            return self.write_status("stopped", stopped.reason)
         except GateStopped as stopped:
-            return self.status("stopped", str(stopped))
+            return self.write_status("stopped", str(stopped))
         except RunPaused as paused:
-            return self.status("paused", str(paused))
+            return self.write_status("paused", str(paused))
         except Exception as error:
-            self.status("stopped", f"{type(error).__name__}: {error}")
+            self.write_status("stopped", f"{type(error).__name__}: {error}")
             raise
-        return self.status("complete", "")
+        return self.write_status("complete", "")
 
     def set_ceiling(self) -> None:
         """Requirement 64: from the durations the sampled calls recorded when they were sent, which a call answered from
         the cache still carries, so a paused sample extrapolates from what was measured."""
         sampled = [self.durations[model, call.id] for call in self.calls if call.task in self.sampled for model in PINS]
         self.estimate, self.ceiling = extrapolate(sampled, self.possible)
-        self.limits.budget_seconds = self._remaining()
-        self.status("running", "")
+        self.limits.budget_seconds = self.measure_remaining()
+        self.write_status("running", "")
         self.report(f"2b ceiling {self.ceiling} min from {len(sampled)} sampled calls (estimate {self.estimate:.0f} s)")
 
     def send_calls(self, calls: list[Call]) -> None:
@@ -285,7 +311,7 @@ class _Stage:
                     self.call = f"{model} {call.id}"
                     self.limits.progress(self.stage)
                     self.record(model, call, send(self.clients[model], model, call.messages, call.tag))
-                    self.status("running", "")  # the time so far, for a rerun after a crash
+                    self.write_status("running", "")  # the time so far, for a rerun after a crash
 
     def record(self, model: str, call: Call, reply: Completion) -> None:
         assert reply.provider is not None  # `send` stops a reply that names a provider other than the pin's
@@ -317,9 +343,8 @@ class _Stage:
             rows.flush()
         self.done.add((model, call.id))
         self.durations[model, call.id] = reply.duration_seconds or 0.0
-        self.sent += 1
-        if self.sent % PROGRESS_EVERY == 0:
-            self.report(f"2b {self.sent} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
+        if len(self.done) % PROGRESS_EVERY == 0:
+            self.report(f"2b {len(self.done)} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
 
 
 def _write_whole(path: Path, text: str) -> None:
