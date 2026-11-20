@@ -179,6 +179,15 @@ Modules are listed at module level, not file level.
   the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
   <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
   runs outside the recorded run.
+  `stage_2b` is the measured run loop: `run_stage_2b` requires both gates' records, then sends each
+  task of the plan through every cell on every pinned model, and the anchor again as its own call
+  (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
+  cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
+  stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
+  minute); `stage_limits` enforces it and the stall rule. Rows (`MeasuredRow`, naming the model
+  and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
+  (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
+  hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.

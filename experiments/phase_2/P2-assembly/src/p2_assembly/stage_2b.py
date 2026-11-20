@@ -1,0 +1,296 @@
+"""Stage 2b's run loop (the P2-assembly spec, requirements 17, 38, 40, 45, 52, 53, 64, 70 and 71): every task of the frozen
+plan goes through every cell on each pinned model, and the anchor is repeated as its own call for the A/A noise floor.
+Nothing is graded here.
+
+Each row is one task, cell and model: 7 per task and model with six cells, the repeat included. Two cells whose text
+for a task is byte-identical share one call and each row names the reply it shares; the repeat is always its own call,
+stored in the response cache under a key of its own, so a resumed run answers it from the cache and never sends it
+again. A row names the model and the provider that served it and carries the call's record: the finish reason, usage
+and cost, when it was sent, how long it took, its attempts, and whether the cache answered it.
+
+No row is written until `require_gates` passes. The stage's ceiling is measured: a seeded 10% of the tasks run first,
+every call they make, the mean duration per call is taken over the calls the stage may send (the convergence cell's
+included, at its largest) and the ceiling is 120% of that, to the whole minute, its clock started with the sample.
+The ceiling, the stage and call reached, the logged cost and the state are recorded in `run_status.json`, which a rerun
+reads: a paused run (a provider that did not answer) resumes from the response cache with the ceiling it recorded and
+the time it had left, and a run that stopped, at the ceiling, at a stall, at the spend cap, on a reply from another
+provider than the pin or on a call refused at once, keeps its rows and chooses no default."""
+
+import hashlib
+import json
+import math
+import statistics
+import time
+from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
+from typing import Literal, NamedTuple
+
+from jsonrag.contracts import Frozen
+from jsonrag.remote import Attempt
+from jsonrag_eval.clients import ChatMessage
+from jsonrag_eval.pinned import PINS, Completion, RunPaused, Usage
+from jsonrag_eval.spend import CostLog
+from p2_assembly.ceiling import ceiling_minutes, current_commit, draw_sample
+from p2_assembly.dry_run import Inventory
+from p2_assembly.factual_tasks import derive_task_id
+from p2_assembly.gates import Endpoint, GateStopped, require_gates, send
+from p2_assembly.plan_2b import Plan2b
+from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.tasks import RequestTask
+
+ROWS = "measured_rows.jsonl"
+STATUS = "run_status.json"
+CACHE = "response_cache"
+REPEAT_TAG = "A/A repeat"
+CEILING_STAGE = "ceiling sample"
+SIX_CELL_STAGE = "six-cell stage"
+STALL_SECONDS = 600.0  # requirement 40's ten minutes without progress
+PROGRESS_EVERY = 50
+
+State = Literal["running", "paused", "stopped", "complete"]
+Kind = Literal["request", "factual"]
+
+
+class MeasuredRow(Frozen):
+    """One task in one cell on one model. `cell` is the cell's label; the anchor's repeat has the anchor's label and
+    `is_repeat`. `call` names the call that served it, `shared_with` the other cells' rows that reply also serves."""
+
+    task: str
+    kind: Kind
+    cell: str
+    is_repeat: bool
+    model: str
+    served_model: str | None
+    provider: str
+    call: str
+    shared_with: tuple[str, ...]
+    content: str
+    finish_reason: str | None
+    usage: Usage | None  # a shared reply's cost is on each row it serves, and was logged once
+    from_cache: bool
+    sent_at: str | None
+    duration_seconds: float | None
+    attempts: int | None
+
+
+class RunStatus(Frozen):
+    """Where the run is: `reason` and `stage` and `call` say why and where a paused or stopped run ended, and the
+    ceiling is None until the sample has set it."""
+
+    state: State
+    reason: str
+    stage: str
+    call: str
+    cost_usd: float
+    commit: str
+    plan_hash: str
+    ceiling_minutes: int | None
+    estimate_seconds: float | None
+    elapsed_seconds: float
+
+
+class Call(NamedTuple):
+    """One request to each model, serving the rows of `cells`."""
+
+    task: str
+    kind: Kind
+    messages: tuple[ChatMessage, ...]
+    cells: tuple[str, ...]
+    tag: str  # REPEAT_TAG for the anchor's repeat, never sent
+
+    @property
+    def id(self) -> str:
+        return f"{self.task} {self.cells[0]}{' ' + self.tag if self.tag else ''}"
+
+
+def list_calls(plan: Plan2b, inventory: Inventory) -> list[Call]:
+    """The calls of the six-cell stage in task order, a task's cells with identical text one call, then its repeat."""
+    anchor = plan.cells[0]
+    calls: list[Call] = []
+    for task in sorted((*plan.request_tasks, *plan.factual_tasks), key=derive_task_id):
+        task_id = derive_task_id(task)
+        kind: Kind = "request" if isinstance(task, RequestTask) else "factual"
+        groups: dict[tuple[ChatMessage, ...], list[str]] = {}
+        for cell in plan.cells:
+            if (task_id, cell) in inventory.six:
+                groups.setdefault(inventory.six[task_id, cell], []).append(cell.label)
+        calls += [Call(task_id, kind, messages, tuple(labels), "") for messages, labels in groups.items()]
+        if (task_id, anchor) in inventory.six:
+            calls.append(Call(task_id, kind, inventory.six[task_id, anchor], (anchor.label,), REPEAT_TAG))
+    return calls
+
+
+def count_convergence_calls(inventory: Inventory) -> int:
+    """The calls per model the convergence cell could add: for the pairing that would add most, the tasks whose text
+    in it no cell of the six already sends (an identical text shares that cell's call, requirement 70)."""
+    sent = {(task, messages) for (task, _), messages in inventory.six.items()}
+    return max(
+        (sum((call.task, call.messages) not in sent for call in planned) for planned in inventory.convergence.values()),
+        default=0,
+    )
+
+
+def extrapolate(durations: list[float], calls: int) -> tuple[float, int]:
+    """The stage's seconds from the mean duration per call, and its ceiling in minutes (requirement 64)."""
+    estimate = (statistics.fmean(durations) if durations else 0.0) * calls
+    return estimate, ceiling_minutes(estimate)
+
+
+def hash_plan(plan: Plan2b) -> str:
+    return hashlib.sha256(json.dumps(asdict(plan), sort_keys=True).encode()).hexdigest()
+
+
+def read_status(directory: Path) -> RunStatus | None:
+    path = directory / STATUS
+    return RunStatus.model_validate_json(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def read_rows(directory: Path) -> list[MeasuredRow]:
+    path = directory / ROWS
+    if not path.is_file():
+        return []
+    return [MeasuredRow.model_validate_json(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+class _Stage:
+    """One run of the stage: its clients, its limits and what it has done."""
+
+    def __init__(
+        self,
+        endpoint: Endpoint,
+        plan: Plan2b,
+        inventory: Inventory,
+        directory: Path,
+        cost_log: CostLog,
+        clock: Callable[[], float],
+        stall_seconds: float,
+        report: Callable[[str], None],
+    ) -> None:
+        self.directory = directory
+        self.cost_log = cost_log
+        self.clock = clock
+        self.report = report
+        self.plan_hash = hash_plan(plan)
+        self.commit = current_commit()
+        previous = read_status(directory)
+        if previous and previous.plan_hash != self.plan_hash:
+            raise ValueError(f"the run recorded in {directory} belongs to another plan")
+        self.ceiling = previous.ceiling_minutes if previous else None
+        self.estimate = previous.estimate_seconds if previous else None
+        self.elapsed_before = previous.elapsed_seconds if previous else 0.0
+        self.began = clock()
+        self.calls = list_calls(plan, inventory)
+        self.possible = (len(self.calls) + count_convergence_calls(inventory)) * len(PINS)
+        self.sampled = set(draw_sample([derive_task_id(task) for task in (*plan.request_tasks, *plan.factual_tasks)]))
+        rows = read_rows(directory)
+        self.done = {(row.model, row.call) for row in rows}
+        self.durations = {(row.model, row.call): row.duration_seconds or 0.0 for row in rows}
+        self.sent = len(self.done)
+        self.stage = SIX_CELL_STAGE if self.ceiling is not None else CEILING_STAGE
+        self.call = ""
+        self.limits = StageLimits(self._remaining(), stall_seconds, clock)
+        self.clients = {model: endpoint.make_client(model, directory / CACHE, self._attempt_progress) for model in PINS}
+
+    def _remaining(self) -> float:
+        """What the ceiling leaves, none being set yet is no limit."""
+        return math.inf if self.ceiling is None else self.ceiling * 60.0 - self.elapsed_before
+
+    def _attempt_progress(self, _: Attempt) -> None:
+        self.limits.progress(self.stage)
+
+    def status(self, state: State, reason: str) -> RunStatus:
+        status = RunStatus(
+            state=state,
+            reason=reason,
+            stage=self.stage,
+            call=self.call,
+            cost_usd=self.cost_log.total,
+            commit=self.commit,
+            plan_hash=self.plan_hash,
+            ceiling_minutes=self.ceiling,
+            estimate_seconds=self.estimate,
+            elapsed_seconds=self.elapsed_before + self.clock() - self.began,
+        )
+        (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        return status
+
+    def run(self) -> RunStatus:
+        self.status("running", "")
+        try:
+            with self.limits:
+                if self.ceiling is None:
+                    self.send_calls([call for call in self.calls if call.task in self.sampled])
+                    self.set_ceiling()
+                self.stage = SIX_CELL_STAGE
+                self.send_calls(self.calls)
+        except StageStopped as stopped:
+            self.stage = stopped.stage
+            return self.status("stopped", stopped.reason)
+        except GateStopped as stopped:
+            return self.status("stopped", str(stopped))
+        except RunPaused as paused:
+            return self.status("paused", str(paused))
+        return self.status("complete", "")
+
+    def set_ceiling(self) -> None:
+        """Requirement 64: from the durations the sampled calls recorded when they were sent, which a call answered from
+        the cache still carries, so a paused sample extrapolates from what was measured."""
+        sampled = [self.durations[model, call.id] for call in self.calls if call.task in self.sampled for model in PINS]
+        self.estimate, self.ceiling = extrapolate(sampled, self.possible)
+        self.limits.budget_seconds = self._remaining()
+        self.report(f"2b ceiling {self.ceiling} min from {len(sampled)} sampled calls (estimate {self.estimate:.0f} s)")
+
+    def send_calls(self, calls: list[Call]) -> None:
+        for call in calls:
+            for model in PINS:
+                if (model, call.id) not in self.done:
+                    self.call = f"{model} {call.id}"
+                    self.limits.progress(self.stage)
+                    self.record(model, call, send(self.clients[model], model, call.messages, call.tag))
+
+    def record(self, model: str, call: Call, reply: Completion) -> None:
+        assert reply.provider is not None  # `send` stops a reply that names a provider other than the pin's
+        with (self.directory / ROWS).open("a", encoding="utf-8") as rows:
+            for label in call.cells:
+                row = MeasuredRow(
+                    task=call.task,
+                    kind=call.kind,
+                    cell=label,
+                    is_repeat=bool(call.tag),
+                    model=model,
+                    served_model=reply.model,
+                    provider=reply.provider,
+                    call=call.id,
+                    shared_with=tuple(other for other in call.cells if other != label),
+                    content=reply.content,
+                    finish_reason=reply.finish_reason,
+                    usage=reply.usage,
+                    from_cache=reply.from_cache,
+                    sent_at=reply.sent_at,
+                    duration_seconds=reply.duration_seconds,
+                    attempts=reply.attempts,
+                )
+                rows.write(row.model_dump_json() + "\n")
+        self.done.add((model, call.id))
+        self.durations[model, call.id] = reply.duration_seconds or 0.0
+        self.sent += 1
+        if self.sent % PROGRESS_EVERY == 0:
+            self.report(f"2b {self.sent} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
+
+
+def run_stage_2b(
+    endpoint: Endpoint,
+    plan: Plan2b,
+    inventory: Inventory,
+    directory: Path,
+    cost_log: CostLog,
+    clock: Callable[[], float] = time.monotonic,
+    stall_seconds: float = STALL_SECONDS,
+    report: Callable[[str], None] = print,
+) -> RunStatus:
+    """Runs the stage in `directory`, which holds the gates' records, and returns the status it ended in, written to
+    `run_status.json` as the rows are to `measured_rows.jsonl`. GateError, before any row, when a gate did not pass. A
+    rerun resumes a paused run, or a stopped one with what its ceiling and the spend cap leave."""
+    require_gates(directory)
+    return _Stage(endpoint, plan, inventory, directory, cost_log, clock, stall_seconds, report).run()
