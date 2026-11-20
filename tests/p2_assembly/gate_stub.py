@@ -4,7 +4,7 @@ Addendum 8 requirement 72).
 The provider stub in tests/conftest.py stands in for OpenRouter on 127.0.0.1 (its standing answers per model, its
 endpoint listing and its standing credits). For the gates it answers each pinned model's chat requests as the model's
 pinned provider names itself, "DeepInfra", "Novita" or "Groq" (tests/remote/test_pinned_request_settings.py), and lists
-each pinned endpoint (provider and quantization as jsonrag_eval.pinned.PINS pins them, round 2 N2) second, after a decoy
+each pinned endpoint (provider and quantization as jsonrag_eval.pinned.PINS pins them) second, after a decoy
 endpoint of another provider at a far higher price, so a price read from the wrong endpoint shows in a projection.
 """
 

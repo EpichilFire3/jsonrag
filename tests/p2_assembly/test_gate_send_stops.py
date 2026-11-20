@@ -9,10 +9,10 @@ Providers are compared by name (implementer ruling D7): the reply names the prov
 endpoint, "DeepInfra", "Novita" or "Groq" (tests/p2_assembly/gate_stub.py).
 
 A pinned provider that never answers is not a stop: the client's RunPaused pauses the run, which resumes from the
-response cache (requirements 39 and 45, round 3 R3-1), so it leaves gates.send unchanged.
+response cache (requirements 39 and 45), so it leaves gates.send unchanged.
 
 Answers come from the provider stub in tests/conftest.py on 127.0.0.1, scripted per attempt, and
-no_hosted_endpoint_off_loopback refuses any other connection, so no request reaches OpenRouter or Groq. A refusal is
+refuse_off_loopback refuses any other connection, so no request reaches OpenRouter or Groq. A refusal is
 scripted ahead of a whole 200 reply, so a gate that retried the refusal would be answered and the test would fail.
 """
 
@@ -24,7 +24,7 @@ from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.gates import GateStopped, send
 
-pytestmark = pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
+pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 HARD_CAP = 3.0
 REPLY_COST = 0.125

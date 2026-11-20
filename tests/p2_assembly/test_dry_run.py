@@ -3,7 +3,7 @@
 
 Before the measured run a dry run sends, per model, five tasks: the task and cell whose prompt is largest in that
 model's tokens, sent in that cell, and four tasks drawn from the plan with seed 20261109, two request and two factual,
-sent in the anchor, none of them the task already chosen, so five distinct texts (round 3 R3-9). A request refused under
+sent in the anchor, none of them the task already chosen, so five distinct texts (requirement 72). A request refused under
 the routing, or one that does not resolve to the pinned provider, stops the run. Its projection is, per model, the input
 tokens of every distinct text the run may send, counted with that model's own tokenizer, at the pinned endpoint's listed
 input price, plus the number of those calls at the larger of phase 0's p95 output tokens and the dry run's largest
@@ -11,10 +11,10 @@ output, at the listed output price; the three models' projections are summed wit
 stops when the sum exceeds USD 3.00.
 
 On a stop the dry run records that it did not pass and raises the GateStopped itself, the client's failure kept as its
-cause (round 3 R3-3). A pinned provider that never answers pauses the run: RunPaused leaves the dry run with no record
-written (round 3 R3-1). Each call keeps the usage its reply reported, in the dry run's own cache too, so a rerun answered
-from that cache projects as the first run did (round 3 R3-4, spec review B2). The record carries the factual prompt's
-hash (round 3 R3-10).
+cause (requirements 36 and 38: the run stops). A pinned provider that never answers pauses the run: RunPaused leaves the
+dry run with no record written (requirements 39 and 45). Each call keeps the usage its reply reported, in the dry run's
+own cache too, so a rerun answered from that cache projects as the first run did (requirement 72's projection prices the
+dry run's largest output). The record carries the factual prompt's hash.
 
 The plan is the committed plan_2b.json and the inventory is built from it over the built corpus (gate_inputs in
 tests/p2_assembly/conftest.py). Token counts come from the harness's model_counter, which counts every text as 50,001
@@ -23,7 +23,7 @@ distinct text the projection prices carries that model's count.
 
 OpenRouter is the external boundary: the provider stub in tests/conftest.py stands in for it on 127.0.0.1
 (openrouter_stub) and lists each pinned endpoint at the prices a test sets beside a far dearer decoy;
-no_hosted_endpoint_off_loopback refuses any other connection, so nothing reaches OpenRouter or Groq. Prices are
+refuse_off_loopback refuses any other connection, so nothing reaches OpenRouter or Groq. Prices are
 binary-exact where a product is compared: input 2^-36 and output 2^-30 USD per token. Where a test says so, the dry
 run's replies report 16,384 output tokens, above any p95 phase 0 can have recorded under its max_tokens, so the larger of
 the two is 16,384 and each call's output costs 2^-16 USD.
@@ -45,13 +45,13 @@ from gate_stub import (
 
 from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog, SpendCapReached
-from p2_assembly.dry_run import DryRunRecord, name_cell, run_dry_run
+from p2_assembly.dry_run import DryRunRecord, run_dry_run
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
 from p2_assembly.plan_2b import ANCHOR
 from p2_assembly.prompts import hash_factual_prompt
 
-pytestmark = pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
+pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 HARD_CAP = 3.0
 MODEL_TOKENS = {DEEPSEEK: 50_001, GEMMA: 50_002, GPT_OSS: 50_003}
@@ -123,9 +123,8 @@ def test_dry_run_sends_five_different_tasks_per_model(run_gate_dry_run):
 
 
 def test_dry_run_sends_at_least_four_tasks_per_model_in_the_anchor(run_gate_dry_run):
-    anchor = name_cell(ANCHOR)
     record = run_gate_dry_run()
-    in_anchor = Counter(call.model for call in record.calls if call.cell == anchor)
+    in_anchor = Counter(call.model for call in record.calls if call.cell == ANCHOR.label)
     assert {model: min(count, 4) for model, count in in_anchor.items()} == {DEEPSEEK: 4, GEMMA: 4, GPT_OSS: 4}
 
 

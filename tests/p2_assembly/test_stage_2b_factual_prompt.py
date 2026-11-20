@@ -1,5 +1,5 @@
 """The factual prompt never explains the serialisation (.spec/p2-assembly-card.md, requirement 19; decision D10;
-ticket #65 round 3 R3-10).
+ticket #65).
 
 Stage 2b's factual prompt, its system turn prompts.FACTUAL_SYSTEM and its user turn prompts.FACTUAL_USER, is sent in
 every cell, so it says nothing of how the operation is serialised: no mention of quotes or of the render format. The

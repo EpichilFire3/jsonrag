@@ -30,7 +30,7 @@ the step its limits hold at every reading and stands at 0 seconds until a W-BIG 
 seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
 
 The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
-send to a loopback stub only. The shared no_hosted_endpoint_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
+send to a loopback stub only. The shared refuse_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
 connection to an address other than this machine's loopback for one test, so a gate that ignored the stub's base URL
 fails the test instead of reaching OpenRouter or Groq. The gate send, bridge check, dry run and record tests take it.
 
@@ -250,8 +250,9 @@ def build_spent_cost_log_fixture():
 
 
 def list_record_files(directory):
-    """The files directly in a gate's directory, by name: the gates' records (ledger round 3 ruling: a record is a
-    file in the directory it is given, a gate's reply cache a directory of its own)."""
+    """The files directly in a gate's directory, by name: the gates' records (each gate writes its record as a file
+    in the directory it is given, dry_run.json, bridge_check.json or preflight.json, and keeps its reply cache in a
+    subdirectory of its own)."""
     return sorted(path for path in directory.iterdir() if path.is_file())
 
 

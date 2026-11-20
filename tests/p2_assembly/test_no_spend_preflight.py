@@ -1,5 +1,5 @@
 """The no-spend preflight (.spec/p2-assembly-card.md, Technical constraints, Addendum 4 requirement 56, Addendum 5
-requirements 63 and 64; ticket #65 criterion 4, implementer ruling D7; round 3 R3-3, R3-7, R3-8 and R3-10).
+requirements 63 and 64; ticket #65 criterion 4, implementer ruling D7).
 
 A no-spend preflight runs every per-operation step of both stages on the corpus's worst-case inputs before the recorded
 run, and makes no paid call. It runs the stage 2a estimator over every step stage 2a runs and writes the ceiling record:
@@ -11,8 +11,8 @@ requirement 64 runs inside the recorded run, not here, so the preflight sends no
 it is given, counts its paid calls and carries the factual prompt's hash.
 
 The preflight runs with Hugging Face offline (HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE set to 1 for its length and
-restored after, round 3 R3-7), so the tokenizers' own downloader cannot reach the network. Its phase 0 grader step seeds
-Python's global random for phase 0's selftest and restores the state after (round 3 R3-8).
+restored after), so the tokenizers' own downloader cannot reach the network. Its phase 0 grader step seeds Python's
+global random for phase 0's selftest and restores the state after.
 
 The preflight runs once for the module, on the committed experiments/phase_2/P2-assembly/plan_2b.json and the built
 corpus, read-only data read for real, with stage 2a restricted to one small W-GURU document,
@@ -26,7 +26,7 @@ seeded with a probe value, so what the preflight leaves behind can be compared w
 Ruling D7: the preflight fails any request that leaves the machine. refuse_off_machine is that guard; its refusal is
 checked against documentation addresses (192.0.2.1, 2001:db8::1), so a guard that let the connection through would
 send one packet to an address no host answers, never to OpenRouter or Groq, and fail on a socket error or the two-second
-timeout. A step that meets the guard raises its OffMachineRequest unchanged, not as a PreflightFailed (round 3 R3-3).
+timeout. A step that meets the guard raises its OffMachineRequest unchanged, not as a PreflightFailed.
 """
 
 import os

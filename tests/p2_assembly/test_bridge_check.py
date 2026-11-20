@@ -7,15 +7,15 @@ run stops and the user decides. Phase 0's first sample is 33 of 40 valid
 and pass; 31 and 35 are 5 points off and stop, and so does a check where no reply is valid, 82.5 points off.
 
 On a stop the check records that it did not pass and raises the GateStopped itself, a refusal's ProviderError kept as
-its cause (round 3 R3-3). A pinned provider that never answers pauses the run instead: RunPaused leaves the check with
-no record written, and a rerun resumes from its cache (requirements 39 and 45, round 3 R3-1).
+its cause (requirement 37: the run stops and the user decides). A pinned provider that never answers pauses the run
+instead: RunPaused leaves the check with no record written, and a rerun resumes from its cache (requirements 39 and 45).
 
 phase_0 reads phase 0's harness by path over the built corpus, read-only data read for real (tests/p2_assembly/
 conftest.py). Replies come from the provider stub in tests/conftest.py standing in for OpenRouter (openrouter_stub),
 every reply naming gpt-oss-20b and Groq, the provider OpenRouter reports for its pinned endpoint. Unless a test says
 otherwise every reply is "not json", which phase 0's grader grades invalid; the counted cases answer the first N tasks
 in phase 0's file order with the request phase 0's own selftest builds for the task's gold operation (Phase0.
-build_gold_request, Python's global random seeded first), which the grader accepts. no_hosted_endpoint_off_loopback
+build_gold_request, Python's global random seeded first), which the grader accepts. refuse_off_loopback
 refuses any other connection, so no request reaches OpenRouter or Groq.
 
 Ruling D7 adds a free regression check: phase 0's 40 tasks re-render to the input token counts phase 0 recorded.
@@ -32,7 +32,7 @@ from p2_assembly.bridge_check import BridgeRecord, run_bridge_check
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
 from p2_assembly.phase_0 import check_input_tokens, read_first_sample
 
-pytestmark = pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
+pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 WITHIN_3_POINTS = [
     pytest.param(32, id="32-valid-one-task-below"),

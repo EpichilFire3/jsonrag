@@ -68,7 +68,7 @@ endpoints from those actions, one per attempt, and stops them when the test ends
 
 The network guard `no_hosted_endpoint` is shared too. It refuses every IPv4 and IPv6 connection the
 test process opens. A directory switches it on for all of its tests (tests/retrieval), or a test
-takes it by name (the GPU cache filler's upload tests). `no_hosted_endpoint_off_loopback` is the same
+takes it by name (the GPU cache filler's upload tests). `refuse_off_loopback` is the same
 guard with this machine's loopback let through, for tests served by the provider stub, and a fixture
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
 addresses it refused.
@@ -210,11 +210,6 @@ class HostedEndpointCalled(BaseException):
     library's `except Exception` fallback can swallow it."""
 
 
-def is_never_allowed(address):
-    """No address is allowed: the guard refuses every connection."""
-    return False
-
-
 def is_on_loopback(address):
     """Whether a socket address names this machine's loopback: 127.0.0.0/8, ::1 or localhost."""
     host = str(address[0]).split("%")[0]
@@ -226,10 +221,10 @@ def is_on_loopback(address):
         return False
 
 
-def refuse_connections(patch, allows=is_never_allowed):
+def refuse_connections(patch, allows=lambda _address: False):
     """Refuse, for as long as patch holds, every IPv4 and IPv6 connection to an address `allows` does not
-    accept, noting each refused address in the list returned. A refused connection raises
-    HostedEndpointCalled."""
+    accept, noting each refused address in the list returned; by default no address is accepted. A
+    refused connection raises HostedEndpointCalled."""
     attempts = []
     network_families = (socket.AF_INET, socket.AF_INET6)
 
@@ -263,7 +258,7 @@ def no_hosted_endpoint(monkeypatch):
 
 
 @pytest.fixture
-def no_hosted_endpoint_off_loopback(monkeypatch):
+def refuse_off_loopback(monkeypatch):
     """Refuses every IPv4 and IPv6 connection to an address off this machine's loopback for the length of
     one test, so a test served by the provider stub reaches it and nothing else; returns the exception a
     refused connection raises."""

@@ -1,5 +1,4 @@
-"""Which rows share a reply is known before spend (.spec/p2-assembly-card.md, Addendum 8 requirement 70; ticket #65,
-round 3 R3-5).
+"""Which rows share a reply is known before spend (.spec/p2-assembly-card.md, Addendum 8 requirement 70; ticket #65).
 
 When two cells send byte-identical text for the same task and model, one call serves both rows. The plan records a hash
 of each task's render under each cell before any call: plan_2b's render_hashes maps each task id (factual_tasks.

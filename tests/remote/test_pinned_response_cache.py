@@ -8,7 +8,8 @@ provider that served it"), and a pinned call returns those, whether it was sent 
 The served-provider cases script a reply that reports a model and provider other than the pin's, so a client
 that returned the pin instead would fail them. A pinned call also returns the usage its reply reported (prompt
 tokens, completion tokens as its output tokens, reasoning tokens and cost; None where the reply reports none),
-and the cache keeps it, so a reply answered from the cache prices as it did when sent (ticket #65 round 3 R3-4).
+and the cache keeps it, so a reply answered from the cache prices as it did when sent (Addendum 8
+requirement 72: the dry run's projection prices its largest output).
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory,
 as a second process would build them. The paused first run is arranged through the same pinned client: one
@@ -50,7 +51,7 @@ CACHE_BODY = {
 }
 CACHED = Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra", usage=None)
 # The usage the stub's reply reports (prompt_tokens 12, completion_tokens 3, cost 0.25, no reasoning details), as a
-# pinned call returns it (ticket #65 round 3 R3-4): completion tokens are the output tokens.
+# pinned call returns it: completion tokens are the output tokens.
 REPLY_USAGE = Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=None, cost=0.25)
 
 DIFFERING_CALLS = [

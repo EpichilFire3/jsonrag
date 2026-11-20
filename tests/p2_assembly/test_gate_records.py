@@ -1,5 +1,5 @@
 """The gates' records come before any measured row (.spec/p2-assembly-card.md, Behaviour 36 and 37; ticket #65
-criterion 5; round 3 R3-2).
+criterion 5).
 
 A finished dry run and bridge check record their results before any measured row exists, and a measured run calls
 gates.require_gates before its first row: it raises GateError naming each gate whose record is missing, unreadable or
@@ -10,11 +10,11 @@ sample was; the dry run's pinned endpoints are listed at no cost and its replies
 below USD 3.00. A gate that passed or stopped alone is read the same way in tests/p2_assembly/test_dry_run.py and
 tests/p2_assembly/test_bridge_check.py.
 
-Gate records are typed (round 3 R3-2): gates.read_gate_record reads one as the model given and raises GateError on a
+Gate records are typed: gates.read_gate_record reads one as the model given and raises GateError on a
 missing record, one that is not JSON, or one not shaped as the model; a record written with gates.write_gate_record
 reads back as itself. A passed bridge check whose record is then overwritten with text that is not JSON, or with JSON
 of another shape, leaves the measured run refused, the bridge check named. The record files are the files a gate wrote
-directly in its directory (list_record_files, ledger round 3 ruling).
+directly in its directory (list_record_files); its reply cache is a subdirectory of its own.
 """
 
 import re
@@ -87,7 +87,7 @@ def test_measured_run_refuses_to_start_without_a_gate_record(gate, tmp_path):
         require_gates(directory)
 
 
-@pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
+@pytest.mark.usefixtures("refuse_off_loopback")
 def test_measured_run_may_start_once_both_gates_have_passed(
     tmp_path, openrouter_stub, make_gate_endpoint, phase_0, build_bridge_contents, gate_inputs, model_counter
 ):
@@ -101,7 +101,7 @@ def test_measured_run_may_start_once_both_gates_have_passed(
     assert require_gates(directory) is None
 
 
-@pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
+@pytest.mark.usefixtures("refuse_off_loopback")
 @pytest.mark.parametrize("text", REQUIRED_RECORD_DEFECTS)
 def test_measured_run_refuses_to_start_on_an_unreadable_or_malformed_bridge_record(
     text, tmp_path, openrouter_stub, make_gate_endpoint, phase_0, build_bridge_contents, list_record_files
