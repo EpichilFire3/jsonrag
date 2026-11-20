@@ -14,52 +14,36 @@ response cache are not sent again and cost nothing, so the logged cost rises onl
 written once. The resumed run sends no cached call again, so per healthy model each request body still reached the
 provider once over both runs, except each task's anchor, sent once for the anchor and once for its repeat.
 
+A run's status names the call it reached as "<model> <call id>", since a call id repeats across the three models. Only a
+paused run resumes: a rerun over a stopped run is refused with RunRefused before anything is sent.
+
 A reply that names a provider other than the pin's stops the run, and a run whose logged cost has already reached the
 cap stops before it sends anything.
 
 The plan is the two-task plan (build_stage_inputs), run by run_stage against the provider stub on 127.0.0.1, each model
-answered by its pinned provider unless a test says otherwise; refuse_off_loopback refuses any other connection. Costs are
-binary-exact. The cost log is a tab-separated file with a cost_usd column (tests/remote/test_pinned_response_cache.py).
+answered by its pinned provider unless a test says otherwise; refuse_off_loopback refuses any other connection. The cost
+log (read_logged_costs, tests/conftest.py) writes each cost with 8 decimals (jsonrag_eval.spend), so a cost is compared
+as it reads back at that precision.
 """
 
-import csv
 import json
 from collections import Counter
 
 import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER, answer_every_pinned_model
+from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY, count_repeated_bodies
 
-from p2_assembly.stage_2b import CEILING_STAGE, list_calls, read_rows
+from p2_assembly.stage_2b import CEILING_STAGE, RunRefused, list_calls, read_rows
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
-NOT_FOUND_BODY = '{"error": {"message": "Model not found", "code": 404}}'
-TRANSIENT_BODY = '{"error": {"message": "Provider returned error", "code": 503}}'
 REPLY_COST = 2**-10
+# The cost log writes 8 decimals, so REPLY_COST reads back as this.
+LOGGED_REPLY_COST = round(REPLY_COST, 8)
 # Requirement 39: a call that fails on every attempt makes 8 of them.
 ATTEMPTS = 8
 # Two tasks on three models, 7 rows each.
 ROWS = 42
-
-
-def read_logged_costs(path):
-    """The costs the cost log at path holds, in the order they were appended."""
-    with path.open(newline="", encoding="utf-8") as log:
-        return [float(row["cost_usd"]) for row in csv.DictReader(log, delimiter="\t")]
-
-
-def count_repeated_bodies(stub, models):
-    """Per model given, how many times each request body that reached the stub more than once was sent, sorted."""
-    sent = Counter((body["model"], json.dumps(body, sort_keys=True)) for body in stub.read_chat_requests())
-    return {
-        model: sorted(count for (sent_model, _), count in sent.items() if sent_model == model and count > 1)
-        for model in models
-    }
-
-
-def list_call_ids(inputs):
-    """The id of every call the stage lists for the inputs' plan."""
-    return {call.id for call in list_calls(inputs.plan, inputs.inventory)}
 
 
 @pytest.fixture
@@ -87,7 +71,8 @@ def test_stage_2b_stops_on_a_404_naming_the_status(run_stage, openrouter_stub):
 
 
 def test_stage_2b_stopped_by_a_404_names_the_call(run_stage, openrouter_stub, build_stage_inputs):
-    listed = list_call_ids(build_stage_inputs(0))
+    inputs = build_stage_inputs(0)
+    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
     openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
     status = run_stage()
     assert status.call in listed
@@ -118,7 +103,8 @@ def test_paused_stage_2b_records_the_stage_it_reached(run_stage, openrouter_stub
 
 
 def test_paused_stage_2b_names_the_call_it_reached(run_stage, openrouter_stub, build_stage_inputs):
-    listed = list_call_ids(build_stage_inputs(0))
+    inputs = build_stage_inputs(0)
+    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
     openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
     status = run_stage()
     assert status.call in listed
@@ -138,11 +124,22 @@ def test_resumed_stage_2b_ends_complete(pause_then_resume):
     assert pause_then_resume.state == "complete"
 
 
-def test_resumed_stage_2b_logs_cost_only_for_calls_sent(pause_then_resume, openrouter_stub, tmp_path):
+def test_resumed_stage_2b_logs_cost_only_for_calls_sent(
+    pause_then_resume, openrouter_stub, read_logged_costs, tmp_path
+):
     # Every request but the eight failed attempts was answered, at REPLY_COST each; nothing answered from the cache
     # is logged.
     answered = len(openrouter_stub.read_chat_requests()) - ATTEMPTS
-    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([REPLY_COST] * answered)
+    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([LOGGED_REPLY_COST] * answered)
+
+
+def test_rerun_of_a_stopped_stage_is_refused_and_sends_nothing(run_stage, openrouter_stub):
+    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
+    run_stage()
+    sent = len(openrouter_stub.read_chat_requests())
+    with pytest.raises(RunRefused) as refused:
+        run_stage()
+    assert (refused.value.state, len(openrouter_stub.read_chat_requests())) == ("stopped", sent)
 
 
 def test_stage_2b_stops_on_a_reply_from_another_provider(run_stage, openrouter_stub, tmp_path):

@@ -391,12 +391,13 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
     """Run stage 2b bound for the stub in tmp_path / "run", which holds the gate records given (both passed unless a test
     says otherwise), over the cost log given or a new one at tmp_path / "costs.tsv" capped at USD 3.00. Each call builds
     its endpoint and cost log anew, as a second process would; the plan is the two-task plan with request task 0 unless
-    a test gives other inputs, and the clock reads 0 seconds unless a test gives its own."""
-    from stage_stub import PASSED_GATES, STALL_SECONDS, discard_line, read_zero_seconds, write_gate_records
+    a test gives other inputs, and the clock reads 0 seconds unless a test gives its own, so neither the ceiling nor the
+    stall rule stops a run that does not mean to test them. The stage's progress lines are discarded."""
+    from stage_stub import PASSED_GATES, STALL_SECONDS, write_gate_records
 
     from p2_assembly.stage_2b import run_stage_2b
 
-    def run_stage(inputs=None, gates=PASSED_GATES, clock=read_zero_seconds, stall_seconds=STALL_SECONDS, cost_log=None):
+    def run_stage(inputs=None, gates=PASSED_GATES, clock=lambda: 0.0, stall_seconds=STALL_SECONDS, cost_log=None):
         stage = inputs if inputs is not None else build_stage_inputs(0)
         directory = tmp_path / "run"
         directory.mkdir(exist_ok=True)
@@ -410,7 +411,7 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
             log,
             clock=clock,
             stall_seconds=stall_seconds,
-            report=discard_line,
+            report=lambda _line: None,
         )
 
     return run_stage

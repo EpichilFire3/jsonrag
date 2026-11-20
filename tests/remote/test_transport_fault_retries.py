@@ -11,7 +11,9 @@ no test planned for shows up in the assertion. The embedder is built with a zero
 
 A timeout involves no clock here. Racing a real socket timeout against a reply makes the status seen depend
 on the machine's load, so the timeout cases replace urllib's urlopen, the third-party boundary, with a
-scripted stand-in that raises what urllib raises and counts each call as one attempt.
+scripted stand-in that raises what urllib raises and counts each call as one attempt. The response it returns
+reads as http.client.HTTPResponse does: read and read1 hand out the body once and then b"", so a client that reads
+in chunks until the body is drained ends.
 """
 
 import http
@@ -87,13 +89,18 @@ NOT_RETRIED = [
 
 
 class StandInResponse:
-    """What urlopen returns: a context manager with the reply's status and a read of its body."""
+    """What urlopen returns, read as http.client.HTTPResponse reads: a context manager with the reply's status, whose
+    read(n) and read1(n) each return up to n of the body's bytes not yet read (all of them when n is left out), so the
+    body comes out once and then every read returns b"", and whose length is the count of bytes still unread, 0 once
+    drained."""
 
-    def __init__(self, status, read):
+    def __init__(self, status, body):
         self.status = status
         self.code = status
         self.headers = Message()
-        self.read = read
+        self.headers["Content-Length"] = str(len(body))
+        self.unread = body
+        self.length = len(body)
 
     def __enter__(self):
         return self
@@ -104,18 +111,50 @@ class StandInResponse:
     def getcode(self):
         return self.status
 
+    def read(self, size=-1):
+        return self.take(size)
+
+    def read1(self, size=-1):
+        return self.take(size)
+
+    def take(self, size):
+        """Up to size of the unread bytes, all of them when size is None or negative."""
+        taken = self.unread if size is None or size < 0 else self.unread[:size]
+        self.unread = self.unread[len(taken) :]
+        self.length = len(self.unread)
+        return taken
+
     def close(self):
-        return None
+        self.unread = b""
+        self.length = 0
 
 
 class StalledBody:
-    """An error reply's body whose read times out."""
+    """A reply's body whose every read times out; its length is unknown."""
+
+    length = None
 
     def read(self, *size):
         raise TimeoutError("timed out")
 
+    def read1(self, *size):
+        raise TimeoutError("timed out")
+
     def close(self):
         return None
+
+
+class StalledResponse(StandInResponse):
+    """A reply that declares DECLARED_LENGTH bytes of body and whose every read times out, as a socket that stops
+    sending does: its length stays at what was declared."""
+
+    def __init__(self, status):
+        super().__init__(status, b"")
+        self.headers.replace_header("Content-Length", str(DECLARED_LENGTH))
+        self.length = DECLARED_LENGTH
+
+    def take(self, size):
+        raise TimeoutError("timed out")
 
 
 def timeout_before_reply():
@@ -123,7 +162,7 @@ def timeout_before_reply():
 
 
 def timeout_inside_200_body():
-    return StandInResponse(200, StalledBody().read)
+    return StalledResponse(200)
 
 
 def timeout_inside_error_body(code):
@@ -136,7 +175,7 @@ def timeout_inside_error_body(code):
 
 
 def answer_with_vectors():
-    return StandInResponse(200, lambda *size: GOOD_BODY)
+    return StandInResponse(200, GOOD_BODY)
 
 
 TIMEOUTS = [
@@ -199,9 +238,7 @@ def test_embed_returns_the_vectors_after_two_timed_out_attempts(timeout, scripte
 
 
 @pytest.mark.parametrize("failure", TRANSIENT_FAILURES)
-def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_failures(
-    failure, faulty_endpoint, embedder_arguments
-):
+def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_failures(failure, faulty_endpoint, embedder_arguments):
     endpoint = faulty_endpoint(failure, failure, failure, failure, GOOD)
     vectors = build_embedder(embedder_arguments, endpoint.base_url).embed(["list all pets"], "document")
     assert (np.asarray(vectors).tolist(), endpoint.attempts) == ([[0.0, 1.0]], 5)
@@ -237,9 +274,7 @@ def test_embed_makes_five_attempts_then_raises_provider_error_on_timeouts(
 
 
 @pytest.mark.parametrize(("failure", "status"), EXHAUSTED_STATUSES)
-def test_embed_exhausted_raises_the_status_the_failure_came_with(
-    failure, status, faulty_endpoint, embedder_arguments
-):
+def test_embed_exhausted_raises_the_status_the_failure_came_with(failure, status, faulty_endpoint, embedder_arguments):
     endpoint = faulty_endpoint(failure, failure, failure, failure, failure)
     embedder = build_embedder(embedder_arguments, endpoint.base_url)
     with pytest.raises(ProviderError) as raised:

@@ -7,11 +7,10 @@ repeat's request body is the anchor's byte for byte. The response cache keys eac
 request body and the tag.
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory, as a
-second process would build them. Replies come from the provider stub in tests/conftest.py, scripted per attempt: the
-first answers "GET /pets", the second "GET /pets/{petId}", so which reply a call returns shows which key served it.
+second process would build them. Replies come from the provider stub in tests/conftest.py, scripted per attempt, each a
+whole completion from DeepSeek's pinned endpoint (build_completion_body, tests/conftest.py): the first answers
+"GET /pets", the second "GET /pets/{petId}", so which reply a call returns shows which key served it.
 """
-
-import json
 
 import pytest
 
@@ -46,20 +45,6 @@ TAG_MISMATCHES = [
 ]
 
 
-def build_completion_body(content):
-    """A whole OpenRouter chat completion from DeepSeek's pinned endpoint, answering with content."""
-    payload = {
-        "id": "gen-1763510400-stub",
-        "provider": "DeepInfra",
-        "model": DEEPSEEK,
-        "object": "chat.completion",
-        "created": 1763510400,
-        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
-        "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": 0.125},
-    }
-    return json.dumps(payload)
-
-
 def build_pinned_client(tmp_path, provider_stub):
     """One run's pinned DeepSeek client: a new factory, cost log and response cache over the test's cost log path and
     cache directory, bound for the stub, with a zero backoff base."""
@@ -76,11 +61,12 @@ def build_pinned_client(tmp_path, provider_stub):
 
 
 @pytest.fixture
-def send_anchor_then_repeat(tmp_path, provider_stub):
+def send_anchor_then_repeat(tmp_path, provider_stub, build_completion_body):
     """A first run that sent the question untagged, answered ANCHOR_ANSWER, then tagged as the repeat, answered
     REPEAT_ANSWER: two requests reached the stub."""
-    provider_stub.answer("chat/completions", 200, build_completion_body(ANCHOR_ANSWER))
-    provider_stub.answer("chat/completions", 200, build_completion_body(REPEAT_ANSWER))
+    for answer in (ANCHOR_ANSWER, REPEAT_ANSWER):
+        body = build_completion_body(answer, model=DEEPSEEK, provider="DeepInfra", cost=0.125)
+        provider_stub.answer("chat/completions", 200, body)
     chat = build_pinned_client(tmp_path, provider_stub)
     chat.call(QUESTION)
     return chat.call(QUESTION, tag=REPEAT)

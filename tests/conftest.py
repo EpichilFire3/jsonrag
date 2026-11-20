@@ -59,7 +59,8 @@ The stub can also stand in for OpenRouter for several models at once, as the P2-
 requested model (a whole completion naming the model and the provider a test sets, its content chosen
 by the request's last user turn, or a refusal sent every time), OpenRouter's endpoint listing for a
 model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing credits balance. A scripted
-answer still goes first; a standing answer serves what no script does.
+answer still goes first; a standing answer serves what no script does. A test that scripts a reply itself
+builds its body with `build_completion_body`, and reads what a cost log holds with `read_logged_costs`.
 
 The wire-fault endpoint is shared by the remote-client tests that need a fault the provider stub cannot
 make: a connection dropped or reset, or a reply cut short. It lives in tests/wire_faults.py, beside this
@@ -74,6 +75,7 @@ of a wider scope raises the guard itself through `refuse_connections`, which als
 addresses it refused.
 """
 
+import csv
 import hashlib
 import ipaddress
 import json
@@ -811,10 +813,12 @@ def build_completion_body(
     cost: float,
     output_tokens: int = 3,
     reasoning_tokens: int | None = None,
+    finish_reason: str = "stop",
 ) -> str:
     """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones
-    that served it; its usage reports 12 prompt tokens, output_tokens completion tokens, with
-    completion_tokens_details naming reasoning_tokens when given, and cost."""
+    that served it and finish_reason as why the reply ended; its usage reports 12 prompt tokens,
+    output_tokens completion tokens, with completion_tokens_details naming reasoning_tokens when given, and
+    cost."""
     usage: dict[str, object] = {
         "prompt_tokens": 12,
         "completion_tokens": output_tokens,
@@ -832,13 +836,32 @@ def build_completion_body(
         "choices": [
             {
                 "index": 0,
-                "finish_reason": "stop",
+                "finish_reason": finish_reason,
                 "message": {"role": "assistant", "content": content},
             }
         ],
         "usage": usage,
     }
     return json.dumps(payload)
+
+
+@pytest.fixture(name="build_completion_body", scope="session")
+def build_completion_body_fixture():
+    """build_completion_body, for tests that script a reply themselves: a whole chat completion's JSON text."""
+    return build_completion_body
+
+
+def read_logged_costs(path):
+    """The costs the cost log at path holds, in the order they were appended: it is a tab-separated file with a
+    cost_usd column."""
+    with path.open(newline="", encoding="utf-8") as log:
+        return [float(row["cost_usd"]) for row in csv.DictReader(log, delimiter="\t")]
+
+
+@pytest.fixture(name="read_logged_costs", scope="session")
+def read_logged_costs_fixture():
+    """read_logged_costs, for tests: the costs a cost log holds, in the order appended."""
+    return read_logged_costs
 
 
 def build_listed_endpoint(model, provider, quantization, prompt, completion):

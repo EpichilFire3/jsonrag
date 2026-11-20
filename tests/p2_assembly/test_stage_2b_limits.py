@@ -16,6 +16,12 @@ however often the stage or its watchdog reads it. A budget test sets the stall t
 ceiling can stop it; a stall test jumps 45 seconds with a 30-second stall time, under the least ceiling of 1 minute, so
 only the stall rule can stop it.
 
+Requirement 71: the start and the end of any attempt count as progress, so a stall can show at an attempt's end. A stop
+held there wins over the way the call itself then exits: a status that fails it at once (requirement 53), all 8
+attempts used (requirement 39), or a reply that brings the logged cost to the USD 3.00 cap. Those cases jump the clock
+once the stub has received gpt-oss-20b's first request, which is in the sample: its attempt starts at 0 seconds and ends
+45 seconds later, past the 30-second stall time.
+
 The plan is the two-task plan (build_stage_inputs), run by run_stage against the provider stub on 127.0.0.1;
 refuse_off_loopback refuses any other connection.
 """
@@ -23,11 +29,15 @@ refuse_off_loopback refuses any other connection.
 from collections import Counter
 
 import pytest
+from gate_stub import GPT_OSS, REPLY_PROVIDER
+from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY
 
 from p2_assembly.stage_2b import CEILING_STAGE, SIX_CELL_STAGE, list_calls, read_rows
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
+# The cap of run_stage's cost log: a reply billed this much reaches it.
+SPEND_CAP = 3.0
 MODELS = 3
 # Far past any ceiling a loopback sample can extrapolate, and far under the budget tests' stall time.
 LATE = 10_000_000.0
@@ -48,6 +58,40 @@ class JumpingClock:
 
     def __call__(self) -> float:
         return self.late if len(self.stub.read_chat_requests()) >= self.after else 0.0
+
+
+class JumpAtModelClock:
+    """Reads 0 seconds until the stub has received a chat request for `model`, then `late` seconds."""
+
+    def __init__(self, stub, model: str, late: float) -> None:
+        self.stub = stub
+        self.model = model
+        self.late = late
+
+    def __call__(self) -> float:
+        return self.late if any(body["model"] == self.model for body in self.stub.read_chat_requests()) else 0.0
+
+
+def refuse_at_once(stub):
+    """gpt-oss-20b answers 404, a status that fails the call at once."""
+    stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
+
+
+def refuse_every_attempt(stub):
+    """gpt-oss-20b answers 503 to every attempt, so the call uses all 8."""
+    stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
+
+
+def bill_the_spend_cap(stub):
+    """gpt-oss-20b answers with a reply billed the whole spend cap."""
+    stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], cost=SPEND_CAP)
+
+
+CALL_EXITS = [
+    pytest.param(refuse_at_once, id="provider-error-404"),
+    pytest.param(refuse_every_attempt, id="retries-exhausted-503"),
+    pytest.param(bill_the_spend_cap, id="spend-cap-reached"),
+]
 
 
 def count_six_cell_start(inputs):
@@ -81,5 +125,13 @@ def test_stage_2b_stops_itself_when_stalled_in_the_six_cell_stage(run_stage, ope
 def test_stage_2b_stops_itself_when_stalled_in_the_sample(run_stage, openrouter_stub):
     # The second request: the sampled task makes at least two calls on each of three models.
     clock = JumpingClock(openrouter_stub, 2, STALL_JUMP)
+    status = run_stage(clock=clock, stall_seconds=STALL)
+    assert (status.state, status.stage, "stall" in status.reason.lower()) == ("stopped", CEILING_STAGE, True)
+
+
+@pytest.mark.parametrize("call_exit", CALL_EXITS)
+def test_stall_held_at_an_attempt_end_wins_over_the_call_exit(call_exit, run_stage, openrouter_stub):
+    call_exit(openrouter_stub)
+    clock = JumpAtModelClock(openrouter_stub, GPT_OSS, STALL_JUMP)
     status = run_stage(clock=clock, stall_seconds=STALL)
     assert (status.state, status.stage, "stall" in status.reason.lower()) == ("stopped", CEILING_STAGE, True)
