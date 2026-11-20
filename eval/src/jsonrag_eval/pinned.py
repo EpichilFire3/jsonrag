@@ -1,6 +1,7 @@
 """What every stage 2b request carries: the one endpoint each model is pinned to, the fixed sampling
 settings, the on-disk response cache a paused run resumes from, and the pause itself. Spec requirements
 18 and 35 to 39."""
+
 import hashlib
 import json
 import os
@@ -60,12 +61,23 @@ class RunPaused(Exception):
         self.provider = provider
 
 
+class Usage(Frozen):
+    """What a reply billed, None for a figure it does not report."""
+
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None  # reasoning included
+    reasoning_tokens: int | None = None
+    cost: float | None = None
+
+
 class Completion(Frozen):
-    """A reply's content, and the model and provider it reports, None for one it does not name."""
+    """A reply's content, and the model and provider it reports, None for one it does not name, and the usage it
+    reported, kept with the cached reply so that a reply answered from the cache prices as it did when sent."""
 
     content: str
     model: str | None
     provider: str | None
+    usage: Usage | None = None
 
 
 class ResponseCache:

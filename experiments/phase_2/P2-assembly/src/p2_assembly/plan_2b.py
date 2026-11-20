@@ -8,11 +8,12 @@ operations, inline-stub rendered, among those whose every render round-trips.
     python -m p2_assembly.plan_2b <corpus directory> <request_tasks.json> <factual_tasks.json> <output.json>
 """
 
+import hashlib
 import json
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
@@ -20,7 +21,7 @@ import numpy as np
 
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
-from p2_assembly.factual_tasks import FactualTask
+from p2_assembly.factual_tasks import FactualTask, derive_task_id
 from p2_assembly.operation import Policy, Render, render_operation
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.tasks import SEED, RequestTask
@@ -32,6 +33,10 @@ REQUIRED: tuple[Serialisation, ...] = ("pretty", "minified", "unquoted")
 class Cell(NamedTuple):
     policy: Policy
     serialisation: Serialisation
+
+    @property
+    def label(self) -> str:
+        return f"{self.policy} + {self.serialisation}"
 
 
 ANCHOR = Cell("inline-stub", "minified")
@@ -68,6 +73,9 @@ class Plan2b:
     over_cap: list[str]  # "policy operation" of each checked render over the node cap, not a round-trip failure
     sixth: Serialisation | None  # None when no candidate passed
     holm_contrasts: int  # the non-anchor cells that ran in the six-cell stage
+    # Requirement 70: per task id, per cell label, the sha256 of the task operation's render text in that cell; which
+    # rows share one call is known from it before spend. A render with no text (over the node cap) has no entry.
+    render_hashes: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 def report(plan: Plan2b) -> str:
@@ -88,6 +96,19 @@ def load_tasks(requests: Path, factuals: Path) -> tuple[list[RequestTask], list[
     return (
         [RequestTask(**row) for row in json.loads(requests.read_text(encoding="utf-8"))["tasks"]],
         [FactualTask(**row) for row in json.loads(factuals.read_text(encoding="utf-8"))["tasks"]],
+    )
+
+
+def read_plan(path: Path) -> Plan2b:
+    """The frozen plan as `main` wrote it."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return Plan2b(
+        **{
+            **raw,
+            "request_tasks": [RequestTask(**row) for row in raw["request_tasks"]],
+            "factual_tasks": [FactualTask(**row) for row in raw["factual_tasks"]],
+            "cells": [Cell(*cell) for cell in raw["cells"]],
+        }
     )
 
 
@@ -210,17 +231,35 @@ def freeze_plan(corpus: Path, requests: list[RequestTask], factuals: list[Factua
         operations[task.doc].add(task.operation)
     policies = list(dict.fromkeys(cell.policy for cell in CHECKED_CELLS))
 
+    hashes: dict[tuple[str, Policy, Serialisation], str] = {}
+
     def renders() -> Iterator[tuple[str, Policy, dict[Serialisation, Render]]]:
         for doc, ids in sorted(operations.items()):
             source = load(workload, doc)
             graph = OpenApiAdapter(root=workload).build(source.document, source.uri, source.sha256)
             for operation in sorted(ids):
                 for policy in policies:
-                    yield operation, policy, render_operation(graph, operation, policy)
+                    rendered = render_operation(graph, operation, policy)
+                    hashes.update(
+                        {
+                            (operation, policy, serialisation): hashlib.sha256(render.text.encode()).hexdigest()
+                            for serialisation, render in rendered.items()
+                            if render.tokens is not None
+                        }
+                    )
+                    yield operation, policy, rendered
 
     round_trip, p95, over_cap = check_renders(renders())
     cells, sixth, holm = decide_cells(round_trip, p95)
-    return Plan2b(SEED, requests, factuals, cells, p95, round_trip, over_cap, sixth, holm)
+    render_hashes = {
+        derive_task_id(task): {
+            cell.label: hashes[task.operation, cell.policy, cell.serialisation]
+            for cell in cells
+            if (task.operation, cell.policy, cell.serialisation) in hashes
+        }
+        for task in (*requests, *factuals)
+    }
+    return Plan2b(SEED, requests, factuals, cells, p95, round_trip, over_cap, sixth, holm, render_hashes)
 
 
 def main(corpus: Path, requests: Path, factuals: Path, output: Path) -> None:

@@ -163,6 +163,22 @@ Modules are listed at module level, not file level.
   a failing pretty, minified or unquoted is a harness-bug stop) and records the
   tasks and the cell list in `plan_2b.json`:
   `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
+  `phase_0` imports phase 0's own harness by path, unchanged (its cycles-only stub-minified
+  render, request prompt and grader), records the sha256 of those three files and re-renders
+  phase 0's 40 tasks to their recorded input token counts with no call. `prompts` holds the
+  stage 2b prompts (phase 0's for request tasks, one fixed prompt for factual tasks) and the text
+  of each task operation in each cell. `gates` holds what the two gates before the measured run
+  share: the pinned endpoint, the stop that ends a gate (a refusal under the routing, a reply from
+  another provider than the pin), the record each writes when it ends, and `require_gates`, which
+  a measured run calls first. `dry_run` sends five tasks per model through OpenRouter, in a reply
+  cache of its own, and projects the run's cost from the distinct texts it may send, each model's
+  own tokenizer and the listed prices, stopping above USD 3.00 with the cost already logged.
+  `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
+  stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
+  per-operation step of both stages on the corpus's worst-case inputs with every request off
+  the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
+  <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
+  runs outside the recorded run.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.

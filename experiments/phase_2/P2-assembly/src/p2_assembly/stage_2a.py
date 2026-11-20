@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal, NamedTuple, get_args
+from typing import Literal, NamedTuple, Protocol, get_args
 
 import numpy as np
 from pydantic import JsonValue
@@ -135,7 +135,13 @@ class _Shares:
         self.extension_shares: list[float] = []  # per operation, requirement 58
 
 
-class _Counter:
+class TokenCounter(Protocol):
+    """Counts a text under each of the three models' tokenizers, by TOKENIZERS name."""
+
+    def count_others(self, text: str) -> Mapping[str, int]: ...
+
+
+class TokenizerCounter:
     """Counts a text under every tokenizer, the three models' loaded on first use."""
 
     def __init__(self) -> None:
@@ -231,7 +237,7 @@ def _extension_share(render: Render) -> float:
 class Measurements:
     """What the stage has measured so far; its tables are written from whatever it holds when it ends."""
 
-    def __init__(self, counter: _Counter) -> None:
+    def __init__(self, counter: TokenCounter) -> None:
         self.counter = counter
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
@@ -387,7 +393,7 @@ def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, 
     return float(median), float(p95), float(max(counts))
 
 
-def _stage_units(root: Path, only: Collection[str] | None) -> dict[tuple[Workload, str], Document]:
+def find_stage_units(root: Path, only: Collection[str] | None) -> dict[tuple[Workload, str], Document]:
     """Every (workload, document) the stage measures, W-GURU's first."""
     return {
         (workload, document.name): document for workload in WORKLOADS for document in _documents(workload, root, only)
@@ -401,8 +407,8 @@ def estimate_stage_2a(
 ) -> CeilingRecord:
     """Time the steps stage 2a runs on a sample of their units (requirement 56). Free: no LLM call."""
     root = root or find_main_checkout() / CORPUS
-    units = _stage_units(root, documents)
-    measurements = Measurements(_Counter())
+    units = find_stage_units(root, documents)
+    measurements = Measurements(TokenizerCounter())
     measurements.counter.count_others("")  # load the tokenizers before the clock starts
 
     by_label: dict[str, tuple[Workload, Document]] = {
@@ -415,7 +421,7 @@ def estimate_stage_2a(
 
     # The field step judges from renders the tables step made, so the renders of the fields it will sample are made
     # first, outside the clock, into the measurements the field step reads.
-    judged = Measurements(_Counter())
+    judged = Measurements(TokenizerCounter())
     judged.counter = measurements.counter
     for workload, document in by_label.values():
         for query in draw_sample([target.query for target in document.fields]):
@@ -481,7 +487,7 @@ def run_stage_2a(
             raise CeilingError("stage 2a needs a ceiling record: pass the path the estimator wrote")
         limits = StageLimits(read_ceiling(ceiling, STAGE_2A_STEPS).ceiling_seconds)
     root = root or find_main_checkout() / CORPUS
-    measurements = Measurements(_Counter())
+    measurements = Measurements(TokenizerCounter())
     lists = ListCost(choose_cells(plan))
     status: Status = "complete"
     running = ""
