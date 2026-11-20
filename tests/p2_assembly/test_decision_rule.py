@@ -50,92 +50,44 @@ task and a factual task alike.
 """
 
 import re
-from types import SimpleNamespace
 
 import pytest
-from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
-from stage_stub import STANDING_USAGE
+from decision_stub import (
+    ANCHOR,
+    BUDGETED,
+    FACTUAL_ACCURACY,
+    HUMAN_STYLE,
+    POINTERS,
+    POLICIES,
+    PRETTY,
+    REQUEST_VALIDITY,
+    SERIALISATIONS,
+    SIXTH,
+    SIXTH_BETTER,
+    SIXTH_FAILS_UNDER_POINTERS,
+    TASK_DOCUMENT,
+    UNQUOTED,
+    build_graded_rows,
+    build_plan,
+    build_status,
+)
+from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
 
 from p2_assembly.decision import IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
-from p2_assembly.factual_tasks import FactualTask, derive_task_id
-from p2_assembly.grading import GradedRow
-from p2_assembly.plan_2b import Cell, Plan2b
-from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE, RunStatus, hash_plan, list_calls
-from p2_assembly.tasks import RequestTask
+from p2_assembly.factual_tasks import derive_task_id
+from p2_assembly.plan_2b import Cell
+from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE
 
-MODELS = (DEEPSEEK, GEMMA, GPT_OSS)
-REQUEST_VALIDITY = "request validity"
-FACTUAL_ACCURACY = "factual accuracy"
-# Not a metric: the effects key for the human-style request tasks, which decide nothing.
-HUMAN_STYLE = "human-style request tasks"
 WORSE = "clearly worse"
 BETTER = "clearly better"
 EQUIVALENT = "equivalent"
 UNRESOLVED = "unresolved"
 
-ANCHOR = Cell("inline-stub", "minified")
-POINTERS = Cell("pointers", "minified")
-BUDGETED = Cell("budgeted-1k", "minified")
-PRETTY = Cell("inline-stub", "pretty")
-UNQUOTED = Cell("inline-stub", "unquoted")
-SIXTH = Cell("inline-stub", "yaml")
 BUDGETED_UNQUOTED = Cell("budgeted-1k", "unquoted")
 POINTERS_YAML = Cell("pointers", "yaml")
 
-POLICIES = ("inline-stub", "pointers", "budgeted-1k")
-SERIALISATIONS = ("pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths")
-TASK_DOCUMENT = "w-guru-kennel.yaml"
-LLM_TASKS = 300
-HUMAN_TASKS = 24
-FACTUAL_TASKS = 200
-GAIN_SLOTS = {REQUEST_VALIDITY: 40, HUMAN_STYLE: 0, FACTUAL_ACCURACY: 40}
 SPEND_CAP_REASON = "logged cost reached the USD 3.00 spend cap"
 WALL_CLOCK_REASON = "stage 2b passed its 240-minute wall-clock budget"
-# A commit for the status field decide does not read; any commit id serves.
-STATUS_COMMIT = "4bd391eefd319a8feb87e61704f5218e0e9fd858"
-
-
-def build_plan(cells, sixth):
-    """A frozen plan over the cells given: 300 llm-style and 24 human-style request tasks and 200 factual tasks, each on
-    an operation of its own in TASK_DOCUMENT, every serialisation round-tripping."""
-    requests = [
-        RequestTask(
-            f"guru-{style}-{index:03d}",
-            TASK_DOCUMENT,
-            f"{TASK_DOCUMENT}#/paths/~1{style}~1{index:03d}/post",
-            style,
-            1,
-            500,
-        )
-        for style, count in (("llm", LLM_TASKS), ("human", HUMAN_TASKS))
-        for index in range(count)
-    ]
-    factuals = [
-        FactualTask(
-            doc=TASK_DOCUMENT,
-            operation=f"{TASK_DOCUMENT}#/paths/~1facts~1{index:03d}/get",
-            kind="required",
-            logical=f"/paths/~1facts~1{index:03d}/get/parameters/0",
-            physical=f"/paths/~1facts~1{index:03d}/get/parameters/0",
-            subject=None,
-            depth=0,
-            answer=True,
-            question=f"Is the parameter at /paths/~1facts~1{index:03d}/get/parameters/0 required?",
-        )
-        for index in range(FACTUAL_TASKS)
-    ]
-    return Plan2b(
-        seed=20261109,
-        request_tasks=requests,
-        factual_tasks=factuals,
-        cells=list(cells),
-        p95_tokens={"ts-like": 455.0, "yaml": 382.0, "flat-paths": 617.0},
-        round_trip=dict.fromkeys(SERIALISATIONS, True),
-        over_cap=[],
-        sixth=sixth,
-        holm_contrasts=len(cells) - 1,
-    )
-
 
 SIX_CELL_PLAN = build_plan([ANCHOR, POINTERS, BUDGETED, PRETTY, UNQUOTED, SIXTH], "yaml")
 FIVE_CELL_PLAN = build_plan([ANCHOR, POINTERS, BUDGETED, PRETTY, UNQUOTED], None)
@@ -186,55 +138,6 @@ REQUEST_AND_FACTUAL_BETTER = {
     (DEEPSEEK, FACTUAL_ACCURACY, UNQUOTED): (0, 10),
     (GEMMA, FACTUAL_ACCURACY, UNQUOTED): (0, 10),
 }
-SIXTH_BETTER = {
-    (DEEPSEEK, REQUEST_VALIDITY, SIXTH): (0, 10),
-    (GEMMA, REQUEST_VALIDITY, SIXTH): (0, 10),
-}
-SIXTH_FAILS_UNDER_POINTERS = {("pointers", "yaml"): {"is_round_trip": False}}
-
-
-def build_graded_rows(plan, kinds, cells, effects, repeats=False, repaired_misses=False):
-    """Graded rows of every task of the plan in each cell given on each model. On each model and metric the anchor
-    misses the first GAIN_SLOTS tasks and hits the rest; a cell with (losses, gains) in effects hits the first `gains`
-    of those and misses the `losses` tasks after them. With repeats, each anchor row has an A/A repeat that misses;
-    with repaired_misses, every repaired score is a hit in the anchor and a miss elsewhere."""
-    groups = [
-        (REQUEST_VALIDITY, kinds.request, [task for task in plan.request_tasks if task.style == "llm"]),
-        (HUMAN_STYLE, kinds.request, [task for task in plan.request_tasks if task.style == "human"]),
-        (FACTUAL_ACCURACY, kinds.factual, list(plan.factual_tasks)),
-    ]
-    scored = [
-        (model, kind, derive_task_id(task), cell, index < gains or index >= GAIN_SLOTS[group] + losses, False)
-        for model in MODELS
-        for group, kind, tasks in groups
-        for cell in cells
-        for losses, gains in [effects.get((model, group, cell), (0, 0))]
-        for index, task in enumerate(tasks)
-    ]
-    repeated = [(model, kind, task, cell, False, True) for model, kind, task, cell, _, _ in scored if cell == ANCHOR]
-    return [
-        GradedRow(
-            task=task,
-            kind=kind,
-            cell=cell.label,
-            is_repeat=is_repeat,
-            model=model,
-            served_model=model,
-            provider=REPLY_PROVIDER[model],
-            call=f"{model} {task} {cell.label} {is_repeat}",
-            shared_with=(),
-            content="",
-            finish_reason="stop",
-            usage=STANDING_USAGE,
-            from_cache=False,
-            sent_at=None,
-            duration_seconds=None,
-            attempts=1,
-            strict=strict,
-            repaired=cell == ANCHOR if repaired_misses else strict,
-        )
-        for model, kind, task, cell, strict, is_repeat in [*scored, *(repeated if repeats else [])]
-    ]
 
 
 def find_contrast(decision, model, metric, cell):
@@ -243,30 +146,13 @@ def find_contrast(decision, model, metric, cell):
     return contrast
 
 
-def build_status(state, stage, reason, plan):
-    """A run status of the state, stage and reason given, every other field fixed: decide reads only the state and
-    the reason."""
-    return RunStatus(
-        state=state,
-        reason=reason,
-        stage=stage,
-        call="",
-        cost_usd=0.0,
-        commit=STATUS_COMMIT,
-        plan_hash=hash_plan(plan),
-        ceiling_minutes=1,
-        estimate_seconds=30.0,
-        elapsed_seconds=0.0,
-    )
-
-
 def keep_every_row(row):
     """Every graded row is kept."""
     return True
 
 
 @pytest.fixture(scope="module")
-def run_decision(gate_inputs, operation_row_grid):
+def run_decision(read_row_kinds, operation_row_grid):
     """Run the decision rule as the run's records give it: over the plan given (the six-cell plan unless a test names
     the five-cell one), one list of graded rows and one status. The rows are the six cells' with the effects given and,
     when a convergence (cell, effects) is given, that cell's rows on every task and model after them; only the six-cell
@@ -274,11 +160,7 @@ def run_decision(gate_inputs, operation_row_grid):
     reason given, at the six-cell stage, or at the convergence stage when a convergence cell is given (the status the
     run writes once the convergence cell has run). Stage 2a's rows are at tokens, or the rows given. A row's kind is
     the kind the committed plan's own calls carry for a request or a factual task."""
-    kind_of = {call.task: call.kind for call in list_calls(gate_inputs.plan, gate_inputs.inventory)}
-    kinds = SimpleNamespace(
-        request=kind_of[derive_task_id(gate_inputs.plan.request_tasks[0])],
-        factual=kind_of[derive_task_id(gate_inputs.plan.factual_tasks[0])],
-    )
+    kinds = read_row_kinds
 
     def run(
         effects=None,

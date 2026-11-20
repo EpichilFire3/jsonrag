@@ -32,6 +32,7 @@ SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 GRID = [(policy, serialisation) for policy in ROW_POLICIES for serialisation in SIX]
 TABLES = [
     "stage_2a_cells",
+    "stage_2a_document_p95",
     "stage_2a_excluded",
     "stage_2a_fields",
     "stage_2a_list_cost",
