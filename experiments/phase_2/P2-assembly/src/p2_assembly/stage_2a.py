@@ -6,7 +6,6 @@ W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 
 --documents limits either to those documents, and with no --output nothing is written."""
 
 import argparse
-import csv
 import json
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -15,10 +14,10 @@ from pathlib import Path
 from typing import Literal, NamedTuple, Protocol, get_args
 
 import numpy as np
-from pydantic import JsonValue, ValidationError, model_validator
+from pydantic import JsonValue
 from tokenizers import Tokenizer
 
-from jsonrag.contracts import Frozen, UnitGraph
+from jsonrag.contracts import UnitGraph
 from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
 from jsonrag_eval.queries import Query, Workload, load_queries
@@ -53,6 +52,17 @@ from p2_assembly.operation import (
 from p2_assembly.operation_rows import OPERATION_ROWS, ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
 from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
+from p2_assembly.stage_2a_tables import (
+    CELLS,
+    DOCUMENT_P95,
+    EXCLUDED,
+    FIELDS,
+    REACHABILITY,
+    SHARES,
+    SIXTH_CELL,
+    DocumentP95,
+    Excluded,
+)
 from p2_assembly.stage_limits import StageLimits, StageStopped
 from p2_assembly.tsv import format_tsv
 
@@ -67,7 +77,6 @@ WORKLOADS: tuple[Workload, ...] = ("w-guru", "w-big")  # requirement 57: W-GURU 
 POLICIES: tuple[Policy, ...] = get_args(Policy)
 Status = Literal["complete", "budget", "stalled"]
 PROGRESS_EVERY = 100  # operations between progress lines
-DOCUMENT_P95 = "stage_2a_document_p95.tsv"  # requirements 44 and 77: W-BIG's per-document p95 on pretty
 DOCUMENT_POLICIES: tuple[Policy, ...] = ("deref-control", "inline-stub")
 
 
@@ -90,60 +99,6 @@ class DocumentRender(NamedTuple):
     policy: Policy
     tokens: int | None  # o200k_base; None for a render with no text
     outcome: Literal["rendered", "over the node cap", "library failure"]
-
-
-class DocumentP95(NamedTuple):
-    """The p95 o200k_base tokens of one W-BIG document's pretty renders under one policy; renders with no text join
-    no statistic and are counted apart (`library_failures`, `over_cap`)."""
-
-    document: str
-    policy: Policy
-    operations: int
-    library_failures: int
-    over_cap: int
-    p95_o200k_base: float | None  # None when no render has text
-
-
-class DocumentP95Error(Exception):
-    """The per-document p95 file cannot be read: the message names the path and the line."""
-
-
-class _DocumentLine(Frozen):
-    """One line of the file as written: `tsv.format_tsv` writes None as "None"."""
-
-    document: str
-    policy: Policy
-    operations: int
-    library_failures: int
-    over_cap: int
-    p95_o200k_base: float | None
-
-    @model_validator(mode="before")
-    @classmethod
-    def read_none(cls, line: dict[str, str]) -> dict[str, str | None]:
-        return {key: None if value == "None" else value for key, value in line.items()}
-
-
-def read_document_p95(path: Path) -> list[DocumentP95]:
-    """The rows `Measurements.document_table` wrote, each validated into the typed row as it is read.
-    DocumentP95Error, naming the path and the line, when the file is unreadable, its header is not the row's fields or
-    a line does not validate; the cause is kept."""
-    try:
-        with path.open(newline="", encoding="utf-8") as table:
-            reader = csv.DictReader(table, delimiter="\t", quoting=csv.QUOTE_NONE, restkey="extra")
-            if reader.fieldnames != list(DocumentP95._fields):
-                raise DocumentP95Error(f"{path} does not start with the header {list(DocumentP95._fields)}")
-            rows = []
-            for line in reader:
-                try:
-                    if None in line.values() or "extra" in line:
-                        raise ValueError(f"{len(line)} fields, not {len(DocumentP95._fields)}")
-                    rows.append(DocumentP95(**_DocumentLine.model_validate(line).model_dump()))
-                except (ValueError, ValidationError) as error:
-                    raise DocumentP95Error(f"line {reader.line_num} of {path} is unreadable ({error})") from error
-    except (OSError, UnicodeDecodeError) as error:
-        raise DocumentP95Error(f"{path} is unreadable ({error})") from error
-    return rows
 
 
 class FieldResult(NamedTuple):
@@ -173,15 +128,6 @@ class Document(NamedTuple):
     operations: list[str]  # the ids of the operations the tables measure
     fields: list[FieldTarget]  # the gold field pointers reachability judges
     queries: list[Query]  # the queries list cost ranks this document for: W-BIG's, W-GURU's decision queries
-
-
-class Excluded(NamedTuple):
-    workload: Workload
-    document: str
-    operation: str
-    policy: Policy
-    reason: Literal["over the node cap", "library failure"]
-    error: str
 
 
 class Stage2aResult(NamedTuple):
@@ -643,11 +589,11 @@ def run_stage_2a(
         running = stopped.stage
         report(f"2a stopped ({status}) while running {running}")
     tables = {
-        "stage_2a_cells": measurements.cell_table(),
-        "stage_2a_shares": measurements.share_table(),
-        "stage_2a_excluded": measurements.excluded_table(),
-        "stage_2a_fields": measurements.field_table(),
-        "stage_2a_reachability": measurements.reachability_table(),
+        CELLS.removesuffix(".tsv"): measurements.cell_table(),
+        SHARES.removesuffix(".tsv"): measurements.share_table(),
+        EXCLUDED.removesuffix(".tsv"): measurements.excluded_table(),
+        FIELDS.removesuffix(".tsv"): measurements.field_table(),
+        REACHABILITY.removesuffix(".tsv"): measurements.reachability_table(),
         "stage_2a_list_cost": lists.table(),
         DOCUMENT_P95.removesuffix(".tsv"): measurements.document_table(),
         "stage_2a_status": format_tsv(
@@ -699,7 +645,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             (arguments.output / f"{name}.tsv").write_text(table)
         rows = format_tsv(OperationRow._fields, result.operation_rows)
         (arguments.output / OPERATION_ROWS).write_text(rows)
-        (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
+        (arguments.output / SIXTH_CELL).write_text(sixth_table)
     if result.stop:
         raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 
