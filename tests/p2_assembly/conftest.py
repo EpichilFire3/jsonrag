@@ -28,12 +28,26 @@ plan_2b.check_rows and plan_2b.required_failures read.
 LateAfterWBigClock is shared by the stage 2a runs that are given a W-BIG document beside a small W-GURU one: it notes
 the step its limits hold at every reading and stands at 0 seconds until a W-BIG step is seen, then moves `late`
 seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
+
+The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
+send to a loopback stub only. loopback_only refuses every IPv4 and IPv6 connection to an address other than this
+machine's loopback for one test, so a gate that ignored the stub's base URL fails the test instead of reaching
+OpenRouter or Groq. The gate send, bridge check and dry run tests take it.
+
+The gates' OpenRouter stand-in, GateStub (tests/p2_assembly/gate_stub.py), serves one test through gate_stub. The
+bridge check and dry run tests share phase 0's harness over the built corpus (phase_0), phase 0's selftest
+(phase_0_selftest), which makes valid bridge replies, and gate_inputs: the committed plan_2b.json and the inventory of
+every text the run may send, built from it over the built corpus once for the session.
 """
 
+import ipaddress
 import json
+import socket
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from gate_stub import GateStub, load_selftest
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.factual_tasks import select_factual_tasks
@@ -192,3 +206,83 @@ class LateAfterWBigClock:
 def late_after_w_big_clock_fixture():
     """LateAfterWBigClock, for module fixtures: call it with the seconds to move once a W-BIG step is seen."""
     return LateAfterWBigClock
+
+
+class OffLoopbackConnection(BaseException):
+    """A test opened a connection to an address that is not this machine's loopback. A BaseException, so no
+    library's `except Exception` fallback can swallow it."""
+
+
+def on_loopback(address):
+    """Whether a socket address names this machine's loopback: 127.0.0.0/8, ::1 or localhost."""
+    host = str(address[0]).split("%")[0]
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+@pytest.fixture
+def loopback_only(monkeypatch):
+    """Refuses every IPv4 and IPv6 connection to an address off this machine's loopback for one test, and returns
+    the exception a refused connection raises."""
+    network_families = (socket.AF_INET, socket.AF_INET6)
+
+    def guarded(original):
+        def attempt(sock, address):
+            if sock.family in network_families and not on_loopback(address):
+                raise OffLoopbackConnection(f"a test tried to leave the machine for {address!r}")
+            return original(sock, address)
+
+        return attempt
+
+    monkeypatch.setattr(socket.socket, "connect", guarded(socket.socket.connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded(socket.socket.connect_ex))
+    return OffLoopbackConnection
+
+
+COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
+
+
+@pytest.fixture
+def gate_stub():
+    """The gates' OpenRouter stand-in, serving on a free loopback port for one test."""
+    stub = GateStub()
+    stub.start()
+    yield stub
+    stub.stop()
+
+
+# The gate fixtures import the gate modules when first used, so a gate module that fails to import fails the gate tests
+# that take them and leaves the rest of the directory's collection alone.
+
+
+@pytest.fixture(scope="session")
+def phase_0(corpus_root):
+    """Phase 0's harness, with the built corpus as its corpus."""
+    from p2_assembly.phase_0 import load_phase_0
+
+    return load_phase_0(corpus_root)
+
+
+@pytest.fixture(scope="session")
+def phase_0_selftest():
+    """Phase 0's selftest module, whose build_request makes a reply phase 0's grader accepts."""
+    return load_selftest()
+
+
+@pytest.fixture(scope="session")
+def gate_inputs(corpus_root, phase_0):
+    """The committed plan and the inventory of every text the run may send, built over the built corpus."""
+    from p2_assembly.dry_run import build_inventory, convergence_candidates
+    from p2_assembly.plan_2b import read_plan
+    from p2_assembly.prompts import TaskPrompts, render_task_texts
+
+    plan = read_plan(COMMITTED_PLAN)
+    texts = render_task_texts(
+        corpus_root,
+        [*plan.request_tasks, *plan.factual_tasks],
+        [*plan.cells, *convergence_candidates(plan)],
+    )
+    inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
+    return SimpleNamespace(plan=plan, inventory=inventory)
