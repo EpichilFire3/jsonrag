@@ -19,11 +19,16 @@ tests/p2_assembly/verdict_stub.py through render_case: the verdict plan's depths
 sends the anchor's text on 129 llm-style tasks, so their texts differ on 171) and a six-cell run, complete unless a
 case says otherwise. Statements are looked for under the verdict's own headings.
 
-Figures follow by hand. Nine losses of pointers + minified on DeepSeek's request validity fall on llm-style indices 40
-to 48: at depth 1 (163 tasks) they are a change of -9/163 = -5.52 points, over the 171 tasks whose texts differ -9/171 =
--5.26 points, over the first 137 llm-style tasks (the identical-text tasks of the C1 case) -9/137 = -6.57 points, and
-over all 300 -3.00 points. Twelve losses on DeepSeek's 24 human-style tasks leave pointers + minified at half the
-anchor's: 50 points apart, the anchor hitting all 24. In the A/A cases every repeat misses; the anchor hits 270 of the
+The breakdowns give rates per group: pointers + minified's rate on DeepSeek's request validity at depth 1 is over the
+depth-1 tasks alone, and the human-style figures sit under "### Human-style request tasks" within "## Breakdowns".
+
+Figures follow by hand. The anchor misses the first 40 tasks of each group and hits the rest. Nine losses of pointers +
+minified on DeepSeek's request validity fall on llm-style indices 40 to 48: at depth 1 (163 tasks) pointers + minified
+hits 163 - 49 = 114, a rate of 69.94 percent (the anchor 123, 75.46; over all 300 llm-style tasks 251, 83.67), over
+the 171 tasks whose texts differ the change is -9/171 = -5.26 points, over the first 137 llm-style tasks (the
+identical-text tasks of the C1 case) -9/137 = -6.57 points, and over all 300 -3.00 points. Twelve losses on DeepSeek's
+24 human-style tasks leave pointers + minified at half the anchor's: a rate of 50 percent, 50 points apart, the anchor
+hitting all 24. In the A/A cases every repeat misses; the anchor hits 270 of the
 300 llm-style tasks on DeepSeek (ten gains), 280 on Gemma (twenty) and 260 on gpt-oss-20b, so 270, 280 and 260 tasks
 differ, -90.00, -93.33 and -86.67 points; on every model it hits all 24 human-style tasks (24 differ, -100 points) and
 160 of the 200 factual tasks (160 differ, -80 points). Deltas are matched within 0.06 points, so one or more decimals
@@ -34,8 +39,8 @@ import re
 
 import pytest
 from decision_stub import ANCHOR, HUMAN_STYLE, POINTERS, REQUEST_VALIDITY, SIXTH_BETTER
-from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
-from verdict_stub import VERDICT_PLAN, has_number, is_near, read_items, read_numbers, read_section
+from gate_stub import DEEPSEEK, GEMMA
+from verdict_stub import VERDICT_PLAN, has_number, has_rate, is_near, read_items, read_numbers, read_section
 
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.plan_2b import Cell
@@ -46,8 +51,9 @@ LLM_IDS = [derive_task_id(task) for task in VERDICT_PLAN.request_tasks if task.s
 FACTUAL_IDS = [derive_task_id(task) for task in VERDICT_PLAN.factual_tasks]
 # The tasks whose operation inline-stub renders to the cycles-only text: the first 137 llm-style and 61 factual tasks.
 IDENTICAL_TEXT = frozenset(LLM_IDS[:137] + FACTUAL_IDS[:61])
-NOT_DECIDING = r"decides? nothing|(?:not|never|no)\s+(?:\w+\s+){0,2}decid"
+NOT_DECIDING = r"decides? nothing|(?:not|never|no)\s+(?:\w+\s+){0,2}decid|not used by the rule"
 BREAKDOWNS = "Breakdowns"
+HUMAN_STYLE_SUBSECTION = "Human-style request tasks"
 C1_SECTION = "Phase 0's C1 contrast"
 TEXTS_DIFFER = "Tasks whose texts differ"
 A_A_REPEAT = "The A/A repeat"
@@ -81,7 +87,7 @@ def test_group_tasks_keeps_human_style_tasks_apart():
 
 def test_request_validity_tasks_leave_out_human_style():
     tasks = group_tasks(VERDICT_PLAN)
-    assert len(tasks.of("request validity")) == 300
+    assert len(tasks.pick("request validity")) == 300
 
 
 @pytest.mark.parametrize(
@@ -95,7 +101,7 @@ def test_request_validity_tasks_leave_out_human_style():
 )
 def test_factual_tasks_at_a_depth_range(least, most, count):
     tasks = group_tasks(VERDICT_PLAN)
-    assert len(tasks.facts_at(least, most)) == count
+    assert len(tasks.pick_facts_at(least, most)) == count
 
 
 @pytest.mark.parametrize(
@@ -124,15 +130,15 @@ def test_verdict_reports_factual_tasks_by_reference_depth(count, render_case):
     assert count in read_numbers(read_section(verdict, BREAKDOWNS))
 
 
-def test_depth_breakdown_contrasts_the_depth_1_tasks_alone(render_case):
+def test_depth_breakdown_rates_the_depth_1_tasks_alone(render_case):
     verdict = render_case(NINE_REQUEST_LOSSES)
-    assert has_number(read_section(verdict, BREAKDOWNS), -5.521, 0.06)
+    assert has_rate(read_section(verdict, BREAKDOWNS), 69.939)
 
 
 def test_verdict_reports_human_style_results_apart(render_case):
     verdict = render_case({(DEEPSEEK, HUMAN_STYLE, POINTERS): (12, 0)})
-    human = [item for item in read_items(verdict.splitlines()) if re.search("human", item, re.IGNORECASE)]
-    assert any(has_number(item, 50.0, 0.06) or has_number(item, -50.0, 0.06) for item in human)
+    human = read_section(read_section(verdict, BREAKDOWNS), HUMAN_STYLE_SUBSECTION, level=3)
+    assert has_rate(human, 50.0) or has_number(human, -50.0, 0.06)
 
 
 def test_verdict_says_human_style_results_do_not_decide(render_case):

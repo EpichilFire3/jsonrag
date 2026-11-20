@@ -15,7 +15,8 @@ anchor (400): with nine request losses on DeepSeek (at 3n/100 = 9) or six factua
 unresolved there and still the default. Stage 2a's tables hold 17 deref-control library failures beside 4 deref-control
 renders over the node cap, a ceiling of 73 minutes, x- shares of 0.1370 (W-BIG) and 0.2180 (W-GURU), budgeted-1k +
 minified coverage of 0.6420 on W-GURU, a W-GURU budgeted-1k reachability share of 0.8125 and 13 deref-control renders
-with no text. With the sixth (yaml) clearly better on request validity on DeepSeek and Gemma the winners are pointers +
+with no text, which the "## Stage 2a" section's reachability table gives as the last cell of its W-GURU deref-control
+row. With the sixth (yaml) clearly better on request validity on DeepSeek and Gemma the winners are pointers +
 minified and inline-stub + yaml; their combination, pointers + yaml, fails round-trip in stage 2a's rows, so it does not
 run. Ten request losses of budgeted-1k + minified on DeepSeek make the default budget 4k.
 
@@ -40,11 +41,12 @@ from decision_stub import (
     SIXTH_FAILS_UNDER_POINTERS,
 )
 from gate_stub import DEEPSEEK
-from verdict_stub import flatten_text, is_near, match_count, read_section
+from verdict_stub import flatten_text, is_near, match_count, read_section, read_table_cells
 
 UNDETECTABLE_LOSS = r"loss smaller than .{0,80}detect.{0,80}not (?:been |yet )?ruled out"
 CHEAPER_UNRESOLVED = "A cheaper unresolved cell"
 LIMITS = "Limits"
+STAGE_2A = "Stage 2a"
 
 OUT_OF_SCOPE = [
     pytest.param("phase 0", r"re-?tested", id="carried-llms-and-phase-0-findings-not-re-tested"),
@@ -124,7 +126,8 @@ def test_verdict_reports_the_minified_reachability_share(render_case):
 
 def test_verdict_counts_reachability_renders_with_no_text(render_case):
     verdict = render_case()
-    assert is_near(verdict, "reachab", match_count(13), 400)
+    rows = read_table_cells(read_section(verdict, STAGE_2A))
+    assert "13" in [cells[-1] for cells in rows if {"w-guru", "deref-control"} <= set(cells)]
 
 
 def test_verdict_names_the_sixth_cell_from_plan_and_rows(render_case):

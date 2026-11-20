@@ -27,7 +27,8 @@ import re
 
 import pytest
 
-from p2_assembly.stage_2a import read_document_p95, run_stage_2a
+from p2_assembly.stage_2a import run_stage_2a
+from p2_assembly.stage_2a_tables import DOCUMENT_P95, read_document_p95
 from p2_assembly.stage_limits import StageLimits
 
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
@@ -150,7 +151,7 @@ def test_finished_run_writes_the_eight_tables(finished_run):
 
 def test_finished_run_document_p95_table_reads_back_with_no_w_guru_document(finished_run, tmp_path):
     # The per-document p95 table holds W-BIG documents only; this run measured one W-GURU document.
-    path = tmp_path / "stage_2a_document_p95.tsv"
+    path = tmp_path / DOCUMENT_P95
     path.write_text(finished_run.tables["stage_2a_document_p95"], encoding="utf-8")
     assert list(read_document_p95(path)) == []
 

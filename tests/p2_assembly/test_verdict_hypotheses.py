@@ -32,14 +32,15 @@ On a run that is not complete (stopped at the spend cap, or paused), hypotheses 
 is not complete; ALL_SUPPORTED makes each of them supported on a complete run, so the incomplete run is what makes them
 unresolved. Hypothesis 1 is stage 2a's measurement and is still judged.
 
-A judgement is read from the hypotheses section's items that name the hypothesis: stripe; pretty, without stripe;
-unquoted; pointers; budgeted-1k.
+A judgement is read from the "## Pre-registered hypotheses" section's items that name the hypothesis: stripe; pretty,
+without stripe; unquoted; pointers; budgeted-1k.
 """
 
 import pytest
 from decision_stub import BUDGETED, FACTUAL_ACCURACY, POINTERS, PRETTY, REQUEST_VALIDITY, SIXTH, UNQUOTED
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
 from verdict_stub import (
+    HYPOTHESES,
     STRIPE,
     build_documents,
     build_verdict_plan,
@@ -219,7 +220,7 @@ def test_later_hypotheses_are_unresolved_on_a_run_that_is_not_complete(include, 
 @pytest.mark.parametrize(("state", "reason"), UNFINISHED)
 def test_hypotheses_say_the_run_is_not_complete(state, reason, render_case):
     verdict = render_case(ALL_SUPPORTED, state=state, reason=reason)
-    assert "the run is not complete" in flatten_text(read_section(verdict, "Pre-registered hypotheses")).lower()
+    assert "the run is not complete" in flatten_text(read_section(verdict, HYPOTHESES)).lower()
 
 
 @pytest.mark.parametrize(("effects", "judgement"), FORMATS)
