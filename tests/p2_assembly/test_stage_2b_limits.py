@@ -72,25 +72,15 @@ class JumpAtModelClock:
         return self.late if any(body["model"] == self.model for body in self.stub.read_chat_requests()) else 0.0
 
 
-def refuse_at_once(stub):
-    """gpt-oss-20b answers 404, a status that fails the call at once."""
-    stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-
-
-def refuse_every_attempt(stub):
-    """gpt-oss-20b answers 503 to every attempt, so the call uses all 8."""
-    stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
-
-
-def bill_the_spend_cap(stub):
-    """gpt-oss-20b answers with a reply billed the whole spend cap."""
-    stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], cost=SPEND_CAP)
-
-
+# How gpt-oss-20b's call exits: a 404 fails it at once; a 503 on every attempt uses all 8; a reply billed the whole
+# spend cap reaches the cap.
 CALL_EXITS = [
-    pytest.param(refuse_at_once, id="provider-error-404"),
-    pytest.param(refuse_every_attempt, id="retries-exhausted-503"),
-    pytest.param(bill_the_spend_cap, id="spend-cap-reached"),
+    pytest.param(lambda stub: stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY), id="provider-error-404"),
+    pytest.param(lambda stub: stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY), id="retries-exhausted-503"),
+    pytest.param(
+        lambda stub: stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], cost=SPEND_CAP),
+        id="spend-cap-reached",
+    ),
 ]
 
 

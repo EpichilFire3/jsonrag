@@ -37,8 +37,8 @@ from p2_assembly.stage_2b import CEILING_STAGE, RunRefused, list_calls, read_row
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
-REPLY_COST = 2**-10
-# The cost log writes 8 decimals, so REPLY_COST reads back as this.
+REPLY_COST = 2.0**-10
+# The cost log writes 8 decimals, so REPLY_COST (0.0009765625) reads back as this (0.00097656).
 LOGGED_REPLY_COST = round(REPLY_COST, 8)
 # Requirement 39: a call that fails on every attempt makes 8 of them.
 ATTEMPTS = 8
