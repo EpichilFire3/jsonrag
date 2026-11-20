@@ -18,6 +18,7 @@ import json
 import math
 import os
 import random
+import re
 import socket
 import time
 from collections.abc import Callable, Collection, Iterator, Sequence
@@ -184,13 +185,15 @@ def run_stage_2a_worst_case(
         times.append(run_bounded("2a", LIST_COST_STEP, f"{label} all {len(document.queries)} queries", measure))
         lists.release(document)
 
-    largest: dict[Workload, tuple[int, Document]] = {}  # per workload, the document with queries and most operations
+    # Per workload, the document that ranks highest by (has decision queries, operations): a subset with no queries
+    # still has its largest index built.
+    largest: dict[Workload, tuple[tuple[bool, int], Document]] = {}
     for (workload, name), document in units.items():
         report(f"preflight 2a {workload}/{name}")
         time_operations(workload, document)
-        operations = sum(unit.type == "operation" for unit in document.graph.units)
-        if document.queries and (workload not in largest or operations > largest[workload][0]):
-            largest[workload] = operations, document
+        rank = bool(document.queries), sum(unit.type == "operation" for unit in document.graph.units)
+        if workload not in largest or rank > largest[workload][0]:
+            largest[workload] = rank, document
     for workload, (_, document) in largest.items():
         time_lists(workload, document)
     return times
@@ -223,7 +226,12 @@ def run_stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter
                 progress(f"2b grade {task.query_id}")
                 escaped, _, method = task.operation.partition("#/paths/")[2].rpartition("/")
                 gold = Phase0Task(task.query_id, task.doc, (method.upper(), unescape(escaped)), "")
-                phase_0.is_valid(gold, json.dumps(phase_0.build_gold_request(gold)))
+                try:
+                    request = phase_0.build_gold_request(gold)
+                except re.error:  # a pattern Python's re rejects, such as \p{L}: no string can be drawn for it
+                    progress(f"2b grade {task.query_id}: the selftest cannot draw a string for a pattern")
+                    request = {"method": gold.gold[0], "path": gold.gold[1]}
+                phase_0.is_valid(gold, json.dumps(request))
         finally:
             random.setstate(saved)
 
