@@ -1,5 +1,5 @@
 """The convergence cell's run (.spec/p2-assembly-card.md, Behaviour 20 and 26, Addendum 1 requirement 45, Addendum 5
-requirement 64, Addendum 8 requirement 70; implementer ruling D7 and fix wave D14, tested as the code's documented
+requirement 64, Addendum 8 requirement 70; implementer ruling D7 and decision D14, tested as the code's documented
 contract).
 
 When the two winners are not one tested cell, their combination runs once as the convergence cell, on the same tasks and
@@ -12,14 +12,14 @@ ConvergenceRefused, before anything is written, unless the six-cell stage is com
 the six-cell stage does; once it has completed or stopped, a rerun is refused with RunRefused.
 
 The plan is the two-task plan (build_stage_inputs), its six-cell stage run by run_stage, and the convergence cell run by
-run_cell, both against the provider stub standing in for OpenRouter on 127.0.0.1: each pinned model answered by its
-pinned provider with "not json". refuse_off_loopback refuses any other connection. The cell is pointers + unquoted, a
-policy winner's policy with a serialisation winner's serialisation that no six-cell cell holds; the cache cases also run
-budgeted-1k + unquoted.
+run_cell through run_stage's own directory, endpoint and cost log, both against the provider stub standing in for
+OpenRouter on 127.0.0.1: each pinned model answered by its pinned provider with "not json". refuse_off_loopback refuses
+any other connection. The cell is pointers + unquoted, a policy winner's policy with a serialisation winner's
+serialisation that no six-cell cell holds; the cache cases also run budgeted-1k + unquoted.
 
 On loopback the six-cell stage's ceiling is 1 minute (tests/p2_assembly/test_stage_2b_run_rows.py). The ceiling cases
-give the convergence run a clock that reads 0 seconds until the convergence cell's first request reaches the stub and
-far later from then on: the recorded 1-minute ceiling stops the stage, while a new sample timed by that clock would
+give the convergence run a JumpingClock that reads 0 seconds until the convergence cell's first request reaches the stub
+and far later from then on: the recorded 1-minute ceiling stops the stage, while a new sample timed by that clock would
 extrapolate a ceiling far above a minute.
 """
 
@@ -27,9 +27,15 @@ from collections import Counter
 
 import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
-from stage_stub import NOT_FOUND_BODY, STALL_SECONDS, TRANSIENT_BODY, count_repeated_bodies
+from stage_stub import (
+    NOT_FOUND_BODY,
+    PASSED_GATES,
+    STALL_SECONDS,
+    TRANSIENT_BODY,
+    JumpingClock,
+    count_repeated_bodies,
+)
 
-from jsonrag_eval.spend import CostLog
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.plan_2b import Cell
 from p2_assembly.stage_2b import (
@@ -45,8 +51,6 @@ from p2_assembly.stage_2b import (
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
-# The USD 3.00 hard cap of logged cost.
-HARD_CAP = 3.0
 POINTERS_UNQUOTED = Cell("pointers", "unquoted")
 BUDGETED_UNQUOTED = Cell("budgeted-1k", "unquoted")
 # Two tasks on three models, one row each.
@@ -54,68 +58,60 @@ CONVERGENCE_ROWS = 6
 # Far past any ceiling a loopback run records, and a stall time far above it.
 LATE = 10_000_000.0
 NO_STALL = 1_000_000_000_000.0
+# No gate record written: the six-cell run recorded its gates in the directory.
+NO_GATES = {}
 
 CACHE_CELLS = [
     pytest.param(POINTERS_UNQUOTED, id="pointers-and-unquoted"),
     pytest.param(BUDGETED_UNQUOTED, id="budgeted-1k-and-unquoted"),
 ]
 
-# A run directory whose six-cell stage is not complete: none run; paused (gpt-oss-20b answers 503 to every attempt);
-# stopped (gpt-oss-20b answers 404).
+# A run directory whose six-cell stage is not complete, as (arrangement, gates the convergence run records): none run,
+# the directory holding passed gate records so only the missing six-cell stage can refuse; paused (gpt-oss-20b answers
+# 503 to every attempt); stopped (gpt-oss-20b answers 404).
 UNFINISHED_SIX_CELL_STAGES = [
-    pytest.param(lambda run_stage, stub: None, id="no-six-cell-run"),
+    pytest.param(lambda run_stage, stub: None, PASSED_GATES, id="no-six-cell-run"),
     pytest.param(
         lambda run_stage, stub: (stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY), run_stage()),
+        NO_GATES,
         id="six-cell-stage-paused",
     ),
     pytest.param(
         lambda run_stage, stub: (stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY), run_stage()),
+        NO_GATES,
         id="six-cell-stage-stopped",
     ),
 ]
 
 
-class JumpingClock:
-    """Reads 0 seconds until the stub has received `after` chat requests, then `late` seconds."""
-
-    def __init__(self, stub, after: int, late: float) -> None:
-        self.stub = stub
-        self.after = after
-        self.late = late
-
-    def __call__(self) -> float:
-        return self.late if len(self.stub.read_chat_requests()) >= self.after else 0.0
-
-
 @pytest.fixture
-def run_cell(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs):
-    """Run the convergence cell given (pointers + unquoted unless a test names another) over the two-task plan with
-    request task 0, in tmp_path / "run", where run_stage runs the six-cell stage, over a new cost log at
-    tmp_path / "costs.tsv" capped at USD 3.00, as a second process would. The clock reads 0 seconds unless a test gives
-    its own; progress lines are discarded."""
+def run_cell(run_stage):
+    """Run the convergence cell given (pointers + unquoted unless a test names another) through run_stage: over the
+    two-task plan with request task 0, in tmp_path / "run", over a new cost log, as a second process would, recording
+    the gates given (none unless a test names them). The clock reads 0 seconds unless a test gives its own; progress
+    lines are discarded."""
 
-    def run_cell(cell=POINTERS_UNQUOTED, clock=lambda: 0.0, stall_seconds=STALL_SECONDS):
-        stage = build_stage_inputs(0)
-        directory = tmp_path / "run"
-        directory.mkdir(exist_ok=True)
-        log = CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
-        return run_convergence(
-            make_gate_endpoint(openrouter_stub, log),
-            stage.plan,
-            stage.inventory,
-            directory,
-            cell,
-            log,
-            clock=clock,
-            stall_seconds=stall_seconds,
-            report=lambda _line: None,
-        )
+    def run_cell(cell=POINTERS_UNQUOTED, clock=lambda: 0.0, stall_seconds=STALL_SECONDS, gates=NO_GATES):
+        def run(endpoint, stage, directory, cost_log, run_clock, run_stall_seconds):
+            return run_convergence(
+                endpoint,
+                stage.plan,
+                stage.inventory,
+                directory,
+                cell,
+                cost_log,
+                clock=run_clock,
+                stall_seconds=run_stall_seconds,
+                report=lambda _line: None,
+            )
+
+        return run_stage(gates=gates, clock=clock, stall_seconds=stall_seconds, run=run)
 
     return run_cell
 
 
 @pytest.fixture
-def pause_convergence_then_resume(run_stage, run_cell, openrouter_stub):
+def resumed_convergence(run_stage, run_cell, openrouter_stub):
     """Run the six-cell stage to completion, then the convergence cell with gpt-oss-20b answering 503 to every
     attempt, so it pauses; then let gpt-oss-20b answer again and rerun the cell. Returns the resumed run's status."""
     run_stage()
@@ -125,39 +121,33 @@ def pause_convergence_then_resume(run_stage, run_cell, openrouter_stub):
     return run_cell()
 
 
-def list_task_ids(plan):
-    """The ids of the plan's request and factual tasks."""
-    return sorted(derive_task_id(task) for task in [*plan.request_tasks, *plan.factual_tasks])
-
-
-def read_record_files(directory):
-    """The bytes of each file directly in the run directory, by name: measured_rows.jsonl, run_status.json and the
-    gate records, whichever exist."""
-    return {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()}
-
-
-@pytest.mark.parametrize("arrange", UNFINISHED_SIX_CELL_STAGES)
-def test_convergence_is_refused_until_the_six_cell_stage_is_complete(arrange, run_stage, run_cell, openrouter_stub):
+@pytest.mark.parametrize(("arrange", "gates"), UNFINISHED_SIX_CELL_STAGES)
+def test_convergence_is_refused_until_the_six_cell_stage_is_complete(
+    arrange, gates, run_stage, run_cell, openrouter_stub
+):
     arrange(run_stage, openrouter_stub)
     sent = len(openrouter_stub.read_chat_requests())
     with pytest.raises(ConvergenceRefused):
-        run_cell()
+        run_cell(gates=gates)
     assert len(openrouter_stub.read_chat_requests()) == sent
 
 
 def test_refused_convergence_leaves_the_run_record_unchanged(run_stage, run_cell, openrouter_stub, tmp_path):
+    # The files directly in the run directory, by name: measured_rows.jsonl, run_status.json and the gate records.
+    directory = tmp_path / "run"
     openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
     run_stage()
-    written = read_record_files(tmp_path / "run")
+    written = {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()}
     with pytest.raises(ConvergenceRefused):
         run_cell()
-    assert read_record_files(tmp_path / "run") == written
+    assert {path.name: path.read_bytes() for path in directory.iterdir() if path.is_file()} == written
 
 
 def test_convergence_writes_one_row_per_task_and_model_under_its_label(
     run_stage, run_cell, build_stage_inputs, tmp_path
 ):
-    tasks = list_task_ids(build_stage_inputs(0).plan)
+    plan = build_stage_inputs(0).plan
+    tasks = [derive_task_id(task) for task in [*plan.request_tasks, *plan.factual_tasks]]
     run_stage()
     run_cell()
     rows = read_rows(tmp_path / "run")
@@ -236,17 +226,17 @@ def test_convergence_pauses_at_its_own_stage(run_stage, run_cell, openrouter_stu
     assert (status.state, status.stage) == ("paused", CONVERGENCE_STAGE)
 
 
-def test_resumed_convergence_ends_complete(pause_convergence_then_resume):
-    assert (pause_convergence_then_resume.state, pause_convergence_then_resume.stage) == ("complete", CONVERGENCE_STAGE)
+def test_resumed_convergence_ends_complete(resumed_convergence):
+    assert (resumed_convergence.state, resumed_convergence.stage) == ("complete", CONVERGENCE_STAGE)
 
 
-def test_resumed_convergence_writes_each_row_once(pause_convergence_then_resume, tmp_path):
+def test_resumed_convergence_writes_each_row_once(resumed_convergence, tmp_path):
     rows = read_rows(tmp_path / "run")
     written = Counter((row.task, row.model) for row in rows if row.cell == POINTERS_UNQUOTED.label)
     assert sorted(written.values()) == [1] * CONVERGENCE_ROWS
 
 
-def test_resumed_convergence_sends_no_cached_call_again(pause_convergence_then_resume, openrouter_stub):
+def test_resumed_convergence_sends_no_cached_call_again(resumed_convergence, openrouter_stub):
     assert count_repeated_bodies(openrouter_stub, (DEEPSEEK, GEMMA)) == {DEEPSEEK: [2, 2], GEMMA: [2, 2]}
 
 

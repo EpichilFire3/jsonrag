@@ -16,7 +16,7 @@ Every expected value here is derived by hand from those definitions: 16 losses a
 import numpy as np
 import pytest
 
-from p2_assembly.decision import bootstrap_sums, holm, sign_flip_p
+from p2_assembly.decision import bootstrap_sums, compute_sign_flip_p, correct_holm
 
 SIGN_FLIP_CASES = [
     pytest.param([0] * 10, 1.0, id="no-non-zero-pair"),
@@ -47,12 +47,12 @@ CONSTANT_DIFFERENCES = [
 
 @pytest.mark.parametrize(("diffs", "p"), SIGN_FLIP_CASES)
 def test_sign_flip_p_is_the_exact_two_sided_p_of_the_non_zero_pairs(diffs, p):
-    assert sign_flip_p(np.array(diffs)) == pytest.approx(p)
+    assert compute_sign_flip_p(np.array(diffs)) == pytest.approx(p)
 
 
 @pytest.mark.parametrize(("p_values", "adjusted"), HOLM_CASES)
 def test_holm_adjusts_step_down_and_keeps_p_monotone(p_values, adjusted):
-    assert holm(p_values) == pytest.approx(adjusted)
+    assert correct_holm(p_values) == pytest.approx(adjusted)
 
 
 @pytest.mark.parametrize(("diffs", "bounds"), CONSTANT_DIFFERENCES)
