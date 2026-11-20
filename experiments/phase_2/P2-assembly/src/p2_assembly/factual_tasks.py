@@ -6,6 +6,7 @@ result, and records the tasks; on any mismatch it records nothing, names each on
     python -m p2_assembly.factual_tasks <corpus directory> <output.json>
 """
 
+import hashlib
 import json
 import random
 import sys
@@ -25,7 +26,7 @@ from jsonrag_eval.queries import load_queries
 from jsonrag_eval.scoring import operation_root
 from p1_retrieval.partitions import copy_inherited
 from p2_assembly.operation import JsonObject, render_operation
-from p2_assembly.tasks import SEED, TOKEN_LIMIT
+from p2_assembly.tasks import SEED, TOKEN_LIMIT, RequestTask
 
 Kind = Literal["required", "type", "default", "minimum", "maximum", "enum"]
 Answer = bool | int | float | str
@@ -58,6 +59,15 @@ class FactualTask:
     depth: int  # the `$ref`s crossed on the logical path to the node that holds the fact
     answer: Answer
     question: str
+
+
+def derive_task_id(task: RequestTask | FactualTask) -> str:
+    """A request task's query id; a factual task's is a hash of what makes it unique (operation, kind, logical
+    pointer, subject)."""
+    if isinstance(task, RequestTask):
+        return task.query_id
+    key = json.dumps([task.operation, task.kind, task.logical, task.subject])
+    return "factual-" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
