@@ -100,7 +100,8 @@ class ResponseCache:
         directory.mkdir(parents=True, exist_ok=True)
 
     def _path(self, url: str, body: Mapping[str, JsonValue], tag: str) -> Path:
-        key = hashlib.sha256(json.dumps([url, body, tag], sort_keys=True).encode()).hexdigest()
+        parts = [url, body, tag] if tag else [url, body]  # an untagged call keeps the key it had before tags existed
+        key = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
         return self._directory / f"{key}.json"
 
     def get(self, url: str, body: Mapping[str, JsonValue], tag: str = "") -> Completion | None:

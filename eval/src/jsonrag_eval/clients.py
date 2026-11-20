@@ -133,11 +133,20 @@ class ChatClient:
         sent_at = datetime.now(UTC).isoformat(timespec="seconds")
         started = time.monotonic()
         attempts = 0
+        held: Exception | None = None  # a stop the callback raised as an attempt ended, raised once the reply is cached
 
         def count_attempt(event: Attempt) -> None:
-            nonlocal attempts
-            attempts += event == "start"
-            self._on_attempt(event)
+            nonlocal attempts, held
+            if event == "start":
+                if held is not None:
+                    raise held
+                attempts += 1
+                self._on_attempt(event)
+                return
+            try:
+                self._on_attempt(event)
+            except Exception as stop:  # noqa: BLE001 - any stop the caller raises, held and re-raised below
+                held = stop
 
         try:
             if self._pin:
@@ -186,6 +195,8 @@ class ChatClient:
         )
         if self._cache:
             self._cache.put(self._url, body, completion, tag)
+        if held is not None:
+            raise held
         return completion
 
 

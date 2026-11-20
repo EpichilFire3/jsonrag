@@ -14,11 +14,14 @@ included, at its largest) and the ceiling is 120% of that, to the whole minute, 
 The ceiling, the stage and call reached, the logged cost and the state are recorded in `run_status.json`, which a rerun
 reads: a paused run (a provider that did not answer) resumes from the response cache with the ceiling it recorded and
 the time it had left, and a run that stopped, at the ceiling, at a stall, at the spend cap, on a reply from another
-provider than the pin or on a call refused at once, keeps its rows and chooses no default."""
+provider than the pin or on a call refused at once, keeps its rows and chooses no default. Only a paused run resumes
+(and a "running" one a crash left, with the time persisted as each call was recorded): a rerun over a stopped or
+complete run is refused with RunRefused before anything is written, its record untouched."""
 
 import hashlib
 import json
 import math
+import os
 import statistics
 import time
 from collections.abc import Callable
@@ -50,6 +53,18 @@ PROGRESS_EVERY = 50
 
 State = Literal["running", "paused", "stopped", "complete"]
 Kind = Literal["request", "factual"]
+
+
+class RunRefused(Exception):
+    """A rerun over a run that is not to resume: `state` is the recorded "stopped" or "complete", `reason` its recorded
+    reason. Raised before anything is written, so the run's record stays as the stop left it."""
+
+    def __init__(self, directory: Path, state: State, reason: str) -> None:
+        super().__init__(
+            f"the run recorded in {directory} is {state}{f' ({reason})' if reason else ''}; it does not resume"
+        )
+        self.state: State = state
+        self.reason = reason
 
 
 class MeasuredRow(Frozen):
@@ -150,7 +165,9 @@ def read_rows(directory: Path) -> list[MeasuredRow]:
     path = directory / ROWS
     if not path.is_file():
         return []
-    return [MeasuredRow.model_validate_json(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    text = path.read_text(encoding="utf-8")
+    # A write cut short leaves a last line with no newline: it is not a row.
+    return [MeasuredRow.model_validate_json(line) for line in text.split("\n")[:-1]]
 
 
 class _Stage:
@@ -174,6 +191,8 @@ class _Stage:
         self.plan_hash = hash_plan(plan)
         self.commit = current_commit()
         previous = read_status(directory)
+        if previous and previous.state in ("stopped", "complete"):
+            raise RunRefused(directory, previous.state, previous.reason)
         if previous and previous.plan_hash != self.plan_hash:
             raise ValueError(f"the run recorded in {directory} belongs to another plan")
         self.ceiling = previous.ceiling_minutes if previous else None
@@ -183,7 +202,7 @@ class _Stage:
         self.calls = list_calls(plan, inventory)
         self.possible = (len(self.calls) + count_convergence_calls(inventory)) * len(PINS)
         self.sampled = set(draw_sample([derive_task_id(task) for task in (*plan.request_tasks, *plan.factual_tasks)]))
-        rows = read_rows(directory)
+        rows = self._keep_whole_calls(read_rows(directory))
         self.done = {(row.model, row.call) for row in rows}
         self.durations = {(row.model, row.call): row.duration_seconds or 0.0 for row in rows}
         self.sent = len(self.done)
@@ -191,6 +210,20 @@ class _Stage:
         self.call = ""
         self.limits = StageLimits(self._remaining(), stall_seconds, clock)
         self.clients = {model: endpoint.make_client(model, directory / CACHE, self._attempt_progress) for model in PINS}
+
+    def _keep_whole_calls(self, rows: list[MeasuredRow]) -> list[MeasuredRow]:
+        """The rows of the calls that have all their rows, which the file is rewritten to hold when a cut write left
+        anything else; the rest of a call's rows are written again on resume, from the response cache."""
+        cells = {call.id: set(call.cells) for call in self.calls}
+        have: dict[tuple[str, str], set[str]] = {}
+        for row in rows:
+            have.setdefault((row.model, row.call), set()).add(row.cell)
+        kept = [row for row in rows if cells.get(row.call, set()) <= have[row.model, row.call]]
+        path = self.directory / ROWS
+        text = "".join(row.model_dump_json() + "\n" for row in kept)
+        if path.is_file() and path.read_text(encoding="utf-8") != text:
+            _write_whole(path, text)
+        return kept
 
     def _remaining(self) -> float:
         """What the ceiling leaves, none being set yet is no limit."""
@@ -212,7 +245,7 @@ class _Stage:
             estimate_seconds=self.estimate,
             elapsed_seconds=self.elapsed_before + self.clock() - self.began,
         )
-        (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        _write_whole(self.directory / STATUS, status.model_dump_json(indent=1) + "\n")
         return status
 
     def run(self) -> RunStatus:
@@ -231,6 +264,9 @@ class _Stage:
             return self.status("stopped", str(stopped))
         except RunPaused as paused:
             return self.status("paused", str(paused))
+        except Exception as error:
+            self.status("stopped", f"{type(error).__name__}: {error}")
+            raise
         return self.status("complete", "")
 
     def set_ceiling(self) -> None:
@@ -239,6 +275,7 @@ class _Stage:
         sampled = [self.durations[model, call.id] for call in self.calls if call.task in self.sampled for model in PINS]
         self.estimate, self.ceiling = extrapolate(sampled, self.possible)
         self.limits.budget_seconds = self._remaining()
+        self.status("running", "")
         self.report(f"2b ceiling {self.ceiling} min from {len(sampled)} sampled calls (estimate {self.estimate:.0f} s)")
 
     def send_calls(self, calls: list[Call]) -> None:
@@ -248,12 +285,14 @@ class _Stage:
                     self.call = f"{model} {call.id}"
                     self.limits.progress(self.stage)
                     self.record(model, call, send(self.clients[model], model, call.messages, call.tag))
+                    self.status("running", "")  # the time so far, for a rerun after a crash
 
     def record(self, model: str, call: Call, reply: Completion) -> None:
         assert reply.provider is not None  # `send` stops a reply that names a provider other than the pin's
-        with (self.directory / ROWS).open("a", encoding="utf-8") as rows:
-            for label in call.cells:
-                row = MeasuredRow(
+        lines = []
+        for label in call.cells:
+            lines.append(
+                MeasuredRow(
                     task=call.task,
                     kind=call.kind,
                     cell=label,
@@ -270,13 +309,24 @@ class _Stage:
                     sent_at=reply.sent_at,
                     duration_seconds=reply.duration_seconds,
                     attempts=reply.attempts,
-                )
-                rows.write(row.model_dump_json() + "\n")
+                ).model_dump_json()
+                + "\n"
+            )
+        with (self.directory / ROWS).open("a", encoding="utf-8") as rows:
+            rows.write("".join(lines))  # one write, so an interrupt leaves all of a call's rows or a cut last line
+            rows.flush()
         self.done.add((model, call.id))
         self.durations[model, call.id] = reply.duration_seconds or 0.0
         self.sent += 1
         if self.sent % PROGRESS_EVERY == 0:
             self.report(f"2b {self.sent} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """Replaces the file at once, so an interrupt leaves the old content or the new."""
+    partial = path.with_suffix(path.suffix + ".partial")
+    partial.write_text(text, encoding="utf-8")
+    os.replace(partial, path)
 
 
 def run_stage_2b(
@@ -290,7 +340,8 @@ def run_stage_2b(
     report: Callable[[str], None] = print,
 ) -> RunStatus:
     """Runs the stage in `directory`, which holds the gates' records, and returns the status it ended in, written to
-    `run_status.json` as the rows are to `measured_rows.jsonl`. GateError, before any row, when a gate did not pass. A
-    rerun resumes a paused run, or a stopped one with what its ceiling and the spend cap leave."""
+    `run_status.json` as the rows are to `measured_rows.jsonl`. GateError, before any row, when a gate did not pass.
+    A rerun resumes a paused run with the ceiling it recorded and the time it had left; RunRefused, before anything is
+    written, when the recorded run is stopped or complete. Any other error stops the run, recorded, and is raised."""
     require_gates(directory)
     return _Stage(endpoint, plan, inventory, directory, cost_log, clock, stall_seconds, report).run()
