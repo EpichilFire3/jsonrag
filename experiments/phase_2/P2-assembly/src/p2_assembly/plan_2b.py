@@ -91,6 +91,19 @@ def load_tasks(requests: Path, factuals: Path) -> tuple[list[RequestTask], list[
     )
 
 
+def read_plan(path: Path) -> Plan2b:
+    """The frozen plan as `main` wrote it."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return Plan2b(
+        **{
+            **raw,
+            "request_tasks": [RequestTask(**row) for row in raw["request_tasks"]],
+            "factual_tasks": [FactualTask(**row) for row in raw["factual_tasks"]],
+            "cells": [Cell(*cell) for cell in raw["cells"]],
+        }
+    )
+
+
 class PlanNames(NamedTuple):
     """What the frozen plan holds that stage 2a checks: its sixth serialisation and its task operations."""
 
