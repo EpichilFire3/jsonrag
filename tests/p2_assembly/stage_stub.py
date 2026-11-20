@@ -16,6 +16,9 @@ for its repeat (requirement 52).
 STANDING_USAGE is the usage the provider stub's standing answer reports for each pinned model, 12 prompt tokens, 3
 output tokens and no cost, as a row of a reply records it; the run tests read it back from the rows the stage writes and
 the grading tests build their rows with it.
+
+JumpingClock is the clock of the ceiling and stall tests: it reads 0 seconds until the stub has received a given number of
+chat requests and a fixed later time from then on, so a test moves time by what the stage has sent, not by waiting.
 """
 
 import json
@@ -32,6 +35,18 @@ STANDING_USAGE = Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=None,
 STALL_SECONDS = 600.0
 NOT_FOUND_BODY = '{"error": {"message": "Model not found", "code": 404}}'
 TRANSIENT_BODY = '{"error": {"message": "Provider returned error", "code": 503}}'
+
+
+class JumpingClock:
+    """Reads 0 seconds until the stub has received `after` chat requests, then `late` seconds."""
+
+    def __init__(self, stub, after: int, late: float) -> None:
+        self.stub = stub
+        self.after = after
+        self.late = late
+
+    def __call__(self) -> float:
+        return self.late if len(self.stub.read_chat_requests()) >= self.after else 0.0
 
 
 def write_gate_records(directory, gates):

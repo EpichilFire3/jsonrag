@@ -30,7 +30,7 @@ from collections import Counter
 
 import pytest
 from gate_stub import GPT_OSS, REPLY_PROVIDER
-from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY
+from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY, JumpingClock
 
 from p2_assembly.stage_2b import CEILING_STAGE, SIX_CELL_STAGE, list_calls, read_rows
 
@@ -46,18 +46,6 @@ STALL = 30.0
 STALL_JUMP = 45.0
 # The sampled task's 7 rows on each of the three models.
 SAMPLED_ROWS = 21
-
-
-class JumpingClock:
-    """Reads 0 seconds until the stub has received `after` chat requests, then `late` seconds."""
-
-    def __init__(self, stub, after: int, late: float) -> None:
-        self.stub = stub
-        self.after = after
-        self.late = late
-
-    def __call__(self) -> float:
-        return self.late if len(self.stub.read_chat_requests()) >= self.after else 0.0
 
 
 class JumpAtModelClock:

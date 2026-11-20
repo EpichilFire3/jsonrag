@@ -21,7 +21,8 @@ workload, then the adapter.
 Stage 2a's per-operation rows (Addendum 6, requirement 66): operation_row_grid builds hand-made OperationRow values
 for the naming, p95 and stop tests. Each operation has a row under each of the three 2b policies (inline-stub,
 pointers, budgeted-1k) for each of the six serialisations, round-tripping at the counts given and with no flag,
-unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json. checked_rows
+unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json;
+build_operation_rows instead builds the rows of a given plan's own task operations, for the decision tests. checked_rows
 builds the same grid as the plan's rows, (operation id, policy, serialisation, tokens, round-trip), the shape
 plan_2b.check_rows and plan_2b.required_failures read.
 
@@ -58,6 +59,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.factual_tasks import select_factual_tasks
 from p2_assembly.operation_rows import OperationRow
+from p2_assembly.plan_2b import Cell
 from p2_assembly.stage_limits import StageLimits
 
 MODEL_COUNTS = {"deepseek-v4.1-flash": 50_001, "gemma-4-31b": 50_002, "gpt-oss-20b": 50_003}
@@ -159,6 +161,21 @@ def task_rows(tokens, changes=None, others=()):
     ]
 
 
+def build_operation_rows(plan, tokens, changes=None, changed=None, leave_out=None, others=()):
+    """Stage 2a's rows of every task operation of the plan, keyed (task.doc, task.operation) for a request and a
+    factual task alike, at the counts tokens[policy][serialisation], with changes made to the rows of the first
+    `changed` task operations (all when None), the rows of the cell leave_out left out, then the rows of each
+    (document, operation, counts per policy and serialisation) in others."""
+    operations = [(task.doc, task.operation) for task in [*plan.request_tasks, *plan.factual_tasks]]
+    rows = [
+        row
+        for index, (document, operation) in enumerate(operations)
+        for row in operation_rows(document, operation, tokens, changes if changed is None or index < changed else None)
+    ]
+    rows += [row for document, operation, counts in others for row in operation_rows(document, operation, counts)]
+    return [row for row in rows if Cell(row.policy, row.serialisation) != leave_out]
+
+
 CHECKED_TOKENS = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 455, "yaml": 382, "flat-paths": 617}
 
 
@@ -176,12 +193,14 @@ def checked_rows(operation, changes=None):
 
 @pytest.fixture(name="operation_row_grid", scope="session")
 def operation_row_grid_fixture():
-    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use, and
-    checked_rows, the plan's rows of one operation."""
+    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use;
+    build_operation_rows, the rows of a plan's own task operations; and checked_rows, the plan's rows of one
+    operation."""
     return SimpleNamespace(
         operation_rows=operation_rows,
         every_policy=every_policy,
         task_rows=task_rows,
+        build_operation_rows=build_operation_rows,
         checked_rows=checked_rows,
         document=ROWS_DOCUMENT,
         list_orders=ROWS_LIST_ORDERS,
@@ -354,7 +373,7 @@ def gate_inputs(corpus_root, phase_0):
 @pytest.fixture(name="build_stage_inputs", scope="session")
 def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_factory):
     """Build the two-task plan and its inventory: the committed plan's request task at the index given and its first
-    factual task."""
+    factual task. `path` is the plan file the plan was read from, for a reader that takes the frozen plan's path."""
     from p2_assembly.dry_run import build_inventory, list_convergence_candidates
     from p2_assembly.factual_tasks import derive_task_id
     from p2_assembly.plan_2b import read_plan
@@ -387,7 +406,7 @@ def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_facto
             [*plan.cells, *list_convergence_candidates(plan)],
         )
         inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
-        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory)
+        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory, path=path)
         return built[request_index]
 
     return build_stage_inputs
@@ -399,19 +418,18 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
     says otherwise), over the cost log given or a new one at tmp_path / "costs.tsv" capped at USD 3.00. Each call builds
     its endpoint and cost log anew, as a second process would; the plan is the two-task plan with request task 0 unless
     a test gives other inputs, and the clock reads 0 seconds unless a test gives its own, so neither the ceiling nor the
-    stall rule stops a run that does not mean to test them. The stage's progress lines are discarded."""
+    stall rule stops a run that does not mean to test them. The stage's progress lines are discarded.
+
+    `run`, when a test gives one, runs in the directory instead of stage 2b, over the same endpoint, inputs, cost log,
+    clock and stall time: it is called as run(endpoint, inputs, directory, cost_log, clock, stall_seconds) and its
+    result returned. The convergence cell's run and decide_run go through it; gates={} records no gate."""
     from stage_stub import PASSED_GATES, STALL_SECONDS, write_gate_records
 
     from p2_assembly.stage_2b import run_stage_2b
 
-    def run_stage(inputs=None, gates=PASSED_GATES, clock=lambda: 0.0, stall_seconds=STALL_SECONDS, cost_log=None):
-        stage = inputs if inputs is not None else build_stage_inputs(0)
-        directory = tmp_path / "run"
-        directory.mkdir(exist_ok=True)
-        write_gate_records(directory, gates)
-        log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
+    def run_six_cell_stage(endpoint, stage, directory, log, clock, stall_seconds):
         return run_stage_2b(
-            make_gate_endpoint(openrouter_stub, log),
+            endpoint,
             stage.plan,
             stage.inventory,
             directory,
@@ -420,5 +438,20 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
             stall_seconds=stall_seconds,
             report=lambda _line: None,
         )
+
+    def run_stage(
+        inputs=None,
+        gates=PASSED_GATES,
+        clock=lambda: 0.0,
+        stall_seconds=STALL_SECONDS,
+        cost_log=None,
+        run=run_six_cell_stage,
+    ):
+        stage = inputs if inputs is not None else build_stage_inputs(0)
+        directory = tmp_path / "run"
+        directory.mkdir(exist_ok=True)
+        write_gate_records(directory, gates)
+        log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
+        return run(make_gate_endpoint(openrouter_stub, log), stage, directory, log, clock, stall_seconds)
 
     return run_stage

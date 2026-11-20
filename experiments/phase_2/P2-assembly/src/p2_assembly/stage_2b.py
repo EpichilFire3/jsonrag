@@ -16,7 +16,12 @@ reads: a paused run (a provider that did not answer) resumes from the response c
 the time it had left, and a run that stopped, at the ceiling, at a stall, at the spend cap, on a reply from another
 provider than the pin or on a call refused at once, keeps its rows and chooses no default. Only a paused run resumes
 (and a "running" one a crash left, with the time persisted as each call was recorded): a rerun over a stopped or
-complete run is refused with RunRefused before anything is written, its record untouched."""
+complete run is refused with RunRefused before anything is written, its record untouched.
+
+The convergence cell runs after the decision rule names it (`run_convergence`), in the same run directory and as one
+more stage of the same run: the recorded ceiling and the time already spent carry over (no new sample), the same
+response cache answers a text identical to a six-cell text, no A/A repeat is sent, its rows are appended to the same
+rows file under the cell's label and the status is written with the stage "convergence cell"."""
 
 import hashlib
 import json
@@ -39,7 +44,7 @@ from p2_assembly.ceiling import ceiling_minutes, current_commit, draw_sample
 from p2_assembly.dry_run import REPEAT_TAG, Inventory, list_convergence_calls, list_distinct_calls
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.gates import Endpoint, GateStopped, require_gates, send
-from p2_assembly.plan_2b import Plan2b
+from p2_assembly.plan_2b import Cell, Plan2b
 from p2_assembly.stage_limits import StageLimits, StageStopped
 from p2_assembly.tasks import RequestTask
 
@@ -48,6 +53,7 @@ STATUS = "run_status.json"
 CACHE = "response_cache"
 CEILING_STAGE = "ceiling sample"
 SIX_CELL_STAGE = "six-cell stage"
+CONVERGENCE_STAGE = "convergence cell"
 STALL_SECONDS = 600.0  # requirement 40's ten minutes without progress
 PROGRESS_EVERY = 50
 
@@ -75,6 +81,11 @@ class RunPlanChanged(RunRefused):
         Exception.__init__(self, f"the run recorded in {directory} belongs to another plan")
         self.state = state
         self.reason = "another plan"
+
+
+class ConvergenceRefused(Exception):
+    """The convergence cell cannot run: the run's six-cell stage is not complete, or the cell is not one the plan's cells
+    and the render inventory make. Raised before anything is written."""
 
 
 class RunRecordError(Exception):
@@ -133,12 +144,27 @@ class Call(NamedTuple):
         return f"{self.task} {self.cells[0]}{' ' + self.tag if self.tag else ''}"
 
 
-def list_calls(plan: Plan2b, inventory: Inventory) -> list[Call]:
-    """The calls of the six-cell stage in task order, a task's cells with identical text one call, then its repeat."""
-    kinds: dict[str, Kind] = {
+def _map_kinds(plan: Plan2b) -> dict[str, Kind]:
+    return {
         derive_task_id(task): "request" if isinstance(task, RequestTask) else "factual"
         for task in (*plan.request_tasks, *plan.factual_tasks)
     }
+
+
+def list_convergence_run(plan: Plan2b, inventory: Inventory, cell: Cell) -> list[Call]:
+    """The convergence cell's calls: one per task operation with a render, under the cell's label, and no repeat. A text
+    the six cells already sent is a call of its own here, answered from the response cache (requirement 70).
+    ConvergenceRefused when the cell is not one the inventory made."""
+    planned = inventory.convergence.get(cell)
+    if not planned or cell in plan.cells:
+        raise ConvergenceRefused(f"{cell.label} is not a convergence cell of this plan's inventory")
+    kinds = _map_kinds(plan)
+    return [Call(call.task, kinds[call.task], call.messages, (cell.label,), "") for call in planned]
+
+
+def list_calls(plan: Plan2b, inventory: Inventory) -> list[Call]:
+    """The calls of the six-cell stage in task order, a task's cells with identical text one call, then its repeat."""
+    kinds = _map_kinds(plan)
     distinct = sorted(
         list_distinct_calls(plan, inventory), key=lambda call: call.task
     )  # stable: a repeat follows its task
@@ -210,15 +236,22 @@ class _Stage:
         clock: Callable[[], float],
         stall_seconds: float,
         report: Callable[[str], None],
+        convergence: Cell | None = None,
     ) -> None:
         self.directory = directory
+        self.convergence = convergence
         self.cost_log = cost_log
         self.clock = clock
         self.report = report
         self.plan_hash = hash_plan(plan)
         self.commit = current_commit()
         previous = read_status(directory)
-        if previous and previous.state in ("stopped", "complete"):
+        if convergence is not None and (
+            previous is None or (previous.stage != CONVERGENCE_STAGE and not self._is_starting_convergence(previous))
+        ):
+            state = f"is {previous.state} at its {previous.stage}" if previous else "has no record"
+            raise ConvergenceRefused(f"the convergence cell runs once the six-cell stage is complete; the run {state}")
+        if previous and previous.state in ("stopped", "complete") and not self._is_starting_convergence(previous):
             raise RunRefused(directory, previous.state, previous.reason)
         if previous and previous.plan_hash != self.plan_hash:
             raise RunPlanChanged(directory, previous.state)
@@ -226,19 +259,31 @@ class _Stage:
         self.estimate = previous.estimate_seconds if previous else None
         self.elapsed_before = previous.elapsed_seconds if previous else 0.0
         self.began = clock()
-        self.calls = list_calls(plan, inventory)
-        self.possible = (len(self.calls) + count_convergence_calls(inventory)) * len(PINS)
+        if convergence is None:
+            self.calls = list_calls(plan, inventory)
+            self.possible = (len(self.calls) + count_convergence_calls(inventory)) * len(PINS)
+        else:
+            self.calls = list_convergence_run(plan, inventory, convergence)
+            self.possible = len(self.calls) * len(PINS)
+        self.stage_keys = {(model, call.id) for call in self.calls for model in PINS}
         self.sampled = set(draw_sample([derive_task_id(task) for task in (*plan.request_tasks, *plan.factual_tasks)]))
         rows = self._keep_whole_calls(read_rows(directory))
         self.done = {(row.model, row.call) for row in rows}
         self.durations = {(row.model, row.call): row.duration_seconds or 0.0 for row in rows}
-        self.stage = SIX_CELL_STAGE if self.ceiling is not None else CEILING_STAGE
+        if convergence is not None:
+            self.stage = CONVERGENCE_STAGE
+        else:
+            self.stage = SIX_CELL_STAGE if self.ceiling is not None else CEILING_STAGE
         self.call = ""
         self.limits = StageLimits(self.measure_remaining(), stall_seconds, clock)
         self.clients = {
             model: endpoint.make_client(model, directory / CACHE, lambda _: self.limits.progress(self.stage))
             for model in PINS
         }
+
+    def _is_starting_convergence(self, previous: RunStatus) -> bool:
+        """The six-cell stage is complete and the convergence cell has not begun."""
+        return self.convergence is not None and previous.state == "complete" and previous.stage == SIX_CELL_STAGE
 
     def _keep_whole_calls(self, rows: list[MeasuredRow]) -> list[MeasuredRow]:
         """The rows of the calls that have all their rows, which the file is rewritten to hold when a cut write left
@@ -278,10 +323,11 @@ class _Stage:
         self.write_status("running", "")
         try:
             with self.limits:
-                if self.ceiling is None:
-                    self.send_calls([call for call in self.calls if call.task in self.sampled])
-                    self.set_ceiling()
-                self.stage = SIX_CELL_STAGE
+                if self.convergence is None:
+                    if self.ceiling is None:
+                        self.send_calls([call for call in self.calls if call.task in self.sampled])
+                        self.set_ceiling()
+                    self.stage = SIX_CELL_STAGE
                 self.send_calls(self.calls)
         except StageStopped as stopped:
             self.stage = stopped.stage
@@ -343,8 +389,9 @@ class _Stage:
             rows.flush()
         self.done.add((model, call.id))
         self.durations[model, call.id] = reply.duration_seconds or 0.0
-        if len(self.done) % PROGRESS_EVERY == 0:
-            self.report(f"2b {len(self.done)} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
+        finished = len(self.done & self.stage_keys) if self.convergence else len(self.done)
+        if finished % PROGRESS_EVERY == 0:
+            self.report(f"2b {finished} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
 
 
 def _write_whole(path: Path, text: str) -> None:
@@ -370,3 +417,23 @@ def run_stage_2b(
     written, when the recorded run is stopped or complete. Any other error stops the run, recorded, and is raised."""
     require_gates(directory)
     return _Stage(endpoint, plan, inventory, directory, cost_log, clock, stall_seconds, report).run()
+
+
+def run_convergence(
+    endpoint: Endpoint,
+    plan: Plan2b,
+    inventory: Inventory,
+    directory: Path,
+    cell: Cell,
+    cost_log: CostLog,
+    clock: Callable[[], float] = time.monotonic,
+    stall_seconds: float = STALL_SECONDS,
+    report: Callable[[str], None] = print,
+) -> RunStatus:
+    """Runs the convergence `cell` once, over the same tasks and models, in the run's own directory (requirement 64's
+    one ceiling, requirement 70's one cache) and returns the status it ended in, stage "convergence cell". It sends no
+    A/A repeat and takes no new sample: the recorded ceiling and the time already spent carry over. ConvergenceRefused,
+    before anything is written, unless the six-cell stage is complete (or this stage is paused, which resumes);
+    RunRefused when this stage has stopped or completed. Pauses, stops and errors are recorded as `run_stage_2b`'s."""
+    require_gates(directory)
+    return _Stage(endpoint, plan, inventory, directory, cost_log, clock, stall_seconds, report, cell).run()
