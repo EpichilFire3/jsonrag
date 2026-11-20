@@ -1,7 +1,8 @@
 """A stage 2a run over the pinned corpus (.spec/p2-assembly-card.md, Behaviour 6 and 7; Failure and edge behaviour 40;
 Addendum 1, requirement 46; technical constraint: each stage writes its results when it ends; ticket #58 criteria 1,
 2, 5 and 6; ticket #59 criterion 1: the run also writes the field reachability tables; ticket #63, Behaviour 10: and
-the list cost table, stage_2a_list_cost). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
+the list cost table, stage_2a_list_cost; ticket #69, Addendum 8 requirement 77: and the per-document p95 table,
+stage_2a_document_p95, which holds W-BIG documents only). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
 requirement 56 as a test seam.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. Each run is restricted to one
@@ -27,6 +28,7 @@ import re
 import pytest
 
 from p2_assembly.stage_2a import run_stage_2a
+from p2_assembly.stage_2a_tables import DOCUMENT_P95, read_document_p95
 from p2_assembly.stage_limits import StageLimits
 
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
@@ -36,6 +38,7 @@ SORTED_POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control"
 GOLD_FIELD_QUERIES = ["guru-56-02", "guru-56-06"]
 TABLES = [
     "stage_2a_cells",
+    "stage_2a_document_p95",
     "stage_2a_excluded",
     "stage_2a_fields",
     "stage_2a_list_cost",
@@ -142,8 +145,15 @@ def test_finished_run_ends_with_status_complete(finished_run):
     assert finished_run.status == "complete"
 
 
-def test_finished_run_writes_the_seven_tables(finished_run):
+def test_finished_run_writes_the_eight_tables(finished_run):
     assert sorted(finished_run.tables) == TABLES
+
+
+def test_finished_run_document_p95_table_reads_back_with_no_w_guru_document(finished_run, tmp_path):
+    # The per-document p95 table holds W-BIG documents only; this run measured one W-GURU document.
+    path = tmp_path / DOCUMENT_P95
+    path.write_text(finished_run.tables["stage_2a_document_p95"], encoding="utf-8")
+    assert list(read_document_p95(path)) == []
 
 
 def test_finished_run_reports_every_cell_of_the_measured_workload(finished_run, read_table):
@@ -211,7 +221,7 @@ def test_run_stopped_by_the_budget_records_the_render_running(budget_run):
     assert (budget_run.stage, is_render_step(budget_run.stage)) == (budget_run.stage, True)
 
 
-def test_run_stopped_by_the_budget_writes_the_seven_tables(budget_run):
+def test_run_stopped_by_the_budget_writes_the_eight_tables(budget_run):
     assert sorted(budget_run.tables) == TABLES
 
 

@@ -52,6 +52,17 @@ from p2_assembly.operation import (
 from p2_assembly.operation_rows import OPERATION_ROWS, ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
 from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
+from p2_assembly.stage_2a_tables import (
+    CELLS,
+    DOCUMENT_P95,
+    EXCLUDED,
+    FIELDS,
+    REACHABILITY,
+    SHARES,
+    SIXTH_CELL,
+    DocumentP95,
+    Excluded,
+)
 from p2_assembly.stage_limits import StageLimits, StageStopped
 from p2_assembly.tsv import format_tsv
 
@@ -66,6 +77,7 @@ WORKLOADS: tuple[Workload, ...] = ("w-guru", "w-big")  # requirement 57: W-GURU 
 POLICIES: tuple[Policy, ...] = get_args(Policy)
 Status = Literal["complete", "budget", "stalled"]
 PROGRESS_EVERY = 100  # operations between progress lines
+DOCUMENT_POLICIES: tuple[Policy, ...] = ("deref-control", "inline-stub")
 
 
 class Cell(NamedTuple):
@@ -78,6 +90,15 @@ class Cell(NamedTuple):
     tokens: Mapping[str, int] | None
     is_round_trip: bool | None
     coverage: float | None  # None when the operation's parameters, body and 2xx responses reach no component
+
+
+class DocumentRender(NamedTuple):
+    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document p95."""
+
+    document: str
+    policy: Policy
+    tokens: int | None  # o200k_base; None for a render with no text
+    outcome: Literal["rendered", "over the node cap", "library failure"]
 
 
 class FieldResult(NamedTuple):
@@ -107,15 +128,6 @@ class Document(NamedTuple):
     operations: list[str]  # the ids of the operations the tables measure
     fields: list[FieldTarget]  # the gold field pointers reachability judges
     queries: list[Query]  # the queries list cost ranks this document for: W-BIG's, W-GURU's decision queries
-
-
-class Excluded(NamedTuple):
-    workload: Workload
-    document: str
-    operation: str
-    policy: Policy
-    reason: Literal["over the node cap", "library failure"]
-    error: str
 
 
 class Stage2aResult(NamedTuple):
@@ -242,6 +254,7 @@ class Measurements:
         self.cells: list[Cell] = []
         self.excluded: list[Excluded] = []
         self.operation_rows: list[OperationRow] = []
+        self.document_renders: list[DocumentRender] = []  # W-BIG's pretty renders under DOCUMENT_POLICIES
         self.failures: list[str] = []  # requirement 32: pretty, minified or unquoted renders that failed round-trip
         self.fields: list[FieldResult] = []
         self.field_renders: dict[tuple[str, str, str], dict[tuple[Policy, Serialisation], Render]] = {}
@@ -274,6 +287,9 @@ class Measurements:
                 (operation_id, policy, serialisation, render.tokens, render.is_round_trip)
                 for serialisation, render in renders.items()
             )
+            if workload == "w-big" and policy in DOCUMENT_POLICIES:
+                pretty = renders["pretty"]
+                self.document_renders.append(DocumentRender(document, policy, pretty.tokens, pretty.outcome))
             for serialisation, render in renders.items():
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
@@ -380,6 +396,36 @@ class Measurements:
             share = f"{sum(judged) / len(judged):.4f}" if judged else ""
             rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
         return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
+
+    def document_rows(self) -> list[DocumentP95]:
+        """Per W-BIG document and policy, in document order, the p95 of the pretty renders with text and the
+        renders with no text counted apart."""
+        groups: dict[tuple[str, Policy], list[DocumentRender]] = defaultdict(list)
+        for render in self.document_renders:
+            groups[render.document, render.policy].append(render)
+        rows = []
+        for (document, policy), renders in sorted(groups.items()):
+            _, p95, _ = _summary([render.tokens for render in renders if render.tokens is not None])
+            rows.append(
+                DocumentP95(
+                    document,
+                    policy,
+                    len(renders),
+                    sum(render.outcome == "library failure" for render in renders),
+                    sum(render.outcome == "over the node cap" for render in renders),
+                    p95,
+                )
+            )
+        return rows
+
+    def document_table(self) -> str:
+        return format_tsv(
+            DocumentP95._fields,
+            [
+                (*row[:5], "None" if row.p95_o200k_base is None else f"{row.p95_o200k_base:.1f}")
+                for row in self.document_rows()
+            ],
+        )
 
     def excluded_table(self) -> str:
         return format_tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
@@ -543,12 +589,13 @@ def run_stage_2a(
         running = stopped.stage
         report(f"2a stopped ({status}) while running {running}")
     tables = {
-        "stage_2a_cells": measurements.cell_table(),
-        "stage_2a_shares": measurements.share_table(),
-        "stage_2a_excluded": measurements.excluded_table(),
-        "stage_2a_fields": measurements.field_table(),
-        "stage_2a_reachability": measurements.reachability_table(),
+        CELLS.removesuffix(".tsv"): measurements.cell_table(),
+        SHARES.removesuffix(".tsv"): measurements.share_table(),
+        EXCLUDED.removesuffix(".tsv"): measurements.excluded_table(),
+        FIELDS.removesuffix(".tsv"): measurements.field_table(),
+        REACHABILITY.removesuffix(".tsv"): measurements.reachability_table(),
         "stage_2a_list_cost": lists.table(),
+        DOCUMENT_P95.removesuffix(".tsv"): measurements.document_table(),
         "stage_2a_status": format_tsv(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
@@ -598,7 +645,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             (arguments.output / f"{name}.tsv").write_text(table)
         rows = format_tsv(OperationRow._fields, result.operation_rows)
         (arguments.output / OPERATION_ROWS).write_text(rows)
-        (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
+        (arguments.output / SIXTH_CELL).write_text(sixth_table)
     if result.stop:
         raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 

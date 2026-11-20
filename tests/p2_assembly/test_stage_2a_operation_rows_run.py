@@ -38,6 +38,7 @@ GRID = [(policy, serialisation) for policy in ROW_POLICIES for serialisation in 
 CANDIDATES = ("ts-like", "yaml", "flat-paths")
 TABLES = [
     "stage_2a_cells",
+    "stage_2a_document_p95",
     "stage_2a_excluded",
     "stage_2a_fields",
     "stage_2a_list_cost",

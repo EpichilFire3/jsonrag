@@ -130,6 +130,12 @@ Modules are listed at module level, not file level.
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
   share per workload and policy.
+  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
+  W-BIG document of the deref-control and inline-stub pretty renders, with each
+  document's library-failure and over-cap counts (renders with no text, in no p95)
+  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
+  from it.
   `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
   pointers, budgeted-1k x the six serialisations, read from those renders,
   written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
@@ -202,6 +208,14 @@ Modules are listed at module level, not file level.
   named convergence cell through `stage_2b.run_convergence` (resuming a paused convergence stage, its cell
   found from the six-cell rows alone) and decides again; `decide_from_records` reruns the rule from the run
   directory, the frozen plan and stage 2a's rows file without sending anything.
+  `verdict` writes the run's VERDICT.md (`python -m p2_assembly.verdict <run directory> <plan_2b.json>
+  <stage 2a directory> <ceiling record>`) from the graded rows, the decision, stage 2a's tables and the
+  ceiling record, and decides nothing: the rule's contrasts, the A/A repeat per model, results by request
+  depth, factual depth and (apart, not deciding) human style, phase 0's C1 contrast on the tasks whose
+  once-per-operation and cycles-only text are identical, the tasks whose texts differ per contrast, a
+  cheaper unresolved cell's undetected loss, the five pre-registered hypotheses, stage 2a's reported
+  figures and the limits, with Groq's precision undisclosed. `decision.compare_subset` gives it the
+  uncorrected contrast over a task subset.
   `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
   the typed row and raising `OperationRowsError` naming the path and line.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both

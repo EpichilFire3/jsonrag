@@ -15,7 +15,7 @@ Reading, grading and the paid convergence run are `decision_run`'s, not this mod
 
 import hashlib
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal, NamedTuple, get_args
 
@@ -125,7 +125,7 @@ class _Pair(NamedTuple):
     high: float
 
 
-def _pair_scores(model: str, metric: Metric, cell: Cell, scores: Scores) -> _Pair:
+def _pair_scores(model: str, metric: Metric, cell: Cell, scores: Scores, subset: str | None = None) -> _Pair:
     if (model, metric, ANCHOR.label) not in scores or (model, metric, cell.label) not in scores:
         missing = ANCHOR if (model, metric, ANCHOR.label) not in scores else cell
         raise IncompleteScores(f"{missing.label} has no graded rows for {metric} on {model}")
@@ -133,7 +133,7 @@ def _pair_scores(model: str, metric: Metric, cell: Cell, scores: Scores) -> _Pai
     if not anchor.keys() & own.keys():
         raise NoSharedTasks(f"{cell.label} and the anchor share no task for {metric} on {model}")
     diffs = np.array([int(own[task]) - int(anchor[task]) for task in sorted(anchor.keys() & own.keys())])
-    subset = "llm-style" if metric == "request validity" else "all"
+    subset = subset or ("llm-style" if metric == "request validity" else "all")
     low, high = bootstrap_sums(diffs, f"{model}|{metric}|{cell.label}|{subset}")
     return _Pair(diffs, compute_sign_flip_p(diffs), low, high)
 
@@ -174,6 +174,20 @@ def read_scores(rows: Sequence[GradedRow], plan: Plan2b) -> Scores:
         metric: Metric = "request validity" if row.kind == "request" else "factual accuracy"
         scores.setdefault((row.model, metric, row.cell), {})[row.task] = row.strict
     return scores
+
+
+def compare_subset(
+    model: str, metric: Metric, cell: Cell, scores: Scores, tasks: Collection[str], subset: str
+) -> Contrast | None:
+    """One cell against the anchor over the given tasks alone, uncorrected, the bootstrap seeded by `subset` as well as
+    the contrast's identity (requirement 74). Descriptive or exploratory: no decision reads it. None when no task of
+    the subset has rows on both cells."""
+    keys: list[tuple[str, Metric, str]] = [(model, metric, ANCHOR.label), (model, metric, cell.label)]
+    kept: Scores = {key: {task: s for task, s in scores.get(key, {}).items() if task in tasks} for key in keys}
+    if not kept[keys[0]].keys() & kept[keys[1]].keys():
+        return None
+    pair = _pair_scores(model, metric, cell, kept, subset)
+    return _make_contrast(model, metric, cell, pair, pair.raw_p)
 
 
 def _compute_six_cell_contrasts(plan: Plan2b, scores: Scores) -> list[Contrast]:

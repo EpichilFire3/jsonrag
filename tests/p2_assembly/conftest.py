@@ -455,3 +455,39 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
         return run(make_gate_endpoint(openrouter_stub, log), stage, directory, log, clock, stall_seconds)
 
     return run_stage
+
+
+# The decision rule and the verdict (Behaviour 20 and 23 to 30a) read graded rows built by hand
+# (tests/p2_assembly/decision_stub.py); each row's kind is the kind the committed plan's own calls carry.
+
+
+@pytest.fixture(scope="session")
+def read_row_kinds(gate_inputs):
+    """The kind a graded row carries for a request task and for a factual task, as `request` and `factual`, read from
+    the committed plan's own calls."""
+    from p2_assembly.factual_tasks import derive_task_id
+    from p2_assembly.stage_2b import list_calls
+
+    kind_of = {call.task: call.kind for call in list_calls(gate_inputs.plan, gate_inputs.inventory)}
+    return SimpleNamespace(
+        request=kind_of[derive_task_id(gate_inputs.plan.request_tasks[0])],
+        factual=kind_of[derive_task_id(gate_inputs.plan.factual_tasks[0])],
+    )
+
+
+@pytest.fixture(scope="session")
+def render_case(read_row_kinds, operation_row_grid):
+    """Render the verdict of a six-cell run (tests/p2_assembly/verdict_stub.py, build_inputs), complete unless a state
+    is given: the graded rows carry the effects given, and every other input is the verdict stub's default unless a
+    keyword of build_inputs gives it (plan, tokens, changes, repeats, identical, documents, state, reason,
+    convergence)."""
+    from verdict_stub import build_inputs
+
+    from p2_assembly.verdict import render_verdict
+
+    def render_case(effects=None, **case):
+        return render_verdict(
+            build_inputs(read_row_kinds, operation_row_grid.build_operation_rows, effects or {}, **case)
+        )
+
+    return render_case
