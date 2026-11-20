@@ -1,0 +1,79 @@
+"""The stage 2b prompts and the text each task sends in each cell (the P2-assembly spec, requirements 19 and 73). A
+request task uses phase 0's prompt unchanged; a factual task uses the one fixed prompt below. Neither explains the
+serialisation. The factual prompt is fixed here, in a committed file, before any call."""
+
+import hashlib
+import json
+from collections import defaultdict
+from collections.abc import Iterable
+from pathlib import Path
+
+from jsonrag.loader import load
+from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.clients import ChatMessage
+from jsonrag_eval.queries import load_queries
+from p2_assembly.factual_tasks import FactualTask
+from p2_assembly.operation import Policy, render_operation
+from p2_assembly.phase_0 import Phase0
+from p2_assembly.plan_2b import Cell
+from p2_assembly.tasks import RequestTask
+
+FACTUAL_SYSTEM = (
+    "You answer one factual question about an API operation. You are given the operation and a question about one "
+    "of its fields. Reply with exactly one JSON object and nothing else, of the form "
+    '{"answer": <value>}, where <value> is a JSON boolean, number or string. Answer from the operation as given.'
+)
+FACTUAL_USER = "Operation:\n{render}\n\nQuestion: {question}"
+
+Task = RequestTask | FactualTask
+
+
+def task_id(task: Task) -> str:
+    """A request task's query id; a factual task's is a hash of what makes it unique (operation, kind, logical
+    pointer, subject)."""
+    if isinstance(task, RequestTask):
+        return task.query_id
+    key = json.dumps([task.operation, task.kind, task.logical, task.subject])
+    return "factual-" + hashlib.sha256(key.encode()).hexdigest()[:12]
+
+
+def render_task_texts(
+    corpus: Path, tasks: Iterable[Task], cells: Iterable[Cell]
+) -> dict[tuple[str, str], dict[Cell, str]]:
+    """(document, operation id) to the text of the operation in each cell. A cell with no text (over the node cap)
+    is left out."""
+    wanted = list(cells)
+    policies: list[Policy] = list(dict.fromkeys(cell.policy for cell in wanted))
+    operations: dict[str, set[str]] = defaultdict(set)
+    for task in tasks:
+        operations[task.doc].add(task.operation)
+    texts: dict[tuple[str, str], dict[Cell, str]] = {}
+    for doc, ids in sorted(operations.items()):
+        source = load(corpus / "w-guru", doc)
+        graph = OpenApiAdapter(root=corpus / "w-guru").build(source.document, source.uri, source.sha256)
+        for operation in sorted(ids):
+            rendered = {policy: render_operation(graph, operation, policy) for policy in policies}
+            texts[doc, operation] = {
+                cell: render.text
+                for cell in wanted
+                if (render := rendered[cell.policy][cell.serialisation]).tokens is not None
+            }
+    return texts
+
+
+class TaskPrompts:
+    """Builds the two messages a task sends with a given render."""
+
+    def __init__(self, corpus: Path, phase_0: Phase0) -> None:
+        self.phase_0 = phase_0
+        self.queries = {query.id: query.text for query in load_queries("w-guru", corpus)}
+
+    def messages(self, task: Task, render: str) -> tuple[ChatMessage, ...]:
+        if isinstance(task, RequestTask):
+            system, user = (
+                self.phase_0.system,
+                self.phase_0.user.format(render=render, query=self.queries[task.query_id]),
+            )
+        else:
+            system, user = FACTUAL_SYSTEM, FACTUAL_USER.format(render=render, question=task.question)
+        return ChatMessage(role="system", content=system), ChatMessage(role="user", content=user)
