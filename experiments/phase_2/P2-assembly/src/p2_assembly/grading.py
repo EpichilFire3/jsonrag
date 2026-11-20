@@ -3,8 +3,6 @@ repaired, which only appends the closing brackets a cut-off reply lacks. A reque
 unchanged; a factual reply is parsed by phase 0's parser, and its `answer` key is compared with the task's answer by
 JSON type. A fact the render does not show is graded like any other, so a wrong or missing answer is a miss."""
 
-from pathlib import Path
-
 from p2_assembly.factual_tasks import Answer, FactualTask, derive_task_id
 from p2_assembly.phase_0 import Phase0, Phase0Task, grader_task
 from p2_assembly.plan_2b import Plan2b
@@ -54,9 +52,9 @@ def is_same_answer(given: object, answer: Answer) -> bool:
 
 
 class Grader:
-    """Grades the rows of the plan's tasks; the corpus is the directory holding w-guru."""
+    """Grades the rows of the plan's tasks; each request task's operation comes from its pointer."""
 
-    def __init__(self, corpus: Path, phase_0: Phase0, plan: Plan2b) -> None:
+    def __init__(self, phase_0: Phase0, plan: Plan2b) -> None:
         self.phase_0 = phase_0
         self.requests: dict[str, Phase0Task] = {}
         self.facts: dict[str, FactualTask] = {}
