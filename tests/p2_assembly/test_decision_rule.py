@@ -18,9 +18,17 @@ candidate. The default budget is 1k unless budgeted-1k + minified is clearly wor
 metric. A run that is not complete chooses no default.
 
 Rulings, not spec, tested as the code's documented contract: decide names the convergence cell and waits, with no
-default, until its rows are passed back; a convergence cell whose sixth serialisation has no round-trip rows over the
-task operations does not run; a status other than complete, paused included, gives no default and no contrasts; the
-p95 tie holds when a count is under 102 percent of the lowest.
+default, until its rows are passed back; a status other than complete, paused included, gives no default and no
+contrasts; the p95 tie holds when a count is under 102 percent of the lowest. decide reads only a status's state (and
+its reason, for the note), so every other RunStatus field is a fixed value here; the convergence run's status is at
+stage_2b.CONVERGENCE_STAGE.
+
+Named input errors (decision.DecisionInputError and its subclasses), a defect upstream of the rule, raised rather than
+decided around: MissingOperationRows when stage 2a has no row of the convergence cell over the 2b task operations (a
+round-trip failure in those rows is a genuine result and still skips the cell with a reason, requirement 67);
+IncompleteScores when a cell has no graded rows on a model and metric where the anchor has, or the reverse, the
+convergence cell's rows for some models only included; NoSharedTasks when a cell and the anchor have rows on a model and
+metric but no task in common.
 
 The plan is built by hand (Plan2b, as tests/p2_assembly/test_plan_2b_report.py builds one): 300 llm-style and 24
 human-style request tasks and 200 factual tasks, so 3n/100 is 9 tasks for request validity and 6 for factual accuracy,
@@ -35,7 +43,8 @@ one gain resample to within 3 tasks of zero, while 9 losses resample to a lower 
 
 Stage 2a's rows come from the shared operation_row_grid: every task operation carries the same count per policy and
 serialisation, FLAT_TOKENS (500 everywhere) unless a case gives MEASURED_TOKENS or changes a cell, so a cell's p95 over
-the task operations is its count.
+the task operations is its count. decide keys a task to stage 2a's rows by (task.doc, task.operation), for a request
+task and a factual task alike.
 """
 
 import re
@@ -45,11 +54,11 @@ import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
 from stage_stub import STANDING_USAGE
 
-from p2_assembly.decision import decide, report
+from p2_assembly.decision import IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
 from p2_assembly.factual_tasks import FactualTask, derive_task_id
 from p2_assembly.grading import GradedRow
 from p2_assembly.plan_2b import Cell, Plan2b
-from p2_assembly.stage_2b import SIX_CELL_STAGE, RunStatus, hash_plan, list_calls
+from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE, RunStatus, hash_plan, list_calls
 from p2_assembly.tasks import RequestTask
 
 MODELS = (DEEPSEEK, GEMMA, GPT_OSS)
@@ -80,6 +89,8 @@ FACTUAL_TASKS = 200
 GAIN_SLOTS = {REQUEST_VALIDITY: 40, HUMAN_STYLE: 0, FACTUAL_ACCURACY: 40}
 SPEND_CAP_REASON = "logged cost reached the USD 3.00 spend cap"
 WALL_CLOCK_REASON = "stage 2b passed its 240-minute wall-clock budget"
+# The fields decide does not read, fixed: the base commit of this ticket's branch, and a run that cost nothing.
+STATUS_COMMIT = "4bd391eefd319a8feb87e61704f5218e0e9fd858"
 
 
 def build_plan(cells, sixth):
@@ -126,6 +137,14 @@ def build_plan(cells, sixth):
 
 SIX_CELL_PLAN = build_plan([ANCHOR, POINTERS, BUDGETED, PRETTY, UNQUOTED, SIXTH], "yaml")
 FIVE_CELL_PLAN = build_plan([ANCHOR, POINTERS, BUDGETED, PRETTY, UNQUOTED], None)
+
+LLM_IDS = [derive_task_id(task) for task in SIX_CELL_PLAN.request_tasks if task.style == "llm"]
+FACTUAL_IDS = [derive_task_id(task) for task in SIX_CELL_PLAN.factual_tasks]
+# Halves of each metric's tasks, so a cell and the anchor can be given rows on disjoint tasks.
+LLM_FIRST_HALF = frozenset(LLM_IDS[:150])
+LLM_SECOND_HALF = frozenset(LLM_IDS[150:])
+FACTUAL_FIRST_HALF = frozenset(FACTUAL_IDS[:100])
+FACTUAL_SECOND_HALF = frozenset(FACTUAL_IDS[100:])
 
 FLAT_TOKENS = {policy: dict.fromkeys(SERIALISATIONS, 500) for policy in POLICIES}
 MEASURED_TOKENS = {
@@ -220,9 +239,7 @@ def build_operation_rows(grid, plan, tokens, changes=None, changed=None, leave_o
     """Stage 2a's rows of every task operation of the plan at tokens, with changes made to the rows of the first
     `changed` task operations (all when None), the rows of the cell leave_out left out, then the rows of each
     (document, operation, tokens) in others."""
-    operations = [(task.doc, task.pointer) for task in plan.request_tasks] + [
-        (task.doc, task.operation) for task in plan.factual_tasks
-    ]
+    operations = [(task.doc, task.operation) for task in [*plan.request_tasks, *plan.factual_tasks]]
     rows = [
         row
         for index, (document, operation) in enumerate(operations)
@@ -240,12 +257,36 @@ def find_contrast(decision, model, metric, cell):
     return contrast
 
 
+def build_status(state, stage, reason, plan):
+    """A run status of the state, stage and reason given, every other field fixed: decide reads only the state and
+    the reason."""
+    return RunStatus(
+        state=state,
+        reason=reason,
+        stage=stage,
+        call="",
+        cost_usd=0.0,
+        commit=STATUS_COMMIT,
+        plan_hash=hash_plan(plan),
+        ceiling_minutes=1,
+        estimate_seconds=30.0,
+        elapsed_seconds=0.0,
+    )
+
+
+def keep_every_row(row):
+    """Every graded row is kept."""
+    return True
+
+
 @pytest.fixture(scope="module")
 def run_decision(gate_inputs, operation_row_grid):
     """Run the decision rule over the plan given (the six-cell plan unless a test names the five-cell one) with the
     effects given, stage 2a's rows at tokens (or the rows given), a six-cell status of the state and reason given, and,
     when a convergence (cell, effects) is given, that cell's rows on every task and model with a status of
-    convergence_state. A row's kind is the kind the committed plan's own calls carry for a request or a factual task."""
+    convergence_state at the convergence stage. Only the six-cell rows `keep` accepts and the convergence rows
+    `keep_convergence` accepts are passed in. A row's kind is the kind the committed plan's own calls carry for a
+    request or a factual task."""
     kind_of = {call.task: call.kind for call in list_calls(gate_inputs.plan, gate_inputs.inventory)}
     kinds = SimpleNamespace(
         request=kind_of[derive_task_id(gate_inputs.plan.request_tasks[0])],
@@ -264,21 +305,22 @@ def run_decision(gate_inputs, operation_row_grid):
         operation_rows=None,
         repeats=False,
         repaired_misses=False,
+        keep=keep_every_row,
+        keep_convergence=keep_every_row,
     ):
-        rows = build_graded_rows(plan, kinds, plan.cells, effects or {}, repeats, repaired_misses)
+        built = build_graded_rows(plan, kinds, plan.cells, effects or {}, repeats, repaired_misses)
+        rows = [row for row in built if keep(row)]
         measured = (
             operation_rows if operation_rows is not None else build_operation_rows(operation_row_grid, plan, tokens)
         )
-        status = RunStatus(
-            state=state, stage=SIX_CELL_STAGE, reason=reason, plan_hash=hash_plan(plan), ceiling_minutes=1
-        )
+        status = build_status(state, SIX_CELL_STAGE, reason, plan)
         if convergence is None:
             return decide(rows, plan, measured, status)
         cell, convergence_effects = convergence
-        converged = build_graded_rows(plan, kinds, [cell], convergence_effects)
-        convergence_status = RunStatus(
-            state=convergence_state, stage=SIX_CELL_STAGE, reason="", plan_hash=hash_plan(plan), ceiling_minutes=1
-        )
+        converged = [
+            row for row in build_graded_rows(plan, kinds, [cell], convergence_effects) if keep_convergence(row)
+        ]
+        convergence_status = build_status(convergence_state, CONVERGENCE_STAGE, "", plan)
         return decide(rows, plan, measured, status, converged, convergence_status)
 
     return run
@@ -505,6 +547,35 @@ STOPS = [
     pytest.param(WALL_CLOCK_REASON, id="wall-clock-budget"),
 ]
 
+# A named convergence cell whose stage 2a rows are left out: (six-cell effects, tokens, the cell).
+CONVERGENCE_WITHOUT_ROWS = [
+    pytest.param(BOTH_FACTORS_BETTER, MEASURED_TOKENS, BUDGETED_UNQUOTED, id="budgeted-1k-and-unquoted"),
+    pytest.param(SIXTH_BETTER, MEASURED_TOKENS, POINTERS_YAML, id="pointers-and-the-sixth"),
+]
+
+# Rows a six-cell run lacks: a cell without the anchor's rows on a model and metric, or the reverse.
+INCOMPLETE_SIX_CELL_ROWS = [
+    pytest.param(
+        lambda row: (row.model, row.cell) != (GEMMA, PRETTY.label),
+        id="cell-without-rows-on-one-model",
+    ),
+    pytest.param(
+        lambda row: not (row.model == DEEPSEEK and row.cell == PRETTY.label and row.task in FACTUAL_IDS),
+        id="cell-without-rows-on-one-metric",
+    ),
+    pytest.param(
+        lambda row: not (row.model == DEEPSEEK and row.cell == ANCHOR.label and row.task in LLM_IDS),
+        id="anchor-without-rows-on-one-model-and-metric",
+    ),
+]
+
+# Convergence rows on some models only.
+INCOMPLETE_CONVERGENCE_ROWS = [
+    pytest.param(lambda row: row.model != GPT_OSS, id="no-rows-on-gpt-oss"),
+    pytest.param(lambda row: row.model not in (DEEPSEEK, GEMMA), id="rows-on-gpt-oss-only"),
+    pytest.param(lambda row: not (row.model == GEMMA and row.task in FACTUAL_IDS), id="no-factual-rows-on-gemma"),
+]
+
 
 @pytest.mark.parametrize(("effect", "outcome"), LABELS)
 def test_cell_outcome_follows_the_margin_and_the_holm_corrected_p(effect, outcome, run_decision):
@@ -678,10 +749,63 @@ def test_convergence_with_a_failing_sixth_does_not_run(changed, run_decision, op
     assert decision.default == SIXTH
 
 
-def test_convergence_without_round_trip_rows_does_not_run(run_decision, operation_row_grid):
-    rows = build_operation_rows(operation_row_grid, SIX_CELL_PLAN, MEASURED_TOKENS, leave_out=POINTERS_YAML)
-    decision = run_decision(SIXTH_BETTER, operation_rows=rows)
-    assert decision.default == SIXTH
+@pytest.mark.parametrize(("effects", "tokens", "cell"), CONVERGENCE_WITHOUT_ROWS)
+def test_convergence_cell_without_operation_rows_raises_missing_operation_rows(
+    effects, tokens, cell, run_decision, operation_row_grid
+):
+    rows = build_operation_rows(operation_row_grid, SIX_CELL_PLAN, tokens, leave_out=cell)
+    with pytest.raises(MissingOperationRows):
+        run_decision(effects, operation_rows=rows)
+
+
+@pytest.mark.parametrize("keep", INCOMPLETE_SIX_CELL_ROWS)
+def test_six_cell_rows_missing_on_a_model_and_metric_raise_incomplete_scores(keep, run_decision):
+    with pytest.raises(IncompleteScores):
+        run_decision(keep=keep)
+
+
+@pytest.mark.parametrize("keep_convergence", INCOMPLETE_CONVERGENCE_ROWS)
+def test_convergence_rows_for_some_models_only_raise_incomplete_scores(keep_convergence, run_decision):
+    with pytest.raises(IncompleteScores):
+        run_decision(
+            BOTH_FACTORS_BETTER,
+            MEASURED_TOKENS,
+            convergence=(BUDGETED_UNQUOTED, {}),
+            keep_convergence=keep_convergence,
+        )
+
+
+def test_cell_with_no_task_shared_with_the_anchor_raises_no_shared_tasks(run_decision):
+    # On DeepSeek's request validity, inline-stub + pretty keeps the first 150 llm-style tasks, the anchor the last 150.
+    def keep(row):
+        return not (
+            row.model == DEEPSEEK
+            and (
+                (row.cell == PRETTY.label and row.task in LLM_SECOND_HALF)
+                or (row.cell == ANCHOR.label and row.task in LLM_FIRST_HALF)
+            )
+        )
+
+    with pytest.raises(NoSharedTasks):
+        run_decision(keep=keep)
+
+
+def test_convergence_cell_with_no_task_shared_with_the_anchor_raises_no_shared_tasks(run_decision):
+    # On DeepSeek's factual accuracy, the anchor keeps the first 100 factual tasks, the convergence cell the last 100.
+    def keep(row):
+        return not (row.model == DEEPSEEK and row.cell == ANCHOR.label and row.task in FACTUAL_SECOND_HALF)
+
+    def keep_convergence(row):
+        return not (row.model == DEEPSEEK and row.task in FACTUAL_FIRST_HALF)
+
+    with pytest.raises(NoSharedTasks):
+        run_decision(
+            BOTH_FACTORS_BETTER,
+            MEASURED_TOKENS,
+            convergence=(BUDGETED_UNQUOTED, {}),
+            keep=keep,
+            keep_convergence=keep_convergence,
+        )
 
 
 def test_convergence_not_run_note_names_the_round_trip(run_decision, operation_row_grid):

@@ -354,7 +354,7 @@ def gate_inputs(corpus_root, phase_0):
 @pytest.fixture(name="build_stage_inputs", scope="session")
 def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_factory):
     """Build the two-task plan and its inventory: the committed plan's request task at the index given and its first
-    factual task."""
+    factual task. `path` is the plan file the plan was read from, for a reader that takes the frozen plan's path."""
     from p2_assembly.dry_run import build_inventory, list_convergence_candidates
     from p2_assembly.factual_tasks import derive_task_id
     from p2_assembly.plan_2b import read_plan
@@ -387,7 +387,7 @@ def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_facto
             [*plan.cells, *list_convergence_candidates(plan)],
         )
         inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
-        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory)
+        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory, path=path)
         return built[request_index]
 
     return build_stage_inputs
