@@ -4,10 +4,12 @@ paid run does not first meet the largest ones, and the stage 2a estimator writes
 No request leaves the machine: a connection to any other host fails the preflight.
 
 The worst case of a document is its operation that reaches the most schema weight (an operation past the node cap
-first), the gold field of the heaviest such operation, and, in each workload, the largest index and one query on it.
-Stage 2b's steps run on the whole task set, which is small: its renders, its token counts in the three models'
-tokenizers, the dry run's choice of tasks, phase 0's bridge prompts and phase 0's grader on every request task's
-document. Each step has a bound; one that does not finish within it fails the preflight naming the step and the input.
+first) and the gold field of the heaviest such operation. On the largest document that has decision queries, the list
+index and the list cost run, the list cost over all of that document's queries. The record gives every step's time; no
+step has a bound, and only the stall rule stops one that makes no progress, failing the preflight naming the step and
+the input. Hugging Face is offline during the run: a download is refused. Stage 2b's steps run on the whole task set,
+which is small: its renders, its token counts in the three models' tokenizers, the dry run's choice of tasks, phase 0's
+bridge prompts and phase 0's grader on every request task's document.
 
     python -m p2_assembly.preflight <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]
 """
@@ -199,8 +201,15 @@ def run_stage_2a_worst_case(
     return times
 
 
-def run_stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter: TokenCounter) -> list[StepTime]:
-    """Every per-operation step stage 2b runs that makes no call, on every task of the plan."""
+def run_stage_2b_worst_case(
+    corpus: Path,
+    plan: Plan2b,
+    phase_0: Phase0,
+    counter: TokenCounter,
+    grader_fallbacks: list[str] | None = None,
+) -> list[StepTime]:
+    """Every per-operation step stage 2b runs that makes no call, on every task of the plan. The ids of the tasks the
+    grader step graded on a minimal request are appended to `grader_fallbacks`, when given."""
     tasks = (*plan.request_tasks, *plan.factual_tasks)
     cells = [*plan.cells, *list_convergence_candidates(plan)]
     texts: dict[tuple[str, str], dict[Cell, str]] = {}
@@ -230,6 +239,8 @@ def run_stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter
                     request = phase_0.build_gold_request(gold)
                 except re.error:  # a pattern Python's re rejects, such as \p{L}: no string can be drawn for it
                     progress(f"2b grade {task.query_id}: the selftest cannot draw a string for a pattern")
+                    if grader_fallbacks is not None:
+                        grader_fallbacks.append(task.query_id)
                     request = {"method": gold.gold[0], "path": gold.gold[1]}
                 phase_0.is_valid(gold, json.dumps(request))
         finally:
@@ -252,6 +263,9 @@ class PreflightRecord(GateRecord):
     ceiling_minutes: int
     ceiling_record: str
     paid_calls: int
+    # ids of the request tasks whose pattern Python's re rejects: phase 0's grader step graded each on a minimal
+    # method and path request, because the selftest could not draw a string for it
+    grader_fallbacks: tuple[str, ...] = ()
 
 
 def run_preflight(
@@ -270,6 +284,7 @@ def run_preflight(
     times: list[StepTime] = []
     failed: PreflightFailed | OffMachineRequest | None = None
     estimate_minutes = 0
+    fallbacks: list[str] = []
     try:
         with refuse_hub_downloads(), refuse_off_machine():
             phase_0 = load_phase_0(corpus)
@@ -278,7 +293,7 @@ def run_preflight(
                     "phase 0's tasks no longer render to their recorded input tokens: " + "; ".join(mismatches)
                 )
             times += run_stage_2a_worst_case(corpus, documents, report)
-            times += run_stage_2b_worst_case(corpus, plan, phase_0, TokenizerCounter())
+            times += run_stage_2b_worst_case(corpus, plan, phase_0, TokenizerCounter(), fallbacks)
             record = estimate_stage_2a(documents, report=report, root=corpus)
             write_record(record, ceiling)
             estimate_minutes = record.ceiling_minutes
@@ -296,6 +311,7 @@ def run_preflight(
             ceiling_minutes=estimate_minutes,
             ceiling_record=str(ceiling),
             paid_calls=0,
+            grader_fallbacks=tuple(fallbacks),
         ),
         directory / PREFLIGHT,
     )
