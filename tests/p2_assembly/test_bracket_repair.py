@@ -11,7 +11,6 @@ import pytest
 
 from p2_assembly.grading import append_closers
 
-# Three CJK characters, written by code point.
 CJK = chr(0x65E5) + chr(0x672C) + chr(0x8A9E)
 CLOSED = [
     pytest.param('{"answer": 5', '{"answer": 5}', id="one-open-object"),

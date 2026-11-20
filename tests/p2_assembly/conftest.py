@@ -38,9 +38,10 @@ The gates' OpenRouter stand-in is the shared provider stub: openrouter_stub give
 from each pinned model's provider, the pinned endpoints' listing beside a decoy (tests/p2_assembly/gate_stub.py) and a
 credits balance. make_gate_endpoint builds the endpoint a gate sends through, bound for the stub, and
 build_spent_cost_log a cost log that already holds spend; the gate send and dry run tests share it. The bridge check,
-dry run and record tests share phase 0's harness over the built corpus (phase_0); valid_bridge_replies and
-build_bridge_contents, the replies phase 0's grader accepts, made by phase 0's own selftest through
-Phase0.build_gold_request with Python's global random seeded (the selftest draws pattern strings from it); gate_inputs,
+dry run, record and grading tests share phase 0's harness over the built corpus (phase_0); build_valid_reply, a reply
+phase 0's grader accepts for one of its tasks, made by phase 0's own selftest through Phase0.build_gold_request with
+Python's global random seeded (the selftest draws pattern strings from it) and restored; valid_bridge_replies and
+build_bridge_contents, such replies for phase 0's 40 tasks; gate_inputs,
 the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
 over the built corpus once for the session; and list_record_files, the record files a gate wrote in its directory.
 """
@@ -299,6 +300,12 @@ def build_valid_reply(phase_0, task):
     finally:
         random.setstate(state)
     return json.dumps(request)
+
+
+@pytest.fixture(name="build_valid_reply", scope="session")
+def build_valid_reply_fixture():
+    """build_valid_reply, for tests: a reply phase 0's grader accepts for a phase 0 task, given phase 0's harness."""
+    return build_valid_reply
 
 
 @pytest.fixture(scope="session")
