@@ -188,13 +188,22 @@ Modules are listed at module level, not file level.
   and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
   (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
   hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
+  `stage_2b.run_convergence` runs the convergence cell the rule names: one cell, no A/A repeat, in the run's own
+  directory as one more stage (status stage "convergence cell"), with the recorded ceiling and elapsed time and the
+  same response cache; it is refused until the six-cell stage is complete and resumes its own paused stage.
   `decision` is the pre-registered decision rule over the graded rows, stage 2a's per-operation rows
   and the run's status: each non-anchor cell against the anchor per model and metric (exact sign-flip,
   seeded percentile bootstrap, Holm over the cells that ran), the eliminations, the policy and
   serialisation winners, the default, the second configuration for gpt-oss-20b and the default
   budget. When the winners are not one tested cell `decide` returns the convergence cell to run (one
   cell, no repeat) and no default until its rows come back in; a run that is not complete chooses
-  nothing. It is pure, so the recorded run reproduces it from the tables.
+  nothing. It is pure (no endpoint, cost log, file reading or grading), so the recorded run reproduces it
+  from the tables. `decision_run` is the impure side: `decide_run` grades the run's rows, decides, runs the
+  named convergence cell through `stage_2b.run_convergence` (resuming a paused convergence stage, its cell
+  found from the six-cell rows alone) and decides again; `decide_from_records` reruns the rule from the run
+  directory, the frozen plan and stage 2a's rows file without sending anything.
+  `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
+  the typed row and raising `OperationRowsError` naming the path and line.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.

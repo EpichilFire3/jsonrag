@@ -144,7 +144,7 @@ class Call(NamedTuple):
         return f"{self.task} {self.cells[0]}{' ' + self.tag if self.tag else ''}"
 
 
-def _kinds(plan: Plan2b) -> dict[str, Kind]:
+def _map_kinds(plan: Plan2b) -> dict[str, Kind]:
     return {
         derive_task_id(task): "request" if isinstance(task, RequestTask) else "factual"
         for task in (*plan.request_tasks, *plan.factual_tasks)
@@ -158,13 +158,13 @@ def list_convergence_run(plan: Plan2b, inventory: Inventory, cell: Cell) -> list
     planned = inventory.convergence.get(cell)
     if not planned or cell in plan.cells:
         raise ConvergenceRefused(f"{cell.label} is not a convergence cell of this plan's inventory")
-    kinds = _kinds(plan)
+    kinds = _map_kinds(plan)
     return [Call(call.task, kinds[call.task], call.messages, (cell.label,), "") for call in planned]
 
 
 def list_calls(plan: Plan2b, inventory: Inventory) -> list[Call]:
     """The calls of the six-cell stage in task order, a task's cells with identical text one call, then its repeat."""
-    kinds = _kinds(plan)
+    kinds = _map_kinds(plan)
     distinct = sorted(
         list_distinct_calls(plan, inventory), key=lambda call: call.task
     )  # stable: a repeat follows its task
@@ -246,9 +246,12 @@ class _Stage:
         self.plan_hash = hash_plan(plan)
         self.commit = current_commit()
         previous = read_status(directory)
-        if convergence is not None:
-            self._check_convergence_start(previous)
-        if previous and previous.state in ("stopped", "complete") and not self._starts_convergence(previous):
+        if convergence is not None and (
+            previous is None or (previous.stage != CONVERGENCE_STAGE and not self._is_starting_convergence(previous))
+        ):
+            state = f"is {previous.state} at its {previous.stage}" if previous else "has no record"
+            raise ConvergenceRefused(f"the convergence cell runs once the six-cell stage is complete; the run {state}")
+        if previous and previous.state in ("stopped", "complete") and not self._is_starting_convergence(previous):
             raise RunRefused(directory, previous.state, previous.reason)
         if previous and previous.plan_hash != self.plan_hash:
             raise RunPlanChanged(directory, previous.state)
@@ -262,6 +265,7 @@ class _Stage:
         else:
             self.calls = list_convergence_run(plan, inventory, convergence)
             self.possible = len(self.calls) * len(PINS)
+        self.stage_keys = {(model, call.id) for call in self.calls for model in PINS}
         self.sampled = set(draw_sample([derive_task_id(task) for task in (*plan.request_tasks, *plan.factual_tasks)]))
         rows = self._keep_whole_calls(read_rows(directory))
         self.done = {(row.model, row.call) for row in rows}
@@ -277,16 +281,9 @@ class _Stage:
             for model in PINS
         }
 
-    def _starts_convergence(self, previous: RunStatus) -> bool:
+    def _is_starting_convergence(self, previous: RunStatus) -> bool:
         """The six-cell stage is complete and the convergence cell has not begun."""
         return self.convergence is not None and previous.state == "complete" and previous.stage == SIX_CELL_STAGE
-
-    def _check_convergence_start(self, previous: RunStatus | None) -> None:
-        """The convergence cell starts from a complete six-cell stage, or resumes its own paused stage; a stopped or
-        complete convergence stage is refused by the caller's RunRefused."""
-        if previous is None or (previous.stage != CONVERGENCE_STAGE and not self._starts_convergence(previous)):
-            state = f"is {previous.state} at its {previous.stage}" if previous else "has no record"
-            raise ConvergenceRefused(f"the convergence cell runs once the six-cell stage is complete; the run {state}")
 
     def _keep_whole_calls(self, rows: list[MeasuredRow]) -> list[MeasuredRow]:
         """The rows of the calls that have all their rows, which the file is rewritten to hold when a cut write left
@@ -392,8 +389,9 @@ class _Stage:
             rows.flush()
         self.done.add((model, call.id))
         self.durations[model, call.id] = reply.duration_seconds or 0.0
-        if len(self.done) % PROGRESS_EVERY == 0:
-            self.report(f"2b {len(self.done)} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
+        finished = len(self.done & self.stage_keys) if self.convergence else len(self.done)
+        if finished % PROGRESS_EVERY == 0:
+            self.report(f"2b {finished} of {self.possible} calls, USD {self.cost_log.total:.4f} logged")
 
 
 def _write_whole(path: Path, text: str) -> None:
