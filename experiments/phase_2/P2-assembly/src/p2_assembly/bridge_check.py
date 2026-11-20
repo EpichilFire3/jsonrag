@@ -6,27 +6,24 @@ measured rows incomparable with phase 0's.
 
 The result is recorded when the check ends, whichever way it ends."""
 
-from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from jsonrag.contracts import Frozen
 from jsonrag_eval.clients import ChatMessage
-from p2_assembly.gates import BRIDGE_CHECK, Endpoint, GateStopped, send, write_record
-from p2_assembly.phase_0 import SMALL_MODEL, Phase0, harness_hashes, read_first_sample
+from p2_assembly.gates import BRIDGE_CHECK, Endpoint, GateRecord, GateStopped, send, write_gate_record
+from p2_assembly.phase_0 import SMALL_MODEL, Phase0, hash_harness, read_first_sample
 
 LIMIT_POINTS = 3
 
 
-@dataclass(frozen=True)
-class BridgeRow:
+class BridgeRow(Frozen):
     task: str
     was_valid: bool  # phase 0's first sample
     is_valid: bool
     provider: str | None
 
 
-@dataclass(frozen=True)
-class BridgeRecord:
-    passed: bool
+class BridgeRecord(GateRecord):
     stop: str
     rows: list[BridgeRow]
     was_valid: int  # tasks phase 0's first sample passed
@@ -36,35 +33,49 @@ class BridgeRecord:
 
 
 def run_bridge_check(endpoint: Endpoint, phase_0: Phase0, directory: Path) -> BridgeRecord:
-    """Sends the 40 tasks, records the result in `directory` and returns it; raises GateStopped, after recording, when
-    the check stops. Its replies are cached in a directory of its own."""
+    """Sends the 40 tasks, records the result in `directory` and returns it; raises the GateStopped, after recording,
+    when the check stops. A RunPaused pauses the run: it propagates with no record. Its replies are cached in a
+    directory of its own."""
     first_sample = read_first_sample()
-    client = endpoint.client(SMALL_MODEL, directory / "bridge_cache")
+    client = endpoint.make_client(SMALL_MODEL, directory / "bridge_cache")
     rows: list[BridgeRow] = []
-    tasks = phase_0.tasks()
-    stop = ""
+    tasks = phase_0.read_tasks()
+    stopped: GateStopped | None = None
     try:
         for task in tasks:
             messages = (
                 ChatMessage(role="system", content=phase_0.system),
-                ChatMessage(role="user", content=phase_0.user_text(task)),
+                ChatMessage(role="user", content=phase_0.build_user_text(task)),
             )
             reply = send(client, SMALL_MODEL, messages)
             rows.append(
-                BridgeRow(task.id, first_sample[task.id], phase_0.is_valid(task, reply.content), reply.provider)
+                BridgeRow(
+                    task=task.id,
+                    was_valid=first_sample[task.id],
+                    is_valid=phase_0.is_valid(task, reply.content),
+                    provider=reply.provider,
+                )
             )
-    except GateStopped as stopped:
-        stop = str(stopped)
+    except GateStopped as caught:
+        stopped = caught
     was = sum(row.was_valid for row in rows)
     now = sum(row.is_valid for row in rows)
     # Integer counts: a difference of more than 3 points over n tasks is more than 3n/100 tasks.
-    if not stop and abs(now - was) * 100 > LIMIT_POINTS * len(tasks):
-        stop = (
+    if not stopped and abs(now - was) * 100 > LIMIT_POINTS * len(tasks):
+        stopped = GateStopped(
             f"validity is {now}/{len(tasks)} through OpenRouter and {was}/{len(tasks)} in phase 0's first sample, "
             f"more than {LIMIT_POINTS} points apart"
         )
-    record = BridgeRecord(not stop, stop, rows, was, now, LIMIT_POINTS, harness_hashes())
-    write_record(directory, BRIDGE_CHECK, asdict(record))
-    if stop:
-        raise GateStopped(stop)
+    record = BridgeRecord(
+        has_passed=stopped is None,
+        stop=str(stopped or ""),
+        rows=rows,
+        was_valid=was,
+        is_valid=now,
+        limit_points=LIMIT_POINTS,
+        harness=hash_harness(),
+    )
+    write_gate_record(record, directory / BRIDGE_CHECK)
+    if stopped:
+        raise stopped
     return record

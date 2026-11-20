@@ -1,5 +1,5 @@
 """Phase 0's own harness, imported by path and never changed (the P2-assembly spec, requirements 21 and 37; ticket #65's
-ruling D7): its cycles-only stub-minified render, its request prompt and its grader. The run record holds the sha256 of
+ruling D7): its cycles-only stub-minified render, its request prompt, its grader and its selftest's request builder. The run record holds the sha256 of
 the three files, and `check_input_tokens` re-renders phase 0's 40 tasks to the input token counts phase 0 recorded, so a
 change in how the harness is read shows with no paid call.
 
@@ -19,6 +19,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from p2_assembly.tasks import PHASE_0_TASKS
+
 REPO = Path(__file__).parents[5]
 SCREEN = REPO / "experiments" / "phase_0" / "P0-llm-screen"
 HARNESS = SCREEN / "harness"
@@ -31,7 +33,14 @@ ARM_ROWS = {  # each carried model's phase 0 rows
     "openai/gpt-oss-20b": "small",
 }
 FILES = {"grader": "grade.py", "render": "render.py", "prompt": "run.py"}
-_NAMES = ("common", "render", "grade", "llm", "run")  # the harness imports its own modules by these bare names
+_NAMES = (
+    "common",
+    "render",
+    "grade",
+    "llm",
+    "run",
+    "selftest",
+)  # the harness imports its own modules by these bare names
 
 
 class Phase0Task(NamedTuple):
@@ -47,23 +56,29 @@ class Phase0(NamedTuple):
     grade: ModuleType
     system: str
     user: str  # the template, with {render} and {query}
+    selftest: ModuleType  # its builder of a synthetic request that grades valid
 
-    def tasks(self) -> list[Phase0Task]:
+    def read_tasks(self) -> list[Phase0Task]:
         """The 40 tasks, in phase 0's file order."""
         texts = {query["id"]: query["query"] for query in self.common.queries()}
-        listed = json.loads((HARNESS / "tasks.json").read_text(encoding="utf-8"))["tasks"]
+        listed = json.loads(PHASE_0_TASKS.read_text(encoding="utf-8"))["tasks"]
         return [Phase0Task(task["id"], task["doc"], tuple(task["gold_op"]), texts[task["id"]]) for task in listed]
 
-    def unit(self, task: Phase0Task) -> dict[str, object]:
+    def build_unit(self, task: Phase0Task) -> dict[str, object]:
         return self.common.operation_unit(self.common.load_doc(task.doc), *task.gold)
 
-    def user_text(self, task: Phase0Task) -> str:
+    def build_user_text(self, task: Phase0Task) -> str:
         """The prompt's user turn: the cycles-only stub-minified render of the gold operation and the query."""
-        render = self.render.render(self.common.load_doc(task.doc), self.unit(task), BRIDGE_RENDER)
+        render = self.render.render(self.common.load_doc(task.doc), self.build_unit(task), BRIDGE_RENDER)
         return self.user.format(render=render, query=task.query)
 
+    def build_gold_request(self, task: Phase0Task) -> dict[str, object]:
+        """The synthetic request the harness's own selftest builds for the task's gold operation: one its grader
+        passes. The selftest draws strings for patterns from Python's global random, which the caller seeds."""
+        return self.selftest.build_request(self.common.load_doc(task.doc), self.build_unit(task), task.gold)
+
     def is_valid(self, task: Phase0Task, reply: str) -> bool:
-        return self.grade.grade(task.doc, self.unit(task), task.gold, reply)[0]
+        return self.grade.grade(task.doc, self.build_unit(task), task.gold, reply)[0]
 
 
 def load_phase_0(corpus: Path) -> Phase0:
@@ -75,7 +90,8 @@ def load_phase_0(corpus: Path) -> Phase0:
         common = importlib.import_module("common")
         vars(common)["GURU"] = str(corpus / "w-guru")  # the harness reads its corpus from this module global
         run = importlib.import_module("run")
-        return Phase0(common, sys.modules["render"], sys.modules["grade"], run.SYSTEM, run.USER)
+        selftest = importlib.import_module("selftest")
+        return Phase0(common, sys.modules["render"], sys.modules["grade"], run.SYSTEM, run.USER, selftest)
     finally:
         sys.path[:] = saved_path
         for name, module in saved_modules.items():
@@ -84,7 +100,7 @@ def load_phase_0(corpus: Path) -> Phase0:
                 sys.modules[name] = module
 
 
-def harness_hashes() -> dict[str, str]:
+def hash_harness() -> dict[str, str]:
     """The sha256 of phase 0's grader, render and prompt files."""
     return {name: hashlib.sha256((HARNESS / file).read_bytes()).hexdigest() for name, file in FILES.items()}
 
@@ -109,7 +125,7 @@ def check_input_tokens(phase_0: Phase0) -> list[str]:
             if row["render"] == BRIDGE_RENDER and row["rep"] == "rep1"
         }
     system = phase_0.common.ntok(phase_0.system)
-    counts = {task.id: system + phase_0.common.ntok(phase_0.user_text(task)) for task in phase_0.tasks()}
+    counts = {task.id: system + phase_0.common.ntok(phase_0.build_user_text(task)) for task in phase_0.read_tasks()}
     return [
         f"{task}: recorded {recorded.get(task)} tokens, now {count}"
         for task, count in counts.items()

@@ -21,20 +21,20 @@ from p2_assembly.tasks import RequestTask
 FACTUAL_SYSTEM = (
     "You answer one factual question about an API operation. You are given the operation and a question about one "
     "of its fields. Reply with exactly one JSON object and nothing else, of the form "
-    '{"answer": <value>}, where <value> is a JSON boolean, number or string. Answer from the operation as given.'
+    '{"answer": <value>}. Answer from the operation as given:\n'
+    "- a yes-or-no question: true or false\n"
+    "- a declared type: the type name exactly as written, as a string\n"
+    "- a declared default, minimum or maximum: the value itself, with the JSON type it has in the operation "
+    "(a string stays a string, a number a number, a boolean a boolean)"
 )
 FACTUAL_USER = "Operation:\n{render}\n\nQuestion: {question}"
 
 Task = RequestTask | FactualTask
 
 
-def task_id(task: Task) -> str:
-    """A request task's query id; a factual task's is a hash of what makes it unique (operation, kind, logical
-    pointer, subject)."""
-    if isinstance(task, RequestTask):
-        return task.query_id
-    key = json.dumps([task.operation, task.kind, task.logical, task.subject])
-    return "factual-" + hashlib.sha256(key.encode()).hexdigest()[:12]
+def hash_factual_prompt() -> str:
+    """The sha256 of the factual prompt, system and user turn, which the gates' records carry."""
+    return hashlib.sha256(json.dumps([FACTUAL_SYSTEM, FACTUAL_USER]).encode()).hexdigest()
 
 
 def render_task_texts(
@@ -68,7 +68,7 @@ class TaskPrompts:
         self.phase_0 = phase_0
         self.queries = {query.id: query.text for query in load_queries("w-guru", corpus)}
 
-    def messages(self, task: Task, render: str) -> tuple[ChatMessage, ...]:
+    def build_messages(self, task: Task, render: str) -> tuple[ChatMessage, ...]:
         if isinstance(task, RequestTask):
             system, user = (
                 self.phase_0.system,

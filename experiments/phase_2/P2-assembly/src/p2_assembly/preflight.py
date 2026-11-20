@@ -13,15 +13,21 @@ document. Each step has a bound; one that does not finish within it fails the pr
 """
 
 import argparse
+import ipaddress
 import json
-import re
+import math
+import os
+import random
 import socket
 import time
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
 from pathlib import Path
+from unittest import mock
 
+from jsonrag.contracts import Frozen
+from jsonrag.pointers import unescape
+from jsonrag_eval.pinned import PINS
 from jsonrag_eval.queries import Workload
 from p1_retrieval.run import CORPUS, find_main_checkout
 from p2_assembly.ceiling import (
@@ -32,39 +38,66 @@ from p2_assembly.ceiling import (
     current_commit,
     write_record,
 )
-from p2_assembly.dry_run import TOKENIZERS, Tokens, build_inventory, choose_dry_run, convergence_candidates
-from p2_assembly.gates import write_record as write_json
+from p2_assembly.dry_run import Tokens, build_inventory, choose_dry_run, list_convergence_candidates
+from p2_assembly.gates import GateRecord, write_gate_record
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import measure_references
-from p2_assembly.phase_0 import Phase0, Phase0Task, check_input_tokens, harness_hashes, load_phase_0
+from p2_assembly.phase_0 import Phase0, Phase0Task, check_input_tokens, hash_harness, load_phase_0
 from p2_assembly.plan_2b import Cell, Plan2b, read_plan
-from p2_assembly.prompts import TaskPrompts, render_task_texts
-from p2_assembly.stage_2a import Document, Measurements, _Counter, _stage_units, estimate_stage_2a
+from p2_assembly.prompts import TaskPrompts, hash_factual_prompt, render_task_texts
+from p2_assembly.stage_2a import (
+    Document,
+    Measurements,
+    TokenCounter,
+    TokenizerCounter,
+    estimate_stage_2a,
+    find_stage_units,
+)
 from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.tasks import SEED
 
-STEP_BOUND_SECONDS = 15 * 60  # one step on one input; a step that takes longer is a finding, not a slow run
 PREFLIGHT = "preflight.json"
 
 
 class PreflightFailed(Exception):
-    """A step did not finish within its bound, or phase 0's harness no longer reads as it was recorded; the message
-    names the step and the input."""
+    """A step stalled, or phase 0's harness no longer reads as it was recorded; the message names the step and the
+    input."""
 
 
 class OffMachineRequest(BaseException):
     """A request left the machine. A BaseException, so that no library's `except Exception` fallback swallows it."""
 
 
+def is_loopback(host: object) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(str(host)).is_loopback
+    except ValueError:
+        return False
+
+
+@contextmanager
+def refuse_hub_downloads() -> Iterator[None]:
+    """Sets Hugging Face offline for the length of the block, so that the tokenizers' Rust downloader, which no Python
+    socket guard sees, cannot reach the network. huggingface_hub reads the variable once, at import, so its constant is
+    set too."""
+    with (
+        mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}),
+        mock.patch("huggingface_hub.constants.HF_HUB_OFFLINE", True),
+    ):
+        yield
+
+
 @contextmanager
 def refuse_off_machine() -> Iterator[None]:
     """Fails every IPv4 or IPv6 connection to an address that is not this machine's loopback, for the length of the
-    block. It sees Python's sockets; the tokenizers' own downloader is not one, and they are cached at pinned
-    revisions."""
+    block. It sees Python's sockets; the tokenizers' own downloader is not one, which `refuse_hub_downloads` closes."""
     connect, connect_ex = socket.socket.connect, socket.socket.connect_ex
 
     def check_address(sock: socket.socket, address: object) -> None:
         host = address[0] if isinstance(address, tuple) else None
-        if sock.family in (socket.AF_INET, socket.AF_INET6) and host not in ("127.0.0.1", "::1", "localhost"):
+        if sock.family in (socket.AF_INET, socket.AF_INET6) and not is_loopback(host):
             raise OffMachineRequest(f"the preflight tried to reach {address!r}")
 
     def guarded_connect(sock: socket.socket, address: "socket._Address") -> None:
@@ -84,8 +117,7 @@ def refuse_off_machine() -> Iterator[None]:
         socket.socket.connect_ex = connect_ex
 
 
-@dataclass(frozen=True)
-class StepTime:
+class StepTime(Frozen):
     stage: str
     step: str
     input: str
@@ -93,26 +125,22 @@ class StepTime:
 
 
 def run_bounded(stage: str, step: str, label: str, work: Callable[[Callable[[str], None]], None]) -> StepTime:
-    """Runs one step on one input under STEP_BOUND_SECONDS; `work` is given the limits' progress call."""
+    """Runs one step on one input under the stall rule alone (no budget); `work` is given the limits' progress call."""
     started = time.perf_counter()
     try:
-        with StageLimits(STEP_BOUND_SECONDS) as limits:
+        with StageLimits(math.inf) as limits:
             work(limits.progress)
     except StageStopped as stopped:
-        raise PreflightFailed(
-            f"{stage} step {step} did not finish in {STEP_BOUND_SECONDS} s on {label}: {stopped}"
-        ) from stopped
-    return StepTime(stage, step, label, time.perf_counter() - started)
+        raise PreflightFailed(f"{stage} step {step} stalled on {label}: {stopped}") from stopped
+    return StepTime(stage=stage, step=step, input=label, seconds=time.perf_counter() - started)
 
 
-def count_operations(document: Document) -> int:
-    return sum(unit.type == "operation" for unit in document.graph.units)
-
-
-def stage_2a_worst_case(root: Path, documents: Collection[str] | None, report: Callable[[str], None]) -> list[StepTime]:
+def run_stage_2a_worst_case(
+    root: Path, documents: Collection[str] | None, report: Callable[[str], None]
+) -> list[StepTime]:
     """Every step stage 2a runs, on the worst-case inputs the module description names."""
-    units = _stage_units(root, documents)
-    measurements = Measurements(_Counter())
+    units = find_stage_units(root, documents)
+    measurements = Measurements(TokenizerCounter())
     measurements.counter.count_others("")  # the tokenizers load before any step is timed
     lists = ListCost(choose_cells(None))
     times: list[StepTime] = []
@@ -147,32 +175,31 @@ def stage_2a_worst_case(root: Path, documents: Collection[str] | None, report: C
 
     def time_lists(workload: Workload, document: Document) -> None:
         label = f"{workload}/{document.name}"
-        query = document.queries[0]
 
         def measure(progress: Callable[[str], None]) -> None:
-            lists.measure(workload, document, query, progress)
+            for query in document.queries:
+                lists.measure(workload, document, query, progress)
 
         times.append(run_bounded("2a", LIST_INDEX_STEP, label, lambda _: lists.prepare(document)))
-        times.append(run_bounded("2a", LIST_COST_STEP, f"{label} {query.id}", measure))
+        times.append(run_bounded("2a", LIST_COST_STEP, f"{label} all {len(document.queries)} queries", measure))
         lists.release(document)
 
-    largest: dict[Workload, Document] = {}
+    largest: dict[Workload, tuple[int, Document]] = {}  # per workload, the document with queries and most operations
     for (workload, name), document in units.items():
         report(f"preflight 2a {workload}/{name}")
         time_operations(workload, document)
-        if document.queries and (
-            workload not in largest or count_operations(document) > count_operations(largest[workload])
-        ):
-            largest[workload] = document
-    for workload, document in largest.items():
+        operations = sum(unit.type == "operation" for unit in document.graph.units)
+        if document.queries and (workload not in largest or operations > largest[workload][0]):
+            largest[workload] = operations, document
+    for workload, (_, document) in largest.items():
         time_lists(workload, document)
     return times
 
 
-def stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter: _Counter) -> list[StepTime]:
+def run_stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter: TokenCounter) -> list[StepTime]:
     """Every per-operation step stage 2b runs that makes no call, on every task of the plan."""
     tasks = (*plan.request_tasks, *plan.factual_tasks)
-    cells = [*plan.cells, *convergence_candidates(plan)]
+    cells = [*plan.cells, *list_convergence_candidates(plan)]
     texts: dict[tuple[str, str], dict[Cell, str]] = {}
 
     def render(_: Callable[[str], None]) -> None:
@@ -181,27 +208,42 @@ def stage_2b_worst_case(corpus: Path, plan: Plan2b, phase_0: Phase0, counter: _C
     def tokenise(progress: Callable[[str], None]) -> None:
         inventory = build_inventory(plan, TaskPrompts(corpus, phase_0), texts, phase_0)
         tokens = Tokens(counter)
-        for model in TOKENIZERS:
+        for model in PINS:
             progress(f"2b dry-run choice {model}")
             choose_dry_run(model, plan, inventory, tokens)
             for calls in inventory.convergence.values():
                 for call in calls:
-                    tokens.of(model, call.messages)
+                    tokens.count(model, call.messages)
 
     def grade(progress: Callable[[str], None]) -> None:
-        for task in plan.request_tasks:
-            progress(f"2b grade {task.query_id}")
-            escaped, _, method = task.operation.partition("#/paths/")[2].rpartition("/")
-            path = escaped.replace("~1", "/").replace("~0", "~")
-            placeholders = {name: "1" for name in re.findall(r"{([^}]+)}", path)}
-            reply = {"method": method.upper(), "path": path, "path_params": placeholders, "body": {}}
-            phase_0.is_valid(Phase0Task(task.query_id, task.doc, (method.upper(), path), ""), json.dumps(reply))
+        saved = random.getstate()
+        random.seed(SEED)  # the selftest's pattern strings come from the global random (exrex)
+        try:
+            for task in plan.request_tasks:
+                progress(f"2b grade {task.query_id}")
+                escaped, _, method = task.operation.partition("#/paths/")[2].rpartition("/")
+                gold = Phase0Task(task.query_id, task.doc, (method.upper(), unescape(escaped)), "")
+                phase_0.is_valid(gold, json.dumps(phase_0.build_gold_request(gold)))
+        finally:
+            random.setstate(saved)
 
     return [
         run_bounded("2b", "render", f"{len(tasks)} tasks in {len(cells)} cells", render),
-        run_bounded("2b", "prompts and tokens", f"every prompt in {len(TOKENIZERS)} tokenizers", tokenise),
+        run_bounded("2b", "prompts and tokens", f"every prompt in {len(PINS)} tokenizers", tokenise),
         run_bounded("2b", "phase 0 grader", f"{len(plan.request_tasks)} request tasks' documents", grade),
     ]
+
+
+class PreflightRecord(GateRecord):
+    failure: str
+    commit: str
+    harness: dict[str, str]  # sha256 of phase 0's grader, render and prompt files
+    prompts: dict[str, str]  # sha256 of the factual prompt
+    steps: list[StepTime]
+    slowest: StepTime | None
+    ceiling_minutes: int
+    ceiling_record: str
+    paid_calls: int
 
 
 def run_preflight(
@@ -212,45 +254,45 @@ def run_preflight(
     documents: Collection[str] | None = None,
     report: Callable[[str], None] = print,
 ) -> list[StepTime]:
-    """Runs the preflight, writes the ceiling record at `ceiling` and the preflight's own record in `directory`, and
-    returns the step times. PreflightFailed, or OffMachineRequest, after the record is written, when a step fails."""
+    """Runs the preflight, writes the ceiling record at `ceiling` and the preflight's own record in `directory` and
+    returns the step times. When a step fails, the record is written and the failure itself is raised after it:
+    PreflightFailed, or OffMachineRequest unchanged."""
     corpus = corpus or find_main_checkout() / CORPUS
     plan = read_plan(plan_path)
     times: list[StepTime] = []
-    failure = ""
+    failed: PreflightFailed | OffMachineRequest | None = None
     estimate_minutes = 0
     try:
-        with refuse_off_machine():
+        with refuse_hub_downloads(), refuse_off_machine():
             phase_0 = load_phase_0(corpus)
             if mismatches := check_input_tokens(phase_0):
                 raise PreflightFailed(
                     "phase 0's tasks no longer render to their recorded input tokens: " + "; ".join(mismatches)
                 )
-            times += stage_2a_worst_case(corpus, documents, report)
-            times += stage_2b_worst_case(corpus, plan, phase_0, _Counter())
+            times += run_stage_2a_worst_case(corpus, documents, report)
+            times += run_stage_2b_worst_case(corpus, plan, phase_0, TokenizerCounter())
             record = estimate_stage_2a(documents, report=report, root=corpus)
             write_record(record, ceiling)
             estimate_minutes = record.ceiling_minutes
-    except (PreflightFailed, OffMachineRequest) as failed:
-        failure = str(failed)
-    slowest = max(times, key=lambda step: step.seconds, default=None)
-    write_json(
-        directory,
-        PREFLIGHT,
-        {
-            "passed": not failure,
-            "failure": failure,
-            "commit": current_commit(),
-            "harness": harness_hashes(),
-            "steps": [asdict(step) for step in times],
-            "slowest": asdict(slowest) if slowest else None,
-            "ceiling_minutes": estimate_minutes,
-            "ceiling_record": str(ceiling),
-            "paid_calls": 0,
-        },
+    except (PreflightFailed, OffMachineRequest) as caught:
+        failed = caught
+    write_gate_record(
+        PreflightRecord(
+            has_passed=failed is None,
+            failure=str(failed or ""),
+            commit=current_commit(),
+            harness=hash_harness(),
+            prompts={"factual": hash_factual_prompt()},
+            steps=times,
+            slowest=max(times, key=lambda step: step.seconds, default=None),
+            ceiling_minutes=estimate_minutes,
+            ceiling_record=str(ceiling),
+            paid_calls=0,
+        ),
+        directory / PREFLIGHT,
     )
-    if failure:
-        raise PreflightFailed(failure)
+    if failed is not None:
+        raise failed
     return times
 
 
