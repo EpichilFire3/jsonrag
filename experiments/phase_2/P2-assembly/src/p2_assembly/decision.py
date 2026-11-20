@@ -7,21 +7,38 @@ it on them gives every contrast, the default and the second configuration again.
 thing it cannot settle alone: when the two single-factor winners are not one tested cell it names the cell to run and
 returns no default; the caller runs that cell (one cell, no repeat) and calls `decide` again with its rows.
 
-A run that is not complete (stopped at the spend cap or the wall clock, or paused) chooses no default."""
+A run that is not complete (stopped at the spend cap or the wall clock, or paused) chooses no default.
+
+`decide_run` is that caller: it grades the run's rows, decides, runs the named cell through `stage_2b.run_convergence`
+when its rows are absent, regrades and decides again. `decide_from_records` reruns the rule from the records alone."""
 
 import hashlib
 import math
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Literal, NamedTuple, get_args
 
 import numpy as np
 
-from p2_assembly.grading import GradedRow
-from p2_assembly.operation_rows import OperationRow, p95_tokens
-from p2_assembly.phase_0 import SMALL_MODEL
-from p2_assembly.plan_2b import ANCHOR, Cell, Plan2b
-from p2_assembly.stage_2b import RunStatus, State
+from jsonrag_eval.spend import CostLog
+from p2_assembly.dry_run import Inventory
+from p2_assembly.gates import Endpoint
+from p2_assembly.grading import GradedRow, Grader
+from p2_assembly.operation_rows import OperationRow, p95_tokens, read_operation_rows
+from p2_assembly.phase_0 import SMALL_MODEL, Phase0
+from p2_assembly.plan_2b import ANCHOR, Cell, Plan2b, read_plan
+from p2_assembly.stage_2b import (
+    CONVERGENCE_STAGE,
+    STALL_SECONDS,
+    RunRecordError,
+    RunStatus,
+    State,
+    read_rows,
+    read_status,
+    run_convergence,
+)
 
 LARGE_MODELS = ("deepseek/deepseek-v4.1-flash", "google/gemma-4-31b-it")
 MARGIN_POINTS = 3
@@ -35,6 +52,23 @@ Metric = Literal["request validity", "factual accuracy"]
 METRICS: tuple[Metric, ...] = get_args(Metric)
 Outcome = Literal["clearly worse", "clearly better", "equivalent", "unresolved"]
 Scores = Mapping[tuple[str, Metric, str], Mapping[str, bool]]  # (model, metric, cell label) -> task -> strict score
+
+
+class DecisionInputError(Exception):
+    """The tables the rule reads are partial or an earlier stage's record is missing: a defect upstream of the rule,
+    stopped on as requirement 32 stops on stage 2a's, never decided around."""
+
+
+class MissingOperationRows(DecisionInputError):
+    """Stage 2a has no row of the convergence cell over the 2b task operations."""
+
+
+class IncompleteScores(DecisionInputError):
+    """A cell has no graded rows on a model and metric where the anchor has, or the reverse."""
+
+
+class NoSharedTasks(DecisionInputError):
+    """A cell and the anchor have no task in common on a model and metric, so nothing is paired."""
 
 
 class Contrast(NamedTuple):
@@ -103,7 +137,12 @@ class _Pair(NamedTuple):
 
 
 def _pair(model: str, metric: Metric, cell: Cell, scores: Scores) -> _Pair:
+    if (model, metric, ANCHOR.label) not in scores or (model, metric, cell.label) not in scores:
+        missing = ANCHOR if (model, metric, ANCHOR.label) not in scores else cell
+        raise IncompleteScores(f"{missing.label} has no graded rows for {metric} on {model}")
     anchor, own = scores[model, metric, ANCHOR.label], scores[model, metric, cell.label]
+    if not anchor.keys() & own.keys():
+        raise NoSharedTasks(f"{cell.label} and the anchor share no task for {metric} on {model}")
     diffs = np.array([int(own[task]) - int(anchor[task]) for task in sorted(anchor.keys() & own.keys())])
     subset = "llm-style" if metric == "request validity" else "all"
     low, high = bootstrap_sums(diffs, f"{model}|{metric}|{cell.label}|{subset}")
@@ -167,6 +206,7 @@ def _convergence_contrasts(cell: Cell, scores: Scores) -> list[Contrast]:
         _contrast(model, metric, cell, pair, pair.raw_p)
         for model in models
         for metric in METRICS
+        if (model, metric, ANCHOR.label) in scores or (model, metric, cell.label) in scores
         for pair in [_pair(model, metric, cell, scores)]
     ]
 
@@ -212,12 +252,15 @@ def _complexity(cell: Cell) -> tuple[int, int]:
 
 
 def _round_trips(rows: Sequence[OperationRow], cell: Cell, operations: frozenset[tuple[str, str]]) -> bool:
-    """Requirement 67: stage 2a's rows over the 2b task operations; a cell with no row is not verified. A render with
-    no text (over the node cap) is not a failure."""
+    """Requirement 67: stage 2a's rows over the 2b task operations. A render with no text (over the node cap) is not a
+    failure; a genuine round-trip failure is. MissingOperationRows when the cell has no row at all, an upstream defect
+    like those requirement 32 stops on."""
     own = [
         row for row in rows if (row.policy, row.serialisation) == cell and (row.document, row.operation) in operations
     ]
-    return bool(own) and all(row.is_round_trip is not False for row in own)
+    if not own:
+        raise MissingOperationRows(f"stage 2a has no rows of {cell.label} over the 2b task operations")
+    return all(row.is_round_trip is not False for row in own)
 
 
 def decide(
@@ -320,3 +363,69 @@ def report(decision: Decision) -> str:
 
 def _name(cell: Cell | None) -> str:
     return cell.label if cell else "none"
+
+
+def _split(rows: Sequence[GradedRow], plan: Plan2b) -> tuple[list[GradedRow], list[GradedRow]]:
+    """The six cells' rows and the rows of any other cell, which are the convergence cell's."""
+    labels = {cell.label for cell in plan.cells}
+    return [row for row in rows if row.cell in labels], [row for row in rows if row.cell not in labels]
+
+
+def _decide_graded(
+    graded: Sequence[GradedRow], plan: Plan2b, operation_rows: Sequence[OperationRow], status: RunStatus
+) -> Decision:
+    six, convergence = _split(graded, plan)
+    return decide(six, plan, operation_rows, status, convergence)
+
+
+def _grade_all(grader: Grader, directory: Path) -> list[GradedRow]:
+    return [grader.grade(row) for row in read_rows(directory)]
+
+
+def _read_status(directory: Path) -> RunStatus:
+    status = read_status(directory)
+    if status is None:
+        raise RunRecordError(f"{directory} holds no run status")
+    return status
+
+
+def decide_from_records(
+    directory: Path, plan_path: Path, operation_rows_path: Path, grader_for: Callable[[Plan2b], Grader]
+) -> Decision:
+    """The rule rerun from the records alone: the run directory's rows and status, the frozen plan and stage 2a's
+    per-operation rows file. Grading is the one step that needs more than the records, phase 0's grader, which
+    `grader_for` builds over the plan read. The same Decision `decide` gives on the in-memory tables."""
+    plan = read_plan(plan_path)
+    graded = _grade_all(grader_for(plan), directory)
+    return _decide_graded(graded, plan, read_operation_rows(operation_rows_path), _read_status(directory))
+
+
+def decide_run(
+    endpoint: Endpoint,
+    plan: Plan2b,
+    inventory: Inventory,
+    directory: Path,
+    cost_log: CostLog,
+    phase_0: Phase0,
+    operation_rows: Sequence[OperationRow],
+    clock: Callable[[], float] = time.monotonic,
+    stall_seconds: float = STALL_SECONDS,
+    report: Callable[[str], None] = print,
+) -> Decision:
+    """Grades the run's rows, decides and, when the rule names a convergence cell whose rows are absent, runs it in the
+    same directory (`run_convergence`), regrades and decides again; the final Decision. A convergence stage a pause
+    left is resumed the same way. A convergence run that pauses or stops gives the no-default Decision of its status."""
+    grader = Grader(phase_0, plan)
+    status = _read_status(directory)
+    decision = _decide_graded(_grade_all(grader, directory), plan, operation_rows, status)
+    cell = decision.convergence if decision.default is None and decision.state == "complete" else None
+    if status.state in ("paused", "running") and status.stage == CONVERGENCE_STAGE:
+        # A paused convergence stage: what the rule names once the six-cell stage is taken as complete.
+        probe = _decide_graded(
+            _grade_all(grader, directory), plan, operation_rows, status.model_copy(update={"state": "complete"})
+        )
+        cell = probe.convergence
+    if cell is None:
+        return decision
+    status = run_convergence(endpoint, plan, inventory, directory, cell, cost_log, clock, stall_seconds, report)
+    return _decide_graded(_grade_all(grader, directory), plan, operation_rows, status)
