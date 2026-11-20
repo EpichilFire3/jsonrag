@@ -1,4 +1,5 @@
 """The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
+
 import http.client
 import json
 import math
@@ -84,10 +85,7 @@ def _read_before(response: http.client.HTTPResponse, expires: float) -> str:
     single read would let it. A body that ends short of its declared length is an IncompleteRead, as a whole read
     makes it. The deadline is a TimeoutError, an OSError, so a transport error."""
     chunks: list[bytes] = []
-    # read1 returns after one receive, so a drip of bytes is seen between chunks; read waits to fill the chunk. The
-    # tests' stand-in for urlopen's response offers read alone.
-    read = getattr(response, "read1", response.read)
-    while chunk := read(65536):
+    while chunk := response.read1(65536):
         chunks.append(chunk)
         if time.monotonic() > expires:
             raise TimeoutError("the reply did not finish before the attempt's deadline")

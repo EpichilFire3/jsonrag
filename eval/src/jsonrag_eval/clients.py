@@ -13,6 +13,7 @@ from jsonrag.remote import (
     BACKOFF_SECONDS,
     Attempt,
     HttpEmbedder,
+    ProviderError,
     ProviderPreferences,
     RetriesExhausted,
     SpendMeter,
@@ -28,7 +29,7 @@ from jsonrag_eval.routing import (
     Workload,
     check_route,
 )
-from jsonrag_eval.spend import CostLog, ModelMeter
+from jsonrag_eval.spend import CostLog, ModelMeter, SpendCapReached
 
 
 class ChatMessage(Frozen):
@@ -167,10 +168,14 @@ class ChatClient:
                 )
             else:
                 payload = _send_json(self._url, self._api_key, body, self._meter, on_attempt=count_attempt)
-        except RetriesExhausted as error:
-            if not self._pin:
+        except (RetriesExhausted, ProviderError, SpendCapReached) as error:
+            if error is held:
                 raise
-            raise RunPaused(self._model, self._pin.provider, error) from error
+            if held is not None:
+                raise held from error  # a held stop wins over whatever else ended the call
+            if isinstance(error, RetriesExhausted) and self._pin:
+                raise RunPaused(self._model, self._pin.provider, error) from error
+            raise
         reply = _Completion.model_validate(payload)
         self.output_tokens = reply.usage.completion_tokens if reply.usage else None
         usage = reply.usage
