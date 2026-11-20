@@ -17,7 +17,6 @@ dependencies = [
 # package; jsonrag-eval is here so `uv run pytest` reaches both packages' contracts.
 [dependency-groups]
 dev = [
-    "exrex==0.12.0",
     "jsonrag-eval",
     "p1-retrieval",
     "p2-assembly",

@@ -332,7 +332,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "exrex" },
     { name = "jsonrag-eval" },
     { name = "p1-retrieval" },
     { name = "p2-assembly" },
@@ -353,7 +352,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "exrex", specifier = "==0.12.0" },
     { name = "jsonrag-eval", editable = "eval" },
     { name = "p1-retrieval", editable = "experiments/phase_1/P1-retrieval" },
     { name = "p2-assembly", editable = "experiments/phase_2/P2-assembly" },
@@ -551,6 +549,7 @@ name = "p2-assembly"
 version = "0.1.0"
 source = { editable = "experiments/phase_2/P2-assembly" }
 dependencies = [
+    { name = "exrex" },
     { name = "jsonrag" },
     { name = "jsonrag-eval" },
     { name = "jsonschema" },
@@ -564,6 +563,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "exrex", specifier = "==0.12.0" },
     { name = "jsonrag", editable = "." },
     { name = "jsonrag-eval", editable = "eval" },
     { name = "jsonschema", specifier = "==4.26.0" },
