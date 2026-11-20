@@ -38,6 +38,7 @@ from p2_assembly.operation import measure_references
 from p2_assembly.operation_rows import OPERATION_ROWS, OperationRow, p95_tokens, read_operation_rows
 from p2_assembly.phase_0 import SMALL_MODEL, load_phase_0
 from p2_assembly.plan_2b import ANCHOR, FIXED_CELLS, Cell, Plan2b, read_plan
+from p2_assembly.stage_2a import DOCUMENT_P95, DocumentP95, read_document_p95
 from p2_assembly.stage_2b import RunStatus, read_rows, read_status
 from p2_assembly.tasks import CARD_COUNT
 
@@ -48,6 +49,7 @@ REQUEST: Metric = METRICS[0]
 FACTUAL: Metric = METRICS[1]
 WORSE = "clearly worse"
 STRIPE_TOKENS = 16_000
+STRIPE_DOCUMENT = "stripe_spec3.json"  # the W-BIG file (eval/corpus/data/w-big) the hypothesis names
 FACT_DEPTHS = {0: "depth 0", 1: "depth 1", 2: "depth 2 or more"}
 
 
@@ -61,6 +63,7 @@ class Inputs:
     tables: Mapping[str, Sequence[Mapping[str, str]]]
     ceiling: CeilingRecord
     identical_text: frozenset[str]  # task ids whose operation's inline-stub text equals cycles-only inlining's
+    documents: Sequence[DocumentP95] | None = None  # stage 2a's per-document p95; None when the table is absent
 
 
 @dataclass(frozen=True)
@@ -297,7 +300,8 @@ def _report_differing_texts(inputs: Inputs, scores: Scores, tasks: Tasks) -> lis
         "",
         (
             "Per contrast, how many tasks' texts differ between the cell and the anchor, and the same contrast over those tasks "
-            "only. Descriptive; no decision reads it. The convergence cell is not in the plan's render hashes and is left out."
+            "only. Descriptive; no decision reads it. The convergence cell is not in the plan's render hashes: its text differs from the "
+            "anchor's on every task with a render, so its figure is the whole contrast over the tasks it ran on."
         ),
         "",
     ]
@@ -312,6 +316,24 @@ def _report_differing_texts(inputs: Inputs, scores: Scores, tasks: Tasks) -> lis
                 contrast = compare_subset(model, metric, cell, scores, differing, f"texts differ|{cell.label}")
                 rows.append(
                     (_name(cell), metric, f"{len(differing)} of {len(ids)}", _short(model), _show(contrast, True))
+                )
+    convergence = inputs.decision.convergence
+    if convergence is not None:
+        ran = frozenset(row.task for row in inputs.graded if row.cell == convergence.label and not row.is_repeat)
+        for metric in METRICS:
+            rendered = tasks.of(metric) & ran
+            for model in MODELS:
+                contrast = compare_subset(
+                    model, metric, convergence, scores, rendered, f"texts differ|{convergence.label}"
+                )
+                rows.append(
+                    (
+                        _name(convergence),
+                        metric,
+                        f"{len(rendered)} of {len(rendered)}",
+                        _short(model),
+                        _show(contrast, True),
+                    )
                 )
     return lines + _table(["cell", "metric", "tasks that differ", "model", "over those tasks only"], rows)
 
@@ -364,24 +386,39 @@ def _count_failures(inputs: Inputs) -> tuple[Mapping[str, int], int, int]:
     return by_workload, stripe, sum(row["reason"] == "over the node cap" for row in inputs.tables["excluded"])
 
 
+def _judge_stripe(inputs: Inputs) -> str:
+    """Hypothesis 1 (requirements 44 and 77), from stage 2a's per-document table: true when deref-control's p95 o200k_base
+    tokens on pretty is above STRIPE_TOKENS on the Stripe document and inline-stub's is smaller, else false. Library
+    failures are renders with no text: counted apart, in no p95. Unresolved only when the table is absent, or holds no
+    p95 for one of the two policies on Stripe (every render of it had no text)."""
+    claim = f"1. deref-control exceeds {STRIPE_TOKENS:,} tokens at p95 on Stripe ({STRIPE_DOCUMENT}), and inline-stub is smaller there"
+    if inputs.documents is None:
+        return (
+            f"{claim}: **unresolved**. Stage 2a's per-document p95 table ({DOCUMENT_P95}) is absent from its output, so "
+            "Stripe's p95 was not measured."
+        )
+    found = {row.policy: row for row in inputs.documents if row.document == STRIPE_DOCUMENT}
+    deref, stub = found.get("deref-control"), found.get("inline-stub")
+    if deref is None or stub is None or deref.p95_o200k_base is None or stub.p95_o200k_base is None:
+        return (
+            f"{claim}: **unresolved**. Stage 2a's per-document table has no p95 on pretty for both policies on "
+            f"{STRIPE_DOCUMENT} (no rows, or every render of one had no text)."
+        )
+    holds = deref.p95_o200k_base > STRIPE_TOKENS and stub.p95_o200k_base < deref.p95_o200k_base
+    return (
+        f"{claim}: **{'true' if holds else 'false'}**. On pretty, p95 o200k_base tokens: deref-control "
+        f"{deref.p95_o200k_base:.0f}, inline-stub {stub.p95_o200k_base:.0f}. Library failures counted apart, in no p95: "
+        f"deref-control {deref.library_failures} of {deref.operations} operations, inline-stub {stub.library_failures} of "
+        f"{stub.operations} (renders over the node cap: {deref.over_cap} and {stub.over_cap})."
+    )
+
+
 def _report_hypotheses(inputs: Inputs, scores: Scores, tasks: Tasks) -> list[str]:
     outcomes = {(c.model, c.metric, c.cell): c.outcome for c in inputs.decision.contrasts}
 
     def is_outcome(cell: Cell, models: Iterable[str], outcome: str) -> bool:
         return any(outcomes.get((model, metric, cell)) == outcome for model in models for metric in METRICS)
 
-    failures, stripe_failures, _ = _count_failures(inputs)
-    pooled = {
-        policy: next(
-            (
-                row["p95_o200k_base"]
-                for row in inputs.tables["cells"]
-                if (row["workload"], row["policy"], row["serialisation"]) == ("w-big", policy, "pretty")
-            ),
-            "",
-        )
-        for policy in ("deref-control", "inline-stub")
-    }
     lines = [
         "## Pre-registered hypotheses",
         "",
@@ -390,24 +427,26 @@ def _report_hypotheses(inputs: Inputs, scores: Scores, tasks: Tasks) -> list[str
             "meet is unresolved. The depth-restricted contrasts are exploratory, not Holm-corrected. No hypothesis changes the default."
         ),
         "",
-        (
-            f"1. deref-control exceeds {STRIPE_TOKENS:,} tokens at p95 on Stripe, and inline-stub is smaller there: **unresolved**. "
-            "Stage 2a's tables group by workload, so Stripe's p95 is not among them; the W-BIG figures pooled over Stripe, GitHub and "
-            f"Kubernetes, on pretty, are deref-control {pooled['deref-control'] or 'n/a'} and inline-stub {pooled['inline-stub'] or 'n/a'} "
-            f"o200k_base tokens at p95. Library failures counted apart: deref-control failed on {sum(failures.values())} operation(s) "
-            f"({stripe_failures} of them in Stripe's document)."
-        ),
+        _judge_stripe(inputs),
     ]
     if inputs.decision.state != "complete":
-        return [*lines, "", f"The other four hypotheses are not judged: the run is {inputs.decision.state}."]
+        reason = f"the run is not complete ({inputs.decision.state})"
+        names = (
+            "2. Minified and the best of ts-like, yaml and flat-paths save tokens against pretty",
+            "3. Unquoted costs gpt-oss-20b more accuracy than the larger models",
+            "4. Pointers is clearly worse on factual tasks at reference depth 1 or more",
+            "5. Budgeted-1k loses factual accuracy as reference depth grows",
+        )
+        return [*lines, *(f"{name}: **unresolved**, {reason}." for name in names)]
 
     sixth = Cell("inline-stub", inputs.plan.sixth) if inputs.plan.sixth else None
     cheaper = {cell: _p95(inputs, cell) for cell in (ANCHOR, PRETTY, *([sixth] if sixth else []))}
+    missing = [_name(cell) for cell, tokens in cheaper.items() if tokens is None]
     saves = {cell: (cheaper[cell] or 0) < (cheaper[PRETTY] or 0) for cell in cheaper if cell != PRETTY}
     # Minified is clearly worse than pretty exactly when pretty is clearly better than the anchor.
     minified_worse = is_outcome(PRETTY, LARGE_MODELS, "clearly better")
     sixth_worse = sixth is not None and is_outcome(sixth, LARGE_MODELS, WORSE)
-    held = all(saves.values()) and sixth is not None and not (minified_worse or sixth_worse)
+    held = all(saves.values()) and sixth is not None and not (minified_worse or sixth_worse) and not missing
     lines += [
         (
             f"2. Minified and the best of ts-like, yaml and flat-paths ({_name(sixth)}) save tokens against pretty with no clearly worse "
@@ -415,6 +454,7 @@ def _report_hypotheses(inputs: Inputs, scores: Scores, tasks: Tasks) -> list[str
             f"minified {cheaper[ANCHOR] or 'n/a'}, sixth {cheaper.get(sixth) if sixth else 'n/a'}; minified clearly worse than pretty on a "
             f"large model: {minified_worse}; the sixth clearly worse: {sixth_worse}. Ts-like is a TypeScript object literal and "
             "differs from Maninger's type-declaration format, which was not measured."
+            + (f" Unresolved: no p95 for {', '.join(missing)}." if missing else "")
         ),
     ]
     small_worse = is_outcome(UNQUOTED, [SMALL_MODEL], WORSE)
@@ -574,6 +614,7 @@ def _report_limits() -> list[str]:
             "on what a ten-result list delivers."
         ),
         "- A list-level token budget and how it is divided: P3-agent sets these.",
+        "- Comparing Sonnet 5 with gpt-oss-20b from phase 0's rows: descriptive analysis with no new calls, changing no P2 decision.",
         (
             "- The paper's section on result assembly must separately state that the measured renders keep `x-` keys, carry no "
             "breadcrumb line and use per-result budgets."
@@ -656,6 +697,7 @@ def write_verdict(directory: Path, plan_path: Path, stage_2a: Path, ceiling_path
     if status is None:
         raise FileNotFoundError(f"{directory} holds no run status")
     operation_rows = read_operation_rows(stage_2a / OPERATION_ROWS)
+    document_table = stage_2a / DOCUMENT_P95
     grader = Grader(load_phase_0(corpus), plan)
     graded = [grader.grade(row) for row in read_rows(directory)]
     inputs = Inputs(
@@ -667,6 +709,7 @@ def write_verdict(directory: Path, plan_path: Path, stage_2a: Path, ceiling_path
         {name: read_table(stage_2a / f"stage_2a_{name}.tsv") for name in TABLES},
         read_ceiling(ceiling_path),
         find_same_text_tasks(corpus, plan),
+        read_document_p95(document_table) if document_table.exists() else None,
     )
     verdict = directory / VERDICT
     verdict.write_text(render_verdict(inputs))

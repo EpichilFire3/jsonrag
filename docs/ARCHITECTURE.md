@@ -130,6 +130,12 @@ Modules are listed at module level, not file level.
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
   share per workload and policy.
+  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
+  W-BIG document of the deref-control and inline-stub pretty renders, with each
+  document's library-failure and over-cap counts (renders with no text, in no p95)
+  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
+  from it.
   `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
   pointers, budgeted-1k x the six serialisations, read from those renders,
   written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
