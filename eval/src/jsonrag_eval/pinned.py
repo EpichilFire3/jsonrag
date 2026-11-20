@@ -19,6 +19,9 @@ ALSO_RETRIED_STATUSES = frozenset({408, 409, 425})
 # Phase 0's first delay and its ceiling: the wait doubles from the first, up to the ceiling.
 BACKOFF_SECONDS = 5.0
 MAX_BACKOFF_SECONDS = 120.0
+# One attempt's wall clock, from the request to the last byte of its reply. Phase 0's calls answered in seconds, so
+# five minutes only ever ends an attempt that has stopped answering (requirement 71); it is then a transport error.
+ATTEMPT_DEADLINE_SECONDS = 300.0
 SETTINGS: dict[str, JsonValue] = {
     "temperature": 0,
     "seed": 20261109,
@@ -72,31 +75,40 @@ class Usage(Frozen):
 
 class Completion(Frozen):
     """A reply's content, and the model and provider it reports, None for one it does not name, and the usage it
-    reported, kept with the cached reply so that a reply answered from the cache prices as it did when sent."""
+    reported, kept with the cached reply so that a reply answered from the cache prices as it did when sent.
+    A call's whole record also holds the finish reason, when it was sent, how long it took from the first attempt to the
+    reply (waits between attempts included) and how many attempts it used; a reply answered from the cache keeps
+    those of the call that was sent, and says so in `from_cache`."""
 
     content: str
     model: str | None
     provider: str | None
     usage: Usage | None = None
+    finish_reason: str | None = None
+    sent_at: str | None = None
+    duration_seconds: float | None = None
+    attempts: int | None = None
+    from_cache: bool = False
 
 
 class ResponseCache:
-    """One file per accepted reply, keyed by the endpoint and the full request body."""
+    """One file per accepted reply, keyed by the endpoint, the full request body and a tag. The tag is never sent: it
+    lets a call that repeats another's request, the A/A repeat, be stored and looked up on its own."""
 
     def __init__(self, directory: Path):
         self._directory = directory
         directory.mkdir(parents=True, exist_ok=True)
 
-    def _path(self, url: str, body: Mapping[str, JsonValue]) -> Path:
-        key = hashlib.sha256(json.dumps([url, body], sort_keys=True).encode()).hexdigest()
+    def _path(self, url: str, body: Mapping[str, JsonValue], tag: str) -> Path:
+        key = hashlib.sha256(json.dumps([url, body, tag], sort_keys=True).encode()).hexdigest()
         return self._directory / f"{key}.json"
 
-    def get(self, url: str, body: Mapping[str, JsonValue]) -> Completion | None:
-        path = self._path(url, body)
+    def get(self, url: str, body: Mapping[str, JsonValue], tag: str = "") -> Completion | None:
+        path = self._path(url, body, tag)
         return Completion.model_validate_json(path.read_text()) if path.exists() else None
 
-    def put(self, url: str, body: Mapping[str, JsonValue], completion: Completion) -> None:
-        path = self._path(url, body)
+    def put(self, url: str, body: Mapping[str, JsonValue], completion: Completion, tag: str = "") -> None:
+        path = self._path(url, body, tag)
         # A crash between write and rename leaves no half-written entry for a resume to trust.
         partial = path.with_suffix(".partial")
         partial.write_text(completion.model_dump_json())

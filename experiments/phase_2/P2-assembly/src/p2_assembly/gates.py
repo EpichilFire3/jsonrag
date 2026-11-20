@@ -2,13 +2,14 @@
 through, the stop that ends a gate so that the user decides, and the record each gate writes when it ends, before any
 measured row exists. A measured run reads the records back through `require_gates`."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from jsonrag.contracts import Frozen
-from jsonrag.remote import BACKOFF_SECONDS, ProviderError
+from jsonrag.remote import BACKOFF_SECONDS, Attempt, ProviderError
 from jsonrag_eval.clients import ChatClient, ChatMessage, ClientFactory
 from jsonrag_eval.pinned import PINS, Completion, ResponseCache
 from jsonrag_eval.spend import SpendCapReached
@@ -49,22 +50,29 @@ class Endpoint(NamedTuple):
     base_url: str | None = None
     backoff: float = BACKOFF_SECONDS
 
-    def make_client(self, model: str, cache: Path) -> ChatClient:
-        """A pinned client whose replies are cached in `cache`, a directory of the gate's own: a gate's replies never
-        serve a measured row."""
+    def make_client(
+        self, model: str, cache: Path, on_attempt: Callable[[Attempt], None] = lambda event: None
+    ) -> ChatClient:
+        """A pinned client whose replies are cached in `cache`: a gate's own directory, so that a gate's replies never
+        serve a measured row, or the measured run's."""
         return self.factory.pinned_llm(
-            api_key=self.api_key, model=model, cache=ResponseCache(cache), base_url=self.base_url, backoff=self.backoff
+            api_key=self.api_key,
+            model=model,
+            cache=ResponseCache(cache),
+            base_url=self.base_url,
+            backoff=self.backoff,
+            on_attempt=on_attempt,
         )
 
 
-def send(client: ChatClient, model: str, messages: tuple[ChatMessage, ...]) -> Completion:
-    """One reply, or GateStopped when the request was refused under the routing, the spend cap was reached, or the
-    reply names a provider other than the pin's. Providers are compared by name: a reply does not report its
-    quantization. RunPaused, a pinned provider that did not answer, is not a stop: it pauses the run, which resumes from
-    the response cache, so it propagates."""
+def send(client: ChatClient, model: str, messages: tuple[ChatMessage, ...], tag: str = "") -> Completion:
+    """One call's whole record, or GateStopped when the request was refused under the routing, the spend cap was
+    reached, or the reply names a provider other than the pin's. Providers are compared by name: a reply does not
+    report its quantization. RunPaused, a pinned provider that did not answer, is not a stop: it pauses the run, which
+    resumes from the response cache, so it propagates."""
     pin = PINS[model]
     try:
-        reply = client.complete(messages)
+        reply = client.call(messages, tag)
     except ProviderError as refused:
         raise GateStopped(f"{model} was refused under the routing: {refused}") from refused
     except SpendCapReached as capped:
