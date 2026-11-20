@@ -58,10 +58,6 @@ class Inventory(NamedTuple):
     bridge: list[Planned]
 
 
-def name_cell(cell: Cell) -> str:
-    return cell.label
-
-
 def list_convergence_candidates(plan: Plan2b) -> list[Cell]:
     """The cells the convergence cell could be: a policy and a serialisation the six cells use, in a pairing none of
     them is."""
@@ -90,7 +86,7 @@ def build_inventory(
         for cell in untested:
             if cell in by_cell:
                 convergence[cell].append(
-                    Planned(derive_task_id(task), name_cell(cell), prompts.build_messages(task, by_cell[cell]))
+                    Planned(derive_task_id(task), cell.label, prompts.build_messages(task, by_cell[cell]))
                 )
     bridge = [
         Planned(
@@ -124,7 +120,7 @@ def choose_dry_run(model: str, plan: Plan2b, inventory: Inventory, tokens: Token
     """Five distinct texts (requirement 72): the model's largest prompt in its cell, then, drawn with the seed, two
     request and two factual tasks in the anchor, none of them the task already chosen."""
     (largest, cell), messages = max(inventory.six.items(), key=lambda item: tokens.count(model, item[1]))
-    chosen = [Planned(largest, name_cell(cell), messages)]
+    chosen = [Planned(largest, cell.label, messages)]
     anchor = plan.cells[0]
     draw = random.Random(SEED)
     for tasks in (plan.request_tasks, plan.factual_tasks):
@@ -133,7 +129,7 @@ def choose_dry_run(model: str, plan: Plan2b, inventory: Inventory, tokens: Token
         ]
         drawable = [task for task in drawable if derive_task_id(task) != largest]
         for task in draw.sample(drawable, DRAWN_PER_KIND):
-            chosen.append(Planned(derive_task_id(task), name_cell(anchor), inventory.six[derive_task_id(task), anchor]))
+            chosen.append(Planned(derive_task_id(task), anchor.label, inventory.six[derive_task_id(task), anchor]))
     return chosen
 
 
@@ -145,7 +141,7 @@ def list_certain_calls(model: str, plan: Plan2b, inventory: Inventory) -> list[P
     for (task, cell), messages in inventory.six.items():
         if (task, messages) not in seen:
             seen.add((task, messages))
-            calls.append(Planned(task, name_cell(cell), messages))
+            calls.append(Planned(task, cell.label, messages))
         if cell == plan.cells[0]:
             calls.append(Planned(task, "A/A repeat", messages))
     return [*calls, *(inventory.bridge if model == SMALL_MODEL else [])]
