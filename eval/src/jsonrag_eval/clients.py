@@ -40,10 +40,15 @@ class _Choice(BaseModel):
     message: _Reply
 
 
+class _Usage(BaseModel):
+    completion_tokens: int | None = None
+
+
 class _Completion(BaseModel):
     choices: list[_Choice]
     model: str | None = None
     provider: str | None = None
+    usage: _Usage | None = None
 
 
 def _has_message(payload: dict[str, JsonValue]) -> bool:
@@ -88,9 +93,12 @@ class ChatClient:
         self._pin = pin
         self._cache = cache
         self._backoff = backoff
+        # Output tokens the last call's reply billed, reasoning included; None for a reply answered from the cache.
+        self.output_tokens: int | None = None
 
     def complete(self, messages: Sequence[ChatMessage]) -> Completion:
         """The reply's content with the model and provider that served it, whether sent now or answered from the cache."""
+        self.output_tokens = None
         body: dict[str, JsonValue] = {
             "model": self._model,
             "messages": [message.model_dump(mode="json") for message in messages],
@@ -123,6 +131,7 @@ class ChatClient:
                 raise
             raise RunPaused(self._model, self._pin.provider, error) from error
         reply = _Completion.model_validate(payload)
+        self.output_tokens = reply.usage.completion_tokens if reply.usage else None
         completion = Completion(
             content=reply.choices[0].message.content or "", model=reply.model, provider=reply.provider
         )
@@ -135,6 +144,36 @@ def read_credit(base_url: str, api_key: str) -> float:
     """The OpenRouter credit still unspent."""
     reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key, required="data"))
     return reply.data.total_credits - reply.data.total_usage
+
+
+class ListedPrices(Frozen):
+    """What OpenRouter lists for one endpoint, in USD per token."""
+
+    prompt: float
+    completion: float
+
+
+class PinNotListed(Exception):
+    """OpenRouter lists no endpoint of the model that matches its pin."""
+
+
+class _Pricing(BaseModel):
+    prompt: float
+    completion: float
+
+
+class _ListedEndpoint(BaseModel):
+    provider_name: str
+    quantization: str | None = None
+    pricing: _Pricing
+
+
+class _Endpoints(BaseModel):
+    endpoints: list[_ListedEndpoint]
+
+
+class _EndpointReply(BaseModel):
+    data: _Endpoints
 
 
 class ClientFactory:
@@ -228,6 +267,19 @@ class ClientFactory:
             pin=pin,
             cache=cache,
             backoff=backoff,
+        )
+
+    def listed_prices(self, api_key: str, model: str, base_url: str | None = None) -> ListedPrices:
+        """The input and output price OpenRouter lists for the endpoint the model is pinned to; PinNotListed when it
+        lists none (a different provider, or a different quantization)."""
+        pin = PINS[model]
+        url = f"{(base_url or DEFAULT_URLS['openrouter']).rstrip('/')}/models/{model}/endpoints"
+        listed = _EndpointReply.model_validate(_send_json(url, api_key, required="data")).data.endpoints
+        for endpoint in listed:
+            if endpoint.provider_name == pin.provider and pin.quantization in (None, endpoint.quantization):
+                return ListedPrices(prompt=endpoint.pricing.prompt, completion=endpoint.pricing.completion)
+        raise PinNotListed(
+            f"{model} has no listed endpoint on {pin.provider} ({pin.quantization or 'any quantization'})"
         )
 
     def credit(self, api_key: str, base_url: str | None = None) -> float:
