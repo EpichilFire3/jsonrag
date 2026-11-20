@@ -188,6 +188,13 @@ Modules are listed at module level, not file level.
   and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
   (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
   hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
+  `decision` is the pre-registered decision rule over the graded rows, stage 2a's per-operation rows
+  and the run's status: each non-anchor cell against the anchor per model and metric (exact sign-flip,
+  seeded percentile bootstrap, Holm over the cells that ran), the eliminations, the policy and
+  serialisation winners, the default, the second configuration for gpt-oss-20b and the default
+  budget. When the winners are not one tested cell `decide` returns the convergence cell to run (one
+  cell, no repeat) and no default until its rows come back in; a run that is not complete chooses
+  nothing. It is pure, so the recorded run reproduces it from the tables.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
