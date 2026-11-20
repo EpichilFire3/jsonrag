@@ -335,3 +335,82 @@ def gate_inputs(corpus_root, phase_0):
     )
     inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
     return SimpleNamespace(plan=plan, texts=texts, inventory=inventory)
+
+
+# Stage 2b (Behaviour 17, Addendum requirements 45, 52, 64 and 70) runs every task of a plan through every cell on every
+# pinned model. A run over the whole committed plan sends thousands of requests, so the run tests use two tasks: the
+# committed plan with its request tasks, factual tasks and render hashes cut to one request task (by its index in the
+# committed list) and the first factual task, read back through plan_2b.read_plan, with its inventory built over the
+# built corpus as gate_inputs builds the whole plan's. Each two-task plan is built once for the session.
+
+
+@pytest.fixture(name="build_stage_inputs", scope="session")
+def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_factory):
+    """Build the two-task plan and its inventory: the committed plan's request task at the index given and its first
+    factual task."""
+    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
+    from p2_assembly.factual_tasks import derive_task_id
+    from p2_assembly.plan_2b import read_plan
+    from p2_assembly.prompts import TaskPrompts, render_task_texts
+
+    committed = json.loads(COMMITTED_PLAN.read_text(encoding="utf-8"))
+    built = {}
+
+    def build_stage_inputs(request_index):
+        if request_index in built:
+            return built[request_index]
+        requests = slice(request_index, request_index + 1)
+        factuals = slice(0, 1)
+        kept = {
+            derive_task_id(task)
+            for task in [*gate_inputs.plan.request_tasks[requests], *gate_inputs.plan.factual_tasks[factuals]]
+        }
+        narrowed = {
+            **committed,
+            "request_tasks": committed["request_tasks"][requests],
+            "factual_tasks": committed["factual_tasks"][factuals],
+            "render_hashes": {task: hashes for task, hashes in committed["render_hashes"].items() if task in kept},
+        }
+        path = tmp_path_factory.mktemp("plan") / "plan_2b.json"
+        path.write_text(json.dumps(narrowed), encoding="utf-8")
+        plan = read_plan(path)
+        texts = render_task_texts(
+            corpus_root,
+            [*plan.request_tasks, *plan.factual_tasks],
+            [*plan.cells, *list_convergence_candidates(plan)],
+        )
+        inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
+        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory)
+        return built[request_index]
+
+    return build_stage_inputs
+
+
+@pytest.fixture
+def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs):
+    """Run stage 2b bound for the stub in tmp_path / "run", which holds the gate records given (both passed unless a test
+    says otherwise), over the cost log given or a new one at tmp_path / "costs.tsv" capped at USD 3.00. Each call builds
+    its endpoint and cost log anew, as a second process would; the plan is the two-task plan with request task 0 unless
+    a test gives other inputs, and the clock reads 0 seconds unless a test gives its own."""
+    from stage_stub import PASSED_GATES, STALL_SECONDS, discard_line, read_zero_seconds, write_gate_records
+
+    from p2_assembly.stage_2b import run_stage_2b
+
+    def run_stage(inputs=None, gates=PASSED_GATES, clock=read_zero_seconds, stall_seconds=STALL_SECONDS, cost_log=None):
+        stage = inputs if inputs is not None else build_stage_inputs(0)
+        directory = tmp_path / "run"
+        directory.mkdir(exist_ok=True)
+        write_gate_records(directory, gates)
+        log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
+        return run_stage_2b(
+            make_gate_endpoint(openrouter_stub, log),
+            stage.plan,
+            stage.inventory,
+            directory,
+            log,
+            clock=clock,
+            stall_seconds=stall_seconds,
+            report=discard_line,
+        )
+
+    return run_stage
