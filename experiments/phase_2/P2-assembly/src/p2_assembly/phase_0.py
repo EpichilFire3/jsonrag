@@ -19,7 +19,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from p2_assembly.tasks import PHASE_0_TASKS
+from jsonrag.pointers import unescape
+from p2_assembly.tasks import PHASE_0_TASKS, RequestTask
 
 REPO = Path(__file__).parents[5]
 SCREEN = REPO / "experiments" / "phase_0" / "P0-llm-screen"
@@ -50,6 +51,13 @@ class Phase0Task(NamedTuple):
     query: str
 
 
+def grader_task(task: RequestTask) -> Phase0Task:
+    """The task phase 0's grader needs for a request task: the operation the task renders (its pointer's method and
+    path), so grading and the render agree on one operation. The query text is not needed to grade."""
+    escaped, _, method = task.operation.partition("#/paths/")[2].rpartition("/")
+    return Phase0Task(task.query_id, task.doc, (method.upper(), unescape(escaped)), "")
+
+
 class Phase0(NamedTuple):
     common: ModuleType
     render: ModuleType
@@ -76,6 +84,10 @@ class Phase0(NamedTuple):
         """The synthetic request the harness's own selftest builds for the task's gold operation: one its grader
         passes. The selftest draws strings for patterns from Python's global random, which the caller seeds."""
         return self.selftest.build_request(self.common.load_doc(task.doc), self.build_unit(task), task.gold)
+
+    def parse(self, reply: str) -> dict[str, object] | None:
+        """Phase 0's parser of a reply: the JSON object it holds, or None."""
+        return self.grade.parse(reply)
 
     def is_valid(self, task: Phase0Task, reply: str) -> bool:
         return self.grade.grade(task.doc, self.build_unit(task), task.gold, reply)[0]

@@ -29,9 +29,8 @@ from collections import Counter
 
 import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
-from stage_stub import ROWS_FILE, STATUS_FILE, TRANSIENT_BODY, count_repeated_bodies
+from stage_stub import ROWS_FILE, STANDING_USAGE, STATUS_FILE, TRANSIENT_BODY, count_repeated_bodies
 
-from jsonrag_eval.pinned import Usage
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.plan_2b import ANCHOR
 from p2_assembly.stage_2b import RunRefused, hash_plan, list_calls, read_rows, read_status
@@ -40,7 +39,6 @@ pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 # Two tasks on three models, 7 rows each.
 ROWS = 42
-STANDING_USAGE = Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=None, cost=0.0)
 
 
 def test_stage_2b_writes_seven_rows_per_task_and_model(run_stage, tmp_path):

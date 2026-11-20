@@ -12,16 +12,22 @@ with TRANSIENT_BODY at status 503 is retried until its 8 attempts are used, whic
 count_repeated_bodies counts, per model, the request bodies the stub received more than once: per model each distinct
 text reaches the provider once (requirement 70) except each task's anchor, sent once for the anchor and once, identical,
 for its repeat (requirement 52).
+
+STANDING_USAGE is the usage the provider stub's standing answer reports for each pinned model, 12 prompt tokens, 3
+output tokens and no cost, as a row of a reply records it; the run tests read it back from the rows the stage writes and
+the grading tests build their rows with it.
 """
 
 import json
 from collections import Counter
 
+from jsonrag_eval.pinned import Usage
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateRecord, write_gate_record
 
 ROWS_FILE = "measured_rows.jsonl"
 STATUS_FILE = "run_status.json"
 PASSED_GATES = {DRY_RUN: True, BRIDGE_CHECK: True}
+STANDING_USAGE = Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=None, cost=0.0)
 # Requirement 40: no progress for 10 minutes counts as stalled.
 STALL_SECONDS = 600.0
 NOT_FOUND_BODY = '{"error": {"message": "Model not found", "code": 404}}'
