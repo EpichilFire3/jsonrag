@@ -1,5 +1,5 @@
 """Stage 2a: the card's 36 cells (6 reference policies x 6 serialisations) measured on every W-BIG operation and every
-W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 9, 31, 40, 41, 46, 55 and 57).
+W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 10, 31, 40, 41, 46, 55 and 57).
 
 `python -m p2_assembly.stage_2a --estimate RECORD` times the stage on a sample and writes the ceiling record;
 `python -m p2_assembly.stage_2a --ceiling RECORD [--output DIR]` runs the stage under the ceiling that record holds.
@@ -20,11 +20,13 @@ from tokenizers import Tokenizer
 from jsonrag.contracts import UnitGraph
 from jsonrag.loader import load
 from jsonrag.openapi import NAME_MAPS, OpenApiAdapter
-from jsonrag_eval.queries import Workload, load_queries
+from jsonrag_eval.queries import Query, Workload, load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
-from p1_retrieval.run import CORPUS, find_main_checkout
+from p1_retrieval.run import CORPUS, find_main_checkout, is_decisive
 from p2_assembly.ceiling import (
     FIELDS_STEP,
+    LIST_COST_STEP,
+    LIST_INDEX_STEP,
     STAGE_2A_STEPS,
     TABLES_STEP,
     CeilingError,
@@ -36,6 +38,7 @@ from p2_assembly.ceiling import (
     read_ceiling,
     write_record,
 )
+from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import (
     BUDGETS,
     Policy,
@@ -50,6 +53,7 @@ from p2_assembly.operation_rows import ROW_POLICIES, OperationRow, SixthCheck, c
 from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.tsv import format_tsv
 
 # Each model's own tokenizer, at the revision measured; o200k_base decides and is counted by the render itself.
 TOKENIZERS = {
@@ -102,6 +106,7 @@ class Document(NamedTuple):
     graph: UnitGraph
     operations: list[str]  # the ids of the operations the tables measure
     fields: list[FieldTarget]  # the gold field pointers reachability judges
+    queries: list[Query]  # the queries list cost ranks this document for: W-BIG's, W-GURU's decision queries
 
 
 class Excluded(NamedTuple):
@@ -189,8 +194,18 @@ def _documents(workload: Workload, root: Path, only: Collection[str] | None) -> 
             for query in sorted(queries, key=lambda q: q.id)
             if query.doc == document and query.gold_pointer is not None
         ]
+        size = sum(unit.type == "operation" for unit in graph.units)
+        decision = [
+            query
+            for query in sorted(queries, key=lambda q: q.id)
+            if query.doc == document and (workload == "w-big" or is_decisive(query, "own", size))
+        ]
         yield Document(
-            document, graph, _operations(graph, None if workload == "w-big" else list(gold[document])), fields
+            document,
+            graph,
+            _operations(graph, None if workload == "w-big" else list(gold[document])),
+            fields,
+            decision,
         )
 
 
@@ -211,10 +226,6 @@ def _extension_share(render: Render) -> float:
         for key, value in _extension_members(render.tree)
     )
     return members / render.tokens if render.tokens else 0.0
-
-
-def _tsv(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
-    return "\n".join("\t".join(str(field) for field in line) for line in (header, *rows)) + "\n"
 
 
 class Measurements:
@@ -319,7 +330,7 @@ class Measurements:
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
             row.append(len(coverages))
             rows.append(row)
-        return _tsv(header, rows)
+        return format_tsv(header, rows)
 
     def share_table(self) -> str:
         rows = [
@@ -332,7 +343,7 @@ class Measurements:
             ]
             for workload, shares in self.shares.items()
         ]
-        return _tsv(
+        return format_tsv(
             [
                 "workload",
                 "operations",
@@ -344,7 +355,7 @@ class Measurements:
         )
 
     def field_table(self) -> str:
-        return _tsv(
+        return format_tsv(
             ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"],
             [(*result[:7], "visible" if result.is_visible else "not-visible") for result in self.fields],
         )
@@ -362,10 +373,10 @@ class Measurements:
             judged = [result.is_visible for result in results if result.render == "rendered"]
             share = f"{sum(judged) / len(judged):.4f}" if judged else ""
             rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
-        return _tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
+        return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
 
     def excluded_table(self) -> str:
-        return _tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
+        return format_tsv(["workload", "document", "operation", "policy", "reason", "error"], self.excluded)
 
 
 def _summary(counts: Sequence[int]) -> tuple[float, float, float] | tuple[None, None, None]:
@@ -394,7 +405,9 @@ def estimate_stage_2a(
     measurements = Measurements(_Counter())
     measurements.counter.count_others("")  # load the tokenizers before the clock starts
 
-    by_label = {f"{workload}/{document}": (workload, found) for (workload, document), found in units.items()}
+    by_label: dict[str, tuple[Workload, Document]] = {
+        f"{workload}/{document}": (workload, found) for (workload, document), found in units.items()
+    }
 
     def run_tables(label: str, operation: str) -> None:
         workload, document = by_label[label]
@@ -415,13 +428,33 @@ def estimate_stage_2a(
         target = next(target for target in document.fields if target.query == query)
         judged.judge_field(workload, document, target, lambda _: None)
 
+    lists = ListCost(choose_cells(None))
+
+    def run_list_index(label: str, _: str) -> None:
+        lists.prepare(by_label[label][1])
+
+    def run_lists(label: str, query: str) -> None:
+        workload, document = by_label[label]
+        lists.measure(workload, document, next(q for q in document.queries if q.id == query), lambda _: None)
+
     tables = TimedStep(TABLES_STEP, {label: found.operations for label, (_, found) in by_label.items()}, run_tables)
     fields = TimedStep(
         FIELDS_STEP,
         {label: [target.query for target in found.fields] for label, (_, found) in by_label.items()},
         run_fields,
     )
-    return estimate_ceiling([tables, fields], current_commit(), report=report)
+    # The index step runs first and its index stays held, so the list-cost step's queries do not time the build again.
+    list_index = TimedStep(
+        LIST_INDEX_STEP,
+        {label: [label] if found.queries else [] for label, (_, found) in by_label.items()},
+        run_list_index,
+    )
+    list_cost = TimedStep(
+        LIST_COST_STEP,
+        {label: [query.id for query in found.queries] for label, (_, found) in by_label.items()},
+        run_lists,
+    )
+    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), report=report)
 
 
 def run_stage_2a(
@@ -449,6 +482,7 @@ def run_stage_2a(
         limits = StageLimits(read_ceiling(ceiling, STAGE_2A_STEPS).ceiling_seconds)
     root = root or find_main_checkout() / CORPUS
     measurements = Measurements(_Counter())
+    lists = ListCost(choose_cells(plan))
     status: Status = "complete"
     running = ""
     stop = ""
@@ -456,7 +490,8 @@ def run_stage_2a(
     try:
         with limits:
             for workload in WORKLOADS:
-                for document in _documents(workload, root, documents):
+                workload_documents = list(_documents(workload, root, documents))
+                for document in workload_documents:
                     report(f"2a {workload}/{document.name}: {len(document.operations)} operations")
                     field_operations = {target.operation for target in document.fields}
                     for operation in document.operations:
@@ -485,6 +520,16 @@ def run_stage_2a(
                     stop = sixth.stop
                     if stop:
                         break
+                # Requirement 57: list cost is the last of a workload's steps, so W-GURU's is whole before W-BIG starts.
+                for document in workload_documents:
+                    if not document.queries:
+                        continue
+                    report(f"2a {workload}/{document.name}: list cost of {len(document.queries)} queries")
+                    limits.progress(f"2a {workload}/{document.name} list cost index")
+                    lists.prepare(document)
+                    for query in document.queries:
+                        lists.measure(workload, document, query, limits.progress)
+                    lists.release(document)
     except HarnessBugError as bug:
         stop = str(bug)
     except StageStopped as stopped:
@@ -497,7 +542,8 @@ def run_stage_2a(
         "stage_2a_excluded": measurements.excluded_table(),
         "stage_2a_fields": measurements.field_table(),
         "stage_2a_reachability": measurements.reachability_table(),
-        "stage_2a_status": _tsv(
+        "stage_2a_list_cost": lists.table(),
+        "stage_2a_status": format_tsv(
             ["status", "stage_running", "operations_measured"], [[status, running, measurements.operations]]
         ),
     }
@@ -514,7 +560,7 @@ def _sixth_table(result: Stage2aResult) -> str:
         else [""] * 5
     )
     header = ["rows_sixth", "plan_sixth", "check", "task_operations_measured", "task_operations_in_plan", "stop"]
-    return _tsv(header, [[*row, result.stop]])
+    return format_tsv(header, [[*row, result.stop]])
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -544,7 +590,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         arguments.output.mkdir(parents=True, exist_ok=True)
         for name, table in result.tables.items():
             (arguments.output / f"{name}.tsv").write_text(table)
-        rows = _tsv(OperationRow._fields, result.operation_rows)
+        rows = format_tsv(OperationRow._fields, result.operation_rows)
         (arguments.output / "stage_2a_operation_rows.tsv").write_text(rows)
         (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
     if result.stop:
