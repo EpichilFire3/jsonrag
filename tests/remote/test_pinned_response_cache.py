@@ -6,7 +6,9 @@ calls. The cache keeps one entry per accepted reply, keyed by the endpoint and t
 A reply names the model and provider that served it (spec Verification: "Every 2b row names the model and
 provider that served it"), and a pinned call returns those, whether it was sent now or answered from the cache.
 The served-provider cases script a reply that reports a model and provider other than the pin's, so a client
-that returned the pin instead would fail them.
+that returned the pin instead would fail them. A pinned call also returns the usage its reply reported (prompt
+tokens, completion tokens as its output tokens, reasoning tokens and cost; None where the reply reports none),
+and the cache keeps it, so a reply answered from the cache prices as it did when sent (ticket #65 round 3 R3-4).
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory,
 as a second process would build them. The paused first run is arranged through the same pinned client: one
@@ -21,7 +23,7 @@ import json
 import pytest
 
 from jsonrag_eval.clients import ChatMessage, ClientFactory
-from jsonrag_eval.pinned import Completion, ResponseCache, RunPaused
+from jsonrag_eval.pinned import Completion, ResponseCache, RunPaused, Usage
 from jsonrag_eval.spend import CostLog
 
 API_KEY = "sk-or-v1-stub"
@@ -46,7 +48,10 @@ CACHE_BODY = {
     "seed": 20261109,
     "max_tokens": 1024,
 }
-CACHED = Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra")
+CACHED = Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra", usage=None)
+# The usage the stub's reply reports (prompt_tokens 12, completion_tokens 3, cost 0.25, no reasoning details), as a
+# pinned call returns it (ticket #65 round 3 R3-4): completion tokens are the output tokens.
+REPLY_USAGE = Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=None, cost=0.25)
 
 DIFFERING_CALLS = [
     pytest.param(DEEPSEEK, SECOND, id="another-question"),
@@ -54,18 +59,38 @@ DIFFERING_CALLS = [
 ]
 
 CACHED_COMPLETIONS = [
-    pytest.param(Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra"), id="plain-answer"),
-    pytest.param(Completion(content="", model=DEEPSEEK, provider="DeepInfra"), id="empty-answer"),
-    pytest.param(Completion(content="列出所有宠物", model=DEEPSEEK, provider="DeepInfra"), id="cjk"),
+    pytest.param(Completion(content="GET /pets", model=DEEPSEEK, provider="DeepInfra", usage=None), id="plain-answer"),
+    pytest.param(Completion(content="", model=DEEPSEEK, provider="DeepInfra", usage=None), id="empty-answer"),
+    pytest.param(Completion(content="列出所有宠物", model=DEEPSEEK, provider="DeepInfra", usage=None), id="cjk"),
     pytest.param(
-        Completion(content='{"method": "GET", "path": ', model=DEEPSEEK, provider="DeepInfra"), id="unparseable-json"
+        Completion(content='{"method": "GET", "path": ', model=DEEPSEEK, provider="DeepInfra", usage=None),
+        id="unparseable-json",
     ),
     pytest.param(
-        Completion(content="GET /pets " * 2000, model=DEEPSEEK, provider="DeepInfra"), id="twenty-thousand-characters"
+        Completion(content="GET /pets " * 2000, model=DEEPSEEK, provider="DeepInfra", usage=None),
+        id="twenty-thousand-characters",
     ),
     pytest.param(
-        Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER),
+        Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER, usage=None),
         id="served-by-another-model-and-provider",
+    ),
+    pytest.param(
+        Completion(
+            content="GET /pets",
+            model=DEEPSEEK,
+            provider="DeepInfra",
+            usage=Usage(prompt_tokens=412, output_tokens=96, reasoning_tokens=64, cost=0.00015),
+        ),
+        id="usage-every-figure-reported",
+    ),
+    pytest.param(
+        Completion(
+            content="GET /pets",
+            model=DEEPSEEK,
+            provider="DeepInfra",
+            usage=Usage(prompt_tokens=None, output_tokens=None, reasoning_tokens=None, cost=None),
+        ),
+        id="usage-no-figure-reported",
     ),
 ]
 
@@ -80,9 +105,12 @@ DIFFERING_LOOKUPS = [
 ]
 
 
-def served_completion_body(content, model, provider, *, cost):
+def served_completion_body(content, model, provider, *, cost, reasoning_tokens=None):
     """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones
-    that served it."""
+    that served it; its usage names reasoning_tokens in completion_tokens_details when given."""
+    usage = {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": cost}
+    if reasoning_tokens is not None:
+        usage["completion_tokens_details"] = {"reasoning_tokens": reasoning_tokens}
     payload = {
         "id": "gen-1763510400-stub",
         "provider": provider,
@@ -96,7 +124,7 @@ def served_completion_body(content, model, provider, *, cost):
                 "message": {"role": "assistant", "content": content},
             }
         ],
-        "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": cost},
+        "usage": usage,
     }
     return json.dumps(payload)
 
@@ -197,7 +225,7 @@ def test_pinned_call_returns_the_model_and_provider_its_reply_reports(tmp_path, 
     )
     chat = pinned_client(tmp_path, provider_stub)
     answer = chat.complete(FIRST)
-    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER)
+    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER, usage=REPLY_USAGE)
 
 
 def test_call_answered_from_the_cache_returns_the_model_and_provider_its_reply_reported(tmp_path, provider_stub):
@@ -207,7 +235,19 @@ def test_call_answered_from_the_cache_returns_the_model_and_provider_its_reply_r
     pinned_client(tmp_path, provider_stub).complete(FIRST)
     chat = pinned_client(tmp_path, provider_stub)
     answer = chat.complete(FIRST)
-    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER)
+    assert answer == Completion(content="GET /pets", model=SERVED_MODEL, provider=SERVED_PROVIDER, usage=REPLY_USAGE)
+
+
+def test_call_answered_from_the_cache_returns_the_usage_its_reply_reported(tmp_path, provider_stub):
+    provider_stub.answer(
+        "chat/completions",
+        200,
+        served_completion_body("GET /pets", DEEPSEEK, "DeepInfra", cost=0.25, reasoning_tokens=2),
+    )
+    pinned_client(tmp_path, provider_stub).complete(FIRST)
+    chat = pinned_client(tmp_path, provider_stub)
+    answer = chat.complete(FIRST)
+    assert answer.usage == Usage(prompt_tokens=12, output_tokens=3, reasoning_tokens=2, cost=0.25)
 
 
 @pytest.mark.parametrize("completion", CACHED_COMPLETIONS)

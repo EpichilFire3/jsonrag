@@ -54,6 +54,13 @@ input text, so the embedder conformance suite can run against the stub; any othe
 is answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of
 another scope builds its own through `make_provider_stub`.
 
+The stub can also stand in for OpenRouter for several models at once, as the P2-assembly gates need
+(.spec/p2-assembly-card.md, Failure 36 to 38, Addendum 8 requirement 72): a standing answer per
+requested model (a whole completion naming the model and the provider a test sets, its content chosen
+by the request's last user turn, or a refusal sent every time), OpenRouter's endpoint listing for a
+model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing credits balance. A scripted
+answer still goes first; a standing answer serves what no script does.
+
 The wire-fault endpoint is shared by the remote-client tests that need a fault the provider stub cannot
 make: a connection dropped or reset, or a reply cut short. It lives in tests/wire_faults.py, beside this
 file, whose actions a test file imports for its parametrize tables; `faulty_endpoint` builds started
@@ -61,10 +68,14 @@ endpoints from those actions, one per attempt, and stops them when the test ends
 
 The network guard `no_hosted_endpoint` is shared too. It refuses every IPv4 and IPv6 connection the
 test process opens. A directory switches it on for all of its tests (tests/retrieval), or a test
-takes it by name (the GPU cache filler's upload tests).
+takes it by name (the GPU cache filler's upload tests). `no_hosted_endpoint_off_loopback` is the same
+guard with this machine's loopback let through, for tests served by the provider stub, and a fixture
+of a wider scope raises the guard itself through `refuse_connections`, which also returns the
+addresses it refused.
 """
 
 import hashlib
+import ipaddress
 import json
 import math
 import re
@@ -73,6 +84,7 @@ import socket
 import subprocess
 import threading
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -198,26 +210,64 @@ class HostedEndpointCalled(BaseException):
     library's `except Exception` fallback can swallow it."""
 
 
+def is_never_allowed(address):
+    """No address is allowed: the guard refuses every connection."""
+    return False
+
+
+def is_on_loopback(address):
+    """Whether a socket address names this machine's loopback: 127.0.0.0/8, ::1 or localhost."""
+    host = str(address[0]).split("%")[0]
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def refuse_connections(patch, allows=is_never_allowed):
+    """Refuse, for as long as patch holds, every IPv4 and IPv6 connection to an address `allows` does not
+    accept, noting each refused address in the list returned. A refused connection raises
+    HostedEndpointCalled."""
+    attempts = []
+    network_families = (socket.AF_INET, socket.AF_INET6)
+
+    def guard(original):
+        def attempt(sock, address):
+            if sock.family in network_families and not allows(address):
+                attempts.append(address)
+                raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
+            return original(sock, address)
+
+        return attempt
+
+    patch.setattr(socket.socket, "connect", guard(socket.socket.connect))
+    patch.setattr(socket.socket, "connect_ex", guard(socket.socket.connect_ex))
+    return attempts
+
+
+@pytest.fixture(name="refuse_connections", scope="session")
+def refuse_connections_fixture():
+    """refuse_connections, for a fixture of another scope than one test: call it with a MonkeyPatch it
+    holds for as long as the guard should stand, and read the refused addresses from the list it returns."""
+    return refuse_connections
+
+
 @pytest.fixture
 def no_hosted_endpoint(monkeypatch):
     """Refuses every IPv4 and IPv6 connection for the length of one test, and returns the exception a
     refused connection raises."""
-    connect = socket.socket.connect
-    connect_ex = socket.socket.connect_ex
-    network_families = (socket.AF_INET, socket.AF_INET6)
+    refuse_connections(monkeypatch)
+    return HostedEndpointCalled
 
-    def refuse_connect(sock, address):
-        if sock.family in network_families:
-            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
-        return connect(sock, address)
 
-    def refuse_connect_ex(sock, address):
-        if sock.family in network_families:
-            raise HostedEndpointCalled(f"a test tried to reach the hosted endpoint {address!r}")
-        return connect_ex(sock, address)
-
-    monkeypatch.setattr(socket.socket, "connect", refuse_connect)
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse_connect_ex)
+@pytest.fixture
+def no_hosted_endpoint_off_loopback(monkeypatch):
+    """Refuses every IPv4 and IPv6 connection to an address off this machine's loopback for the length of
+    one test, so a test served by the provider stub reaches it and nothing else; returns the exception a
+    refused connection raises."""
+    refuse_connections(monkeypatch, allows=is_on_loopback)
     return HostedEndpointCalled
 
 
@@ -547,6 +597,10 @@ ENDPOINTS = {
 }
 EMBEDDING_MODEL = "openai/text-embedding-3-small"
 CHAT_MODEL = "meta-llama/llama-3.3-70b-instruct"
+# The content of a standing answer to a user turn a test gave no content for: no grader of a request
+# accepts it, phase 0's included.
+UNSCRIPTED_CONTENT = "not json"
+LISTED_ENDPOINTS = re.compile(rf"{API_ROOT}/models/(?P<model>.+)/endpoints")
 
 
 @dataclass(frozen=True)
@@ -586,6 +640,9 @@ class ProviderStub:
     def __init__(self) -> None:
         self.received: list[Received] = []
         self._scripts: dict[str, deque[Answer]] = {endpoint: deque() for endpoint in ENDPOINTS.values()}
+        self._models: dict[str, Callable[[dict], Answer]] = {}
+        self._listings: dict[str, str] = {}
+        self._balance: str | None = None
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(self))
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
@@ -624,29 +681,99 @@ class ProviderStub:
         }
         self.answer("embeddings", 200, json.dumps(payload), times=times)
 
-    def answer_completion(self, content: str, *, cost: float, times: int = 1) -> None:
-        """Script a successful chat completion answering with content, priced at cost."""
-        payload = {
-            "id": "gen-1762905600-stub",
-            "provider": "DeepInfra",
-            "model": CHAT_MODEL,
-            "object": "chat.completion",
-            "created": 1762905600,
-            "choices": [
-                {
-                    "index": 0,
-                    "finish_reason": "stop",
-                    "message": {"role": "assistant", "content": content},
-                }
-            ],
-            "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": cost},
-        }
-        self.answer("chat/completions", 200, json.dumps(payload), times=times)
+    def answer_completion(
+        self,
+        content: str,
+        *,
+        cost: float,
+        times: int = 1,
+        model: str = CHAT_MODEL,
+        provider: str = "DeepInfra",
+    ) -> None:
+        """Script a successful chat completion answering with content, priced at cost, reporting model
+        and provider as the ones that served it."""
+        body = build_completion_body(content, model=model, provider=provider, cost=cost)
+        self.answer("chat/completions", 200, body, times=times)
 
     def answer_credits(self, total_credits: float, total_usage: float) -> None:
         """Script one answer of OpenRouter's credits endpoint."""
         payload = {"data": {"total_credits": total_credits, "total_usage": total_usage}}
         self.answer("credits", 200, json.dumps(payload))
+
+    def answer_model(
+        self,
+        model: str,
+        *,
+        provider: str,
+        contents: dict[str, str] | None = None,
+        output_tokens: int = 3,
+        reasoning_tokens: int | None = None,
+        cost: float = 0.0,
+    ) -> None:
+        """Answer every chat completion request for model that no script answers with a whole completion
+        reporting model and provider: its content is contents' entry for the request's last user turn, or
+        UNSCRIPTED_CONTENT; its usage reports 12 prompt tokens, output_tokens completion tokens
+        (reasoning_tokens of them reasoning, when given) and cost. Replaces the model's standing answer."""
+        replies = dict(contents or {})
+
+        def build(request):
+            users = [message["content"] for message in request["messages"] if message["role"] == "user"]
+            content = replies.get(users[-1] if users else "", UNSCRIPTED_CONTENT)
+            body = build_completion_body(
+                content,
+                model=model,
+                provider=provider,
+                cost=cost,
+                output_tokens=output_tokens,
+                reasoning_tokens=reasoning_tokens,
+            )
+            return Answer(200, body, "application/json")
+
+        with self._lock:
+            self._models[model] = build
+
+    def refuse_model(self, model: str, status: int, body: str) -> None:
+        """Answer every chat completion request for model that no script answers with status and body,
+        sent verbatim. Replaces the model's standing answer."""
+        with self._lock:
+            self._models[model] = lambda request: Answer(status, body, "application/json")
+
+    def list_endpoints(self, model: str, *endpoints: tuple[str, str | None, float, float]) -> None:
+        """Answer GET /api/v1/models/<model>/endpoints with OpenRouter's listing of the model's endpoints,
+        each given as (provider name, quantization, prompt price, completion price) in USD per token, in
+        the order given, every field OpenRouter documents."""
+        payload = {
+            "data": {
+                "id": model,
+                "name": model,
+                "created": 1762905600,
+                "description": "A model served through the stub.",
+                "architecture": {
+                    "tokenizer": "Other",
+                    "instruct_type": None,
+                    "modality": "text->text",
+                    "input_modalities": ["text"],
+                    "output_modalities": ["text"],
+                },
+                "endpoints": [build_listed_endpoint(model, *endpoint) for endpoint in endpoints],
+            }
+        }
+        with self._lock:
+            self._listings[model] = json.dumps(payload)
+
+    def answer_credits_always(self, total_credits: float, total_usage: float) -> None:
+        """Answer every credits request that no script answers with the balance given."""
+        with self._lock:
+            self._balance = json.dumps({"data": {"total_credits": total_credits, "total_usage": total_usage}})
+
+    def read_chat_requests(self) -> list:
+        """The JSON body of each chat completion request the stub received, in the order received."""
+        with self._lock:
+            return [
+                received.body
+                for received in self.received
+                if (received.method, received.path) == ("POST", f"{API_ROOT}/chat/completions")
+            ]
 
     def respond(self, method: str, path: str, raw: bytes) -> Answer:
         body = json.loads(raw) if raw else None
@@ -659,8 +786,90 @@ class ProviderStub:
             return scripted
         if endpoint == "embeddings":
             return _embeddings_for(body)
+        standing = self._find_standing_answer(method, path, endpoint, body)
+        if standing is not None:
+            return standing
         unhandled = {"error": {"message": f"no answer scripted for {method} {path}", "code": 404}}
         return Answer(404, json.dumps(unhandled), "application/json")
+
+    def _find_standing_answer(self, method: str, path: str, endpoint: str | None, body) -> Answer | None:
+        """The standing answer to a request no script answers, or None when there is none."""
+        listed = LISTED_ENDPOINTS.fullmatch(path)
+        with self._lock:
+            model_answer = self._models.get(body.get("model")) if isinstance(body, dict) else None
+            listing = self._listings.get(listed.group("model")) if method == "GET" and listed else None
+            balance = self._balance
+        if endpoint == "chat/completions" and model_answer is not None:
+            return model_answer(body)
+        if endpoint == "credits" and balance is not None:
+            return Answer(200, balance, "application/json")
+        if listing is not None:
+            return Answer(200, listing, "application/json")
+        return None
+
+
+def build_completion_body(
+    content: str,
+    *,
+    model: str,
+    provider: str,
+    cost: float,
+    output_tokens: int = 3,
+    reasoning_tokens: int | None = None,
+) -> str:
+    """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones
+    that served it; its usage reports 12 prompt tokens, output_tokens completion tokens, with
+    completion_tokens_details naming reasoning_tokens when given, and cost."""
+    usage: dict[str, object] = {
+        "prompt_tokens": 12,
+        "completion_tokens": output_tokens,
+        "total_tokens": 12 + output_tokens,
+        "cost": cost,
+    }
+    if reasoning_tokens is not None:
+        usage["completion_tokens_details"] = {"reasoning_tokens": reasoning_tokens}
+    payload = {
+        "id": "gen-1762905600-stub",
+        "provider": provider,
+        "model": model,
+        "object": "chat.completion",
+        "created": 1762905600,
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "message": {"role": "assistant", "content": content},
+            }
+        ],
+        "usage": usage,
+    }
+    return json.dumps(payload)
+
+
+def build_listed_endpoint(model, provider, quantization, prompt, completion):
+    """One endpoint of OpenRouter's listing of a model, every field it documents, prices in USD per token."""
+    return {
+        "name": f"{provider} | {model}",
+        "model_name": model,
+        "context_length": 131072,
+        "pricing": {
+            "prompt": prompt,
+            "completion": completion,
+            "request": 0.0,
+            "image": 0.0,
+            "web_search": 0.0,
+            "internal_reasoning": 0.0,
+        },
+        "provider_name": provider,
+        "tag": provider.lower(),
+        "quantization": quantization,
+        "max_completion_tokens": 32768,
+        "max_prompt_tokens": None,
+        "supported_parameters": ["max_tokens", "temperature", "seed", "reasoning", "include_reasoning"],
+        "status": 0,
+        "uptime_last_30m": 99.5,
+        "supports_implicit_caching": False,
+    }
 
 
 def _embeddings_for(body) -> Answer:

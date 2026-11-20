@@ -4,32 +4,30 @@ and 2's spend half).
 Before the measured run the gates send through OpenRouter: if a request is refused under the routing, including
 `data_collection: "deny"`, or does not resolve to the pinned provider, the run stops and the user decides; when logged
 cost reaches USD 3.00, the run stops. gates.send is the one door every gate request goes through, and it raises
-GateStopped for each of those. Providers are compared by name (implementer ruling D7): the reply names the provider
-OpenRouter reports for the endpoint, "DeepInfra", "Novita" or "Groq", as tests/remote/test_pinned_request_settings.py
-uses them.
+GateStopped for each of those, with the client's own failure (ProviderError, SpendCapReached) kept as its cause.
+Providers are compared by name (implementer ruling D7): the reply names the provider OpenRouter reports for the
+endpoint, "DeepInfra", "Novita" or "Groq" (tests/p2_assembly/gate_stub.py).
 
-Answers come from the provider stub in tests/conftest.py on 127.0.0.1, and loopback_only refuses any other connection,
-so no request reaches OpenRouter or Groq. A refusal is scripted ahead of a whole 200 reply, so a gate that retried the
-refusal would be answered and the test would fail.
+A pinned provider that never answers is not a stop: the client's RunPaused pauses the run, which resumes from the
+response cache (requirements 39 and 45, round 3 R3-1), so it leaves gates.send unchanged.
+
+Answers come from the provider stub in tests/conftest.py on 127.0.0.1, scripted per attempt, and
+no_hosted_endpoint_off_loopback refuses any other connection, so no request reaches OpenRouter or Groq. A refusal is
+scripted ahead of a whole 200 reply, so a gate that retried the refusal would be answered and the test would fail.
 """
 
-import json
-
 import pytest
+from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
 
-from jsonrag_eval.clients import ChatMessage, ClientFactory
+from jsonrag_eval.clients import ChatMessage
+from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog, SpendCapReached
-from p2_assembly.gates import Endpoint, GateStopped, send
+from p2_assembly.gates import GateStopped, send
 
-pytestmark = pytest.mark.usefixtures("loopback_only")
+pytestmark = pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
 
-API_KEY = "sk-or-v1-stub"
-OPEN_WORKLOAD = "w-guru"
 HARD_CAP = 3.0
-DEEPSEEK = "deepseek/deepseek-v4.1-flash"
-GEMMA = "google/gemma-4-31b-it"
-GPT_OSS = "openai/gpt-oss-20b"
-REPLY_PROVIDER = {DEEPSEEK: "DeepInfra", GEMMA: "Novita", GPT_OSS: "Groq"}
+REPLY_COST = 0.125
 QUESTION = (ChatMessage(role="user", content="Which operation lists the pets?"),)
 DATA_POLICY_REFUSAL = (
     '{"error": {"message": "No endpoints found matching your data policy (Paid model training). '
@@ -64,106 +62,98 @@ LOGGED_AT_OR_ABOVE_THE_CAP = [
 ]
 
 
-def completion_body(content, model, provider, *, cost=0.125):
-    """A whole OpenRouter chat completion answering with content, reporting model and provider as the ones that
-    served it."""
-    payload = {
-        "id": "gen-1763510400-stub",
-        "provider": provider,
-        "model": model,
-        "object": "chat.completion",
-        "created": 1763510400,
-        "choices": [
-            {
-                "index": 0,
-                "finish_reason": "stop",
-                "message": {"role": "assistant", "content": content},
-            }
-        ],
-        "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15, "cost": cost},
-    }
-    return json.dumps(payload)
+@pytest.fixture
+def make_gate_client(tmp_path, provider_stub, make_gate_endpoint):
+    """Make the client a gate sends on for a model: the gate endpoint bound for the stub over the cost log given (an
+    empty one capped at USD 3.00 when none is), with a cache directory of the gate's own."""
 
+    def make(model, cost_log=None):
+        log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
+        cache = tmp_path / "gate-cache"
+        cache.mkdir(exist_ok=True)
+        return make_gate_endpoint(provider_stub, log).make_client(model, cache)
 
-def cost_log_with_spend(path, logged):
-    """A cost log at path, capped at USD 3.00, that already holds one paid DeepSeek call of logged dollars. The append
-    that brings the logged total to the cap writes its row and then raises SpendCapReached
-    (tests/remote/test_spend_control.py), so that stop is the arrangement here, not the behaviour under test."""
-    log = CostLog(path, hard_cap=HARD_CAP)
-    try:
-        log.append(logged, False, model=DEEPSEEK, provider="DeepInfra")
-    except SpendCapReached:
-        return log
-    return log
-
-
-def gate_client(tmp_path, provider_stub, model, cost_log=None):
-    """The client a gate sends on for model: an endpoint bound for the stub over an open workload's client factory,
-    with a zero backoff base and a cache directory of the gate's own."""
-    log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
-    endpoint = Endpoint(
-        factory=ClientFactory(OPEN_WORKLOAD, log),
-        api_key=API_KEY,
-        base_url=provider_stub.base_url,
-        backoff=0.0,
-    )
-    cache = tmp_path / "gate-cache"
-    cache.mkdir(exist_ok=True)
-    return endpoint.client(model, cache)
+    return make
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_gate_send_returns_the_reply_of_the_pinned_provider(model, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", model, REPLY_PROVIDER[model]))
-    client = gate_client(tmp_path, provider_stub, model)
+def test_gate_send_returns_the_reply_of_the_pinned_provider(model, provider_stub, make_gate_client):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=model, provider=REPLY_PROVIDER[model])
+    client = make_gate_client(model)
     assert send(client, model, QUESTION).content == "GET /pets"
 
 
 @pytest.mark.parametrize(("model", "provider"), OTHER_PROVIDERS)
-def test_gate_send_stops_on_a_reply_from_a_provider_other_than_the_pin(model, provider, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", model, provider))
-    client = gate_client(tmp_path, provider_stub, model)
+def test_gate_send_stops_on_a_reply_from_a_provider_other_than_the_pin(
+    model, provider, provider_stub, make_gate_client
+):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=model, provider=provider)
+    client = make_gate_client(model)
     with pytest.raises(GateStopped):
         send(client, model, QUESTION)
 
 
 @pytest.mark.parametrize(("status", "body"), ROUTING_REFUSALS)
-def test_gate_send_stops_on_a_request_refused_under_the_routing(status, body, tmp_path, provider_stub):
+def test_gate_send_stops_on_a_request_refused_under_the_routing(status, body, provider_stub, make_gate_client):
     provider_stub.answer("chat/completions", status, body)
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", GEMMA, REPLY_PROVIDER[GEMMA]))
-    client = gate_client(tmp_path, provider_stub, GEMMA)
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=GEMMA, provider=REPLY_PROVIDER[GEMMA])
+    client = make_gate_client(GEMMA)
     with pytest.raises(GateStopped):
         send(client, GEMMA, QUESTION)
 
 
-def test_gate_send_routes_with_data_collection_denied(tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", GEMMA, REPLY_PROVIDER[GEMMA]))
-    client = gate_client(tmp_path, provider_stub, GEMMA)
+@pytest.mark.parametrize(("status", "body"), ROUTING_REFUSALS)
+def test_gate_send_stop_on_a_refusal_keeps_the_provider_error_as_its_cause(
+    status, body, provider_stub, make_gate_client
+):
+    provider_stub.answer("chat/completions", status, body)
+    client = make_gate_client(GEMMA)
+    with pytest.raises(GateStopped) as stopped:
+        send(client, GEMMA, QUESTION)
+    assert type(stopped.value.__cause__).__name__ == "ProviderError"
+
+
+def test_gate_send_routes_with_data_collection_denied(provider_stub, make_gate_client):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=GEMMA, provider=REPLY_PROVIDER[GEMMA])
+    client = make_gate_client(GEMMA)
     send(client, GEMMA, QUESTION)
-    assert provider_stub.received[0].body["provider"].get("data_collection") == "deny"
+    assert provider_stub.read_chat_requests()[0]["provider"].get("data_collection") == "deny"
 
 
 @pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_gate_send_stops_when_logged_cost_has_reached_the_cap(logged, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, REPLY_PROVIDER[DEEPSEEK]))
-    cost_log = cost_log_with_spend(tmp_path / "costs.tsv", logged)
-    client = gate_client(tmp_path, provider_stub, DEEPSEEK, cost_log)
+def test_gate_send_stops_when_logged_cost_has_reached_the_cap(
+    logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
+):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
     with pytest.raises(GateStopped):
         send(client, DEEPSEEK, QUESTION)
 
 
 @pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_gate_send_sends_nothing_when_logged_cost_has_reached_the_cap(logged, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, REPLY_PROVIDER[DEEPSEEK]))
-    cost_log = cost_log_with_spend(tmp_path / "costs.tsv", logged)
-    client = gate_client(tmp_path, provider_stub, DEEPSEEK, cost_log)
+def test_gate_send_stop_at_the_cap_keeps_spend_cap_reached_as_its_cause(
+    logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
+):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
+    with pytest.raises(GateStopped) as stopped:
+        send(client, DEEPSEEK, QUESTION)
+    assert isinstance(stopped.value.__cause__, SpendCapReached)
+
+
+@pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
+def test_gate_send_sends_nothing_when_logged_cost_has_reached_the_cap(
+    logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
+):
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
     with pytest.raises(GateStopped):
         send(client, DEEPSEEK, QUESTION)
     assert provider_stub.received == []
 
 
-def test_gate_send_stops_when_the_pinned_provider_never_answers(tmp_path, provider_stub):
+def test_gate_send_pauses_the_run_when_the_pinned_provider_never_answers(provider_stub, make_gate_client):
     provider_stub.answer("chat/completions", 503, TRANSIENT_BODY, times=8)
-    client = gate_client(tmp_path, provider_stub, GPT_OSS)
-    with pytest.raises(GateStopped):
+    client = make_gate_client(GPT_OSS)
+    with pytest.raises(RunPaused):
         send(client, GPT_OSS, QUESTION)

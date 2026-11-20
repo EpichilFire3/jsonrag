@@ -6,30 +6,33 @@ run stops and the user decides. Phase 0's first sample is 33 of 40 valid
 (experiments/phase_0/P0-llm-screen/runs/small.tsv), and one task is 2.5 points: 32, 33 and 34 valid are within 3 points
 and pass; 31 and 35 are 5 points off and stop, and so does a check where no reply is valid, 82.5 points off.
 
+On a stop the check records that it did not pass and raises the GateStopped itself, a refusal's ProviderError kept as
+its cause (round 3 R3-3). A pinned provider that never answers pauses the run instead: RunPaused leaves the check with
+no record written, and a rerun resumes from its cache (requirements 39 and 45, round 3 R3-1).
+
 phase_0 reads phase 0's harness by path over the built corpus, read-only data read for real (tests/p2_assembly/
-conftest.py). The no-valid-reply cases are answered by the provider stub in tests/conftest.py, every reply naming
-gpt-oss-20b and Groq, the provider OpenRouter reports for its pinned endpoint, in words no grader of a request accepts.
-The counted cases are answered by GateStub (tests/p2_assembly/gate_stub.py) by each task's user turn: the first N tasks
-in phase 0's file order get the request phase 0's own selftest builds for the task's gold operation, which phase 0's
-grader accepts, and the rest get "not json". loopback_only refuses any other connection, so no request reaches
-OpenRouter or Groq.
+conftest.py). Replies come from the provider stub in tests/conftest.py standing in for OpenRouter (openrouter_stub),
+every reply naming gpt-oss-20b and Groq, the provider OpenRouter reports for its pinned endpoint. Unless a test says
+otherwise every reply is "not json", which phase 0's grader grades invalid; the counted cases answer the first N tasks
+in phase 0's file order with the request phase 0's own selftest builds for the task's gold operation (Phase0.
+build_gold_request, Python's global random seeded first), which the grader accepts. no_hosted_endpoint_off_loopback
+refuses any other connection, so no request reaches OpenRouter or Groq.
 
 Ruling D7 adds a free regression check: phase 0's 40 tasks re-render to the input token counts phase 0 recorded.
 """
 
-import json
 import re
 
 import pytest
-from gate_stub import bridge_contents, valid_reply
+from gate_stub import GPT_OSS, REPLY_PROVIDER
 
-from jsonrag_eval.clients import ClientFactory
+from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog
-from p2_assembly.bridge_check import run_bridge_check
-from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, Endpoint, GateError, GateStopped, require_gates
+from p2_assembly.bridge_check import BridgeRecord, run_bridge_check
+from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
 from p2_assembly.phase_0 import check_input_tokens, read_first_sample
 
-pytestmark = pytest.mark.usefixtures("loopback_only")
+pytestmark = pytest.mark.usefixtures("no_hosted_endpoint_off_loopback")
 
 WITHIN_3_POINTS = [
     pytest.param(32, id="32-valid-one-task-below"),
@@ -42,146 +45,141 @@ MORE_THAN_3_POINTS = [
     pytest.param(35, id="35-valid-two-tasks-above"),
 ]
 
-API_KEY = "sk-or-v1-stub"
-OPEN_WORKLOAD = "w-guru"
 HARD_CAP = 3.0
-GPT_OSS = "openai/gpt-oss-20b"
-TASKS = 40
-INVALID_REPLY = "I cannot help with that request."
-# Each reply's cost, binary-exact: 40 of them are about USD 0.00004, far below the cap.
-REPLY_COST = 2**-20
+DATA_POLICY_REFUSAL = (
+    '{"error": {"message": "No endpoints found matching your data policy (Paid model training). '
+    'Configure: https://openrouter.ai/settings/privacy", "code": 404}}'
+)
+TRANSIENT_BODY = '{"error": {"message": "Provider returned error", "code": 503}}'
 
 
-def bridge_reply(content):
-    """A whole OpenRouter chat completion from gpt-oss-20b on Groq, answering with content."""
-    payload = {
-        "id": "gen-1763510400-stub",
-        "provider": "Groq",
-        "model": GPT_OSS,
-        "object": "chat.completion",
-        "created": 1763510400,
-        "choices": [
-            {
-                "index": 0,
-                "finish_reason": "stop",
-                "message": {"role": "assistant", "content": content},
-            }
-        ],
-        "usage": {"prompt_tokens": 412, "completion_tokens": 9, "total_tokens": 421, "cost": REPLY_COST},
-    }
-    return json.dumps(payload)
+@pytest.fixture
+def bridge_endpoint(tmp_path, openrouter_stub, make_gate_endpoint):
+    """The endpoint the bridge check sends through: bound for the stub, over an empty cost log capped at USD 3.00."""
+    return make_gate_endpoint(openrouter_stub, CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP))
 
 
-def invalid_bridge(tmp_path, provider_stub):
-    """The stub scripted to answer all 40 tasks with a reply no grader accepts, and the endpoint and gate directory a
-    bridge check is given."""
-    provider_stub.answer("chat/completions", 200, bridge_reply(INVALID_REPLY), times=TASKS)
-    endpoint = Endpoint(
-        factory=ClientFactory(OPEN_WORKLOAD, CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)),
-        api_key=API_KEY,
-        base_url=provider_stub.base_url,
-        backoff=0.0,
-    )
+@pytest.fixture
+def gate_directory(tmp_path):
+    """The empty directory the gates record in for one test."""
     directory = tmp_path / "gates"
     directory.mkdir()
-    return endpoint, directory
+    return directory
 
 
-def chat_requests(provider_stub):
-    """The JSON bodies of the chat completion requests the stub received, in order."""
-    return [received.body for received in provider_stub.received if received.path.endswith("/chat/completions")]
-
-
-def test_bridge_check_stops_when_no_reply_is_valid(phase_0, tmp_path, provider_stub):
-    endpoint, directory = invalid_bridge(tmp_path, provider_stub)
+def test_bridge_check_stops_when_no_reply_is_valid(phase_0, bridge_endpoint, gate_directory):
     with pytest.raises(GateStopped):
-        run_bridge_check(endpoint, phase_0, directory)
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
 
 
-def test_bridge_check_sends_phase_0s_40_tasks(phase_0, tmp_path, provider_stub):
-    endpoint, directory = invalid_bridge(tmp_path, provider_stub)
+def test_bridge_check_sends_phase_0s_40_tasks(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
     with pytest.raises(GateStopped):
-        run_bridge_check(endpoint, phase_0, directory)
-    assert len(chat_requests(provider_stub)) == 40
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    assert len(openrouter_stub.read_chat_requests()) == 40
 
 
-def test_bridge_check_routes_every_task_to_groq(phase_0, tmp_path, provider_stub):
-    endpoint, directory = invalid_bridge(tmp_path, provider_stub)
+def test_bridge_check_routes_every_task_to_groq(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
     with pytest.raises(GateStopped):
-        run_bridge_check(endpoint, phase_0, directory)
-    routed = [[("groq" in name.lower()) for name in body["provider"]["order"]] for body in chat_requests(provider_stub)]
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    routed = [
+        [("groq" in name.lower()) for name in body["provider"]["order"]]
+        for body in openrouter_stub.read_chat_requests()
+    ]
     assert routed == [[True]] * 40
 
 
-def test_bridge_check_sends_phase_0s_own_render_of_each_task(phase_0, tmp_path, provider_stub):
-    expected = sorted(phase_0.user_text(task) for task in phase_0.tasks())
-    endpoint, directory = invalid_bridge(tmp_path, provider_stub)
+def test_bridge_check_sends_phase_0s_own_render_of_each_task(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
+    expected = sorted(phase_0.build_user_text(task) for task in phase_0.read_tasks())
     with pytest.raises(GateStopped):
-        run_bridge_check(endpoint, phase_0, directory)
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
     sent = sorted(
         message["content"]
-        for body in chat_requests(provider_stub)
+        for body in openrouter_stub.read_chat_requests()
         for message in body["messages"]
         if message["role"] == "user"
     )
     assert sent == expected
 
 
-def test_stopped_bridge_check_leaves_the_measured_run_refused(phase_0, tmp_path, provider_stub):
-    endpoint, directory = invalid_bridge(tmp_path, provider_stub)
+def test_stopped_bridge_check_leaves_the_measured_run_refused(phase_0, bridge_endpoint, gate_directory):
     with pytest.raises(GateStopped):
-        run_bridge_check(endpoint, phase_0, directory)
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
     with pytest.raises(GateError, match=re.escape(BRIDGE_CHECK)):
-        require_gates(directory)
+        require_gates(gate_directory)
 
 
-def counted_bridge(tmp_path, gate_stub, phase_0, phase_0_selftest, valid):
-    """The bridge check run against GateStub with `valid` of the 40 tasks answered validly, recording in the test's
-    gate directory."""
-    gate_stub.contents = bridge_contents(phase_0, phase_0_selftest, valid)
-    endpoint = Endpoint(
-        factory=ClientFactory(OPEN_WORKLOAD, CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)),
-        api_key=API_KEY,
-        base_url=gate_stub.base_url,
-        backoff=0.0,
-    )
-    directory = tmp_path / "gates"
-    directory.mkdir(exist_ok=True)
-    return run_bridge_check(endpoint, phase_0, directory)
+def test_stopped_bridge_check_records_that_it_did_not_pass(phase_0, bridge_endpoint, gate_directory, list_record_files):
+    with pytest.raises(GateStopped):
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    records = [read_gate_record(BridgeRecord, path) for path in list_record_files(gate_directory)]
+    assert [record.has_passed for record in records] == [False]
 
 
-def test_selftest_replies_are_valid_under_phase_0s_grader(phase_0, phase_0_selftest):
-    tasks = phase_0.tasks()
-    graded = [phase_0.is_valid(task, valid_reply(phase_0, phase_0_selftest, task)) for task in tasks]
+def test_bridge_check_stop_on_a_refusal_keeps_the_provider_error_as_its_cause(
+    phase_0, openrouter_stub, bridge_endpoint, gate_directory
+):
+    openrouter_stub.refuse_model(GPT_OSS, 404, DATA_POLICY_REFUSAL)
+    with pytest.raises(GateStopped) as stopped:
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    assert type(stopped.value.__cause__).__name__ == "ProviderError"
+
+
+def test_bridge_check_pauses_the_run_when_the_pinned_provider_never_answers(
+    phase_0, openrouter_stub, bridge_endpoint, gate_directory
+):
+    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
+    with pytest.raises(RunPaused):
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+
+
+def test_paused_bridge_check_writes_no_record(
+    phase_0, openrouter_stub, bridge_endpoint, gate_directory, list_record_files
+):
+    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
+    with pytest.raises(RunPaused):
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    assert list_record_files(gate_directory) == []
+
+
+def test_gold_requests_are_valid_under_phase_0s_grader(phase_0, valid_bridge_replies):
+    graded = [phase_0.is_valid(task, reply) for task, reply in valid_bridge_replies]
     assert graded == [True] * 40
 
 
 @pytest.mark.parametrize("valid", WITHIN_3_POINTS)
 def test_bridge_check_passes_within_3_points_of_phase_0s_first_sample(
-    valid, tmp_path, gate_stub, phase_0, phase_0_selftest
+    valid, phase_0, openrouter_stub, bridge_endpoint, gate_directory, build_bridge_contents
 ):
-    record = counted_bridge(tmp_path, gate_stub, phase_0, phase_0_selftest, valid)
-    assert record.passed is True
+    openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=build_bridge_contents(valid))
+    record = run_bridge_check(bridge_endpoint, phase_0, gate_directory)
+    assert record.has_passed is True
 
 
 @pytest.mark.parametrize("valid", WITHIN_3_POINTS)
-def test_bridge_check_records_its_valid_count_beside_phase_0s(valid, tmp_path, gate_stub, phase_0, phase_0_selftest):
-    record = counted_bridge(tmp_path, gate_stub, phase_0, phase_0_selftest, valid)
+def test_bridge_check_records_its_valid_count_beside_phase_0s(
+    valid, phase_0, openrouter_stub, bridge_endpoint, gate_directory, build_bridge_contents
+):
+    openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=build_bridge_contents(valid))
+    record = run_bridge_check(bridge_endpoint, phase_0, gate_directory)
     assert (record.was_valid, record.is_valid) == (33, valid)
 
 
 @pytest.mark.parametrize("valid", MORE_THAN_3_POINTS)
 def test_bridge_check_stops_more_than_3_points_from_phase_0s_first_sample(
-    valid, tmp_path, gate_stub, phase_0, phase_0_selftest
+    valid, phase_0, openrouter_stub, bridge_endpoint, gate_directory, build_bridge_contents
 ):
+    openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=build_bridge_contents(valid))
     with pytest.raises(GateStopped):
-        counted_bridge(tmp_path, gate_stub, phase_0, phase_0_selftest, valid)
+        run_bridge_check(bridge_endpoint, phase_0, gate_directory)
 
 
-def test_passed_bridge_check_is_recorded_for_the_measured_run(tmp_path, gate_stub, phase_0, phase_0_selftest):
-    counted_bridge(tmp_path, gate_stub, phase_0, phase_0_selftest, 33)
+def test_passed_bridge_check_is_recorded_for_the_measured_run(
+    phase_0, openrouter_stub, bridge_endpoint, gate_directory, build_bridge_contents
+):
+    openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=build_bridge_contents(33))
+    run_bridge_check(bridge_endpoint, phase_0, gate_directory)
     with pytest.raises(GateError) as refused:
-        require_gates(tmp_path / "gates")
+        require_gates(gate_directory)
     message = str(refused.value)
     assert (BRIDGE_CHECK in message, DRY_RUN in message) == (False, True)
 

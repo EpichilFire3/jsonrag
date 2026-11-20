@@ -30,26 +30,31 @@ the step its limits hold at every reading and stands at 0 seconds until a W-BIG 
 seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
 
 The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
-send to a loopback stub only. loopback_only refuses every IPv4 and IPv6 connection to an address other than this
-machine's loopback for one test, so a gate that ignored the stub's base URL fails the test instead of reaching
-OpenRouter or Groq. The gate send, bridge check and dry run tests take it.
+send to a loopback stub only. The shared no_hosted_endpoint_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
+connection to an address other than this machine's loopback for one test, so a gate that ignored the stub's base URL
+fails the test instead of reaching OpenRouter or Groq. The gate send, bridge check, dry run and record tests take it.
 
-The gates' OpenRouter stand-in, GateStub (tests/p2_assembly/gate_stub.py), serves one test through gate_stub. The
-bridge check and dry run tests share phase 0's harness over the built corpus (phase_0), phase 0's selftest
-(phase_0_selftest), which makes valid bridge replies, and gate_inputs: the committed plan_2b.json and the inventory of
-every text the run may send, built from it over the built corpus once for the session.
+The gates' OpenRouter stand-in is the shared provider stub: openrouter_stub gives it, for one test, a standing answer
+from each pinned model's provider, the pinned endpoints' listing beside a decoy (tests/p2_assembly/gate_stub.py) and a
+credits balance. make_gate_endpoint builds the endpoint a gate sends through, bound for the stub, and
+build_spent_cost_log a cost log that already holds spend; the gate send and dry run tests share it. The bridge check,
+dry run and record tests share phase 0's harness over the built corpus (phase_0); valid_bridge_replies and
+build_bridge_contents, the replies phase 0's grader accepts, made by phase 0's own selftest through
+Phase0.build_gold_request with Python's global random seeded (the selftest draws pattern strings from it); gate_inputs,
+the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
+over the built corpus once for the session; and list_record_files, the record files a gate wrote in its directory.
 """
 
-import ipaddress
 import json
-import socket
+import random
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from gate_stub import GateStub, load_selftest
+from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
 
 from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.factual_tasks import select_factual_tasks
 from p2_assembly.operation_rows import OperationRow
 from p2_assembly.stage_limits import StageLimits
@@ -208,53 +213,71 @@ def late_after_w_big_clock_fixture():
     return LateAfterWBigClock
 
 
-class OffLoopbackConnection(BaseException):
-    """A test opened a connection to an address that is not this machine's loopback. A BaseException, so no
-    library's `except Exception` fallback can swallow it."""
-
-
-def on_loopback(address):
-    """Whether a socket address names this machine's loopback: 127.0.0.0/8, ::1 or localhost."""
-    host = str(address[0]).split("%")[0]
-    try:
-        return host == "localhost" or ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-@pytest.fixture
-def loopback_only(monkeypatch):
-    """Refuses every IPv4 and IPv6 connection to an address off this machine's loopback for one test, and returns
-    the exception a refused connection raises."""
-    network_families = (socket.AF_INET, socket.AF_INET6)
-
-    def guarded(original):
-        def attempt(sock, address):
-            if sock.family in network_families and not on_loopback(address):
-                raise OffLoopbackConnection(f"a test tried to leave the machine for {address!r}")
-            return original(sock, address)
-
-        return attempt
-
-    monkeypatch.setattr(socket.socket, "connect", guarded(socket.socket.connect))
-    monkeypatch.setattr(socket.socket, "connect_ex", guarded(socket.socket.connect_ex))
-    return OffLoopbackConnection
-
-
 COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
+GATE_API_KEY = "sk-or-v1-stub"
+OPEN_WORKLOAD = "w-guru"
+HARD_CAP = 3.0
+GATE_SEED = 20261109
 
 
 @pytest.fixture
-def gate_stub():
-    """The gates' OpenRouter stand-in, serving on a free loopback port for one test."""
-    stub = GateStub()
-    stub.start()
-    yield stub
-    stub.stop()
+def openrouter_stub(provider_stub):
+    """The provider stub standing in for OpenRouter for the three pinned models, for one test: each model's chat
+    requests answered by its pinned provider (UNSCRIPTED_CONTENT, 3 output tokens, no cost), each pinned endpoint
+    listed at no cost after the decoy, and a standing balance of USD 10."""
+    answer_every_pinned_model(provider_stub)
+    list_pinned_endpoints(provider_stub, 0.0, 0.0)
+    provider_stub.answer_credits_always(10.0, 0.0)
+    return provider_stub
+
+
+def build_spent_cost_log(path, logged):
+    """A cost log at path, capped at USD 3.00, that already holds one paid DeepSeek call of logged dollars. The append
+    that brings the logged total to the cap writes its row and then raises SpendCapReached
+    (tests/remote/test_spend_control.py), so that stop is the arrangement here, not the behaviour under test."""
+    log = CostLog(path, hard_cap=HARD_CAP)
+    try:
+        log.append(logged, False, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    except SpendCapReached:
+        return log
+    return log
+
+
+@pytest.fixture(name="build_spent_cost_log", scope="session")
+def build_spent_cost_log_fixture():
+    """build_spent_cost_log, for tests: a cost log already holding logged dollars of spend."""
+    return build_spent_cost_log
+
+
+def list_record_files(directory):
+    """The files directly in a gate's directory, by name: the gates' records (ledger round 3 ruling: a record is a
+    file in the directory it is given, a gate's reply cache a directory of its own)."""
+    return sorted(path for path in directory.iterdir() if path.is_file())
+
+
+@pytest.fixture(name="list_record_files", scope="session")
+def list_record_files_fixture():
+    """list_record_files, for tests: the record files a gate wrote in its directory."""
+    return list_record_files
 
 
 # The gate fixtures import the gate modules when first used, so a gate module that fails to import fails the gate tests
 # that take them and leaves the rest of the directory's collection alone.
+
+
+@pytest.fixture(name="make_gate_endpoint", scope="session")
+def make_gate_endpoint_fixture():
+    """Build the endpoint a gate sends through: an open workload's client factory over the cost log given, bound for
+    the stub given, with a zero backoff base."""
+    from jsonrag_eval.clients import ClientFactory
+    from p2_assembly.gates import Endpoint
+
+    def make_gate_endpoint(stub, cost_log):
+        return Endpoint(
+            factory=ClientFactory(OPEN_WORKLOAD, cost_log), api_key=GATE_API_KEY, base_url=stub.base_url, backoff=0.0
+        )
+
+    return make_gate_endpoint
 
 
 @pytest.fixture(scope="session")
@@ -265,16 +288,41 @@ def phase_0(corpus_root):
     return load_phase_0(corpus_root)
 
 
+def build_valid_reply(phase_0, task):
+    """A reply phase 0's grader accepts for task: the request phase 0's selftest builds for the task's gold operation,
+    as JSON. The selftest draws from Python's global random, so it is seeded first and its state restored after."""
+    state = random.getstate()
+    random.seed(GATE_SEED)
+    try:
+        request = phase_0.build_gold_request(task)
+    finally:
+        random.setstate(state)
+    return json.dumps(request)
+
+
 @pytest.fixture(scope="session")
-def phase_0_selftest():
-    """Phase 0's selftest module, whose build_request makes a reply phase 0's grader accepts."""
-    return load_selftest()
+def valid_bridge_replies(phase_0):
+    """Phase 0's 40 tasks in its file order, each with a reply phase 0's grader accepts, as (task, reply)."""
+    return [(task, build_valid_reply(phase_0, task)) for task in phase_0.read_tasks()]
+
+
+@pytest.fixture(scope="session")
+def build_bridge_contents(phase_0, valid_bridge_replies):
+    """Build the contents the stub answers the bridge check with: a valid reply for the first `valid` of phase 0's
+    tasks in its file order, by the task's user turn. The stub answers every other task with UNSCRIPTED_CONTENT,
+    which phase 0's grader grades invalid."""
+
+    def build_bridge_contents(valid):
+        return {phase_0.build_user_text(task): reply for task, reply in valid_bridge_replies[:valid]}
+
+    return build_bridge_contents
 
 
 @pytest.fixture(scope="session")
 def gate_inputs(corpus_root, phase_0):
-    """The committed plan and the inventory of every text the run may send, built over the built corpus."""
-    from p2_assembly.dry_run import build_inventory, convergence_candidates
+    """The committed plan, each task operation's text under the plan's cells and the convergence candidates, and the
+    inventory of every text the run may send, built over the built corpus."""
+    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
     from p2_assembly.plan_2b import read_plan
     from p2_assembly.prompts import TaskPrompts, render_task_texts
 
@@ -282,7 +330,7 @@ def gate_inputs(corpus_root, phase_0):
     texts = render_task_texts(
         corpus_root,
         [*plan.request_tasks, *plan.factual_tasks],
-        [*plan.cells, *convergence_candidates(plan)],
+        [*plan.cells, *list_convergence_candidates(plan)],
     )
     inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
-    return SimpleNamespace(plan=plan, inventory=inventory)
+    return SimpleNamespace(plan=plan, texts=texts, inventory=inventory)

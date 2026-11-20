@@ -1,5 +1,5 @@
 """The no-spend preflight (.spec/p2-assembly-card.md, Technical constraints, Addendum 4 requirement 56, Addendum 5
-requirements 63 and 64; ticket #65 criterion 4, implementer ruling D7).
+requirements 63 and 64; ticket #65 criterion 4, implementer ruling D7; round 3 R3-3, R3-7, R3-8 and R3-10).
 
 A no-spend preflight runs every per-operation step of both stages on the corpus's worst-case inputs before the recorded
 run, and makes no paid call. It runs the stage 2a estimator over every step stage 2a runs and writes the ceiling record:
@@ -7,22 +7,30 @@ the estimate, the ceiling, the steps timed, the sample and the commit it ran at.
 "field-reachability", the list index build and list cost (the last two named by the ceiling module's LIST_INDEX_STEP
 and LIST_COST_STEP, which the spec does not name). Stage 2b's per-operation steps that make no call are "render",
 "prompts and tokens" and "phase 0 grader"; each step time names its stage, "2a" or "2b". Stage 2b's sample of
-requirement 64 runs inside the recorded run, not here, so the preflight sends nothing.
+requirement 64 runs inside the recorded run, not here, so the preflight sends nothing. Its own record, in the directory
+it is given, counts its paid calls and carries the factual prompt's hash.
+
+The preflight runs with Hugging Face offline (HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE set to 1 for its length and
+restored after, round 3 R3-7), so the tokenizers' own downloader cannot reach the network. Its phase 0 grader step seeds
+Python's global random for phase 0's selftest and restores the state after (round 3 R3-8).
 
 The preflight runs once for the module, on the committed experiments/phase_2/P2-assembly/plan_2b.json and the built
 corpus, read-only data read for real, with stage 2a restricted to one small W-GURU document,
 sheetlabs.com__vedic-society__1.2__swagger.yaml: W-BIG's documents are too large to run whole in a test. It counts
-tokens under the real model tokenizers, which load through their own downloader by pinned revision, not through
-Python's sockets, so they need a populated Hugging Face cache or the network, as the stage 2a ceiling tests do. Every
-IPv4 and IPv6 connection Python opens during the preflight is refused and noted, loopback included, so a paid call, a
-price read or a credit read fails the run and shows in the notes.
+tokens under the real model tokenizers, which, offline, load from a populated Hugging Face cache, as the stage 2a
+ceiling tests need. Every IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared
+guard (refuse_connections, tests/conftest.py), loopback included, so a paid call, a price read or a credit read fails
+the run and shows in the notes. Both Hugging Face variables are unset before it runs, and Python's global random is
+seeded with a probe value, so what the preflight leaves behind can be compared with what it found.
 
 Ruling D7: the preflight fails any request that leaves the machine. refuse_off_machine is that guard; its refusal is
 checked against documentation addresses (192.0.2.1, 2001:db8::1), so a guard that let the connection through would
 send one packet to an address no host answers, never to OpenRouter or Groq, and fail on a socket error or the two-second
-timeout.
+timeout. A step that meets the guard raises its OffMachineRequest unchanged, not as a PreflightFailed (round 3 R3-3).
 """
 
+import os
+import random
 import socket
 import subprocess
 from pathlib import Path
@@ -31,70 +39,97 @@ from types import SimpleNamespace
 import pytest
 
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, read_ceiling
-from p2_assembly.preflight import OffMachineRequest, refuse_off_machine, run_preflight
+from p2_assembly.gates import read_gate_record
+from p2_assembly.preflight import (
+    OffMachineRequest,
+    PreflightRecord,
+    refuse_hub_downloads,
+    refuse_off_machine,
+    run_bounded,
+    run_preflight,
+)
+from p2_assembly.prompts import hash_factual_prompt
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 COMMITTED_PLAN = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 STAGE_2A_STEPS = {"tables", "field-reachability", LIST_INDEX_STEP, LIST_COST_STEP}
 STAGE_2B_STEPS = {"render", "prompts and tokens", "phase 0 grader"}
+HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
+RANDOM_PROBE = 4242
 
 OFF_MACHINE = [
     pytest.param(socket.AF_INET, "192.0.2.1", id="ipv4-documentation-address"),
     pytest.param(socket.AF_INET6, "2001:db8::1", id="ipv6-documentation-address"),
 ]
 
+HUB_SETTINGS_FOUND = [
+    pytest.param({}, id="both-unset"),
+    pytest.param({"HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0"}, id="both-set-online"),
+    pytest.param({"HF_HUB_OFFLINE": "0"}, id="one-set-online-one-unset"),
+]
 
-class ConnectionAttempted(BaseException):
-    """The preflight opened a network connection. A BaseException, so no library's `except Exception` fallback can
-    swallow it."""
-
-
-def refuse_every_connection(patch, attempts):
-    """Refuse every IPv4 and IPv6 connection, loopback included, noting each address in attempts."""
-    network_families = (socket.AF_INET, socket.AF_INET6)
-
-    def guarded(original):
-        def attempt(sock, address):
-            if sock.family in network_families:
-                attempts.append(address)
-                raise ConnectionAttempted(f"the preflight tried to connect to {address!r}")
-            return original(sock, address)
-
-        return attempt
-
-    patch.setattr(socket.socket, "connect", guarded(socket.socket.connect))
-    patch.setattr(socket.socket, "connect_ex", guarded(socket.socket.connect_ex))
+HUB_SETTINGS_RESTORED = [
+    pytest.param({}, {"HF_HUB_OFFLINE": None, "TRANSFORMERS_OFFLINE": None}, id="both-unset"),
+    pytest.param(
+        {"HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0"},
+        {"HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": "0"},
+        id="both-set-online",
+    ),
+    pytest.param(
+        {"HF_HUB_OFFLINE": "0"},
+        {"HF_HUB_OFFLINE": "0", "TRANSFORMERS_OFFLINE": None},
+        id="one-set-online-one-unset",
+    ),
+]
 
 
 @pytest.fixture(scope="module")
-def preflight(corpus_root, tmp_path_factory):
-    """The preflight run once over the committed plan and the small W-GURU document with every connection refused:
-    the step times it returns, the connections it attempted and the path of the ceiling record it wrote."""
+def preflight(corpus_root, tmp_path_factory, refuse_connections):
+    """The preflight run once over the committed plan and the small W-GURU document with every connection refused,
+    both Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE: the step times it returns,
+    the connections it attempted, its directory and the path of the ceiling record it wrote, and the Hugging Face
+    variables and global random state before and after it ran."""
     root = tmp_path_factory.mktemp("preflight")
     directory = root / "preflight"
     directory.mkdir()
     ceiling = root / "ceiling.json"
-    attempts = []
     reported = []
-    with pytest.MonkeyPatch.context() as patch:
-        refuse_every_connection(patch, attempts)
-        times = run_preflight(
-            COMMITTED_PLAN,
-            directory,
-            ceiling,
-            corpus=corpus_root,
-            documents=[SMALL_W_GURU],
-            report=reported.append,
-        )
-    return SimpleNamespace(times=times, attempts=attempts, ceiling=ceiling)
+    original_random = random.getstate()
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            attempts = refuse_connections(patch)
+            for name in HUB_OFFLINE:
+                patch.delenv(name, raising=False)
+            random.seed(RANDOM_PROBE)
+            random_before = random.getstate()
+            times = run_preflight(
+                COMMITTED_PLAN,
+                directory,
+                ceiling,
+                corpus=corpus_root,
+                documents=[SMALL_W_GURU],
+                report=reported.append,
+            )
+            random_after = random.getstate()
+            hub_after = {name: os.environ.get(name) for name in HUB_OFFLINE}
+    finally:
+        random.setstate(original_random)
+    return SimpleNamespace(
+        times=times,
+        attempts=attempts,
+        directory=directory,
+        ceiling=ceiling,
+        random_before=random_before,
+        random_after=random_after,
+        hub_after=hub_after,
+    )
 
 
-def checkout_head():
-    """The commit the checkout's HEAD points at, as git reports it."""
-    return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True
-    ).stdout.strip()
+@pytest.fixture(scope="module")
+def preflight_records(preflight, list_record_files):
+    """The records the preflight wrote in its directory, read as preflight records."""
+    return [read_gate_record(PreflightRecord, path) for path in list_record_files(preflight.directory)]
 
 
 def test_preflight_times_every_step_stage_2a_runs(preflight):
@@ -115,15 +150,59 @@ def test_preflight_opens_no_network_connection(preflight):
     assert preflight.attempts == []
 
 
+def test_preflight_records_that_it_made_no_paid_call(preflight_records):
+    assert [record.paid_calls for record in preflight_records] == [0]
+
+
+def test_preflight_records_that_it_passed(preflight_records):
+    assert [record.has_passed for record in preflight_records] == [True]
+
+
+def test_preflight_records_the_factual_prompts_hash(preflight_records):
+    assert [record.prompts for record in preflight_records] == [{"factual": hash_factual_prompt()}]
+
+
 def test_preflight_writes_a_ceiling_record_that_timed_every_stage_2a_step(preflight):
     record = read_ceiling(preflight.ceiling, required=())
     assert sorted(record.steps) == sorted(STAGE_2A_STEPS)
 
 
 def test_preflight_ceiling_record_holds_the_checkout_commit(preflight):
-    expected = checkout_head()
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True)
     record = read_ceiling(preflight.ceiling, required=())
-    assert record.commit == expected
+    assert record.commit == head.stdout.strip()
+
+
+def test_preflight_restores_the_hugging_face_settings_it_found(preflight):
+    assert preflight.hub_after == {"HF_HUB_OFFLINE": None, "TRANSFORMERS_OFFLINE": None}
+
+
+def test_preflight_leaves_pythons_global_random_state_as_it_found_it(preflight):
+    assert preflight.random_after == preflight.random_before
+
+
+def set_hub_settings(monkeypatch, settings):
+    """Unset both Hugging Face variables for the test, then set those given."""
+    for name in HUB_OFFLINE:
+        monkeypatch.delenv(name, raising=False)
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+
+
+@pytest.mark.parametrize("before", HUB_SETTINGS_FOUND)
+def test_refuse_hub_downloads_sets_hugging_face_offline_within_the_block(before, monkeypatch):
+    set_hub_settings(monkeypatch, before)
+    with refuse_hub_downloads():
+        inside = {name: os.environ.get(name) for name in HUB_OFFLINE}
+    assert inside == {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+
+
+@pytest.mark.parametrize(("before", "after"), HUB_SETTINGS_RESTORED)
+def test_refuse_hub_downloads_restores_the_hugging_face_settings_after_the_block(before, after, monkeypatch):
+    set_hub_settings(monkeypatch, before)
+    with refuse_hub_downloads():
+        pass
+    assert {name: os.environ.get(name) for name in HUB_OFFLINE} == after
 
 
 @pytest.mark.parametrize(("family", "host"), OFF_MACHINE)
@@ -140,3 +219,13 @@ def test_refuse_off_machine_lets_a_loopback_connection_through():
         with refuse_off_machine(), socket.create_connection(address, timeout=2.0) as client:
             peer = client.getpeername()
     assert peer == address
+
+
+def test_preflight_step_that_leaves_the_machine_raises_off_machine_request_unchanged():
+    def leave_the_machine(progress):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(2.0)
+            sock.connect(("192.0.2.1", 443))
+
+    with refuse_off_machine(), pytest.raises(OffMachineRequest):
+        run_bounded("2b", "render", "a step that calls out", leave_the_machine)
