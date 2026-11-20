@@ -1,5 +1,6 @@
 """The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
 client passes the routing guard and writes to the run's cost log."""
+
 from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 
@@ -15,7 +16,7 @@ from jsonrag.remote import (
     _send_json,
 )
 from jsonrag_eval import pinned
-from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache, RunPaused
+from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache, RunPaused, Usage
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -40,8 +41,15 @@ class _Choice(BaseModel):
     message: _Reply
 
 
+class _CompletionDetails(BaseModel):
+    reasoning_tokens: int | None = None
+
+
 class _Usage(BaseModel):
+    prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    completion_tokens_details: _CompletionDetails | None = None
+    cost: float | None = None
 
 
 class _Completion(BaseModel):
@@ -132,8 +140,21 @@ class ChatClient:
             raise RunPaused(self._model, self._pin.provider, error) from error
         reply = _Completion.model_validate(payload)
         self.output_tokens = reply.usage.completion_tokens if reply.usage else None
+        usage = reply.usage
         completion = Completion(
-            content=reply.choices[0].message.content or "", model=reply.model, provider=reply.provider
+            content=reply.choices[0].message.content or "",
+            model=reply.model,
+            provider=reply.provider,
+            usage=None
+            if usage is None
+            else Usage(
+                prompt_tokens=usage.prompt_tokens,
+                output_tokens=usage.completion_tokens,
+                reasoning_tokens=usage.completion_tokens_details.reasoning_tokens
+                if usage.completion_tokens_details
+                else None,
+                cost=usage.cost,
+            ),
         )
         if self._cache:
             self._cache.put(self._url, body, completion)
