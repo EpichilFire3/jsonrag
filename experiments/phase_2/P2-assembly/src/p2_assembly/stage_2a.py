@@ -49,7 +49,7 @@ from p2_assembly.operation import (
     measure_references,
     render_operation,
 )
-from p2_assembly.operation_rows import ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
+from p2_assembly.operation_rows import OPERATION_ROWS, ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
 from p2_assembly.plan_2b import HarnessBugError, PlanNames, read_plan_names, required_failures
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_limits import StageLimits, StageStopped
@@ -597,7 +597,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         for name, table in result.tables.items():
             (arguments.output / f"{name}.tsv").write_text(table)
         rows = format_tsv(OperationRow._fields, result.operation_rows)
-        (arguments.output / "stage_2a_operation_rows.tsv").write_text(rows)
+        (arguments.output / OPERATION_ROWS).write_text(rows)
         (arguments.output / "stage_2a_sixth_cell.tsv").write_text(sixth_table)
     if result.stop:
         raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")

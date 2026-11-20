@@ -2,24 +2,21 @@
 operation, per 2b policy and per serialisation, read from the renders the stage already makes. They name the sixth
 2b cell and give requirement 24's tie-break each cell's p95 tokens over the 2b task operations."""
 
+import csv
 from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
-from typing import Literal, NamedTuple, get_args
+from typing import Literal, NamedTuple
 
 import numpy as np
+from pydantic import ValidationError, field_validator, model_validator
 
+from jsonrag.contracts import Frozen
 from p2_assembly.operation import Policy, Render
 from p2_assembly.plan_2b import Cell, PlanNames, cheapest_candidate, check_rows
-from p2_assembly.serialisations import SERIALISATIONS, Serialisation
+from p2_assembly.serialisations import Serialisation
 
 ROW_POLICIES: tuple[Policy, ...] = ("inline-stub", "pointers", "budgeted-1k")
 OPERATION_ROWS = "stage_2a_operation_rows.tsv"
-_POLICIES: dict[str, Policy] = {name: name for name in get_args(Policy)}
-_SERIALISATIONS: dict[str, Serialisation] = {name: name for name in SERIALISATIONS}
-_FLAGS: dict[str, Literal["over the node cap", "library failure"]] = {
-    "over the node cap": "over the node cap",
-    "library failure": "library failure",
-}
 
 
 class OperationRow(NamedTuple):
@@ -55,38 +52,50 @@ class OperationRowsError(Exception):
     """Stage 2a's per-operation rows file cannot be read: the message names the path and the line."""
 
 
+class _RowLine(Frozen):
+    """One line of the file as written: `tsv.format_tsv` writes None as "None". A policy outside ROW_POLICIES, a
+    serialisation or flag the harness does not make, or a number that is not one fails validation."""
+
+    document: str
+    operation: str
+    policy: Policy
+    serialisation: Serialisation
+    tokens: int | None
+    is_round_trip: bool | None
+    flag: Literal["over the node cap", "library failure"] | None
+
+    @field_validator("policy")
+    @classmethod
+    def check_policy(cls, policy: Policy) -> Policy:
+        if policy not in ROW_POLICIES:
+            raise ValueError(f"policy {policy!r} is not one of {ROW_POLICIES}")
+        return policy
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_none(cls, line: dict[str, str]) -> dict[str, str | None]:
+        return {key: None if value == "None" else value for key, value in line.items()}
+
+
 def read_operation_rows(path: Path) -> list[OperationRow]:
-    """The rows `main` wrote with `tsv.format_tsv(OperationRow._fields, rows)`, as typed rows. OperationRowsError when
-    the file is missing, its header is not the row's fields or a line does not read."""
+    """The rows `main` wrote with `tsv.format_tsv(OperationRow._fields, rows)`, each validated into the typed row as it
+    is read. OperationRowsError, naming the path and the line, when the file is unreadable, its header is not the row's
+    fields or a line does not validate; the cause is kept."""
     try:
-        lines = path.read_text(encoding="utf-8").split("\n")
+        with path.open(newline="", encoding="utf-8") as table:
+            reader = csv.DictReader(table, delimiter="\t", quoting=csv.QUOTE_NONE, restkey="extra")
+            if reader.fieldnames != list(OperationRow._fields):
+                raise OperationRowsError(f"{path} does not start with the header {list(OperationRow._fields)}")
+            rows = []
+            for line in reader:
+                try:
+                    if None in line.values() or "extra" in line:
+                        raise ValueError(f"{len(line)} fields, not {len(OperationRow._fields)}")
+                    rows.append(OperationRow(**_RowLine.model_validate(line).model_dump()))
+                except (ValueError, ValidationError) as error:
+                    raise OperationRowsError(f"line {reader.line_num} of {path} is unreadable ({error})") from error
     except (OSError, UnicodeDecodeError) as error:
         raise OperationRowsError(f"{path} is unreadable ({error})") from error
-    if lines[0].split("\t") != list(OperationRow._fields):
-        raise OperationRowsError(f"{path} does not start with the header {list(OperationRow._fields)}")
-    rows = []
-    for number, line in enumerate(lines[1:], start=2):
-        if line == "" and number == len(lines):
-            continue  # the file's last newline
-        try:
-            document, operation, policy, serialisation, tokens, round_trip, flag = line.split("\t")
-            if policy not in _POLICIES or serialisation not in _SERIALISATIONS:
-                raise ValueError(f"unknown policy or serialisation {policy!r} {serialisation!r}")
-            if round_trip not in ("True", "False", "None") or (flag != "None" and flag not in _FLAGS):
-                raise ValueError("unknown round-trip or flag")
-            rows.append(
-                OperationRow(
-                    document,
-                    operation,
-                    _POLICIES[policy],
-                    _SERIALISATIONS[serialisation],
-                    None if tokens == "None" else int(tokens),
-                    None if round_trip == "None" else round_trip == "True",
-                    None if flag == "None" else _FLAGS[flag],
-                )
-            )
-        except ValueError as error:
-            raise OperationRowsError(f"line {number} of {path} is unreadable ({error})") from error
     return rows
 
 
