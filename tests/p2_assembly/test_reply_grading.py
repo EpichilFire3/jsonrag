@@ -26,6 +26,7 @@ leaves this machine.
 
 import json
 import random
+import re
 
 import pytest
 from gate_stub import DEEPSEEK, REPLY_PROVIDER
@@ -290,9 +291,25 @@ def test_request_reply_strict_score_equals_phase_0s_grader(build_reply, phase_0,
 
 
 def test_gold_request_is_a_strict_hit_for_every_request_task(gate_inputs, load_grader, make_task_row, build_gold_reply):
+    """Every request task whose gold request phase 0's selftest can build grades a strict and a repaired hit. The
+    selftest draws strings with exrex, which Python's re cannot compile for some patterns (\\p{L}); those tasks are set
+    aside, as the #65 preflight records them as grader fallbacks, and must stay a small minority."""
     tasks = [derive_task_id(task) for task in gate_inputs.plan.request_tasks]
-    graded = load_grader().grade_all([make_task_row(task, build_gold_reply(task)) for task in tasks])
-    assert sorted((row.task, row.strict) for row in graded) == sorted((task, True) for task in tasks)
+    built = {}
+    set_aside = []
+    for task in tasks:
+        try:
+            built[task] = build_gold_reply(task)
+        except re.error:
+            set_aside.append(task)
+    graded = load_grader().grade_all([make_task_row(task, reply) for task, reply in built.items()])
+    assert sorted((row.task, row.strict, row.repaired) for row in graded) == sorted(
+        (task, True, True) for task in built
+    )
+    assert 10 * len(set_aside) <= len(tasks), (
+        f"{len(set_aside)} of {len(tasks)} request tasks have no gold request phase 0's selftest can build "
+        f"(more than 10%): {set_aside}"
+    )
 
 
 @pytest.mark.parametrize(("build_reply", "scores"), REQUEST_SCORES)
