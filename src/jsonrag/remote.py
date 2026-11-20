@@ -1,4 +1,5 @@
 """The OpenAI-compatible HTTP embedder and the one request routine every remote call shares."""
+
 import http.client
 import json
 import math
@@ -76,6 +77,23 @@ class _Embeddings(BaseModel):
     data: list[_Item]
 
 
+Attempt = Literal["start", "end"]
+
+
+def _read_before(response: http.client.HTTPResponse, expires: float) -> str:
+    """The body, read in chunks: a reply that trickles in must not hold an attempt open past its deadline, which a
+    single read would let it. A body that ends short of its declared length is an IncompleteRead, as a whole read
+    makes it. The deadline is a TimeoutError, an OSError, so a transport error."""
+    chunks: list[bytes] = []
+    while chunk := response.read1(65536):
+        chunks.append(chunk)
+        if time.monotonic() > expires:
+            raise TimeoutError("the reply did not finish before the attempt's deadline")
+    if response.length:
+        raise http.client.IncompleteRead(b"".join(chunks), response.length)
+    return b"".join(chunks).decode()
+
+
 def _send_json(
     url: str,
     api_key: str,
@@ -88,12 +106,16 @@ def _send_json(
     is_reply: Callable[[dict[str, JsonValue]], bool] = lambda payload: True,
     max_backoff: float = math.inf,
     jitter: bool = True,
+    deadline: float = math.inf,
+    on_attempt: Callable[[Attempt], None] = lambda event: None,
 ) -> dict[str, JsonValue]:
     """POST body as JSON, or GET when body is None. HTTP 429, 5xx and the statuses in also_retried, a connection that
     drops, times out or is refused, a reply cut short or not JSON, a 200 reply whose required key is missing or empty,
     and a 200 reply is_reply refuses are retried with doubling backoff, jittered unless jitter is False, each wait at most max_backoff,
     `attempts` tries in all, the last failure raising RetriesExhausted; any other 4xx raises ProviderError at once.
     A failure with no HTTP status raises with status 0; a reply that came with a status keeps it.
+    Each attempt has `deadline` seconds of wall clock, and one that overruns is a transport error. on_attempt is
+    called as each attempt starts and as it ends, the backoff wait after it not included.
     Every reply that carries the required key is metered, one is_reply refuses included, since the provider
     billed it: one without usage raises MissingCost.
     A deferred stop is raised before the next attempt, not after the attempt that reached the cap."""
@@ -107,13 +129,15 @@ def _send_json(
     attempt = 0
     while True:
         attempt += 1
+        on_attempt("start")
         cause: Exception | None = None
         status, text = 0, ""
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            expires = time.monotonic() + deadline
+            with urllib.request.urlopen(request, timeout=min(TIMEOUT_SECONDS, deadline)) as response:
                 status = response.status
                 try:
-                    text = response.read().decode()
+                    text = _read_before(response, expires)
                 except http.client.IncompleteRead as cut:
                     text = cut.partial.decode(errors="replace")
                     raise
@@ -130,6 +154,7 @@ def _send_json(
             except (OSError, http.client.HTTPException):
                 text = str(error)
             if status != 429 and status < 500 and status not in also_retried:
+                on_attempt("end")
                 raise ProviderError(status, text) from error
         except (OSError, http.client.HTTPException, ValueError, TypeError) as error:
             text = f"{text}\n{error}" if text else str(error)
@@ -141,7 +166,9 @@ def _send_json(
                     usage = priced.usage or _Usage()
                     meter.record(usage.cost, usage.total_tokens, priced.model, priced.provider)
                 if is_reply(payload):
+                    on_attempt("end")
                     return payload
+        on_attempt("end")
         if meter:
             meter.check()
         if attempt == attempts:

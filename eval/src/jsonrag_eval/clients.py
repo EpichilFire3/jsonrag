@@ -1,7 +1,9 @@
 """The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
 client passes the routing guard and writes to the run's cost log."""
 
+import time
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
@@ -9,7 +11,9 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from jsonrag.contracts import Frozen, InputMode
 from jsonrag.remote import (
     BACKOFF_SECONDS,
+    Attempt,
     HttpEmbedder,
+    ProviderError,
     ProviderPreferences,
     RetriesExhausted,
     SpendMeter,
@@ -25,7 +29,7 @@ from jsonrag_eval.routing import (
     Workload,
     check_route,
 )
-from jsonrag_eval.spend import CostLog, ModelMeter
+from jsonrag_eval.spend import CostLog, ModelMeter, SpendCapReached
 
 
 class ChatMessage(Frozen):
@@ -39,6 +43,7 @@ class _Reply(BaseModel):
 
 class _Choice(BaseModel):
     message: _Reply
+    finish_reason: str | None = None
 
 
 class _CompletionDetails(BaseModel):
@@ -92,6 +97,7 @@ class ChatClient:
         pin: Pin | None = None,
         cache: ResponseCache | None = None,
         backoff: float = BACKOFF_SECONDS,
+        on_attempt: Callable[[Attempt], None] = lambda event: None,
     ):
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._api_key = api_key
@@ -101,11 +107,19 @@ class ChatClient:
         self._pin = pin
         self._cache = cache
         self._backoff = backoff
+        self._on_attempt = on_attempt
         # Output tokens the last call's reply billed, reasoning included; None for a reply answered from the cache.
         self.output_tokens: int | None = None
 
     def complete(self, messages: Sequence[ChatMessage]) -> Completion:
-        """The reply's content with the model and provider that served it, whether sent now or answered from the cache."""
+        """The reply's content with the model and provider that served it, whether sent now or answered from the
+        cache, and its usage."""
+        reply = self.call(messages)
+        return Completion(content=reply.content, model=reply.model, provider=reply.provider, usage=reply.usage)
+
+    def call(self, messages: Sequence[ChatMessage], tag: str = "") -> Completion:
+        """The call's whole record, sent now or answered from the cache. A tag keeps a call that repeats another's
+        request apart in the cache; it is not sent."""
         self.output_tokens = None
         body: dict[str, JsonValue] = {
             "model": self._model,
@@ -115,8 +129,26 @@ class ChatClient:
             body |= pinned.SETTINGS | {"reasoning": dict(self._pin.reasoning)}
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        if self._cache and (cached := self._cache.get(self._url, body)) is not None:
-            return cached
+        if self._cache and (cached := self._cache.get(self._url, body, tag)) is not None:
+            return cached.model_copy(update={"from_cache": True})
+        sent_at = datetime.now(UTC).isoformat(timespec="seconds")
+        started = time.monotonic()
+        attempts = 0
+        held: Exception | None = None  # a stop the callback raised as an attempt ended, raised once the reply is cached
+
+        def count_attempt(event: Attempt) -> None:
+            nonlocal attempts, held
+            if event == "start":
+                if held is not None:
+                    raise held
+                attempts += 1
+                self._on_attempt(event)
+                return
+            try:
+                self._on_attempt(event)
+            except Exception as stop:  # noqa: BLE001 - any stop the caller raises, held and re-raised below
+                held = stop
+
         try:
             if self._pin:
                 payload = _send_json(
@@ -131,13 +163,19 @@ class ChatClient:
                     is_reply=_has_message,
                     max_backoff=pinned.MAX_BACKOFF_SECONDS,
                     jitter=False,
+                    deadline=pinned.ATTEMPT_DEADLINE_SECONDS,
+                    on_attempt=count_attempt,
                 )
             else:
-                payload = _send_json(self._url, self._api_key, body, self._meter)
-        except RetriesExhausted as error:
-            if not self._pin:
+                payload = _send_json(self._url, self._api_key, body, self._meter, on_attempt=count_attempt)
+        except (RetriesExhausted, ProviderError, SpendCapReached) as error:
+            if error is held:
                 raise
-            raise RunPaused(self._model, self._pin.provider, error) from error
+            if held is not None:
+                raise held from error  # a held stop wins over whatever else ended the call
+            if isinstance(error, RetriesExhausted) and self._pin:
+                raise RunPaused(self._model, self._pin.provider, error) from error
+            raise
         reply = _Completion.model_validate(payload)
         self.output_tokens = reply.usage.completion_tokens if reply.usage else None
         usage = reply.usage
@@ -155,9 +193,15 @@ class ChatClient:
                 else None,
                 cost=usage.cost,
             ),
+            finish_reason=reply.choices[0].finish_reason,
+            sent_at=sent_at,
+            duration_seconds=time.monotonic() - started,
+            attempts=attempts,
         )
         if self._cache:
-            self._cache.put(self._url, body, completion)
+            self._cache.put(self._url, body, completion, tag)
+        if held is not None:
+            raise held
         return completion
 
 
@@ -275,8 +319,10 @@ class ClientFactory:
         cache: ResponseCache,
         base_url: str | None = None,
         backoff: float = pinned.BACKOFF_SECONDS,
+        on_attempt: Callable[[Attempt], None] = lambda event: None,
     ) -> ChatClient:
-        """A stage 2b client for one of the pinned models, reached through OpenRouter."""
+        """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
+        attempt of a call starts and ends."""
         pin = PINS[model]
         routing = pin.routing()
         return ChatClient(
@@ -288,6 +334,7 @@ class ClientFactory:
             pin=pin,
             cache=cache,
             backoff=backoff,
+            on_attempt=on_attempt,
         )
 
     def listed_prices(self, api_key: str, model: str, base_url: str | None = None) -> ListedPrices:

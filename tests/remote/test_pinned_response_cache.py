@@ -18,7 +18,6 @@ come from the provider stub in tests/conftest.py, scripted per attempt, and name
 pinned provider unless a case says otherwise. Costs are binary-exact.
 """
 
-import csv
 import json
 
 import pytest
@@ -135,12 +134,6 @@ def completion_body(content, model, *, cost):
     return served_completion_body(content, model, REPLY_PROVIDER[model], cost=cost)
 
 
-def logged_costs(path):
-    """The costs the cost log at path holds, in the order they were appended."""
-    with path.open(newline="", encoding="utf-8") as log:
-        return [float(row["cost_usd"]) for row in csv.DictReader(log, delimiter="\t")]
-
-
 def pinned_client(tmp_path, provider_stub, model=DEEPSEEK):
     """One run's pinned client: a new factory, cost log and response cache over the test's cost log path and
     cache directory, bound for the stub, with a zero backoff base."""
@@ -182,10 +175,12 @@ def test_rerun_after_a_pause_does_not_resend_a_call_cached_before_it(paused_run,
     assert (answer.content, len(provider_stub.received)) == ("GET /pets", 9)
 
 
-def test_rerun_after_a_pause_logs_no_cost_for_a_call_cached_before_it(paused_run, tmp_path, provider_stub):
+def test_rerun_after_a_pause_logs_no_cost_for_a_call_cached_before_it(
+    paused_run, tmp_path, provider_stub, read_logged_costs
+):
     chat = pinned_client(tmp_path, provider_stub)
     chat.complete(FIRST)
-    assert logged_costs(tmp_path / "costs.tsv") == pytest.approx([0.25])
+    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([0.25])
 
 
 def test_rerun_after_a_pause_sends_the_call_that_paused_it(paused_run, tmp_path, provider_stub):
@@ -195,11 +190,11 @@ def test_rerun_after_a_pause_sends_the_call_that_paused_it(paused_run, tmp_path,
     assert (answer.content, len(provider_stub.received)) == ("POST /pets", 10)
 
 
-def test_rerun_after_a_pause_logs_only_the_cost_of_the_new_call(paused_run, tmp_path, provider_stub):
+def test_rerun_after_a_pause_logs_only_the_cost_of_the_new_call(paused_run, tmp_path, provider_stub, read_logged_costs):
     provider_stub.answer("chat/completions", 200, completion_body("POST /pets", DEEPSEEK, cost=0.5))
     chat = pinned_client(tmp_path, provider_stub)
     chat.complete(SECOND)
-    assert logged_costs(tmp_path / "costs.tsv") == pytest.approx([0.25, 0.5])
+    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([0.25, 0.5])
 
 
 def test_identical_call_in_a_new_run_is_answered_from_the_cache(tmp_path, provider_stub):
