@@ -29,7 +29,6 @@ from pathlib import Path
 from unittest import mock
 
 from jsonrag.contracts import Frozen
-from jsonrag.pointers import unescape
 from jsonrag_eval.pinned import PINS
 from jsonrag_eval.queries import Workload
 from p1_retrieval.run import CORPUS, find_main_checkout
@@ -45,7 +44,7 @@ from p2_assembly.dry_run import Tokens, build_inventory, choose_dry_run, list_co
 from p2_assembly.gates import GateRecord, write_gate_record
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import measure_references
-from p2_assembly.phase_0 import Phase0, Phase0Task, check_input_tokens, hash_harness, load_phase_0
+from p2_assembly.phase_0 import Phase0, check_input_tokens, grader_task, hash_harness, load_phase_0
 from p2_assembly.plan_2b import Cell, Plan2b, read_plan
 from p2_assembly.prompts import TaskPrompts, hash_factual_prompt, render_task_texts
 from p2_assembly.stage_2a import (
@@ -233,8 +232,7 @@ def run_stage_2b_worst_case(
         try:
             for task in plan.request_tasks:
                 progress(f"2b grade {task.query_id}")
-                escaped, _, method = task.operation.partition("#/paths/")[2].rpartition("/")
-                gold = Phase0Task(task.query_id, task.doc, (method.upper(), unescape(escaped)), "")
+                gold = grader_task(task)
                 try:
                     request = phase_0.build_gold_request(gold)
                 except re.error:  # a pattern Python's re rejects, such as \p{L}: no string can be drawn for it
