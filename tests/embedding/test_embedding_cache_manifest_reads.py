@@ -103,9 +103,10 @@ def blank_manifest_keeping_its_size_and_times(root) -> None:
     os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
-def entry(sha256, row, *, without=(), **changes) -> dict:
+def entry(sha256, row, /, *, without=(), **changes) -> dict:
     """One manifest line at the code's version for a REVISION_A document text in SHARD, with the changes
-    given and without the fields named."""
+    given and without the fields named. The sha256 and the row are positional-only, so a change may
+    override the row by keyword."""
     fields = {
         "schema_version": CODE_VERSION,
         "model": TOY_MODEL,
@@ -209,8 +210,8 @@ def test_entry_put_after_the_manifest_was_read_is_a_manifest_line_carrying_the_e
     (manifest,) = sorted(cache_root.rglob(MANIFEST))
     lines = [json.loads(text) for text in manifest.read_text(encoding="utf-8").splitlines()]
     assert sorted((line["sha256"], line["schema_version"]) for line in lines) == [
-        (SHA256_ABC, "1.0.0"),
         (SHA256_HELLO_WORLD, "1.0.0"),
+        (SHA256_ABC, "1.0.0"),
     ]
 
 
@@ -334,9 +335,9 @@ def test_cache_refuses_a_second_revisions_mismatched_manifest_read_after_the_fir
         [entry(SHA256_HELLO_WORLD, 0, revision=REVISION_B, schema_version="2.0.0")],
         [ROW_HELLO_WORLD_REVISION_B],
     )
+    cache = FileEmbeddingCache(cache_root)
+    cache.get([HELLO_WORLD])
     with pytest.raises(ValidationError) as refusal:
-        cache = FileEmbeddingCache(cache_root)
-        cache.get([HELLO_WORLD])
         cache.get([HELLO_WORLD_REVISION_B])
     messages = read_refusal_messages(refusal)
     assert ("2.0.0" in messages, "1.0.0" in messages) == (True, True)
