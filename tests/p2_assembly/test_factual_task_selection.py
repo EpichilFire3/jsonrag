@@ -31,7 +31,6 @@ import pytest
 
 from jsonrag_eval.queries import load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
-from p2_assembly import factual_tasks
 from p2_assembly.factual_tasks import FactualTask, main
 from p2_assembly.operation import render_operation
 
@@ -80,18 +79,12 @@ def document_enum_values(factual_documents):
 
 
 @pytest.fixture(scope="module")
-def written_record(corpus_root, factual_documents, refuse_connections, tmp_path_factory):
+def written_record(corpus_root, loaded_documents_served, refuse_connections, tmp_path_factory):
     """The record main writes for the built corpus, parsed, with every network connection refused while it
     selects and records, and each document served from the copy the session loaded from the corpus."""
     output = tmp_path_factory.mktemp("factual-tasks") / "factual_tasks.json"
-    read_file = factual_tasks.load
     with pytest.MonkeyPatch.context() as patch:
         refuse_connections(patch)
-        patch.setattr(
-            factual_tasks,
-            "load",
-            lambda root, name: factual_documents[name].source if name in factual_documents else read_file(root, name),
-        )
         main(corpus_root, output)
     return json.loads(output.read_text(encoding="utf-8"))
 

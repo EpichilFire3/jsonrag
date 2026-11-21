@@ -18,7 +18,6 @@ from dataclasses import replace
 
 import pytest
 
-from p2_assembly import factual_tasks
 from p2_assembly.factual_tasks import MismatchError, record_factual_tasks
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("loaded_documents_served")]
@@ -33,19 +32,6 @@ def negate_boolean_answers(selection, how_many):
     others = [task for task in selection.tasks if task not in booleans[:how_many]][:2]
     negated = [replace(task, answer=not task.answer) for task in booleans[:how_many]]
     return replace(selection, tasks=[*negated, *others])
-
-
-@pytest.fixture(scope="module")
-def loaded_documents_served(factual_documents):
-    """record_factual_tasks reads each document through the session's loaded copy of it, falling back to the file."""
-    read_file = factual_tasks.load
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            factual_tasks,
-            "load",
-            lambda root, name: factual_documents[name].source if name in factual_documents else read_file(root, name),
-        )
-        yield
 
 
 @pytest.fixture(scope="module")

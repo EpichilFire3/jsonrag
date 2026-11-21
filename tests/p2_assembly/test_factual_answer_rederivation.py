@@ -21,7 +21,6 @@ from pathlib import Path
 
 import pytest
 
-from p2_assembly import factual_tasks
 from p2_assembly.factual_tasks import FactualTask, list_mismatches, rederive
 
 pytestmark = pytest.mark.slow
@@ -34,19 +33,6 @@ WITHHELD = "recorded answer withheld"
 def typed(value):
     """A value with its type name, so a comparison tells True from 1 and 1 from 1.0."""
     return type(value).__name__, value
-
-
-@pytest.fixture(scope="module")
-def loaded_documents_served(factual_documents):
-    """list_mismatches reads each document through the session's loaded copy of it, falling back to the file."""
-    read_file = factual_tasks.load
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            factual_tasks,
-            "load",
-            lambda root, name: factual_documents[name].source if name in factual_documents else read_file(root, name),
-        )
-        yield
 
 
 @pytest.fixture(scope="module")
