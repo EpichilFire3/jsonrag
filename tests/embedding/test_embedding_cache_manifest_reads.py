@@ -94,15 +94,6 @@ def put_rows(root, keys, rows) -> None:
     FileEmbeddingCache(root).put(keys, np.array(rows, dtype=np.float32))
 
 
-def blank_manifest_keeping_its_size_and_times(root) -> None:
-    """Overwrite the directory's one manifest with as many bytes of nonsense as it held, ending in a
-    newline, and give it back its access and modification times."""
-    (manifest,) = sorted(root.rglob(MANIFEST))
-    before = manifest.stat()
-    manifest.write_bytes(b"x" * (before.st_size - 1) + b"\n")
-    os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
-
-
 def entry(sha256, row, /, *, without=(), **changes) -> dict:
     """One manifest line at the code's version for a REVISION_A document text in SHARD, with the changes
     given and without the fields named. The sha256 and the row are positional-only, so a change may
@@ -128,11 +119,6 @@ def write_revision(root, revision, lines, rows) -> None:
     (directory / MANIFEST).write_text("".join(f"{json.dumps(line)}\n" for line in lines), encoding="utf-8")
 
 
-def refused_fields(refusal) -> set:
-    """The field each error of a contract's refusal points at."""
-    return {error["loc"][-1] for error in refusal.value.errors()}
-
-
 # The manifest is parsed once.
 
 
@@ -148,7 +134,10 @@ def test_cache_answers_a_later_lookup_without_parsing_the_manifest_again(cache_r
     put_rows(cache_root, [HELLO_WORLD, ABC], [ROW_HELLO_WORLD, ROW_ABC])
     cache = FileEmbeddingCache(cache_root)
     cache.get([HELLO_WORLD])
-    blank_manifest_keeping_its_size_and_times(cache_root)
+    (manifest,) = sorted(cache_root.rglob(MANIFEST))
+    before = manifest.stat()
+    manifest.write_bytes(b"x" * (before.st_size - 1) + b"\n")
+    os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns))
     rows = cache.get([asked])
     assert as_lists(rows) == [expected]
 
@@ -298,7 +287,7 @@ def test_cache_refuses_a_manifest_entry_that_breaks_the_entry_contract(cache_roo
     )
     with pytest.raises(ValidationError) as refusal:
         FileEmbeddingCache(cache_root).get([HELLO_WORLD])
-    assert field in refused_fields(refusal)
+    assert field in {error["loc"][-1] for error in refusal.value.errors()}
 
 
 def test_cache_refuses_a_manifest_whose_mismatched_entry_is_not_the_one_asked(cache_root, read_refusal_messages):
