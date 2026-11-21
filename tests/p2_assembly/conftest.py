@@ -60,6 +60,7 @@ from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_
 
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.spend import CostLog, SpendCapReached
+from p2_assembly import factual_tasks
 from p2_assembly.factual_tasks import select_factual_tasks
 from p2_assembly.operation_rows import OperationRow
 from p2_assembly.plan_2b import Cell
@@ -120,6 +121,20 @@ def factual_documents(factual_selection, corpus_root, build_loaded):
         name: build_loaded(workload, name, OpenApiAdapter(root=workload))
         for name in sorted({task.doc for task in factual_selection.tasks})
     }
+
+
+@pytest.fixture(scope="module")
+def loaded_documents_served(factual_documents):
+    """For a module: the factual task code reads each document through the session's loaded copy of it, falling back
+    to the file for a document not among them."""
+    read_file = factual_tasks.load
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            factual_tasks,
+            "load",
+            lambda root, name: factual_documents[name].source if name in factual_documents else read_file(root, name),
+        )
+        yield
 
 
 ROW_POLICIES = ("inline-stub", "pointers", "budgeted-1k")
