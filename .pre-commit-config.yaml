@@ -13,6 +13,8 @@ repos:
     hooks:
       - id: check-added-large-files
         args: [--maxkb=500]
+        # A recorded run's per-query tables are its evidence and run to tens of MB (P1: 22 MB).
+        exclude: '^experiments/[^/]+/[^/]+/results/'
       - id: check-merge-conflict
       - id: check-yaml
       - id: check-json

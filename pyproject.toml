@@ -19,7 +19,9 @@ dependencies = [
 dev = [
     "jsonrag-eval",
     "p1-retrieval",
+    "p2-assembly",
     "pytest>=9.2",
+    "pyyaml>=6.0.2",
 ]
 
 [build-system]
@@ -29,7 +31,7 @@ build-backend = "uv_build"
 [tool.ruff]
 # One root for every workspace member, so import order resolves the same from any directory.
 line-length = 120
-src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src"]
+src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src", "experiments/phase_2/P2-assembly/src"]
 
 [tool.pytest]
 testpaths = ["tests"]
@@ -37,6 +39,7 @@ testpaths = ["tests"]
 [tool.uv.sources]
 jsonrag-eval = { workspace = true }
 p1-retrieval = { workspace = true }
+p2-assembly = { workspace = true }
 
 [tool.uv.workspace]
-members = ["eval", "experiments/phase_1/P1-retrieval"]
+members = ["eval", "experiments/phase_1/P1-retrieval", "experiments/phase_2/P2-assembly"]

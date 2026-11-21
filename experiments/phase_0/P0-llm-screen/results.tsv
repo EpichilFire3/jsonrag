@@ -72,3 +72,14 @@ ts	arm	stage	commit	harness_tag	n	metric	median	spread	unit	load	status	note
 2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	effect:C2-minus-control	-2.5	95% paired bootstrap CI [-7.5,+0.0]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
 2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	200	cost_per_call_usd	0.0001898	fresh logged USD 0.03741	usd	0.2-0.6	ok	usage.cost, OpenRouter
 2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40; CI [+0.0,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-17T22:53:40	small	amend	45b8a4f	harness-lock	0	none	-	no harness change; addendum 1 completes small arm, voids no rows	-	-	ok	card-addendum-1
+2026-11-17T22:53:40	small	gate	45b8a4f	harness-lock	200	calls_completed	41 fresh	calls	load~16/nice-epf3-slot	ok	9 remaining blocks; 159 rows reused from 2026-11-09
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:pointers-minified	70.0	pct	load~16/nice-epf3-slot	ok	40 complete blocks
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-minified	82.5	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-pretty	82.5	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-compact	75.0	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C1	+12.5	95% paired bootstrap CI [-2.5,+27.5]; sign-flip p=0.229; discordant 11/40	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C2	-7.5	95% paired bootstrap CI [-17.5,+0.0]; sign-flip p=0.257; discordant 3/40	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C1-minus-control	+7.5	95% paired bootstrap CI [-7.5,+22.5]; sign-flip p=0.519	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C2-minus-control	-7.5	95% paired bootstrap CI [-17.5,+0.0]; sign-flip p=0.248	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	aa	45b8a4f	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40	load~16/nice-epf3-slot	ok	in-block cache-bypassed sample

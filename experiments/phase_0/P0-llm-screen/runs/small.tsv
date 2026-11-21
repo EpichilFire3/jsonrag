@@ -158,3 +158,44 @@ ts	arm	task	render	rep	valid	reason	requested_model	resolved_model	provider	prom
 2026-11-09T16:09:03	small	guru-01-06	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2596	210	78	0.00000000	stop	0	0	2522	0.855
 2026-11-09T16:09:04	small	guru-01-06	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1658	186	70	0.00000000	stop	0	0	1584	0.685
 2026-11-09T16:09:04	small	guru-01-06	pointers-minified	rep1	0	invalid-body : 'accountCode' is a required property	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	551	126	49	0.00000000	stop	0	0	477	0.584
+2026-11-17T22:42:58	small	guru-01-06	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1788	195	99	0.00000000	stop	0	0	1714	0.663
+2026-11-17T22:42:59	small	guru-67-03	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	789	93	37	0.00000000	stop	0	0	715	0.569
+2026-11-17T22:42:59	small	guru-67-03	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	840	90	34	0.00000000	stop	0	0	766	0.525
+2026-11-17T22:43:00	small	guru-67-03	pointers-minified	rep1	0	missing-param header:Xero-Tenant-Id	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	556	117	66	0.00000000	stop	0	0	482	0.332
+2026-11-17T22:43:00	small	guru-67-03	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	840	90	34	0.00000000	stop	0	0	766	0.636
+2026-11-17T22:43:01	small	guru-67-03	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1124	84	28	0.00000000	stop	0	0	1050	0.441
+2026-11-17T22:43:50	small	guru-32-06	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	776	133	27	0.00000000	stop	0	0	702	0.614
+2026-11-17T22:43:50	small	guru-32-06	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	814	116	10	0.00000000	stop	0	0	740	0.604
+2026-11-17T22:43:51	small	guru-32-06	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	814	116	10	0.00000000	stop	0	0	740	0.48
+2026-11-17T22:43:51	small	guru-32-06	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	540	146	40	0.00000000	stop	0	0	466	0.589
+2026-11-17T22:43:52	small	guru-32-06	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1074	125	19	0.00000000	stop	0	0	1000	0.596
+2026-11-17T22:44:26	small	guru-43-04	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	4778	140	24	0.00000000	stop	0	0	4704	0.935
+2026-11-17T22:45:03	small	guru-43-04	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	4778	206	21	0.00000000	stop	0	0	4704	1.0
+2026-11-17T22:45:04	small	guru-43-04	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1212	223	13	0.00000000	stop	0	0	1138	0.417
+2026-11-17T22:45:52	small	guru-43-04	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	5452	111	24	0.00000000	stop	0	0	5378	1.161
+2026-11-17T22:46:34	small	guru-43-04	stub-compact	rep1	0	wrong-operation POST /	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	4698	81	14	0.00000000	stop	0	0	4624	0.892
+2026-11-17T22:47:11	small	guru-15-10	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2313	166	35	0.00000000	stop	0	0	2239	0.801
+2026-11-17T22:47:12	small	guru-15-10	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2051	145	19	0.00000000	stop	0	0	1977	0.476
+2026-11-17T22:47:13	small	guru-15-10	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	911	174	43	0.00000000	stop	0	0	837	0.705
+2026-11-17T22:47:56	small	guru-15-10	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2313	166	35	0.00000000	stop	0	0	2239	0.585
+2026-11-17T22:47:56	small	guru-15-10	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	3406	150	19	0.00000000	stop	0	0	3332	0.673
+2026-11-17T22:48:43	small	guru-23-09	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2103	101	22	0.00000000	stop	0	0	2029	0.653
+2026-11-17T22:48:43	small	guru-23-09	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1491	113	26	0.00000000	stop	0	0	1417	0.625
+2026-11-17T22:48:44	small	guru-23-09	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1415	99	16	0.00000000	stop	0	0	1341	0.313
+2026-11-17T22:48:44	small	guru-23-09	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1491	108	26	0.00000000	stop	0	0	1417	0.533
+2026-11-17T22:49:36	small	guru-23-09	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	530	120	19	0.00000000	stop	0	0	456	0.784
+2026-11-17T22:49:37	small	guru-51-07	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	496	76	22	0.00000000	stop	0	0	422	0.466
+2026-11-17T22:49:37	small	guru-51-07	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	463	60	12	0.00000000	stop	0	0	389	0.5
+2026-11-17T22:49:38	small	guru-51-07	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	672	86	38	0.00000000	stop	0	0	598	0.631
+2026-11-17T22:49:38	small	guru-51-07	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	496	76	22	0.00000000	stop	0	0	422	0.3
+2026-11-17T22:49:39	small	guru-51-07	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	471	73	25	0.00000000	stop	0	0	397	0.447
+2026-11-17T22:49:40	small	guru-10-04	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2299	152	79	0.00000000	stop	0	0	2225	0.81
+2026-11-17T22:50:23	small	guru-10-04	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2125	133	60	0.00000000	stop	0	0	2051	0.762
+2026-11-17T22:50:24	small	guru-10-04	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	3292	137	62	0.00000000	stop	0	0	3218	0.757
+2026-11-17T22:50:24	small	guru-10-04	pointers-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	807	125	83	0.00000000	stop	0	0	733	0.721
+2026-11-17T22:51:14	small	guru-10-04	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2299	134	61	0.00000000	stop	0	0	2225	0.721
+2026-11-17T22:51:15	small	guru-17-01	stub-compact	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2302	138	40	0.00000000	stop	0	0	2228	0.716
+2026-11-17T22:51:52	small	guru-17-01	stub-minified	rep2	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2494	138	40	0.00000000	stop	0	0	2420	0.702
+2026-11-17T22:51:52	small	guru-17-01	pointers-minified	rep1	0	unparseable	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	1076	157	48	0.00000000	stop	0	0	1002	0.332
+2026-11-17T22:51:53	small	guru-17-01	stub-minified	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	2494	138	40	0.00000000	stop	0	0	2420	0.978
+2026-11-17T22:52:42	small	guru-17-01	stub-pretty	rep1	1	ok	openai/gpt-oss-20b	openai/gpt-oss-20b	groq	3454	148	38	0.00000000	stop	0	0	3380	0.661

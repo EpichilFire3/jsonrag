@@ -34,10 +34,22 @@ W-GURU and W-REST re-check nothing to send: the dry run projects at the configur
 projection without W-BIG is under the cap, and the projection with W-BIG, priced at USD 1 for each of
 its tokens, is over it. The W-BIG part is dropped and reported and the re-check goes on (card, Addendum
 1 D; implementer ruling "within the cap is strictly under it"). The run's confirmation runs W-BIG per
-specification and under the W-BIG union, embedded locally with bge-small.
+specification and under the W-BIG union. Embedding the W-BIG document locally with bge-small took
+952 s (ticket #37), and no assertion here reads what those vectors rank. So before the W-BIG run, the
+shared cache gets a seeded unit vector under the local embedder's real key for every text the run
+embeds locally. Those are the document-mode texts the confirmation cuts from that document, for each
+build of the normal run's confirmation cells with a dense or hybrid cell, at the normal run's window,
+with the document loaded from w-big/ and built by OpenApiAdapter rooted there. They also include the
+query-mode text of each of that document's W-BIG queries. Only keys the cache lacks are put, so no
+vector an earlier run embedded is replaced. The run then reads those texts' vectors
+from the cache; its W-BIG measures mean nothing, and no test asserts them. The re-check's drop branch
+reads only the W-BIG token count, which the stand-in vectors leave as it is.
 
 Every run is made with no person present (input() raises, stdin is empty) and behind a network guard
-that lets a connection reach only a loopback address and records any other attempt.
+that lets a connection reach only a loopback address and records any other attempt. Every run reads a
+pinned retriever clock (Bundle, round 4, a). It steps 1 ms a reading, far under the card's 250 ms
+limit, so a loaded machine cannot disqualify cells on latency and change what a run carries. The
+latency run alone steps 300 ms, over the limit.
 """
 
 import builtins
@@ -53,12 +65,18 @@ import time
 from collections import defaultdict
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import yaml
 
+from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
+from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.queries import load_queries
 from jsonrag_eval.routing import RoutingError
 from jsonrag_eval.runs import RunRefused
 from p1_retrieval.decision import COMPARATOR, CONTROL
+from p1_retrieval.indexes import Build, Piece
 from p1_retrieval.run import run_card
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
@@ -81,10 +99,15 @@ CAP_REPLY_COST = 2.75
 # The W-BIG run's configured price: USD 1 a token, so any W-BIG re-check text of three or more tokens
 # projects over the cap.
 W_BIG_PRICE_PER_TOKEN = 1.0
-# The card's latency limit, 200 ms on a retriever's worst p95 (Bundle, round 4, a), and the latency run's
-# clock step, over it.
-LATENCY_LIMIT_SECONDS = 0.2
-CLOCK_STEP_SECONDS = 0.25
+# The seed of the stand-in vectors the cache holds for the W-BIG document's texts (module docstring).
+W_BIG_VECTOR_SEED = 37
+# The card's latency limit, 250 ms on a retriever's worst p95 (Bundle, round 4, a). The two clock steps
+# are named by where they sit against it: the latency run's step, over it.
+LATENCY_LIMIT_SECONDS = 0.25
+OVER_LIMIT_STEP_SECONDS = 0.3
+# The clock step of every other run: 1 ms, 250 times under the limit, so no retriever's p95 crosses it
+# however loaded the machine is, and every run's grid decision is the same (module docstring).
+UNDER_LIMIT_STEP_SECONDS = 0.001
 RECHECK_MODEL = "openai/text-embedding-3-large"
 LIST_PRICE_PER_TOKEN = 1.3e-7
 
@@ -145,13 +168,20 @@ def documents_of(directory):
     return sorted({row["doc"] for row in read_rows(directory / "queries.jsonl")})
 
 
+def parse_document(directory, name):
+    """A W-GURU or W-REST document parsed by PyYAML's C loader, only to count its operations: the
+    product loader's round-trip parse of the 70 W-GURU documents took 42 s of the normal run's setup,
+    this one 5 s, with the same count for every W-GURU and W-REST document (ticket #37 ledger)."""
+    return yaml.load((directory / name).read_text(encoding="utf-8"), Loader=yaml.CSafeLoader)
+
+
 @pytest.fixture(scope="module")
 def corpus_slice(corpus_root):
     """The scratch slice's documents by workload, and the operations each counts (module docstring)."""
     guru = workload_directory(corpus_root, "w-guru")
-    guru_operations = {name: count_operations(load(guru, name).document) for name in documents_of(guru)}
+    guru_operations = {name: count_operations(parse_document(guru, name)) for name in documents_of(guru)}
     rest = workload_directory(corpus_root, "w-rest")
-    rest_operations = {name: count_operations(load(rest, name).document) for name in documents_of(rest)}
+    rest_operations = {name: count_operations(parse_document(rest, name)) for name in documents_of(rest)}
     soc = workload_directory(corpus_root, "w-soc")
     soc_files = {name: sorted((soc / name).rglob("openapi.json")) for name in documents_of(soc)}
     soc_operations = {
@@ -345,6 +375,7 @@ def scratch_run(
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
+            patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_LIMIT_STEP_SECONDS))
             if arrange_run is not None:
                 arrange_run(patch)
             outcome = run_card(path, is_scratch=True, report=report.append)
@@ -406,12 +437,45 @@ def w_big_document(corpus_root):
 
 
 @pytest.fixture(scope="module")
-def w_big_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run, w_big_document):
+def w_big_cached(corpus_root, build_loaded, bge_small, embedding_cache, normal_run, w_big_document):
+    """The shared cache, also holding a seeded unit vector under bge-small's key for every text the
+    W-BIG run embeds locally: the document-mode texts of each confirmation build with a dense or hybrid
+    cell, cut from the W-BIG document, and the query-mode text of each of that document's W-BIG queries
+    (Bundle, round 2, a to e). Only keys the cache lacks are put (module docstring)."""
+    root = corpus_root / "w-big"
+    graph = build_loaded(root, w_big_document, OpenApiAdapter(root=root)).graph
+    window = normal_run.outcome.measured["window"]
+    embedding = {
+        Build.of(summary.cell)
+        for summary in summaries_at(normal_run, "confirmation")
+        if summary.cell.retriever in REMOTE_RETRIEVERS
+    }
+    builds = sorted(embedding, key=lambda build: build.id)
+    documents = dict.fromkeys(
+        text for build in builds for entry in Piece(build, graph, window).texts for text in entry
+    )
+    queries = dict.fromkeys(
+        query.text for query in load_queries("w-big", root=corpus_root) if query.doc == w_big_document
+    )
+    cache = FileEmbeddingCache(embedding_cache)
+    keys = [
+        *(make_cache_key(bge_small, "document", text) for text in documents),
+        *(make_cache_key(bge_small, "query", text) for text in queries),
+    ]
+    missing = [key for key, row in zip(keys, cache.get(keys), strict=True) if row is None]
+    dimension = np.asarray(bge_small.embed(["W-BIG"], "document")).shape[1]
+    rows = np.random.default_rng(W_BIG_VECTOR_SEED).standard_normal((len(missing), dimension))
+    cache.put(missing, (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32))
+    return embedding_cache
+
+
+@pytest.fixture(scope="module")
+def w_big_run(tmp_path_factory, make_provider_stub, corpus_slice, w_big_cached, w_big_document):
     return scratch_run(
         tmp_path_factory,
         make_provider_stub,
         corpus_slice,
-        embedding_cache,
+        w_big_cached,
         "w-big",
         revision="stub-normal",
         documents={**corpus_slice.documents, "w-big": [w_big_document]},
@@ -437,7 +501,7 @@ class SteppedClock:
 
 
 def pin_retriever_clock(patch):
-    patch.setattr("p1_retrieval.retrievers.time", SteppedClock(CLOCK_STEP_SECONDS))
+    patch.setattr("p1_retrieval.retrievers.time", SteppedClock(OVER_LIMIT_STEP_SECONDS))
 
 
 @pytest.fixture(scope="module")
@@ -633,14 +697,14 @@ def test_every_grid_cell_of_the_slice_has_its_per_query_rows_in_the_tables(norma
     assert set(SCRATCH_CELLS) - tabled == set()
 
 
-# Criterion 9, Failure 17, through the runner: the latency run's pinned clock puts every query at 250 ms or
-# more, over the card's 200 ms limit, so every retriever and with it every grid cell is disqualified; the
+# Criterion 9, Failure 17, through the runner: the latency run's pinned clock puts every query at 300 ms or
+# more, over the card's 250 ms limit, so every retriever and with it every grid cell is disqualified; the
 # cells stay in the tables, the runner's decision report lists each, carries none, and the run goes on
 # (Bundle, round 4, b and c).
 
 
 def disqualified_by_latency(run):
-    """The slice's grid cells the report lists as disqualified for their retriever's p95 latency over 200 ms,
+    """The slice's grid cells the report lists as disqualified for their retriever's p95 latency over 250 ms,
     in the line Bundle round 4 (c) gives."""
     return {
         cell
@@ -648,7 +712,7 @@ def disqualified_by_latency(run):
         for line in run.report
         if re.match(
             rf"  disqualified {re.escape(cell)}: .*retriever {re.escape(cell.split('.')[-2])} p95 latency "
-            r"\d+(?:\.\d+)? ms \(in [^)]+\) above 200 ms",
+            r"\d+(?:\.\d+)? ms \(in [^)]+\) above 250 ms",
             line,
         )
     }

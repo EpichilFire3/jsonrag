@@ -1,0 +1,10 @@
+key	value
+r	R version 4.1.2 (2021-11-01)
+lme4	1.1.28
+emmeans	1.7.2
+seed	20261112
+margin	0.03
+resamples	10000
+schema_version	1.0.0
+effects	average marginal effects on the recall scale; steps 1 to 3: contrasts of the emmeans reference grid regridded to probabilities, weighted by the observed rows of each combination of the other terms (emmeans proportional weights, which for these all-categorical models equal the counterfactual averaging emmeans offers from 1.8.2); step 4: paired bootstrap of per-query hit differences
+step_2_refits	bobyqa, Nelder_Mead, nlminbwrap, nloptwrap_neldermead, nloptwrap_bobyqa

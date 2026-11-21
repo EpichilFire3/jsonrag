@@ -1,12 +1,26 @@
 """The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
 client passes the routing guard and writes to the run's cost log."""
+
+import time
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from jsonrag.contracts import Frozen, InputMode
-from jsonrag.remote import HttpEmbedder, ProviderPreferences, SpendMeter, _send_json
+from jsonrag.remote import (
+    BACKOFF_SECONDS,
+    Attempt,
+    HttpEmbedder,
+    ProviderError,
+    ProviderPreferences,
+    RetriesExhausted,
+    SpendMeter,
+    _send_json,
+)
+from jsonrag_eval import pinned
+from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache, RunPaused, Usage
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -15,7 +29,7 @@ from jsonrag_eval.routing import (
     Workload,
     check_route,
 )
-from jsonrag_eval.spend import CostLog, ModelMeter
+from jsonrag_eval.spend import CostLog, ModelMeter, SpendCapReached
 
 
 class ChatMessage(Frozen):
@@ -24,15 +38,38 @@ class ChatMessage(Frozen):
 
 
 class _Reply(BaseModel):
-    content: str
+    content: str | None = None
 
 
 class _Choice(BaseModel):
     message: _Reply
+    finish_reason: str | None = None
+
+
+class _CompletionDetails(BaseModel):
+    reasoning_tokens: int | None = None
+
+
+class _Usage(BaseModel):
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    completion_tokens_details: _CompletionDetails | None = None
+    cost: float | None = None
 
 
 class _Completion(BaseModel):
     choices: list[_Choice]
+    model: str | None = None
+    provider: str | None = None
+    usage: _Usage | None = None
+
+
+def _has_message(payload: dict[str, JsonValue]) -> bool:
+    try:
+        _Completion.model_validate(payload)
+    except ValidationError:
+        return False
+    return True
 
 
 class _Credits(BaseModel):
@@ -45,7 +82,9 @@ class _CreditReply(BaseModel):
 
 
 class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint."""
+    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends stage 2b's fixed settings,
+    retries a transient failure up to 8 attempts, fails any other error status at once, answers a repeated
+    request from its cache, and raises RunPaused when a call uses all its attempts."""
 
     def __init__(
         self,
@@ -55,28 +94,151 @@ class ChatClient:
         model: str,
         routing: ProviderPreferences,
         meter: SpendMeter | None,
+        pin: Pin | None = None,
+        cache: ResponseCache | None = None,
+        backoff: float = BACKOFF_SECONDS,
+        on_attempt: Callable[[Attempt], None] = lambda event: None,
     ):
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._api_key = api_key
         self._model = model
         self._routing = routing
         self._meter = meter
+        self._pin = pin
+        self._cache = cache
+        self._backoff = backoff
+        self._on_attempt = on_attempt
+        # Output tokens the last call's reply billed, reasoning included; None for a reply answered from the cache.
+        self.output_tokens: int | None = None
 
-    def complete(self, messages: Sequence[ChatMessage]) -> str:
+    def complete(self, messages: Sequence[ChatMessage]) -> Completion:
+        """The reply's content with the model and provider that served it, whether sent now or answered from the
+        cache, and its usage."""
+        reply = self.call(messages)
+        return Completion(content=reply.content, model=reply.model, provider=reply.provider, usage=reply.usage)
+
+    def call(self, messages: Sequence[ChatMessage], tag: str = "") -> Completion:
+        """The call's whole record, sent now or answered from the cache. A tag keeps a call that repeats another's
+        request apart in the cache; it is not sent."""
+        self.output_tokens = None
         body: dict[str, JsonValue] = {
             "model": self._model,
             "messages": [message.model_dump(mode="json") for message in messages],
         }
+        if self._pin:
+            body |= pinned.SETTINGS | {"reasoning": dict(self._pin.reasoning)}
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
-        reply = _Completion.model_validate(_send_json(self._url, self._api_key, body, self._meter))
-        return reply.choices[0].message.content
+        if self._cache and (cached := self._cache.get(self._url, body, tag)) is not None:
+            return cached.model_copy(update={"from_cache": True})
+        sent_at = datetime.now(UTC).isoformat(timespec="seconds")
+        started = time.monotonic()
+        attempts = 0
+        held: Exception | None = None  # a stop the callback raised as an attempt ended, raised once the reply is cached
+
+        def count_attempt(event: Attempt) -> None:
+            nonlocal attempts, held
+            if event == "start":
+                if held is not None:
+                    raise held
+                attempts += 1
+                self._on_attempt(event)
+                return
+            try:
+                self._on_attempt(event)
+            except Exception as stop:  # noqa: BLE001 - any stop the caller raises, held and re-raised below
+                held = stop
+
+        try:
+            if self._pin:
+                payload = _send_json(
+                    self._url,
+                    self._api_key,
+                    body,
+                    self._meter,
+                    self._backoff,
+                    required="choices",
+                    attempts=pinned.ATTEMPTS,
+                    also_retried=pinned.ALSO_RETRIED_STATUSES,
+                    is_reply=_has_message,
+                    max_backoff=pinned.MAX_BACKOFF_SECONDS,
+                    jitter=False,
+                    deadline=pinned.ATTEMPT_DEADLINE_SECONDS,
+                    on_attempt=count_attempt,
+                )
+            else:
+                payload = _send_json(self._url, self._api_key, body, self._meter, on_attempt=count_attempt)
+        except (RetriesExhausted, ProviderError, SpendCapReached) as error:
+            if error is held:
+                raise
+            if held is not None:
+                raise held from error  # a held stop wins over whatever else ended the call
+            if isinstance(error, RetriesExhausted) and self._pin:
+                raise RunPaused(self._model, self._pin.provider, error) from error
+            raise
+        reply = _Completion.model_validate(payload)
+        self.output_tokens = reply.usage.completion_tokens if reply.usage else None
+        usage = reply.usage
+        completion = Completion(
+            content=reply.choices[0].message.content or "",
+            model=reply.model,
+            provider=reply.provider,
+            usage=None
+            if usage is None
+            else Usage(
+                prompt_tokens=usage.prompt_tokens,
+                output_tokens=usage.completion_tokens,
+                reasoning_tokens=usage.completion_tokens_details.reasoning_tokens
+                if usage.completion_tokens_details
+                else None,
+                cost=usage.cost,
+            ),
+            finish_reason=reply.choices[0].finish_reason,
+            sent_at=sent_at,
+            duration_seconds=time.monotonic() - started,
+            attempts=attempts,
+        )
+        if self._cache:
+            self._cache.put(self._url, body, completion, tag)
+        if held is not None:
+            raise held
+        return completion
 
 
 def read_credit(base_url: str, api_key: str) -> float:
     """The OpenRouter credit still unspent."""
-    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key))
+    reply = _CreditReply.model_validate(_send_json(f"{base_url.rstrip('/')}/credits", api_key, required="data"))
     return reply.data.total_credits - reply.data.total_usage
+
+
+class ListedPrices(Frozen):
+    """What OpenRouter lists for one endpoint, in USD per token."""
+
+    prompt: float
+    completion: float
+
+
+class PinNotListed(Exception):
+    """OpenRouter lists no endpoint of the model that matches its pin."""
+
+
+class _Pricing(BaseModel):
+    prompt: float
+    completion: float
+
+
+class _ListedEndpoint(BaseModel):
+    provider_name: str
+    quantization: str | None = None
+    pricing: _Pricing
+
+
+class _Endpoints(BaseModel):
+    endpoints: list[_ListedEndpoint]
+
+
+class _EndpointReply(BaseModel):
+    data: _Endpoints
 
 
 class ClientFactory:
@@ -94,12 +256,14 @@ class ClientFactory:
         check_route(self._data_class, provider, url, routing)
         return url
 
-    def _meter(self, provider: Provider, model: str, price_per_token: float | None) -> SpendMeter:
+    def _meter(
+        self, provider: Provider, model: str, price_per_token: float | None, is_stop_deferred: bool = False
+    ) -> SpendMeter:
         """Every reply reporting usage.cost is logged, whatever the provider. A reply without one is
         estimated when a price is configured; with none, only a hosted provider's non-free model
         fails, and a local or free call logs nothing."""
         is_paid = provider not in ("local", "groq") and not model.endswith(":free")
-        return ModelMeter(self._cost_log, price_per_token, is_paid)
+        return ModelMeter(self._cost_log, price_per_token, is_paid, model, provider, is_stop_deferred)
 
     def embedder(
         self,
@@ -114,6 +278,7 @@ class ClientFactory:
         routing: ProviderPreferences,
         base_url: str | None = None,
         price_per_token: float | None = None,
+        backoff: float = BACKOFF_SECONDS,
     ) -> HttpEmbedder:
         return HttpEmbedder(
             base_url=self._route(provider, base_url, routing),
@@ -125,6 +290,7 @@ class ClientFactory:
             token_counter=token_counter,
             routing=routing,
             meter=self._meter(provider, model, price_per_token),
+            backoff=backoff,
         )
 
     def llm(
@@ -143,6 +309,45 @@ class ClientFactory:
             model=model,
             routing=routing,
             meter=self._meter(provider, model, price_per_token),
+        )
+
+    def pinned_llm(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        cache: ResponseCache,
+        base_url: str | None = None,
+        backoff: float = pinned.BACKOFF_SECONDS,
+        on_attempt: Callable[[Attempt], None] = lambda event: None,
+    ) -> ChatClient:
+        """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
+        attempt of a call starts and ends."""
+        pin = PINS[model]
+        routing = pin.routing()
+        return ChatClient(
+            base_url=self._route("openrouter", base_url, routing),
+            api_key=api_key,
+            model=model,
+            routing=routing,
+            meter=self._meter("openrouter", model, None, is_stop_deferred=True),
+            pin=pin,
+            cache=cache,
+            backoff=backoff,
+            on_attempt=on_attempt,
+        )
+
+    def listed_prices(self, api_key: str, model: str, base_url: str | None = None) -> ListedPrices:
+        """The input and output price OpenRouter lists for the endpoint the model is pinned to; PinNotListed when it
+        lists none (a different provider, or a different quantization)."""
+        pin = PINS[model]
+        url = f"{(base_url or DEFAULT_URLS['openrouter']).rstrip('/')}/models/{model}/endpoints"
+        listed = _EndpointReply.model_validate(_send_json(url, api_key, required="data")).data.endpoints
+        for endpoint in listed:
+            if endpoint.provider_name == pin.provider and pin.quantization in (None, endpoint.quantization):
+                return ListedPrices(prompt=endpoint.pricing.prompt, completion=endpoint.pricing.completion)
+        raise PinNotListed(
+            f"{model} has no listed endpoint on {pin.provider} ({pin.quantization or 'any quantization'})"
         )
 
     def credit(self, api_key: str, base_url: str | None = None) -> float:

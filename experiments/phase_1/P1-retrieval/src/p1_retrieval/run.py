@@ -28,7 +28,7 @@ from jsonrag.loader import load
 from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
-from jsonrag.remote import ProviderError, ProviderPreferences
+from jsonrag.remote import BACKOFF_SECONDS, ProviderError, ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
 from jsonrag_eval.contracts import FailedCell
 from jsonrag_eval.queries import Query, Workload, load_queries
@@ -83,6 +83,7 @@ class RecheckConfig(Frozen):
     data_collection: Literal["allow", "deny"] | None = None
     cap_usd: float
     price_per_token: float
+    backoff_seconds: float = BACKOFF_SECONDS
     keys: str
     key: str
 
@@ -281,6 +282,7 @@ class CardRun:
             routing=ProviderPreferences.model_validate(routing),
             base_url=recheck.base_url,
             price_per_token=recheck.price_per_token,
+            backoff=recheck.backoff_seconds,
         )
         return Embeddings(embedder, self.cache, clip=self._clip)
 
@@ -288,10 +290,12 @@ class CardRun:
         """The text cut to the re-check model's input limit in its own tokens, as the model would truncate it."""
         limit = self.config.recheck.input_limit
         ids = _RECHECK_ENCODING.encode(text, disallowed_special=())
-        while len(ids) > limit:
-            text = _RECHECK_ENCODING.decode(ids[:limit])
-            ids, limit = _RECHECK_ENCODING.encode(text, disallowed_special=()), limit - 8
-        return text
+        # A decoded cut can re-encode longer than the cut (a character split across tokens): the cut backs off, the
+        # bound stays the limit, or a clean cut of exactly limit tokens is never accepted (#43).
+        clipped, cut = text, limit
+        while len(_RECHECK_ENCODING.encode(clipped, disallowed_special=())) > limit:
+            clipped, cut = _RECHECK_ENCODING.decode(ids[:cut]), max(cut - 8, 0)
+        return clipped
 
     def read_balance(self) -> float:
         """The OpenRouter credit balance; 0 for another provider, which has none."""
@@ -586,7 +590,11 @@ def run_card(path: Path, *, is_scratch: bool, report: Callable[[str], None]) -> 
         run = CardRun(config, cost_log, report)
         credit_before = run.read_balance()
         outcome = run.run()
-        credit_after = run.read_balance()
+        try:
+            credit_after = run.read_balance()
+        except ProviderError as error:
+            credit_after = credit_before - cost_log.total
+            report(f"closing balance read failed ({error}); credit_after taken as credit_before less the logged cost")
     outcome.measured.update(measured)
     if permit is None:
         report("scratch run: nothing written")

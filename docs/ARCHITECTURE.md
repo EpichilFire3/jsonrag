@@ -54,7 +54,9 @@ Modules are listed at module level, not file level.
   data classes and the routing guard; `spend` the cost log with its hard
   cap; `clients` the client factory, the only constructor of remote
   embedders and LLM clients, which also holds the chat client and reads the
-  credit balance (`ClientFactory.credit`); `filler` the GPU cache filler,
+  credit balance (`ClientFactory.credit`); `pinned` the stage 2b models'
+  pinned endpoints and fixed settings, the response cache and the pause
+  (`ClientFactory.pinned_llm`); `filler` the GPU cache filler,
   which passes the routing guard, embeds open content on a Kaggle GPU with
   the local embedder on the CUDA provider, and puts the vectors into the
   shared cache once a 200-text sample agrees with the CPU; `schemas/` the
@@ -108,6 +110,114 @@ Modules are listed at module level, not file level.
   `measures` runs a cell over a scope and computes its per-query rows and
   per-cell summary.
   A recorded run's outputs are written in this directory.
+- `experiments/phase_2/P2-assembly/`: the P2-assembly card's research code,
+  a uv workspace member (distribution `p2-assembly`, package `p2_assembly`)
+  that imports the product's contracts and P1's partitions and is never
+  imported by the product. `operation` renders one operation whole (method
+  and path on a first line, then its object with path-level parameters
+  copied in, `x-` keys and examples kept) under a reference policy
+  (deref-control, pointers, inline-stub, budgeted-1k, 4k, 16k) in each
+  serialisation, with its o200k_base token count and its over-budget and
+  over-cap flags; `serialisations` writes the six serialisations (pretty,
+  minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
+  `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
+  first, then every W-BIG operation (`python -m p2_assembly.stage_2a
+  [--documents NAME ...] [--output DIR] [--plan PLAN] [--estimate RECORD | --ceiling RECORD]`):
+  tokens under o200k_base and the three models' tokenizers, budget fit,
+  field-count-weighted inlined coverage, round-trip, the `x-` token share on
+  inline-stub + minified and the once-per-operation versus cycles-only
+  comparison, with over-cap and library-failure renders tabled apart, and
+  whether each gold field pointer is visible in its operation's render under
+  every policy (`operation.is_field_visible`), tabled per pointer and as a
+  share per workload and policy.
+  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
+  W-BIG document of the deref-control and inline-stub pretty renders, with each
+  document's library-failure and over-cap counts (renders with no text, in no p95)
+  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
+  from it.
+  `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
+  pointers, budgeted-1k x the six serialisations, read from those renders,
+  written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
+  the 2b task operations, and stops the run on a pretty, minified or unquoted
+  round-trip failure under any policy, or when `--plan plan_2b.json` names another
+  sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
+  any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
+  over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
+  `list_cost` ranks each W-GURU decision query and W-BIG query within its own
+  document under both configurations P1 carried (operation.terse.long.hybrid.off,
+  operation.multi-view.none.dense.off, on bge-small vectors from the embedding
+  cache) and sums the rendered o200k_base tokens of the top 5, 10 and 20 under each
+  2b cell (the five fixed cells and the sixth), into `stage_2a_list_cost.tsv`: mean,
+  p95, the share above 4,000 and 8,000 tokens, the short and over-cap lists counted
+  apart and the statistics repeated over full-length lists; it runs after each
+  workload's other steps.
+  `ceiling` estimates the stage from a seeded sample of each step's units and
+  writes the record whose ceiling (120% of the estimate) the stage requires;
+  `stage_limits` enforces that ceiling and the 10-minute stall stop.
+  `tasks` selects the request-construction tasks from W-GURU (the spec's
+  requirement 13 filters, in the seed's order) and records their query ids in
+  `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
+  `factual_tasks` generates the 150 factual tasks from W-GURU's specifications
+  with no LLM (50 each at reference depth 0, 1 and 2 or more, at most 2 per
+  operation, under the size limit), re-derives every answer from a fresh read of
+  its document by pointer and records them in `factual_tasks.json`:
+  `python -m p2_assembly.factual_tasks <corpus> <output.json>`.
+  `plan_2b` freezes stage 2b before any LLM call: it reads both task records, renders
+  every task operation under each 2b policy (round-trip checked per cell), names the sixth cell (the cheapest of
+  ts-like, yaml and flat-paths by p95 o200k_base tokens among those that round-trip;
+  a failing pretty, minified or unquoted is a harness-bug stop) and records the
+  tasks and the cell list in `plan_2b.json`:
+  `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
+  `phase_0` imports phase 0's own harness by path, unchanged (its cycles-only stub-minified
+  render, request prompt and grader), records the sha256 of those three files and re-renders
+  phase 0's 40 tasks to their recorded input token counts with no call. `prompts` holds the
+  stage 2b prompts (phase 0's for request tasks, one fixed prompt for factual tasks) and the text
+  of each task operation in each cell. `gates` holds what the two gates before the measured run
+  share: the pinned endpoint, the stop that ends a gate (a refusal under the routing, a reply from
+  another provider than the pin), the record each writes when it ends, and `require_gates`, which
+  a measured run calls first. `dry_run` sends five tasks per model through OpenRouter, in a reply
+  cache of its own, and projects the run's cost from the distinct texts it may send, each model's
+  own tokenizer and the listed prices, stopping above USD 3.00 with the cost already logged.
+  `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
+  stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
+  per-operation step of both stages on the corpus's worst-case inputs with every request off
+  the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
+  <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
+  runs outside the recorded run.
+  `stage_2b` is the measured run loop: `run_stage_2b` requires both gates' records, then sends each
+  task of the plan through every cell on every pinned model, and the anchor again as its own call
+  (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
+  cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
+  stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
+  minute); `stage_limits` enforces it and the stall rule. Rows (`MeasuredRow`, naming the model
+  and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
+  (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
+  hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
+  `stage_2b.run_convergence` runs the convergence cell the rule names: one cell, no A/A repeat, in the run's own
+  directory as one more stage (status stage "convergence cell"), with the recorded ceiling and elapsed time and the
+  same response cache; it is refused until the six-cell stage is complete and resumes its own paused stage.
+  `decision` is the pre-registered decision rule over the graded rows, stage 2a's per-operation rows
+  and the run's status: each non-anchor cell against the anchor per model and metric (exact sign-flip,
+  seeded percentile bootstrap, Holm over the cells that ran), the eliminations, the policy and
+  serialisation winners, the default, the second configuration for gpt-oss-20b and the default
+  budget. When the winners are not one tested cell `decide` returns the convergence cell to run (one
+  cell, no repeat) and no default until its rows come back in; a run that is not complete chooses
+  nothing. It is pure (no endpoint, cost log, file reading or grading), so the recorded run reproduces it
+  from the tables. `decision_run` is the impure side: `decide_run` grades the run's rows, decides, runs the
+  named convergence cell through `stage_2b.run_convergence` (resuming a paused convergence stage, its cell
+  found from the six-cell rows alone) and decides again; `decide_from_records` reruns the rule from the run
+  directory, the frozen plan and stage 2a's rows file without sending anything.
+  `verdict` writes the run's VERDICT.md (`python -m p2_assembly.verdict <run directory> <plan_2b.json>
+  <stage 2a directory> <ceiling record>`) from the graded rows, the decision, stage 2a's tables and the
+  ceiling record, and decides nothing: the rule's contrasts, the A/A repeat per model, results by request
+  depth, factual depth and (apart, not deciding) human style, phase 0's C1 contrast on the tasks whose
+  once-per-operation and cycles-only text are identical, the tasks whose texts differ per contrast, a
+  cheaper unresolved cell's undetected loss, the five pre-registered hypotheses, stage 2a's reported
+  figures and the limits, with Groq's precision undisclosed. `decision.compare_subset` gives it the
+  uncorrected contrast over a task subset.
+  `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
+  the typed row and raising `OperationRowsError` naming the path and line.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 member.
 - `tests/`: the pytest suite for both packages.
