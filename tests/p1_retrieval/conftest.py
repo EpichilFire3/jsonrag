@@ -352,7 +352,7 @@ def pytest_collection_modifyitems(config, items):
     (xdist/remote.py). pytest 9.2 keeps the id in Node._id, not the _nodeid xdist 3.8.0 rewrites, so without
     this the groups below never pin a module's tests to one worker and every worker rebuilds the module's R
     and scratch runs (#78)."""
-    if not config.getvalue("loadgroup"):
+    if not getattr(config.option, "loadgroup", False):
         return
     for item in items:
         groups = sorted({str(mark.args[0]) for mark in item.iter_markers("xdist_group") if mark.args})
