@@ -28,6 +28,8 @@ import pytest
 from jsonrag.loader import DEFAULT_CAPS
 from jsonrag.openapi import OpenApiAdapter
 
+pytestmark = pytest.mark.slow
+
 REUSABLE_2_0 = ("definitions", "parameters", "responses")
 REUSABLE_3_X = ("schemas", "parameters", "responses")
 
@@ -61,6 +63,12 @@ def w_big_paths(corpus_root, corpus_documents):
 
 
 @pytest.fixture(scope="module")
+def w_big_documents(corpus_root, corpus_documents):
+    """The three W-BIG documents parsed once for the module's depth and unit-count caps tests, read-only."""
+    return [json.loads(path.read_text(encoding="utf-8")) for path in w_big_paths(corpus_root, corpus_documents)]
+
+
+@pytest.fixture(scope="module")
 def corpus_built(corpus_document, corpus_root, build_loaded):
     """One corpus document and its graph, shared by that document's property tests only."""
     workload, document = corpus_document
@@ -79,27 +87,23 @@ def test_built_corpus_lists_its_350_openapi_documents(corpus_documents):
     )
 
 
-def test_corpus_graph_holds_every_leaf_in_exactly_one_unit(corpus_built, graph_properties):
-    assert graph_properties.leaves_not_in_exactly_one_unit(corpus_built.document, corpus_built.graph) == {
-        "in no unit": [],
-        "held twice or not a leaf": [],
+def test_corpus_graph_holds_every_property(corpus_built, graph_properties):
+    """One test per document, not one per property: the five checks share the document's one load and
+    build, and a failure names each property it breaks."""
+    document, graph = corpus_built.document, corpus_built.graph
+    assert {
+        "every leaf in exactly one unit": graph_properties.leaves_not_in_exactly_one_unit(document, graph),
+        "pointers resolve in the original document": graph_properties.unresolved_pointers(document, graph),
+        "covers every operation": graph_properties.uncovered_operations(document, graph),
+        "edge targets exist": graph_properties.missing_edge_targets(document, graph),
+        "no error-level diagnostic": graph_properties.error_diagnostics(graph),
+    } == {
+        "every leaf in exactly one unit": {"in no unit": [], "held twice or not a leaf": []},
+        "pointers resolve in the original document": [],
+        "covers every operation": [],
+        "edge targets exist": [],
+        "no error-level diagnostic": [],
     }
-
-
-def test_corpus_graph_pointers_resolve_in_the_original_document(corpus_built, graph_properties):
-    assert graph_properties.unresolved_pointers(corpus_built.document, corpus_built.graph) == []
-
-
-def test_corpus_graph_covers_every_operation(corpus_built, graph_properties):
-    assert graph_properties.uncovered_operations(corpus_built.document, corpus_built.graph) == []
-
-
-def test_corpus_graph_edge_targets_exist(corpus_built, graph_properties):
-    assert graph_properties.missing_edge_targets(corpus_built.document, corpus_built.graph) == []
-
-
-def test_corpus_graph_has_no_error_level_diagnostic(corpus_built, graph_properties):
-    assert graph_properties.error_diagnostics(corpus_built.graph) == []
 
 
 def test_spotify_policy_reference_yields_no_edge(spotify_graph):
@@ -171,17 +175,11 @@ def test_default_byte_cap_is_four_times_the_largest_w_big_document(corpus_root, 
     assert DEFAULT_CAPS.bytes == 4 * largest
 
 
-def test_default_depth_cap_is_four_times_the_deepest_w_big_nesting(corpus_root, corpus_documents):
-    deepest = max(
-        container_depth(json.loads(path.read_text(encoding="utf-8")))
-        for path in w_big_paths(corpus_root, corpus_documents)
-    )
+def test_default_depth_cap_is_four_times_the_deepest_w_big_nesting(w_big_documents):
+    deepest = max(container_depth(document) for document in w_big_documents)
     assert DEFAULT_CAPS.depth == 4 * deepest
 
 
-def test_default_unit_cap_is_four_times_the_largest_w_big_unit_count(corpus_root, corpus_documents, graph_properties):
-    largest = max(
-        unit_count(json.loads(path.read_text(encoding="utf-8")), graph_properties.methods)
-        for path in w_big_paths(corpus_root, corpus_documents)
-    )
+def test_default_unit_cap_is_four_times_the_largest_w_big_unit_count(w_big_documents, graph_properties):
+    largest = max(unit_count(document, graph_properties.methods) for document in w_big_documents)
     assert DEFAULT_CAPS.units == 4 * largest
