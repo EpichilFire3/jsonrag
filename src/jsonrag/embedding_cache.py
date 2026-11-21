@@ -49,16 +49,57 @@ class FileEmbeddingCache(EmbeddingCache):
         if not _is_untracked_location(root):
             raise ValueError(f"the cache directory {root} is inside a git checkout and not ignored by it")
         self._root = root
+        # Per directory: bytes consumed (complete lines only), the entries parsed from them, the last
+        # bytes consumed, and the file's (inode, size, mtime) when read. An unchanged stat means nothing
+        # was written; otherwise the last bytes show whether the file is still the one that was read.
+        self._indexes: dict[Path, tuple[int, dict[tuple[InputMode, str], EmbeddingCacheEntry], bytes, tuple[int, int, int]]] = {}
 
     def _locate_revision_dir(self, key: CacheKey) -> Path:
         return self._root / _sanitise_name(key.model) / _sanitise_name(key.revision)
 
     def _read_entries(self, directory: Path) -> dict[tuple[InputMode, str], EmbeddingCacheEntry]:
+        """The directory's entries, parsed once per instance. Complete lines already read are kept and a
+        later call parses only the bytes past them, which picks up what `put` or another writer appended.
+        A manifest replaced by another writer no longer ends in the bytes last read, and is read afresh.
+        A last line with no newline is parsed (and refused when invalid) on every call but not kept."""
         manifest = directory / MANIFEST
         if not manifest.exists():
+            self._indexes.pop(directory, None)
             return {}
-        parsed = (EmbeddingCacheEntry.model_validate_json(line) for line in manifest.read_text().splitlines())
-        return {(entry.input_mode, entry.sha256): entry for entry in parsed}
+        stat = manifest.stat()
+        identity = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        offset, entries, anchor, seen = self._indexes.get(directory, (0, {}, b"", (0, 0, 0)))
+        if offset and identity == seen and offset == stat.st_size:
+            return entries
+        with open(manifest, "rb") as handle:
+            if offset and (stat.st_ino != seen[0] or stat.st_size < offset):
+                offset, entries, anchor = 0, {}, b""
+            elif offset:
+                handle.seek(max(0, offset - len(anchor)))
+                if handle.read(len(anchor)) != anchor:
+                    offset, entries, anchor = 0, {}, b""
+            handle.seek(offset)
+            tail = handle.read()
+        if not tail:
+            self._indexes[directory] = (offset, entries, anchor, identity)
+            return entries
+        complete_length = tail.rfind(b"\n") + 1
+        lines = tail.decode().splitlines()
+        partial = complete_length < len(tail)
+        kept = len(lines) - partial
+        served = entries
+        for number, line in enumerate(lines):
+            entry = EmbeddingCacheEntry.model_validate_json(line)
+            if number == kept:
+                served = dict(entries)  # the unterminated last line is served, never kept
+            served[(entry.input_mode, entry.sha256)] = entry
+        if complete_length:
+            offset += complete_length
+            anchor = tail[max(0, complete_length - 64) : complete_length]
+            self._indexes[directory] = (offset, entries, anchor, identity)
+        elif offset == 0:
+            self._indexes.pop(directory, None)
+        return served
 
     def get(self, keys: Sequence[CacheKey]) -> list[NDArray[np.float32] | None]:
         found: list[NDArray[np.float32] | None] = []
@@ -93,8 +134,11 @@ class FileEmbeddingCache(EmbeddingCache):
                 ).model_dump_json()
                 for row, p in enumerate(positions)
             ]
-            with open(directory / MANIFEST, "a") as manifest:
-                manifest.write("\n".join(lines) + "\n")
+            path = directory / MANIFEST
+            with open(path, "a+b") as manifest:
+                manifest.seek(0, 2)
+                unterminated = manifest.tell() > 0 and (manifest.seek(-1, 2), manifest.read(1))[1] != b"\n"
+                manifest.write((b"\n" if unterminated else b"") + ("\n".join(lines) + "\n").encode())
 
 
 def embed_cached(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> Vectors:
