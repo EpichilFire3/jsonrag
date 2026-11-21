@@ -84,21 +84,22 @@ class FileEmbeddingCache(EmbeddingCache):
             self._indexes[directory] = (offset, entries, anchor, identity)
             return entries
         complete_length = tail.rfind(b"\n") + 1
-        fresh = dict(entries)
-        for line in tail[:complete_length].decode().splitlines():
+        lines = tail.decode().splitlines()
+        partial = complete_length < len(tail)
+        kept = len(lines) - partial
+        served = entries
+        for number, line in enumerate(lines):
             entry = EmbeddingCacheEntry.model_validate_json(line)
-            fresh[(entry.input_mode, entry.sha256)] = entry
+            if number == kept:
+                served = dict(entries)  # the unterminated last line is served, never kept
+            served[(entry.input_mode, entry.sha256)] = entry
         if complete_length:
             offset += complete_length
             anchor = tail[max(0, complete_length - 64) : complete_length]
-            self._indexes[directory] = (offset, fresh, anchor, identity)
+            self._indexes[directory] = (offset, entries, anchor, identity)
         elif offset == 0:
             self._indexes.pop(directory, None)
-        result = dict(fresh)
-        for line in tail[complete_length:].decode().splitlines():
-            entry = EmbeddingCacheEntry.model_validate_json(line)
-            result[(entry.input_mode, entry.sha256)] = entry
-        return result
+        return served
 
     def get(self, keys: Sequence[CacheKey]) -> list[NDArray[np.float32] | None]:
         found: list[NDArray[np.float32] | None] = []
