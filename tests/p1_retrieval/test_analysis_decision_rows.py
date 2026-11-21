@@ -9,6 +9,10 @@ import pytest
 
 from p1_retrieval.analysis import run_analysis
 
+# Under xdist every worker rebuilds a module's R fits; one group keeps the tests that share the
+# session's regular_run (and this module's own runs) on one worker, which pays for them once (#78).
+pytestmark = pytest.mark.xdist_group("p1-regular-run")
+
 
 @pytest.fixture(scope="module")
 def exclusion_run(

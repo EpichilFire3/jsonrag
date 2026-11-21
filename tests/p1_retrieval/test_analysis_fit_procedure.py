@@ -12,6 +12,9 @@ import pytest
 
 from p1_retrieval.analysis import run_analysis
 
+# The module's R runs are built once when its tests share a worker (#78).
+pytestmark = pytest.mark.xdist_group("p1-fit-procedure")
+
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 BOOTSTRAP_SEED = 31
 STEP_4_QUERY = "guru-q000"

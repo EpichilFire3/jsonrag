@@ -30,6 +30,9 @@ from p1_retrieval.contracts import Check
 from p1_retrieval.decision import COMPARATOR, CONTROL
 from p1_retrieval.verdict import Ruling, read_analysis, write_verdict
 
+# The module's step 4 analysis is built once when its tests share a worker (#78).
+pytestmark = pytest.mark.xdist_group("p1-verdict-writing")
+
 ANALYSIS_OUTPUTS = (
     "analysis_effects.tsv",
     "analysis_pairs.tsv",

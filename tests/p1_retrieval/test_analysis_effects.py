@@ -7,6 +7,10 @@ ruling R14: reference levels, pairwise inertness, simple effects)."""
 
 import pytest
 
+# Under xdist every worker rebuilds a module's R fits; one group keeps the tests that share the
+# session's regular_run (and this module's own runs) on one worker, which pays for them once (#78).
+pytestmark = pytest.mark.xdist_group("p1-regular-run")
+
 FIT_STEPS = {"1", "2", "3", "4"}
 
 

@@ -14,6 +14,9 @@ import pytest
 
 from p1_retrieval.analysis import run_analysis
 
+# The module-scoped R run below is built once when its tests share a worker (#78).
+pytestmark = pytest.mark.xdist_group("p1-card-grid-run")
+
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 
 # Every pair of the card's four retrievers, and the three pairs that both filter levels run.
