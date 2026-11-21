@@ -49,16 +49,35 @@ class FileEmbeddingCache(EmbeddingCache):
         if not _is_untracked_location(root):
             raise ValueError(f"the cache directory {root} is inside a git checkout and not ignored by it")
         self._root = root
+        self._indexes: dict[Path, tuple[int, dict[tuple[InputMode, str], EmbeddingCacheEntry]]] = {}
 
     def _locate_revision_dir(self, key: CacheKey) -> Path:
         return self._root / _sanitise_name(key.model) / _sanitise_name(key.revision)
 
     def _read_entries(self, directory: Path) -> dict[tuple[InputMode, str], EmbeddingCacheEntry]:
+        """The directory's entries, parsed once per instance. The manifest is append-only, so a later
+        call parses only the bytes past the last complete line already read, which also picks up what
+        `put` or another writer appended since."""
         manifest = directory / MANIFEST
         if not manifest.exists():
+            self._indexes.pop(directory, None)
             return {}
-        parsed = (EmbeddingCacheEntry.model_validate_json(line) for line in manifest.read_text().splitlines())
-        return {(entry.input_mode, entry.sha256): entry for entry in parsed}
+        size = manifest.stat().st_size
+        offset, entries = self._indexes.get(directory, (0, {}))
+        if size < offset:
+            offset, entries = 0, {}
+        if size > offset:
+            with open(manifest, "rb") as handle:
+                handle.seek(offset)
+                tail = handle.read(size - offset)
+            complete = tail[: tail.rfind(b"\n") + 1]
+            fresh = dict(entries)
+            for line in complete.decode().splitlines():
+                entry = EmbeddingCacheEntry.model_validate_json(line)
+                fresh[(entry.input_mode, entry.sha256)] = entry
+            entries, offset = fresh, offset + len(complete)
+            self._indexes[directory] = (offset, entries)
+        return entries
 
     def get(self, keys: Sequence[CacheKey]) -> list[NDArray[np.float32] | None]:
         found: list[NDArray[np.float32] | None] = []
