@@ -189,5 +189,6 @@ def test_bridge_reference_is_phase_0s_first_sample_of_40_tasks_with_33_valid():
     assert (len(sample), sum(sample.values())) == (40, 33)
 
 
+@pytest.mark.slow
 def test_phase_0_tasks_still_render_to_their_recorded_input_token_counts(phase_0):
     assert check_input_tokens(phase_0) == []
