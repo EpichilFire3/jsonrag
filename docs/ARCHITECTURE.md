@@ -296,6 +296,15 @@ Terms are defined once, in `docs/CONTEXT.md`.
   then `verify.py`.
 - Workspace: `uv sync` installs both packages and the dev group; `uv run
   pytest` runs the suite from the repo root (`tests/`).
+- Running the suite: it runs in parallel under pytest-xdist, through the
+  machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
+  -p no:cacheprovider -ra`. For intermediate checks add `-m "not slow"`: tests
+  that read real W-BIG or full-corpus data carry `@pytest.mark.slow` and stay
+  in the full run and the merge gate, never skipped. A fixture whose value
+  pickles and is only read builds once across workers with `build_once`
+  (`tests/build_once.py`); other session fixtures are rebuilt once per worker,
+  and one worker of the P2 preflight tests holds about 1.5 GB, so on a machine
+  with little free memory give `-n` a number instead of `auto`.
 - After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
 - No CI pipeline yet.
