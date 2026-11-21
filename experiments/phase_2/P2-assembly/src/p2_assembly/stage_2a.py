@@ -616,6 +616,15 @@ def _sixth_table(result: Stage2aResult) -> str:
     return format_tsv(header, [[*row, result.stop]])
 
 
+def write_result(result: Stage2aResult, directory: Path) -> None:
+    """The result's tables, its per-operation rows and the sixth-cell record, in `directory`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, table in result.tables.items():
+        (directory / f"{name}.tsv").write_text(table)
+    (directory / OPERATION_ROWS).write_text(format_tsv(OperationRow._fields, result.operation_rows))
+    (directory / SIXTH_CELL).write_text(_sixth_table(result))
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m p2_assembly.stage_2a", description="Run stage 2a of the P2 card.")
     parser.add_argument("--documents", nargs="+", help="measure only these documents (a scratch subset)")
@@ -640,12 +649,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     sixth_table = _sixth_table(result)
     print(sixth_table, end="")
     if arguments.output is not None:
-        arguments.output.mkdir(parents=True, exist_ok=True)
-        for name, table in result.tables.items():
-            (arguments.output / f"{name}.tsv").write_text(table)
-        rows = format_tsv(OperationRow._fields, result.operation_rows)
-        (arguments.output / OPERATION_ROWS).write_text(rows)
-        (arguments.output / SIXTH_CELL).write_text(sixth_table)
+        write_result(result, arguments.output)
     if result.stop:
         raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 
