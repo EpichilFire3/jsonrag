@@ -9,13 +9,13 @@ and R19 d)."""
 
 import math
 import random
+from pathlib import Path
 
 import pytest
+from build_once import build_once
 
 from p1_retrieval.analysis import run_analysis
 
-# The module-scoped R run below is built once when its tests share a worker (#78).
-pytestmark = pytest.mark.xdist_group("p1-card-grid-run")
 
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 
@@ -49,10 +49,16 @@ def card_grid_run(
         for document in range(4)
         for query in describe_queries("guru", f"guru-doc-{document + 1}", 30, range(4 * document, 4 * document + 4))
     ]
-    directory = tmp_path_factory.mktemp("card-grid")
-    write_per_query_table(directory, "per_query.tsv", drawn_rows(random.Random(2909), queries, table_version, card_grid))
-    run_analysis(directory)
-    return read_analysis_outputs(directory)
+
+    def build():
+        directory = tmp_path_factory.mktemp("card-grid")
+        write_per_query_table(
+            directory, "per_query.tsv", drawn_rows(random.Random(2909), queries, table_version, card_grid)
+        )
+        run_analysis(directory)
+        return str(directory)
+
+    return read_analysis_outputs(Path(build_once(tmp_path_factory, "p1-card-grid-run", build)))
 
 
 def finite_and_ordered(row):

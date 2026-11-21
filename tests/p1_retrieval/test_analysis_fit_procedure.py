@@ -7,13 +7,13 @@ interaction. The output names the step reached; steps 1 to 3 add simple effects.
 
 import random
 import re
+from pathlib import Path
 
 import pytest
+from build_once import build_once
 
 from p1_retrieval.analysis import run_analysis
 
-# The module's R runs are built once when its tests share a worker (#78).
-pytestmark = pytest.mark.xdist_group("p1-fit-procedure")
 
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 BOOTSTRAP_SEED = 31
@@ -34,10 +34,14 @@ SPREAD = 0.01
 
 @pytest.fixture(scope="module")
 def singular_run(tmp_path_factory, singular_rows, write_per_query_table, read_analysis_outputs):
-    directory = tmp_path_factory.mktemp("singular")
-    write_per_query_table(directory, "per_query.tsv", singular_rows)
-    run_analysis(directory)
-    return read_analysis_outputs(directory)
+
+    def build():
+        directory = tmp_path_factory.mktemp("singular")
+        write_per_query_table(directory, "per_query.tsv", singular_rows)
+        run_analysis(directory)
+        return str(directory)
+
+    return read_analysis_outputs(Path(build_once(tmp_path_factory, "p1-singular-run", build)))
 
 
 @pytest.fixture(scope="module")
@@ -49,10 +53,14 @@ def single_document_run(
     document random effect exists at steps 1 and 2; without it, 24 queries with differing hit
     rates leave a query random effect to fit at step 3."""
     queries = describe_queries("guru", "guru-doc-1", 30, range(1, 25))
-    directory = tmp_path_factory.mktemp("single-document")
-    write_per_query_table(directory, "per_query.tsv", drawn_rows(random.Random(2908), queries, table_version))
-    run_analysis(directory)
-    return read_analysis_outputs(directory)
+
+    def build():
+        directory = tmp_path_factory.mktemp("single-document")
+        write_per_query_table(directory, "per_query.tsv", drawn_rows(random.Random(2908), queries, table_version))
+        run_analysis(directory)
+        return str(directory)
+
+    return read_analysis_outputs(Path(build_once(tmp_path_factory, "p1-single-document-run", build)))
 
 
 @pytest.fixture(scope="module")
@@ -63,11 +71,15 @@ def bootstrap_run(tmp_path_factory, bootstrap_rows, write_per_query_table, read_
     with one query every resample is that query: dense hits in half its cells, over all rows and over
     the filter-off rows, and bm25-default in none, so the retriever contrast of bm25-default against
     dense is -0.5 in either model."""
-    directory = tmp_path_factory.mktemp("bootstrap")
-    one_query = [row for row in bootstrap_rows if row["query_id"] == STEP_4_QUERY]
-    write_per_query_table(directory, "per_query.tsv", one_query)
-    run_analysis(directory, seed=BOOTSTRAP_SEED)
-    return read_analysis_outputs(directory)
+
+    def build():
+        directory = tmp_path_factory.mktemp("bootstrap")
+        one_query = [row for row in bootstrap_rows if row["query_id"] == STEP_4_QUERY]
+        write_per_query_table(directory, "per_query.tsv", one_query)
+        run_analysis(directory, seed=BOOTSTRAP_SEED)
+        return str(directory)
+
+    return read_analysis_outputs(Path(build_once(tmp_path_factory, "p1-bootstrap-run", build)))
 
 
 @pytest.fixture(scope="module")
@@ -83,14 +95,18 @@ def repeated_step_4_outputs(tmp_path_factory, bootstrap_rows, write_per_query_ta
         for row in bootstrap_rows
         if row["document"] == "guru-doc-1"
     ]
-    directory = tmp_path_factory.mktemp("repeated-step-4")
-    write_per_query_table(directory, "per_query.tsv", rows)
-    run_analysis(directory, seed=BOOTSTRAP_SEED)
-    first_outputs = read_analysis_outputs(directory)
-    first = {path.name: path.read_bytes() for path in directory.glob("analysis_*")}
-    run_analysis(directory, seed=BOOTSTRAP_SEED)
-    second = {path.name: path.read_bytes() for path in directory.glob("analysis_*")}
-    return first_outputs, first, second
+
+    def build():
+        directory = tmp_path_factory.mktemp("repeated-step-4")
+        write_per_query_table(directory, "per_query.tsv", rows)
+        run_analysis(directory, seed=BOOTSTRAP_SEED)
+        first = {path.name: path.read_bytes() for path in directory.glob("analysis_*")}
+        run_analysis(directory, seed=BOOTSTRAP_SEED)
+        second = {path.name: path.read_bytes() for path in directory.glob("analysis_*")}
+        return str(directory), first, second
+
+    directory, first, second = build_once(tmp_path_factory, "p1-repeated-step-4", build)
+    return read_analysis_outputs(Path(directory)), first, second
 
 
 @pytest.mark.parametrize("model", MODELS)

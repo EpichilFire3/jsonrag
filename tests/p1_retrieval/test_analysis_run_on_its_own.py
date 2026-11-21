@@ -10,13 +10,11 @@ import subprocess
 import sys
 
 import pytest
+from build_once import build_once
 
 from p1_retrieval.analysis import DEFAULT_SEED, run_analysis
 from p1_retrieval.contracts import PerQueryRow
 
-# Under xdist every worker rebuilds a module's R fits; one group keeps the tests that share the
-# session's regular_run (and this module's own runs) on one worker, which pays for them once (#78).
-pytestmark = pytest.mark.xdist_group("p1-regular-run")
 
 OUTPUTS = (
     "analysis_effects.tsv",
@@ -55,13 +53,17 @@ def installed_r_versions():
 def repeated_outputs(tmp_path_factory, bootstrap_rows, write_per_query_table):
     """Table B run twice in one directory with one seed, each run's outputs read as bytes. The second
     run also finds the first run's outputs beside the table."""
-    directory = tmp_path_factory.mktemp("repeated")
-    write_per_query_table(directory, "per_query.tsv", bootstrap_rows)
-    run_analysis(directory, seed=REPEATED_SEED)
-    first = {name: (directory / name).read_bytes() for name in OUTPUTS}
-    run_analysis(directory, seed=REPEATED_SEED)
-    second = {name: (directory / name).read_bytes() for name in OUTPUTS}
-    return first, second
+
+    def build():
+        directory = tmp_path_factory.mktemp("repeated")
+        write_per_query_table(directory, "per_query.tsv", bootstrap_rows)
+        run_analysis(directory, seed=REPEATED_SEED)
+        first = {name: (directory / name).read_bytes() for name in OUTPUTS}
+        run_analysis(directory, seed=REPEATED_SEED)
+        second = {name: (directory / name).read_bytes() for name in OUTPUTS}
+        return first, second
+
+    return build_once(tmp_path_factory, "p1-repeated-outputs", build)
 
 
 def test_analysis_writes_its_outputs_beside_the_tables(regular_run):

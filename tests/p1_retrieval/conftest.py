@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 from _pytest.nodeid import NodeId
+from build_once import build_once
 
 from jsonrag_eval.scoring import Score, Strata, report
 from p1_retrieval import contracts as member_contracts
@@ -499,20 +500,24 @@ def regular_run(tmp_path_factory, table_version):
     queries = 120 queries x 40 cells = 4,800 rows (model B: 3,840), documents 1-5 in
     per_query_a.tsv and 6-10 in per_query_b.tsv. Hits are drawn_rows': the retriever has a large
     effect, 0.60 under bm25-default against 0.95 under dense at the centre, and the filter none."""
-    rng = random.Random(2906)
-    directory = tmp_path_factory.mktemp("regular")
-    halves = {"per_query_a.tsv": range(0, 5), "per_query_b.tsv": range(5, 10)}
-    for name, documents in halves.items():
-        queries = [
-            query
-            for document in documents
-            for query in describe_queries(
-                "guru", f"guru-doc-{document + 1:02d}", 21 + document, range(12 * document + 1, 12 * document + 13)
-            )
-        ]
-        write_per_query_table(directory, name, drawn_rows(rng, queries, table_version))
-    run_analysis(directory)
-    return AnalysisOutputs(directory)
+
+    def build():
+        rng = random.Random(2906)
+        directory = tmp_path_factory.mktemp("regular")
+        halves = {"per_query_a.tsv": range(0, 5), "per_query_b.tsv": range(5, 10)}
+        for name, documents in halves.items():
+            queries = [
+                query
+                for document in documents
+                for query in describe_queries(
+                    "guru", f"guru-doc-{document + 1:02d}", 21 + document, range(12 * document + 1, 12 * document + 13)
+                )
+            ]
+            write_per_query_table(directory, name, drawn_rows(rng, queries, table_version))
+        run_analysis(directory)
+        return str(directory)
+
+    return AnalysisOutputs(Path(build_once(tmp_path_factory, "p1-regular-run", build)))
 
 
 # R code printing, one per line, the package libraries R searches besides its base library.
