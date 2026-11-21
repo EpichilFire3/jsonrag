@@ -303,8 +303,10 @@ Terms are defined once, in `docs/CONTEXT.md`.
   in the full run and the merge gate, never skipped. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker,
-  and one worker of the P2 preflight tests holds about 1.5 GB, so on a machine
-  with little free memory give `-n` a number instead of `auto`.
+  and one worker of the P2 preflight tests holds about 1.5 GB. The root
+  pytest config sets `--dist=loadgroup` (so `xdist_group` pins a module to one
+  worker) and `--maxprocesses=6`, which caps `-n auto` at six workers on this
+  12-core, 12 GB machine; the cap, not the slot count, bounds the workers.
 - After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
 - No CI pipeline yet.
