@@ -9,9 +9,10 @@ enum. The record main writes holds the seed, the eligible counts keyed by depth 
 every FactualTask field; the committed record is experiments/phase_2/P2-assembly/factual_tasks.json.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. The selection is made once
-for the session (tests/p2_assembly/conftest.py); the selection main makes for the record is made a second time with every
-network connection refused, which is how "no LLM call" is observed, since the network is the only way to reach one. The size limit
-is checked by rendering each selected operation from its specification and counting the tokens here.
+for the session (tests/p2_assembly/conftest.py); the selection main makes for the record is made a second time
+with every network connection refused, which is how "no LLM call" is observed, since the network is the only way to
+reach one. The size limit is checked by rendering each selected operation from its specification and counting the
+tokens here.
 
 Addendum 5 (requirements 60 and 61): no query id is recorded for a factual task. A factual question names its fact
 by its logical pointer within the operation, written as if every $ref were replaced by its target, so no logical
