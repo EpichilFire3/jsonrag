@@ -79,6 +79,10 @@ from p1_retrieval.decision import COMPARATOR, CONTROL
 from p1_retrieval.indexes import Build, Piece
 from p1_retrieval.run import run_card
 
+# Reads the built W-GURU, W-REST, W-SOC corpus and a W-BIG document, and the runs chain, so one worker
+# builds each run once (#78).
+pytestmark = [pytest.mark.slow, pytest.mark.xdist_group("p1-scratch-run")]
+
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 QUERIES_PER_DOCUMENT = 3
 W_GURU_DOCUMENTS = 4

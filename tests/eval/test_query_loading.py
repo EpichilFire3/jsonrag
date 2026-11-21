@@ -51,18 +51,21 @@ def listed_equivalents(directory):
     }
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", WORKLOADS)
 def test_workload_queries_load_from_the_built_corpus_under_their_own_workload(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
     assert {query.workload for query in queries} == {workload}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", SINGLE_DOCUMENT_WORKLOADS)
 def test_single_document_query_is_scoped_to_its_own_document(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
     assert [query.id for query in queries if query.scope != (query.doc,)] == []
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", SINGLE_DOCUMENT_WORKLOADS)
 def test_single_document_gold_operation_lies_in_the_query_document(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
@@ -72,6 +75,7 @@ def test_single_document_gold_operation_lies_in_the_query_document(workload, cor
     assert outside == []
 
 
+@pytest.mark.slow
 def test_soc_query_scope_is_the_service_files_of_its_domain_directory(corpus_root):
     # Each service file sits in its own service directory under the domain directory,
     # <domain dir>/<service dir>/openapi.json, so the domain directory is an ancestor of every scope file.
@@ -85,6 +89,7 @@ def test_soc_query_scope_is_the_service_files_of_its_domain_directory(corpus_roo
     assert outside == []
 
 
+@pytest.mark.slow
 def test_soc_gold_operation_names_only_files_in_the_query_scope(corpus_root):
     queries = load_queries("w-soc", root=corpus_root)
     outside = [
@@ -96,18 +101,21 @@ def test_soc_gold_operation_names_only_files_in_the_query_scope(corpus_root):
     assert outside == []
 
 
+@pytest.mark.slow
 def test_soc_gold_operations_name_one_service_file_but_110_of_2484_name_two_or_three(corpus_root):
     queries = load_queries("w-soc", root=corpus_root)
     named = Counter(len(gold.files) for query in queries for gold in query.gold)
     assert (sum(named.values()), named[1], named[2] + named[3]) == (2484, 2374, 110)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", WORKLOADS)
 def test_every_query_carries_an_author(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
     assert [query.id for query in queries if not query.author.strip()] == []
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     ("workload", "author"),
     [
@@ -121,6 +129,7 @@ def test_benchmark_workload_query_carries_its_benchmark_as_author(workload, auth
     assert {query.author for query in queries} == {author}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", WORKLOADS)
 def test_query_carries_the_gold_pointer_its_queries_jsonl_row_gives(workload, corpus_root):
     rows = read_rows(workload_directory(corpus_root, workload) / "queries.jsonl")
@@ -128,6 +137,7 @@ def test_query_carries_the_gold_pointer_its_queries_jsonl_row_gives(workload, co
     assert {query.id: query.gold_pointer for query in queries} == {row["id"]: row["gold_pointer"] for row in rows}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", ["w-guru", "w-big"])
 def test_gold_operation_carries_the_equivalents_gold_equiv_jsonl_lists_for_it(workload, corpus_root):
     # Only W-GURU and W-BIG have a gold_equiv.jsonl in the built corpus.
@@ -139,6 +149,7 @@ def test_gold_operation_carries_the_equivalents_gold_equiv_jsonl_lists_for_it(wo
     assert loaded == expected
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", ["w-rest", "w-soc", "w-pm"])
 def test_gold_operation_of_a_workload_without_gold_equiv_jsonl_carries_no_equivalents(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
@@ -152,6 +163,7 @@ def meta_author(row):
     return "claude" if author is None else author
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", ["w-big", "w-guru", "w-pm"])
 def test_query_carries_the_author_its_query_meta_row_gives(workload, corpus_root):
     meta_rows = read_rows(workload_directory(corpus_root, workload) / "query_meta.jsonl")
@@ -166,12 +178,14 @@ def sample_quartiles(root):
     return {item["doc"]: item["quartile"] for item in [*sample["docs"], *sample["expansion_2026_11_11"]["docs"]]}
 
 
+@pytest.mark.slow
 def test_guru_query_carries_its_document_quartile_from_sample_json(corpus_root):
     quartiles = sample_quartiles(corpus_root)
     queries = load_queries("w-guru", root=corpus_root)
     assert {query.id: query.quartile for query in queries} == {query.id: quartiles[query.doc] for query in queries}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("workload", ["w-rest", "w-soc", "w-big", "w-pm"])
 def test_query_outside_w_guru_carries_no_quartile(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
