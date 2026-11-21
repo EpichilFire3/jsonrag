@@ -58,12 +58,14 @@ def _git(repo: Path, *args: str, accepted: tuple[int, ...] = (0,)) -> subprocess
     return done
 
 
-def check_recordable(repo: Path, contracts: Sequence[type[Contract]] = ()) -> RunPermit:
+def check_recordable(repo: Path, contracts: Sequence[type[Contract]] = (), outputs: Path | None = None) -> RunPermit:
     """The permit to record a run from HEAD, or RunRefused naming each failed condition. contracts are
     the experiment's own data contracts: one still at 0.x refuses the run as a frozen-tier one does,
-    and the manifest lists their versions."""
+    and the manifest lists their versions. outputs is a directory a run being resumed has already written
+    into: what it holds does not make the tree dirty."""
     failed = []
-    if _git(repo, "status", "--porcelain").stdout.strip():
+    pathspec = ["--", ".", f":(exclude){outputs.resolve().relative_to(repo.resolve())}"] if outputs else []
+    if _git(repo, "status", "--porcelain", *pathspec).stdout.strip():
         failed.append("the working tree is dirty")
     # The remote-tracking ref is the shared truth; a clone with no remote falls back to the local branch.
     integration = next((ref for ref in (f"origin/{INTEGRATION_BRANCH}", INTEGRATION_BRANCH)
