@@ -9,6 +9,8 @@ lists the lanes; start work through them.
 - Recurring bug classes and what prevents them: docs/MISTAKES.md. Read the entries whose Where matches the files you are changing.
 - Full-suite command (what run-tests and ship run, parallel under xdist, through epf3-slot):
   `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q -p no:cacheprovider -ra`.
+  The worker cap (`--maxprocesses=6`) and the dist mode (`--dist=loadgroup`) come from the root pytest config; the
+  cap, not `--slots`, bounds the workers.
   Intermediate checks: the same with `-m "not slow"` (slow tests read real W-BIG or full-corpus data and stay in
   the full run).
 - Integration branch: development. Only main is protected: nothing is committed on main directly.
