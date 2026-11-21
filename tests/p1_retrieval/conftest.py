@@ -23,6 +23,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _pytest.nodeid import NodeId
+from build_once import build_once
 
 from jsonrag_eval.scoring import Score, Strata, report
 from p1_retrieval import contracts as member_contracts
@@ -345,6 +347,21 @@ def cell_summary(
     )
 
 
+def pytest_collection_modifyitems(config, items):
+    """Under --dist=loadgroup, suffix each xdist_group test's node id with its group, as xdist's worker does
+    (xdist/remote.py). pytest 9.2 keeps the id in Node._id, not the _nodeid xdist 3.8.0 rewrites, so without
+    this the groups below never pin a module's tests to one worker and every worker rebuilds the module's R
+    and scratch runs (#78)."""
+    if not getattr(config.option, "loadgroup", False):
+        return
+    for item in items:
+        groups = sorted({str(mark.args[0]) for mark in item.iter_markers("xdist_group") if mark.args})
+        if groups:
+            grouped = NodeId.parse(item.nodeid)
+            object.__setattr__(grouped, "_str_cache", f"{item.nodeid}@{'_'.join(groups)}")
+            item._id = grouped
+
+
 def pytest_generate_tests(metafunc):
     """A test taking `member_contract` runs once per contract the P1 member lists: its own list,
     outside the harness's frozen tier."""
@@ -483,20 +500,24 @@ def regular_run(tmp_path_factory, table_version):
     queries = 120 queries x 40 cells = 4,800 rows (model B: 3,840), documents 1-5 in
     per_query_a.tsv and 6-10 in per_query_b.tsv. Hits are drawn_rows': the retriever has a large
     effect, 0.60 under bm25-default against 0.95 under dense at the centre, and the filter none."""
-    rng = random.Random(2906)
-    directory = tmp_path_factory.mktemp("regular")
-    halves = {"per_query_a.tsv": range(0, 5), "per_query_b.tsv": range(5, 10)}
-    for name, documents in halves.items():
-        queries = [
-            query
-            for document in documents
-            for query in describe_queries(
-                "guru", f"guru-doc-{document + 1:02d}", 21 + document, range(12 * document + 1, 12 * document + 13)
-            )
-        ]
-        write_per_query_table(directory, name, drawn_rows(rng, queries, table_version))
-    run_analysis(directory)
-    return AnalysisOutputs(directory)
+
+    def build():
+        rng = random.Random(2906)
+        directory = tmp_path_factory.mktemp("regular")
+        halves = {"per_query_a.tsv": range(0, 5), "per_query_b.tsv": range(5, 10)}
+        for name, documents in halves.items():
+            queries = [
+                query
+                for document in documents
+                for query in describe_queries(
+                    "guru", f"guru-doc-{document + 1:02d}", 21 + document, range(12 * document + 1, 12 * document + 13)
+                )
+            ]
+            write_per_query_table(directory, name, drawn_rows(rng, queries, table_version))
+        run_analysis(directory)
+        return str(directory)
+
+    return AnalysisOutputs(Path(build_once(tmp_path_factory, "p1-regular-run", build)))
 
 
 # R code printing, one per line, the package libraries R searches besides its base library.
@@ -507,10 +528,10 @@ LIBRARIES_BESIDE_THE_BASE = 'cat(setdiff(normalizePath(.libPaths()), normalizePa
 R_START_UP_FILES = ("R_ENVIRON", "R_ENVIRON_USER", "R_PROFILE", "R_PROFILE_USER")
 
 
-@pytest.fixture
-def r_library_without(tmp_path, monkeypatch):
-    """Make R see every installed package except the ones named, with Rscript still on the path. Shared
-    by the R presence check's tests and the card entry point's R refusal tests."""
+@pytest.fixture(scope="session")
+def installed_r_packages():
+    """Every installed R package by name, read once: starting R to list the libraries costs seconds a
+    test, and the list never changes in a run."""
     listed = subprocess.run(
         [shutil.which("Rscript"), "-e", LIBRARIES_BESIDE_THE_BASE],
         capture_output=True,
@@ -518,7 +539,14 @@ def r_library_without(tmp_path, monkeypatch):
         check=True,
     )
     libraries = [Path(line) for line in listed.stdout.splitlines()]
-    installed = {package.name: package for library in reversed(libraries) for package in library.iterdir()}
+    return {package.name: package for library in reversed(libraries) for package in library.iterdir()}
+
+
+@pytest.fixture
+def r_library_without(tmp_path, monkeypatch, installed_r_packages):
+    """Make R see every installed package except the ones named, with Rscript still on the path. Shared
+    by the R presence check's tests and the card entry point's R refusal tests."""
+    installed = installed_r_packages
     empty_file = tmp_path / "empty"
     empty_file.write_text("")
 

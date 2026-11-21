@@ -20,7 +20,9 @@ dev = [
     "jsonrag-eval",
     "p1-retrieval",
     "p2-assembly",
+    "filelock==4.2.10",
     "pytest>=9.2",
+    "pytest-xdist==3.8.0",
     "pyyaml>=6.0.2",
 ]
 
@@ -35,6 +37,8 @@ src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src", "experiments/p
 
 [tool.pytest]
 testpaths = ["tests"]
+markers = ["slow: tests that read real W-BIG or full-corpus data"]
+addopts = ["--dist=loadgroup", "--maxprocesses=2", "--max-worker-restart=0"]
 
 [tool.uv.sources]
 jsonrag-eval = { workspace = true }

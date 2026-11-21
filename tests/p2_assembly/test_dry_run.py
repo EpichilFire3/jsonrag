@@ -51,7 +51,8 @@ from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, rea
 from p2_assembly.plan_2b import ANCHOR
 from p2_assembly.prompts import hash_factual_prompt
 
-pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
+# slow: the inventory the dry run prices is built over the built corpus
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("refuse_off_loopback")]
 
 HARD_CAP = 3.0
 MODEL_TOKENS = {DEEPSEEK: 50_001, GEMMA: 50_002, GPT_OSS: 50_003}

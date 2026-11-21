@@ -22,6 +22,7 @@ through the same walk, so a scan that read nothing fails too.
 
 import ast
 import os
+from functools import cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -137,11 +138,14 @@ def sites_in(paths, reach) -> set[tuple[str, str]]:
     return sites
 
 
-def reach_sites() -> set[tuple[str, str]]:
+@cache
+def reach_sites() -> frozenset[tuple[str, str]]:
     """Each reach site in scope: every kind in experiment and evaluation code, reach through the
-    remote module in the product package."""
-    return sites_in(sources_under(EXPERIMENT_AND_EVALUATION_CODE), every_reach) | sites_in(
-        sources_under(PRODUCT_PACKAGE), remote_module_reach
+    remote module in the product package. The walk reads every source once per process, and both tests
+    below share it."""
+    return frozenset(
+        sites_in(sources_under(EXPERIMENT_AND_EVALUATION_CODE), every_reach)
+        | sites_in(sources_under(PRODUCT_PACKAGE), remote_module_reach)
     )
 
 

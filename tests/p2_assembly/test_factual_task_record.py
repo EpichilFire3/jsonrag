@@ -8,8 +8,10 @@ generator ends, then the existing record is unchanged and the mismatch is named.
 record_factual_tasks re-derives every task of the selection it is given from a fresh read of its document and
 writes the selection only when no answer differs; otherwise it raises MismatchError, whose mismatches hold one line
 per differing task naming its document and pointer and its kind, and leaves the output exactly as it was. The tests
-hand it the real selection over the real corpus with boolean answers negated, which is a generated task whose
-answer no longer matches its document.
+hand it real tasks of the real selection with boolean answers negated, which is a generated task whose answer no
+longer matches its document: the negated tasks and two others left as generated, not all 150, which would only
+re-read every document, as the re-derivation of the whole selection is tested in test_factual_answer_rederivation.py.
+Each document is served from the copy the session already loaded from the corpus.
 """
 
 from dataclasses import replace
@@ -18,17 +20,18 @@ import pytest
 
 from p2_assembly.factual_tasks import MismatchError, record_factual_tasks
 
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("loaded_documents_served")]
+
 EXISTING_RECORD = b'{"seed": 20261109, "eligible": {"0": 1}, "tasks": ["an existing record"]}\n'
 
 
 def negate_boolean_answers(selection, how_many):
-    """The selection with the answers of its first how_many boolean tasks negated, every other task as it was."""
-    positions = [index for index, task in enumerate(selection.tasks) if type(task.answer) is bool][:how_many]
-    tasks = [
-        replace(task, answer=not task.answer) if index in positions else task
-        for index, task in enumerate(selection.tasks)
-    ]
-    return replace(selection, tasks=tasks)
+    """The selection cut to the first how_many boolean tasks with their answers negated and the first two other
+    tasks as generated."""
+    booleans = [task for task in selection.tasks if type(task.answer) is bool]
+    others = [task for task in selection.tasks if task not in booleans[:how_many]][:2]
+    negated = [replace(task, answer=not task.answer) for task in booleans[:how_many]]
+    return replace(selection, tasks=[*negated, *others])
 
 
 @pytest.fixture(scope="module")

@@ -12,6 +12,7 @@ which is what a leaf segment's leaf is (the Segment contract).
 """
 
 import pytest
+from build_once import build_once
 
 from jsonrag.conformance import ConformanceError, check_text_builder
 from jsonrag.contracts import Segment
@@ -29,6 +30,9 @@ UNIT_BUILDERS = [
 ]
 BREADCRUMBS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMB_LEVELS]
 
+# Reads all 70 real W-GURU documents.
+pytestmark = pytest.mark.slow
+
 
 def build_w_guru_graph(w_guru, name):
     """The unit graph of one W-GURU document, loaded with the W-GURU directory as root."""
@@ -37,10 +41,15 @@ def build_w_guru_graph(w_guru, name):
 
 
 @pytest.fixture(scope="module")
-def w_guru_graphs(corpus_root):
-    """Every W-GURU document's unit graph, by file name."""
+def w_guru_graphs(corpus_root, tmp_path_factory):
+    """Every W-GURU document's unit graph, by file name. Built once for the session, not once per xdist
+    worker: the build is about 100 s."""
     w_guru = corpus_root / "w-guru"
-    return {path.name: build_w_guru_graph(w_guru, path.name) for path in sorted(w_guru.glob("*.yaml"))}
+    return build_once(
+        tmp_path_factory,
+        "texts-w-guru-graphs",
+        lambda: {path.name: build_w_guru_graph(w_guru, path.name) for path in sorted(w_guru.glob("*.yaml"))},
+    )
 
 
 def unit_segments(graph):

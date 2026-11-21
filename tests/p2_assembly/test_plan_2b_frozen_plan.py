@@ -9,7 +9,8 @@ ts-like, yaml and flat-paths by p95 o200k_base tokens among those that pass roun
 are five cells and four Holm contrasts. The card's control cell, deref-control + pretty, is measured in 2a only.
 
 freeze_plan renders every 2b task operation over the built corpus, read-only data read for real, so it runs once for
-the module (about a minute) on the committed request_tasks.json and factual_tasks.json, loaded through load_tasks.
+the session, across the xdist workers (about a minute), on the committed request_tasks.json and factual_tasks.json,
+loaded through load_tasks.
 One test freezes a second time with every network connection refused, which is how "before any LLM call" is
 observed, since the network is the only way to reach a model. Which candidate is cheapest-passing on the real corpus
 is decided by decide_cells (tests/p2_assembly/test_plan_2b_cell_decision.py); here the plan's shape is checked, and
@@ -28,8 +29,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from build_once import build_once
 
 from p2_assembly.plan_2b import CHECKED_CELLS, Cell, freeze_plan, load_tasks, report
+
+pytestmark = pytest.mark.slow  # freezes the plan over the built corpus
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 RECORD_DIRECTORY = CHECKOUT / "experiments" / "phase_2" / "P2-assembly"
@@ -65,10 +69,10 @@ def recorded_tasks():
 
 
 @pytest.fixture(scope="module")
-def frozen_plan(corpus_root, recorded_tasks):
-    """The 2b plan frozen over the built corpus with the committed tasks."""
+def frozen_plan(corpus_root, recorded_tasks, tmp_path_factory):
+    """The 2b plan frozen over the built corpus with the committed tasks, frozen once across the xdist workers."""
     requests, factuals = recorded_tasks
-    return freeze_plan(corpus_root, requests, factuals)
+    return build_once(tmp_path_factory, "p2-frozen-plan", lambda: freeze_plan(corpus_root, requests, factuals))
 
 
 @pytest.fixture(scope="module")

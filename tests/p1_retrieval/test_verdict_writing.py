@@ -19,9 +19,11 @@ import csv
 import json
 import re
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 
 from jsonrag_eval.contracts import RunManifest
 from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
@@ -29,6 +31,7 @@ from p1_retrieval.analysis import run_analysis
 from p1_retrieval.contracts import Check
 from p1_retrieval.decision import COMPARATOR, CONTROL
 from p1_retrieval.verdict import Ruling, read_analysis, write_verdict
+
 
 ANALYSIS_OUTPUTS = (
     "analysis_effects.tsv",
@@ -294,11 +297,15 @@ def section(text, fragment):
 @pytest.fixture(scope="module")
 def step_4_analysis(tmp_path_factory, bootstrap_rows, write_per_query_table):
     """Table B1 analysed: both models reach step 4."""
-    directory = tmp_path_factory.mktemp("step-4-analysis")
-    one_query = [row for row in bootstrap_rows if row["query_id"] == STEP_4_QUERY]
-    write_per_query_table(directory, "per_query.tsv", one_query)
-    run_analysis(directory, seed=BOOTSTRAP_SEED)
-    return directory
+
+    def build():
+        directory = tmp_path_factory.mktemp("step-4-analysis")
+        one_query = [row for row in bootstrap_rows if row["query_id"] == STEP_4_QUERY]
+        write_per_query_table(directory, "per_query.tsv", one_query)
+        run_analysis(directory, seed=BOOTSTRAP_SEED)
+        return str(directory)
+
+    return Path(build_once(tmp_path_factory, "p1-verdict-step-4", build))
 
 
 @pytest.fixture(scope="module")

@@ -5,9 +5,9 @@ accepted reply. A 200 whose body is valid JSON but not an object fails the same 
 named. The chat client names no key and behaves as before on a 200.
 
 Replies come from the provider stub in tests/conftest.py. Embedders are built with a zero backoff base. The
-chat client and the credit read take no backoff argument, so their tests run at the routine's own default:
-each of those scripts one failure before the good reply, except the one chat test that uses up all five
-attempts. Costs are binary-exact, and the cost log is read back as the tab-separated file it is published as.
+chat client and the credit read take no backoff argument, so their tests run at the routine's own default
+backoff, with its sleep stubbed out. Costs are binary-exact, and the cost log is read back as the
+tab-separated file it is published as.
 """
 
 import csv
@@ -16,6 +16,7 @@ import json
 import numpy as np
 import pytest
 
+from jsonrag import remote
 from jsonrag.remote import HttpEmbedder, ProviderError, ProviderPreferences
 from jsonrag_eval.clients import ChatClient, ChatMessage, ClientFactory
 from jsonrag_eval.spend import CostLog, ModelMeter
@@ -55,6 +56,13 @@ CREDIT_WITHOUT_PAYLOAD = [
     pytest.param('{"data": null}', id="null-data"),
     pytest.param('{"data": {}}', id="empty-data"),
 ]
+
+
+@pytest.fixture(autouse=True)
+def no_backoff_wait(monkeypatch):
+    """The routine's backoff wait is not what these tests observe, only the attempts it makes: skip the
+    sleep, the way the retry-wait tests record it instead of waiting."""
+    monkeypatch.setattr(remote.time, "sleep", lambda seconds: None)
 
 
 def logged_costs(path):
