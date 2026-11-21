@@ -23,6 +23,7 @@ import subprocess
 import sys
 
 import pytest
+from build_once import build_once
 
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_PINNED_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
@@ -62,26 +63,31 @@ COUNT_IN_ONE_CALL = "\n".join(
 def large_count(tmp_path_factory):
     """What the child reported after counting TEXT_COUNT texts in one call: its peak growth in KiB
     and the counts, read from the last line it printed. The child is killed by the kernel (exit 137) when the count runs it out of
-    memory; the fixture then fails with the child's exit code and error output."""
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            COUNT_IN_ONE_CALL,
-            BGE_SMALL_MODEL,
-            BGE_SMALL_PINNED_REVISION,
-            str(TEXT_COUNT),
-            str(WORDS_PER_TEXT),
-        ],
-        capture_output=True,
-        text=True,
-        cwd=tmp_path_factory.mktemp("large-count"),
-        check=False,
-        timeout=CHILD_TIMEOUT_SECONDS,
-    )
-    if completed.returncode != 0:
-        pytest.fail(f"the counting child exited {completed.returncode}: {completed.stderr[-4000:]}")
-    return json.loads(completed.stdout.strip().splitlines()[-1])
+    memory; the fixture then fails with the child's exit code and error output. The child runs once for the
+    session, not once per xdist worker."""
+
+    def count():
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                COUNT_IN_ONE_CALL,
+                BGE_SMALL_MODEL,
+                BGE_SMALL_PINNED_REVISION,
+                str(TEXT_COUNT),
+                str(WORDS_PER_TEXT),
+            ],
+            capture_output=True,
+            text=True,
+            cwd=tmp_path_factory.mktemp("large-count"),
+            check=False,
+            timeout=CHILD_TIMEOUT_SECONDS,
+        )
+        if completed.returncode != 0:
+            pytest.fail(f"the counting child exited {completed.returncode}: {completed.stderr[-4000:]}")
+        return json.loads(completed.stdout.strip().splitlines()[-1])
+
+    return build_once(tmp_path_factory, "token-count-memory-large-count", count)
 
 
 def test_counting_fifty_thousand_texts_in_one_call_returns_one_count_per_text(large_count):

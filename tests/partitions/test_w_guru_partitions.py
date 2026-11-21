@@ -18,25 +18,33 @@ from collections import Counter
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 
 from jsonrag.conformance import ConformanceError, check_partition
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import LeafPartition, OperationComponentPartition, OperationPartition, project_hits
 
+# Reads all 70 real W-GURU documents.
+pytestmark = pytest.mark.slow
+
 
 @pytest.fixture(scope="module")
-def w_guru(corpus_root, build_loaded):
+def w_guru(corpus_root, build_loaded, tmp_path_factory):
     """Every W-GURU document, loaded and built by tests/conftest.py's build_loaded: its name, the parsed
-    document and its unit graph."""
+    document and its unit graph. Built once for the session, not once per xdist worker."""
     workload = corpus_root / "w-guru"
     names = sorted(path.name for path in workload.glob("*.yaml"))
     if not names:
         pytest.fail(f"no W-GURU document under {workload}; these tests read them and fail without them")
-    loaded = [build_loaded(workload, name, OpenApiAdapter(root=workload)) for name in names]
-    return [
-        SimpleNamespace(name=name, document=built.document, graph=built.graph)
-        for name, built in zip(names, loaded, strict=True)
-    ]
+
+    def build():
+        loaded = [build_loaded(workload, name, OpenApiAdapter(root=workload)) for name in names]
+        return [
+            SimpleNamespace(name=name, document=built.document, graph=built.graph)
+            for name, built in zip(names, loaded, strict=True)
+        ]
+
+    return build_once(tmp_path_factory, "partitions-w-guru-documents", build)
 
 
 def violations(documents, check):
