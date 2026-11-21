@@ -27,8 +27,12 @@ def build_once(tmp_path_factory, key, build):
     name = hashlib.sha256(key.encode()).hexdigest()[:16]
     shared = basetemp.parent
     pickled = shared / f"build_once-{name}.pkl"
+    # The pickle is written whole and moved into place, so an existing one is complete: load it without the lock,
+    # or the workers would queue for each load.
+    if pickled.exists():
+        return pickle.loads(pickled.read_bytes())
     with FileLock(str(shared / f"build_once-{name}.lock")):
-        if pickled.exists():
+        if pickled.exists():  # another worker built it while this one waited
             return pickle.loads(pickled.read_bytes())
         value = build()
         partial = pickled.with_suffix(".tmp")
