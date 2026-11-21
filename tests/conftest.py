@@ -76,6 +76,8 @@ addresses it refused.
 """
 
 import csv
+import ctypes
+import gc
 import hashlib
 import ipaddress
 import json
@@ -132,6 +134,34 @@ def find_corpus_directory():
 
 
 CORPUS = find_corpus_directory()
+
+
+try:
+    MALLOC_TRIM = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):
+    MALLOC_TRIM = None
+TRIM_ABOVE_PAGES = (1 << 30) // 4096
+
+
+def resident_pages():
+    """This process's resident set in pages, from /proc; 0 where /proc is absent."""
+    try:
+        return int(Path("/proc/self/statm").read_text().split()[1])
+    except (OSError, IndexError, ValueError):
+        return 0
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Between test modules, once the process holds more than 1 GiB, collect and hand freed memory back to the OS.
+
+    glibc keeps freed pages resident, so a worker that ran several heavy modules held them all and xdist workers ran
+    the machine out of memory. Runs after the module's fixtures are torn down (trylast)."""
+    if MALLOC_TRIM is None or getattr(nextitem, "module", None) is getattr(item, "module", None):
+        return
+    if resident_pages() > TRIM_ABOVE_PAGES:
+        gc.collect()
+        MALLOC_TRIM(0)
 
 
 def pytest_addoption(parser):
