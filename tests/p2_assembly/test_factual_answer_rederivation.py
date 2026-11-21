@@ -9,7 +9,10 @@ true and a JSON 1 are different answers after parsing (requirement 21), so a boo
 integer of the same truth value is a mismatch.
 
 The corpus is read-only data, read for real; the selection and the loaded specifications are shared through
-tests/p2_assembly/conftest.py. Values are compared with their type, so True and 1 never pass for each other.
+tests/p2_assembly/conftest.py. Values are compared with their type, so True and 1 never pass for each other. The two
+tests that re-derive all 150 tasks through list_mismatches are served the documents the session already loaded from
+the same corpus files, instead of each reading every document again; the one-task tests still read their document
+from the file.
 """
 
 import json
@@ -19,6 +22,8 @@ from pathlib import Path
 import pytest
 
 from p2_assembly.factual_tasks import FactualTask, list_mismatches, rederive
+
+pytestmark = pytest.mark.slow
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 COMMITTED_RECORD = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "factual_tasks.json"
@@ -36,6 +41,7 @@ def boolean_task(factual_selection):
     return next(task for task in factual_selection.tasks if type(task.answer) is bool)
 
 
+@pytest.mark.usefixtures("loaded_documents_served")
 def test_generated_answers_have_no_mismatch(corpus_root, factual_selection):
     assert list_mismatches(corpus_root, factual_selection.tasks) == []
 
@@ -60,6 +66,7 @@ def test_rederive_reads_every_answer_from_its_document_with_the_recorded_answer_
     ] == []
 
 
+@pytest.mark.usefixtures("loaded_documents_served")
 def test_committed_record_answers_have_no_mismatch(corpus_root):
     committed = json.loads(COMMITTED_RECORD.read_text(encoding="utf-8"))
     assert list_mismatches(corpus_root, [FactualTask(**row) for row in committed["tasks"]]) == []

@@ -9,9 +9,10 @@ enum. The record main writes holds the seed, the eligible counts keyed by depth 
 every FactualTask field; the committed record is experiments/phase_2/P2-assembly/factual_tasks.json.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. The selection is made once
-for the session (tests/p2_assembly/conftest.py); one test makes it a second time with every network connection
-refused, which is how "no LLM call" is observed, since the network is the only way to reach one. The size limit
-is checked by rendering each selected operation from its specification and counting the tokens here.
+for the session (tests/p2_assembly/conftest.py); the selection main makes for the record is made a second time
+with every network connection refused, which is how "no LLM call" is observed, since the network is the only way to
+reach one. The size limit is checked by rendering each selected operation from its specification and counting the
+tokens here.
 
 Addendum 5 (requirements 60 and 61): no query id is recorded for a factual task. A factual question names its fact
 by its logical pointer within the operation, written as if every $ref were replaced by its target, so no logical
@@ -30,8 +31,10 @@ import pytest
 
 from jsonrag_eval.queries import load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
-from p2_assembly.factual_tasks import main, select_factual_tasks
+from p2_assembly.factual_tasks import FactualTask, main
 from p2_assembly.operation import render_operation
+
+pytestmark = pytest.mark.slow
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 COMMITTED_RECORD = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "factual_tasks.json"
@@ -76,10 +79,13 @@ def document_enum_values(factual_documents):
 
 
 @pytest.fixture(scope="module")
-def written_record(corpus_root, tmp_path_factory):
-    """The record main writes for the built corpus, parsed."""
+def written_record(corpus_root, loaded_documents_served, refuse_connections, tmp_path_factory):
+    """The record main writes for the built corpus, parsed, with every network connection refused while it
+    selects and records, and each document served from the copy the session loaded from the corpus."""
     output = tmp_path_factory.mktemp("factual-tasks") / "factual_tasks.json"
-    main(corpus_root, output)
+    with pytest.MonkeyPatch.context() as patch:
+        refuse_connections(patch)
+        main(corpus_root, output)
     return json.loads(output.read_text(encoding="utf-8"))
 
 
@@ -122,9 +128,9 @@ def test_every_task_operation_stub_pretty_render_is_at_most_6000_o200k_tokens(fa
 
 
 def test_selection_made_with_every_network_connection_refused_is_the_seeded_selection(
-    corpus_root, factual_selection, no_hosted_endpoint
+    written_record, factual_selection
 ):
-    assert select_factual_tasks(corpus_root).tasks == factual_selection.tasks
+    assert [FactualTask(**row) for row in written_record["tasks"]] == factual_selection.tasks
 
 
 def test_every_task_document_is_a_w_guru_specification(factual_selection, corpus_root):

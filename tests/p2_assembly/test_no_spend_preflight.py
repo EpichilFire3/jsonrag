@@ -37,6 +37,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, read_ceiling
 from p2_assembly.gates import read_gate_record
@@ -84,12 +85,9 @@ HUB_SETTINGS_RESTORED = [
 ]
 
 
-@pytest.fixture(scope="module")
-def preflight(corpus_root, tmp_path_factory, refuse_connections):
-    """The preflight run once over the committed plan and the small W-GURU document with every connection refused,
-    both Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE: the step times it returns,
-    the connections it attempted, its directory and the path of the ceiling record it wrote, and the Hugging Face
-    variables and global random state before and after it ran."""
+def run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections):
+    """The preflight run over the committed plan and the small W-GURU document with every connection refused, both
+    Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE."""
     root = tmp_path_factory.mktemp("preflight")
     directory = root / "preflight"
     directory.mkdir()
@@ -127,56 +125,81 @@ def preflight(corpus_root, tmp_path_factory, refuse_connections):
 
 
 @pytest.fixture(scope="module")
+def preflight(corpus_root, tmp_path_factory, refuse_connections):
+    """The preflight run once, across the xdist workers, over the committed plan and the small W-GURU document with
+    every connection refused, both Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE:
+    the step times it returns, the connections it attempted, its directory and the path of the ceiling record it wrote,
+    and the Hugging Face variables and global random state before and after it ran. The run's files stay in the
+    directory of the worker that ran it, for the session."""
+    return build_once(
+        tmp_path_factory,
+        "p2-no-spend-preflight",
+        lambda: run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections),
+    )
+
+
+@pytest.fixture(scope="module")
 def preflight_records(preflight, list_record_files):
     """The records the preflight wrote in its directory, read as preflight records."""
     return [read_gate_record(PreflightRecord, path) for path in list_record_files(preflight.directory)]
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_every_step_stage_2a_runs(preflight):
     timed = {time.step for time in preflight.times if time.stage == "2a"}
     assert sorted(STAGE_2A_STEPS - timed) == []
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_every_per_operation_step_stage_2b_runs(preflight):
     timed = {time.step for time in preflight.times if time.stage == "2b"}
     assert sorted(STAGE_2B_STEPS - timed) == []
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_only_the_two_stages(preflight):
     assert sorted({time.stage for time in preflight.times}) == ["2a", "2b"]
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_opens_no_network_connection(preflight):
     assert preflight.attempts == []
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_that_it_made_no_paid_call(preflight_records):
     assert [record.paid_calls for record in preflight_records] == [0]
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_that_it_passed(preflight_records):
     assert [record.has_passed for record in preflight_records] == [True]
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_the_factual_prompts_hash(preflight_records):
     assert [record.prompts for record in preflight_records] == [{"factual": hash_factual_prompt()}]
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_writes_a_ceiling_record_that_timed_every_stage_2a_step(preflight):
     record = read_ceiling(preflight.ceiling, required=())
     assert sorted(record.steps) == sorted(STAGE_2A_STEPS)
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_ceiling_record_holds_the_checkout_commit(preflight):
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True)
     record = read_ceiling(preflight.ceiling, required=())
     assert record.commit == head.stdout.strip()
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_restores_the_hugging_face_settings_it_found(preflight):
     assert preflight.hub_after == {"HF_HUB_OFFLINE": None, "TRANSFORMERS_OFFLINE": None}
 
 
+@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_leaves_pythons_global_random_state_as_it_found_it(preflight):
     assert preflight.random_after == preflight.random_before
 

@@ -25,6 +25,7 @@ lists. Each run and estimate is made once for the module.
 """
 
 import pytest
+from build_once import build_once
 
 from jsonrag_eval.queries import load_queries
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP
@@ -48,12 +49,17 @@ CELLS = [
 KS = (5, 10, 20)
 RARE_POLL = 3600.0
 
+pytestmark = pytest.mark.slow  # reads the W-BIG document kubernetes_swagger.json and builds adafruit's index
+
 
 @pytest.fixture(scope="module")
-def adafruit_estimate(corpus_root):
-    """The estimator's record for adafruit."""
-    reported = []
-    return estimate_stage_2a(documents=[ADAFRUIT], report=reported.append, root=corpus_root)
+def adafruit_estimate(corpus_root, tmp_path_factory):
+    """The estimator's record for adafruit, made once across the xdist workers."""
+    return build_once(
+        tmp_path_factory,
+        "p2-list-cost-adafruit-estimate",
+        lambda: estimate_stage_2a(documents=[ADAFRUIT], report=[].append, root=corpus_root),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -63,15 +69,21 @@ def adafruit_query_ids(corpus_root):
 
 
 @pytest.fixture(scope="module")
-def stopped_in_w_big(corpus_root, late_after_w_big_clock):
+def stopped_in_w_big(corpus_root, late_after_w_big_clock, tmp_path_factory):
     """The run over the W-BIG document and adafruit, stopped within its first W-BIG renders: its result, the steps its
-    limits held in the order first seen, and the lines it reported."""
-    clock = late_after_w_big_clock(3660.0)
-    limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
-    clock.limits = limits
-    reported = []
-    result = run_stage_2a(documents=[W_BIG_DOCUMENT, ADAFRUIT], limits=limits, report=reported.append, root=corpus_root)
-    return result, clock.steps, reported
+    limits held in the order first seen, and the lines it reported; made once across the xdist workers."""
+
+    def run():
+        clock = late_after_w_big_clock(3660.0)
+        limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
+        clock.limits = limits
+        reported = []
+        result = run_stage_2a(
+            documents=[W_BIG_DOCUMENT, ADAFRUIT], limits=limits, report=reported.append, root=corpus_root
+        )
+        return result, clock.steps, reported
+
+    return build_once(tmp_path_factory, "p2-list-cost-stopped-in-w-big", run)
 
 
 def test_estimate_of_list_cost_samples_one_of_a_documents_ten_decision_queries(adafruit_estimate, adafruit_query_ids):

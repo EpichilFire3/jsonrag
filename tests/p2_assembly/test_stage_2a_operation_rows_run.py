@@ -29,6 +29,8 @@ from p2_assembly.plan_2b import PlanNames
 from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
+pytestmark = pytest.mark.slow  # reads the W-BIG document kubernetes_swagger.json
+
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 W_BIG_DOCUMENT = "kubernetes_swagger.json"
 ABSENT_TASK_OPERATION = ("w-guru-absent.yaml", "getNothing")
