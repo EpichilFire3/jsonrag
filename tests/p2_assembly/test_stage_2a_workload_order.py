@@ -23,6 +23,8 @@ import pytest
 from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
+pytestmark = pytest.mark.slow  # reads the W-BIG document kubernetes_swagger.json
+
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 W_BIG_DOCUMENT = "kubernetes_swagger.json"
 POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control", "inline-stub", "pointers"]

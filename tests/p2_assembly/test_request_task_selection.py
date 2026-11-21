@@ -10,7 +10,7 @@ the request side 59 at depth 1, 30 at depth 2 and 27 at depth 3 or more. The que
 P3-agent can draw from the rest; the committed record is experiments/phase_2/P2-assembly/request_tasks.json.
 
 The corpus is read-only data, read for real through the shared corpus_root fixture. The selection runs once for
-the module, and main writes its record once, into a temporary directory. The filters are checked per selected
+the session (across the xdist workers), and main writes its record once, into a temporary directory. The filters are checked per selected
 task against the corpus itself: the W-GURU queries, their metadata file, phase 0's task file, and each task's
 specification read as written. Where OpenAPI allows two readings the check takes the permissive one, so it cannot
 fail a correct filter: parameters declared on the path item count as the operation's, a parameter in a header or a
@@ -24,12 +24,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.queries import load_queries
 from p1_retrieval.chunkers import count_o200k_tokens
 from p2_assembly.operation import render_operation
 from p2_assembly.tasks import main, select_request_tasks
+
+pytestmark = pytest.mark.slow  # selects over every W-GURU query of the built corpus
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 COMMITTED_RECORD = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "request_tasks.json"
@@ -86,17 +89,21 @@ def meets_parameter_or_body_filter(read):
 
 
 @pytest.fixture(scope="module")
-def w_guru_selection(corpus_root):
-    """The request tasks the selection picks from the built corpus."""
-    return select_request_tasks(corpus_root)
+def w_guru_selection(corpus_root, tmp_path_factory):
+    """The request tasks the selection picks from the built corpus, made once across the xdist workers."""
+    return build_once(tmp_path_factory, "p2-request-selection", lambda: select_request_tasks(corpus_root))
 
 
 @pytest.fixture(scope="module")
 def written_record(corpus_root, tmp_path_factory):
-    """The record main writes for the built corpus, parsed."""
-    output = tmp_path_factory.mktemp("request-tasks") / "request_tasks.json"
-    main(corpus_root, output)
-    return json.loads(output.read_text(encoding="utf-8"))
+    """The record main writes for the built corpus, parsed, written once across the xdist workers."""
+
+    def write_record():
+        output = tmp_path_factory.mktemp("request-tasks") / "request_tasks.json"
+        main(corpus_root, output)
+        return json.loads(output.read_text(encoding="utf-8"))
+
+    return build_once(tmp_path_factory, "p2-request-record", write_record)
 
 
 @pytest.fixture(scope="module")
@@ -114,17 +121,22 @@ def w_guru_kinds(corpus_root):
 
 
 @pytest.fixture(scope="module")
-def selected_operations(w_guru_selection, corpus_root, build_loaded, json_pointers):
-    """What the filter checks read for every selected task, each specification loaded once."""
-    workload = corpus_root / "w-guru"
-    loaded = {
-        name: build_loaded(workload, name, OpenApiAdapter(root=workload))
-        for name in sorted({task.doc for task in w_guru_selection.tasks})
-    }
-    return [
-        read_operation(task, loaded[task.doc].document, loaded[task.doc].graph, json_pointers.resolve)
-        for task in w_guru_selection.tasks
-    ]
+def selected_operations(w_guru_selection, corpus_root, build_loaded, json_pointers, tmp_path_factory):
+    """What the filter checks read for every selected task, each specification loaded once, read once across the
+    xdist workers."""
+
+    def read_operations():
+        workload = corpus_root / "w-guru"
+        loaded = {
+            name: build_loaded(workload, name, OpenApiAdapter(root=workload))
+            for name in sorted({task.doc for task in w_guru_selection.tasks})
+        }
+        return [
+            read_operation(task, loaded[task.doc].document, loaded[task.doc].graph, json_pointers.resolve)
+            for task in w_guru_selection.tasks
+        ]
+
+    return build_once(tmp_path_factory, "p2-request-operations", read_operations)
 
 
 def test_selection_is_fixed_with_seed_20261109(w_guru_selection):
