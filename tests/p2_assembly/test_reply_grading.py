@@ -38,7 +38,8 @@ from p2_assembly.grading import GradedRow, Grader
 from p2_assembly.phase_0 import grader_task
 from p2_assembly.stage_2b import MeasuredRow, list_calls
 
-pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
+# slow: the committed plan's calls are built over the built corpus
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("refuse_off_loopback")]
 
 REQUEST_REPLIES = [
     pytest.param(lambda gold: gold, id="gold-request"),

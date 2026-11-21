@@ -13,8 +13,8 @@ a trailing newline; the table tests and the run tests both read them.
 json_rows turns task rows into canonical JSON text, sorted, so two task lists compare by value and JSON type in any
 order; the factual task tests and the 2b plan tests both compare task lists with it.
 
-Factual tasks (Behaviour 14 and 15): the factual selection over the built corpus is made once per session, because
-both files read it and making it reads every gold operation of W-GURU. Each specification a selected task names is
+Factual tasks (Behaviour 14 and 15): the factual selection over the built corpus is made once per session, across the
+xdist workers, because both files read it and making it reads every gold operation of W-GURU. Each specification a selected task names is
 loaded once, the way the #60 request-task tests load one: the loader, named by its path relative to the W-GURU
 workload, then the adapter.
 
@@ -44,15 +44,18 @@ phase 0's grader accepts for one of its tasks, made by phase 0's own selftest th
 Python's global random seeded (the selftest draws pattern strings from it) and restored; valid_bridge_replies and
 build_bridge_contents, such replies for phase 0's 40 tasks; gate_inputs,
 the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
-over the built corpus once for the session; and list_record_files, the record files a gate wrote in its directory.
+over the built corpus on first read and once for the session across the xdist workers (tests/build_once.py), so a test
+that reads only the plan pays for neither; and list_record_files, the record files a gate wrote in its directory.
 """
 
 import json
 import random
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
 
 from jsonrag.openapi import OpenApiAdapter
@@ -104,9 +107,9 @@ def json_rows_fixture():
 
 
 @pytest.fixture(scope="session")
-def factual_selection(corpus_root):
-    """The factual tasks the generator selects from the built corpus."""
-    return select_factual_tasks(corpus_root)
+def factual_selection(corpus_root, tmp_path_factory):
+    """The factual tasks the generator selects from the built corpus, made once across the xdist workers."""
+    return build_once(tmp_path_factory, "p2-factual-selection", lambda: select_factual_tasks(corpus_root))
 
 
 @pytest.fixture(scope="session")
@@ -345,22 +348,55 @@ def build_bridge_contents(phase_0, valid_bridge_replies):
     return build_bridge_contents
 
 
-@pytest.fixture(scope="session")
-def gate_inputs(corpus_root, phase_0):
-    """The committed plan, each task operation's text under the plan's cells and the convergence candidates, and the
-    inventory of every text the run may send, built over the built corpus."""
-    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
-    from p2_assembly.plan_2b import read_plan
-    from p2_assembly.prompts import TaskPrompts, render_task_texts
+class GateInputs:
+    """The committed plan, read at once, and the texts and inventory built over the built corpus the first time a test
+    reads them: a test of the plan alone pays for neither. The two are made once across the xdist workers."""
 
-    plan = read_plan(COMMITTED_PLAN)
-    texts = render_task_texts(
-        corpus_root,
-        [*plan.request_tasks, *plan.factual_tasks],
-        [*plan.cells, *list_convergence_candidates(plan)],
-    )
-    inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
-    return SimpleNamespace(plan=plan, texts=texts, inventory=inventory)
+    def __init__(self, corpus_root, phase_0, tmp_path_factory):
+        from p2_assembly.plan_2b import read_plan
+
+        self.plan = read_plan(COMMITTED_PLAN)
+        self._corpus_root = corpus_root
+        self._phase_0 = phase_0
+        self._tmp_path_factory = tmp_path_factory
+
+    @cached_property
+    def texts(self):
+        """Each task operation's text under the plan's cells and the convergence candidates."""
+        from p2_assembly.dry_run import list_convergence_candidates
+        from p2_assembly.prompts import render_task_texts
+
+        plan = self.plan
+        return build_once(
+            self._tmp_path_factory,
+            "p2-gate-texts",
+            lambda: render_task_texts(
+                self._corpus_root,
+                [*plan.request_tasks, *plan.factual_tasks],
+                [*plan.cells, *list_convergence_candidates(plan)],
+            ),
+        )
+
+    @cached_property
+    def inventory(self):
+        """The inventory of every text the run may send."""
+        from p2_assembly.dry_run import build_inventory
+        from p2_assembly.prompts import TaskPrompts
+
+        return build_once(
+            self._tmp_path_factory,
+            "p2-gate-inventory",
+            lambda: build_inventory(
+                self.plan, TaskPrompts(self._corpus_root, self._phase_0), self.texts, self._phase_0
+            ),
+        )
+
+
+@pytest.fixture(scope="session")
+def gate_inputs(corpus_root, phase_0, tmp_path_factory):
+    """The committed plan, each task operation's text under the plan's cells and the convergence candidates, and the
+    inventory of every text the run may send, built over the built corpus (the texts and the inventory on first read)."""
+    return GateInputs(corpus_root, phase_0, tmp_path_factory)
 
 
 # Stage 2b (Behaviour 17, Addendum requirements 45, 52, 64 and 70) runs every task of a plan through every cell on every
@@ -464,14 +500,19 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
 @pytest.fixture(scope="session")
 def read_row_kinds(gate_inputs):
     """The kind a graded row carries for a request task and for a factual task, as `request` and `factual`, read from
-    the committed plan's own calls."""
+    the committed plan's own calls. A call's kind comes from its task alone, so the calls are listed over an inventory
+    of one empty message list per task, not the texts built over the corpus."""
+    from p2_assembly.dry_run import Inventory
     from p2_assembly.factual_tasks import derive_task_id
     from p2_assembly.stage_2b import list_calls
 
-    kind_of = {call.task: call.kind for call in list_calls(gate_inputs.plan, gate_inputs.inventory)}
+    plan = gate_inputs.plan
+    tasks = [*plan.request_tasks, *plan.factual_tasks]
+    inventory = Inventory({(derive_task_id(task), plan.cells[0]): () for task in tasks}, {}, [])
+    kind_of = {call.task: call.kind for call in list_calls(plan, inventory)}
     return SimpleNamespace(
-        request=kind_of[derive_task_id(gate_inputs.plan.request_tasks[0])],
-        factual=kind_of[derive_task_id(gate_inputs.plan.factual_tasks[0])],
+        request=kind_of[derive_task_id(plan.request_tasks[0])],
+        factual=kind_of[derive_task_id(plan.factual_tasks[0])],
     )
 
 
