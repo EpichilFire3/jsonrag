@@ -1,0 +1,2739 @@
+{
+ "seed": 20261109,
+ "population": 2626,
+ "strata": [
+  {
+   "quartile": 1,
+   "docs": 656,
+   "min_ops": 1,
+   "max_ops": 3
+  },
+  {
+   "quartile": 2,
+   "docs": 657,
+   "min_ops": 3,
+   "max_ops": 9
+  },
+  {
+   "quartile": 3,
+   "docs": 656,
+   "min_ops": 9,
+   "max_ops": 27
+  },
+  {
+   "quartile": 4,
+   "docs": 657,
+   "min_ops": 27,
+   "max_ops": 22361
+  }
+ ],
+ "per_quartile_original": [
+  13,
+  13,
+  12,
+  12
+ ],
+ "replacement": {
+  "seed2": 202611092,
+  "reason": "licence audit 2026-11-09: 19 sampled docs had no licence and 1 was AGPL; removed with their 200 queries",
+  "removed": [
+   "apisetu.gov.in__dhsekerala__3.0.0__openapi.yaml",
+   "apisetu.gov.in__mpmsu__3.0.0__openapi.yaml",
+   "apisetu.gov.in__transporthp__3.0.0__openapi.yaml",
+   "apisetu.gov.in__transportjh__3.0.0__openapi.yaml",
+   "apisetu.gov.in__ubseuk__3.0.0__openapi.yaml",
+   "hubapi.com__analytics__v3__openapi.yaml",
+   "facecheck.id__v1.02__openapi.yaml",
+   "fungenerators.com__barcode__1.5__openapi.yaml",
+   "linuxfoundation.org__reimbursement__1.0__swagger.yaml",
+   "sonar.trading__1.0__swagger.yaml",
+   "vonage.com__account__1.11.8__openapi.yaml",
+   "climate.com__4.0.11__openapi.yaml",
+   "dweet.io__2.0__swagger.yaml",
+   "sportsdata.io__cfb-v3-scores__1.0__openapi.yaml",
+   "winsms.co.za__1.0.0__swagger.yaml",
+   "funtranslations.com__index__2.3__swagger.yaml",
+   "mastodon.local__1.0__openapi.yaml",
+   "naviplancentral.com__plan__v1__swagger.yaml",
+   "sportsdata.io__nhl-v3-stats__1.0__openapi.yaml",
+   "visualstudio.com__v1__openapi.yaml"
+  ],
+  "quota": {
+   "Q1": 6,
+   "Q2": 5,
+   "Q3": 4,
+   "Q4": 5
+  },
+  "rule": "see eval/corpus/README.md (w-guru) and authoring/replace_guru.py",
+  "walk": [
+   {
+    "quartile": 1,
+    "path": "APIs/bintable.com/1.0.0-oas3/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/vonage.com/extension/1.11.8/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/nexmo/api-specification/master/definitions/vonage-business-cloud/extension.yml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportgj/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportgj.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/openfigi.com/1.4.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = https://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/spectrocoin.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://spectrocoin.com/api-docs/merchant/1/']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/chennaicorp/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/chennaicorp.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/amadeus.com/amadeus-trip-purpose-prediction/1.1.4/swagger.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of amadeus4dev/amadeus-open-api-specification (x-origin https://raw.githubusercontent.com/amadeus4dev/amadeus-open-api-specification/main/spec/json/TripPurposePrediction_v1_swagger_specificati"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/codesearch.debian.net/1.4.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/selectpdf.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://selectpdf.com/api/selectpdf-swagger.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/nic.at/domainfinder/1.1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://domainfinder.nic.at/openapi/']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/chitkarauniversity/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/chitkarauniversity.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportwb/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportwb.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/gmch/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/gmch.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/fraudlabspro.com/sms-verification/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.swaggerhub.com/apis/fraudlabs-pro/fraudlabspro-sms-verification/1.0']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/archive.org/search/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/ArchiveLabs/api.archive.org/master/swagger/search.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/openindex.ai/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://retriever.openindex.ai/.well-known/openapi.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/lookupareacode/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/lookupareacode.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportmz/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportmz.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/json2video.com/2.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://json2video.com/docs/api/json2video-api.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/upmsp/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/upmsp.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/getweatherzip/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/getweatherzip.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/bethmardutho.org/1.0.0/swagger.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/dev.to/chatgpt/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://dev.to/openapi.yml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/getcitymatch/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/getcitymatch.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/clickup.com/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://jsapi.apiary.io/apis/clickup20.source']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/niesbud/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/niesbud.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/freesound.org/2.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'GNU Affero General Public License v3.0'; x-origin = ['http://miguel76.github.io/freesound-openapi/swagger.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportup/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportup.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportka/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportka.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/gauhati/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/gauhati.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/stellastra.com/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://stellastra.com/stellastra.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/koomalooma.com/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.koomalooma.com/oas']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/iptwist.com/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://iptwist.com/schema']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/revenueodisha/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/revenueodisha.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/hppanchayat/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/hppanchayat.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/bandsintown.com/3.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Terms and Conditions'; x-origin = ['https://api.swaggerhub.com/apis/Bandsintown/PublicAPI/3.0.0/swagger.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportpb/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportpb.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportod/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportod.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/epfindia/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/epfindia.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/getfullnameparsedmatch/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/getfullnameparsedmatch.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/pan/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/pan.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/tafqit.herokuapp.com/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://tafqit.herokuapp.com/open_api/TafqitOpenAPI.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/igrmaharashtra/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/igrmaharashtra.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportcg/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportcg.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/faretrotter.com/2.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/Faretrotter/api/master/docs/oas20.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/jnrmand/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/jnrmand.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/getemailinfo/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/getemailinfo.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/vtex.local/Pricing-Hub/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Pricing Hub.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/mailboxvalidator.com/validation/0.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.swaggerhub.com/apis/mailboxvalidator/MailboxValidator-Email-Validation/0.1']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/tbse/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/tbse.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/rajasthandsa/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/rajasthandsa.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/transportga/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/transportga.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/hpsssb/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/hpsssb.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/ebay.com/commerce-charity/v1.2.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'eBay API License Agreement'; x-origin = ['https://developer.ebay.com/api-docs/master/commerce/charity/openapi/3/commerce_charity_v1_oas3.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/parliament.uk/now/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://now-api.parliament.uk/swagger/v1/swagger.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/globalpageload/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/globalpageload.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/interzoid.com/getcountrymatch/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Interzoid license'; x-origin = ['https://oas.interzoid.com/api/getcountrymatch.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/kkhsou/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/kkhsou.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/import.io/data/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['http://api.docs.import.io/data/swagger.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/ote-godaddy.com/countries/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.godaddy.com/swagger/swagger_countries.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/mriu/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/mriu.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/punjabteched/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/punjabteched.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/bigdatacloud.net/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.postman.com/collections/10684407-3369ce87-fd01-423c-a38f-335da4db520b']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/citycontext.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.citycontext.com/swagger/spec.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/biharboard/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/biharboard.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/apisetu.gov.in/ktech/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/ktech.yaml']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/onsched.com/utility/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://sandbox-api.onsched.com/swagger/utility/swagger.json']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/wellknown.ai/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.wellknown.ai/api/doc']"
+   },
+   {
+    "quartile": 1,
+    "path": "APIs/sheetlabs.com/vedic-society/1.2/swagger.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'Distributed under the MIT license', url = https://opensource.org/licenses/MIT"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/gov.bc.ca/geomark/4.1.2/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Open Government License - British Columbia'; x-origin = ['https://raw.githubusercontent.com/bcgov/api-specs/master/geomark/geomark.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/magick.nu/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['http://devui.magick.nu/api/api-docs']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/ebay.com/sell-logistics/v1_beta.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'eBay API License Agreement'; x-origin = ['https://developer.ebay.com/api-docs/master/sell/logistics/openapi/3/sell_logistics_v1_oas3.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/byautomata.io/1.0.1/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/here.com/positioning/2.1.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'HERE Documentation License'; x-origin = ['https://developer.here.com/documentation/positioning-api/swagger/positioning-v2-external-spec.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/sportsdata.io/nhl-v3-projections/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://fantasydata.com/downloads/swagger/nhl-v3-projections.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/carbone.io/1.2.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = https://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/sbigeneral/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/sbigeneral.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apideck.com/ecommerce/10.0.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/ean-search.org/1.50.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.ean-search.org/eansearch-swagger2.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/nrm.se/georg/2.1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://georg.nrm.se/api/swagger.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/gov.bc.ca/jobposting/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/bcgov/api-specs/master/jobposting/jobposting.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/openalpr.com/3.0.1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['http://doc.openalpr.com/api/specs/cloudapi.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/evemarketer.com/1.0.1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.evemarketer.com/ec/swagger.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/bhagavadgita.io/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['http://bhagavadgita.io/apispec_1.json', 'http://bhagavadgita.io/apispec_1.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/edistrictup/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/edistrictup.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/va.gov/benefits/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.va.gov/services/vba_documents/docs/v1/api']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/hsbc.com/atm/2.2.1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.hsbc.com/assets/swaggers/open-atm-locator-swagger.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/hubapi.com/crm/v3/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.hubspot.com/api-catalog-public/v1/apis/extensions/sales-objects/v1/object-types']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/futuregenerali/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/futuregenerali.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/newindia/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/newindia.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/fungenerators.com/shakespeare/1.5/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://fungenerators.com/yaml/shakespeare.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/quickchart.io/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://quickchart.io/openapi.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/ote-godaddy.com/abuse/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.godaddy.com/swagger/swagger_abuse.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/lotadata.com/2.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developers.lotadata.com/swagger/spec/apiv2.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/ebay.com/sell-compliance/1.4.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'eBay API License Agreement'; x-origin = ['https://developer.ebay.com/api-docs/master/sell/compliance/openapi/3/sell_compliance_v1_oas3.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/kiadb/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/kiadb.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/tomtom.com/routing/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.tomtom.com/system/files/swagger_models/routing_api.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/eos.local/1.0.0/openapi.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT', url = https://opensource.org/licenses/MIT"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/hsbc.com/product/2.2.1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.hsbc.com/assets/swaggers/open-product-finder-swagger.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/pseb/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/pseb.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/npr.org/authorization/2/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://authorization.api.npr.org/v2/swagger.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/nexmo.com/application.v2/2.1.4/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/nexmo/api-specification/master/definitions/application.v2.yml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/tsapi.net/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.tsapi.net/swagger/v1/swagger.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/orghunter.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://orghunter.3scale.net/swagger/spec.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/bhartiaxagi/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/bhartiaxagi.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/apisetu.gov.in/gadbih/3.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/gadbih.yaml']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/haloapi.com/ugc/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.haloapi.com/docs/services/58acde2921091812784ce8c3/export?DocumentFormat=Swagger', 'https://developer.haloapi.com/docs/services/58acde292109181"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/sportsdata.io/nfl-v3-play-by-play/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://fantasydata.com/downloads/swagger/nfl-v3-play-by-play.json']"
+   },
+   {
+    "quartile": 2,
+    "path": "APIs/deutschebahn.com/fasta/2.1/swagger.yaml",
+    "accepted": true,
+    "licence": "CC-BY 4.0",
+    "why": "info.license.name = 'CC-BY 4.0', url = https://creativecommons.org/licenses/by/4.0/"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/hubapi.com/webhooks/v3/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.hubspot.com/api-catalog-public/v1/apis/webhooks/v3']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/solarvps.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['http://api.ss.solarvps.com/api-docs']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/obono.at/1.4.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'Creative Commons Attribution NonCommercial 4.0 (CC-BY-NC)'; x-origin = ['https://app.obono.at/api/docs/api.yml']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/ideaconsult.net/nanoreg/4.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'API available under GNU Lesser General Public License'; x-origin = ['https://api.ideaconsult.net/management/apis/7d2c3a0e-ddc5-4553-ac3a-0eddc5e5532a/pages/161df366-7bae-410c-9df3"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/royalmail.com/click-and-drop/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.parcel.royalmail.com/doc/v1/click-and-drop-api-v1.yaml']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/codat.io/sync-for-expenses/prealpha/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/codatio/oas/main/json/Codat-Expenses.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/linqr.app/2.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://linqr.app/openapi/openapi.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/fulfillment.com/2.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://fulfillment.github.io/api/openapi.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/hetras-certification.net/booking/v0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.hetras.com/swagger/spec/BookingAPIv0.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/lyft.com/1.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.lyft.com/v1/spec']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/giphy.com/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/faragorn/open-api-specs/master/specs/giphy_api/1.0/index.yml']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/mercedes-benz.com/configurator/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.mercedes-benz.com/content/sites/default/files/2018-08/swagger_car_configurator_api.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/covid19-api.com/1.2.6/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://covid19-api.com/docs.json', 'https://covid19-api.com/docs.json']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/whapi.com/accounts/2.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.williamhill.com/wh-docs/docs-sdks/accounts/swagger/docs']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/skynewz-api-fortnite.herokuapp.com/3.1.5/swagger.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of SkYNewZ/rest-fornite-api (x-origin https://raw.githubusercontent.com/SkYNewZ/rest-fornite-api/develop/src/public/swagger.yaml)"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/nexmo.com/voice/1.3.10/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/nexmo/api-specification/master/definitions/voice.yml']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/patrowl.local/1.0.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/ptv.vic.gov.au/v3/openapi.yaml",
+    "accepted": true,
+    "licence": "CC-BY 4.0",
+    "why": "info.license.name = 'Creative Commons Attribution 4.0 International', url = https://creativecommons.org/licenses/by/4.0/"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/staging-ecotaco.com/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://ecotaco.docs.apiary.io/api-description-document']"
+   },
+   {
+    "quartile": 3,
+    "path": "APIs/healthcare.gov/1.0.0/openapi.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of APIs-guru/unofficial_openapi_specs (x-origin https://raw.githubusercontent.com/APIs-guru/unofficial_openapi_specs/master/healthcare.gov/1.0.0/swagger.yaml)"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/conjur.local/5.3.0/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/gerermesaffaires.com/1.0.6/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.gerermesaffaires.com/wp-content/uploads/2022/09/GmaAPI-GererMesAffairesAPI-1.0.6-swagger.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/linode.com/4.151.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.linode.com/docs/api/openapi.yaml']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/billbee.io/v1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://app.billbee.io/swagger/docs/v1']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/xero.com/xero-payroll-au/2.9.4/openapi.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT', url = https://github.com/XeroAPI/Xero-OpenAPI/blob/master/LICENSE"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/epa.gov/dfr/0.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'This page was built with the Swagger API.'; x-origin = ['https://ofmpub.epa.gov/echo/swaggerx.swagger_json?p_prefix=DFR']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/ndhm.gov.in/ndhm-healthid/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/ndhm-healthid.yaml']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/shutterstock.com/1.1.32/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api-explorer.shutterstock.com/openapi.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/autotask.net/v1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://webservices5.autotask.net/ATServicesRest/swagger/docs/v1']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/weatherbit.io/2.0.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.weatherbit.io/static/swagger.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/izettle.com/products/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://products.izettle.com/openapi.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/files.com/0.0.1/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://app.files.com/api/rest/v1/swagger_doc.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/beezup.com/2.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = 'BeezUP'; x-origin = ['https://api-docs.beezup.com/swagger.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/vtex.local/Catalog-API/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Catalog API.json']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/haloapi.com/stats/1.0/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://developer.haloapi.com/docs/services/58acdf27e2f7f71ad0dad84b/export?DocumentFormat=Swagger', 'https://developer.haloapi.com/docs/services/58acdf27e2f7f71"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/motaword.com/1.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.motaword.com/swagger']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/hillbillysoftware.com/shinobi/v1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.hillbillysoftware.com/swagger/docs/v1']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/apache.org/airflow/2.5.3/openapi.yaml",
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/dnd5eapi.co/0.1/openapi.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT License', url = https://github.com/5e-bits/5e-srd-api/blob/main/LICENSE.md"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/avaza.com/v1/swagger.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://api.avaza.com/swagger/docs/v1']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/braze.com/1.0.0/openapi.yaml",
+    "accepted": false,
+    "licence": null,
+    "why": "info.license.name = None; x-origin = ['https://www.getpostman.com/collections/29baa41d7ba930673ef0']"
+   },
+   {
+    "quartile": 4,
+    "path": "APIs/intellifi.nl/2.23.4+0.gb463b49.dirty/openapi.yaml",
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT', url = ./LICENSE"
+   }
+  ]
+ },
+ "docs": [
+  {
+   "doc": "adyen.com__TestCardService__1__openapi.yaml",
+   "source_path": "APIs/adyen.com/TestCardService/1/openapi.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "openapi-3.1.0",
+   "title": "Adyen Test Cards API",
+   "bytes": 8748,
+   "doc_no": 1,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/entitlement.marketplace/2017-01-11/openapi.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "openapi-3.0.0",
+   "title": "AWS Marketplace Entitlement Service",
+   "bytes": 13992,
+   "doc_no": 2,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml",
+   "source_path": "APIs/azure.com/azurestack-AzureStack/2017-06-01/swagger.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "swagger-2.0",
+   "title": "Azure Stack Azure Bridge Client",
+   "bytes": 11272,
+   "doc_no": 8,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/sql-TdeCertificates/2017-10-01-preview/swagger.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "swagger-2.0",
+   "title": "SqlManagementClient",
+   "bytes": 10061,
+   "doc_no": 9,
+   "status": "original draw"
+  },
+  {
+   "doc": "cybertaxonomy.eu__1.0__swagger.yaml",
+   "source_path": "APIs/cybertaxonomy.eu/1.0/swagger.yaml",
+   "quartile": 1,
+   "operations": 2,
+   "version": "swagger-2.0",
+   "title": "EU BON UTIS",
+   "bytes": 10962,
+   "doc_no": 10,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__driveactivity__v2__openapi.yaml",
+   "source_path": "APIs/googleapis.com/driveactivity/v2/openapi.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "openapi-3.0.0",
+   "title": "Drive Activity API",
+   "bytes": 38732,
+   "doc_no": 11,
+   "status": "original draw"
+  },
+  {
+   "doc": "twilio.com__twilio_flex_v2__1.55.0__openapi.yaml",
+   "source_path": "APIs/twilio.com/twilio_flex_v2/1.55.0/openapi.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "openapi-3.0.1",
+   "title": "Twilio - Flex",
+   "bytes": 3684,
+   "doc_no": 13,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml",
+   "source_path": "APIs/azure.com/azsadmin-ProductSecret/2019-01-01/swagger.yaml",
+   "quartile": 2,
+   "operations": 4,
+   "version": "swagger-2.0",
+   "title": "DeploymentAdminClient",
+   "bytes": 35096,
+   "doc_no": 14,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/mediaservices-Assets/2018-06-01-preview/swagger.yaml",
+   "quartile": 2,
+   "operations": 7,
+   "version": "swagger-2.0",
+   "title": "Azure Media Services",
+   "bytes": 28955,
+   "doc_no": 15,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/mixedreality-spatial-anchors/2019-12-02-preview/swagger.yaml",
+   "quartile": 2,
+   "operations": 8,
+   "version": "swagger-2.0",
+   "title": "Mixed Reality",
+   "bytes": 30381,
+   "doc_no": 16,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/sql-managedInstances/2018-06-01-preview/swagger.yaml",
+   "quartile": 2,
+   "operations": 7,
+   "version": "swagger-2.0",
+   "title": "SqlManagementClient",
+   "bytes": 66584,
+   "doc_no": 17,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+   "source_path": "APIs/azure.com/streamanalytics-functions/2016-03-01/swagger.yaml",
+   "quartile": 2,
+   "operations": 7,
+   "version": "swagger-2.0",
+   "title": "StreamAnalyticsManagementClient",
+   "bytes": 40540,
+   "doc_no": 18,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__datapipelines__v1__openapi.yaml",
+   "source_path": "APIs/googleapis.com/datapipelines/v1/openapi.yaml",
+   "quartile": 2,
+   "operations": 8,
+   "version": "openapi-3.0.0",
+   "title": "Data pipelines API",
+   "bytes": 42321,
+   "doc_no": 21,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__iap__v1beta1__openapi.yaml",
+   "source_path": "APIs/googleapis.com/iap/v1beta1/openapi.yaml",
+   "quartile": 2,
+   "operations": 3,
+   "version": "openapi-3.0.0",
+   "title": "Cloud Identity-Aware Proxy API",
+   "bytes": 23802,
+   "doc_no": 22,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__language__v2__openapi.yaml",
+   "source_path": "APIs/googleapis.com/language/v2/openapi.yaml",
+   "quartile": 2,
+   "operations": 5,
+   "version": "openapi-3.0.0",
+   "title": "Cloud Natural Language API",
+   "bytes": 143582,
+   "doc_no": 23,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__rbin__2021-06-15__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/rbin/2021-06-15/openapi.yaml",
+   "quartile": 3,
+   "operations": 10,
+   "version": "openapi-3.0.0",
+   "title": "Amazon Recycle Bin",
+   "bytes": 57483,
+   "doc_no": 27,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/apimanagement-apimgroups/2019-12-01-preview/swagger.yaml",
+   "quartile": 3,
+   "operations": 10,
+   "version": "swagger-2.0",
+   "title": "ApiManagementClient",
+   "bytes": 75849,
+   "doc_no": 28,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/containerregistry-containerregistry_build/2019-06-01-preview/swagger.yaml",
+   "quartile": 3,
+   "operations": 18,
+   "version": "swagger-2.0",
+   "title": "ContainerRegistryManagementClient",
+   "bytes": 170863,
+   "doc_no": 29,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/machinelearningcompute-machineLearningCompute/2017-08-01-preview/swagger.yaml",
+   "quartile": 3,
+   "operations": 10,
+   "version": "swagger-2.0",
+   "title": "Machine Learning Compute Management Client",
+   "bytes": 61531,
+   "doc_no": 30,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "source_path": "APIs/azure.com/machinelearningservices-machineLearningServices/2019-06-01/swagger.yaml",
+   "quartile": 3,
+   "operations": 20,
+   "version": "swagger-2.0",
+   "title": "Azure Machine Learning Workspaces",
+   "bytes": 149051,
+   "doc_no": 31,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "source_path": "APIs/azure.com/signalr/2018-10-01/swagger.yaml",
+   "quartile": 3,
+   "operations": 12,
+   "version": "swagger-2.0",
+   "title": "SignalRManagementClient",
+   "bytes": 47140,
+   "doc_no": 32,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "source_path": "APIs/googleapis.com/assuredworkloads/v1beta1/openapi.yaml",
+   "quartile": 3,
+   "operations": 11,
+   "version": "openapi-3.0.0",
+   "title": "Assured Workloads API",
+   "bytes": 61081,
+   "doc_no": 35,
+   "status": "original draw"
+  },
+  {
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "source_path": "APIs/googleapis.com/workloadmanager/v1/openapi.yaml",
+   "quartile": 3,
+   "operations": 14,
+   "version": "openapi-3.0.0",
+   "title": "Workload Manager API",
+   "bytes": 77946,
+   "doc_no": 36,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/ds/2015-04-16/openapi.yaml",
+   "quartile": 4,
+   "operations": 67,
+   "version": "openapi-3.0.0",
+   "title": "AWS Directory Service",
+   "bytes": 316006,
+   "doc_no": 39,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/gamelift/2015-10-01/openapi.yaml",
+   "quartile": 4,
+   "operations": 104,
+   "version": "openapi-3.0.0",
+   "title": "Amazon GameLift",
+   "bytes": 705783,
+   "doc_no": 40,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__pinpoint__2016-12-01__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/pinpoint/2016-12-01/openapi.yaml",
+   "quartile": 4,
+   "operations": 122,
+   "version": "openapi-3.0.0",
+   "title": "Amazon Pinpoint",
+   "bytes": 885346,
+   "doc_no": 41,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/redshift-serverless/2021-04-21/openapi.yaml",
+   "quartile": 4,
+   "operations": 40,
+   "version": "openapi-3.0.0",
+   "title": "Redshift Serverless",
+   "bytes": 164508,
+   "doc_no": 42,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/waf-regional/2016-11-28/openapi.yaml",
+   "quartile": 4,
+   "operations": 81,
+   "version": "openapi-3.0.0",
+   "title": "AWS WAF Regional",
+   "bytes": 543758,
+   "doc_no": 43,
+   "status": "original draw"
+  },
+  {
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "source_path": "APIs/amazonaws.com/xray/2016-04-12/openapi.yaml",
+   "quartile": 4,
+   "operations": 30,
+   "version": "openapi-3.0.0",
+   "title": "AWS X-Ray",
+   "bytes": 188227,
+   "doc_no": 44,
+   "status": "original draw"
+  },
+  {
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "source_path": "APIs/azure.com/iothub/2019-07-01-preview/swagger.yaml",
+   "quartile": 4,
+   "operations": 32,
+   "version": "swagger-2.0",
+   "title": "iotHubClient",
+   "bytes": 141526,
+   "doc_no": 45,
+   "status": "original draw"
+  },
+  {
+   "doc": "bintable.com__1.0.0-oas3__openapi.yaml",
+   "source_path": "APIs/bintable.com/1.0.0-oas3/openapi.yaml",
+   "quartile": 1,
+   "operations": 2,
+   "version": "openapi-3.0.0",
+   "title": "BIN Lookup API",
+   "bytes": 3210,
+   "doc_no": 51,
+   "status": "replacement"
+  },
+  {
+   "doc": "openfigi.com__1.4.0__openapi.yaml",
+   "source_path": "APIs/openfigi.com/1.4.0/openapi.yaml",
+   "quartile": 1,
+   "operations": 2,
+   "version": "openapi-3.0.0",
+   "title": "OpenFIGI API",
+   "bytes": 10261,
+   "doc_no": 52,
+   "status": "replacement"
+  },
+  {
+   "doc": "amadeus.com__amadeus-trip-purpose-prediction__1.1.4__swagger.yaml",
+   "source_path": "APIs/amadeus.com/amadeus-trip-purpose-prediction/1.1.4/swagger.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "swagger-2.0",
+   "title": "Trip Purpose Prediction",
+   "bytes": 7184,
+   "doc_no": 53,
+   "status": "replacement"
+  },
+  {
+   "doc": "codesearch.debian.net__1.4.0__openapi.yaml",
+   "source_path": "APIs/codesearch.debian.net/1.4.0/openapi.yaml",
+   "quartile": 1,
+   "operations": 2,
+   "version": "openapi-3.0.1",
+   "title": "Debian Code Search",
+   "bytes": 7335,
+   "doc_no": 54,
+   "status": "replacement"
+  },
+  {
+   "doc": "bethmardutho.org__1.0.0__swagger.yaml",
+   "source_path": "APIs/bethmardutho.org/1.0.0/swagger.yaml",
+   "quartile": 1,
+   "operations": 2,
+   "version": "swagger-2.0",
+   "title": "SEDRA IV API",
+   "bytes": 11646,
+   "doc_no": 55,
+   "status": "replacement"
+  },
+  {
+   "doc": "sheetlabs.com__vedic-society__1.2__swagger.yaml",
+   "source_path": "APIs/sheetlabs.com/vedic-society/1.2/swagger.yaml",
+   "quartile": 1,
+   "operations": 1,
+   "version": "swagger-2.0",
+   "title": "vs API",
+   "bytes": 1924,
+   "doc_no": 56,
+   "status": "replacement"
+  },
+  {
+   "doc": "byautomata.io__1.0.1__openapi.yaml",
+   "source_path": "APIs/byautomata.io/1.0.1/openapi.yaml",
+   "quartile": 2,
+   "operations": 4,
+   "version": "openapi-3.0.0",
+   "title": "Automata Market Intelligence API",
+   "bytes": 21335,
+   "doc_no": 57,
+   "status": "replacement"
+  },
+  {
+   "doc": "carbone.io__1.2.0__openapi.yaml",
+   "source_path": "APIs/carbone.io/1.2.0/openapi.yaml",
+   "quartile": 2,
+   "operations": 6,
+   "version": "openapi-3.0.3",
+   "title": "Carbone API",
+   "bytes": 17464,
+   "doc_no": 58,
+   "status": "replacement"
+  },
+  {
+   "doc": "apideck.com__ecommerce__10.0.0__openapi.yaml",
+   "source_path": "APIs/apideck.com/ecommerce/10.0.0/openapi.yaml",
+   "quartile": 2,
+   "operations": 7,
+   "version": "openapi-3.0.0",
+   "title": "Ecommerce API",
+   "bytes": 126771,
+   "doc_no": 59,
+   "status": "replacement"
+  },
+  {
+   "doc": "eos.local__1.0.0__openapi.yaml",
+   "source_path": "APIs/eos.local/1.0.0/openapi.yaml",
+   "quartile": 2,
+   "operations": 4,
+   "version": "openapi-3.0.0",
+   "title": "Net API",
+   "bytes": 10186,
+   "doc_no": 60,
+   "status": "replacement"
+  },
+  {
+   "doc": "deutschebahn.com__fasta__2.1__swagger.yaml",
+   "source_path": "APIs/deutschebahn.com/fasta/2.1/swagger.yaml",
+   "quartile": 2,
+   "operations": 3,
+   "version": "swagger-2.0",
+   "title": "FaSta - Station Facilities Status",
+   "bytes": 7467,
+   "doc_no": 61,
+   "status": "replacement"
+  },
+  {
+   "doc": "skynewz-api-fortnite.herokuapp.com__3.1.5__swagger.yaml",
+   "source_path": "APIs/skynewz-api-fortnite.herokuapp.com/3.1.5/swagger.yaml",
+   "quartile": 3,
+   "operations": 9,
+   "version": "swagger-2.0",
+   "title": "FORTNITE REST API",
+   "bytes": 24690,
+   "doc_no": 62,
+   "status": "replacement"
+  },
+  {
+   "doc": "patrowl.local__1.0.0__openapi.yaml",
+   "source_path": "APIs/patrowl.local/1.0.0/openapi.yaml",
+   "quartile": 3,
+   "operations": 14,
+   "version": "openapi-3.0.0",
+   "title": "Swagger API-REST for Patrowl Engines",
+   "bytes": 10477,
+   "doc_no": 63,
+   "status": "replacement"
+  },
+  {
+   "doc": "ptv.vic.gov.au__v3__openapi.yaml",
+   "source_path": "APIs/ptv.vic.gov.au/v3/openapi.yaml",
+   "quartile": 3,
+   "operations": 26,
+   "version": "openapi-3.0.0",
+   "title": "PTV Timetable API - Version 3",
+   "bytes": 160896,
+   "doc_no": 64,
+   "status": "replacement"
+  },
+  {
+   "doc": "healthcare.gov__1.0.0__openapi.yaml",
+   "source_path": "APIs/healthcare.gov/1.0.0/openapi.yaml",
+   "quartile": 3,
+   "operations": 16,
+   "version": "openapi-3.0.0",
+   "title": "Healthcare",
+   "bytes": 21634,
+   "doc_no": 65,
+   "status": "replacement"
+  },
+  {
+   "doc": "conjur.local__5.3.0__openapi.yaml",
+   "source_path": "APIs/conjur.local/5.3.0/openapi.yaml",
+   "quartile": 4,
+   "operations": 41,
+   "version": "openapi-3.0.0",
+   "title": "Conjur",
+   "bytes": 105973,
+   "doc_no": 66,
+   "status": "replacement"
+  },
+  {
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "source_path": "APIs/xero.com/xero-payroll-au/2.9.4/openapi.yaml",
+   "quartile": 4,
+   "operations": 29,
+   "version": "openapi-3.0.0",
+   "title": "Xero Payroll AU API",
+   "bytes": 128773,
+   "doc_no": 67,
+   "status": "replacement"
+  },
+  {
+   "doc": "apache.org__airflow__2.5.3__openapi.yaml",
+   "source_path": "APIs/apache.org/airflow/2.5.3/openapi.yaml",
+   "quartile": 4,
+   "operations": 73,
+   "version": "openapi-3.0.3",
+   "title": "Airflow API (Stable)",
+   "bytes": 147613,
+   "doc_no": 68,
+   "status": "replacement"
+  },
+  {
+   "doc": "dnd5eapi.co__0.1__openapi.yaml",
+   "source_path": "APIs/dnd5eapi.co/0.1/openapi.yaml",
+   "quartile": 4,
+   "operations": 47,
+   "version": "openapi-3.0.1",
+   "title": "D&D 5e API",
+   "bytes": 167967,
+   "doc_no": 69,
+   "status": "replacement"
+  },
+  {
+   "doc": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml",
+   "source_path": "APIs/intellifi.nl/2.23.4+0.gb463b49.dirty/openapi.yaml",
+   "quartile": 4,
+   "operations": 77,
+   "version": "openapi-3.0.1",
+   "title": "Brain Web API",
+   "bytes": 117866,
+   "doc_no": 70,
+   "status": "replacement"
+  }
+ ],
+ "expansion_2026_11_11": {
+  "seed3": 202611113,
+  "reason": "ticket #12: P1's decision rule uses only queries on docs with more than 10 operations; only 20 of the 50 w-guru docs qualify, and queries cluster within docs, so more docs buy more power",
+  "population": {
+   "population": 2626,
+   "more_than_20_ops": 809,
+   "after_excluding_70_docs": 789,
+   "after_excluding_fixed_providers": 382,
+   "after_excluding_current_w_guru_providers": 348,
+   "candidates_after_400_op_cap": 337,
+   "candidate_providers": 292
+  },
+  "min_operations_exclusive": 20,
+  "max_operations_cap": 400,
+  "excluded_docs": {
+   "current_w_guru": [
+    "adyen.com__TestCardService__1__openapi.yaml",
+    "amadeus.com__amadeus-trip-purpose-prediction__1.1.4__swagger.yaml",
+    "amazonaws.com__ds__2015-04-16__openapi.yaml",
+    "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml",
+    "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+    "amazonaws.com__pinpoint__2016-12-01__openapi.yaml",
+    "amazonaws.com__rbin__2021-06-15__openapi.yaml",
+    "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+    "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+    "amazonaws.com__xray__2016-04-12__openapi.yaml",
+    "apache.org__airflow__2.5.3__openapi.yaml",
+    "apideck.com__ecommerce__10.0.0__openapi.yaml",
+    "azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml",
+    "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml",
+    "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml",
+    "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+    "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+    "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+    "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+    "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+    "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml",
+    "azure.com__signalr__2018-10-01__swagger.yaml",
+    "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml",
+    "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+    "azure.com__streamanalytics-functions__2016-03-01__swagger.yaml",
+    "bethmardutho.org__1.0.0__swagger.yaml",
+    "bintable.com__1.0.0-oas3__openapi.yaml",
+    "byautomata.io__1.0.1__openapi.yaml",
+    "carbone.io__1.2.0__openapi.yaml",
+    "codesearch.debian.net__1.4.0__openapi.yaml",
+    "conjur.local__5.3.0__openapi.yaml",
+    "cybertaxonomy.eu__1.0__swagger.yaml",
+    "deutschebahn.com__fasta__2.1__swagger.yaml",
+    "dnd5eapi.co__0.1__openapi.yaml",
+    "eos.local__1.0.0__openapi.yaml",
+    "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+    "googleapis.com__datapipelines__v1__openapi.yaml",
+    "googleapis.com__driveactivity__v2__openapi.yaml",
+    "googleapis.com__iap__v1beta1__openapi.yaml",
+    "googleapis.com__language__v2__openapi.yaml",
+    "googleapis.com__workloadmanager__v1__openapi.yaml",
+    "healthcare.gov__1.0.0__openapi.yaml",
+    "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml",
+    "openfigi.com__1.4.0__openapi.yaml",
+    "patrowl.local__1.0.0__openapi.yaml",
+    "ptv.vic.gov.au__v3__openapi.yaml",
+    "sheetlabs.com__vedic-society__1.2__swagger.yaml",
+    "skynewz-api-fortnite.herokuapp.com__3.1.5__swagger.yaml",
+    "twilio.com__twilio_flex_v2__1.55.0__openapi.yaml",
+    "xero.com__xero-payroll-au__2.9.4__openapi.yaml"
+   ],
+   "removed_in_licence_audit": [
+    "apisetu.gov.in__dhsekerala__3.0.0__openapi.yaml",
+    "apisetu.gov.in__mpmsu__3.0.0__openapi.yaml",
+    "apisetu.gov.in__transporthp__3.0.0__openapi.yaml",
+    "apisetu.gov.in__transportjh__3.0.0__openapi.yaml",
+    "apisetu.gov.in__ubseuk__3.0.0__openapi.yaml",
+    "hubapi.com__analytics__v3__openapi.yaml",
+    "facecheck.id__v1.02__openapi.yaml",
+    "fungenerators.com__barcode__1.5__openapi.yaml",
+    "linuxfoundation.org__reimbursement__1.0__swagger.yaml",
+    "sonar.trading__1.0__swagger.yaml",
+    "vonage.com__account__1.11.8__openapi.yaml",
+    "climate.com__4.0.11__openapi.yaml",
+    "dweet.io__2.0__swagger.yaml",
+    "sportsdata.io__cfb-v3-scores__1.0__openapi.yaml",
+    "winsms.co.za__1.0.0__swagger.yaml",
+    "funtranslations.com__index__2.3__swagger.yaml",
+    "mastodon.local__1.0__openapi.yaml",
+    "naviplancentral.com__plan__v1__swagger.yaml",
+    "sportsdata.io__nhl-v3-stats__1.0__openapi.yaml",
+    "visualstudio.com__v1__openapi.yaml"
+   ]
+  },
+  "excluded_providers": {
+   "fixed": [
+    "azure.com",
+    "amazonaws.com",
+    "googleapis.com",
+    "microsoft.com",
+    "github.com",
+    "stripe.com",
+    "kubernetes.io"
+   ],
+   "current_w_guru": [
+    "adyen.com",
+    "amadeus.com",
+    "amazonaws.com",
+    "apache.org",
+    "apideck.com",
+    "azure.com",
+    "bethmardutho.org",
+    "bintable.com",
+    "byautomata.io",
+    "carbone.io",
+    "codesearch.debian.net",
+    "conjur.local",
+    "cybertaxonomy.eu",
+    "deutschebahn.com",
+    "dnd5eapi.co",
+    "eos.local",
+    "googleapis.com",
+    "healthcare.gov",
+    "intellifi.nl",
+    "openfigi.com",
+    "patrowl.local",
+    "ptv.vic.gov.au",
+    "sheetlabs.com",
+    "skynewz-api-fortnite.herokuapp.com",
+    "twilio.com",
+    "xero.com"
+   ]
+  },
+  "rule": "seed3 = 202611113. Population: the README's 2,626 docs (APIs-guru/openapi-directory f04b8d0bcd39c52e1cf3ad7a5fe744709832ae49; parsed; at least one operation; info.x-preferred not false; one doc per (x-providerName, x-serviceName)). Candidates: population docs with more than 20 and at most 400 operations (the cap keeps per-query authoring feasible; applied when forming the candidate list, before the shuffle) and under 20 MB, not among the 50 current w-guru docs or the 20 removed in the 2026-11-09 licence audit, whose provider is not azure.com, amazonaws.com, googleapis.com, microsoft.com, github.com, stripe.com, kubernetes.io, and not the provider of a current w-guru doc. Order: candidates sorted by path, then random.Random(f\"{seed3}:big20\").shuffle. Walk the order; skip a provider already accepted in this draw; accept a doc when its licence verifies; stop at 20. A licence verifies if info.license.name names MIT, Apache-2.0, BSD, ISC, CC-BY (not SA/NC/ND) or CC0, or else an x-origin URL points to a GitHub repository whose LICENSE at a pinned HEAD commit is MIT, Apache-2.0, BSD-2/3-Clause, CC-BY-4.0 or CC0-1.0; copyleft (GPL, AGPL, LGPL, MPL, EUPL), proprietary and unknown licences are rejected. Repository licences were classified from the LICENSE text read at the HEAD commit given by git ls-remote (raw.githubusercontent.com), not from the GitHub REST API's detected SPDX id. New docs are numbered doc_no 71-90 in acceptance order. Scripts: eval/corpus/authoring/expansion-2026-11-11/select/scripts/ in commit 3dd3bfc (guru_census.py, lic_census.py, expand_guru.py, lock_entries.py).",
+  "examined": 78,
+  "rejected": 58,
+  "docs": [
+   {
+    "doc": "opentargets.io__19.02.1__openapi.yaml",
+    "source_path": "APIs/opentargets.io/19.02.1/openapi.yaml",
+    "quartile": 4,
+    "operations": 31,
+    "version": "openapi-3.0.0",
+    "title": "Open Targets Platform REST API",
+    "bytes": 33421,
+    "doc_no": 71,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "flickr.com__1.0.0__openapi.yaml",
+    "source_path": "APIs/flickr.com/1.0.0/openapi.yaml",
+    "quartile": 3,
+    "operations": 25,
+    "version": "openapi-3.0.0",
+    "title": "Flickr API Schema",
+    "bytes": 54666,
+    "doc_no": 72,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "apigee.local__registry__0.0.1__openapi.yaml",
+    "source_path": "APIs/apigee.local/registry/0.0.1/openapi.yaml",
+    "quartile": 4,
+    "operations": 35,
+    "version": "openapi-3.0.3",
+    "title": "Registry API",
+    "bytes": 75526,
+    "doc_no": 73,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "appwrite.io__server__0.9.3__openapi.yaml",
+    "source_path": "APIs/appwrite.io/server/0.9.3/openapi.yaml",
+    "quartile": 4,
+    "operations": 95,
+    "version": "openapi-3.0.0",
+    "title": "Appwrite",
+    "bytes": 185576,
+    "doc_no": 74,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "redhat.com__catalog_inventory__1.0.0__openapi.yaml",
+    "source_path": "APIs/redhat.com/catalog_inventory/1.0.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 38,
+    "version": "openapi-3.0.0",
+    "title": "Catalog Inventory",
+    "bytes": 54571,
+    "doc_no": 75,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "tcgdex.net__2.0.0__openapi.yaml",
+    "source_path": "APIs/tcgdex.net/2.0.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 33,
+    "version": "openapi-3.0.3",
+    "title": "TCGdex API",
+    "bytes": 22025,
+    "doc_no": 76,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "kumpeapps.com__5.0.0__openapi.yaml",
+    "source_path": "APIs/kumpeapps.com/5.0.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 33,
+    "version": "openapi-3.0.1",
+    "title": "KumpeApps API",
+    "bytes": 87627,
+    "doc_no": 77,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "mandrillapp.com__1.0__swagger.yaml",
+    "source_path": "APIs/mandrillapp.com/1.0/swagger.yaml",
+    "quartile": 4,
+    "operations": 90,
+    "version": "swagger-2.0",
+    "title": "Mandrill",
+    "bytes": 88651,
+    "doc_no": 78,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "nba.com__version__swagger.yaml",
+    "source_path": "APIs/nba.com/version/swagger.yaml",
+    "quartile": 4,
+    "operations": 91,
+    "version": "swagger-2.0",
+    "title": "NBA Stats API",
+    "bytes": 130450,
+    "doc_no": 79,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "telnyx.com__2.0.0__openapi.yaml",
+    "source_path": "APIs/telnyx.com/2.0.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 361,
+    "version": "openapi-3.0.0",
+    "title": "Telnyx API",
+    "bytes": 1181395,
+    "doc_no": 80,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "velopayments.com__2.35.57__openapi.yaml",
+    "source_path": "APIs/velopayments.com/2.35.57/openapi.yaml",
+    "quartile": 4,
+    "operations": 100,
+    "version": "openapi-3.0.2",
+    "title": "Velo Payments APIs",
+    "bytes": 671270,
+    "doc_no": 81,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "wikimedia.org__1.0.0__swagger.yaml",
+    "source_path": "APIs/wikimedia.org/1.0.0/swagger.yaml",
+    "quartile": 4,
+    "operations": 35,
+    "version": "swagger-2.0",
+    "title": "Wikimedia",
+    "bytes": 112708,
+    "doc_no": 82,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "anchore.io__0.1.20__openapi.yaml",
+    "source_path": "APIs/anchore.io/0.1.20/openapi.yaml",
+    "quartile": 4,
+    "operations": 112,
+    "version": "openapi-3.0.0",
+    "title": "Anchore Engine API Server",
+    "bytes": 182512,
+    "doc_no": 83,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "zoom.us__2.0.0__openapi.yaml",
+    "source_path": "APIs/zoom.us/2.0.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 373,
+    "version": "openapi-3.0.0",
+    "title": "Zoom API",
+    "bytes": 5037451,
+    "doc_no": 84,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "xtrf.eu__2.0__openapi.yaml",
+    "source_path": "APIs/xtrf.eu/2.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 284,
+    "version": "openapi-3.0.1",
+    "title": "XTRF Home Portal API",
+    "bytes": 353092,
+    "doc_no": 85,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "adafruit.com__2.0.0__swagger.yaml",
+    "source_path": "APIs/adafruit.com/2.0.0/swagger.yaml",
+    "quartile": 4,
+    "operations": 71,
+    "version": "swagger-2.0",
+    "title": "Adafruit IO REST API",
+    "bytes": 79317,
+    "doc_no": 86,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "id4i.de__1.0.2__openapi.yaml",
+    "source_path": "APIs/id4i.de/1.0.2/openapi.yaml",
+    "quartile": 4,
+    "operations": 107,
+    "version": "openapi-3.0.0",
+    "title": "ID4i API",
+    "bytes": 365873,
+    "doc_no": 87,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "gambitcomm.local__mimic__21.00__openapi.yaml",
+    "source_path": "APIs/gambitcomm.local/mimic/21.00/openapi.yaml",
+    "quartile": 4,
+    "operations": 356,
+    "version": "openapi-3.0.0",
+    "title": "MIMIC REST API",
+    "bytes": 317704,
+    "doc_no": 88,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "reverb.com__3.0__openapi.yaml",
+    "source_path": "APIs/reverb.com/3.0/openapi.yaml",
+    "quartile": 4,
+    "operations": 163,
+    "version": "openapi-3.0.0",
+    "title": "reverb",
+    "bytes": 139643,
+    "doc_no": 89,
+    "status": "expansion 2026-11-11"
+   },
+   {
+    "doc": "netboxdemo.com__2.8__openapi.yaml",
+    "source_path": "APIs/netboxdemo.com/2.8/openapi.yaml",
+    "quartile": 4,
+    "operations": 386,
+    "version": "openapi-3.0.0",
+    "title": "NetBox API",
+    "bytes": 818973,
+    "doc_no": 90,
+    "status": "expansion 2026-11-11"
+   }
+  ],
+  "walk": [
+   {
+    "order": 1,
+    "path": "APIs/openaq.local/2.0.0/openapi.yaml",
+    "provider": "openaq.local",
+    "operations": 36,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://docs.openaq.org/openapi.json']"
+   },
+   {
+    "order": 2,
+    "path": "APIs/apigee.net/marketcheck-cars/2.01/openapi.yaml",
+    "provider": "apigee.net",
+    "operations": 71,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://new-verticals-dot-marketcheck-gcp.uc.r.appspot.com/api-docs']"
+   },
+   {
+    "order": 3,
+    "path": "APIs/opentargets.io/19.02.1/openapi.yaml",
+    "provider": "opentargets.io",
+    "operations": 31,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 4,
+    "path": "APIs/keyserv.solutions/1.4.5/openapi.yaml",
+    "provider": "keyserv.solutions",
+    "operations": 24,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://keyserv.solutions/v1/spec.json']"
+   },
+   {
+    "order": 5,
+    "path": "APIs/hillbillysoftware.com/shinobi/v1/swagger.yaml",
+    "provider": "hillbillysoftware.com",
+    "operations": 58,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.hillbillysoftware.com/swagger/docs/v1']"
+   },
+   {
+    "order": 6,
+    "path": "APIs/netlicensing.io/2.x/openapi.yaml",
+    "provider": "netlicensing.io",
+    "operations": 40,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['http://io.labs64.com/NetLicensing-API/v2.x/netlicensing.json']"
+   },
+   {
+    "order": 7,
+    "path": "APIs/flickr.com/1.0.0/openapi.yaml",
+    "provider": "flickr.com",
+    "operations": 25,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of flickr/flickr-api-swagger (x-origin https://raw.githubusercontent.com/flickr/flickr-api-swagger/master/dist/schema.json)"
+   },
+   {
+    "order": 8,
+    "path": "APIs/noosh.com/1.0/openapi.yaml",
+    "provider": "noosh.com",
+    "operations": 102,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.noosh.com/api/swagger.json']"
+   },
+   {
+    "order": 9,
+    "path": "APIs/i-cue.solutions/v1/openapi.yaml",
+    "provider": "i-cue.solutions",
+    "operations": 64,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.i-cue.solutions/swagger/v1/swagger.json']"
+   },
+   {
+    "order": 10,
+    "path": "APIs/vtex.local/Marketplace-APIs/1.0/openapi.yaml",
+    "provider": "vtex.local",
+    "operations": 23,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Marketplace APIs.json']; repo licence: vtex/openapi-schemas: None (no licence file at f09daa59d7059d220cd4a523d6cc186e44aee5af (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, "
+   },
+   {
+    "order": 11,
+    "path": "APIs/vimeo.com/3.4/openapi.yaml",
+    "provider": "vimeo.com",
+    "operations": 326,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vimeo/openapi/master/api.yaml']; repo licence: vimeo/openapi: None (no licence file at febb90093551f9e00571c5c25230df08e9af78dd (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, COPYING.txt), commit febb90093551f"
+   },
+   {
+    "order": 12,
+    "path": "APIs/apigee.local/registry/0.0.1/openapi.yaml",
+    "provider": "apigee.local",
+    "operations": 35,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "LICENSE of apigee/registry (x-origin https://raw.githubusercontent.com/apigee/registry/main/openapi.yaml)"
+   },
+   {
+    "order": 13,
+    "path": "APIs/apidapp.com/2019-02-14T164701Z/openapi.yaml",
+    "provider": "apidapp.com",
+    "operations": 54,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://apidapp.s3.amazonaws.com/ApiDapp-Start-swagger-7/ApiDapp-Start-swagger+(7).json']"
+   },
+   {
+    "order": 14,
+    "path": "APIs/smart-me.com/v1/openapi.yaml",
+    "provider": "smart-me.com",
+    "operations": 64,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://smart-me.com/swagger/docs/v1']"
+   },
+   {
+    "order": 15,
+    "path": "APIs/appwrite.io/server/0.9.3/openapi.yaml",
+    "provider": "appwrite.io",
+    "operations": 95,
+    "accepted": true,
+    "licence": "BSD",
+    "why": "info.license.name = 'BSD-3-Clause', url = https://raw.githubusercontent.com/appwrite/appwrite/master/LICENSE"
+   },
+   {
+    "order": 16,
+    "path": "APIs/redhat.com/catalog_inventory/1.0.0/openapi.yaml",
+    "provider": "redhat.com",
+    "operations": 38,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 17,
+    "path": "APIs/handwrytten.com/1.0.0/swagger.yaml",
+    "provider": "handwrytten.com",
+    "operations": 30,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.swaggerhub.com/apis/Handwrytten/handwrytten/1.0.0']"
+   },
+   {
+    "order": 18,
+    "path": "APIs/nexmo.com/conversation/2.0.1/openapi.yaml",
+    "provider": "nexmo.com",
+    "operations": 23,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/nexmo/api-specification/master/definitions/conversation.yml']; repo licence: nexmo/api-specification: None (repository not reachable on github.com (git ls-remote HEAD failed))"
+   },
+   {
+    "order": 19,
+    "path": "APIs/webflow.com/2023-03-23T154040Z/openapi.yaml",
+    "provider": "webflow.com",
+    "operations": 119,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/LucidtechAI/cradl-docs/master/static/oas.yaml']; repo licence: LucidtechAI/cradl-docs: None (no licence file at 2f004465b1a6f8f79be9084993b8b3cbf52c6b37 (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, COPYING.t"
+   },
+   {
+    "order": 20,
+    "path": "APIs/agco-ats.com/v1/openapi.yaml",
+    "provider": "agco-ats.com",
+    "operations": 277,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://secure.agco-ats.com:443/swagger/docs/v1']"
+   },
+   {
+    "order": 21,
+    "path": "APIs/tcgdex.net/2.0.0/openapi.yaml",
+    "provider": "tcgdex.net",
+    "operations": 33,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT License', url = https://github.com/tcgdex/cards-database/blob/master/LICENSE"
+   },
+   {
+    "order": 22,
+    "path": "APIs/ebay.com/sell-account/v1.9.0/openapi.yaml",
+    "provider": "ebay.com",
+    "operations": 36,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = 'eBay API License Agreement'; x-origin = ['https://developer.ebay.com/api-docs/master/sell/account/openapi/3/sell_account_v1_oas3.json']"
+   },
+   {
+    "order": 23,
+    "path": "APIs/vtex.local/Checkout-API/1.0/openapi.yaml",
+    "provider": "vtex.local",
+    "operations": 32,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Checkout API.json']; repo licence: vtex/openapi-schemas: None (no licence file at f09daa59d7059d220cd4a523d6cc186e44aee5af (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, COPY"
+   },
+   {
+    "order": 24,
+    "path": "APIs/kumpeapps.com/5.0.0/openapi.yaml",
+    "provider": "kumpeapps.com",
+    "operations": 33,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 25,
+    "path": "APIs/docker.com/engine/1.33/openapi.yaml",
+    "provider": "docker.com",
+    "operations": 105,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/docker/go-docker/master/api/swagger.yaml']; repo licence: docker/go-docker: None (no licence file at 4daae26030ad00e348edddff9767924ae57a3b82 (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, COPYING.txt), commit"
+   },
+   {
+    "order": 26,
+    "path": "APIs/dodo.ac/1.6.0/openapi.yaml",
+    "provider": "dodo.ac",
+    "operations": 30,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.nookipedia.com/static/doc.yaml']"
+   },
+   {
+    "order": 27,
+    "path": "APIs/mandrillapp.com/1.0/swagger.yaml",
+    "provider": "mandrillapp.com",
+    "operations": 90,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of APIs-guru/unofficial_openapi_specs (x-origin https://raw.githubusercontent.com/APIs-guru/unofficial_openapi_specs/master/mandrillapp.com/1.0/swagger.yaml)"
+   },
+   {
+    "order": 28,
+    "path": "APIs/nba.com/version/swagger.yaml",
+    "provider": "nba.com",
+    "operations": 91,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of danielwelch/little-pynny (x-origin https://raw.githubusercontent.com/danielwelch/little-pynny/master/little-pynny/swagger.json)"
+   },
+   {
+    "order": 29,
+    "path": "APIs/uebermaps.com/2.0/swagger.yaml",
+    "provider": "uebermaps.com",
+    "operations": 56,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://uebermaps.com/api/v2/apidocs']"
+   },
+   {
+    "order": 30,
+    "path": "APIs/soundcloud.com/1.0.0/openapi.yaml",
+    "provider": "soundcloud.com",
+    "operations": 59,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://gist.githubusercontent.com/MikeRalphson/a9eb3040cb611121b568844958564849/raw/d0996b827b9eb2ae4fa946b9aacf02b03dc3d933/openapi.json']"
+   },
+   {
+    "order": 31,
+    "path": "APIs/peoplegeneratorapi.live/v0/openapi.yaml",
+    "provider": "peoplegeneratorapi.live",
+    "operations": 46,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://peoplegeneratorapi.live/v3/api-docs']"
+   },
+   {
+    "order": 32,
+    "path": "APIs/mon-voyage-pas-cher.com/0.0.1/swagger.yaml",
+    "provider": "mon-voyage-pas-cher.com",
+    "operations": 21,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://www.mon-voyage-pas-cher.com/assets/documentation/swagger.yaml']"
+   },
+   {
+    "order": 33,
+    "path": "APIs/ix-api.net/2.1.0/openapi.yaml",
+    "provider": "ix-api.net",
+    "operations": 78,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://docs.ix-api.net/v2/ix-api-latest.json']"
+   },
+   {
+    "order": 34,
+    "path": "APIs/exhibitday.com/v1/swagger.yaml",
+    "provider": "exhibitday.com",
+    "operations": 23,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.exhibitday.com/swagger/docs/v1']"
+   },
+   {
+    "order": 35,
+    "path": "APIs/medium.com/1.0/openapi.yaml",
+    "provider": "medium.com",
+    "operations": 32,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['blob:https://docs.mediumapi.com/blobId']"
+   },
+   {
+    "order": 36,
+    "path": "APIs/naviplancentral.com/factfinder/v1/swagger.yaml",
+    "provider": "naviplancentral.com",
+    "operations": 151,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://demo.uat.naviplancentral.com/factfinder/swagger/docs/v1', 'https://demo.uat.naviplancentral.com/factfinder/swagger/docs/v1']"
+   },
+   {
+    "order": 37,
+    "path": "APIs/spoonacular.com/1.1/openapi.yaml",
+    "provider": "spoonacular.com",
+    "operations": 99,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = 'spoonacular API Terms'; x-origin = ['https://spoonacular.com/application/frontend/downloads/spoonacular-openapi-3.json']"
+   },
+   {
+    "order": 38,
+    "path": "APIs/opensuse.org/obs/2.10.50/openapi.yaml",
+    "provider": "opensuse.org",
+    "operations": 81,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = 'GNU General Public License v2.0'; x-origin = ['https://build.opensuse.org/apidocs-new/OBS-v2.10.50.yaml']"
+   },
+   {
+    "order": 39,
+    "path": "APIs/gettyimages.com/3/openapi.yaml",
+    "provider": "gettyimages.com",
+    "operations": 52,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://api.gettyimages.com/swagger/v3/swagger.json']"
+   },
+   {
+    "order": 40,
+    "path": "APIs/biapi.pro/2.0/openapi.yaml",
+    "provider": "biapi.pro",
+    "operations": 167,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://budgea.biapi.pro/2.0/doc/']"
+   },
+   {
+    "order": 41,
+    "path": "APIs/instagram.com/1.0.0/swagger.yaml",
+    "provider": "instagram.com",
+    "operations": 27,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/darklynx/swagger-api-collection/master/api/yaml/instagram.yaml']; repo licence: darklynx/swagger-api-collection: None (no licence file at 77f53cbc782187f5a6a957161fb6665cc49135dc (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPY"
+   },
+   {
+    "order": 42,
+    "path": "APIs/ndhm.gov.in/ndhm-hiu/0.5/openapi.yaml",
+    "provider": "ndhm.gov.in",
+    "operations": 32,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/ndhm-hiu.yaml']"
+   },
+   {
+    "order": 43,
+    "path": "APIs/telnyx.com/2.0.0/openapi.yaml",
+    "provider": "telnyx.com",
+    "operations": 361,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT'"
+   },
+   {
+    "order": 44,
+    "path": "APIs/ideal-postcodes.co.uk/3.7.0/openapi.yaml",
+    "provider": "ideal-postcodes.co.uk",
+    "operations": 26,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = 'AGPLv3'; x-origin = ['https://openapi.ideal-postcodes.dev/openapi.json']"
+   },
+   {
+    "order": 45,
+    "path": "APIs/api2cart.com/1.1/openapi.yaml",
+    "provider": "api2cart.com",
+    "operations": 147,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://app.api2cart.com/default/index/swagger-json']"
+   },
+   {
+    "order": 46,
+    "path": "APIs/brandlovers.com/1.0.0/swagger.yaml",
+    "provider": "brandlovers.com",
+    "operations": 36,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/brandlovers/marketplace-api-documentation/master/brandlovers-marketplace-api-v1.json']; repo licence: brandlovers/marketplace-api-documentation: None (no licence file at 144243f0c38866102acbad6880d73d5e93e345bf (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, licens"
+   },
+   {
+    "order": 47,
+    "path": "APIs/velopayments.com/2.35.57/openapi.yaml",
+    "provider": "velopayments.com",
+    "operations": 100,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache License 2.0', url = https://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 48,
+    "path": "APIs/hetras-certification.net/hotel/v0/swagger.yaml",
+    "provider": "hetras-certification.net",
+    "operations": 21,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://developer.hetras.com/swagger/spec/HotelAPIv0.json']"
+   },
+   {
+    "order": 49,
+    "path": "APIs/climatekuul.com/1.0/openapi.yaml",
+    "provider": "climatekuul.com",
+    "operations": 26,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['http://api.climatekuul.com/api-docs']"
+   },
+   {
+    "order": 50,
+    "path": "APIs/ndhm.gov.in/ndhm-healthid/1.0/openapi.yaml",
+    "provider": "ndhm.gov.in",
+    "operations": 73,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/ndhm-healthid.yaml']"
+   },
+   {
+    "order": 51,
+    "path": "APIs/postmarkapp.com/server/1.0.0/swagger.yaml",
+    "provider": "postmarkapp.com",
+    "operations": 43,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://postmarkapp.com/swagger/server.yml']"
+   },
+   {
+    "order": 52,
+    "path": "APIs/braze.com/1.0.0/openapi.yaml",
+    "provider": "braze.com",
+    "operations": 31,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://www.getpostman.com/collections/29baa41d7ba930673ef0']"
+   },
+   {
+    "order": 53,
+    "path": "APIs/wikimedia.org/1.0.0/swagger.yaml",
+    "provider": "wikimedia.org",
+    "operations": 35,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Software available under the Apache 2 license', url = http://www.apache.org/licenses/LICENSE-2.0"
+   },
+   {
+    "order": 54,
+    "path": "APIs/vmware.local/vrni/1.0.0/openapi.yaml",
+    "provider": "vmware.local",
+    "operations": 161,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://vdc-download.vmware.com/vmwb-repository/dcr-public/c1b5a60c-3635-4b8c-84b2-3ea54172cf31/f8595072-cedd-4f97-9b05-1720e0f41f92/vrni_api_spec.json']"
+   },
+   {
+    "order": 55,
+    "path": "APIs/warwick.ac.uk/enterobase/v2.0/openapi.yaml",
+    "provider": "warwick.ac.uk",
+    "operations": 26,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['http://enterobase.warwick.ac.uk/api/v2.0/swagger']"
+   },
+   {
+    "order": 56,
+    "path": "APIs/gamesparks.net/game-details/v2/openapi.yaml",
+    "provider": "gamesparks.net",
+    "operations": 76,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = ' '; x-origin = ['https://config2.gamesparks.net/restv2/admin/api/schema']"
+   },
+   {
+    "order": 57,
+    "path": "APIs/anchore.io/0.1.20/openapi.yaml",
+    "provider": "anchore.io",
+    "operations": 112,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 58,
+    "path": "APIs/zoom.us/2.0.0/openapi.yaml",
+    "provider": "zoom.us",
+    "operations": 373,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT for OAS 2.0', url = https://opensource.org/licenses/MIT"
+   },
+   {
+    "order": 59,
+    "path": "APIs/edrv.io/v1/openapi.yaml",
+    "provider": "edrv.io",
+    "operations": 57,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://developers.edrv.io/openapi/5f15c43c87b0d6001ea97414']"
+   },
+   {
+    "order": 60,
+    "path": "APIs/xtrf.eu/2.0/openapi.yaml",
+    "provider": "xtrf.eu",
+    "operations": 284,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 61,
+    "path": "APIs/haloapi.com/stats/1.0/swagger.yaml",
+    "provider": "haloapi.com",
+    "operations": 28,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://developer.haloapi.com/docs/services/58acdf27e2f7f71ad0dad84b/export?DocumentFormat=Swagger', 'https://developer.haloapi.com/docs/services/58acdf27e2f7f71ad0dad84b/export?DocumentFormat=Swagger']"
+   },
+   {
+    "order": 62,
+    "path": "APIs/apisetu.gov.in/edistrictkerala/3.0.0/openapi.yaml",
+    "provider": "apisetu.gov.in",
+    "operations": 24,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://apisetu.gov.in/api_specification_v8/edistrictkerala.yaml']"
+   },
+   {
+    "order": 63,
+    "path": "APIs/illumidesk.com/1.0/swagger.yaml",
+    "provider": "illumidesk.com",
+    "operations": 144,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/3Blades/openapi/master/tbs_swagger.yml']; repo licence: 3Blades/openapi: None (repository not reachable on github.com (git ls-remote HEAD failed))"
+   },
+   {
+    "order": 64,
+    "path": "APIs/vtex.local/Subscriptions-API-(v2)/1.0/openapi.yaml",
+    "provider": "vtex.local",
+    "operations": 31,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Subscriptions API (v2).json']; repo licence: vtex/openapi-schemas: None (no licence file at f09daa59d7059d220cd4a523d6cc186e44aee5af (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYIN"
+   },
+   {
+    "order": 65,
+    "path": "APIs/adafruit.com/2.0.0/swagger.yaml",
+    "provider": "adafruit.com",
+    "operations": 71,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "LICENSE of adafruit/io-api (x-origin https://raw.githubusercontent.com/adafruit/io-api/gh-pages/v2.json)"
+   },
+   {
+    "order": 66,
+    "path": "APIs/vtex.local/Master-Data-API-/1.0/openapi.yaml",
+    "provider": "vtex.local",
+    "operations": 26,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/vtex/openapi-schemas/master/VTEX - Master Data API - v2.json']; repo licence: vtex/openapi-schemas: None (no licence file at f09daa59d7059d220cd4a523d6cc186e44aee5af (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING."
+   },
+   {
+    "order": 67,
+    "path": "APIs/id4i.de/1.0.2/openapi.yaml",
+    "provider": "id4i.de",
+    "operations": 107,
+    "accepted": true,
+    "licence": "MIT",
+    "why": "info.license.name = 'MIT', url = https://opensource.org/licenses/MIT"
+   },
+   {
+    "order": 68,
+    "path": "APIs/gambitcomm.local/mimic/21.00/openapi.yaml",
+    "provider": "gambitcomm.local",
+    "operations": 356,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = https://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 69,
+    "path": "APIs/reverb.com/3.0/openapi.yaml",
+    "provider": "reverb.com",
+    "operations": 163,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache 2.0', url = http://www.apache.org/licenses/LICENSE-2.0.html"
+   },
+   {
+    "order": 70,
+    "path": "APIs/postmarkapp.com/account/0.9.0/swagger.yaml",
+    "provider": "postmarkapp.com",
+    "operations": 23,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://postmarkapp.com/swagger/account.yml']"
+   },
+   {
+    "order": 71,
+    "path": "APIs/fecru.local/1.0.0/swagger.yaml",
+    "provider": "fecru.local",
+    "operations": 113,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://docs.atlassian.com/fisheye-crucible/latest_backup/wadl/fecru.wadl']"
+   },
+   {
+    "order": 72,
+    "path": "APIs/whatsapp.local/1.0/openapi.yaml",
+    "provider": "whatsapp.local",
+    "operations": 55,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/unblu/WhatsApp-Business-API-OpenAPI/master/openapi.yaml']; repo licence: unblu/WhatsApp-Business-API-OpenAPI: None (LICENSE: restrictive/copyleft wording: ['gnu general public'], commit 2b8f294f496b487d897df7cdb955a2be9340725f)"
+   },
+   {
+    "order": 73,
+    "path": "APIs/trakt.tv/1.0.0/openapi.yaml",
+    "provider": "trakt.tv",
+    "operations": 183,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://trakt.docs.apiary.io/api-description-document']"
+   },
+   {
+    "order": 74,
+    "path": "APIs/apacta.com/0.0.42/openapi.yaml",
+    "provider": "apacta.com",
+    "operations": 290,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['http://apidoc.apacta.com/swagger.yaml']"
+   },
+   {
+    "order": 75,
+    "path": "APIs/clubhouseapi.com/1/openapi.yaml",
+    "provider": "clubhouseapi.com",
+    "operations": 41,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://raw.githubusercontent.com/zhuowei/ClubhouseAPI/main/doc/openapi.yaml']; repo licence: zhuowei/ClubhouseAPI: None (no licence file at 31573f459006277dc29f6b7c4442218ed3b1d2cc (tried LICENSE, LICENSE.md, LICENSE.txt, LICENCE, LICENCE.md, LICENCE.txt, LICENSE.rst, license, license.md, license.txt, COPYING, COPYING.md, COPYING.txt), "
+   },
+   {
+    "order": 76,
+    "path": "APIs/citrixonline.com/gotomeeting/1.0.0/swagger.yaml",
+    "provider": "citrixonline.com",
+    "operations": 26,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://developer.citrixonline.com/sites/default/files/citrix/citrix-apis/gotomeeting.json']"
+   },
+   {
+    "order": 77,
+    "path": "APIs/vercel.com/0.0.1/openapi.yaml",
+    "provider": "vercel.com",
+    "operations": 113,
+    "accepted": false,
+    "licence": null,
+    "why": "licence not verified: info.license.name = None; x-origin = ['https://openapi.vercel.sh']"
+   },
+   {
+    "order": 78,
+    "path": "APIs/netboxdemo.com/2.8/openapi.yaml",
+    "provider": "netboxdemo.com",
+    "operations": 386,
+    "accepted": true,
+    "licence": "Apache-2.0",
+    "why": "info.license.name = 'Apache v2 License'"
+   }
+  ]
+ }
+}

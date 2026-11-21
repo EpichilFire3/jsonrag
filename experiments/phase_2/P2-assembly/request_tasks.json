@@ -1,0 +1,963 @@
+{
+ "seed": 20261109,
+ "funnel": [
+  [
+   "W-GURU queries",
+   900
+  ],
+  [
+   "single-operation queries of kind op",
+   638
+  ],
+  [
+   "not ending in a question mark",
+   297
+  ],
+  [
+   "outside phase 0's tasks",
+   274
+  ],
+  [
+   "a required non-path parameter or a request body",
+   167
+  ],
+  [
+   "a $ref on the request side",
+   130
+  ],
+  [
+   "stub-pretty at most 6,000 o200k_base tokens",
+   116
+  ]
+ ],
+ "tasks": [
+  {
+   "query_id": "guru-42-11",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.GetResourcePolicy/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 859
+  },
+  {
+   "query_id": "guru-40-13",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.DescribeGameServerInstances/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 2087
+  },
+  {
+   "query_id": "guru-36-03",
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "operation": "googleapis.com__workloadmanager__v1__openapi.yaml#/paths/~1v1~1{location}~1insights:writeInsight/post",
+   "style": "llm",
+   "depth": 6,
+   "tokens": 3918
+  },
+  {
+   "query_id": "guru-17-06",
+   "doc": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+   "operation": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1managedInstances/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 3324
+  },
+  {
+   "query_id": "guru-31-09",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}~1listNodes/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1658
+  },
+  {
+   "query_id": "guru-67-06",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operation": "xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1Timesheets~1{TimesheetID}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1443
+  },
+  {
+   "query_id": "guru-42-01",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.ListRecoveryPoints/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1648
+  },
+  {
+   "query_id": "guru-43-19",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.ListSizeConstraintSets/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1915
+  },
+  {
+   "query_id": "guru-09-01",
+   "doc": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml",
+   "operation": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1servers~1{serverName}~1tdeCertificates/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 3307
+  },
+  {
+   "query_id": "guru-40-12",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.GetInstanceAccess/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1852
+  },
+  {
+   "query_id": "guru-31-03",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.MachineLearningServices~1workspaces/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 2282
+  },
+  {
+   "query_id": "guru-43-18",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.PutLoggingConfiguration/post",
+   "style": "llm",
+   "depth": 5,
+   "tokens": 2854
+  },
+  {
+   "query_id": "guru-42-05",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.CreateSnapshot/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2385
+  },
+  {
+   "query_id": "guru-35-11",
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml#/paths/~1v1beta1~1{name}/patch",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 4043
+  },
+  {
+   "query_id": "guru-45-13",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operation": "azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Devices~1IotHubs~1{resourceName}~1certificates~1{certificateName}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1333
+  },
+  {
+   "query_id": "guru-21-06",
+   "doc": "googleapis.com__datapipelines__v1__openapi.yaml",
+   "operation": "googleapis.com__datapipelines__v1__openapi.yaml#/paths/~1v1~1{parent}~1pipelines/post",
+   "style": "llm",
+   "depth": 5,
+   "tokens": 4891
+  },
+  {
+   "query_id": "guru-43-07",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.ListRules/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1842
+  },
+  {
+   "query_id": "guru-70-16",
+   "doc": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml",
+   "operation": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml#/paths/~1sets~1spotlists~1{id}/put",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 827
+  },
+  {
+   "query_id": "guru-44-10",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operation": "amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1PutEncryptionConfig/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1174
+  },
+  {
+   "query_id": "guru-39-16",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.ListLogSubscriptions/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1340
+  },
+  {
+   "query_id": "guru-58-06",
+   "doc": "carbone.io__1.2.0__openapi.yaml",
+   "operation": "carbone.io__1.2.0__openapi.yaml#/paths/~1template~1{templateId}/delete",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 520
+  },
+  {
+   "query_id": "guru-30-04",
+   "doc": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+   "operation": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningCompute~1operationalizationClusters~1{clusterName}/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 4151
+  },
+  {
+   "query_id": "guru-45-18",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operation": "azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Devices~1checkNameAvailability/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 842
+  },
+  {
+   "query_id": "guru-29-01",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1runs/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 3267
+  },
+  {
+   "query_id": "guru-45-10",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operation": "azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Devices~1IotHubs~1{resourceName}~1certificates/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1332
+  },
+  {
+   "query_id": "guru-45-08",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operation": "azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Devices~1usages/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 922
+  },
+  {
+   "query_id": "guru-43-08",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.GetRateBasedRule/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 3147
+  },
+  {
+   "query_id": "guru-42-16",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.CreateEndpointAccess/post",
+   "style": "human",
+   "depth": 3,
+   "tokens": 2218
+  },
+  {
+   "query_id": "guru-31-02",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}/put",
+   "style": "llm",
+   "depth": 6,
+   "tokens": 4250
+  },
+  {
+   "query_id": "guru-17-04",
+   "doc": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+   "operation": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Sql~1managedInstances/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 2919
+  },
+  {
+   "query_id": "guru-83-06",
+   "doc": "anchore.io__0.1.20__openapi.yaml",
+   "operation": "anchore.io__0.1.20__openapi.yaml#/paths/~1images/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2587
+  },
+  {
+   "query_id": "guru-14-06",
+   "doc": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml",
+   "operation": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Deployment.Admin~1locations~1global~1productSecrets~1{productId}~1secrets~1{secretName}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1659
+  },
+  {
+   "query_id": "guru-59-04",
+   "doc": "apideck.com__ecommerce__10.0.0__openapi.yaml",
+   "operation": "apideck.com__ecommerce__10.0.0__openapi.yaml#/paths/~1ecommerce~1products~1{id}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 5330
+  },
+  {
+   "query_id": "guru-08-04",
+   "doc": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml",
+   "operation": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml#/paths/~1providers~1Microsoft.AzureStack~1operations/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1434
+  },
+  {
+   "query_id": "guru-40-11",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.DescribeMatchmakingRuleSets/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 2274
+  },
+  {
+   "query_id": "guru-08-09",
+   "doc": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml",
+   "operation": "azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml#/paths/~1providers~1Microsoft.AzureStack~1operations/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1434
+  },
+  {
+   "query_id": "guru-73-10",
+   "doc": "apigee.local__registry__0.0.1__openapi.yaml",
+   "operation": "apigee.local__registry__0.0.1__openapi.yaml#/paths/~1v1~1projects~1{project}~1locations~1{location}~1apis~1{api}~1versions~1{version}~1specs~1{spec}:tagRevision/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1929
+  },
+  {
+   "query_id": "guru-02-09",
+   "doc": "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml",
+   "operation": "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml#/paths/~1#X-Amz-Target=AWSMPEntitlementService.GetEntitlements/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2112
+  },
+  {
+   "query_id": "guru-01-04",
+   "doc": "adyen.com__TestCardService__1__openapi.yaml",
+   "operation": "adyen.com__TestCardService__1__openapi.yaml#/paths/~1createTestCardRanges/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 1794
+  },
+  {
+   "query_id": "guru-87-07",
+   "doc": "id4i.de__1.0.2__openapi.yaml",
+   "operation": "id4i.de__1.0.2__openapi.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1partner/delete",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1285
+  },
+  {
+   "query_id": "guru-90-08",
+   "doc": "netboxdemo.com__2.8__openapi.yaml",
+   "operation": "netboxdemo.com__2.8__openapi.yaml#/paths/~1dcim~1sites~1{id}~1/put",
+   "style": "human",
+   "depth": 2,
+   "tokens": 2611
+  },
+  {
+   "query_id": "guru-44-15",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operation": "amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1DeleteGroup/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 603
+  },
+  {
+   "query_id": "guru-45-01",
+   "doc": "azure.com__iothub__2019-07-01-preview__swagger.yaml",
+   "operation": "azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1providers~1Microsoft.Devices~1operations/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 3189
+  },
+  {
+   "query_id": "guru-40-07",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.UpdateBuild/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 2130
+  },
+  {
+   "query_id": "guru-78-06",
+   "doc": "mandrillapp.com__1.0__swagger.yaml",
+   "operation": "mandrillapp.com__1.0__swagger.yaml#/paths/~1messages~1send-raw.json/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 353
+  },
+  {
+   "query_id": "guru-30-10",
+   "doc": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+   "operation": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningCompute~1operationalizationClusters~1{clusterName}/patch",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 4305
+  },
+  {
+   "query_id": "guru-42-20",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.UpdateSnapshot/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1961
+  },
+  {
+   "query_id": "guru-29-15",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1taskRuns/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 4047
+  },
+  {
+   "query_id": "guru-35-02",
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml#/paths/~1v1beta1~1{name}/patch",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 4043
+  },
+  {
+   "query_id": "guru-30-01",
+   "doc": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+   "operation": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningCompute~1operationalizationClusters~1{clusterName}~1updateSystemServices/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 928
+  },
+  {
+   "query_id": "guru-32-17",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.SignalRService~1locations~1{location}~1checkNameAvailability/post",
+   "style": "human",
+   "depth": 1,
+   "tokens": 965
+  },
+  {
+   "query_id": "guru-39-09",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.ListTagsForResource/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1433
+  },
+  {
+   "query_id": "guru-32-13",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.SignalRService~1SignalR~1{resourceName}~1regenerateKey/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1228
+  },
+  {
+   "query_id": "guru-70-07",
+   "doc": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml",
+   "operation": "intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml#/paths/~1locationrules/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 785
+  },
+  {
+   "query_id": "guru-32-04",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.SignalRService~1SignalR~1{resourceName}~1listKeys/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 953
+  },
+  {
+   "query_id": "guru-14-10",
+   "doc": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml",
+   "operation": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Deployment.Admin~1locations~1global~1productSecrets~1{productId}~1secrets~1{secretName}/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 1659
+  },
+  {
+   "query_id": "guru-31-17",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}/patch",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 2206
+  },
+  {
+   "query_id": "guru-39-11",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.DisableRadius/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 770
+  },
+  {
+   "query_id": "guru-31-07",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 1895
+  },
+  {
+   "query_id": "guru-39-07",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.CreateMicrosoftAD/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2325
+  },
+  {
+   "query_id": "guru-23-05",
+   "doc": "googleapis.com__language__v2__openapi.yaml",
+   "operation": "googleapis.com__language__v2__openapi.yaml#/paths/~1v2~1documents:classifyText/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1431
+  },
+  {
+   "query_id": "guru-36-13",
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "operation": "googleapis.com__workloadmanager__v1__openapi.yaml#/paths/~1v1~1{parent}~1evaluations/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 2630
+  },
+  {
+   "query_id": "guru-17-08",
+   "doc": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml",
+   "operation": "azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1managedInstances~1{managedInstanceName}/delete",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 903
+  },
+  {
+   "query_id": "guru-44-09",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operation": "amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1UpdateGroup/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1301
+  },
+  {
+   "query_id": "guru-35-13",
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml#/paths/~1v1beta1~1{name}:restrictAllowedResources/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1090
+  },
+  {
+   "query_id": "guru-40-18",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.DescribeFleetCapacity/post",
+   "style": "human",
+   "depth": 3,
+   "tokens": 3633
+  },
+  {
+   "query_id": "guru-30-06",
+   "doc": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml",
+   "operation": "azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningCompute~1operationalizationClusters~1{clusterName}/put",
+   "style": "llm",
+   "depth": 5,
+   "tokens": 5088
+  },
+  {
+   "query_id": "guru-22-07",
+   "doc": "googleapis.com__iap__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__iap__v1beta1__openapi.yaml#/paths/~1v1beta1~1{resource}:setIamPolicy/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2971
+  },
+  {
+   "query_id": "guru-14-04",
+   "doc": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml",
+   "operation": "azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Deployment.Admin~1locations~1global~1productSecrets~1{productId}~1secrets~1{secretName}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1659
+  },
+  {
+   "query_id": "guru-15-01",
+   "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+   "operation": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Media~1mediaServices~1{accountName}~1assets~1{assetName}/put",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1862
+  },
+  {
+   "query_id": "guru-32-05",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.SignalRService~1signalR~1{resourceName}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 2820
+  },
+  {
+   "query_id": "guru-44-12",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operation": "amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1Traces/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1417
+  },
+  {
+   "query_id": "guru-42-04",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.GetNamespace/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1520
+  },
+  {
+   "query_id": "guru-43-16",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.AssociateWebACL/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1233
+  },
+  {
+   "query_id": "guru-78-03",
+   "doc": "mandrillapp.com__1.0__swagger.yaml",
+   "operation": "mandrillapp.com__1.0__swagger.yaml#/paths/~1urls~1tracking-domains.json/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 276
+  },
+  {
+   "query_id": "guru-29-09",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1runs~1{runId}/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 3072
+  },
+  {
+   "query_id": "guru-39-17",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.DescribeCertificate/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1635
+  },
+  {
+   "query_id": "guru-32-20",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.SignalRService~1locations~1{location}~1usages/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1250
+  },
+  {
+   "query_id": "guru-67-09",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operation": "xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1Timesheets/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 1986
+  },
+  {
+   "query_id": "guru-66-11",
+   "doc": "conjur.local__5.3.0__openapi.yaml",
+   "operation": "conjur.local__5.3.0__openapi.yaml#/paths/~1secrets~1{account}~1{kind}~1{identifier}/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 773
+  },
+  {
+   "query_id": "guru-81-05",
+   "doc": "velopayments.com__2.35.57__openapi.yaml",
+   "operation": "velopayments.com__2.35.57__openapi.yaml#/paths/~1v1~1webhooks~1{webhookId}/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1895
+  },
+  {
+   "query_id": "guru-39-13",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.DeregisterCertificate/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 961
+  },
+  {
+   "query_id": "guru-42-09",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.GetWorkgroup/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 2604
+  },
+  {
+   "query_id": "guru-66-06",
+   "doc": "conjur.local__5.3.0__openapi.yaml",
+   "operation": "conjur.local__5.3.0__openapi.yaml#/paths/~1host_factory_tokens/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1022
+  },
+  {
+   "query_id": "guru-31-01",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}~1listKeys/post",
+   "style": "human",
+   "depth": 1,
+   "tokens": 978
+  },
+  {
+   "query_id": "guru-78-08",
+   "doc": "mandrillapp.com__1.0__swagger.yaml",
+   "operation": "mandrillapp.com__1.0__swagger.yaml#/paths/~1inbound~1check-domain.json/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 204
+  },
+  {
+   "query_id": "guru-29-14",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1runs~1{runId}~1cancel/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 711
+  },
+  {
+   "query_id": "guru-15-09",
+   "doc": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml",
+   "operation": "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Media~1mediaServices~1{accountName}~1assets/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 3866
+  },
+  {
+   "query_id": "guru-36-14",
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "operation": "googleapis.com__workloadmanager__v1__openapi.yaml#/paths/~1v1~1{location}~1insights:writeInsight/post",
+   "style": "llm",
+   "depth": 6,
+   "tokens": 3918
+  },
+  {
+   "query_id": "guru-81-09",
+   "doc": "velopayments.com__2.35.57__openapi.yaml",
+   "operation": "velopayments.com__2.35.57__openapi.yaml#/paths/~1v2~1users~1{userId}~1roleUpdate/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 2065
+  },
+  {
+   "query_id": "guru-42-14",
+   "doc": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml",
+   "operation": "amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.ConvertRecoveryPointToSnapshot/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2406
+  },
+  {
+   "query_id": "guru-67-16",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operation": "xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1PayRuns/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 2154
+  },
+  {
+   "query_id": "guru-36-05",
+   "doc": "googleapis.com__workloadmanager__v1__openapi.yaml",
+   "operation": "googleapis.com__workloadmanager__v1__openapi.yaml#/paths/~1v1~1{name}:cancel/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1026
+  },
+  {
+   "query_id": "guru-81-02",
+   "doc": "velopayments.com__2.35.57__openapi.yaml",
+   "operation": "velopayments.com__2.35.57__openapi.yaml#/paths/~1v1~1payors~1{payorId}~1branding~1logos/post",
+   "style": "human",
+   "depth": 1,
+   "tokens": 1577
+  },
+  {
+   "query_id": "guru-67-15",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operation": "xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1PayRuns/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 2413
+  },
+  {
+   "query_id": "guru-67-12",
+   "doc": "xero.com__xero-payroll-au__2.9.4__openapi.yaml",
+   "operation": "xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1PayrollCalendars/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1061
+  },
+  {
+   "query_id": "guru-31-14",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.MachineLearningServices~1locations~1{location}~1Quotas/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 5871
+  },
+  {
+   "query_id": "guru-44-07",
+   "doc": "amazonaws.com__xray__2016-04-12__openapi.yaml",
+   "operation": "amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1InsightImpactGraph/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1914
+  },
+  {
+   "query_id": "guru-32-02",
+   "doc": "azure.com__signalr__2018-10-01__swagger.yaml",
+   "operation": "azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1providers~1Microsoft.SignalRService~1operations/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 1694
+  },
+  {
+   "query_id": "guru-27-08",
+   "doc": "amazonaws.com__rbin__2021-06-15__openapi.yaml",
+   "operation": "amazonaws.com__rbin__2021-06-15__openapi.yaml#/paths/~1tags~1{resourceArn}/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1016
+  },
+  {
+   "query_id": "guru-81-01",
+   "doc": "velopayments.com__2.35.57__openapi.yaml",
+   "operation": "velopayments.com__2.35.57__openapi.yaml#/paths/~1v2~1sourceAccounts~1{sourceAccountId}~1fundingRequest/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1919
+  },
+  {
+   "query_id": "guru-29-20",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1runs/get",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 3267
+  },
+  {
+   "query_id": "guru-40-06",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.UpdateFleetAttributes/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 2268
+  },
+  {
+   "query_id": "guru-29-16",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1tasks~1{taskName}/delete",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 747
+  },
+  {
+   "query_id": "guru-16-05",
+   "doc": "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml",
+   "operation": "azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MixedReality~1spatialAnchorsAccounts~1{accountName}/put",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 1522
+  },
+  {
+   "query_id": "guru-39-14",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.RemoveIpRoutes/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 965
+  },
+  {
+   "query_id": "guru-02-02",
+   "doc": "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml",
+   "operation": "amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml#/paths/~1#X-Amz-Target=AWSMPEntitlementService.GetEntitlements/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2112
+  },
+  {
+   "query_id": "guru-90-10",
+   "doc": "netboxdemo.com__2.8__openapi.yaml",
+   "operation": "netboxdemo.com__2.8__openapi.yaml#/paths/~1dcim~1front-ports~1/post",
+   "style": "llm",
+   "depth": 3,
+   "tokens": 1365
+  },
+  {
+   "query_id": "guru-35-07",
+   "doc": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__assuredworkloads__v1beta1__openapi.yaml#/paths/~1v1beta1~1{name}:acknowledge/post",
+   "style": "llm",
+   "depth": 1,
+   "tokens": 1150
+  },
+  {
+   "query_id": "guru-39-03",
+   "doc": "amazonaws.com__ds__2015-04-16__openapi.yaml",
+   "operation": "amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.UpdateNumberOfDomainControllers/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 993
+  },
+  {
+   "query_id": "guru-22-02",
+   "doc": "googleapis.com__iap__v1beta1__openapi.yaml",
+   "operation": "googleapis.com__iap__v1beta1__openapi.yaml#/paths/~1v1beta1~1{resource}:setIamPolicy/post",
+   "style": "llm",
+   "depth": 4,
+   "tokens": 2971
+  },
+  {
+   "query_id": "guru-43-09",
+   "doc": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml",
+   "operation": "amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.GetXssMatchSet/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 4233
+  },
+  {
+   "query_id": "guru-31-11",
+   "doc": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml",
+   "operation": "azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}/get",
+   "style": "human",
+   "depth": 1,
+   "tokens": 2392
+  },
+  {
+   "query_id": "guru-40-05",
+   "doc": "amazonaws.com__gamelift__2015-10-01__openapi.yaml",
+   "operation": "amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.DescribeVpcPeeringConnections/post",
+   "style": "human",
+   "depth": 2,
+   "tokens": 1944
+  },
+  {
+   "query_id": "guru-09-04",
+   "doc": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml",
+   "operation": "azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1servers~1{serverName}~1tdeCertificates/post",
+   "style": "llm",
+   "depth": 2,
+   "tokens": 3307
+  },
+  {
+   "query_id": "guru-29-12",
+   "doc": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml",
+   "operation": "azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1runs~1{runId}/patch",
+   "style": "human",
+   "depth": 1,
+   "tokens": 3826
+  }
+ ]
+}

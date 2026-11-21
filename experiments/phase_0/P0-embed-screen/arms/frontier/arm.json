@@ -1,0 +1,12 @@
+{
+ "name": "frontier",
+ "kind": "openrouter",
+ "model": "openai/text-embedding-3-large",
+ "dimensions": 3072,
+ "tokenizer": "cl100k_base",
+ "native_max": 8191,
+ "provider": {"data_collection": "deny"},
+ "query_prefix": "",
+ "doc_prefix": "",
+ "runtime": "OpenRouter POST /api/v1/embeddings, inputs truncated client-side at the cap in cl100k_base tokens, L2 normalised"
+}

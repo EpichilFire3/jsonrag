@@ -1,0 +1,85 @@
+ts	arm	stage	commit	harness_tag	n	metric	median	spread	unit	load	status	note
+2026-11-09T15:41:45	control	dryrun	-	pre-lock	5	validity_all_cells	100.0	25/25 valid	pct	0.52	ok	harness dry run on control (deepseek/deepseek-v4.1-flash via Relace); selftest 391/391; projected 200-call cost USD 0.0068; runs/dryrun-control.tsv
+2026-11-09T15:46:51	medium	gate	40461f6	harness-lock	5	calls_completed	1	1/25 calls in about 5 min	calls	0.29	fail	google/gemma-4-31b-it:free: persistent 429 "temporarily rate-limited upstream" (Google AI Studio); 3 of 3 probes 429; arm moved to paid google/gemma-4-31b-it with data_collection deny, per card
+2026-11-09T15:47:20	control	gate	aaf220b	harness-lock	5	calls_completed	25	25/25 replies, provider Relace, reasoning_tokens 0	calls	0.23	ok	gate = harness dry run replies (cached), projected USD 0.0068 / 200 calls
+2026-11-09T15:47:20	kimi	gate	f32b963	harness-lock	5	calls_completed	25	25/25 replies, provider Chutes, reasoning_tokens 0	calls	0.23	ok	projected USD 0.0855 / 200 calls; reasoning enabled false accepted
+2026-11-09T15:47:20	small	gate	037af08	harness-lock	5	calls_completed	25	25/25 replies, Groq, limits 1000 req/day 8000 tok/min	calls	0.23	ok	free; reasoning_effort low
+2026-11-09T15:47:20	medium	gate	51c00c4	harness-lock	5	calls_completed	25	25/25 replies, provider CoreWeave, reasoning_tokens 0	calls	0.23	ok	paid gemma-4-31b-it under deny; projected USD 0.025 / 200 calls
+2026-11-09T16:11:43	control	aa	aaf220b	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40; CI [+0.0,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	kimi	aa	f32b963	harness-lock	40	aa:stub-minified rep2-rep1	-2.5	discordant 1/40; CI [-7.5,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	medium	aa	51c00c4	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40; CI [+0.0,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	small	aa	037af08	harness-lock	31	aa:stub-minified rep2-rep1	+0.0	discordant 0/31; CI [+0.0,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	validity:pointers-minified	90.0	36/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	validity:stub-minified	95.0	38/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	validity:stub-pretty	97.5	39/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	validity:stub-compact	97.5	39/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	effect:C1	+5.0	95% paired bootstrap CI [+0.0,+12.5]; sign-flip p=0.502; discordant 2/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	40	effect:C2	+0.0	95% paired bootstrap CI [+0.0,+0.0]; sign-flip p=1.000; discordant 0/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	control	measure	aaf220b	harness-lock	200	cost_per_call_usd	0.0000615	fresh logged USD 0.01133	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	validity:pointers-minified	82.5	33/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	validity:stub-minified	95.0	38/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	validity:stub-pretty	90.0	36/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	validity:stub-compact	92.5	37/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	effect:C1	+12.5	95% paired bootstrap CI [+2.5,+22.5]; sign-flip p=0.068; discordant 5/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	effect:C1-minus-control	+7.5	95% paired bootstrap CI [+0.0,+17.5]; sign-flip p=0.254	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	effect:C2	+2.5	95% paired bootstrap CI [+0.0,+7.5]; sign-flip p=1.000; discordant 1/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	40	effect:C2-minus-control	+2.5	95% paired bootstrap CI [+0.0,+7.5]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	kimi	measure	f32b963	harness-lock	200	cost_per_call_usd	0.0005894	fresh logged USD 0.11605	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	validity:pointers-minified	85.0	34/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	validity:stub-minified	95.0	38/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	validity:stub-pretty	95.0	38/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	validity:stub-compact	95.0	38/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	effect:C1	+10.0	95% paired bootstrap CI [+2.5,+20.0]; sign-flip p=0.125; discordant 4/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	effect:C1-minus-control	+5.0	95% paired bootstrap CI [+0.0,+12.5]; sign-flip p=0.501	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	effect:C2	+0.0	95% paired bootstrap CI [+0.0,+0.0]; sign-flip p=1.000; discordant 0/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	40	effect:C2-minus-control	+0.0	95% paired bootstrap CI [+0.0,+0.0]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	medium	measure	51c00c4	harness-lock	200	cost_per_call_usd	0.0001898	fresh logged USD 0.03741	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	validity:pointers-minified	71.0	22/31 valid	pct	0.2-0.6	ok	model openai/gpt-oss-20b via groq
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	validity:stub-minified	77.4	24/31 valid	pct	0.2-0.6	ok	model openai/gpt-oss-20b via groq
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	validity:stub-pretty	77.4	24/31 valid	pct	0.2-0.6	ok	model openai/gpt-oss-20b via groq
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	validity:stub-compact	71.0	22/31 valid	pct	0.2-0.6	ok	model openai/gpt-oss-20b via groq
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	effect:C1	+6.5	95% paired bootstrap CI [-9.7,+25.8]; sign-flip p=0.728; discordant 8/31	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	effect:C1-minus-control	+3.2	95% paired bootstrap CI [-12.9,+19.4]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	effect:C2	-6.5	95% paired bootstrap CI [-16.1,+0.0]; sign-flip p=0.495; discordant 2/31	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	effect:C2-minus-control	-6.5	95% paired bootstrap CI [-16.1,+0.0]; sign-flip p=0.508	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	155	cost_per_call_usd	0.0000000	fresh logged USD 0.00000	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	small	measure	037af08	harness-lock	31	task_blocks_complete	31	31/40 blocks; 154 fresh calls incl. gate	tasks	0.2-0.6	fail	stopped by Groq free-tier tokens-per-day limit (200,000) at 16:09; card's partial clause applies; small rows above are partial (31 tasks) and excluded from the decision rule
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	validity:pointers-minified	90.0	36/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	validity:stub-minified	95.0	38/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	validity:stub-pretty	97.5	39/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	validity:stub-compact	97.5	39/40 valid	pct	0.2-0.6	ok	model deepseek/deepseek-v4.1-flash via Relace
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	effect:C1	+5.0	95% paired bootstrap CI [+0.0,+12.5]; sign-flip p=0.502; discordant 2/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	effect:C2	+0.0	95% paired bootstrap CI [+0.0,+0.0]; sign-flip p=1.000; discordant 0/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	200	cost_per_call_usd	0.0000616	fresh logged USD 0.01214	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	control	replay	51c00c4	harness-lock	40	aa:stub-minified rep2-rep1	-2.5	discordant 1/40; CI [-7.5,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	validity:pointers-minified	80.0	32/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes,DigitalOcean
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	validity:stub-minified	92.5	37/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes,DigitalOcean
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	validity:stub-pretty	90.0	36/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes,DigitalOcean
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	validity:stub-compact	92.5	37/40 valid	pct	0.2-0.6	ok	model moonshotai/kimi-k2.6 via Chutes,DigitalOcean
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	effect:C1	+12.5	95% paired bootstrap CI [+2.5,+22.5]; sign-flip p=0.061; discordant 5/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	effect:C1-minus-control	+7.5	95% paired bootstrap CI [+0.0,+17.5]; sign-flip p=0.252	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	effect:C2	+2.5	95% paired bootstrap CI [+0.0,+7.5]; sign-flip p=1.000; discordant 1/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	effect:C2-minus-control	+2.5	95% paired bootstrap CI [+0.0,+7.5]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	200	cost_per_call_usd	0.0003613	fresh logged USD 0.07122	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	kimi	replay	51c00c4	harness-lock	40	aa:stub-minified rep2-rep1	+2.5	discordant 1/40; CI [+0.0,+7.5]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	validity:pointers-minified	85.0	34/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	validity:stub-minified	95.0	38/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	validity:stub-pretty	97.5	39/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	validity:stub-compact	95.0	38/40 valid	pct	0.2-0.6	ok	model google/gemma-4-31b-it via CoreWeave
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	effect:C1	+10.0	95% paired bootstrap CI [+2.5,+20.0]; sign-flip p=0.123; discordant 4/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	effect:C1-minus-control	+5.0	95% paired bootstrap CI [+0.0,+12.5]; sign-flip p=0.504	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	effect:C2	-2.5	95% paired bootstrap CI [-7.5,+0.0]; sign-flip p=1.000; discordant 1/40	points	0.2-0.6	ok	C1 = stub-minified - pointers-minified; C2 = stub-compact - stub-pretty
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	effect:C2-minus-control	-2.5	95% paired bootstrap CI [-7.5,+0.0]; sign-flip p=1.000	points	0.2-0.6	ok	paired by task
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	200	cost_per_call_usd	0.0001898	fresh logged USD 0.03741	usd	0.2-0.6	ok	usage.cost, OpenRouter
+2026-11-09T16:11:43	medium	replay	51c00c4	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40; CI [+0.0,+0.0]; p=1.000	points	0.2-0.6	ok	cache-bypassed second sample, interleaved in-block
+2026-11-17T22:53:40	small	amend	45b8a4f	harness-lock	0	none	-	no harness change; addendum 1 completes small arm, voids no rows	-	-	ok	card-addendum-1
+2026-11-17T22:53:40	small	gate	45b8a4f	harness-lock	200	calls_completed	41 fresh	calls	load~16/nice-epf3-slot	ok	9 remaining blocks; 159 rows reused from 2026-11-09
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:pointers-minified	70.0	pct	load~16/nice-epf3-slot	ok	40 complete blocks
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-minified	82.5	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-pretty	82.5	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	validity:stub-compact	75.0	pct	load~16/nice-epf3-slot	ok	
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C1	+12.5	95% paired bootstrap CI [-2.5,+27.5]; sign-flip p=0.229; discordant 11/40	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C2	-7.5	95% paired bootstrap CI [-17.5,+0.0]; sign-flip p=0.257; discordant 3/40	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C1-minus-control	+7.5	95% paired bootstrap CI [-7.5,+22.5]; sign-flip p=0.519	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	measure	45b8a4f	harness-lock	40	effect:C2-minus-control	-7.5	95% paired bootstrap CI [-17.5,+0.0]; sign-flip p=0.248	load~16/nice-epf3-slot	ok	points
+2026-11-17T22:53:40	small	aa	45b8a4f	harness-lock	40	aa:stub-minified rep2-rep1	+0.0	discordant 0/40	load~16/nice-epf3-slot	ok	in-block cache-bypassed sample

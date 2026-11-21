@@ -1,0 +1,300 @@
+{"id": "big-github-001", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-002", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-003", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-004", "kind": "op", "persona": "Org security admin investigating one engineer's unusually heavy API traffic.", "author": "claude"}
+{"id": "big-github-005", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-github-006", "kind": "op", "persona": "DevOps lead tidying which repositories can read a shared CI configuration value.", "author": "claude"}
+{"id": "big-github-007", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-008", "kind": "op", "persona": "Recruiter curious which people a promising developer keeps up with.", "author": "claude"}
+{"id": "big-github-009", "kind": "field", "persona": "Project manager building a weekly report of open change requests by release target.", "author": "claude"}
+{"id": "big-github-010", "kind": "field", "persona": "Teacher who ran a course through the classroom tool and wants to look up one class.", "author": "claude"}
+{"id": "big-github-011", "kind": "field", "persona": "Engineering manager taking a project away from a team.", "author": "claude"}
+{"id": "big-github-012", "kind": "op", "persona": "Release manager confirming all automated checks finished on a release tag.", "author": "claude"}
+{"id": "big-github-013", "kind": "op", "persona": "Platform engineer auditing what gates production releases.", "author": "claude"}
+{"id": "big-github-014", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-015", "kind": "two-op", "persona": "New hire figuring out team structure with a script.", "author": "claude"}
+{"id": "big-github-016", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-017", "kind": "field", "persona": "IT admin reorganizing teams into a hierarchy.", "author": "claude"}
+{"id": "big-github-018", "kind": "op", "persona": "Admin managing settings for the AI coding agent across projects.", "author": "claude"}
+{"id": "big-github-019", "kind": "field", "persona": "Developer starting a saved AI automation manually.", "author": "claude"}
+{"id": "big-github-020", "kind": "op", "persona": "Engineering director tuning how thorough the AI reviewer is.", "author": "claude"}
+{"id": "big-github-021", "kind": "field", "persona": "Developer who keeps a personal AI knowledge space with attached files.", "author": "claude"}
+{"id": "big-github-022", "kind": "op", "persona": "Developer who got a suggested security fix and wants it on a branch.", "author": "claude"}
+{"id": "big-github-023", "kind": "op", "persona": "Developer cleaning up cloud dev environment credentials for a project.", "author": "claude"}
+{"id": "big-github-024", "kind": "two-op", "persona": "Build engineer reporting dependencies from a custom build tool and pulling the compliance inventory.", "author": "claude"}
+{"id": "big-github-025", "kind": "op", "persona": "Code author answering a reviewer's inline note.", "author": "claude"}
+{"id": "big-github-026", "kind": "op", "persona": "Open-source org maintainer drowning in spam pull requests.", "author": "claude"}
+{"id": "big-github-027", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-028", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-029", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-030", "kind": "op", "persona": "Developer who found a handy snippet someone shared.", "author": "claude"}
+{"id": "big-github-031", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-032", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-033", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-034", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-035", "kind": "op", "persona": "Developer of a compliance app auditing what each approved token can reach.", "author": "claude"}
+{"id": "big-github-036", "kind": "field", "persona": "Writer saving a code snippet and tracking when it changes.", "author": "claude"}
+{"id": "big-github-037", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-038", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-039", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-github-040", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-041", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-042", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-043", "kind": "field", "persona": "Maintainer turning on private security reports for one project.", "author": "claude"}
+{"id": "big-github-044", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-045", "kind": "op", "persona": "Org admin auditing which outside apps feed repository metadata.", "author": "claude"}
+{"id": "big-github-046", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-github-047", "kind": "op", "persona": "Infra admin managing a pool of company-owned build machines.", "author": "claude"}
+{"id": "big-github-048", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-049", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-050", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-051", "kind": "op", "persona": "User adding detail to a bug ticket.", "author": "claude"}
+{"id": "big-github-052", "kind": "op", "persona": "Cloud security engineer trimming what goes into workflow login tokens.", "author": "claude"}
+{"id": "big-github-053", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-github-054", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-055", "kind": "field", "persona": "Developer building a sign-in feature for an app.", "author": "claude"}
+{"id": "big-github-056", "kind": "two-op", "persona": "Security lead cleaning up homemade leaked-credential detectors.", "author": "claude"}
+{"id": "big-github-057", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-058", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-059", "kind": "op", "persona": "Developer of a bot app that needs its install details for a customer organization.", "author": "claude"}
+{"id": "big-github-060", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-061", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-062", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-063", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-064", "kind": "op", "persona": "Org admin restricting automation to approved projects.", "author": "claude"}
+{"id": "big-github-065", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-066", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-067", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-068", "kind": "op", "persona": "Developer who saved unpushed work from a cloud workspace.", "author": "claude"}
+{"id": "big-github-069", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-070", "kind": "field", "persona": "Org security admin worried about forked contributions to private repositories.", "author": "claude"}
+{"id": "big-github-071", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-072", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-073", "kind": "op", "persona": "Developer whose merge was queued to run in the background.", "author": "claude"}
+{"id": "big-github-074", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-075", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-076", "kind": "field", "persona": "Freelancer taking down a client's project website.", "author": "claude"}
+{"id": "big-github-077", "kind": "op", "persona": "Security engineer investigating a leaked key warning.", "author": "claude"}
+{"id": "big-github-078", "kind": "field", "persona": "DevOps engineer connecting dependency updates to a Google Cloud package registry.", "author": "claude"}
+{"id": "big-github-079", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-080", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-081", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-github-082", "kind": "field", "persona": "Developer whose container images had trouble moving during a registry migration.", "author": "claude"}
+{"id": "big-github-083", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-084", "kind": "op", "persona": "Team lead sharing reusable build steps from a private project.", "author": "claude"}
+{"id": "big-github-085", "kind": "op", "persona": "Engineering manager granting a team write access to a project.", "author": "claude"}
+{"id": "big-github-086", "kind": "field", "persona": "Docs writer pulling a project's front-page readme into a site.", "author": "claude"}
+{"id": "big-github-087", "kind": "op", "persona": "Developer splitting a big feature into dependent changes.", "author": "claude"}
+{"id": "big-github-088", "kind": "op", "persona": "Org admin hunting for whoever is burning through request limits.", "author": "claude"}
+{"id": "big-github-089", "kind": "op", "persona": "Admin managing configuration for the AI coding agent.", "author": "claude"}
+{"id": "big-github-090", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-091", "kind": "op", "persona": "Team lead adding a colleague as a team maintainer.", "author": "claude"}
+{"id": "big-github-092", "kind": "op", "persona": "Security lead wanting one switch across all projects.", "author": "claude"}
+{"id": "big-github-093", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-094", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-095", "kind": "two-op", "persona": "Team maintainer renaming a team.", "author": "claude"}
+{"id": "big-github-096", "kind": "op", "persona": "Release engineer verifying where a build came from.", "author": "claude"}
+{"id": "big-github-097", "kind": "op", "persona": "DevOps engineer preparing to store private registry credentials.", "author": "claude"}
+{"id": "big-github-098", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-099", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-github-100", "kind": "field", "persona": "Cloud network admin setting up backup networking for hosted build machines.", "author": "claude"}
+{"id": "big-k8s-001", "kind": "field", "persona": "Platform engineer at a media startup who just edited which router software handles one class of incoming web traffic and is reading the response.", "author": "claude"}
+{"id": "big-k8s-002", "kind": "op", "persona": "Security auditor at a fintech preparing a quarterly review of who holds cluster-wide permissions.", "author": "claude"}
+{"id": "big-k8s-003", "kind": "field", "persona": "ML infrastructure engineer setting all-or-nothing start rules for distributed training jobs in the team's area.", "author": "claude"}
+{"id": "big-k8s-004", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-005", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-006", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-007", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-008", "kind": "field", "persona": "Junior backend developer adjusting one value in the stored settings bundle their service reads, in their team's area.", "author": "claude"}
+{"id": "big-k8s-009", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-010", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-011", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-012", "kind": "op", "persona": "Developer tearing down a staging environment that lives in its own area of the cluster.", "author": "claude"}
+{"id": "big-k8s-013", "kind": "op", "persona": "SRE investigating request throttling who wants live notice when one request-classification rule changes.", "author": "claude"}
+{"id": "big-k8s-014", "kind": "field", "persona": "Security engineer building a script that follows firewall-rule changes for one team's area of the cluster.", "author": "claude"}
+{"id": "big-k8s-015", "kind": "op", "persona": "Developer cleaning up legacy workloads left over from years ago in one project's area.", "author": "claude"}
+{"id": "big-k8s-016", "kind": "op", "persona": "Cluster operator running a control plane upgrade who tracks how one object type is stored.", "author": "claude"}
+{"id": "big-k8s-017", "kind": "op", "persona": "Developer writing a controller that reports how many devices each hardware-quarantine rule has affected.", "author": "claude"}
+{"id": "big-k8s-018", "kind": "two-op", "persona": "Developer testing leader election behaviour in a disposable test area of the cluster.", "author": "claude"}
+{"id": "big-k8s-019", "kind": "op", "persona": "Backend engineer whose checkout service runs out of memory before CPU and wants its auto-sizing tuned.", "author": "claude"}
+{"id": "big-k8s-020", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-021", "kind": "op", "persona": "Platform engineer hunting for stale leftovers from old rollouts across all teams.", "author": "claude"}
+{"id": "big-k8s-022", "kind": "op", "persona": "Security engineer monitoring how workloads in the payments area obtain their own certificates.", "author": "claude"}
+{"id": "big-k8s-023", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-024", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-025", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-026", "kind": "op", "persona": "Operator of a cluster with an add-on metrics server who wants alerts when its registration is altered.", "author": "claude"}
+{"id": "big-k8s-027", "kind": "op", "persona": "Engineer on bare-metal hardware writing a homemade load balancer that assigns external IPs.", "author": "claude"}
+{"id": "big-k8s-028", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-029", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-030", "kind": "field", "persona": "Capacity planner who submitted a one-off request for the free capacity of a GPU pool and is reading its outcome.", "author": "claude"}
+{"id": "big-k8s-031", "kind": "op", "persona": "Tool author whose CLI should check what networking features a customer's cluster supports.", "author": "claude"}
+{"id": "big-k8s-032", "kind": "op", "persona": "Security engineer reviewing which trust anchors are distributed cluster-wide.", "author": "claude"}
+{"id": "big-k8s-033", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-034", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-035", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-036", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-037", "kind": "op", "persona": "Developer of a policy linter that writes type-check results back onto the cluster's validation rules.", "author": "claude"}
+{"id": "big-k8s-038", "kind": "op", "persona": "Release engineer bumping the image version of a web app in their team's area.", "author": "claude"}
+{"id": "big-k8s-039", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-040", "kind": "op", "persona": "Batch platform engineer debugging a multi-group distributed job in their team's area.", "author": "claude"}
+{"id": "big-k8s-041", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-042", "kind": "op", "persona": "Operator author who registered a custom object type and wants to add a short name for it.", "author": "claude"}
+{"id": "big-k8s-043", "kind": "op", "persona": "Test engineer building a simulator of worker machines for scale testing.", "author": "claude"}
+{"id": "big-k8s-044", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-045", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-046", "kind": "op", "persona": "Cluster operator repairing an internal storage-format record by hand during an upgrade.", "author": "claude"}
+{"id": "big-k8s-047", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-048", "kind": "op", "persona": "Backend developer debugging leader election in their service's area.", "author": "claude"}
+{"id": "big-k8s-049", "kind": "op", "persona": "Developer testing a custom controller for per-machine agent apps.", "author": "claude"}
+{"id": "big-k8s-050", "kind": "field", "persona": "Cluster operator cleaning up finished data-rewrite jobs after an upgrade.", "author": "claude"}
+{"id": "big-k8s-051", "kind": "op", "persona": "Observability engineer building a dashboard of per-machine agent apps.", "author": "claude"}
+{"id": "big-k8s-052", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-053", "kind": "op", "persona": "Developer whose test area has stale backend address lists for its services.", "author": "claude"}
+{"id": "big-k8s-054", "kind": "op", "persona": "Network engineer chasing an IP conflict on internal service addresses.", "author": "claude"}
+{"id": "big-k8s-055", "kind": "field", "persona": "Storage admin defining a new disk type for teams to request volumes from.", "author": "claude"}
+{"id": "big-k8s-056", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-057", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-058", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-059", "kind": "op", "persona": "Batch platform engineer correcting a multi-group job definition by hand.", "author": "claude"}
+{"id": "big-k8s-060", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-061", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-062", "kind": "op", "persona": "Cluster operator verifying storage-format agreement across servers before finishing an upgrade.", "author": "claude"}
+{"id": "big-k8s-063", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-064", "kind": "op", "persona": "Ops engineer steering GPU jobs onto one particular worker machine.", "author": "claude"}
+{"id": "big-k8s-065", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-066", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-067", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-068", "kind": "op", "persona": "Network admin cleaning up an extra internal address range added for a migration.", "author": "claude"}
+{"id": "big-k8s-069", "kind": "op", "persona": "Security engineer monitoring changes to in-cluster rules that alter submitted objects.", "author": "claude"}
+{"id": "big-k8s-070", "kind": "op", "persona": "Platform engineer guarding the shared web-entry configuration of the cluster.", "author": "claude"}
+{"id": "big-k8s-071", "kind": "field", "persona": "Developer writing a controller that computes how many app copies may be disrupted.", "author": "claude"}
+{"id": "big-k8s-072", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-073", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-074", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-075", "kind": "op", "persona": "Research engineer cleaning up after a large batch run in the lab's area.", "author": "claude"}
+{"id": "big-k8s-076", "kind": "op", "persona": "ML platform engineer quarantining faulty GPUs.", "author": "claude"}
+{"id": "big-k8s-077", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-078", "kind": "op", "persona": "Security engineer monitoring permission changes across every team.", "author": "claude"}
+{"id": "big-k8s-079", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-080", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-081", "kind": "field", "persona": "Data scientist checking whether their GPU booking was fulfilled.", "author": "claude"}
+{"id": "big-k8s-082", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-083", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-084", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-085", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-086", "kind": "op", "persona": "SRE for a web shop who tracks autoscaling changes in the shop team's area.", "author": "claude"}
+{"id": "big-k8s-087", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-088", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-089", "kind": "two-op", "persona": "Platform engineer auditing GPU demand across the cluster.", "author": "claude"}
+{"id": "big-k8s-090", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-091", "kind": "op", "persona": "Developer of a batch scheduler plugin that reports progress for grouped jobs.", "author": "claude"}
+{"id": "big-k8s-092", "kind": "op", "persona": "Engineering manager opening up a sandbox area for a hackathon.", "author": "claude"}
+{"id": "big-k8s-093", "kind": "op", "persona": "Lab admin resetting internal address bookkeeping on a throwaway cluster.", "author": "claude"}
+{"id": "big-k8s-094", "kind": "op", "persona": "Developer checking which replicas are competing for leadership.", "author": "claude"}
+{"id": "big-k8s-095", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-096", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-097", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-k8s-098", "kind": "op", "persona": "Security tool author whose permissions-audit script adapts to what each cluster supports.", "author": "claude"}
+{"id": "big-k8s-099", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-k8s-100", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-001", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-002", "kind": "op", "persona": "Operations lead at a marketplace that onboards independent shops; wants to correct a co-owner's contact details.", "author": "claude"}
+{"id": "big-stripe-003", "kind": "op", "persona": "Billing engineer at a usage-priced SaaS relaunching an add-on whose usage tracking was retired.", "author": "claude"}
+{"id": "big-stripe-004", "kind": "op", "persona": "Cafe owner whose countertop card machine is driven from a back-office app.", "author": "claude"}
+{"id": "big-stripe-005", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-006", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-007", "kind": "op", "persona": "QA tester at a subscription box company checking renewal behaviour over several months.", "author": "claude"}
+{"id": "big-stripe-008", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-009", "kind": "op", "persona": "Customer success rep at a SaaS answering an upgrade question.", "author": "claude"}
+{"id": "big-stripe-010", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-011", "kind": "op", "persona": "Maintainer of an old rent-collection integration that still saves tenants' bank accounts from a form token.", "author": "claude"}
+{"id": "big-stripe-012", "kind": "op", "persona": "Platform operator at a tutoring marketplace managing tutors' payout timing.", "author": "claude"}
+{"id": "big-stripe-013", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-014", "kind": "field", "persona": "Account manager at an AI API startup reviewing one client's usage.", "author": "claude"}
+{"id": "big-stripe-015", "kind": "op", "persona": "Finance person at a startup whose business account is held through its payments provider.", "author": "claude"}
+{"id": "big-stripe-016", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-017", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-018", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-019", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-020", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-021", "kind": "op", "persona": "Product manager at a SaaS whose plan perks are tracked in the payments system.", "author": "claude"}
+{"id": "big-stripe-022", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-023", "kind": "field", "persona": "Sustainability lead at an online shop who bought carbon removal and changed her mind.", "author": "claude"}
+{"id": "big-stripe-024", "kind": "op", "persona": "Founder adding a new premium-only capability to a SaaS.", "author": "claude"}
+{"id": "big-stripe-025", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-026", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-027", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-028", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-029", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-030", "kind": "op", "persona": "Owner of a small online candle shop facing a low-value chargeback.", "author": "claude"}
+{"id": "big-stripe-031", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-032", "kind": "field", "persona": "Developer at a car-rental app that verifies driver's licences before pickup.", "author": "claude"}
+{"id": "big-stripe-033", "kind": "field", "persona": "Freelance developer setting up branded invoice designs for a client.", "author": "claude"}
+{"id": "big-stripe-034", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-035", "kind": "field", "persona": "Developer at a fitness app that lets members put their membership on hold.", "author": "claude"}
+{"id": "big-stripe-036", "kind": "op", "persona": "Developer building an on-device customer survey before the hardware arrives.", "author": "claude"}
+{"id": "big-stripe-037", "kind": "field", "persona": "Developer at a fuel-card startup testing pump pre-authorisations.", "author": "claude"}
+{"id": "big-stripe-038", "kind": "op", "persona": "Owner of an independent online bookstore handling a partial return.", "author": "claude"}
+{"id": "big-stripe-039", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-040", "kind": "op", "persona": "Yoga studio owner selling workshop spots through a shared link.", "author": "claude"}
+{"id": "big-stripe-041", "kind": "op", "persona": "Bookkeeper at a small agency checking the company's own tax number.", "author": "claude"}
+{"id": "big-stripe-042", "kind": "two-op", "persona": "Support agent at a SaaS answering a billing question and a plan question.", "author": "claude"}
+{"id": "big-stripe-043", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-044", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-045", "kind": "field", "persona": "Owner of an online electronics shop fighting a chargeback.", "author": "claude"}
+{"id": "big-stripe-046", "kind": "two-op", "persona": "Onboarding specialist at a B2B marketplace.", "author": "claude"}
+{"id": "big-stripe-047", "kind": "field", "persona": "Gym owner who bills members with one-off bills.", "author": "claude"}
+{"id": "big-stripe-048", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-049", "kind": "field", "persona": "Finance analyst at a marketplace annotating clawbacks from sellers.", "author": "claude"}
+{"id": "big-stripe-050", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-051", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-052", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-053", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-054", "kind": "op", "persona": "Operations manager at a gift shop with seasonal pricing.", "author": "claude"}
+{"id": "big-stripe-055", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-056", "kind": "op", "persona": "Billing admin at a B2B software company managing negotiated contracts.", "author": "claude"}
+{"id": "big-stripe-057", "kind": "two-op", "persona": "Developer at a metered email-sending service.", "author": "claude"}
+{"id": "big-stripe-058", "kind": "two-op", "persona": "Founder of a cloud storage startup setting up billing.", "author": "claude"}
+{"id": "big-stripe-059", "kind": "op", "persona": "Developer at a SaaS investigating an old order.", "author": "claude"}
+{"id": "big-stripe-060", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-061", "kind": "op", "persona": "Owner of a small handmade jewellery shop checking her funds.", "author": "claude"}
+{"id": "big-stripe-062", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-063", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-064", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-065", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-066", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-067", "kind": "op", "persona": "Support agent at a meal-kit subscription company.", "author": "claude"}
+{"id": "big-stripe-068", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-069", "kind": "field", "persona": "Owner of an online shop that sells to customers in several countries.", "author": "claude"}
+{"id": "big-stripe-070", "kind": "op", "persona": "Developer building a point-of-sale app for a coffee chain.", "author": "claude"}
+{"id": "big-stripe-071", "kind": "op", "persona": "Developer maintaining a SaaS self-service account page.", "author": "claude"}
+{"id": "big-stripe-072", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-073", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-074", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-075", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-076", "kind": "op", "persona": "Office manager responsible for company spending cards.", "author": "claude"}
+{"id": "big-stripe-077", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-078", "kind": "op", "persona": "Bookkeeper at a design agency.", "author": "claude"}
+{"id": "big-stripe-079", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-080", "kind": "op", "persona": "Product manager at a SaaS auditing what each package includes.", "author": "claude"}
+{"id": "big-stripe-081", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-082", "kind": "op", "persona": "Owner of a booking marketplace that takes a commission on each booking.", "author": "claude"}
+{"id": "big-stripe-083", "kind": "op", "persona": "Support agent at an online subscription service handling a privacy request.", "author": "claude"}
+{"id": "big-stripe-084", "kind": "field", "persona": "Growth analyst at a marketplace of independent sellers.", "author": "claude"}
+{"id": "big-stripe-085", "kind": "op", "persona": "Fraud analyst at an online ticket seller.", "author": "claude"}
+{"id": "big-stripe-086", "kind": "op", "persona": "Developer testing reconciliation for a corporate card program.", "author": "claude"}
+{"id": "big-stripe-087", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-088", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-089", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-090", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-091", "kind": "op", "persona": "Owner of a small restaurant group closing one site.", "author": "claude"}
+{"id": "big-stripe-092", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-093", "kind": "op", "persona": "Freelance consultant who bills clients by invoice.", "author": "claude"}
+{"id": "big-stripe-094", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-095", "kind": "field", "persona": "Accountant at an e-commerce company reconciling payouts.", "author": "claude"}
+{"id": "big-stripe-096", "kind": "op", "persona": null, "author": "claude"}
+{"id": "big-stripe-097", "kind": "field", "persona": null, "author": "claude"}
+{"id": "big-stripe-098", "kind": "op", "persona": "Billing admin at a team-chat SaaS.", "author": "claude"}
+{"id": "big-stripe-099", "kind": "op", "persona": "Developer at a meal-planning app starting paid plans.", "author": "claude"}
+{"id": "big-stripe-100", "kind": "two-op", "persona": "Compliance lead at a marketplace preparing an audit.", "author": "claude"}

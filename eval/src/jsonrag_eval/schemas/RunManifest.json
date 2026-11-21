@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "FailedCell": {
+      "additionalProperties": false,
+      "description": "A cell still failing after its retries, with the provider's error.",
+      "properties": {
+        "cell": {
+          "title": "Cell",
+          "type": "string"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cell",
+        "error"
+      ],
+      "title": "FailedCell",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a recorded run ran on and how it ended.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "commit": {
+      "description": "HEAD when the run started.",
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Commit",
+      "type": "string"
+    },
+    "schema_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "By contract name.",
+      "title": "Schema Versions",
+      "type": "object"
+    },
+    "corpus_digest": {
+      "description": "Of the corpus checksum list, SHA256SUMS.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Corpus Digest",
+      "type": "string"
+    },
+    "model_revisions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "By model id.",
+      "title": "Model Revisions",
+      "type": "object"
+    },
+    "config": {
+      "description": "The run configuration file as run, verbatim.",
+      "title": "Config",
+      "type": "string"
+    },
+    "cost_usd": {
+      "description": "Total of the run's cost log.",
+      "minimum": 0,
+      "title": "Cost Usd",
+      "type": "number"
+    },
+    "credit_before": {
+      "description": "OpenRouter credit balance.",
+      "title": "Credit Before",
+      "type": "number"
+    },
+    "credit_after": {
+      "description": "OpenRouter credit balance.",
+      "title": "Credit After",
+      "type": "number"
+    },
+    "diagnostics": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "description": "Counts by document, then by code.",
+      "title": "Diagnostics",
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "stopped"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "failed_cells": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FailedCell"
+      },
+      "title": "Failed Cells",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "commit",
+    "schema_versions",
+    "corpus_digest",
+    "model_revisions",
+    "config",
+    "cost_usd",
+    "credit_before",
+    "credit_after",
+    "diagnostics",
+    "status",
+    "failed_cells"
+  ],
+  "title": "RunManifest",
+  "type": "object"
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0.0",
+  "commit": "de4f17d3a7585993b2868639b9f82bfead41fb01",
+  "schema_versions": {
+    "Diagnostic": "1.0.0",
+    "Edge": "1.0.0",
+    "UnitRecord": "1.0.0",
+    "UnitGraph": "1.0.0",
+    "Segment": "1.0.0",
+    "Hit": "1.0.0",
+    "EmbeddingCacheEntry": "1.0.0",
+    "RunManifest": "1.0.0",
+    "Adapter": "1.0.0",
+    "Embedder": "1.0.0",
+    "EmbeddingCache": "1.0.0",
+    "PerQueryRow": "1.0.0",
+    "CellSummary": "1.0.0"
+  },
+  "corpus_digest": "aebf5b23215bf923d7c2d304eab15d3beb3e7249a4a087c231ee510c208aa54a",
+  "model_revisions": {
+    "BAAI/bge-small-en-v1.5": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "openai/text-embedding-3-large": "openrouter-api"
+  },
+  "config": "# The P1-retrieval card's run configuration. A recorded run, from the repo root:\n#   uv run python -m p1_retrieval.run experiments/phase_1/P1-retrieval/card.toml\n# The corpus, the rulings file and the implement ledgers are read from the main checkout; the embedding cache lives\n# outside every checkout. Arms, measures and the decision rule are the card's and are not configured here.\n\ncache = \"~/.cache/json-rag/embeddings\"\nbudget_minutes = 720\nrulings = [\".implement/_orch/rulings.md\"]\nledgers = [\n    \".implement/24.md\",\n    \".implement/25.md\",\n    \".implement/26.md\",\n    \".implement/27.md\",\n    \".implement/28.md\",\n    \".implement/29.md\",\n    \".implement/30.md\",\n    \".implement/31.md\",\n    \".implement/34.md\",\n]\n\n[recheck]\nprovider = \"openrouter\"\nmodel = \"openai/text-embedding-3-large\"\n# OpenAI publishes no revision of the model; the cache key carries this name instead.\nrevision = \"openrouter-api\"\ninput_limit = 8191\ndata_collection = \"deny\"\ncap_usd = 4.00\n# USD 0.13 per million tokens, the list price phase 0 recorded; prices a reply that carries no usage.cost.\nprice_per_token = 1.3e-7\n# The base of the re-check's doubling jittered backoff between its five attempts: the four waits come to about 4 minutes.\nbackoff_seconds = 15.0\nkeys = \"~/.config/json-rag/keys.env\"\nkey = \"OPENROUTER_API_KEY\"\n\n[measured]\nwindow = 224\nwindow_exceeding_share = 8.171269815329302e-05\nrecursive_json_chunks = 22779\nrecursive_json_over_window = 1070\nrecheck_projected_usd = 0.66817\nrecheck_projected_usd_no_w_big = 0.454134\nrecheck_w_big = \"included\"\nR = \"R version 4.1.2 (2021-11-01)\"\nlme4 = \"1.1.28\"\nemmeans = \"1.7.2\"\n",
+  "cost_usd": 0.6681681500000001,
+  "credit_before": 7.657246177999999,
+  "credit_after": 7.017265668,
+  "diagnostics": {
+    "azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml": {
+      "ref.cycle": 1
+    },
+    "azure.com__signalr__2018-10-01__swagger.yaml": {
+      "ref.cycle": 1
+    },
+    "cybertaxonomy.eu__1.0__swagger.yaml": {
+      "ref.cycle": 1
+    },
+    "dnd5eapi.co__0.1__openapi.yaml": {
+      "ref.cycle": 1
+    },
+    "googleapis.com__language__v2__openapi.yaml": {
+      "ref.cycle": 2
+    },
+    "id4i.de__1.0.2__openapi.yaml": {
+      "ref.cycle": 1
+    },
+    "xtrf.eu__2.0__openapi.yaml": {
+      "ref.cycle": 1
+    },
+    "kubernetes_swagger.json": {
+      "ref.cycle": 4
+    },
+    "stripe_spec3.json": {
+      "ref.cycle": 7
+    }
+  },
+  "status": "complete",
+  "failed_cells": []
+}

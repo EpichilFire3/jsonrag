@@ -1,0 +1,34 @@
+# The P1-retrieval card's run configuration. A recorded run, from the repo root:
+#   uv run python -m p1_retrieval.run experiments/phase_1/P1-retrieval/card.toml
+# The corpus, the rulings file and the implement ledgers are read from the main checkout; the embedding cache lives
+# outside every checkout. Arms, measures and the decision rule are the card's and are not configured here.
+
+cache = "~/.cache/json-rag/embeddings"
+budget_minutes = 720
+rulings = [".implement/_orch/rulings.md"]
+ledgers = [
+    ".implement/24.md",
+    ".implement/25.md",
+    ".implement/26.md",
+    ".implement/27.md",
+    ".implement/28.md",
+    ".implement/29.md",
+    ".implement/30.md",
+    ".implement/31.md",
+    ".implement/34.md",
+]
+
+[recheck]
+provider = "openrouter"
+model = "openai/text-embedding-3-large"
+# OpenAI publishes no revision of the model; the cache key carries this name instead.
+revision = "openrouter-api"
+input_limit = 8191
+data_collection = "deny"
+cap_usd = 4.00
+# USD 0.13 per million tokens, the list price phase 0 recorded; prices a reply that carries no usage.cost.
+price_per_token = 1.3e-7
+# The base of the re-check's doubling jittered backoff between its five attempts: the four waits come to about 4 minutes.
+backoff_seconds = 15.0
+keys = "~/.config/json-rag/keys.env"
+key = "OPENROUTER_API_KEY"

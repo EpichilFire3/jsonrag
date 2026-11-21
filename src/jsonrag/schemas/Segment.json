@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "description": "What a partition strategy emits: one or more units, or one leaf of a unit.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Units",
+      "type": "array"
+    },
+    "leaf": {
+      "anyOf": [
+        {
+          "pattern": "^(/([^/~]|~[01])*)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Relative to the root of the segment's one unit.",
+      "title": "Leaf"
+    }
+  },
+  "required": [
+    "schema_version",
+    "units",
+    "leaf"
+  ],
+  "title": "Segment",
+  "type": "object"
+}

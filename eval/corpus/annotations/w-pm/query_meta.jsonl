@@ -1,0 +1,200 @@
+{"id": "pm-01-01", "kind": "op", "persona": "podcast producer; wants details on a few live audio rooms her guests hosted last week"}
+{"id": "pm-01-02", "kind": "op", "persona": "community manager for a game studio; auditing which accounts the official account has blocked"}
+{"id": "pm-01-03", "kind": "op", "persona": null}
+{"id": "pm-01-04", "kind": "two-op", "persona": null}
+{"id": "pm-01-05", "kind": "op", "persona": null}
+{"id": "pm-01-06", "kind": "op", "persona": "local news reporter; muted a noisy politician during an election and now wants to follow their posts again"}
+{"id": "pm-01-07", "kind": "op", "persona": "brand-monitoring analyst; stopped tracking an old campaign hashtag in the live feed"}
+{"id": "pm-01-08", "kind": "op", "persona": "researcher studying wildfire chatter; setting up live collection of posts"}
+{"id": "pm-01-09", "kind": "op", "persona": null}
+{"id": "pm-01-10", "kind": "op", "persona": null}
+{"id": "pm-02-01", "kind": "op", "persona": "backend developer at a fintech; needs the public keys to check login tokens in a microservice"}
+{"id": "pm-02-02", "kind": "op", "persona": "QA tester; scripting automated tests that log in as a test user with username and password"}
+{"id": "pm-02-03", "kind": "op", "persona": null}
+{"id": "pm-02-04", "kind": "op", "persona": null}
+{"id": "pm-02-05", "kind": "op", "persona": "security engineer at an online shop; wants to check whether a token from a support ticket is still valid"}
+{"id": "pm-02-06", "kind": "two-op", "persona": null}
+{"id": "pm-02-07", "kind": "op", "persona": "mobile app developer; wants to show the logged-in person's name and email on a profile screen"}
+{"id": "pm-02-08", "kind": "op", "persona": "IT admin at a school; removing a student account after graduation"}
+{"id": "pm-02-09", "kind": "op", "persona": null}
+{"id": "pm-02-10", "kind": "op", "persona": null}
+{"id": "pm-03-01", "kind": "op", "persona": null}
+{"id": "pm-03-02", "kind": "op", "persona": "car owner using a connected-car app; car's electronics are acting up"}
+{"id": "pm-03-03", "kind": "two-op", "persona": "security trainer; showing students how a repair-shop contact feature can be abused to make the server call arbitrary websites"}
+{"id": "pm-03-04", "kind": "op", "persona": null}
+{"id": "pm-03-05", "kind": "op", "persona": "car-club member; browsing what other owners have posted on the forum"}
+{"id": "pm-03-06", "kind": "op", "persona": "pen tester; checking whether an ordinary user can see every car in the fleet"}
+{"id": "pm-03-07", "kind": "op", "persona": null}
+{"id": "pm-03-08", "kind": "op", "persona": null}
+{"id": "pm-03-09", "kind": "op", "persona": "auditor reviewing a third-party integration; worried partners get in without proper login"}
+{"id": "pm-03-10", "kind": "op", "persona": null}
+{"id": "pm-04-01", "kind": "two-op", "persona": "trust and safety lead at a rental marketplace; a renter's ID check needs a different document type, or should be dropped"}
+{"id": "pm-04-02", "kind": "op", "persona": null}
+{"id": "pm-04-03", "kind": "op", "persona": "compliance officer at a crypto startup; preparing an audit of identity checks"}
+{"id": "pm-04-04", "kind": "op", "persona": null}
+{"id": "pm-04-05", "kind": "op", "persona": null}
+{"id": "pm-04-06", "kind": "op", "persona": null}
+{"id": "pm-04-07", "kind": "op", "persona": null}
+{"id": "pm-04-08", "kind": "op", "persona": "finance manager at a small agency; reconciling money sent out from the business account"}
+{"id": "pm-04-09", "kind": "op", "persona": "web developer for a cafe chain; Apple Pay button isn't showing on the new site"}
+{"id": "pm-04-10", "kind": "op", "persona": "operations lead at a delivery startup; wants company cards for new couriers"}
+{"id": "pm-05-01", "kind": "op", "persona": "regional manager for a bakery chain; opening a new shop downtown"}
+{"id": "pm-05-02", "kind": "op", "persona": "IT lead at a retail company; staff log in through the corporate single sign-on"}
+{"id": "pm-05-03", "kind": "op", "persona": null}
+{"id": "pm-05-04", "kind": "op", "persona": "franchise owner; wants to double-check the details stored for one of her shops"}
+{"id": "pm-05-05", "kind": "op", "persona": "CTO of an e-commerce group; setting up access for a new checkout integration across brands"}
+{"id": "pm-05-06", "kind": "op", "persona": null}
+{"id": "pm-05-07", "kind": "op", "persona": null}
+{"id": "pm-05-08", "kind": "op", "persona": "store manager at an electronics retailer; card readers behave oddly"}
+{"id": "pm-05-09", "kind": "two-op", "persona": null}
+{"id": "pm-05-10", "kind": "op", "persona": null}
+{"id": "pm-06-01", "kind": "two-op", "persona": null}
+{"id": "pm-06-02", "kind": "op", "persona": "owner of a Dutch webshop; returning customers want to reuse their saved card"}
+{"id": "pm-06-03", "kind": "op", "persona": null}
+{"id": "pm-06-04", "kind": "op", "persona": null}
+{"id": "pm-06-05", "kind": "op", "persona": "accountant at an Indian travel agency; working out tax collected on overseas transfers"}
+{"id": "pm-06-06", "kind": "op", "persona": null}
+{"id": "pm-06-07", "kind": "op", "persona": "founder of a sneaker shop; first time taking card payments online"}
+{"id": "pm-06-08", "kind": "op", "persona": "developer for an online florist; the delivery choice changes the total during PayPal checkout"}
+{"id": "pm-06-09", "kind": "op", "persona": "marketplace operator; collects money for sellers and splits it after shipping"}
+{"id": "pm-06-10", "kind": "op", "persona": null}
+{"id": "pm-07-01", "kind": "op", "persona": "data scientist at a health startup; needs realistic fake names in place of real ones for test data"}
+{"id": "pm-07-02", "kind": "op", "persona": "call-centre quality manager; wants to hide only certain kinds of personal details in transcripts"}
+{"id": "pm-07-03", "kind": "op", "persona": null}
+{"id": "pm-07-04", "kind": "op", "persona": "support lead at a global airline; customers write in Arabic, Romanian and English"}
+{"id": "pm-07-05", "kind": "op", "persona": null}
+{"id": "pm-07-06", "kind": "op", "persona": null}
+{"id": "pm-07-07", "kind": "two-op", "persona": null}
+{"id": "pm-07-08", "kind": "op", "persona": "analyst at an investment firm; wants company names and money figures tagged in news before sharing"}
+{"id": "pm-07-09", "kind": "op", "persona": "privacy officer at a travel company; doesn't want the hidden details sent back at all"}
+{"id": "pm-07-10", "kind": "op", "persona": null}
+{"id": "pm-08-01", "kind": "op", "persona": "instructional designer at a community college; building a demo course for a training session"}
+{"id": "pm-08-02", "kind": "op", "persona": null}
+{"id": "pm-08-03", "kind": "op", "persona": "LMS administrator; populating a sandbox with sample students"}
+{"id": "pm-08-04", "kind": "two-op", "persona": null}
+{"id": "pm-08-05", "kind": "op", "persona": "registrar's office staff; adding a new term to the school's structure in the learning system"}
+{"id": "pm-08-06", "kind": "op", "persona": null}
+{"id": "pm-08-07", "kind": "op", "persona": "teacher testing notifications; wants an assignment that's due in two days and closes the day after"}
+{"id": "pm-08-08", "kind": "op", "persona": "new IT hire at a university; scripts keep failing because of the wrong version number"}
+{"id": "pm-08-09", "kind": "op", "persona": null}
+{"id": "pm-08-10", "kind": "op", "persona": null}
+{"id": "pm-09-01", "kind": "op", "persona": null}
+{"id": "pm-09-02", "kind": "op", "persona": "data analyst at a university; nightly update of who joined or left classes"}
+{"id": "pm-09-03", "kind": "op", "persona": null}
+{"id": "pm-09-04", "kind": "op", "persona": "institutional researcher; rebuilding the department and course hierarchy in a data warehouse"}
+{"id": "pm-09-05", "kind": "two-op", "persona": "BI developer at a college; syncing user accounts into a reporting database"}
+{"id": "pm-09-06", "kind": "op", "persona": null}
+{"id": "pm-09-07", "kind": "op", "persona": "reporting coordinator; requested a few big exports earlier and wants to know if they're done"}
+{"id": "pm-09-08", "kind": "op", "persona": "data engineer; the list of available data sets is long and comes back in pieces"}
+{"id": "pm-09-09", "kind": "op", "persona": null}
+{"id": "pm-09-10", "kind": "op", "persona": null}
+{"id": "pm-10-01", "kind": "op", "persona": null}
+{"id": "pm-10-02", "kind": "two-op", "persona": null}
+{"id": "pm-10-03", "kind": "op", "persona": "academic advisor; wants a student to get an email whenever a grade they already received is changed"}
+{"id": "pm-10-04", "kind": "op", "persona": "online course coordinator; students keep missing class discussion posts"}
+{"id": "pm-10-05", "kind": "op", "persona": "help-desk technician; only knows the student's login name"}
+{"id": "pm-10-06", "kind": "op", "persona": null}
+{"id": "pm-10-07", "kind": "op", "persona": "IT integration engineer; the service account's login expired overnight"}
+{"id": "pm-10-08", "kind": "op", "persona": null}
+{"id": "pm-10-09", "kind": "op", "persona": null}
+{"id": "pm-10-10", "kind": "op", "persona": "school IT admin; setting up notification changes and needs the right codes for text vs email"}
+{"id": "pm-11-01", "kind": "op", "persona": null}
+{"id": "pm-11-02", "kind": "op", "persona": "mechanical design engineer; wants to see the details stored on his own user record in the PLM system"}
+{"id": "pm-11-03", "kind": "op", "persona": null}
+{"id": "pm-11-04", "kind": "op", "persona": null}
+{"id": "pm-11-05", "kind": "op", "persona": "product engineer at a pump manufacturer; registering a brand-new part number"}
+{"id": "pm-11-06", "kind": "two-op", "persona": "project lead at an automotive supplier; setting up a workspace for a new customer program"}
+{"id": "pm-11-07", "kind": "op", "persona": "manufacturing planner; wants to look at the parts list structure of an assembly"}
+{"id": "pm-11-08", "kind": "op", "persona": null}
+{"id": "pm-11-09", "kind": "op", "persona": null}
+{"id": "pm-11-10", "kind": "op", "persona": "quality engineer new to the PLM tool; wants to reuse the search forms admins already set up"}
+{"id": "pm-12-01", "kind": "op", "persona": "integration contractor for a wholesale distributor; their update calls to the ERP keep getting rejected"}
+{"id": "pm-12-02", "kind": "op", "persona": "sales operations manager; a new product needs to be sellable in the eastern sales org"}
+{"id": "pm-12-03", "kind": "op", "persona": null}
+{"id": "pm-12-04", "kind": "op", "persona": null}
+{"id": "pm-12-05", "kind": "op", "persona": null}
+{"id": "pm-12-06", "kind": "two-op", "persona": "office manager at an engineering firm; entering a new business client in the ERP and double-checking it saved"}
+{"id": "pm-12-07", "kind": "op", "persona": "cost accountant; inventory for one material should be valued at a different level"}
+{"id": "pm-12-08", "kind": "op", "persona": "key account manager; promised one customer a special discount on a whole product group"}
+{"id": "pm-12-09", "kind": "op", "persona": null}
+{"id": "pm-12-10", "kind": "op", "persona": null}
+{"id": "pm-13-01", "kind": "op", "persona": "web shop owner selling from stock; wants to confirm the bill went out after a paid online order"}
+{"id": "pm-13-02", "kind": "op", "persona": "customer service rep; following up on an earlier order to create a repeat order"}
+{"id": "pm-13-03", "kind": "op", "persona": null}
+{"id": "pm-13-04", "kind": "op", "persona": null}
+{"id": "pm-13-05", "kind": "op", "persona": "sales assistant entering orders step by step; wants to see the full order with buyer and items"}
+{"id": "pm-13-06", "kind": "two-op", "persona": null}
+{"id": "pm-13-07", "kind": "op", "persona": "ops engineer at a distributor; wants to push a pile of order changes in one go"}
+{"id": "pm-13-08", "kind": "op", "persona": "finance clerk; setting up payment monitoring and needs to find the company's bank accounts"}
+{"id": "pm-13-09", "kind": "op", "persona": null}
+{"id": "pm-13-10", "kind": "op", "persona": null}
+{"id": "pm-14-01", "kind": "op", "persona": null}
+{"id": "pm-14-02", "kind": "op", "persona": null}
+{"id": "pm-14-03", "kind": "op", "persona": "hobby crypto trader; wants to know the leverage and margin mode set on each of his contracts"}
+{"id": "pm-14-04", "kind": "op", "persona": "developer of a small trading bot; the live account feed keeps dropping after an hour"}
+{"id": "pm-14-05", "kind": "two-op", "persona": "quant hobbyist; wants to check trading rules for a contract and then look at current buy/sell depth"}
+{"id": "pm-14-06", "kind": "op", "persona": null}
+{"id": "pm-14-07", "kind": "op", "persona": "accountant for a small fund; reconciling quarterly futures that expired"}
+{"id": "pm-14-08", "kind": "op", "persona": null}
+{"id": "pm-14-09", "kind": "op", "persona": null}
+{"id": "pm-14-10", "kind": "op", "persona": "curious retail trader; wants to know which spot markets make up the index price of a contract"}
+{"id": "pm-15-01", "kind": "op", "persona": "freelancer paid in crypto; wants all her deposit addresses for one coin across networks"}
+{"id": "pm-15-02", "kind": "op", "persona": "user in a country with travel-rule checks; needs to name the exchange a withdrawal is going to"}
+{"id": "pm-15-03", "kind": "two-op", "persona": null}
+{"id": "pm-15-04", "kind": "op", "persona": "small trader; wants to move money from his spot wallet to his futures wallet"}
+{"id": "pm-15-05", "kind": "op", "persona": null}
+{"id": "pm-15-06", "kind": "op", "persona": null}
+{"id": "pm-15-07", "kind": "op", "persona": null}
+{"id": "pm-15-08", "kind": "op", "persona": "casual investor who converted leftover tiny balances into BNB a few times"}
+{"id": "pm-15-09", "kind": "op", "persona": "tax preparer helping a client; needs every crypto withdrawal from last year"}
+{"id": "pm-15-10", "kind": "op", "persona": null}
+{"id": "pm-16-01", "kind": "op", "persona": "data analyst at a food delivery startup; checking what data feeds already exist"}
+{"id": "pm-16-02", "kind": "op", "persona": "data engineer debugging a feed; wants the details and field layout of one of them"}
+{"id": "pm-16-03", "kind": "op", "persona": null}
+{"id": "pm-16-04", "kind": "op", "persona": null}
+{"id": "pm-16-05", "kind": "op", "persona": null}
+{"id": "pm-16-06", "kind": "op", "persona": "analytics engineer; wants a SQL job that copies cleaned rows from one feed into another"}
+{"id": "pm-16-07", "kind": "op", "persona": null}
+{"id": "pm-16-08", "kind": "op", "persona": "team lead reviewing running data jobs before a cost review"}
+{"id": "pm-16-09", "kind": "op", "persona": "IoT developer; needs a new feed to hold sensor readings with a couple of fields"}
+{"id": "pm-16-10", "kind": "two-op", "persona": null}
+{"id": "pm-17-01", "kind": "op", "persona": "yoga studio owner who runs automated email sequences"}
+{"id": "pm-17-02", "kind": "op", "persona": null}
+{"id": "pm-17-03", "kind": "op", "persona": "bakery owner with a few email newsletters; wants to see them all"}
+{"id": "pm-17-04", "kind": "op", "persona": "nonprofit volunteer coordinator; reporting how active the email program was"}
+{"id": "pm-17-05", "kind": "op", "persona": "freelance marketer onboarding a new client's email account"}
+{"id": "pm-17-06", "kind": "op", "persona": null}
+{"id": "pm-17-07", "kind": "two-op", "persona": "indie author with an email list; wants the count and the actual list of sent announcements"}
+{"id": "pm-17-08", "kind": "op", "persona": null}
+{"id": "pm-17-09", "kind": "op", "persona": null}
+{"id": "pm-17-10", "kind": "op", "persona": null}
+{"id": "pm-18-01", "kind": "op", "persona": null}
+{"id": "pm-18-02", "kind": "op", "persona": null}
+{"id": "pm-18-03", "kind": "op", "persona": "home tinkerer running a voice assistant on a Raspberry Pi; checking it's up"}
+{"id": "pm-18-04", "kind": "op", "persona": "maker setting up a voice assistant dashboard; needs to sign in from it"}
+{"id": "pm-18-05", "kind": "op", "persona": null}
+{"id": "pm-18-06", "kind": "op", "persona": "parent who turned off the assistant's jokes feature and now wants it back"}
+{"id": "pm-18-07", "kind": "two-op", "persona": null}
+{"id": "pm-18-08", "kind": "op", "persona": "retiree whose kitchen voice assistant stopped answering weather questions"}
+{"id": "pm-18-09", "kind": "op", "persona": "home automation hobbyist; wants the assistant to announce when the laundry is done"}
+{"id": "pm-18-10", "kind": "op", "persona": null}
+{"id": "pm-19-01", "kind": "op", "persona": "journalist writing about traffic data coverage"}
+{"id": "pm-19-02", "kind": "two-op", "persona": "city transport analyst comparing coverage numbers"}
+{"id": "pm-19-03", "kind": "op", "persona": null}
+{"id": "pm-19-04", "kind": "op", "persona": "commuter in California; wants to know about crashes and closures nearby"}
+{"id": "pm-19-05", "kind": "op", "persona": null}
+{"id": "pm-19-06", "kind": "op", "persona": "owner of a small trucking company planning a run across Nebraska"}
+{"id": "pm-19-07", "kind": "op", "persona": null}
+{"id": "pm-19-08", "kind": "op", "persona": null}
+{"id": "pm-19-09", "kind": "op", "persona": null}
+{"id": "pm-19-10", "kind": "op", "persona": "traffic engineer reviewing what a highway message board showed during a storm"}
+{"id": "pm-20-01", "kind": "op", "persona": null}
+{"id": "pm-20-02", "kind": "op", "persona": "hotel events coordinator setting up a wedding booking"}
+{"id": "pm-20-03", "kind": "op", "persona": "hotel revenue manager adjusting summer prices"}
+{"id": "pm-20-04", "kind": "op", "persona": null}
+{"id": "pm-20-05", "kind": "op", "persona": "new front-office manager setting up a rate; needs the list of guest market segments"}
+{"id": "pm-20-06", "kind": "op", "persona": null}
+{"id": "pm-20-07", "kind": "two-op", "persona": null}
+{"id": "pm-20-08", "kind": "op", "persona": "events sales manager at a conference hotel"}
+{"id": "pm-20-09", "kind": "op", "persona": null}
+{"id": "pm-20-10", "kind": "op", "persona": "front desk agent moving a guest because of a broken air conditioner"}

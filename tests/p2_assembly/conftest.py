@@ -1,0 +1,493 @@
+"""Shared by the P2-assembly tests (.spec/p2-assembly-card.md).
+
+Stage 2a (Behaviour 7): a stand-in for the three model tokenizers. The DeepSeek v4.1 Flash, Gemma 4 31B and
+gpt-oss-20b tokenizers load from Hugging Face by pinned revision, the external boundary the surface declares, so a
+stage 2a test that must not reach the network gives Measurements this counter instead. It provides only
+`count_others(text)`, the one call Measurements makes: a count per model name. The counts are fixed and above the
+largest budget, 16,000 tokens, so a cell that took a model's count where o200k_base's belongs shows it. o200k_base
+is not counted here.
+
+read_table reads the stage's tables, which are tab-separated text with a header row first, one record per line and
+a trailing newline; the table tests and the run tests both read them.
+
+json_rows turns task rows into canonical JSON text, sorted, so two task lists compare by value and JSON type in any
+order; the factual task tests and the 2b plan tests both compare task lists with it.
+
+Factual tasks (Behaviour 14 and 15): the factual selection over the built corpus is made once per session, because
+both files read it and making it reads every gold operation of W-GURU. Each specification a selected task names is
+loaded once, the way the #60 request-task tests load one: the loader, named by its path relative to the W-GURU
+workload, then the adapter.
+
+Stage 2a's per-operation rows (Addendum 6, requirement 66): operation_row_grid builds hand-made OperationRow values
+for the naming, p95 and stop tests. Each operation has a row under each of the three 2b policies (inline-stub,
+pointers, budgeted-1k) for each of the six serialisations, round-tripping at the counts given and with no flag,
+unless a case alters a row. The task operations are listOrders and deleteOrder of w-guru-orders.json;
+build_operation_rows instead builds the rows of a given plan's own task operations, for the decision tests. checked_rows
+builds the same grid as the plan's rows, (operation id, policy, serialisation, tokens, round-trip), the shape
+plan_2b.check_rows and plan_2b.required_failures read.
+
+LateAfterWBigClock is shared by the stage 2a runs that are given a W-BIG document beside a small W-GURU one: it notes
+the step its limits hold at every reading and stands at 0 seconds until a W-BIG step is seen, then moves `late`
+seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
+
+The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
+send to a loopback stub only. The shared refuse_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
+connection to an address other than this machine's loopback for one test, so a gate that ignored the stub's base URL
+fails the test instead of reaching OpenRouter or Groq. The gate send, bridge check, dry run and record tests take it.
+
+The gates' OpenRouter stand-in is the shared provider stub: openrouter_stub gives it, for one test, a standing answer
+from each pinned model's provider, the pinned endpoints' listing beside a decoy (tests/p2_assembly/gate_stub.py) and a
+credits balance. make_gate_endpoint builds the endpoint a gate sends through, bound for the stub, and
+build_spent_cost_log a cost log that already holds spend; the gate send and dry run tests share it. The bridge check,
+dry run, record and grading tests share phase 0's harness over the built corpus (phase_0); build_valid_reply, a reply
+phase 0's grader accepts for one of its tasks, made by phase 0's own selftest through Phase0.build_gold_request with
+Python's global random seeded (the selftest draws pattern strings from it) and restored; valid_bridge_replies and
+build_bridge_contents, such replies for phase 0's 40 tasks; gate_inputs,
+the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
+over the built corpus once for the session; and list_record_files, the record files a gate wrote in its directory.
+"""
+
+import json
+import random
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
+
+from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.spend import CostLog, SpendCapReached
+from p2_assembly.factual_tasks import select_factual_tasks
+from p2_assembly.operation_rows import OperationRow
+from p2_assembly.plan_2b import Cell
+from p2_assembly.stage_limits import StageLimits
+
+MODEL_COUNTS = {"deepseek-v4.1-flash": 50_001, "gemma-4-31b": 50_002, "gpt-oss-20b": 50_003}
+
+
+class FixedModelCounter:
+    """Counts any text as MODEL_COUNTS under the three model tokenizers."""
+
+    def count_others(self, text: str) -> dict[str, int]:
+        return dict(MODEL_COUNTS)
+
+
+@pytest.fixture(scope="module")
+def model_counter():
+    """A counter for Measurements that reaches no network: every text counts as MODEL_COUNTS."""
+    return FixedModelCounter()
+
+
+def read_table(text):
+    """A stage 2a table, tab-separated with a header row first and a trailing newline, as its header (a list of
+    column names) and its records (one dict per line, by column name)."""
+    header, *lines = text.removesuffix("\n").split("\n")
+    columns = header.split("\t")
+    return columns, [dict(zip(columns, line.split("\t"), strict=True)) for line in lines]
+
+
+@pytest.fixture(name="read_table", scope="session")
+def read_table_fixture():
+    """read_table, for tests: a stage 2a table's header and records."""
+    return read_table
+
+
+def json_rows(rows):
+    """Rows as canonical JSON text, sorted, so two task lists compare by value and JSON type, in any order."""
+    return sorted(json.dumps(row, sort_keys=True) for row in rows)
+
+
+@pytest.fixture(name="json_rows", scope="session")
+def json_rows_fixture():
+    """json_rows, for tests: task rows as sorted canonical JSON text."""
+    return json_rows
+
+
+@pytest.fixture(scope="session")
+def factual_selection(corpus_root):
+    """The factual tasks the generator selects from the built corpus."""
+    return select_factual_tasks(corpus_root)
+
+
+@pytest.fixture(scope="session")
+def factual_documents(factual_selection, corpus_root, build_loaded):
+    """Every specification a selected factual task names, loaded and built, by document name."""
+    workload = corpus_root / "w-guru"
+    return {
+        name: build_loaded(workload, name, OpenApiAdapter(root=workload))
+        for name in sorted({task.doc for task in factual_selection.tasks})
+    }
+
+
+ROW_POLICIES = ("inline-stub", "pointers", "budgeted-1k")
+ROW_SERIALISATIONS = ("pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths")
+ROWS_DOCUMENT = "w-guru-orders.json"
+ROWS_LIST_ORDERS = "listOrders"
+ROWS_DELETE_ORDER = "deleteOrder"
+ROWS_TASK_OPERATIONS = frozenset({(ROWS_DOCUMENT, ROWS_LIST_ORDERS), (ROWS_DOCUMENT, ROWS_DELETE_ORDER)})
+
+
+def every_policy(tokens):
+    """Counts per serialisation, the same under each of the three 2b policies."""
+    return {policy: tokens for policy in ROW_POLICIES}
+
+
+def operation_rows(document, operation, tokens, changes=None):
+    """The 18 rows of one operation: every serialisation under the three 2b policies, round-tripping with the count
+    tokens[policy][serialisation] and no flag, with each (policy, serialisation) row in changes altered by the fields
+    given."""
+    changes = changes or {}
+    return [
+        OperationRow(document, operation, policy, serialisation, tokens[policy][serialisation], True, None)._replace(
+            **changes.get((policy, serialisation), {})
+        )
+        for policy in ROW_POLICIES
+        for serialisation in ROW_SERIALISATIONS
+    ]
+
+
+def task_rows(tokens, changes=None, others=()):
+    """The rows of the two task operations at the same counts per serialisation under every policy, with changes
+    made to deleteOrder's rows, then the rows of each other operation in others, given as (document, operation,
+    counts per serialisation, changes)."""
+    return [
+        *operation_rows(ROWS_DOCUMENT, ROWS_LIST_ORDERS, every_policy(tokens)),
+        *operation_rows(ROWS_DOCUMENT, ROWS_DELETE_ORDER, every_policy(tokens), changes),
+        *(
+            row
+            for document, operation, other_tokens, other_changes in others
+            for row in operation_rows(document, operation, every_policy(other_tokens), other_changes)
+        ),
+    ]
+
+
+def build_operation_rows(plan, tokens, changes=None, changed=None, leave_out=None, others=()):
+    """Stage 2a's rows of every task operation of the plan, keyed (task.doc, task.operation) for a request and a
+    factual task alike, at the counts tokens[policy][serialisation], with changes made to the rows of the first
+    `changed` task operations (all when None), the rows of the cell leave_out left out, then the rows of each
+    (document, operation, counts per policy and serialisation) in others."""
+    operations = [(task.doc, task.operation) for task in [*plan.request_tasks, *plan.factual_tasks]]
+    rows = [
+        row
+        for index, (document, operation) in enumerate(operations)
+        for row in operation_rows(document, operation, tokens, changes if changed is None or index < changed else None)
+    ]
+    rows += [row for document, operation, counts in others for row in operation_rows(document, operation, counts)]
+    return [row for row in rows if Cell(row.policy, row.serialisation) != leave_out]
+
+
+CHECKED_TOKENS = {"pretty": 900, "minified": 400, "unquoted": 380, "ts-like": 455, "yaml": 382, "flat-paths": 617}
+
+
+def checked_rows(operation, changes=None):
+    """The plan's rows of one operation, (operation id, policy, serialisation, tokens, round-trip), under the three 2b
+    policies, every serialisation round-tripping at CHECKED_TOKENS, with each (policy, serialisation) row in changes
+    given as its (tokens, round-trip) instead."""
+    changes = changes or {}
+    return [
+        (operation, policy, serialisation, *changes.get((policy, serialisation), (tokens, True)))
+        for policy in ROW_POLICIES
+        for serialisation, tokens in CHECKED_TOKENS.items()
+    ]
+
+
+@pytest.fixture(name="operation_row_grid", scope="session")
+def operation_row_grid_fixture():
+    """The row builders, for tests: operation_rows, every_policy and task_rows, with the task operations they use;
+    build_operation_rows, the rows of a plan's own task operations; and checked_rows, the plan's rows of one
+    operation."""
+    return SimpleNamespace(
+        operation_rows=operation_rows,
+        every_policy=every_policy,
+        task_rows=task_rows,
+        build_operation_rows=build_operation_rows,
+        checked_rows=checked_rows,
+        document=ROWS_DOCUMENT,
+        list_orders=ROWS_LIST_ORDERS,
+        delete_order=ROWS_DELETE_ORDER,
+        task_operations=ROWS_TASK_OPERATIONS,
+    )
+
+
+class LateAfterWBigClock:
+    """A clock that notes the step its limits hold at every reading, in the order first seen, and reads 0 seconds
+    until a W-BIG step has been seen; from then on it moves `late` seconds at every reading. `limits` is set once the
+    limits it serves are built."""
+
+    def __init__(self, late: float) -> None:
+        self.now = 0.0
+        self.late = late
+        self.limits: StageLimits | None = None
+        self.steps: list[str] = []
+
+    def __call__(self) -> float:
+        held = self.limits.stage if self.limits is not None else ""
+        self.steps += [held] if held and held not in self.steps else []
+        self.now += self.late if any(step.startswith("2a w-big/") for step in self.steps) else 0.0
+        return self.now
+
+
+@pytest.fixture(name="late_after_w_big_clock", scope="session")
+def late_after_w_big_clock_fixture():
+    """LateAfterWBigClock, for module fixtures: call it with the seconds to move once a W-BIG step is seen."""
+    return LateAfterWBigClock
+
+
+COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
+GATE_API_KEY = "sk-or-v1-stub"
+OPEN_WORKLOAD = "w-guru"
+HARD_CAP = 3.0
+GATE_SEED = 20261109
+
+
+@pytest.fixture
+def openrouter_stub(provider_stub):
+    """The provider stub standing in for OpenRouter for the three pinned models, for one test: each model's chat
+    requests answered by its pinned provider (UNSCRIPTED_CONTENT, 3 output tokens, no cost), each pinned endpoint
+    listed at no cost after the decoy, and a standing balance of USD 10."""
+    answer_every_pinned_model(provider_stub)
+    list_pinned_endpoints(provider_stub, 0.0, 0.0)
+    provider_stub.answer_credits_always(10.0, 0.0)
+    return provider_stub
+
+
+def build_spent_cost_log(path, logged):
+    """A cost log at path, capped at USD 3.00, that already holds one paid DeepSeek call of logged dollars. The append
+    that brings the logged total to the cap writes its row and then raises SpendCapReached
+    (tests/remote/test_spend_control.py), so that stop is the arrangement here, not the behaviour under test."""
+    log = CostLog(path, hard_cap=HARD_CAP)
+    try:
+        log.append(logged, False, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    except SpendCapReached:
+        return log
+    return log
+
+
+@pytest.fixture(name="build_spent_cost_log", scope="session")
+def build_spent_cost_log_fixture():
+    """build_spent_cost_log, for tests: a cost log already holding logged dollars of spend."""
+    return build_spent_cost_log
+
+
+def list_record_files(directory):
+    """The files directly in a gate's directory, by name: the gates' records (each gate writes its record as a file
+    in the directory it is given, dry_run.json, bridge_check.json or preflight.json, and keeps its reply cache in a
+    subdirectory of its own)."""
+    return sorted(path for path in directory.iterdir() if path.is_file())
+
+
+@pytest.fixture(name="list_record_files", scope="session")
+def list_record_files_fixture():
+    """list_record_files, for tests: the record files a gate wrote in its directory."""
+    return list_record_files
+
+
+# The gate fixtures import the gate modules when first used, so a gate module that fails to import fails the gate tests
+# that take them and leaves the rest of the directory's collection alone.
+
+
+@pytest.fixture(name="make_gate_endpoint", scope="session")
+def make_gate_endpoint_fixture():
+    """Build the endpoint a gate sends through: an open workload's client factory over the cost log given, bound for
+    the stub given, with a zero backoff base."""
+    from jsonrag_eval.clients import ClientFactory
+    from p2_assembly.gates import Endpoint
+
+    def make_gate_endpoint(stub, cost_log):
+        return Endpoint(
+            factory=ClientFactory(OPEN_WORKLOAD, cost_log), api_key=GATE_API_KEY, base_url=stub.base_url, backoff=0.0
+        )
+
+    return make_gate_endpoint
+
+
+@pytest.fixture(scope="session")
+def phase_0(corpus_root):
+    """Phase 0's harness, with the built corpus as its corpus."""
+    from p2_assembly.phase_0 import load_phase_0
+
+    return load_phase_0(corpus_root)
+
+
+def build_valid_reply(phase_0, task):
+    """A reply phase 0's grader accepts for task: the request phase 0's selftest builds for the task's gold operation,
+    as JSON. The selftest draws from Python's global random, so it is seeded first and its state restored after."""
+    state = random.getstate()
+    random.seed(GATE_SEED)
+    try:
+        request = phase_0.build_gold_request(task)
+    finally:
+        random.setstate(state)
+    return json.dumps(request)
+
+
+@pytest.fixture(name="build_valid_reply", scope="session")
+def build_valid_reply_fixture():
+    """build_valid_reply, for tests: a reply phase 0's grader accepts for a phase 0 task, given phase 0's harness."""
+    return build_valid_reply
+
+
+@pytest.fixture(scope="session")
+def valid_bridge_replies(phase_0):
+    """Phase 0's 40 tasks in its file order, each with a reply phase 0's grader accepts, as (task, reply)."""
+    return [(task, build_valid_reply(phase_0, task)) for task in phase_0.read_tasks()]
+
+
+@pytest.fixture(scope="session")
+def build_bridge_contents(phase_0, valid_bridge_replies):
+    """Build the contents the stub answers the bridge check with: a valid reply for the first `valid` of phase 0's
+    tasks in its file order, by the task's user turn. The stub answers every other task with UNSCRIPTED_CONTENT,
+    which phase 0's grader grades invalid."""
+
+    def build_bridge_contents(valid):
+        return {phase_0.build_user_text(task): reply for task, reply in valid_bridge_replies[:valid]}
+
+    return build_bridge_contents
+
+
+@pytest.fixture(scope="session")
+def gate_inputs(corpus_root, phase_0):
+    """The committed plan, each task operation's text under the plan's cells and the convergence candidates, and the
+    inventory of every text the run may send, built over the built corpus."""
+    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
+    from p2_assembly.plan_2b import read_plan
+    from p2_assembly.prompts import TaskPrompts, render_task_texts
+
+    plan = read_plan(COMMITTED_PLAN)
+    texts = render_task_texts(
+        corpus_root,
+        [*plan.request_tasks, *plan.factual_tasks],
+        [*plan.cells, *list_convergence_candidates(plan)],
+    )
+    inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
+    return SimpleNamespace(plan=plan, texts=texts, inventory=inventory)
+
+
+# Stage 2b (Behaviour 17, Addendum requirements 45, 52, 64 and 70) runs every task of a plan through every cell on every
+# pinned model. A run over the whole committed plan sends thousands of requests, so the run tests use two tasks: the
+# committed plan with its request tasks, factual tasks and render hashes cut to one request task (by its index in the
+# committed list) and the first factual task, read back through plan_2b.read_plan, with its inventory built over the
+# built corpus as gate_inputs builds the whole plan's. Each two-task plan is built once for the session.
+
+
+@pytest.fixture(name="build_stage_inputs", scope="session")
+def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_factory):
+    """Build the two-task plan and its inventory: the committed plan's request task at the index given and its first
+    factual task. `path` is the plan file the plan was read from, for a reader that takes the frozen plan's path."""
+    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
+    from p2_assembly.factual_tasks import derive_task_id
+    from p2_assembly.plan_2b import read_plan
+    from p2_assembly.prompts import TaskPrompts, render_task_texts
+
+    committed = json.loads(COMMITTED_PLAN.read_text(encoding="utf-8"))
+    built = {}
+
+    def build_stage_inputs(request_index):
+        if request_index in built:
+            return built[request_index]
+        requests = slice(request_index, request_index + 1)
+        factuals = slice(0, 1)
+        kept = {
+            derive_task_id(task)
+            for task in [*gate_inputs.plan.request_tasks[requests], *gate_inputs.plan.factual_tasks[factuals]]
+        }
+        narrowed = {
+            **committed,
+            "request_tasks": committed["request_tasks"][requests],
+            "factual_tasks": committed["factual_tasks"][factuals],
+            "render_hashes": {task: hashes for task, hashes in committed["render_hashes"].items() if task in kept},
+        }
+        path = tmp_path_factory.mktemp("plan") / "plan_2b.json"
+        path.write_text(json.dumps(narrowed), encoding="utf-8")
+        plan = read_plan(path)
+        texts = render_task_texts(
+            corpus_root,
+            [*plan.request_tasks, *plan.factual_tasks],
+            [*plan.cells, *list_convergence_candidates(plan)],
+        )
+        inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
+        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory, path=path)
+        return built[request_index]
+
+    return build_stage_inputs
+
+
+@pytest.fixture
+def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs):
+    """Run stage 2b bound for the stub in tmp_path / "run", which holds the gate records given (both passed unless a test
+    says otherwise), over the cost log given or a new one at tmp_path / "costs.tsv" capped at USD 3.00. Each call builds
+    its endpoint and cost log anew, as a second process would; the plan is the two-task plan with request task 0 unless
+    a test gives other inputs, and the clock reads 0 seconds unless a test gives its own, so neither the ceiling nor the
+    stall rule stops a run that does not mean to test them. The stage's progress lines are discarded.
+
+    `run`, when a test gives one, runs in the directory instead of stage 2b, over the same endpoint, inputs, cost log,
+    clock and stall time: it is called as run(endpoint, inputs, directory, cost_log, clock, stall_seconds) and its
+    result returned. The convergence cell's run and decide_run go through it; gates={} records no gate."""
+    from stage_stub import PASSED_GATES, STALL_SECONDS, write_gate_records
+
+    from p2_assembly.stage_2b import run_stage_2b
+
+    def run_six_cell_stage(endpoint, stage, directory, log, clock, stall_seconds):
+        return run_stage_2b(
+            endpoint,
+            stage.plan,
+            stage.inventory,
+            directory,
+            log,
+            clock=clock,
+            stall_seconds=stall_seconds,
+            report=lambda _line: None,
+        )
+
+    def run_stage(
+        inputs=None,
+        gates=PASSED_GATES,
+        clock=lambda: 0.0,
+        stall_seconds=STALL_SECONDS,
+        cost_log=None,
+        run=run_six_cell_stage,
+    ):
+        stage = inputs if inputs is not None else build_stage_inputs(0)
+        directory = tmp_path / "run"
+        directory.mkdir(exist_ok=True)
+        write_gate_records(directory, gates)
+        log = cost_log if cost_log is not None else CostLog(tmp_path / "costs.tsv", hard_cap=HARD_CAP)
+        return run(make_gate_endpoint(openrouter_stub, log), stage, directory, log, clock, stall_seconds)
+
+    return run_stage
+
+
+# The decision rule and the verdict (Behaviour 20 and 23 to 30a) read graded rows built by hand
+# (tests/p2_assembly/decision_stub.py); each row's kind is the kind the committed plan's own calls carry.
+
+
+@pytest.fixture(scope="session")
+def read_row_kinds(gate_inputs):
+    """The kind a graded row carries for a request task and for a factual task, as `request` and `factual`, read from
+    the committed plan's own calls."""
+    from p2_assembly.factual_tasks import derive_task_id
+    from p2_assembly.stage_2b import list_calls
+
+    kind_of = {call.task: call.kind for call in list_calls(gate_inputs.plan, gate_inputs.inventory)}
+    return SimpleNamespace(
+        request=kind_of[derive_task_id(gate_inputs.plan.request_tasks[0])],
+        factual=kind_of[derive_task_id(gate_inputs.plan.factual_tasks[0])],
+    )
+
+
+@pytest.fixture(scope="session")
+def render_case(read_row_kinds, operation_row_grid):
+    """Render the verdict of a six-cell run (tests/p2_assembly/verdict_stub.py, build_inputs), complete unless a state
+    is given: the graded rows carry the effects given, and every other input is the verdict stub's default unless a
+    keyword of build_inputs gives it (plan, tokens, changes, repeats, identical, documents, state, reason,
+    convergence)."""
+    from verdict_stub import build_inputs
+
+    from p2_assembly.verdict import render_verdict
+
+    def render_case(effects=None, **case):
+        return render_verdict(
+            build_inputs(read_row_kinds, operation_row_grid.build_operation_rows, effects or {}, **case)
+        )
+
+    return render_case

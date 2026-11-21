@@ -1,0 +1,375 @@
+{
+  "$defs": {
+    "Edge": {
+      "additionalProperties": false,
+      "description": "A typed relation leaving a unit: structural, a resolved $ref, or a name-based link.",
+      "properties": {
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "parent",
+            "child",
+            "ref",
+            "name"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+          "title": "Source",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "pattern": "^(/([^/~]|~[01])*)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the reference sits, relative to the source unit's root.",
+          "title": "Path"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The reference as written: a $ref value or a variable name.",
+          "title": "Reference"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the reference is unresolved.",
+          "title": "Target"
+        },
+        "cycle": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "required_only",
+                  "array",
+                  "polymorphic"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null when the edge is in no cycle; otherwise how the cycle can terminate.",
+          "title": "Cycle"
+        }
+      },
+      "required": [
+        "schema_version",
+        "type",
+        "source",
+        "path",
+        "reference",
+        "target",
+        "cycle"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "InheritedValue": {
+      "additionalProperties": false,
+      "description": "A value that applies to a unit but lies outside its subtree, keyed by its source unit.",
+      "properties": {
+        "source": {
+          "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+          "title": "Source",
+          "type": "string"
+        },
+        "path": {
+          "description": "Relative to the source unit's root.",
+          "pattern": "^(/([^/~]|~[01])*)*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "leaf_class": {
+          "enum": [
+            "F",
+            "T",
+            "V",
+            "R"
+          ],
+          "title": "Leaf Class",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "maxItems": 0,
+              "minItems": 0,
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 0,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "source",
+        "path",
+        "leaf_class",
+        "value"
+      ],
+      "title": "InheritedValue",
+      "type": "object"
+    },
+    "Position": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "column": {
+          "minimum": 1,
+          "title": "Column",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "line",
+        "column"
+      ],
+      "title": "Position",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One unit. Its values are keyed by path relative to the unit root; its references are edges.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "type": {
+      "title": "Type",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "version": {
+      "description": "The family version the document declares.",
+      "title": "Version",
+      "type": "string"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent"
+    },
+    "children": {
+      "default": [],
+      "items": {
+        "pattern": "^[^#]+#(/([^/~]|~[01])*)*$",
+        "type": "string"
+      },
+      "title": "Children",
+      "type": "array"
+    },
+    "filterable": {
+      "default": {},
+      "patternProperties": {
+        "^(/([^/~]|~[01])*)*$": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "maxItems": 0,
+              "minItems": 0,
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 0,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Filterable",
+      "type": "object"
+    },
+    "text": {
+      "default": {},
+      "patternProperties": {
+        "^(/([^/~]|~[01])*)*$": {
+          "type": "string"
+        }
+      },
+      "title": "Text",
+      "type": "object"
+    },
+    "other": {
+      "default": {},
+      "patternProperties": {
+        "^(/([^/~]|~[01])*)*$": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "maxItems": 0,
+              "minItems": 0,
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 0,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Other",
+      "type": "object"
+    },
+    "inherited": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/InheritedValue"
+      },
+      "title": "Inherited",
+      "type": "array"
+    },
+    "edges": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "size": {
+      "description": "Tokens in o200k_base.",
+      "minimum": 0,
+      "title": "Size",
+      "type": "integer"
+    },
+    "position": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Position"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Of the unit root; null for JSON, whose parser records none."
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "type",
+    "display_name",
+    "version",
+    "parent",
+    "children",
+    "filterable",
+    "text",
+    "other",
+    "inherited",
+    "edges",
+    "size",
+    "position"
+  ],
+  "title": "UnitRecord",
+  "type": "object"
+}

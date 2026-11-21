@@ -1,0 +1,51 @@
+# epf3 working files
+.brainstorm/
+.research/
+.experiment/
+.recon/
+.spec/
+.implement/
+.implement-tests/
+.run-tests/
+.wizard/
+.devops/
+.ship/
+.diagnose/
+.dispatch/
+.oneshot/
+.worktrees/
+.trail/
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+
+# temp files
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+nohup.out
+
+# python caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# evaluation corpus data (third-party files; rebuild with eval/corpus scripts)
+eval/corpus/data/
+
+# local credentials (keys live in ~/.config/json-rag/, never in the repo)
+/.config/
+/*.env
+/.env
+/.env.*
+!/.env.example

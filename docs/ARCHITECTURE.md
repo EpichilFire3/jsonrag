@@ -1,0 +1,301 @@
+# Architecture
+
+## What this repo is
+
+Schema-aware retrieval over fixed-schema JSON documents (OpenAPI first).
+The repository holds a uv workspace of two Python 3.12 packages: the
+product base package `jsonrag` (versioned contracts, and from P1 on the
+loader, adapter and embedders) and the evaluation package `jsonrag-eval`
+(scoring, data routing, spend control and run records), which depends on
+the product and is never shipped inside it. Beside them: its agent tooling
+(the commit gate, the ignore rules and the agent workflow pointers), the
+json-rag research paper and experiment plan under `docs/research/json-rag/`,
+the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
+the experiments that have run, under `experiments/`.
+
+## Codemap
+
+Modules are listed at module level, not file level.
+
+- `src/jsonrag/`: the product package. `contracts` holds every data
+  contract (unit record, edge, diagnostic, unit graph, segment, hit,
+  embedding cache entry) as a frozen pydantic v2 model with its own
+  `schema_version`; `protocols` the frozen-tier behaviour contracts
+  (adapter, embedder, embedding cache); `provisional` the P1 factor
+  contracts (partition strategy, text builder, retriever, filter), public
+  but provisional until the P1 verdict; `loader` parses JSON and YAML 1.2
+  (ruamel round-trip, positions kept) under byte, depth, unit-count and
+  alias caps and re-attaches a graph to its source under a root, checked
+  by sha256; `openapi`
+  is the one adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
+  graph (operations, path items, components, reusable parameters and
+  responses, a spec card; leaf classes F, T, V, R; inherited path-level
+  values; typed reference edges with Tarjan cycle flags; diagnostics);
+  `pointers` resolves and escapes RFC 6901 pointers; `local_embedder` the ONNX embedder
+  run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
+  the file cache (numpy shards plus a JSONL manifest per model revision) and
+  the cached-embed and truncation helpers; `remote` the OpenAI-compatible
+  HTTP embedder and the retrying request routine every remote call shares
+  (private to the product; only the evaluation package's client factory
+  imports it); `conformance` one suite per behaviour contract, runnable
+  against any implementation; `schemas/` the exported JSON Schema of each
+  data contract.
+- `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
+  run manifest contract; `runs` decides whether a run may record (clean
+  tree, HEAD reachable from `development`, no frozen-tier contract, and no
+  contract of the experiment's own it is given, at 0.x) and writes a
+  recorded run's tables and manifest (the verdict is written after the R
+  analysis, not by the run end); `queries` loads queries and gold labels
+  from the built corpus; `locators` gives
+  every producer the minimal pointers a window, recursive-json chunk or
+  segment covers; `scoring` attributes hits to operations, measures each
+  query and reports the measures per workload, style, size quartile,
+  overlap bin, identifier flag, author and specification; `routing` the
+  data classes and the routing guard; `spend` the cost log with its hard
+  cap; `clients` the client factory, the only constructor of remote
+  embedders and LLM clients, which also holds the chat client and reads the
+  credit balance (`ClientFactory.credit`); `pinned` the stage 2b models'
+  pinned endpoints and fixed settings, the response cache and the pause
+  (`ClientFactory.pinned_llm`); `filler` the GPU cache filler,
+  which passes the routing guard, embeds open content on a Kaggle GPU with
+  the local embedder on the CUDA provider, and puts the vectors into the
+  shared cache once a 200-text sample agrees with the CPU; `schemas/` the
+  manifest's exported JSON Schema.
+- `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
+  code, a uv workspace member (distribution `p1-retrieval`, package
+  `p1_retrieval`) that imports the product's provisional contracts and is
+  never imported by the product. `retrievers` holds bm25-default,
+  bm25-ident, dense (exact cosine) and hybrid (reciprocal rank fusion);
+  `constraints` holds the one definition of when filterable values meet
+  a constraint, shared by the retrievers and the filter; `contracts` holds
+  the per-query table row (`PerQueryRow`) and the per-cell summary
+  (`CellSummary`, one line of `summaries.jsonl` per cell, workload,
+  condition and stage), versioned and schema-exported to `schemas/` like
+  the packages' contracts; `decision` applies the card's pre-registered
+  decision rule to the summaries (disqualification, the carried
+  configurations, the breadcrumb conditional, confirmation, breadcrumb
+  fallback, embedding re-check), called by the runner between stages;
+  `verdict` writes VERDICT.md from the summaries, the analysis output and
+  the run manifest, and nothing for a partial or stopped run; `analysis` (with
+  `analysis.R`) fits the card's mixed-effects models in R over written
+  per-query tables, run through Rscript; R is never imported by the
+  harness.
+  `filters` holds the rule-tier filter (F on): it extracts method, tag,
+  enum and path-fragment constraints from the query, keeps a candidate when
+  an operation its covered pointers attribute to passes, and reruns without
+  the filter when no candidate of an operation does.
+  `chunkers` holds the two schema-blind baselines: window-512 (windows of W
+  o200k_base tokens over minified JSON, W calibrated so at most 5 percent
+  of W-GURU windows exceed 512 bge tokens) and recursive-json (LangChain's
+  RecursiveJsonSplitter at W tokens, chunks over W counted, not cut); each emits hits with minimal covered pointers.
+  `partitions` holds the three graph partitions (operation, operation+component, leaf) over the
+  unit graph, projects their segments to hits through the shared segment locator, links each
+  component schema to the operations that reach it through reference edges, and expands a ranked
+  component into those operations.
+  `texts` composes at index time the text a segment or chunk is indexed by: the
+  terse, descriptive, full and multi-view builders for unit segments, the leaf
+  text (Normalized Path and value) and the chunk's own text, each under the
+  breadcrumb level none, short or long; one text feeds the dense and the BM25
+  index, and none is stored in a unit record.
+  `run` is the card's one entry point (`python -m p1_retrieval.run card.toml
+  [--scratch]`, configured by `card.toml`): it runs the grid, the
+  conditional short-breadcrumb cells, the confirmation and the embedding
+  re-check in one run, applying `decision` between stages, and writes the
+  outputs through `jsonrag_eval.runs`, then the analysis and VERDICT.md;
+  it holds one workload and one index build in memory at a time, so a
+  card run fits about 3 GB;
+  `indexes` cuts each document under an index build, holds a query scope's
+  index and fills one model's vectors through the embedding cache, in
+  model calls bounded by padded tokens;
+  `measures` runs a cell over a scope and computes its per-query rows and
+  per-cell summary.
+  A recorded run's outputs are written in this directory.
+- `experiments/phase_2/P2-assembly/`: the P2-assembly card's research code,
+  a uv workspace member (distribution `p2-assembly`, package `p2_assembly`)
+  that imports the product's contracts and P1's partitions and is never
+  imported by the product. `operation` renders one operation whole (method
+  and path on a first line, then its object with path-level parameters
+  copied in, `x-` keys and examples kept) under a reference policy
+  (deref-control, pointers, inline-stub, budgeted-1k, 4k, 16k) in each
+  serialisation, with its o200k_base token count and its over-budget and
+  over-cap flags; `serialisations` writes the six serialisations (pretty,
+  minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
+  `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
+  first, then every W-BIG operation (`python -m p2_assembly.stage_2a
+  [--documents NAME ...] [--output DIR] [--plan PLAN] [--estimate RECORD | --ceiling RECORD]`):
+  tokens under o200k_base and the three models' tokenizers, budget fit,
+  field-count-weighted inlined coverage, round-trip, the `x-` token share on
+  inline-stub + minified and the once-per-operation versus cycles-only
+  comparison, with over-cap and library-failure renders tabled apart, and
+  whether each gold field pointer is visible in its operation's render under
+  every policy (`operation.is_field_visible`), tabled per pointer and as a
+  share per workload and policy.
+  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
+  W-BIG document of the deref-control and inline-stub pretty renders, with each
+  document's library-failure and over-cap counts (renders with no text, in no p95)
+  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
+  from it.
+  `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
+  pointers, budgeted-1k x the six serialisations, read from those renders,
+  written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
+  the 2b task operations, and stops the run on a pretty, minified or unquoted
+  round-trip failure under any policy, or when `--plan plan_2b.json` names another
+  sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
+  any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
+  over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
+  `list_cost` ranks each W-GURU decision query and W-BIG query within its own
+  document under both configurations P1 carried (operation.terse.long.hybrid.off,
+  operation.multi-view.none.dense.off, on bge-small vectors from the embedding
+  cache) and sums the rendered o200k_base tokens of the top 5, 10 and 20 under each
+  2b cell (the five fixed cells and the sixth), into `stage_2a_list_cost.tsv`: mean,
+  p95, the share above 4,000 and 8,000 tokens, the short and over-cap lists counted
+  apart and the statistics repeated over full-length lists; it runs after each
+  workload's other steps.
+  `ceiling` estimates the stage from a seeded sample of each step's units and
+  writes the record whose ceiling (120% of the estimate) the stage requires;
+  `stage_limits` enforces that ceiling and the 10-minute stall stop.
+  `tasks` selects the request-construction tasks from W-GURU (the spec's
+  requirement 13 filters, in the seed's order) and records their query ids in
+  `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
+  `factual_tasks` generates the 150 factual tasks from W-GURU's specifications
+  with no LLM (50 each at reference depth 0, 1 and 2 or more, at most 2 per
+  operation, under the size limit), re-derives every answer from a fresh read of
+  its document by pointer and records them in `factual_tasks.json`:
+  `python -m p2_assembly.factual_tasks <corpus> <output.json>`.
+  `plan_2b` freezes stage 2b before any LLM call: it reads both task records, renders
+  every task operation under each 2b policy (round-trip checked per cell), names the sixth cell (the cheapest of
+  ts-like, yaml and flat-paths by p95 o200k_base tokens among those that round-trip;
+  a failing pretty, minified or unquoted is a harness-bug stop) and records the
+  tasks and the cell list in `plan_2b.json`:
+  `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
+  `phase_0` imports phase 0's own harness by path, unchanged (its cycles-only stub-minified
+  render, request prompt and grader), records the sha256 of those three files and re-renders
+  phase 0's 40 tasks to their recorded input token counts with no call. `prompts` holds the
+  stage 2b prompts (phase 0's for request tasks, one fixed prompt for factual tasks) and the text
+  of each task operation in each cell. `gates` holds what the two gates before the measured run
+  share: the pinned endpoint, the stop that ends a gate (a refusal under the routing, a reply from
+  another provider than the pin), the record each writes when it ends, and `require_gates`, which
+  a measured run calls first. `dry_run` sends five tasks per model through OpenRouter, in a reply
+  cache of its own, and projects the run's cost from the distinct texts it may send, each model's
+  own tokenizer and the listed prices, stopping above USD 3.00 with the cost already logged.
+  `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
+  stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
+  per-operation step of both stages on the corpus's worst-case inputs with every request off
+  the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
+  <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
+  runs outside the recorded run.
+  `stage_2b` is the measured run loop: `run_stage_2b` requires both gates' records, then sends each
+  task of the plan through every cell on every pinned model, and the anchor again as its own call
+  (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
+  cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
+  stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
+  minute); `stage_limits` enforces it and the stall rule. Rows (`MeasuredRow`, naming the model
+  and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
+  (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
+  hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
+  `stage_2b.run_convergence` runs the convergence cell the rule names: one cell, no A/A repeat, in the run's own
+  directory as one more stage (status stage "convergence cell"), with the recorded ceiling and elapsed time and the
+  same response cache; it is refused until the six-cell stage is complete and resumes its own paused stage.
+  `decision` is the pre-registered decision rule over the graded rows, stage 2a's per-operation rows
+  and the run's status: each non-anchor cell against the anchor per model and metric (exact sign-flip,
+  seeded percentile bootstrap, Holm over the cells that ran), the eliminations, the policy and
+  serialisation winners, the default, the second configuration for gpt-oss-20b and the default
+  budget. When the winners are not one tested cell `decide` returns the convergence cell to run (one
+  cell, no repeat) and no default until its rows come back in; a run that is not complete chooses
+  nothing. It is pure (no endpoint, cost log, file reading or grading), so the recorded run reproduces it
+  from the tables. `decision_run` is the impure side: `decide_run` grades the run's rows, decides, runs the
+  named convergence cell through `stage_2b.run_convergence` (resuming a paused convergence stage, its cell
+  found from the six-cell rows alone) and decides again; `decide_from_records` reruns the rule from the run
+  directory, the frozen plan and stage 2a's rows file without sending anything.
+  `verdict` writes the run's VERDICT.md (`python -m p2_assembly.verdict <run directory> <plan_2b.json>
+  <stage 2a directory> <ceiling record>`) from the graded rows, the decision, stage 2a's tables and the
+  ceiling record, and decides nothing: the rule's contrasts, the A/A repeat per model, results by request
+  depth, factual depth and (apart, not deciding) human style, phase 0's C1 contrast on the tasks whose
+  once-per-operation and cycles-only text are identical, the tasks whose texts differ per contrast, a
+  cheaper unresolved cell's undetected loss, the five pre-registered hypotheses, stage 2a's reported
+  figures and the limits, with Groq's precision undisclosed. `decision.compare_subset` gives it the
+  uncorrected contrast over a task subset.
+  `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
+  the typed row and raising `OperationRowsError` naming the path and line.
+- `scripts/export_schemas.py`: rewrites the committed schemas of both
+  packages and the P1 member.
+- `tests/`: the pytest suite for both packages.
+- `docs/research/json-rag/`: the survey and reference design
+  (`paper.md`), the library matrix, the claim ledger and the experiment
+  plan (`experiments.md`).
+- `eval/corpus/`: pinned sources (`sources.lock.json`), the
+  fetch, build and verify scripts, `SHA256SUMS`, and the annotations
+  written for this work (queries, gold labels, fixtures; no licence
+  chosen yet, third-party notices in `annotations/NOTICE`). The built
+  corpus goes to `eval/corpus/data/`, which is gitignored.
+- `experiments/phase_<n>/<card>/`: one directory per experiment card,
+  exactly as it ran: the approved card, the harness, the arm
+  specifications, run ledgers without response text, the cost log, the
+  analysis output, the verdict and the user's decision. `PROVENANCE.md`
+  gives the source commit and a sha256 for every file.
+  `experiments/phase_0/README.md` indexes phase 0.
+- `docs/CONTEXT.md`: the glossary.
+
+## Boundaries and entry points
+
+The product package has no command-line interface; it is imported. The
+evaluation package imports the product's contracts. Other entry points
+are the schema export script, the corpus scripts
+`eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
+(each declares its dependencies inline), and each experiment's
+harness, whose commands are in its `harness/README.md`. The GPU cache
+filler drives the Kaggle CLI through `uvx`, with `KAGGLE_API_TOKEN` taken
+from the environment; no package declares the Kaggle tooling.
+
+## Invariants
+
+- Nothing is committed on `main` directly. Work lands on a ticket branch,
+  merges into `development`, and is promoted to `main`.
+- Agent working directories (`.ship/`, `.recon/`, `.implement/` and the
+  rest in `.gitignore`) and scratch folders are never committed.
+- No third-party corpus file is committed or redistributed. Only
+  `eval/corpus/data/` holds them, rebuilt from pinned URLs and verified
+  against `SHA256SUMS`. The Spotify and TMDB specs and the Twitter API v2
+  Postman collection are never sent to a hosted service that may train
+  on inputs.
+- Experiment code (factor variants, baselines, their dependencies such as
+  bm25s) lives in the card's workspace member until Gate 2 promotes a
+  winner; the product package never depends on it.
+- Every unit id is the document's path relative to its workload
+  directory (the name gold labels use, the same on every machine) plus a
+  pointer into the original document; no document is converted between
+  OpenAPI versions, and the adapter is the only family-aware code.
+- The product package never imports the evaluation package, and no gold
+  loader, corpus path or GPU tooling lives in it.
+- A recorded run starts only from a clean tree at a commit reachable from
+  `development` with every frozen-tier contract at 1.0 or later; a scratch
+  run writes no results and no verdict.
+- Every data contract carries its own `schema_version`; a reader refuses
+  an artifact whose version differs (in the major version, or in any part
+  while at 0.x) and names both. Its JSON Schema is committed, and a test
+  fails when code and schema disagree. A change to one contract never
+  invalidates another contract's artifacts. The frozen tier is at 1.0.0:
+a breaking change to one of its contracts needs a major version bump
+with a note in the commit (the rule is also stated in the docstring of
+`contracts.py`).
+- An experiment directory is a record, not code to maintain: it is never
+  cleaned, ported or deleted after its run, and its files keep matching
+  the checksums in its `PROVENANCE.md`, so others can rerun it.
+
+## Vocabulary
+
+Terms are defined once, in `docs/CONTEXT.md`.
+
+## Setup and CI
+
+- Commit gate: `.pre-commit-config.yaml`, run by prek. Install the hooks
+  once per clone with `prek install`; check the whole tree with
+  `prek run --all-files`.
+- Evaluation corpus: `uv run eval/corpus/fetch.py`, then `build.py`,
+  then `verify.py`.
+- Workspace: `uv sync` installs both packages and the dev group; `uv run
+  pytest` runs the suite from the repo root (`tests/`).
+- After changing a data contract: `uv run scripts/export_schemas.py`
+  and commit the schemas with the change.
+- No CI pipeline yet.

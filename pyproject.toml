@@ -1,0 +1,45 @@
+[project]
+name = "jsonrag"
+version = "0.1.0"
+description = "Schema-aware retrieval over fixed-schema JSON documents: unit graphs, embedders and their versioned contracts."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "huggingface-hub>=2.4.0",
+    "numpy>=2.5",
+    "onnxruntime>=1.31.1",
+    "pydantic>=2.14",
+    "ruamel-yaml>=0.19.1",
+    "tiktoken>=0.14.0",
+    "tokenizers>=0.23.3",
+]
+
+# Groups are never published, so the product wheel still depends on nothing in the evaluation
+# package; jsonrag-eval is here so `uv run pytest` reaches both packages' contracts.
+[dependency-groups]
+dev = [
+    "jsonrag-eval",
+    "p1-retrieval",
+    "p2-assembly",
+    "pytest>=9.2",
+    "pyyaml>=6.0.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+# One root for every workspace member, so import order resolves the same from any directory.
+line-length = 120
+src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src", "experiments/phase_2/P2-assembly/src"]
+
+[tool.pytest]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+jsonrag-eval = { workspace = true }
+p1-retrieval = { workspace = true }
+p2-assembly = { workspace = true }
+
+[tool.uv.workspace]
+members = ["eval", "experiments/phase_1/P1-retrieval", "experiments/phase_2/P2-assembly"]
