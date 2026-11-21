@@ -16,6 +16,13 @@ in any index the cache keeps for the directory, and the hand-edited line would n
 
 Keys are built by hand from requirement 18's definition, with the published sha256 digests of the
 texts' UTF-8 bytes. Every vector is a literal row whose values are exact in float32.
+
+Other writers write this one format too (requirement 18), and behaviour stays the same (ticket #76), so a
+manifest another writer replaces wholesale after the cache's first read is read as it now stands by the
+same instance: served when it is valid, refused when it is not. A replacement that changes the size keeps
+the original access and modification times, and one of the same size is given a modification time one
+second later, so each case changes one thing a reader can see and nothing sleeps. A manifest whose last
+line has no newline is read whole: the line is served when valid and refused when not.
 """
 
 import json
@@ -33,6 +40,9 @@ REVISION_A = "1111111111111111111111111111111111111111"
 REVISION_B = "2222222222222222222222222222222222222222"
 CODE_VERSION = "1.0.0"
 SHARD = "shard-hand-written.npy"
+# The other writer's shard: a new name of the same length, so a line naming it is as long as one naming SHARD.
+SHARD_REPLACED = "shard-hand-replace.npy"
+ONE_SECOND_NS = 1_000_000_000
 
 SHA256_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 SHA256_HELLO = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
@@ -49,6 +59,7 @@ HELLO_WORLD_REVISION_B = CacheKey(
 ROW_HELLO_WORLD = [0.5, 0.25, 0.125]
 ROW_ABC = [0.0, 0.0, 1.0]
 ROW_HELLO_WORLD_REVISION_B = [0.125, 0.25, 0.5]
+ROW_HELLO = [1.0, 0.5, 0.25]
 
 # The first embedder's rows and a second embedder's, so a vector's origin shows.
 FIRST_ROWS = {"hello": [1.0, 0.0, 0.0], "abc": [0.0, 0.0, 1.0]}
@@ -111,12 +122,13 @@ def entry(sha256, row, /, *, without=(), **changes) -> dict:
     return {name: value for name, value in fields.items() if name not in without}
 
 
-def write_revision(root, revision, lines, rows) -> None:
-    """Write one revision's directory by hand: SHARD holding the rows and a manifest of the lines."""
+def write_revision(root, revision, lines, rows, *, shard=SHARD, ending="\n") -> None:
+    """Write one revision's directory by hand, or over the one there: the shard holding the rows and a
+    manifest of the lines, one per line, the last followed by the ending."""
     directory = root / TOY_MODEL / revision
-    directory.mkdir(parents=True)
-    np.save(directory / SHARD, np.array(rows, dtype=np.float32))
-    (directory / MANIFEST).write_text("".join(f"{json.dumps(line)}\n" for line in lines), encoding="utf-8")
+    directory.mkdir(parents=True, exist_ok=True)
+    np.save(directory / shard, np.array(rows, dtype=np.float32))
+    (directory / MANIFEST).write_text("\n".join(json.dumps(line) for line in lines) + ending, encoding="utf-8")
 
 
 # The manifest is parsed once.
@@ -328,5 +340,101 @@ def test_cache_refuses_a_second_revisions_mismatched_manifest_read_after_the_fir
     cache.get([HELLO_WORLD])
     with pytest.raises(ValidationError) as refusal:
         cache.get([HELLO_WORLD_REVISION_B])
+    messages = read_refusal_messages(refusal)
+    assert ("2.0.0" in messages, "1.0.0" in messages) == (True, True)
+
+
+# Another writer's manifest: replaced after the first read, or ending without a newline.
+
+
+@pytest.mark.parametrize(
+    ("replacement_lines", "replacement_rows", "later_ns"),
+    [
+        pytest.param(
+            [
+                entry(SHA256_HELLO, 0, shard=SHARD_REPLACED),
+                entry(SHA256_ABC, 1, shard=SHARD_REPLACED),
+                entry(SHA256_HELLO_WORLD, 2, shard=SHARD_REPLACED),
+            ],
+            [ROW_HELLO, ROW_ABC, ROW_HELLO_WORLD],
+            0,
+            id="larger",
+        ),
+        pytest.param(
+            [entry(SHA256_HELLO, 0, shard=SHARD_REPLACED)],
+            [ROW_HELLO],
+            0,
+            id="smaller",
+        ),
+        pytest.param(
+            [entry(SHA256_HELLO, 0, shard=SHARD_REPLACED), entry(SHA256_ABC, 1, shard=SHARD_REPLACED)],
+            [ROW_HELLO, ROW_ABC],
+            ONE_SECOND_NS,
+            id="same-size-written-later",
+        ),
+    ],
+)
+def test_cache_serves_a_manifest_another_writer_replaced_after_its_first_read(
+    cache_root, replacement_lines, replacement_rows, later_ns
+):
+    write_revision(
+        cache_root, REVISION_A, [entry(SHA256_HELLO_WORLD, 0), entry(SHA256_ABC, 1)], [ROW_HELLO_WORLD, ROW_ABC]
+    )
+    cache = FileEmbeddingCache(cache_root)
+    cache.get([HELLO_WORLD])
+    manifest = cache_root / TOY_MODEL / REVISION_A / MANIFEST
+    before = manifest.stat()
+    write_revision(cache_root, REVISION_A, replacement_lines, replacement_rows, shard=SHARD_REPLACED)
+    os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns + later_ns))
+    rows = cache.get([HELLO])
+    assert as_lists(rows) == [ROW_HELLO]
+
+
+def test_cache_refuses_a_mismatched_manifest_another_writer_put_in_place_after_its_first_read(
+    cache_root, read_refusal_messages
+):
+    write_revision(cache_root, REVISION_A, [entry(SHA256_HELLO_WORLD, 0)], [ROW_HELLO_WORLD])
+    cache = FileEmbeddingCache(cache_root)
+    cache.get([HELLO_WORLD])
+    manifest = cache_root / TOY_MODEL / REVISION_A / MANIFEST
+    before = manifest.stat()
+    write_revision(
+        cache_root,
+        REVISION_A,
+        [entry(SHA256_HELLO_WORLD, 0, schema_version="2.0.0", shard=SHARD_REPLACED)],
+        [ROW_HELLO_WORLD],
+        shard=SHARD_REPLACED,
+    )
+    os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns + ONE_SECOND_NS))
+    with pytest.raises(ValidationError) as refusal:
+        cache.get([HELLO_WORLD])
+    messages = read_refusal_messages(refusal)
+    assert ("2.0.0" in messages, "1.0.0" in messages) == (True, True)
+
+
+def test_cache_serves_a_manifest_entry_on_a_last_line_with_no_newline(cache_root):
+    write_revision(
+        cache_root,
+        REVISION_A,
+        [entry(SHA256_HELLO_WORLD, 0), entry(SHA256_ABC, 1)],
+        [ROW_HELLO_WORLD, ROW_ABC],
+        ending="",
+    )
+    rows = FileEmbeddingCache(cache_root).get([ABC])
+    assert as_lists(rows) == [ROW_ABC]
+
+
+def test_cache_refuses_a_mismatched_manifest_entry_on_a_last_line_with_no_newline(
+    cache_root, read_refusal_messages
+):
+    write_revision(
+        cache_root,
+        REVISION_A,
+        [entry(SHA256_HELLO_WORLD, 0), entry(SHA256_ABC, 1, schema_version="2.0.0")],
+        [ROW_HELLO_WORLD, ROW_ABC],
+        ending="",
+    )
+    with pytest.raises(ValidationError) as refusal:
+        FileEmbeddingCache(cache_root).get([ABC])
     messages = read_refusal_messages(refusal)
     assert ("2.0.0" in messages, "1.0.0" in messages) == (True, True)
