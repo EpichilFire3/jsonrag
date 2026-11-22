@@ -153,7 +153,11 @@ Modules are listed at module level, not file level.
   apart and the statistics repeated over full-length lists; it runs after each
   workload's other steps.
   `ceiling` estimates the stage from a seeded sample of each step's units and
-  writes the record whose ceiling (120% of the estimate) the stage requires;
+  writes the record whose ceiling (120% of the estimate) the stage requires,
+  with the maximum (`STAGE_2A_MAXIMUM_MINUTES`, 240, in `stage_limits`) beside it;
+  it prints a line per unit and stops early (`EstimatorStopped`) once 120% of the
+  units timed so far is above the maximum. Stage 2a refuses a record whose ceiling
+  is above the maximum, which changes only by an addendum to the card.
   `stage_limits` enforces that ceiling and the 10-minute stall stop.
   `tasks` selects the request-construction tasks from W-GURU (the spec's
   requirement 13 filters, in the seed's order) and records their query ids in
@@ -182,7 +186,9 @@ Modules are listed at module level, not file level.
   `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
   stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
   per-operation step of both stages on the corpus's worst-case inputs with every request off
-  the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
+  the machine refused, runs the estimator under the stall rule, and writes the stage 2a ceiling
+  record, failing before any paid call when the estimator stops early or the ceiling is above the
+  maximum (`python -m p2_assembly.preflight
   <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
   runs outside the recorded run.
   `stage_2b` is the measured run loop: `run_stage_2b` requires both gates' records, then sends each
@@ -230,7 +236,7 @@ Modules are listed at module level, not file level.
   rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps
   the opening balance less the logged cost, flagged estimated. `contracts` holds that manifest (`Manifest`, the run
   manifest contract with the run's state, complete, paused or stopped, its reachability, stage, closing balance and
-  served-by counts beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
+  served-by counts and stage 2a's maximum beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
