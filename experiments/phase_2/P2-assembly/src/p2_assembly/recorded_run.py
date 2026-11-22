@@ -13,10 +13,13 @@ rule with the convergence cell, and the verdict. Each writes its results when it
 stages finished, so the same command after a pause, a crash or `--stop-after-2a` continues from the first unfinished
 stage; the stages' own records and response caches mean no finished stage repeats and no cached call is sent again.
 A stop the spec leaves to the user ends the run with its stage and reason in `manifest.json`, status stopped, no
-default chosen and a non-zero exit; a pause is the same with status paused. At the end of a run that made paid calls the
+default chosen and a non-zero exit, and the same command refuses to rerun it: the user decides. A pause is the same
+with status partial, and rerunning the same command resumes it. `manifest.json` is the contract's RunManifest, which
+P1's recorded run writes, with the facts of this run beside it. At the end of a run that made paid calls the
 driver waits for billing to settle and records the closing balance.
 
-A rehearsal runs the same path against a loopback stub, in a scratch directory, with no key read, no check of the tree
+A recorded run writes only in the results directory. A rehearsal runs the same path against a loopback stub, in a scratch
+directory (which a recorded run never resumes, nor a rehearsal a recorded run's), with no key read, no check of the tree
 and every off-machine connection refused. `--documents` limits stage 2a's documents and is a rehearsal's only."""
 
 import argparse
@@ -32,11 +35,22 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 from urllib.parse import urlsplit
 
+from pydantic import TypeAdapter
+
 from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderError
 from jsonrag_eval.clients import ClientFactory
+from jsonrag_eval.contracts import RunManifest
 from jsonrag_eval.pinned import PINS, RunPaused
-from jsonrag_eval.runs import INTEGRATION_BRANCH, RunRefused, check_recordable
+from jsonrag_eval.runs import (
+    INTEGRATION_BRANCH,
+    RunEnd,
+    RunPermit,
+    RunRefused,
+    build_manifest,
+    check_recordable,
+    write_manifest,
+)
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.run import CORPUS, find_main_checkout, read_key
 from p2_assembly.bridge_check import run_bridge_check
@@ -82,6 +96,7 @@ SETTLE_EVERY_SECONDS = 2 * 60
 SETTLE_AT_MOST_SECONDS = 60 * 60
 
 STAGES = ("preflight", "stage 2a", "dry run", "bridge check", "stage 2b", "decision", "verdict")
+THROUGH_2A = STAGES[:2]
 
 
 class Stopped(Exception):
@@ -104,6 +119,7 @@ class State(Frozen):
     commit: str
     balance_before: float
     finished: tuple[str, ...]
+    is_rehearsal: bool = False
 
 
 class Served(Frozen):
@@ -113,22 +129,18 @@ class Served(Frozen):
     rows: int
 
 
-class Manifest(Frozen):
-    """What the run ran on and how it ended. `was_clean` and `is_reachable` are None for a rehearsal, which does not
-    check the tree."""
+class Manifest(RunManifest):
+    """The contract manifest, with what this run adds. `was_clean` and `is_reachable` are None for a rehearsal, which
+    does not check the tree; `credit_after` is the closing balance, or the opening one when it could not be read
+    (`balance_read_at` None) or the run paused (`has_settled` false). A paused run's status is the contract's partial."""
 
-    commit: str
     is_rehearsal: bool
     was_clean: bool | None
     is_reachable: bool | None
     integration_branch: str
-    status: Literal["complete", "stopped", "paused"]
     stage: str  # the stage the run ended in
     reason: str
-    cost_usd: float
     cap_usd: float
-    balance_before: float
-    balance_after: float | None
     balance_read_at: str | None
     has_settled: bool  # two reads of the closing balance agreed
     balance_gap_usd: float | None  # what the balance fell by, less the logged cost
@@ -251,14 +263,14 @@ class RecordedRun:
             "verdict": self.run_verdict,
         }
         for name in STAGES:
+            if self.options.is_stopping_after_2a and name not in THROUGH_2A:
+                self.report("stopped after stage 2a as asked; nothing else has run")
+                return
             if name in self.state.finished:
                 continue
             stages[name]()
             self.state = self.state.model_copy(update={"finished": (*self.state.finished, name)})
             (self.directory / STATE).write_text(self.state.model_dump_json(indent=1) + "\n")
-            if name == "stage 2a" and self.options.is_stopping_after_2a:
-                self.report("stopped after stage 2a as asked; nothing else has run")
-                return
 
     def run_preflight(self) -> None:
         try:
@@ -342,63 +354,87 @@ class RecordedRun:
         self.report(f"wrote {verdict}")
 
 
+def read_decision(directory: Path) -> Decision:
+    """decision.json parsed into the decision's own types, so a field the rule adds or reorders is read by name."""
+    return TypeAdapter(Decision).validate_json((directory / DECISION).read_text())
+
+
 def verify(directory: Path, plan: Path, report: Callable[[str], None]) -> bool:
     """Reruns the decision rule on the recorded tables and reports, per contrast, the default and any second
     configuration, whether the rerun reproduces the recorded outcome. True when every one does."""
-    recorded = json.loads((directory / DECISION).read_text())
+    recorded = read_decision(directory)
     rows = directory / STAGE_2A / OPERATION_ROWS
-    rerun: Decision = decide_from_records(directory, plan, rows, load_phase_0(find_main_checkout() / CORPUS))
-    again = json.loads(json.dumps(asdict(rerun)))
-    results = []
-    for before, after in zip(recorded["contrasts"], again["contrasts"], strict=False):
-        label = f"{before[0]} {before[1]} {Cell(*before[2]).label}"
-        results.append((f"contrast {label}: {before[9]}", before == after))
-    results.append(
-        (f"contrasts: {len(recorded['contrasts'])} recorded", len(recorded["contrasts"]) == len(again["contrasts"]))
-    )
+    again = decide_from_records(directory, plan, rows, load_phase_0(find_main_checkout() / CORPUS))
+    results = [
+        (f"contrast {before.model} {before.metric} {before.cell.label}: {before.outcome}", before == after)
+        for before, after in zip(recorded.contrasts, again.contrasts, strict=False)
+    ]
+    results.append((f"contrasts: {len(recorded.contrasts)} recorded", len(recorded.contrasts) == len(again.contrasts)))
     for name in ("default", "second"):
-        shown = "none" if recorded[name] is None else Cell(*recorded[name]).label
-        results.append((f"{name}: {shown}", recorded[name] == again[name]))
+        cell: Cell | None = getattr(recorded, name)
+        results.append((f"{name}: {'none' if cell is None else cell.label}", cell == getattr(again, name)))
     for line, is_same in results:
         report(f"{line}: {'reproduced' if is_same else 'DIFFERS'}")
     return all(is_same for _, is_same in results)
 
 
 def end_run(
-    run: RecordedRun, status: Literal["complete", "stopped", "paused"], stage: str, reason: str, is_checked: bool
+    run: RecordedRun, status: Literal["complete", "stopped", "partial"], stage: str, reason: str, is_checked: bool
 ) -> Manifest:
-    """Writes the manifest, with the closing balance once settled; a paused run reads none."""
+    """Writes the manifest through the contract's builder and writer, with the closing balance once settled; a paused
+    (partial) run reads it once and does not wait."""
     cost = run.cost_log.total
+    endpoint = run.endpoint
+    read = lambda: endpoint.factory.credit(endpoint.api_key, endpoint.base_url)
     after: Settlement | None = None
-    if status != "paused":
-        last_paid = None if run.options.is_rehearsal else read_last_paid_at(run.cost_log.path)
-        endpoint = run.endpoint
-        try:
-            after = wait_for_settlement(lambda: endpoint.factory.credit(endpoint.api_key, endpoint.base_url), last_paid)
-        except ProviderError as failed:
-            reason = f"{reason}; the closing balance could not be read: {failed}".lstrip("; ")
+    try:
+        if status == "partial":
+            after = Settlement(read(), datetime.now(UTC).isoformat(timespec="seconds"), False)
+        else:
+            last_paid = None if run.options.is_rehearsal else read_last_paid_at(run.cost_log.path)
+            after = wait_for_settlement(read, last_paid)
+    except ProviderError as failed:
+        reason = f"{reason}; the closing balance could not be read: {failed}".lstrip("; ")
     served = count_served(run.directory)
+    before = run.state.balance_before
+    end = RunEnd(
+        config=PLAN.read_text(),
+        model_revisions={model: pin.provider for model, pin in PINS.items()},
+        cost_usd=cost,
+        credit_before=before,
+        credit_after=after.balance if after else before,
+        diagnostics=(),
+        tables={},
+        stopped=status == "stopped",
+    )
+    contract = build_manifest(REPO, end, RunPermit(commit=run.state.commit))
     manifest = Manifest(
-        commit=run.state.commit,
+        **contract.model_dump(exclude={"status"}),
+        status=status,
         is_rehearsal=run.options.is_rehearsal,
         was_clean=True if is_checked else None,
         is_reachable=True if is_checked else None,
         integration_branch=INTEGRATION_BRANCH,
-        status=status,
         stage=stage,
         reason=reason,
-        cost_usd=cost,
         cap_usd=SPEND_CAP_USD,
-        balance_before=run.state.balance_before,
-        balance_after=after.balance if after else None,
         balance_read_at=after.read_at if after else None,
         has_settled=after.has_settled if after else False,
-        balance_gap_usd=(run.state.balance_before - after.balance - cost) if after else None,
+        balance_gap_usd=(before - after.balance - cost) if after else None,
         served=served,
         mismatched_rows=sum(s.rows for s in served if s.provider != s.pinned_provider),
     )
-    (run.directory / MANIFEST).write_text(manifest.model_dump_json(indent=1) + "\n")
+    write_manifest(run.directory, manifest)
     return manifest
+
+
+def read_stopped(directory: Path) -> str | None:
+    """Where a run the user is to decide on stopped, from its manifest; None for a run that is not stopped."""
+    path = directory / MANIFEST
+    if not path.is_file():
+        return None
+    manifest = Manifest.model_validate_json(path.read_text())
+    return f"stopped at {manifest.stage}: {manifest.reason}" if manifest.status == "stopped" else None
 
 
 def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun, bool]:
@@ -407,7 +443,19 @@ def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun,
     a resumed one on a commit other than the one it began at."""
     directory = options.directory
     state = read_state(directory)
-    permit = None if options.is_rehearsal else check_recordable(REPO, outputs=directory if state else None)
+    if state and state.is_rehearsal != options.is_rehearsal:
+        kind = "a rehearsal" if state.is_rehearsal else "a recorded run"
+        raise RunRefused(f"run refused: the run in {directory} is {kind}, and is not resumed as the other kind")
+    if state and (stopped := read_stopped(directory)):
+        raise RunRefused(f"run refused: the run in {directory} is {stopped}; it does not resume until the user decides")
+    is_inside = directory.resolve().is_relative_to(REPO.resolve())
+    permit = (
+        None if options.is_rehearsal else check_recordable(REPO, outputs=directory if state and is_inside else None)
+    )
+    if permit and not is_inside:
+        raise RunRefused(
+            f"recorded run refused: {directory} is outside the repository; a recorded run writes in results/"
+        )
     commit = permit.commit if permit else current_commit()
     if state and state.commit != commit:
         raise RunRefused(f"recorded run refused: the run in {directory} began at {state.commit}, HEAD is {commit}")
@@ -422,7 +470,7 @@ def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun,
         if balance < MIN_BALANCE_USD:
             raise RunRefused(f"recorded run refused: the balance is USD {balance:.2f}, under USD {MIN_BALANCE_USD:.2f}")
         directory.mkdir(parents=True, exist_ok=True)
-        state = State(commit=commit, balance_before=balance, finished=())
+        state = State(commit=commit, balance_before=balance, finished=(), is_rehearsal=options.is_rehearsal)
         (directory / STATE).write_text(state.model_dump_json(indent=1) + "\n")
     cost_log = CostLog(directory / COSTS, SPEND_CAP_USD)
     endpoint = Endpoint(ClientFactory("w-guru", cost_log), key, options.base_url)
@@ -435,7 +483,7 @@ def run_recorded(options: Options, report: Callable[[str], None]) -> Manifest | 
     try:
         run.run_stages()
     except Paused as paused:
-        return end_run(run, "paused", paused.stage, paused.reason, is_checked)
+        return end_run(run, "partial", paused.stage, paused.reason, is_checked)
     except Stopped as stopped:
         return end_run(run, "stopped", stopped.stage, stopped.reason, is_checked)
     if options.is_stopping_after_2a:
@@ -453,6 +501,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     arguments = parser.parse_args(argv)
     if arguments.rehearse and not arguments.scratch:
         parser.error("--rehearse needs --scratch")
+    if arguments.scratch and not (arguments.rehearse or arguments.verify):
+        parser.error("--scratch is a rehearsal's or the verify option's; a recorded run writes in results/")
     if arguments.documents and not arguments.rehearse:
         parser.error("--documents is a rehearsal's option")
     if arguments.rehearse and not is_loopback(urlsplit(arguments.rehearse).hostname):
