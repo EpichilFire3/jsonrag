@@ -54,7 +54,7 @@
   "description": "The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None\nfor a rehearsal, which does not check the tree. `status` is the contract's, partial for a pause; `run_state` is what\nthe run reached, paused for a pause (requirement 45). `credit_after` is the closing balance as read, with\n`balance_gap_usd` what the balance fell by less the logged cost; when the run paused, or the closing balance could\nnot be read, it is the opening balance less the logged cost, with `balance_after_estimated` true, `balance_read_at`\nand `balance_gap_usd` None and `has_settled` false.",
   "properties": {
     "schema_version": {
-      "default": "1.0.0",
+      "default": "2.0.0",
       "title": "Schema Version",
       "type": "string"
     },
