@@ -18,12 +18,16 @@ own, each workload holding only the files its queries need (queries.jsonl, query
 sample.json for W-GURU), each query naming one gold operation of its document. The stage 2a runs count tokens under the
 real model tokenizers, so they need the network or a populated Hugging Face cache; their clock never moves and notes the
 steps the stage's limits hold, so a test can see whether W-BIG work began. The preflight runs on the committed plan with
-stage 2a restricted to the W-GURU examples document (ledger ruling R12). Stage 2b's renders are those render_task_texts
-makes for a request task on the examples document; the corpus directory's W-GURU workload holds it (ruling R13).
+stage 2a restricted to the W-GURU examples document (ledger ruling R12). Before any stage step it checks that phase 0's
+40 prompts still count as phase 0 recorded them, which reads phase 0's tasks from the corpus it is given, so its corpus
+is the hand corpus with the real W-GURU documents and query rows of phase 0's tasks copied in from the built corpus,
+unchanged, beside the examples document. Stage 2b's renders are those render_task_texts makes for a request task on the
+examples document; the corpus directory's W-GURU workload holds it (ruling R13).
 """
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -240,9 +244,36 @@ def test_w_big_ratio_defect_stop_keeps_every_w_guru_row(big_stop_run):
     ]
 
 
-def run_examples_preflight(hand_corpus, root):
-    """The preflight over the committed plan with stage 2a restricted to the W-GURU examples document, its records in
-    root / "preflight" and its ceiling record at root / "ceiling.json"."""
+QUERY_FILES = ("queries.jsonl", "query_meta.jsonl", "gold_equiv.jsonl")
+
+
+def read_rows(path):
+    """The rows of one JSON Lines corpus file."""
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+@pytest.fixture(scope="module")
+def preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory):
+    """The hand corpus with phase 0's W-GURU documents and query rows copied in, unchanged, from the built corpus: each
+    document a phase 0 task names, and the rows of each query file whose id is a phase 0 task's, after the hand rows."""
+    root = tmp_path_factory.mktemp("ratio-preflight-corpus")
+    shutil.copytree(hand_corpus, root, dirs_exist_ok=True)
+    tasks = phase_0.read_tasks()
+    task_ids = {task.id for task in tasks}
+    for document in sorted({task.doc for task in tasks}):
+        target = root / "w-guru" / document
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(corpus_root / "w-guru" / document, target)
+    for name in QUERY_FILES:
+        hand_rows = read_rows(root / "w-guru" / name)
+        real_rows = [row for row in read_rows(corpus_root / "w-guru" / name) if row["id"] in task_ids]
+        write_rows(root / "w-guru" / name, [*hand_rows, *real_rows])
+    return root
+
+
+def run_examples_preflight(corpus, root):
+    """The preflight over the committed plan with stage 2a restricted to the W-GURU examples document of `corpus`, its
+    records in root / "preflight" and its ceiling record at root / "ceiling.json"."""
     directory = root / "preflight"
     directory.mkdir()
     reported = []
@@ -250,23 +281,23 @@ def run_examples_preflight(hand_corpus, root):
         COMMITTED_PLAN,
         directory,
         root / "ceiling.json",
-        corpus=hand_corpus,
+        corpus=corpus,
         documents=[GURU_EXAMPLES],
         report=reported.append,
     )
 
 
-def test_preflight_fails_on_a_ratio_defect_naming_the_operation_and_unquoted(hand_corpus, tmp_path):
+def test_preflight_fails_on_a_ratio_defect_naming_the_operation_and_unquoted(preflight_corpus, tmp_path):
     named = re.escape(GURU_EXAMPLES_GET) + r" \S+ unquoted pass \d+ ratio "
     with pytest.raises(PreflightFailed, match=named):
-        run_examples_preflight(hand_corpus, tmp_path)
+        run_examples_preflight(preflight_corpus, tmp_path)
 
 
 @pytest.fixture
-def failed_preflight_records(hand_corpus, tmp_path, list_record_files):
+def failed_preflight_records(preflight_corpus, tmp_path, list_record_files):
     """The records the preflight wrote in its directory when it failed on the examples document."""
     with pytest.raises(PreflightFailed):
-        run_examples_preflight(hand_corpus, tmp_path)
+        run_examples_preflight(preflight_corpus, tmp_path)
     return [read_gate_record(PreflightRecord, path) for path in list_record_files(tmp_path / "preflight")]
 
 
