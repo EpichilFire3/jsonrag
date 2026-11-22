@@ -15,8 +15,9 @@ begins). The test of a balance that never settles therefore asserts the bound ev
 minutes from minute 10, the last one no earlier than minute 58 and no later than minute 70 after the last paid call.
 
 recorded_run.read_last_paid_at gives the time the wait counts from: when the cost log's last row was written, in epoch
-seconds. Whether it reads that from the row or from the file is not specified, so the test of a log with a row brackets
-the append between two readings of the wall clock, one second wider on each side for a time kept to the second.
+seconds. It reads the timestamp column of the last data row (local time, `%Y-%m-%dT%H:%M:%S`, whole seconds, no zone),
+so the test of a log with rows writes the log by hand with two rows at known times and runs with the local time zone
+pinned to UTC: 2026-11-09T12:00:00 UTC is LAST_PAID_AT.
 """
 
 import time
@@ -144,10 +145,23 @@ def test_cost_log_with_no_row_has_no_last_paid_call(tmp_path):
     assert read_last_paid_at(path) is None
 
 
-def test_cost_log_with_a_row_was_last_paid_when_the_row_was_written(tmp_path):
+@pytest.fixture(name="local_time_in_utc")
+def local_time_in_utc_fixture(monkeypatch):
+    """The process's local time zone pinned to UTC for one test, and the previous zone restored after it."""
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_cost_log_with_a_row_was_last_paid_when_the_row_was_written(tmp_path, local_time_in_utc):
     path = tmp_path / "costs.tsv"
-    log = CostLog(path, hard_cap=3.0)
-    before = time.time()
-    log.append(0.25, False, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
-    after = time.time()
-    assert before - 1.0 <= read_last_paid_at(path) <= after + 1.0
+    provider = REPLY_PROVIDER[DEEPSEEK]
+    path.write_text(
+        "timestamp\tcost_usd\testimated\tmodel\tprovider\n"
+        f"2026-11-09T11:50:00\t0.12500000\t0\t{DEEPSEEK}\t{provider}\n"
+        f"2026-11-09T12:00:00\t0.25000000\t0\t{DEEPSEEK}\t{provider}\n",
+        encoding="utf-8",
+    )
+    assert read_last_paid_at(path) == LAST_PAID_AT
