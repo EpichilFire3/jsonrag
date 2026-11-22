@@ -226,11 +226,13 @@ Modules are listed at module level, not file level.
   cost log (`costs.tsv`) and the USD 3.00 cap. `recorded_run.json` names the stages finished, so a rerun after a pause, a
   crash or `--stop-after-2a` continues at the first unfinished stage. A stop or pause ends in `manifest.json` with the
   stage and reason and a non-zero exit; a run that made paid calls waits for billing to settle (10 minutes, then a read
-  every 2 until two agree, at most 60) and records the closing balance and its gap to the logged cost.
+  every 2 until two agree, at most 60) and records the closing balance and its gap to the logged cost. `contracts` holds
+  that manifest (`Manifest`, the run manifest contract with the run's reachability, stage, closing balance and served-by
+  counts beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages and the P1 member.
+  packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment

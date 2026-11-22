@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "FailedCell": {
+      "additionalProperties": false,
+      "description": "A cell still failing after its retries, with the provider's error.",
+      "properties": {
+        "cell": {
+          "title": "Cell",
+          "type": "string"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cell",
+        "error"
+      ],
+      "title": "FailedCell",
+      "type": "object"
+    },
+    "Served": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "pinned_provider": {
+          "title": "Pinned Provider",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "pinned_provider",
+        "provider",
+        "rows"
+      ],
+      "title": "Served",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None\nfor a rehearsal, which does not check the tree; `credit_after` is the closing balance, or the opening one when it\ncould not be read (`balance_read_at` None) or the run paused (`has_settled` false). A paused run's status is the\ncontract's partial.",
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "commit": {
+      "description": "HEAD when the run started.",
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Commit",
+      "type": "string"
+    },
+    "schema_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "By contract name.",
+      "title": "Schema Versions",
+      "type": "object"
+    },
+    "corpus_digest": {
+      "description": "Of the corpus checksum list, SHA256SUMS.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Corpus Digest",
+      "type": "string"
+    },
+    "model_revisions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "By model id.",
+      "title": "Model Revisions",
+      "type": "object"
+    },
+    "config": {
+      "description": "The run configuration file as run, verbatim.",
+      "title": "Config",
+      "type": "string"
+    },
+    "cost_usd": {
+      "description": "Total of the run's cost log.",
+      "minimum": 0,
+      "title": "Cost Usd",
+      "type": "number"
+    },
+    "credit_before": {
+      "description": "OpenRouter credit balance.",
+      "title": "Credit Before",
+      "type": "number"
+    },
+    "credit_after": {
+      "description": "OpenRouter credit balance.",
+      "title": "Credit After",
+      "type": "number"
+    },
+    "diagnostics": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "type": "object"
+      },
+      "description": "Counts by document, then by code.",
+      "title": "Diagnostics",
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "stopped"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "failed_cells": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FailedCell"
+      },
+      "title": "Failed Cells",
+      "type": "array"
+    },
+    "is_rehearsal": {
+      "title": "Is Rehearsal",
+      "type": "boolean"
+    },
+    "was_clean": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Was Clean"
+    },
+    "is_reachable": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Is Reachable"
+    },
+    "integration_branch": {
+      "title": "Integration Branch",
+      "type": "string"
+    },
+    "stage": {
+      "title": "Stage",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "cap_usd": {
+      "title": "Cap Usd",
+      "type": "number"
+    },
+    "balance_read_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Balance Read At"
+    },
+    "has_settled": {
+      "title": "Has Settled",
+      "type": "boolean"
+    },
+    "balance_gap_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Balance Gap Usd"
+    },
+    "served": {
+      "items": {
+        "$ref": "#/$defs/Served"
+      },
+      "title": "Served",
+      "type": "array"
+    },
+    "mismatched_rows": {
+      "title": "Mismatched Rows",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "commit",
+    "schema_versions",
+    "corpus_digest",
+    "model_revisions",
+    "config",
+    "cost_usd",
+    "credit_before",
+    "credit_after",
+    "diagnostics",
+    "status",
+    "failed_cells",
+    "is_rehearsal",
+    "was_clean",
+    "is_reachable",
+    "integration_branch",
+    "stage",
+    "reason",
+    "cap_usd",
+    "balance_read_at",
+    "has_settled",
+    "balance_gap_usd",
+    "served",
+    "mismatched_rows"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

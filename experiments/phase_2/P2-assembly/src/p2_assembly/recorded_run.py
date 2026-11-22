@@ -14,9 +14,9 @@ stages finished, so the same command after a pause, a crash or `--stop-after-2a`
 stage; the stages' own records and response caches mean no finished stage repeats and no cached call is sent again.
 A stop the spec leaves to the user ends the run with its stage and reason in `manifest.json`, status stopped, no
 default chosen and a non-zero exit, and the same command refuses to rerun it: the user decides. A pause is the same
-with status partial, and rerunning the same command resumes it. `manifest.json` is the contract's RunManifest, which
-P1's recorded run writes, with the facts of this run beside it. At the end of a run that made paid calls the
-driver waits for billing to settle and records the closing balance.
+with status partial, and rerunning the same command resumes it. `manifest.json` is this member's Manifest contract:
+the RunManifest P1's recorded run writes, with the facts of this run beside it. At the end of a run that made paid
+calls the driver waits for billing to settle and records the closing balance.
 
 A recorded run writes only in the results directory. A rehearsal runs the same path against a loopback stub, in a scratch
 directory (which a recorded run never resumes, nor a rehearsal a recorded run's), with no key read, no check of the tree
@@ -40,7 +40,6 @@ from pydantic import TypeAdapter
 from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderError
 from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.contracts import RunManifest
 from jsonrag_eval.pinned import PINS, RunPaused
 from jsonrag_eval.runs import (
     INTEGRATION_BRANCH,
@@ -49,12 +48,14 @@ from jsonrag_eval.runs import (
     RunRefused,
     build_manifest,
     check_recordable,
+    read_contract_versions,
     write_manifest,
 )
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.run import CORPUS, find_main_checkout, read_key
 from p2_assembly.bridge_check import run_bridge_check
 from p2_assembly.ceiling import current_commit
+from p2_assembly.contracts import CONTRACTS, Manifest, Served
 from p2_assembly.decision import Decision, DecisionInputError
 from p2_assembly.decision_run import decide_from_records, decide_run
 from p2_assembly.dry_run import SPEND_CAP_USD, Inventory, build_inventory, list_convergence_candidates, run_dry_run
@@ -120,32 +121,6 @@ class State(Frozen):
     balance_before: float
     finished: tuple[str, ...]
     is_rehearsal: bool = False
-
-
-class Served(Frozen):
-    model: str
-    pinned_provider: str
-    provider: str
-    rows: int
-
-
-class Manifest(RunManifest):
-    """The contract manifest, with what this run adds. `was_clean` and `is_reachable` are None for a rehearsal, which
-    does not check the tree; `credit_after` is the closing balance, or the opening one when it could not be read
-    (`balance_read_at` None) or the run paused (`has_settled` false). A paused run's status is the contract's partial."""
-
-    is_rehearsal: bool
-    was_clean: bool | None
-    is_reachable: bool | None
-    integration_branch: str
-    stage: str  # the stage the run ended in
-    reason: str
-    cap_usd: float
-    balance_read_at: str | None
-    has_settled: bool  # two reads of the closing balance agreed
-    balance_gap_usd: float | None  # what the balance fell by, less the logged cost
-    served: list[Served]
-    mismatched_rows: int  # stage 2b rows served by another provider than the pin
 
 
 class Options(NamedTuple):
@@ -402,9 +377,9 @@ def end_run(
         tables={},
         stopped=status == "stopped",
     )
-    contract = build_manifest(REPO, end, RunPermit(commit=run.state.commit))
+    permit = RunPermit(commit=run.state.commit, schema_versions=read_contract_versions(CONTRACTS))
     manifest = Manifest(
-        **contract.model_dump(exclude={"status"}),
+        **build_manifest(REPO, end, permit).model_dump(exclude={"schema_version", "status"}),
         status=status,
         is_rehearsal=run.options.is_rehearsal,
         was_clean=True if is_checked else None,
@@ -445,7 +420,9 @@ def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun,
         raise RunRefused(f"run refused: the run in {directory} is {stopped}; it does not resume until the user decides")
     is_inside = directory.resolve().is_relative_to(REPO.resolve())
     permit = (
-        None if options.is_rehearsal else check_recordable(REPO, outputs=directory if state and is_inside else None)
+        None
+        if options.is_rehearsal
+        else check_recordable(REPO, CONTRACTS, outputs=directory if state and is_inside else None)
     )
     if permit and not is_inside:
         raise RunRefused(
