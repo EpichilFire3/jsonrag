@@ -22,7 +22,7 @@ class Manifest(RunManifest):
     not be read, it is the opening balance less the logged cost, with `balance_after_estimated` true, `balance_read_at`
     and `balance_gap_usd` None and `has_settled` false."""
 
-    schema_version: str = "1.0.0"
+    schema_version: str = "2.0.0"
     run_state: Literal["complete", "paused", "stopped"]
     is_rehearsal: bool
     was_clean: bool | None
@@ -38,6 +38,7 @@ class Manifest(RunManifest):
     balance_gap_usd: float | None
     served: list[Served]
     mismatched_rows: int  # stage 2b rows served by another provider than the pin
+    stage_2b_maximum_minutes: int  # the most its measured ceiling may be (requirement 81)
 
 
 CONTRACTS = (Manifest,)
