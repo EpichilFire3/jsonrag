@@ -187,6 +187,8 @@ def run_stage_2a_worst_case(
         def measure(progress: Callable[[str], None]) -> None:
             for query in document.queries:
                 lists.measure(workload, document, query, progress)
+                if lists.ratio_defects:
+                    raise PreflightFailed("2a list cost ratio under its bound: " + "; ".join(lists.ratio_defects))
 
         times.append(run_bounded("2a", LIST_INDEX_STEP, label, lambda _: lists.prepare(document)))
         times.append(run_bounded("2a", LIST_COST_STEP, f"{label} all {len(document.queries)} queries", measure))

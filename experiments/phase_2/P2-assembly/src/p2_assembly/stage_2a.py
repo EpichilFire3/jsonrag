@@ -589,6 +589,10 @@ def run_stage_2a(
                     lists.prepare(document)
                     for query in document.queries:
                         lists.measure(workload, document, query, limits.progress)
+                        if lists.ratio_defects:
+                            raise HarnessBugError(
+                                "ratio under its bound, a harness defect: " + "; ".join(lists.ratio_defects)
+                            )
                     lists.release(document)
     except HarnessBugError as bug:
         stop = str(bug)

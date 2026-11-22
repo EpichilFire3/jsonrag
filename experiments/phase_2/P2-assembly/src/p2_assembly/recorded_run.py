@@ -223,10 +223,7 @@ class RecordedRun:
     def inventory(self) -> Inventory:
         """Every call the run may send, rendered once for the stages that need it."""
         cells = [*self.plan.cells, *list_convergence_candidates(self.plan)]
-        try:
-            texts = render_task_texts(self.corpus, (*self.plan.request_tasks, *self.plan.factual_tasks), cells)
-        except HarnessBugError as bug:
-            raise Stopped("stage 2b", str(bug)) from bug
+        texts = render_task_texts(self.corpus, (*self.plan.request_tasks, *self.plan.factual_tasks), cells)
         return build_inventory(self.plan, TaskPrompts(self.corpus, self.phase_0), texts, self.phase_0)
 
     def run_stages(self) -> None:
@@ -278,10 +275,19 @@ class RecordedRun:
         except RunPaused as paused:
             raise Paused(stage, str(paused)) from paused
 
+    def read_inventory(self, stage: str) -> Inventory:
+        """The inventory, a render ratio defect (requirement 80) being a stop of `stage`, the stage that is running."""
+        try:
+            return self.inventory
+        except HarnessBugError as bug:
+            raise Stopped(stage, str(bug)) from bug
+
     def run_dry_run(self) -> None:
         self.pass_gate(
             "dry run",
-            lambda: run_dry_run(self.endpoint, self.plan, self.inventory, self.counter, self.cost_log, self.directory),
+            lambda: run_dry_run(
+                self.endpoint, self.plan, self.read_inventory("dry run"), self.counter, self.cost_log, self.directory
+            ),
         )
 
     def run_bridge_check(self) -> None:
@@ -304,7 +310,12 @@ class RecordedRun:
         if status is None or (status.state != "complete" and status.stage != CONVERGENCE_STAGE):
             try:
                 run_stage_2b(
-                    self.endpoint, self.plan, self.inventory, self.directory, self.cost_log, report=self.report
+                    self.endpoint,
+                    self.plan,
+                    self.read_inventory("stage 2b"),
+                    self.directory,
+                    self.cost_log,
+                    report=self.report,
                 )
             except StageRefused as refused:
                 raise Stopped("stage 2b", str(refused)) from refused
@@ -316,7 +327,7 @@ class RecordedRun:
             decision = decide_run(
                 self.endpoint,
                 self.plan,
-                self.inventory,
+                self.read_inventory("decision"),
                 self.directory,
                 self.cost_log,
                 self.phase_0,

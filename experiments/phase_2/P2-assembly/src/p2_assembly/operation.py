@@ -286,17 +286,20 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
     unit = find_operation(graph, operation_id)
     node = copy_inherited(unit, graph)
 
-    minified: dict[int, int] = {}
+    minified: dict[int, Render] = {}  # every ratio and pass bound reads a pass's minified count, so it is made once
 
     def render(expansion: _Expansion, serialisation: Serialisation) -> Render:
         """Not yet round-trip checked: only the render a search keeps is read back, by `finish`."""
+        if serialisation == "minified" and id(expansion) in minified:
+            return minified[id(expansion)]
         text = f"{unit.display_name}\n{write(expansion.tree, serialisation)}"
-        return Render(text, None, count_o200k_tokens(text), inlined=expansion.inlined, tree=expansion.tree)
+        result = Render(text, None, count_o200k_tokens(text), inlined=expansion.inlined, tree=expansion.tree)
+        if serialisation == "minified":
+            minified[id(expansion)] = result
+        return result
 
     def count_minified(expansion: _Expansion) -> int:
-        if id(expansion) not in minified:
-            minified[id(expansion)] = count_o200k_tokens(f"{unit.display_name}\n{write(expansion.tree, 'minified')}")
-        return minified[id(expansion)]
+        return cast(int, render(expansion, "minified").tokens)
 
     def check_ratio(expansion: _Expansion, serialisation: Serialisation, number: int) -> Render:
         """The render, marked when its ratio to the same pass in minified is under the serialisation's bound."""

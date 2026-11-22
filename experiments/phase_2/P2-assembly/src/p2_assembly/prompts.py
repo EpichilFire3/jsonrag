@@ -53,7 +53,7 @@ def render_task_texts(
         graph = OpenApiAdapter(root=corpus / "w-guru").build(source.document, source.uri, source.sha256)
         for operation in sorted(ids):
             rendered = {policy: render_operation(graph, operation, policy) for policy in policies}
-            defects = [d for policy, by_s in rendered.items() for d in ratio_defects(operation, policy, by_s)]
+            defects = [defect for policy in policies for defect in ratio_defects(operation, policy, rendered[policy])]
             if defects:
                 raise HarnessBugError("ratio under its bound: " + "; ".join(defects))
             texts[doc, operation] = {
