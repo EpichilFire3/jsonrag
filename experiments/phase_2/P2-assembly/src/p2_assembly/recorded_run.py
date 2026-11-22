@@ -284,13 +284,15 @@ class RecordedRun:
     def run_bridge_check(self) -> None:
         self.pass_gate("bridge check", lambda: run_bridge_check(self.endpoint, self.phase_0, self.directory))
 
-    def check_status(self) -> None:
-        """Stops or pauses on the stage 2b status the run directory records."""
+    def check_status(self, stage: str) -> None:
+        """Stops or pauses `stage` on the stage 2b status the run directory records, with the status's reason and its
+        own stage (the six-cell stage or the convergence cell), so a stop records the same stage whether it happens in
+        the run or is refused on a rerun."""
         status = read_status(self.directory)
         if status is not None and status.state == "stopped":
-            raise Stopped(f"stage 2b ({status.stage})", status.reason)
+            raise Stopped(stage, f"{status.reason} ({status.stage})")
         if status is not None and status.state == "paused":
-            raise Paused(f"stage 2b ({status.stage})", status.reason)
+            raise Paused(stage, f"{status.reason} ({status.stage})")
 
     def run_stage_2b(self) -> None:
         """Sends the six-cell stage, or resumes it. A status that is the convergence cell's is the decision's to resume:
@@ -303,7 +305,7 @@ class RecordedRun:
                 )
             except StageRefused as refused:
                 raise Stopped("stage 2b", str(refused)) from refused
-        self.check_status()
+        self.check_status("stage 2b")
 
     def run_decision(self) -> None:
         rows = read_operation_rows(self.stage_2a / OPERATION_ROWS)
@@ -320,7 +322,7 @@ class RecordedRun:
             )
         except DecisionInputError as defect:
             raise Stopped("decision", str(defect)) from defect
-        self.check_status()
+        self.check_status("decision")
         (self.directory / DECISION).write_text(json.dumps(asdict(decision), indent=1) + "\n")
 
     def run_verdict(self) -> None:
