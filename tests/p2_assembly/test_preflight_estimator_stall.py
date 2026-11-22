@@ -7,9 +7,14 @@ stage 2a estimator times its units on and its stall rule reads.
 
 The preflight runs once for the module, on the committed experiments/phase_2/P2-assembly/plan_2b.json and the built
 corpus, read-only data read for real, with stage 2a restricted to the small W-GURU document
-sheetlabs.com__vedic-society__1.2__swagger.yaml, as in test_no_spend_preflight.py. Its clock moves 601 seconds, a
-second past the 10-minute stall time, at every read, from whichever thread reads it: any two readings are at least 601
-seconds apart, so every unit the estimator times runs for more than 10 minutes with no progress in between. Every
+sheetlabs.com__vedic-society__1.2__swagger.yaml, as in test_no_spend_preflight.py, where the same run on the real
+clock passes. Here only the clock differs. It moves 601 seconds, a second past the 10-minute stall time, each time the
+preflight reports a line, and at no other time, so the stall rule's progress calls, one for each unit's end, are 601
+seconds apart. A thread other than the one that runs the preflight (the stall rule's watchdog) reads it a further 601
+seconds ahead, so the watchdog finds a stall at its first look. Because the clock never moves while a unit's work
+runs, every unit the estimator times measures 0 seconds, the estimate stays 0, and neither of the estimator's own stops
+can fire: the lower bound never exceeds 200 minutes (requirement 82a) and the ceiling never exceeds 240 (requirement 81).
+A failure of this preflight is the stall rule's. Every
 IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared guard (refuse_connections,
 tests/conftest.py), so a paid call would fail the run and show in the notes. Both Hugging Face variables are unset
 before it runs; the preflight sets them offline itself.
@@ -35,27 +40,36 @@ HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 PAST_THE_STALL_TIME = 601.0
 
 
-class StalledClock:
-    """A clock that moves PAST_THE_STALL_TIME seconds at every read, from any thread."""
+class StallingLines:
+    """The preflight's report and clock: each reported line is kept and moves the clock PAST_THE_STALL_TIME seconds.
+    The thread that built it reads PAST_THE_STALL_TIME seconds per line so far; any other thread reads one
+    PAST_THE_STALL_TIME more."""
 
     def __init__(self) -> None:
-        self.now = 0.0
+        self.lines = []
+        self.runner = threading.get_ident()
         self.lock = threading.Lock()
+
+    def report(self, line: str) -> None:
+        with self.lock:
+            self.lines.append(line)
 
     def __call__(self) -> float:
         with self.lock:
-            self.now += PAST_THE_STALL_TIME
-            return self.now
+            lines = len(self.lines)
+        ahead = 0 if threading.get_ident() == self.runner else 1
+        return PAST_THE_STALL_TIME * (lines + ahead)
 
 
 def run_stalled_preflight(corpus_root, tmp_path_factory, refuse_connections):
-    """The preflight over the committed plan and the small W-GURU document on a StalledClock, with every connection
-    refused: whether it raised PreflightFailed, the connections it attempted, its directory and its ceiling path."""
+    """The preflight over the committed plan and the small W-GURU document, its report and clock a StallingLines, with
+    every connection refused: whether it raised PreflightFailed, the connections it attempted, its directory and its
+    ceiling path."""
     root = tmp_path_factory.mktemp("stalled-preflight")
     directory = root / "preflight"
     directory.mkdir()
     ceiling = root / "ceiling.json"
-    reported = []
+    stalling = StallingLines()
     has_failed = False
     with pytest.MonkeyPatch.context() as patch:
         attempts = refuse_connections(patch)
@@ -68,8 +82,8 @@ def run_stalled_preflight(corpus_root, tmp_path_factory, refuse_connections):
                 ceiling,
                 corpus=corpus_root,
                 documents=[SMALL_W_GURU],
-                report=reported.append,
-                clock=StalledClock(),
+                report=stalling.report,
+                clock=stalling,
             )
         except PreflightFailed:
             has_failed = True
