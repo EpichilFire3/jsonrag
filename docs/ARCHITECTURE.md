@@ -194,7 +194,8 @@ Modules are listed at module level, not file level.
   (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
   cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
   stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
-  minute); `stage_limits` enforces it and the stall rule. Rows (`MeasuredRow`, naming the model
+  minute); `stage_limits` enforces it and the stall rule. A ceiling above `MAXIMUM_MINUTES` (240) pauses the
+  run, once the sample sets it and again on every resume, and changes only by an addendum to the card. Rows (`MeasuredRow`, naming the model
   and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
   (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
   hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
@@ -234,7 +235,7 @@ Modules are listed at module level, not file level.
   rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps
   the opening balance less the logged cost, flagged estimated. `contracts` holds that manifest (`Manifest`, the run
   manifest contract with the run's state, complete, paused or stopped, its reachability, stage, closing balance and
-  served-by counts beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
+  served-by counts and stage 2b's maximum beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both

@@ -1,4 +1,4 @@
-"""Stage 2b's run loop (the P2-assembly spec, requirements 17, 38, 40, 45, 52, 53, 64, 70 and 71): every task of the frozen
+"""Stage 2b's run loop (the P2-assembly spec, requirements 17, 38, 40, 45, 52, 53, 64, 70, 71 and 81): every task of the frozen
 plan goes through every cell on each pinned model, and the anchor is repeated as its own call for the A/A noise floor.
 Nothing is graded here.
 
@@ -14,7 +14,8 @@ included, at its largest) and the ceiling is 120% of that, to the whole minute, 
 The ceiling, the stage and call reached, the logged cost and the state are recorded in `run_status.json`, which a rerun
 reads: a paused run (a provider that did not answer) resumes from the response cache with the ceiling it recorded and
 the time it had left, and a run that stopped, at the ceiling, at a stall, at the spend cap, on a reply from another
-provider than the pin or on a call refused at once, keeps its rows and chooses no default. Only a paused run resumes
+provider than the pin or on a call refused at once, keeps its rows and chooses no default. A ceiling above
+MAXIMUM_MINUTES pauses the run, once the sample has set it and again on every resume. Only a paused run resumes
 (and a "running" one a crash left, with the time persisted as each call was recorded): a rerun over a stopped or
 complete run is refused with RunRefused before anything is written, its record untouched.
 
@@ -54,6 +55,7 @@ CACHE = "response_cache"
 CEILING_STAGE = "ceiling sample"
 SIX_CELL_STAGE = "six-cell stage"
 CONVERGENCE_STAGE = "convergence cell"
+MAXIMUM_MINUTES = 240  # requirement 81: changes only by an addendum to the card, never by an option
 STALL_SECONDS = 600.0  # requirement 40's ten minutes without progress
 PROGRESS_EVERY = 50
 
@@ -71,6 +73,10 @@ class RunRefused(Exception):
         )
         self.state: State = state
         self.reason = reason
+
+
+class CeilingOverMaximum(Exception):
+    """The measured ceiling is above the stage's maximum (requirement 81): the run pauses."""
 
 
 class RunPlanChanged(RunRefused):
@@ -328,7 +334,10 @@ class _Stage:
                         self.send_calls([call for call in self.calls if call.task in self.sampled])
                         self.set_ceiling()
                     self.stage = SIX_CELL_STAGE
+                    self.check_maximum()
                 self.send_calls(self.calls)
+        except CeilingOverMaximum as over:
+            return self.write_status("paused", str(over))
         except StageStopped as stopped:
             self.stage = stopped.stage
             return self.write_status("stopped", stopped.reason)
@@ -349,6 +358,16 @@ class _Stage:
         self.limits.budget_seconds = self.measure_remaining()
         self.write_status("running", "")
         self.report(f"2b ceiling {self.ceiling} min from {len(sampled)} sampled calls (estimate {self.estimate:.0f} s)")
+
+    def check_maximum(self) -> None:
+        """Requirement 81, checked after the sample sets the ceiling and again on every resume (requirement 87), where
+        the recorded ceiling and estimate are read back."""
+        assert self.ceiling is not None and self.estimate is not None
+        if self.ceiling > MAXIMUM_MINUTES:
+            raise CeilingOverMaximum(
+                f"stage 2b projects {self.estimate / 60:.1f} min, so its ceiling of {self.ceiling} min exceeds "
+                f"the maximum of {MAXIMUM_MINUTES} min"
+            )
 
     def send_calls(self, calls: list[Call]) -> None:
         for call in calls:

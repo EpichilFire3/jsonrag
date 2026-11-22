@@ -73,7 +73,7 @@ from p2_assembly.preflight import (
 )
 from p2_assembly.prompts import TaskPrompts, render_task_texts
 from p2_assembly.stage_2a import TokenizerCounter, run_stage_2a, write_result
-from p2_assembly.stage_2b import CONVERGENCE_STAGE, read_rows, read_status, run_stage_2b
+from p2_assembly.stage_2b import CONVERGENCE_STAGE, MAXIMUM_MINUTES, read_rows, read_status, run_stage_2b
 from p2_assembly.stage_2b import RunRefused as StageRefused
 from p2_assembly.verdict import write_verdict
 
@@ -401,6 +401,7 @@ def end_run(
         balance_gap_usd=None,
         served=served,
         mismatched_rows=sum(s.rows for s in served if s.provider != s.pinned_provider),
+        stage_2b_maximum_minutes=MAXIMUM_MINUTES,
     )
     write_manifest(run.directory, manifest)
     if status == "partial":
