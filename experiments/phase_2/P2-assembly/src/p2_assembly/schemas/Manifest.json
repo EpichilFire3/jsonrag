@@ -186,6 +186,10 @@
       "title": "Cap Usd",
       "type": "number"
     },
+    "stage_2a_maximum_minutes": {
+      "title": "Stage 2A Maximum Minutes",
+      "type": "integer"
+    },
     "balance_after_estimated": {
       "title": "Balance After Estimated",
       "type": "boolean"
@@ -253,6 +257,7 @@
     "stage",
     "reason",
     "cap_usd",
+    "stage_2a_maximum_minutes",
     "balance_after_estimated",
     "balance_read_at",
     "has_settled",

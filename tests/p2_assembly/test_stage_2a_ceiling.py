@@ -25,6 +25,7 @@ import pytest
 
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, CeilingError, CeilingRecord, write_record
 from p2_assembly.stage_2a import estimate_stage_2a, run_stage_2a
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 COMMIT = "6303862f4b1e0c2d9a7b5e3f1c8d6a4b2e0f9c7d"
@@ -38,6 +39,8 @@ def record_of(steps, minutes):
         steps=steps,
         sample={step: {SMALL_W_GURU: ["GET /resources"]} for step in steps},
         commit=COMMIT,
+        maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        step_seconds=dict.fromkeys(steps, 0.0),
     )
 
 

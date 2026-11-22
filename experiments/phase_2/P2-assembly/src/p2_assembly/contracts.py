@@ -31,6 +31,7 @@ class Manifest(RunManifest):
     stage: str  # the stage the run ended in
     reason: str
     cap_usd: float
+    stage_2a_maximum_minutes: int  # the wall-clock maximum stage 2a's ceiling had to sit under (requirement 81)
     balance_after_estimated: bool
     balance_read_at: str | None
     has_settled: bool  # two reads of the closing balance agreed

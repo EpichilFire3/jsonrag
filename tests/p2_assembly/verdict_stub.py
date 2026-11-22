@@ -82,6 +82,7 @@ from p2_assembly.stage_2a_tables import (
     Stage2aTables,
 )
 from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 from p2_assembly.tsv import format_tsv
 from p2_assembly.verdict import Inputs
 
@@ -133,6 +134,8 @@ CEILING = CeilingRecord(
     steps=CEILING_STEPS,
     sample={step: {"w-guru-kennel.yaml": ["POST /llm/000"]} for step in CEILING_STEPS},
     commit="9c1e5d7a3b2f4e6d8c0a1b3d5f7e9a2c4b6d8f0e",
+    maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+    step_seconds=dict(zip(CEILING_STEPS, (1000.0, 1000.0, 650.0, 1000.0), strict=True)),
 )
 
 HYPOTHESES = "Pre-registered hypotheses"
