@@ -118,7 +118,11 @@ Modules are listed at module level, not file level.
   copied in, `x-` keys and examples kept) under a reference policy
   (deref-control, pointers, inline-stub, budgeted-1k, 4k, 16k) in each
   serialisation, with its o200k_base token count and its over-budget and
-  over-cap flags; `serialisations` writes the six serialisations (pretty,
+  over-cap flags. A budgeted policy writes only the passes whose minified count
+  could fit its budget in that serialisation (requirement 80's ratio bound) and
+  round-trip checks only the pass it keeps; every written text whose ratio to
+  minified is under its serialisation's bound is a ratio defect
+  (`operation.ratio_defects`). `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
   `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
   first, then every W-BIG operation (`python -m p2_assembly.stage_2a
@@ -140,7 +144,7 @@ Modules are listed at module level, not file level.
   pointers, budgeted-1k x the six serialisations, read from those renders,
   written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
   the 2b task operations, and stops the run on a pretty, minified or unquoted
-  round-trip failure under any policy, or when `--plan plan_2b.json` names another
+  round-trip failure under any policy, on a ratio defect, or when `--plan plan_2b.json` names another
   sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
   any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
   over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
@@ -166,7 +170,7 @@ Modules are listed at module level, not file level.
   `plan_2b` freezes stage 2b before any LLM call: it reads both task records, renders
   every task operation under each 2b policy (round-trip checked per cell), names the sixth cell (the cheapest of
   ts-like, yaml and flat-paths by p95 o200k_base tokens among those that round-trip;
-  a failing pretty, minified or unquoted is a harness-bug stop) and records the
+  a failing pretty, minified or unquoted, or a ratio defect, is a harness-bug stop) and records the
   tasks and the cell list in `plan_2b.json`:
   `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
   `phase_0` imports phase 0's own harness by path, unchanged (its cycles-only stub-minified

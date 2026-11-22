@@ -45,7 +45,7 @@ from p2_assembly.gates import GateRecord, write_gate_record
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import measure_references
 from p2_assembly.phase_0 import Phase0, check_input_tokens, grader_task, hash_harness, load_phase_0
-from p2_assembly.plan_2b import Cell, Plan2b, read_plan
+from p2_assembly.plan_2b import Cell, HarnessBugError, Plan2b, read_plan
 from p2_assembly.prompts import TaskPrompts, hash_factual_prompt, render_task_texts
 from p2_assembly.stage_2a import (
     Document,
@@ -157,6 +157,10 @@ def run_stage_2a_worst_case(
             weights[key] = is_over_cap, sum(references.weights.values())
         return weights[key]
 
+    def check_ratios() -> None:
+        if measurements.ratio_defects:
+            raise PreflightFailed("2a render ratio under its bound: " + "; ".join(measurements.ratio_defects))
+
     def time_operations(workload: Workload, document: Document) -> None:
         label = f"{workload}/{document.name}"
         if document.operations:
@@ -164,11 +168,13 @@ def run_stage_2a_worst_case(
 
             def tables(progress: Callable[[str], None]) -> None:
                 measurements.measure(workload, document.name, document.graph, worst, progress, True)
+                check_ratios()
 
             times.append(run_bounded("2a", TABLES_STEP, f"{label} {worst}", tables))
         if document.fields:
             target = max(document.fields, key=lambda target: weigh(document, target.operation))
             measurements.measure(workload, document.name, document.graph, target.operation, lambda _: None, True)
+            check_ratios()
 
             def fields(progress: Callable[[str], None]) -> None:
                 measurements.judge_field(workload, document, target, progress)
@@ -181,6 +187,8 @@ def run_stage_2a_worst_case(
         def measure(progress: Callable[[str], None]) -> None:
             for query in document.queries:
                 lists.measure(workload, document, query, progress)
+                if lists.ratio_defects:
+                    raise PreflightFailed("2a list cost ratio under its bound: " + "; ".join(lists.ratio_defects))
 
         times.append(run_bounded("2a", LIST_INDEX_STEP, label, lambda _: lists.prepare(document)))
         times.append(run_bounded("2a", LIST_COST_STEP, f"{label} all {len(document.queries)} queries", measure))
@@ -214,7 +222,10 @@ def run_stage_2b_worst_case(
     texts: dict[tuple[str, str], dict[Cell, str]] = {}
 
     def render(_: Callable[[str], None]) -> None:
-        texts.update(render_task_texts(corpus, tasks, cells))
+        try:
+            texts.update(render_task_texts(corpus, tasks, cells))
+        except HarnessBugError as bug:
+            raise PreflightFailed(f"2b render: {bug}") from bug
 
     def tokenise(progress: Callable[[str], None]) -> None:
         inventory = build_inventory(plan, TaskPrompts(corpus, phase_0), texts, phase_0)

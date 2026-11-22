@@ -21,7 +21,7 @@ from p1_retrieval.contracts import Cell as Configuration
 from p1_retrieval.indexes import LOCAL_CALL_TOKENS, Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import KS
 from p1_retrieval.run import CARD, Config
-from p2_assembly.operation import Policy, render_operation
+from p2_assembly.operation import Policy, ratio_defects, render_operation
 from p2_assembly.plan_2b import CANDIDATES, FIXED_CELLS, Cell, PlanNames
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.tsv import format_tsv
@@ -95,6 +95,7 @@ class ListCost:
         self.lists: dict[tuple[Workload, str, Cell, int], list[ListSum]] = defaultdict(list)
         self._scopes: dict[tuple[str, str], Scope] = {}
         self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, int | None]] = {}
+        self.ratio_defects: list[str] = []  # requirement 80: listed operations' renders under their ratio bound
 
     def find_scope(self, document: DocumentLists, configuration: Configuration) -> Scope:
         key = document.name, configuration.id
@@ -116,6 +117,7 @@ class ListCost:
         key = document.name, operation, policy
         if key not in self._tokens:
             renders = render_operation(document.graph, operation, policy)
+            self.ratio_defects += ratio_defects(operation, policy, renders)
             self._tokens[key] = {name: render.tokens for name, render in renders.items()}
         return self._tokens[key][serialisation]
 

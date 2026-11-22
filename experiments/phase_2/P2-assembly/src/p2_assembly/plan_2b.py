@@ -22,7 +22,7 @@ import numpy as np
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.factual_tasks import FactualTask, derive_task_id
-from p2_assembly.operation import Policy, Render, render_operation
+from p2_assembly.operation import Policy, Render, ratio_defects, render_operation
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.tasks import SEED, RequestTask
 
@@ -210,14 +210,21 @@ def check_renders(renders: Iterable[tuple[str, Policy, dict[Serialisation, Rende
 
     Raises HarnessBugError, after reading every render, when a checked pretty, minified or unquoted render has
     `is_round_trip` False. The text is "failed round-trip, so no plan is frozen: " followed by
-    "<operation id> <policy> <serialisation>" for each such render, in input order, joined by "; "."""
-    checks, failures = check_rows(
-        (operation, policy, serialisation, render.tokens, render.is_round_trip)
-        for operation, policy, by_serialisation in renders
-        for serialisation, render in by_serialisation.items()
-    )
+    "<operation id> <policy> <serialisation>" for each such render, in input order, joined by "; ". A render whose
+    ratio to minified is under its bound (requirement 80) raises it the same way, naming each with its pass and ratio."""
+    defects: list[str] = []
+
+    def rows() -> Iterator[CheckedRow]:
+        for operation, policy, by_serialisation in renders:
+            defects.extend(ratio_defects(operation, policy, by_serialisation))
+            for serialisation, render in by_serialisation.items():
+                yield operation, policy, serialisation, render.tokens, render.is_round_trip
+
+    checks, failures = check_rows(rows())
     if failures:
         raise HarnessBugError("failed round-trip, so no plan is frozen: " + "; ".join(failures))
+    if defects:
+        raise HarnessBugError("ratio under its bound, so no plan is frozen: " + "; ".join(defects))
     return checks
 
 
