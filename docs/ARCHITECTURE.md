@@ -229,8 +229,8 @@ Modules are listed at module level, not file level.
   made paid calls then waits for billing to settle (10 minutes, then a read every 2 until two agree, at most 60) and
   rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps
   the opening balance less the logged cost, flagged estimated. `contracts` holds that manifest (`Manifest`, the run
-  manifest contract with the run's reachability, stage, closing balance and served-by counts beside it), versioned and
-  schema-exported to `schemas/` like the packages' contracts.
+  manifest contract with the run's state, complete, paused or stopped, its reachability, stage, closing balance and
+  served-by counts beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both

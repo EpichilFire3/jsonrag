@@ -14,7 +14,7 @@ stages finished, so the same command after a pause, a crash or `--stop-after-2a`
 stage; the stages' own records and response caches mean no finished stage repeats and no cached call is sent again.
 A stop the spec leaves to the user ends the run with its stage and reason in `manifest.json` as it happens, status
 stopped, no default chosen and a non-zero exit, and the same command refuses to rerun it: the user decides. A pause is
-the same with status partial, and rerunning the same command resumes it. `manifest.json` is this
+the same with status partial (run state paused), and rerunning the same command resumes it. `manifest.json` is this
 member's Manifest contract: the RunManifest P1's recorded run writes, with the facts of this run beside it. Once it is
 written, a run that made paid calls waits for billing to settle and rewrites it with the closing balance.
 
@@ -371,6 +371,7 @@ def end_run(
     manifest = Manifest(
         **build_manifest(REPO, end, permit).model_dump(exclude={"schema_version", "status"}),
         status=status,
+        run_state="paused" if status == "partial" else status,
         is_rehearsal=run.options.is_rehearsal,
         was_clean=True if is_checked else None,
         is_reachable=True if is_checked else None,

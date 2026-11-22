@@ -1,6 +1,7 @@
 """Data contracts of the P2-assembly experiment, versioned on the product's terms."""
 
 from pathlib import Path
+from typing import Literal
 
 from jsonrag.contracts import Frozen
 from jsonrag_eval.contracts import RunManifest
@@ -15,12 +16,14 @@ class Served(Frozen):
 
 class Manifest(RunManifest):
     """The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None
-    for a rehearsal, which does not check the tree. A paused run's status is the contract's partial. `credit_after` is
-    the closing balance as read, with `balance_gap_usd` what the balance fell by less the logged cost; when the run
-    paused, or the closing balance could not be read, it is the opening balance less the logged cost, with
-    `balance_after_estimated` true, `balance_read_at` and `balance_gap_usd` None and `has_settled` false."""
+    for a rehearsal, which does not check the tree. `status` is the contract's, partial for a pause; `run_state` is what
+    the run reached, paused for a pause (requirement 45). `credit_after` is the closing balance as read, with
+    `balance_gap_usd` what the balance fell by less the logged cost; when the run paused, or the closing balance could
+    not be read, it is the opening balance less the logged cost, with `balance_after_estimated` true, `balance_read_at`
+    and `balance_gap_usd` None and `has_settled` false."""
 
     schema_version: str = "1.0.0"
+    run_state: Literal["complete", "paused", "stopped"]
     is_rehearsal: bool
     was_clean: bool | None
     is_reachable: bool | None

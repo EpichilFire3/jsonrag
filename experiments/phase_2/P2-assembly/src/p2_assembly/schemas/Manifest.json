@@ -51,7 +51,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None\nfor a rehearsal, which does not check the tree. A paused run's status is the contract's partial. `credit_after` is\nthe closing balance as read, with `balance_gap_usd` what the balance fell by less the logged cost; when the run\npaused, or the closing balance could not be read, it is the opening balance less the logged cost, with\n`balance_after_estimated` true, `balance_read_at` and `balance_gap_usd` None and `has_settled` false.",
+  "description": "The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None\nfor a rehearsal, which does not check the tree. `status` is the contract's, partial for a pause; `run_state` is what\nthe run reached, paused for a pause (requirement 45). `credit_after` is the closing balance as read, with\n`balance_gap_usd` what the balance fell by less the logged cost; when the run paused, or the closing balance could\nnot be read, it is the opening balance less the logged cost, with `balance_after_estimated` true, `balance_read_at`\nand `balance_gap_usd` None and `has_settled` false.",
   "properties": {
     "schema_version": {
       "default": "1.0.0",
@@ -134,6 +134,15 @@
       },
       "title": "Failed Cells",
       "type": "array"
+    },
+    "run_state": {
+      "enum": [
+        "complete",
+        "paused",
+        "stopped"
+      ],
+      "title": "Run State",
+      "type": "string"
     },
     "is_rehearsal": {
       "title": "Is Rehearsal",
@@ -232,6 +241,7 @@
     "diagnostics",
     "status",
     "failed_cells",
+    "run_state",
     "is_rehearsal",
     "was_clean",
     "is_reachable",
