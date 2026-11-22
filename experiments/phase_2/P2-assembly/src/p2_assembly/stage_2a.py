@@ -473,6 +473,7 @@ def estimate_stage_2a(
         for query in draw_sample([target.query for target in document.fields]):
             operation = next(target.operation for target in document.fields if target.query == query)
             if (workload, document.name, operation) not in judged.field_renders:
+                report(f"ceiling: rendering {document.name} {operation} for the field step")
                 judged.measure(workload, document.name, document.graph, operation, lambda _: None, True)
 
     def run_fields(label: str, query: str) -> None:

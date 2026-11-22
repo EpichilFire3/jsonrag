@@ -75,6 +75,7 @@ from p2_assembly.prompts import TaskPrompts, render_task_texts
 from p2_assembly.stage_2a import TokenizerCounter, run_stage_2a, write_result
 from p2_assembly.stage_2b import CONVERGENCE_STAGE, read_rows, read_status, run_stage_2b
 from p2_assembly.stage_2b import RunRefused as StageRefused
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 from p2_assembly.verdict import write_verdict
 
 CARD = Path(__file__).parents[2]
@@ -381,6 +382,7 @@ def end_run(
         stage=stage,
         reason=reason,
         cap_usd=SPEND_CAP_USD,
+        stage_2a_maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
         balance_after_estimated=True,
         balance_read_at=None,
         has_settled=False,

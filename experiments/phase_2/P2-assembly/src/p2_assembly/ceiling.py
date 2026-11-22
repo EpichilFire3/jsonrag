@@ -2,6 +2,9 @@
 10% sample of its own units, the time is extrapolated by each document's unit count, and the ceiling is 120% of the
 total, rounded up to the whole minute. The estimate is written as a record the stage reads its ceiling from.
 
+Requirements 81 to 82a: the record holds stage 2a's maximum beside the ceiling, a ceiling above it is refused, and the
+estimator stops, with no ceiling, once 120% of the lower bound its timed units already give exceeds the maximum.
+
 A later step joins by being a `TimedStep` in the estimator's list and a name in `STAGE_2A_STEPS`."""
 
 import json
@@ -10,9 +13,11 @@ import random
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
+
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 
 SEED = 20261109
 SAMPLE_PERCENT = 10
@@ -38,6 +43,10 @@ class CeilingError(Exception):
     """Stage 2a has no usable ceiling record; the message names what is missing."""
 
 
+class EstimatorStopped(Exception):
+    """The units timed so far already put 120% of their lower bound above stage 2a's maximum (requirement 82a)."""
+
+
 @dataclass(frozen=True)
 class CeilingRecord:
     estimate_seconds: float
@@ -45,6 +54,8 @@ class CeilingRecord:
     steps: tuple[str, ...]  # the steps that were timed
     sample: Mapping[str, Mapping[str, Sequence[str]]]  # per step, per document, the units timed
     commit: str
+    maximum_minutes: int = STAGE_2A_MAXIMUM_MINUTES
+    step_seconds: Mapping[str, float] = field(default_factory=dict)  # each step's extrapolated time
 
     @property
     def ceiling_seconds(self) -> float:
@@ -68,6 +79,12 @@ def current_commit() -> str:
     return result.stdout.strip()
 
 
+def describe_projection(step_seconds: Mapping[str, float], ceiling: int, maximum: int) -> str:
+    """Each step's projected minutes, the ceiling and the maximum (requirement 81)."""
+    steps = "".join(f"\n  {name}: {seconds / 60:.1f} min" for name, seconds in step_seconds.items())
+    return f"stage 2a's projection:{steps}\n  ceiling: {ceiling} min\n  maximum: {maximum} min"
+
+
 def estimate_ceiling(
     steps: Sequence[TimedStep],
     commit: str,
@@ -75,24 +92,45 @@ def estimate_ceiling(
     report: Callable[[str], None] = print,
 ) -> CeilingRecord:
     """Time every step on its sample and extrapolate: a document's time is its sample's mean time per unit by its
-    unit count, plus its one-time preparation."""
-    total = 0.0
+    unit count. Each unit's end is reported. After each, the extrapolation of the units timed so far is a lower bound
+    on the final estimate (what is not yet timed adds nothing); when 120% of it exceeds the maximum, EstimatorStopped
+    is raised naming the steps timed, with the rest untimed. The last unit's end is not checked: the estimate is then
+    final, and the record holds it for the preflight to judge."""
+    step_seconds: dict[str, float] = {}
     sample: dict[str, dict[str, list[str]]] = {}
+    untimed = sum(len(draw_sample(units)) for step in steps for units in step.units.values())
     for step in steps:
         sample[step.name] = {}
         step_total = 0.0
         for document, units in step.units.items():
             drawn = draw_sample(units)
             sample[step.name][document] = drawn
-            if not drawn:
-                continue
             started = clock()
-            for unit in drawn:
+            for number, unit in enumerate(drawn, 1):
+                unit_started = clock()
                 step.run(document, unit)
-            step_total += (clock() - started) / len(drawn) * len(units)
+                report(
+                    f"ceiling: {step.name} {document} unit {number}/{len(drawn)} {unit}: {clock() - unit_started:.1f} s"
+                )
+                untimed -= 1
+                # With every unit timed there is no estimate left to spare: the record is written and its ceiling judged.
+                if not untimed:
+                    continue
+                bound = sum(step_seconds.values()) + step_total + (clock() - started) / number * len(units)
+                if ceiling_minutes(bound) > STAGE_2A_MAXIMUM_MINUTES:
+                    timed = ", ".join([*step_seconds, step.name])
+                    raise EstimatorStopped(
+                        f"the estimator stopped: steps timed {timed}; lower bound {bound / 60:.1f} min, 120% of it "
+                        f"above the maximum of {STAGE_2A_MAXIMUM_MINUTES} min"
+                    )
+            if drawn:
+                step_total += (clock() - started) / len(drawn) * len(units)
         report(f"ceiling: step {step.name} extrapolates {step_total:.1f} s")
-        total += step_total
-    return CeilingRecord(total, ceiling_minutes(total), tuple(step.name for step in steps), sample, commit)
+        step_seconds[step.name] = step_total
+    total = sum(step_seconds.values())
+    return CeilingRecord(
+        total, ceiling_minutes(total), tuple(step_seconds), sample, commit, STAGE_2A_MAXIMUM_MINUTES, step_seconds
+    )
 
 
 def write_record(record: CeilingRecord, path: Path) -> None:
@@ -103,6 +141,8 @@ def write_record(record: CeilingRecord, path: Path) -> None:
         "steps": list(record.steps),
         "sample": record.sample,
         "commit": record.commit,
+        "maximum_minutes": record.maximum_minutes,
+        "step_seconds": record.step_seconds,
     }
     path.write_text(json.dumps(body, indent=2) + "\n")
 
@@ -120,9 +160,16 @@ def read_ceiling(path: Path, required: Sequence[str] = STAGE_2A_STEPS) -> Ceilin
             tuple(body["steps"]),
             body["sample"],
             str(body["commit"]),
+            int(body["maximum_minutes"]),
+            body["step_seconds"],
         )
     except (ValueError, KeyError, TypeError) as error:
         raise CeilingError(f"ceiling record at {path} is unreadable ({type(error).__name__}: {error})") from error
+    if record.ceiling_minutes > STAGE_2A_MAXIMUM_MINUTES:
+        raise CeilingError(
+            f"ceiling record at {path} is above stage 2a's maximum\n"
+            + describe_projection(record.step_seconds, record.ceiling_minutes, STAGE_2A_MAXIMUM_MINUTES)
+        )
     missing = [step for step in required if step not in record.steps]
     if missing:
         raise CeilingError(f"ceiling record at {path} did not time: {', '.join(missing)}")
