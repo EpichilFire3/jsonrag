@@ -10,8 +10,9 @@ corpus, read-only data read for real, with stage 2a restricted to the small W-GU
 sheetlabs.com__vedic-society__1.2__swagger.yaml, as in test_no_spend_preflight.py, where the same run on the real
 clock passes. Here only the clock differs. It moves 601 seconds, a second past the 10-minute stall time, each time the
 preflight reports a line, and at no other time, so the stall rule's progress calls, one for each unit's end, are 601
-seconds apart. A thread other than the one that runs the preflight (the stall rule's watchdog) reads it a further 601
-seconds ahead, so the watchdog finds a stall at its first look. Because the clock never moves while a unit's work
+seconds apart, and the stall rule, whether its progress call or its watchdog finds it, stops the estimator only after
+a unit's line has been printed. The lines printed from the estimator's start are those that came after the thread
+running the preflight first read the clock. Because the clock never moves while a unit's work
 runs, every unit the estimator times measures 0 seconds, the estimate stays 0, and neither of the estimator's own stops
 can fire: the lower bound never exceeds 200 minutes (requirement 82a) and the ceiling never exceeds 240 (requirement 81).
 A failure of this preflight is the stall rule's. Every
@@ -41,24 +42,29 @@ PAST_THE_STALL_TIME = 601.0
 
 
 class StallingLines:
-    """The preflight's report and clock: each reported line is kept and moves the clock PAST_THE_STALL_TIME seconds.
-    The thread that built it reads PAST_THE_STALL_TIME seconds per line so far; any other thread reads one
-    PAST_THE_STALL_TIME more."""
+    """The preflight's report and clock: each reported line moves the clock PAST_THE_STALL_TIME seconds, and every
+    thread reads PAST_THE_STALL_TIME seconds per line so far. Each line is kept with how many times the thread that
+    built it (the one running the preflight) had read the clock when the line came."""
 
     def __init__(self) -> None:
-        self.lines = []
+        self.line_reads = []
+        self.reads = 0
         self.runner = threading.get_ident()
         self.lock = threading.Lock()
 
-    def report(self, line: str) -> None:
+    def report(self, _line: str) -> None:
         with self.lock:
-            self.lines.append(line)
+            self.line_reads.append(self.reads)
 
     def __call__(self) -> float:
         with self.lock:
-            lines = len(self.lines)
-        ahead = 0 if threading.get_ident() == self.runner else 1
-        return PAST_THE_STALL_TIME * (lines + ahead)
+            self.reads += 1 if threading.get_ident() == self.runner else 0
+            return PAST_THE_STALL_TIME * len(self.line_reads)
+
+    def count_lines_after_first_read(self) -> int:
+        """The lines reported after the thread running the preflight first read the clock: from the estimator's start,
+        the only part of the preflight that reads this clock."""
+        return sum(1 for reads in self.line_reads if reads > 0)
 
 
 def run_stalled_preflight(corpus_root, tmp_path_factory, refuse_connections):
@@ -87,7 +93,13 @@ def run_stalled_preflight(corpus_root, tmp_path_factory, refuse_connections):
             )
         except PreflightFailed:
             has_failed = True
-    return SimpleNamespace(has_failed=has_failed, attempts=list(attempts), directory=directory, ceiling=ceiling)
+    return SimpleNamespace(
+        has_failed=has_failed,
+        attempts=list(attempts),
+        directory=directory,
+        ceiling=ceiling,
+        estimator_lines=stalling.count_lines_after_first_read(),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -116,3 +128,10 @@ def test_preflight_stopped_by_a_stalled_estimator_records_a_failure_and_no_paid_
 
 def test_preflight_stopped_by_a_stalled_estimator_opens_no_network_connection(stalled_preflight):
     assert stalled_preflight.attempts == []
+
+
+def test_preflight_prints_the_estimators_progress_line_for_a_unit_before_the_stall_stop(stalled_preflight):
+    # Criterion 4: a progress line when each unit ends. The stall comes only after a unit's line has moved the clock,
+    # so at least the first unit's line was printed while the estimator ran; how many units end before the stop
+    # depends on whether a unit's progress call comes before or after its line, which the spec does not say.
+    assert stalled_preflight.estimator_lines >= 1
