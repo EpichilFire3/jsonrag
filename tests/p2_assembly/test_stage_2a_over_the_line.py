@@ -168,17 +168,15 @@ def inline_stub_records(huge_measurements, read_table):
 
 def inline_stub_cells(measurements, serialisation):
     """The measured inline-stub cells of one serialisation, one per operation."""
-    return [
-        cell for cell in measurements.cells if cell.policy == "inline-stub" and cell.serialisation == serialisation
-    ]
+    return [cell for cell in measurements.cells if cell.policy == "inline-stub" and cell.serialisation == serialisation]
 
 
 @pytest.mark.parametrize("serialisation", ALWAYS_WRITTEN)
 def test_cell_of_a_render_over_the_line_keeps_its_o200k_base_count_alone(serialisation, huge_measurements):
     cells = inline_stub_cells(huge_measurements, serialisation)
-    assert [
-        (sorted(cell.tokens), cell.tokens["o200k_base"] >= 221_264) for cell in cells if cell.is_over_the_line
-    ] == [(["o200k_base"], True)]
+    assert [(sorted(cell.tokens), cell.tokens["o200k_base"] >= 221_264) for cell in cells if cell.is_over_the_line] == [
+        (["o200k_base"], True)
+    ]
 
 
 @pytest.mark.parametrize("serialisation", RULED_OUT)
@@ -188,9 +186,7 @@ def test_cell_ruled_out_by_the_bound_has_no_token_count(serialisation, huge_meas
 
 
 @pytest.mark.parametrize("serialisation", SIX)
-def test_cell_of_a_render_over_the_line_marks_round_trip_and_coverage_not_applicable(
-    serialisation, huge_measurements
-):
+def test_cell_of_a_render_over_the_line_marks_round_trip_and_coverage_not_applicable(serialisation, huge_measurements):
     cells = inline_stub_cells(huge_measurements, serialisation)
     assert [(cell.is_round_trip, cell.coverage) for cell in cells if cell.is_over_the_line] == [(None, None)]
 
@@ -251,9 +247,7 @@ def test_cell_table_coverage_is_over_sendable_renders_with_its_denominator(seria
     )
 
 
-def test_share_table_x_share_includes_an_operation_whose_anchor_render_is_over_the_line(
-    huge_measurements, read_table
-):
+def test_share_table_x_share_includes_an_operation_whose_anchor_render_is_over_the_line(huge_measurements, read_table):
     _, records = read_table(huge_measurements.share_table())
     assert [float(record["extension_token_share"]) for record in records if record["workload"] == "w-big"] == [
         pytest.approx(0.5, abs=FRACTION)

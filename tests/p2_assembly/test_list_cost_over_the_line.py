@@ -81,9 +81,7 @@ QUERY = Query(
 def huge_cost(tmp_path_factory):
     """ListCost over the huge document's one query, the document prepared, measured and released."""
     cost = ListCost(CELLS, cache=tmp_path_factory.mktemp("embeddings"))
-    lists = SimpleNamespace(
-        name=NAME, graph=OpenApiAdapter().build(copy.deepcopy(HUGE), NAME, SHA), queries=[QUERY]
-    )
+    lists = SimpleNamespace(name=NAME, graph=OpenApiAdapter().build(copy.deepcopy(HUGE), NAME, SHA), queries=[QUERY])
     progress = []
     cost.prepare(lists)
     cost.measure(WORKLOAD, lists, QUERY, progress.append)
