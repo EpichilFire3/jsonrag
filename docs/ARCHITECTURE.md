@@ -218,8 +218,23 @@ Modules are listed at module level, not file level.
   uncorrected contrast over a task subset.
   `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
   the typed row and raising `OperationRowsError` naming the path and line.
+  `recorded_run` is the one command that runs the card as a recorded run (`python -m p2_assembly.recorded_run
+  [--stop-after-2a | --verify | --rehearse <loopback URL> --scratch <dir> [--documents NAME ...]]`): it refuses a tree
+  that is dirty or not reachable from `development` (`jsonrag_eval.runs.check_recordable`), reads the OpenRouter key into
+  the process only and the balance (under USD 3.00 refuses), then runs the preflight, stage 2a, the dry run, the bridge
+  check, stage 2b, `decision_run.decide_run` and the verdict into `experiments/phase_2/P2-assembly/results/`, under one
+  cost log (`costs.tsv`) and the USD 3.00 cap. `recorded_run.json` names the stages finished, so a rerun after a pause, a
+  crash or `--stop-after-2a` continues at the first unfinished stage. A stop or pause is written to `manifest.json` as
+  it happens, with the stage and reason and a non-zero exit, and the same command refuses to rerun a stop. A run that
+  made paid calls then waits for billing to settle (10 minutes, then a read every 2 until two agree, at most 60) and
+  rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps
+  the opening balance less the logged cost, flagged estimated. `contracts` holds that manifest (`Manifest`, the run
+  manifest contract with the run's state, complete, paused or stopped, its reachability, stage, closing balance and
+  served-by counts beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
+  `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
+  loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages and the P1 member.
+  packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
