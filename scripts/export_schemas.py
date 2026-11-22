@@ -2,10 +2,10 @@
 
 Run after changing a contract: uv run scripts/export_schemas.py
 """
-import jsonrag_eval.contracts as evaluation
-import p1_retrieval.contracts as p1
 
 import jsonrag.contracts as product
+import jsonrag_eval.contracts as evaluation
+import p1_retrieval.contracts as p1
 
 
 def main() -> None:
