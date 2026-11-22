@@ -36,11 +36,13 @@ THRESHOLDS = (4_000, 8_000)
 
 
 class ListSum(NamedTuple):
-    """One query's list at one k under one cell: its o200k_base tokens, None when it holds a render with no text
-    (over the node cap or a library failure), and whether it is shorter than k."""
+    """One query's list at one k under one cell: its o200k_base tokens, None when it holds a render with no count,
+    whether it is shorter than k, and whether every render it lacks a count for was left unwritten as over the line
+    (requirement 79) rather than being over the node cap or a library failure."""
 
     tokens: int | None
     is_short: bool
+    is_unwritten: bool = False
 
 
 class DocumentLists(Protocol):
@@ -94,7 +96,7 @@ class ListCost:
         )
         self.lists: dict[tuple[Workload, str, Cell, int], list[ListSum]] = defaultdict(list)
         self._scopes: dict[tuple[str, str], Scope] = {}
-        self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, int | None]] = {}
+        self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, tuple[int | None, bool]]] = {}
         self.ratio_defects: list[str] = []  # requirement 80: listed operations' renders under their ratio bound
 
     def find_scope(self, document: DocumentLists, configuration: Configuration) -> Scope:
@@ -113,12 +115,15 @@ class ListCost:
 
     def _count(
         self, document: DocumentLists, operation: str, policy: Policy, serialisation: Serialisation
-    ) -> int | None:
+    ) -> tuple[int | None, bool]:
+        """The render's o200k_base tokens and whether it was left unwritten as over the line."""
         key = document.name, operation, policy
         if key not in self._tokens:
             renders = render_operation(document.graph, operation, policy)
             self.ratio_defects += ratio_defects(operation, policy, renders)
-            self._tokens[key] = {name: render.tokens for name, render in renders.items()}
+            self._tokens[key] = {
+                name: (render.tokens, render.outcome == "over the line") for name, render in renders.items()
+            }
         return self._tokens[key][serialisation]
 
     def measure(
@@ -135,8 +140,11 @@ class ListCost:
                 sizes = [self._count(document, operation, cell.policy, cell.serialisation) for operation in listed]
                 for k in KS:
                     top = sizes[:k]
-                    total = None if None in top else sum(size for size in top if size is not None)
-                    self.lists[workload, configuration.id, cell, k].append(ListSum(total, len(top) < k))
+                    missing = [is_unwritten for tokens, is_unwritten in top if tokens is None]
+                    total = None if missing else sum(tokens for tokens, _ in top if tokens is not None)
+                    self.lists[workload, configuration.id, cell, k].append(
+                        ListSum(total, len(top) < k, bool(missing) and all(missing))
+                    )
 
     def release(self, document: DocumentLists) -> None:
         """Drops what the document's queries needed, so one document's index is held at a time."""
@@ -148,16 +156,20 @@ class ListCost:
     def table(self) -> str:
         """One row per workload, configuration, 2b cell and k. A list holding a render with no text is counted in
         `over_cap_lists`, counts as fitting no budget in the shares and is left out of the mean and p95 (requirement
-        31). The statistics run over every list, a short one summed as it is (requirement 78), and again over the
+        31); one whose missing renders were all left unwritten as over the line is counted in `unwritten_lists`
+        instead, and is otherwise treated the same (requirement 84a). A list of renders over the line that were
+        counted is summed as it is. The statistics run over every list, a short one summed as it is (requirement 78), and again over the
         full-length lists alone."""
         header = ["workload", "configuration", "policy", "serialisation", "k", "lists", "over_cap_lists", "short_lists"]
         stats = ["mean", "p95", *(f"share_above_{limit}" for limit in THRESHOLDS)]
-        header += stats + [f"full_{name}" for name in stats]
+        header += stats + [f"full_{name}" for name in stats] + ["unwritten_lists"]
         rows: list[list[object]] = []
         for (workload, configuration, cell, k), lists in sorted(self.lists.items()):
-            over_cap = sum(item.tokens is None for item in lists)
+            unwritten = sum(item.is_unwritten for item in lists)
+            over_cap = sum(item.tokens is None for item in lists) - unwritten
             row: list[object] = [workload, configuration, cell.policy, cell.serialisation, k, len(lists)]
             row += [over_cap, sum(item.is_short for item in lists)]
             row += summarise_lists(lists) + summarise_lists([item for item in lists if not item.is_short])
+            row.append(unwritten)
             rows.append(row)
         return format_tsv(header, rows)

@@ -345,12 +345,12 @@ class Measurements:
         header += [f"{stat}_{name}" for name in COUNTED for stat in ("median", "p95", "max")]
         header += [f"fit_{budget // 1000}k" for budget in BUDGETS.values()]
         header += ["round_trip_share", "coverage_mean", "coverage_operations"]
-        header += ["over_the_line", "unwritten", "sendable"]
+        header += ["over_the_line", "unwritten", "sendable", "fit_operations"]
         rows = []
         for (workload, policy, serialisation), cells in sorted(groups.items()):
             # Requirement 84a: o200k_base statistics run over every render with a count, the other three tokenizers,
             # fit, round-trip and coverage over the sendable renders alone. Fit keeps the renders with no text in its
-            # denominator, as a render that fits no budget; `sendable` is the denominator of the rest.
+            # denominator, as a render that fits no budget; `fit_operations` and `sendable` are the denominators.
             counted = [cell for cell in cells if cell.tokens is not None]
             sendable = [cell for cell in counted if not cell.is_over_the_line]
             over_the_line = sum(cell.is_over_the_line for cell in cells)
@@ -377,7 +377,7 @@ class Measurements:
             coverages = [cell.coverage for cell in sendable if cell.coverage is not None]
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
             row.append(len(coverages))
-            row += [over_the_line, unwritten, len(sendable)]
+            row += [over_the_line, unwritten, len(sendable), fit_operations]
             rows.append(row)
         return format_tsv(header, rows)
 
