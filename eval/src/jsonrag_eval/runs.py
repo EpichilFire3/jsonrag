@@ -95,19 +95,14 @@ def check_recordable(repo: Path, contracts: Sequence[type[Contract]] = (), outpu
     )
 
 
-def finish_run(repo: Path, directory: Path, end: RunEnd, permit: RunPermit | None) -> RunManifest | None:
-    """Write what a recorded run owes (permit from check_recordable), and nothing for a scratch run
-    (permit None). A run writes the finished cells' tables and its manifest, whether complete, partial
-    or stopped, and never a verdict: VERDICT.md is written after the R analysis, by the P1 member, and
-    only for a complete run. A run that failed cells and was then stopped by the cap is `stopped`, with
-    its failed cells listed."""
-    if permit is None:
-        return None
+def build_manifest(repo: Path, end: RunEnd, permit: RunPermit) -> RunManifest:
+    """The contract manifest of a run that ended as `end` says, from the commit the permit names. A run that failed
+    cells and was then stopped by the cap is `stopped`, with its failed cells listed."""
     status = "stopped" if end.stopped else "partial" if end.failed_cells else "complete"
     counts: dict[str, Counter[str]] = {}
     for diagnostic in end.diagnostics:
         counts.setdefault(diagnostic.document, Counter())[diagnostic.code] += 1
-    manifest = RunManifest(
+    return RunManifest(
         commit=permit.commit,
         schema_versions=read_contract_versions() | dict(permit.schema_versions),
         corpus_digest=hashlib.sha256((repo / CORPUS_CHECKSUMS).read_bytes()).hexdigest(),
@@ -120,8 +115,22 @@ def finish_run(repo: Path, directory: Path, end: RunEnd, permit: RunPermit | Non
         status=status,
         failed_cells=end.failed_cells,
     )
+
+
+def write_manifest(directory: Path, manifest: RunManifest) -> None:
+    (directory / "manifest.json").write_text(manifest.model_dump_json(indent=2) + "\n")
+
+
+def finish_run(repo: Path, directory: Path, end: RunEnd, permit: RunPermit | None) -> RunManifest | None:
+    """Write what a recorded run owes (permit from check_recordable), and nothing for a scratch run
+    (permit None). A run writes the finished cells' tables and its manifest, whether complete, partial
+    or stopped, and never a verdict: VERDICT.md is written after the R analysis, by the P1 member, and
+    only for a complete run."""
+    if permit is None:
+        return None
+    manifest = build_manifest(repo, end, permit)
     (directory / "results").mkdir(parents=True, exist_ok=True)
     for cell, table in end.tables.items():
         (directory / "results" / f"{cell}.tsv").write_text(table)
-    (directory / "manifest.json").write_text(manifest.model_dump_json(indent=2) + "\n")
+    write_manifest(directory, manifest)
     return manifest
