@@ -15,9 +15,10 @@ class Served(Frozen):
 
 class Manifest(RunManifest):
     """The contract manifest of the recorded P2 run, with what this run adds. `was_clean` and `is_reachable` are None
-    for a rehearsal, which does not check the tree; `credit_after` is the closing balance, or the opening one when it
-    could not be read (`balance_read_at` None) or the run paused (`has_settled` false). A paused run's status is the
-    contract's partial."""
+    for a rehearsal, which does not check the tree. A paused run's status is the contract's partial. `credit_after` is
+    the closing balance as read, with `balance_gap_usd` what the balance fell by less the logged cost; when the run
+    paused, or the closing balance could not be read, it is the opening balance less the logged cost, with
+    `balance_after_estimated` true, `balance_read_at` and `balance_gap_usd` None and `has_settled` false."""
 
     schema_version: str = "1.0.0"
     is_rehearsal: bool
@@ -27,9 +28,10 @@ class Manifest(RunManifest):
     stage: str  # the stage the run ended in
     reason: str
     cap_usd: float
+    balance_after_estimated: bool
     balance_read_at: str | None
     has_settled: bool  # two reads of the closing balance agreed
-    balance_gap_usd: float | None  # what the balance fell by, less the logged cost
+    balance_gap_usd: float | None
     served: list[Served]
     mismatched_rows: int  # stage 2b rows served by another provider than the pin
 

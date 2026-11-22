@@ -12,11 +12,11 @@ the run is refused. The stages are the preflight, stage 2a, the dry run, the bri
 rule with the convergence cell, and the verdict. Each writes its results when it ends and `recorded_run.json` names the
 stages finished, so the same command after a pause, a crash or `--stop-after-2a` continues from the first unfinished
 stage; the stages' own records and response caches mean no finished stage repeats and no cached call is sent again.
-A stop the spec leaves to the user ends the run with its stage and reason in `manifest.json`, status stopped, no
-default chosen and a non-zero exit, and the same command refuses to rerun it: the user decides. A pause is the same
-with status partial, and rerunning the same command resumes it. `manifest.json` is this member's Manifest contract:
-the RunManifest P1's recorded run writes, with the facts of this run beside it. At the end of a run that made paid
-calls the driver waits for billing to settle and records the closing balance.
+A stop the spec leaves to the user ends the run with its stage and reason in `manifest.json` as it happens, status
+stopped, no default chosen and a non-zero exit, and the same command refuses to rerun it: the user decides. A pause is
+the same with status partial, and rerunning the same command resumes it. `manifest.json` is this
+member's Manifest contract: the RunManifest P1's recorded run writes, with the facts of this run beside it. Once it is
+written, a run that made paid calls waits for billing to settle and rewrites it with the closing balance.
 
 A recorded run writes only in the results directory. A rehearsal runs the same path against a loopback stub, in a scratch
 directory (which a recorded run never resumes, nor a rehearsal a recorded run's), with no key read, no check of the tree
@@ -351,28 +351,18 @@ def verify(directory: Path, plan: Path, report: Callable[[str], None]) -> bool:
 def end_run(
     run: RecordedRun, status: Literal["complete", "stopped", "partial"], stage: str, reason: str, is_checked: bool
 ) -> Manifest:
-    """Writes the manifest through the contract's builder and writer, with the closing balance once settled; a paused
-    (partial) run reads it once and does not wait."""
+    """Writes the manifest through the contract's builder and writer when the run ends, the closing balance estimated,
+    so that a process killed while billing settles still leaves a stop on disk for start to refuse. Then, unless the
+    run paused (its settled read comes when the resumed run completes), rewrites it with the settled closing balance."""
     cost = run.cost_log.total
-    endpoint = run.endpoint
-    read = lambda: endpoint.factory.credit(endpoint.api_key, endpoint.base_url)
-    after: Settlement | None = None
-    try:
-        if status == "partial":
-            after = Settlement(read(), datetime.now(UTC).isoformat(timespec="seconds"), False)
-        else:
-            last_paid = None if run.options.is_rehearsal else read_last_paid_at(run.cost_log.path)
-            after = wait_for_settlement(read, last_paid)
-    except ProviderError as failed:
-        reason = f"{reason}; the closing balance could not be read: {failed}".lstrip("; ")
-    served = count_served(run.directory)
     before = run.state.balance_before
+    served = count_served(run.directory)
     end = RunEnd(
         config=PLAN.read_text(),
         model_revisions={model: pin.provider for model, pin in PINS.items()},
         cost_usd=cost,
         credit_before=before,
-        credit_after=after.balance if after else before,
+        credit_after=before - cost,
         diagnostics=(),
         tables={},
         stopped=status == "stopped",
@@ -388,12 +378,33 @@ def end_run(
         stage=stage,
         reason=reason,
         cap_usd=SPEND_CAP_USD,
-        balance_read_at=after.read_at if after else None,
-        has_settled=after.has_settled if after else False,
-        balance_gap_usd=(before - after.balance - cost) if after else None,
+        balance_after_estimated=True,
+        balance_read_at=None,
+        has_settled=False,
+        balance_gap_usd=None,
         served=served,
         mismatched_rows=sum(s.rows for s in served if s.provider != s.pinned_provider),
     )
+    write_manifest(run.directory, manifest)
+    if status == "partial":
+        return manifest
+    endpoint = run.endpoint
+    last_paid = None if run.options.is_rehearsal else read_last_paid_at(run.cost_log.path)
+    try:
+        after = wait_for_settlement(lambda: endpoint.factory.credit(endpoint.api_key, endpoint.base_url), last_paid)
+    except ProviderError as failed:
+        unread = f"{reason}; the closing balance could not be read: {failed}".lstrip("; ")
+        manifest = manifest.model_copy(update={"reason": unread})
+    else:
+        manifest = manifest.model_copy(
+            update={
+                "credit_after": after.balance,
+                "balance_after_estimated": False,
+                "balance_read_at": after.read_at,
+                "has_settled": after.has_settled,
+                "balance_gap_usd": before - after.balance - cost,
+            }
+        )
     write_manifest(run.directory, manifest)
     return manifest
 
