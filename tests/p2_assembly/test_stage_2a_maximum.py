@@ -82,6 +82,7 @@ def record_of(minutes):
         sample={step: {SMALL_W_GURU: ["GET /resources"]} for step in STAGE_2A_STEPS},
         commit=COMMIT,
         maximum_minutes=MAXIMUM,
+        step_seconds=dict.fromkeys(STAGE_2A_STEPS, minutes * 50.0 / len(STAGE_2A_STEPS)),
     )
 
 
