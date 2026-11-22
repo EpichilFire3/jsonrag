@@ -29,6 +29,9 @@ RATIO_BOUNDS: dict[Serialisation, float] = {
     "ts-like": 0.95,
     "flat-paths": 0.95,
 }
+# Requirement 79: the smallest context window among the carried LLMs (gpt-oss-20b). A render above it is over the line.
+LINE = 131_072
+ALWAYS_WRITTEN: tuple[Serialisation, ...] = ("minified", "pretty")  # so every operation has a size under each policy
 NODE_CAP = 2_000_000  # requirement 31: an expansion past this is recorded as over the cap and not rendered
 
 _LIBRARY_ERRORS = (KeyError, ValueError, TypeError, AttributeError)  # what _retrieve_ref and the traversal raise
@@ -40,20 +43,23 @@ JsonObject = dict[str, JsonValue]
 class Render:
     text: str
     is_round_trip: bool | None  # None when over the cap: there is no text to read back
-    tokens: int | None  # None when over the cap: no count a reader could take for a real one
+    tokens: int | None  # None when over the cap or unwritten: no count a reader could take for a real one
     is_over_budget: bool = False
     is_over_cap: bool = False
     library_failure: str | None = None  # the library's error when deref-control cannot process the operation
     ratio_defect: str | None = None  # "pass <n> ratio <r>" when its tokens over minified's are under the bound
+    is_over_the_line: bool = False  # requirement 79: counted when written, no text and no count when unwritten
     inlined: frozenset[str] = frozenset()  # pointers of the components whose content the render holds
     tree: JsonValue = field(default=None, compare=False, repr=False)  # the object as written, None without text
 
     @property
-    def outcome(self) -> Literal["rendered", "over the node cap", "library failure"]:
-        """What became of the render: text, or why there is none."""
+    def outcome(self) -> Literal["rendered", "over the node cap", "library failure", "over the line"]:
+        """What became of the render: text, or why there is none. A render over the line that was counted has text."""
         if self.library_failure:
             return "library failure"
-        return "over the node cap" if self.is_over_cap else "rendered"
+        if self.is_over_cap:
+            return "over the node cap"
+        return "over the line" if self.is_over_the_line and self.tokens is None else "rendered"
 
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
@@ -302,7 +308,10 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         return cast(int, render(expansion, "minified").tokens)
 
     def check_ratio(expansion: _Expansion, serialisation: Serialisation, number: int) -> Render:
-        """The render, marked when its ratio to the same pass in minified is under the serialisation's bound."""
+        """The render, marked when its ratio to the same pass in minified is under the serialisation's bound. A
+        serialisation the minified count rules out as over the line is not written (requirement 79)."""
+        if serialisation not in ALWAYS_WRITTEN and count_minified(expansion) > LINE / RATIO_BOUNDS[serialisation]:
+            return Render("", None, None, is_over_the_line=True)
         result = render(expansion, serialisation)
         bound = RATIO_BOUNDS.get(serialisation)
         ratio = cast(int, result.tokens) / count_minified(expansion)
@@ -311,6 +320,10 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         return result
 
     def finish(result: Render, serialisation: Serialisation) -> Render:
+        if result.is_over_the_line:
+            return result
+        if cast(int, result.tokens) > LINE:  # counted and never read back: requirement 79
+            return replace(result, is_over_the_line=True)
         body = result.text.partition("\n")[2]
         return replace(result, is_round_trip=is_round_trip(body, result.tree, serialisation))
 

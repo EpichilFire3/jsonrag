@@ -83,7 +83,8 @@ DOCUMENT_POLICIES: tuple[Policy, ...] = ("deref-control", "inline-stub")
 
 class Cell(NamedTuple):
     """One operation rendered in one cell. `tokens` is None for a render with no text (over the node cap, or a
-    library failure), which fits no budget and joins no token statistic."""
+    library failure) or left unwritten as over the line, which fits no budget and joins no token statistic. A render
+    over the line that was written has its o200k_base count alone (requirement 79)."""
 
     workload: Workload
     policy: Policy
@@ -91,6 +92,7 @@ class Cell(NamedTuple):
     tokens: Mapping[str, int] | None
     is_round_trip: bool | None
     coverage: float | None  # None when the operation's parameters, body and 2xx responses reach no component
+    is_over_the_line: bool = False
 
 
 class DocumentRender(NamedTuple):
@@ -99,7 +101,7 @@ class DocumentRender(NamedTuple):
     document: str
     policy: Policy
     tokens: int | None  # o200k_base; None for a render with no text
-    outcome: Literal["rendered", "over the node cap", "library failure"]
+    outcome: Literal["rendered", "over the node cap", "library failure", "over the line"]
 
 
 class FieldResult(NamedTuple):
@@ -111,7 +113,7 @@ class FieldResult(NamedTuple):
     pointer: str
     policy: Policy
     serialisation: Serialisation
-    render: Literal["rendered", "over the node cap", "library failure"]
+    render: Literal["rendered", "over the node cap", "library failure", "over the line"]
     is_visible: bool
 
 
@@ -297,13 +299,17 @@ class Measurements:
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
                 if render.tokens is None:
-                    self.cells.append(Cell(workload, policy, serialisation, None, None, None))
+                    self.cells.append(Cell(workload, policy, serialisation, None, None, None, render.is_over_the_line))
+                    continue
+                if render.is_over_the_line:
+                    tokens = {"o200k_base": render.tokens}
+                    self.cells.append(Cell(workload, policy, serialisation, tokens, None, None, True))
                     continue
                 coverage = _coverage(render, references)
                 tokens = {"o200k_base": render.tokens, **self.counter.count_others(render.text)}
                 self.cells.append(Cell(workload, policy, serialisation, tokens, render.is_round_trip, coverage))
             first = next(iter(renders.values()))
-            if (outcome := first.outcome) != "rendered":
+            if (outcome := first.outcome) not in ("rendered", "over the line"):
                 self.excluded.append(Excluded(workload, document, name, policy, outcome, first.library_failure or ""))
             if policy == "inline-stub":
                 stub = renders["minified"]
@@ -339,21 +345,39 @@ class Measurements:
         header += [f"{stat}_{name}" for name in COUNTED for stat in ("median", "p95", "max")]
         header += [f"fit_{budget // 1000}k" for budget in BUDGETS.values()]
         header += ["round_trip_share", "coverage_mean", "coverage_operations"]
+        header += ["over_the_line", "unwritten", "sendable"]
         rows = []
         for (workload, policy, serialisation), cells in sorted(groups.items()):
-            measured = [cell for cell in cells if cell.tokens is not None]
-            row: list[object] = [workload, policy, serialisation, len(cells), len(cells) - len(measured)]
+            # Requirement 84a: o200k_base statistics run over every render with a count, the other three tokenizers,
+            # fit, round-trip and coverage over the sendable renders alone. Fit keeps the renders with no text in its
+            # denominator, as a render that fits no budget; `sendable` is the denominator of the rest.
+            counted = [cell for cell in cells if cell.tokens is not None]
+            sendable = [cell for cell in counted if not cell.is_over_the_line]
+            over_the_line = sum(cell.is_over_the_line for cell in cells)
+            unwritten = over_the_line - (len(counted) - len(sendable))
+            row: list[object] = [
+                workload,
+                policy,
+                serialisation,
+                len(cells),
+                len(cells) - len(counted) - unwritten,
+            ]
             for name in COUNTED:
-                counts = [cell.tokens[name] for cell in measured if cell.tokens]
+                counts = [cell.tokens[name] for cell in (counted if name == "o200k_base" else sendable) if cell.tokens]
                 row += [f"{stat:.0f}" if stat is not None else "" for stat in _summary(counts)]
-            o200k = [cell.tokens["o200k_base"] for cell in measured if cell.tokens]
-            row += [f"{sum(count <= budget for count in o200k) / len(cells):.4f}" for budget in BUDGETS.values()]
+            o200k = [cell.tokens["o200k_base"] for cell in sendable if cell.tokens]
+            fit_operations = len(cells) - over_the_line
+            row += [
+                f"{sum(count <= budget for count in o200k) / fit_operations:.4f}" if fit_operations else ""
+                for budget in BUDGETS.values()
+            ]
             row.append(
-                f"{sum(cell.is_round_trip is True for cell in measured) / len(measured):.4f}" if measured else ""
+                f"{sum(cell.is_round_trip is True for cell in sendable) / len(sendable):.4f}" if sendable else ""
             )
-            coverages = [cell.coverage for cell in measured if cell.coverage is not None]
+            coverages = [cell.coverage for cell in sendable if cell.coverage is not None]
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
             row.append(len(coverages))
+            row += [over_the_line, unwritten, len(sendable)]
             rows.append(row)
         return format_tsv(header, rows)
 

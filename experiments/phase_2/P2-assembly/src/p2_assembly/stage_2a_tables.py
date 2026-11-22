@@ -76,7 +76,7 @@ class FieldRow(NamedTuple):
     pointer: str
     policy: Policy
     serialisation: Serialisation
-    render: Literal["rendered", "over the node cap", "library failure"]
+    render: Literal["rendered", "over the node cap", "library failure", "over the line"]
     visibility: Literal["visible", "not-visible"]
 
 
