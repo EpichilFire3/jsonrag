@@ -8,6 +8,7 @@ breadcrumb as P1 measured it."""
 import tomllib
 from collections import defaultdict
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
@@ -21,7 +22,7 @@ from p1_retrieval.contracts import Cell as Configuration
 from p1_retrieval.indexes import LOCAL_CALL_TOKENS, Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import KS
 from p1_retrieval.run import CARD, Config
-from p2_assembly.operation import Policy, ratio_defects, render_operation
+from p2_assembly.operation import Policy, Render, ratio_defects, render_operation
 from p2_assembly.plan_2b import CANDIDATES, FIXED_CELLS, Cell, PlanNames
 from p2_assembly.serialisations import Serialisation
 from p2_assembly.tsv import format_tsv
@@ -96,7 +97,7 @@ class ListCost:
         )
         self.lists: dict[tuple[Workload, str, Cell, int], list[ListSum]] = defaultdict(list)
         self._scopes: dict[tuple[str, str], Scope] = {}
-        self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, tuple[int | None, bool]]] = {}
+        self._tokens: dict[tuple[str, str, Policy], dict[Serialisation, Render]] = {}
         self.ratio_defects: list[str] = []  # requirement 80: listed operations' renders under their ratio bound
 
     def find_scope(self, document: DocumentLists, configuration: Configuration) -> Scope:
@@ -113,17 +114,13 @@ class ListCost:
         for configuration in CARRIED:
             self.find_scope(document, configuration)
 
-    def _count(
-        self, document: DocumentLists, operation: str, policy: Policy, serialisation: Serialisation
-    ) -> tuple[int | None, bool]:
-        """The render's o200k_base tokens and whether it was left unwritten as over the line."""
+    def _render(self, document: DocumentLists, operation: str, policy: Policy, serialisation: Serialisation) -> Render:
+        """The operation's render, its text dropped: list cost reads only its count and what became of it."""
         key = document.name, operation, policy
         if key not in self._tokens:
             renders = render_operation(document.graph, operation, policy)
             self.ratio_defects += ratio_defects(operation, policy, renders)
-            self._tokens[key] = {
-                name: (render.tokens, render.outcome == "over the line") for name, render in renders.items()
-            }
+            self._tokens[key] = {name: replace(render, text="", tree=None) for name, render in renders.items()}
         return self._tokens[key][serialisation]
 
     def measure(
@@ -137,11 +134,11 @@ class ListCost:
             )
             listed = [scope.segments[hit.position].units[0] for hit in ranked]
             for cell in self.cells:
-                sizes = [self._count(document, operation, cell.policy, cell.serialisation) for operation in listed]
+                renders = [self._render(document, operation, cell.policy, cell.serialisation) for operation in listed]
                 for k in KS:
-                    top = sizes[:k]
-                    missing = [is_unwritten for tokens, is_unwritten in top if tokens is None]
-                    total = None if missing else sum(tokens for tokens, _ in top if tokens is not None)
+                    top = renders[:k]
+                    missing = [render.outcome == "over the line" for render in top if render.tokens is None]
+                    total = None if missing else sum(render.tokens or 0 for render in top)
                     self.lists[workload, configuration.id, cell, k].append(
                         ListSum(total, len(top) < k, bool(missing) and all(missing))
                     )
