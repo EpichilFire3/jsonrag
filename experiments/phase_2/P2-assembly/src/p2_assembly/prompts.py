@@ -13,9 +13,9 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.clients import ChatMessage
 from jsonrag_eval.queries import load_queries
 from p2_assembly.factual_tasks import FactualTask
-from p2_assembly.operation import Policy, render_operation
+from p2_assembly.operation import Policy, ratio_defects, render_operation
 from p2_assembly.phase_0 import Phase0
-from p2_assembly.plan_2b import Cell
+from p2_assembly.plan_2b import Cell, HarnessBugError
 from p2_assembly.tasks import RequestTask
 
 FACTUAL_SYSTEM = (
@@ -41,7 +41,7 @@ def render_task_texts(
     corpus: Path, tasks: Iterable[Task], cells: Iterable[Cell]
 ) -> dict[tuple[str, str], dict[Cell, str]]:
     """(document, operation id) to the text of the operation in each cell. A cell with no text (over the node cap)
-    is left out."""
+    is left out. Raises HarnessBugError for a render whose ratio to minified is under its bound (requirement 80)."""
     wanted = list(cells)
     policies: list[Policy] = list(dict.fromkeys(cell.policy for cell in wanted))
     operations: dict[str, set[str]] = defaultdict(set)
@@ -53,6 +53,9 @@ def render_task_texts(
         graph = OpenApiAdapter(root=corpus / "w-guru").build(source.document, source.uri, source.sha256)
         for operation in sorted(ids):
             rendered = {policy: render_operation(graph, operation, policy) for policy in policies}
+            defects = [d for policy, by_s in rendered.items() for d in ratio_defects(operation, policy, by_s)]
+            if defects:
+                raise HarnessBugError("ratio under its bound: " + "; ".join(defects))
             texts[doc, operation] = {
                 cell: render.text
                 for cell in wanted

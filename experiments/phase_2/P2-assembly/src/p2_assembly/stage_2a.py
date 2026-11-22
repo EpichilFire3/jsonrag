@@ -47,6 +47,7 @@ from p2_assembly.operation import (
     find_operation,
     is_field_visible,
     measure_references,
+    ratio_defects,
     render_operation,
 )
 from p2_assembly.operation_rows import OPERATION_ROWS, ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
@@ -256,6 +257,7 @@ class Measurements:
         self.operation_rows: list[OperationRow] = []
         self.document_renders: list[DocumentRender] = []  # W-BIG's pretty renders under DOCUMENT_POLICIES
         self.failures: list[str] = []  # requirement 32: pretty, minified or unquoted renders that failed round-trip
+        self.ratio_defects: list[str] = []  # requirement 80: renders whose tokens over minified's are under the bound
         self.fields: list[FieldResult] = []
         self.field_renders: dict[tuple[str, str, str], dict[tuple[Policy, Serialisation], Render]] = {}
         self.fields_judged = 0
@@ -287,6 +289,7 @@ class Measurements:
                 (operation_id, policy, serialisation, render.tokens, render.is_round_trip)
                 for serialisation, render in renders.items()
             )
+            self.ratio_defects += ratio_defects(operation_id, policy, renders)
             if workload == "w-big" and policy in DOCUMENT_POLICIES:
                 pretty = renders["pretty"]
                 self.document_renders.append(DocumentRender(document, policy, pretty.tokens, pretty.outcome))
@@ -521,7 +524,8 @@ def run_stage_2a(
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
     that was running. A pretty, minified or unquoted render that fails round-trip under any policy stops the run
-    when its operation is measured, W-BIG's included. Given the frozen plan's names, a sixth cell the rows name
+    when its operation is measured, W-BIG's included, as does a render whose ratio to minified is under its serialisation's
+    bound (requirement 80). Given the frozen plan's names, a sixth cell the rows name
     differently from the plan's stops it when W-GURU is complete, before any W-BIG operation is measured. Either is
     the result's `stop`, and the tables and rows measured so far are kept. A run over the whole corpus (no
     `documents`) needs the plan; a subset may omit it. The sixth cell is compared only when every task operation of
@@ -558,6 +562,10 @@ def run_stage_2a(
                         if measurements.failures:
                             raise HarnessBugError(
                                 "failed round-trip, a harness bug: " + "; ".join(measurements.failures)
+                            )
+                        if measurements.ratio_defects:
+                            raise HarnessBugError(
+                                "ratio under its bound, a harness defect: " + "; ".join(measurements.ratio_defects)
                             )
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")

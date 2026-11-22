@@ -62,7 +62,7 @@ from p2_assembly.dry_run import SPEND_CAP_USD, Inventory, build_inventory, list_
 from p2_assembly.gates import Endpoint, GateStopped
 from p2_assembly.operation_rows import OPERATION_ROWS, read_operation_rows
 from p2_assembly.phase_0 import Phase0, load_phase_0
-from p2_assembly.plan_2b import Cell, read_plan, read_plan_names
+from p2_assembly.plan_2b import Cell, HarnessBugError, read_plan, read_plan_names
 from p2_assembly.preflight import (
     OffMachineRequest,
     PreflightFailed,
@@ -223,7 +223,10 @@ class RecordedRun:
     def inventory(self) -> Inventory:
         """Every call the run may send, rendered once for the stages that need it."""
         cells = [*self.plan.cells, *list_convergence_candidates(self.plan)]
-        texts = render_task_texts(self.corpus, (*self.plan.request_tasks, *self.plan.factual_tasks), cells)
+        try:
+            texts = render_task_texts(self.corpus, (*self.plan.request_tasks, *self.plan.factual_tasks), cells)
+        except HarnessBugError as bug:
+            raise Stopped("stage 2b", str(bug)) from bug
         return build_inventory(self.plan, TaskPrompts(self.corpus, self.phase_0), texts, self.phase_0)
 
     def run_stages(self) -> None:
