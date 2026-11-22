@@ -17,7 +17,9 @@ total_credits alone shows. refuse_off_loopback refuses any connection off this m
 
 A run ended with end_run and no paid call reads the balance once for its closing balance (no settle wait). The opening
 balance is the stub's one scripted credits answer, USD 3.25, and the closing one its standing answer, USD 3.00: USD 0.25
-spent by the balance against USD 0 logged.
+spent by the balance against USD 0 logged. A run whose closing credits request has no answer (the stub answers 404)
+cannot read its closing balance: the manifest records the opening balance less the USD 0 logged, marked estimated,
+with no read time, not settled and no gap.
 
 A resumed recorded run starts over a results/ directory that already holds the run state (recorded_run.STATE, written
 as the State the driver reads back) of a run begun at the toy repository's HEAD: a recorded run's own state resumes, and
@@ -153,6 +155,16 @@ def end_recorded_run(recorded):
 
 
 @pytest.fixture
+def end_unread_run(recorded):
+    """Start the recorded run with an opening balance of USD 3.25 and end it stopped with no answer to the closing
+    credits request: once the one scripted answer is used, the stub answers 404 with an error body, a status
+    requirement 53 does not retry. The manifest end_run returns."""
+    recorded.stub.answer_credits(TOTAL_CREDITS, OPENING_USAGE)
+    run, is_checked = start(recorded.options, lambda _line: None)
+    return end_run(run, "stopped", STOP_STAGE, STOP_REASON, is_checked)
+
+
+@pytest.fixture
 def resume_recorded(recorded, toy_repo):
     """Start the recorded run over its directory holding the state of a run begun at the toy repository's HEAD with the
     preflight and stage 2a finished, recorded as a rehearsal's or a recorded run's as given, at a balance of USD 10;
@@ -231,6 +243,19 @@ def test_recorded_run_manifest_records_the_balance_before_and_after_the_run(end_
 
 def test_recorded_run_manifest_records_the_gap_between_the_balance_spent_and_the_logged_cost(end_recorded_run):
     assert end_recorded_run().balance_gap_usd in (pytest.approx(0.25), pytest.approx(-0.25))
+
+
+def test_recorded_run_closing_balance_read_is_not_estimated(end_recorded_run):
+    assert end_recorded_run().balance_after_estimated is False
+
+
+def test_recorded_run_closing_balance_left_unread_is_the_opening_one_estimated(end_unread_run):
+    assert (end_unread_run.credit_after, end_unread_run.balance_after_estimated) == (pytest.approx(3.25), True)
+
+
+def test_recorded_run_closing_balance_left_unread_records_no_read(end_unread_run):
+    read = (end_unread_run.balance_read_at, end_unread_run.has_settled, end_unread_run.balance_gap_usd)
+    assert read == (None, False, None)
 
 
 def test_recorded_run_manifest_counts_the_stage_2b_rows_served_off_their_pin(end_recorded_run, read_row_kinds):

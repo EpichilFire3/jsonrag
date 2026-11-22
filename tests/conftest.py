@@ -300,7 +300,7 @@ def refuse_off_loopback(monkeypatch):
 
 
 @pytest.fixture(name="refuse_off_loopback_with", scope="session")
-def refuse_off_loopback_with_fixture():
+def off_loopback_refusal_fixture():
     """refuse_off_loopback, for a fixture of another scope than one test: call it with a MonkeyPatch it holds for as
     long as the guard should stand, and read the refused addresses from the list it returns."""
     return partial(refuse_connections, allows=is_on_loopback)
