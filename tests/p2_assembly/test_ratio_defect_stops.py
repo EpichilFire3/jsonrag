@@ -25,6 +25,14 @@ and sample.json entries of phase 0's tasks copied in from the built corpus, unch
 Stage 2b's renders are those render_task_texts makes for a request task on the examples document; the corpus directory's
 W-GURU workload holds it (ruling R13).
 
+Stage 2a's list cost renders each W-GURU decision query's own document's top operations under the 2b cells, which is a
+render of its own beside the gold operation's: the wide document has 12 operations (over the 10 that put its query in the
+decision set), GET /clean0 to /clean10, each shaped as the pets document's clean operation, and GET /x, the examples
+document's operation, so a list of up to 20 holds all 12 and so holds the defective GET /x. The query names GET /clean0
+as gold, so the one defective render belongs to a non-gold operation, which stage 2a's own pass over the gold operations
+never measures. Stage 2a over the pets document then the wide document stops naming GET /x, and the preflight over the
+wide document fails naming it (ledger ruling R21).
+
 The recorded run reads those renders once, as its inventory, for the stages that send them. Its stage 2b stop is arranged
 as a rehearsal's resume after the bridge check (the state, recorded_run.STATE, written as the State it reads back, with
 the preflight, stage 2a, the dry run and the bridge check finished, and a row stage 2b had written in its rows file): the
@@ -33,10 +41,10 @@ is the hand corpus (ledger ruling R19). The stub is the shared provider stub sta
 connection guard refuses every connection off this machine's loopback.
 """
 
+import copy
 import json
 import re
 import shutil
-import subprocess
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -58,6 +66,8 @@ GURU_EXAMPLES = "guru-examples.json"
 GURU_PETS = "guru-pets.json"
 BIG_EXAMPLES = "big-examples.json"
 BIG_PETS = "big-pets.json"
+GURU_WIDE = "guru-wide.json"
+WIDE_DEFECT_OPERATION = f"{GURU_WIDE}#/paths/~1x/get"
 GURU_EXAMPLES_GET = "guru-examples.json#/paths/~1x/get"
 BIG_EXAMPLES_GET = "big-examples.json#/paths/~1x/get"
 GURU_PETS_GET = "guru-pets.json#/paths/~1pets/get"
@@ -193,21 +203,20 @@ def merge_sample_entries(root, corpus_root, documents):
     hand_path.write_text(json.dumps(hand), encoding="utf-8")
 
 
-@pytest.fixture(scope="module")
-def preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory, hand_stage_2a):
-    """The hand corpus with phase 0's W-GURU documents, query rows and sample entries copied in, unchanged, from the
-    built corpus: the rows of each query file whose id is a phase 0 task's, after the hand rows, each document a phase 0
-    task or one of those query rows names, and each such document's sample.json entry with its quartile, after the hand
-    entries (load_queries refuses a W-GURU query whose document sample.json gives no quartile)."""
+def build_preflight_corpus(hand_root, corpus_root, phase_0, tmp_path_factory, write_rows):
+    """The hand corpus at hand_root with phase 0's W-GURU documents, query rows and sample entries copied in, unchanged,
+    from the built corpus: the rows of each query file whose id is a phase 0 task's, after the hand rows, each document a
+    phase 0 task or one of those query rows names, and each such document's sample.json entry with its quartile, after
+    the hand entries (load_queries refuses a W-GURU query whose document sample.json gives no quartile)."""
     root = tmp_path_factory.mktemp("ratio-preflight-corpus")
-    shutil.copytree(hand_corpus, root, dirs_exist_ok=True)
+    shutil.copytree(hand_root, root, dirs_exist_ok=True)
     tasks = phase_0.read_tasks()
     task_ids = {task.id for task in tasks}
     named = {task.doc for task in tasks}
     for name in QUERY_FILES:
         hand_rows = read_json_rows(root / "w-guru" / name)
         real_rows = [row for row in read_json_rows(corpus_root / "w-guru" / name) if row["id"] in task_ids]
-        hand_stage_2a.write_rows(root / "w-guru" / name, [*hand_rows, *real_rows])
+        write_rows(root / "w-guru" / name, [*hand_rows, *real_rows])
         if name == "queries.jsonl":
             named |= {row["doc"] for row in real_rows}
     for document in sorted(named):
@@ -218,8 +227,14 @@ def preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory, hand_s
     return root
 
 
-def run_examples_preflight(corpus, root):
-    """The preflight over the committed plan with stage 2a restricted to the W-GURU examples document of `corpus`, its
+@pytest.fixture(scope="module")
+def preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory, hand_stage_2a):
+    """The hand corpus with phase 0's W-GURU documents, query rows and sample entries copied in."""
+    return build_preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory, hand_stage_2a.write_rows)
+
+
+def run_preflight_over(corpus, root, documents):
+    """The preflight over the committed plan with stage 2a restricted to the W-GURU documents given of `corpus`, its
     records in root / "preflight" and its ceiling record at root / "ceiling.json"."""
     directory = root / "preflight"
     directory.mkdir()
@@ -229,9 +244,14 @@ def run_examples_preflight(corpus, root):
         directory,
         root / "ceiling.json",
         corpus=corpus,
-        documents=[GURU_EXAMPLES],
+        documents=documents,
         report=reported.append,
     )
+
+
+def run_examples_preflight(corpus, root):
+    """The preflight over the W-GURU examples document of `corpus`."""
+    run_preflight_over(corpus, root, [GURU_EXAMPLES])
 
 
 def test_preflight_fails_on_a_ratio_defect_naming_the_operation_and_unquoted(preflight_corpus, tmp_path):
@@ -252,6 +272,73 @@ def test_preflight_failed_on_a_ratio_defect_records_that_it_did_not_pass(failed_
     assert [record.has_passed for record in failed_preflight_records] == [False]
 
 
+def build_wide_document(examples_document):
+    """A document of 12 operations, over the 10 that make its query a decision query: GET /clean0 to /clean10, each
+    shaped as the pets document's clean operation, and GET /x, the examples document's own operation."""
+    clean = PETS_DOCUMENT["paths"]["/pets"]["get"]
+    paths = {}
+    for number in range(11):
+        paths[f"/clean{number}"] = {"get": {**copy.deepcopy(clean), "operationId": f"listClean{number}"}}
+    paths["/x"] = copy.deepcopy(examples_document["paths"]["/x"])
+    return {"openapi": "3.0.3", "info": {"title": "Hand wide", "version": "1.0.0"}, "paths": paths}
+
+
+@pytest.fixture(scope="module")
+def wide_corpus(tmp_path_factory, examples_document, hand_stage_2a):
+    """The hand corpus whose W-GURU workload holds the pets document and the wide document, the query on the wide
+    document naming GET /clean0 as gold, and whose W-BIG workload holds the pets document."""
+    return hand_stage_2a.build_corpus(
+        tmp_path_factory.mktemp("ratio-wide-corpus"),
+        [
+            (GURU_PETS, PETS_DOCUMENT, "GET", "/pets", "list the pets"),
+            (GURU_WIDE, build_wide_document(examples_document), "GET", "/clean0", "read the first clean report"),
+        ],
+        [(BIG_PETS, PETS_DOCUMENT, "GET", "/pets", "list the pets")],
+    )
+
+
+@pytest.fixture(scope="module")
+def list_cost_stop_run(hand_stage_2a, wide_corpus):
+    """Stage 2a over the clean W-GURU pets document, then the wide document."""
+    return hand_stage_2a.run(wide_corpus, [GURU_PETS, GURU_WIDE])
+
+
+@pytest.fixture(scope="module")
+def wide_preflight_corpus(wide_corpus, corpus_root, phase_0, tmp_path_factory, hand_stage_2a):
+    """The wide corpus with phase 0's W-GURU documents, query rows and sample entries copied in."""
+    return build_preflight_corpus(wide_corpus, corpus_root, phase_0, tmp_path_factory, hand_stage_2a.write_rows)
+
+
+def test_stage_2a_stops_on_a_ratio_defect_of_a_list_cost_render_naming_the_operation_and_unquoted(list_cost_stop_run):
+    result, _ = list_cost_stop_run
+    assert named_serialisations(result.stop, WIDE_DEFECT_OPERATION) == ["unquoted"]
+
+
+def test_stage_2a_list_cost_ratio_defect_stop_names_the_unquoted_ratio_of_0_681(list_cost_stop_run):
+    result, _ = list_cost_stop_run
+    assert named_unquoted_ratios(result.stop, WIDE_DEFECT_OPERATION) == [pytest.approx(0.681, abs=0.01)]
+
+
+def test_stage_2a_list_cost_ratio_defect_stop_keeps_the_rows_measured_before_it(list_cost_stop_run, hand_stage_2a):
+    result, _ = list_cost_stop_run
+    assert sorted(
+        (row.document, row.policy, row.serialisation) for row in result.operation_rows if row.document == GURU_PETS
+    ) == [(GURU_PETS, policy, serialisation) for policy, serialisation in hand_stage_2a.grid]
+
+
+def test_stage_2a_list_cost_ratio_defect_stop_writes_every_stage_2a_table(list_cost_stop_run, hand_stage_2a):
+    result, _ = list_cost_stop_run
+    assert sorted(result.tables) == hand_stage_2a.tables
+
+
+def test_preflight_fails_on_a_ratio_defect_of_a_list_cost_render_naming_the_operation_and_unquoted(
+    wide_preflight_corpus, tmp_path
+):
+    named = re.escape(WIDE_DEFECT_OPERATION) + r" \S+ unquoted pass \d+ ratio "
+    with pytest.raises(PreflightFailed, match=named):
+        run_preflight_over(wide_preflight_corpus, tmp_path, [GURU_WIDE])
+
+
 def test_stage_2b_render_under_its_ratio_bound_stops_with_a_harness_bug_naming_it(hand_corpus):
     task = RequestTask("guru-0001", GURU_EXAMPLES, GURU_EXAMPLES_GET, "llm", 0, 935)
     named = re.escape(f"{GURU_EXAMPLES_GET} inline-stub unquoted pass ") + r"\d+ ratio "
@@ -263,12 +350,6 @@ def test_stage_2b_renders_within_their_bounds_give_each_cells_text(hand_corpus):
     task = RequestTask("guru-0002", GURU_PETS, GURU_PETS_GET, "llm", 0, 700)
     texts = render_task_texts(hand_corpus, [task], [UNQUOTED_CELL])
     assert {key: sorted(cells) for key, cells in texts.items()} == {(GURU_PETS, GURU_PETS_GET): [UNQUOTED_CELL]}
-
-
-def read_head():
-    return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True
-    ).stdout.strip()
 
 
 def build_written_row(kind):
@@ -295,7 +376,7 @@ def build_written_row(kind):
 
 @pytest.fixture
 def run_after_the_bridge(
-    tmp_path, hand_corpus, openrouter_stub, refuse_off_loopback, monkeypatch, read_row_kinds
+    tmp_path, hand_corpus, openrouter_stub, refuse_off_loopback, monkeypatch, read_row_kinds, read_head
 ):
     """A rehearsal bound for the stub, resumed over a scratch directory that holds the state of a run begun at this
     checkout's HEAD with the preflight, stage 2a, the dry run and the bridge check finished, and one row in stage 2b's
@@ -306,9 +387,7 @@ def run_after_the_bridge(
         monkeypatch.setenv(name, "1")
     directory = tmp_path / "scratch"
     directory.mkdir()
-    state = State(
-        commit=read_head(), balance_before=BALANCE, finished=FINISHED_THROUGH_THE_BRIDGE, is_rehearsal=True
-    )
+    state = State(commit=read_head(), balance_before=BALANCE, finished=FINISHED_THROUGH_THE_BRIDGE, is_rehearsal=True)
     (directory / STATE).write_text(state.model_dump_json(), encoding="utf-8")
     written = [build_written_row(read_row_kinds.request)]
     (directory / ROWS).write_text("".join(f"{row.model_dump_json()}\n" for row in written), encoding="utf-8")

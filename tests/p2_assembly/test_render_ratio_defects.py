@@ -50,7 +50,9 @@ def examples_graph(examples_document):
 
 def renders_at(tokens):
     """One render per serialisation, round-tripping, at the token counts given."""
-    return {serialisation: Render(text="{}", is_round_trip=True, tokens=count) for serialisation, count in tokens.items()}
+    return {
+        serialisation: Render(text="{}", is_round_trip=True, tokens=count) for serialisation, count in tokens.items()
+    }
 
 
 def defect_parts(defects):

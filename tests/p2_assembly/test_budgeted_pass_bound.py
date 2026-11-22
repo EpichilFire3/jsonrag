@@ -81,7 +81,9 @@ def inspections_graph():
 
 def test_ratio_bounds_are_three_quarters_for_unquoted_and_ninety_five_hundredths_for_the_others():
     bounds = {serialisation: RATIO_BOUNDS[serialisation] for serialisation in BOUNDED}
-    assert bounds == pytest.approx({"flat-paths": 0.95, "pretty": 0.95, "ts-like": 0.95, "unquoted": 0.75, "yaml": 0.95})
+    assert bounds == pytest.approx(
+        {"flat-paths": 0.95, "pretty": 0.95, "ts-like": 0.95, "unquoted": 0.75, "yaml": 0.95}
+    )
 
 
 # The kept pass by hand: its count of "hello", its count of $omitted markers, and whether it is flagged over budget.

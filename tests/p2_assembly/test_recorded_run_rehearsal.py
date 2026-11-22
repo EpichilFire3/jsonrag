@@ -67,9 +67,7 @@ import hashlib
 import io
 import json
 import shutil
-import subprocess
 from collections import Counter
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -106,7 +104,6 @@ from p2_assembly.stage_2b import RunRefused as StageRunRefused
 
 pytestmark = pytest.mark.slow  # every run here renders and sends the committed plan's full task set
 
-CHECKOUT = Path(__file__).resolve().parents[2]
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 MANIFEST_FILE = "manifest.json"
 VERDICT = "VERDICT.md"
@@ -907,7 +904,7 @@ def end_rehearsal(tmp_path, provider_stub, refuse_off_loopback, monkeypatch):
 
 
 @pytest.fixture
-def resume_scratch(tmp_path, provider_stub, refuse_off_loopback, monkeypatch):
+def resume_scratch(tmp_path, provider_stub, refuse_off_loopback, monkeypatch, read_head):
     """Start a rehearsal bound for the stub, stage 2a limited to SMALL_W_GURU, over a scratch directory holding the
     state of a run begun at this checkout's HEAD with the preflight and stage 2a finished, recorded as a rehearsal's
     or a recorded run's as given; KEYS at a file that does not exist, Hugging Face offline. What start returns."""
@@ -1041,12 +1038,6 @@ def rerun_stopped_rehearsal(
     )
 
 
-def read_head():
-    return subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True
-    ).stdout.strip()
-
-
 def test_run_ended_after_stage_2a_sends_no_call(rehearsal_base):
     assert rehearsal_base.requests == 0
 
@@ -1132,7 +1123,7 @@ def test_manifest_names_the_usd_3_hard_cap(complete_rehearsal):
     assert Manifest.model_validate_json(complete_rehearsal.manifest).cap_usd == pytest.approx(3.0)
 
 
-def test_manifest_names_the_commit_the_run_ran_at(complete_rehearsal):
+def test_manifest_names_the_commit_the_run_ran_at(complete_rehearsal, read_head):
     assert Manifest.model_validate_json(complete_rehearsal.manifest).commit == read_head()
 
 

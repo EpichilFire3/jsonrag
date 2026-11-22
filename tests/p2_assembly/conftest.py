@@ -58,10 +58,14 @@ build_bridge_contents, such replies for phase 0's 40 tasks; gate_inputs,
 the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
 over the built corpus on first read and once for the session across the xdist workers (tests/build_once.py), so a test
 that reads only the plan pays for neither; and list_record_files, the record files a gate wrote in its directory.
+
+read_head is the commit this checkout is at (git rev-parse HEAD), which the recorded run's state names for a run it
+resumes; the recorded run tests share it.
 """
 
 import json
 import random
+import subprocess
 from functools import cached_property
 from itertools import product
 from pathlib import Path
@@ -316,11 +320,13 @@ def write_rows(path, rows):
 
 def write_hand_workload(root, workload, prefix, documents):
     """A workload of the documents given, each as (name, document, method, path, query text), with one query per document
-    (ids prefix-0001, prefix-0002, ... in the order given) naming the document's one operation as gold."""
+    (ids prefix-0001, prefix-0002, ... in the order given) naming the operation GET path of the document as gold. A
+    document given as a str is written as it is, one given as a mapping as JSON."""
     directory = root / workload
     directory.mkdir(parents=True, exist_ok=True)
     for name, document, *_ in documents:
-        (directory / name).write_text(json.dumps(document) + "\n", encoding="utf-8")
+        text = document if isinstance(document, str) else json.dumps(document) + "\n"
+        (directory / name).write_text(text, encoding="utf-8")
     queries = [(f"{prefix}-{number:04d}", each) for number, each in enumerate(documents, start=1)]
     write_rows(
         directory / "queries.jsonl",
@@ -364,9 +370,7 @@ def run_hand_stage_2a(corpus, documents):
     from p2_assembly.stage_2a import run_stage_2a
 
     clock = LateAfterWBigClock(0.0)
-    limits = StageLimits(
-        budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=HAND_RARE_POLL
-    )
+    limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=HAND_RARE_POLL)
     clock.limits = limits
     reported = []
     result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
@@ -392,7 +396,8 @@ def hand_stage_2a_fixture():
     )
 
 
-COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
+CHECKOUT = Path(__file__).resolve().parents[2]
+COMMITTED_PLAN = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
 GATE_API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
 HARD_CAP = 3.0
@@ -426,6 +431,19 @@ def build_spent_cost_log(path, logged):
 def build_spent_cost_log_fixture():
     """build_spent_cost_log, for tests: a cost log already holding logged dollars of spend."""
     return build_spent_cost_log
+
+
+def read_head():
+    """The commit this checkout is at, which a recorded run's state names as the commit it began at."""
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+@pytest.fixture(name="read_head", scope="session")
+def read_head_fixture():
+    """read_head, for tests: the commit this checkout is at."""
+    return read_head
 
 
 def list_record_files(directory):
