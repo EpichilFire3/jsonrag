@@ -130,7 +130,14 @@ Modules are listed at module level, not file level.
   tokens under o200k_base and the three models' tokenizers, budget fit,
   field-count-weighted inlined coverage, round-trip, the `x-` token share on
   inline-stub + minified and the once-per-operation versus cycles-only
-  comparison, with over-cap and library-failure renders tabled apart, and
+  comparison, with over-cap and library-failure renders tabled apart. A render
+  over 131,072 o200k_base tokens (`operation.LINE`) is over the line: it keeps
+  its o200k_base count and nothing else, is never round-trip checked, and is
+  left out of the other tokenizers, fit, round-trip and coverage, which the cells
+  table reports over sendable renders with their denominators; minified and
+  pretty are always written, the other serialisations only when the minified
+  count is at most 131,072 over their ratio bound (unwritten ones are counted
+  apart). The stage also tables
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
   share per workload and policy.
@@ -153,8 +160,8 @@ Modules are listed at module level, not file level.
   operation.multi-view.none.dense.off, on bge-small vectors from the embedding
   cache) and sums the rendered o200k_base tokens of the top 5, 10 and 20 under each
   2b cell (the five fixed cells and the sixth), into `stage_2a_list_cost.tsv`: mean,
-  p95, the share above 4,000 and 8,000 tokens, the short and over-cap lists counted
-  apart and the statistics repeated over full-length lists; it runs after each
+  p95, the share above 4,000 and 8,000 tokens, the short, over-cap and unwritten
+  lists counted apart and the statistics repeated over full-length lists; it runs after each
   workload's other steps.
   `ceiling` estimates the stage from a seeded sample of each step's units and
   writes the record whose ceiling (120% of the estimate) the stage requires,
