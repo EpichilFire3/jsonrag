@@ -226,6 +226,10 @@
     "mismatched_rows": {
       "title": "Mismatched Rows",
       "type": "integer"
+    },
+    "stage_2b_maximum_minutes": {
+      "title": "Stage 2B Maximum Minutes",
+      "type": "integer"
     }
   },
   "required": [
@@ -254,7 +258,8 @@
     "has_settled",
     "balance_gap_usd",
     "served",
-    "mismatched_rows"
+    "mismatched_rows",
+    "stage_2b_maximum_minutes"
   ],
   "title": "Manifest",
   "type": "object"

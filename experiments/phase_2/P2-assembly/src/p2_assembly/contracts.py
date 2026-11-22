@@ -37,6 +37,7 @@ class Manifest(RunManifest):
     balance_gap_usd: float | None
     served: list[Served]
     mismatched_rows: int  # stage 2b rows served by another provider than the pin
+    stage_2b_maximum_minutes: int  # the most its measured ceiling may be (requirement 81)
 
 
 CONTRACTS = (Manifest,)
