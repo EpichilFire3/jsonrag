@@ -354,15 +354,10 @@ class RecordedRun:
         self.report(f"wrote {verdict}")
 
 
-def read_decision(directory: Path) -> Decision:
-    """decision.json parsed into the decision's own types, so a field the rule adds or reorders is read by name."""
-    return TypeAdapter(Decision).validate_json((directory / DECISION).read_text())
-
-
 def verify(directory: Path, plan: Path, report: Callable[[str], None]) -> bool:
     """Reruns the decision rule on the recorded tables and reports, per contrast, the default and any second
     configuration, whether the rerun reproduces the recorded outcome. True when every one does."""
-    recorded = read_decision(directory)
+    recorded = TypeAdapter(Decision).validate_json((directory / DECISION).read_text())
     rows = directory / STAGE_2A / OPERATION_ROWS
     again = decide_from_records(directory, plan, rows, load_phase_0(find_main_checkout() / CORPUS))
     results = [
