@@ -358,22 +358,25 @@ def build_rerun(tmp_path_factory, source, label, make_provider_stub, guard, brid
     return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
 
 
-def build_crashed(tmp_path_factory, complete, make_provider_stub, guard, bridge, keys):
-    """The same command over a copy of the completed scratch directory left as a crash during stage 2b would leave it
-    once every reply was in the response cache: the state rewound to the bridge check, and stage 2b's rows and status
-    and every later stage's results not yet written."""
-    directory = rewind(
-        tmp_path_factory, complete.directory, "rehearsal-crashed", STAGES_THROUGH_THE_BRIDGE, UNWRITTEN_FILES
-    )
-    finished_before = find_latest_writes(directory, FINISHED_FILES)
-    manifest = directory / MANIFEST_FILE
+def build_crashed(tmp_path_factory, base, make_provider_stub, guard, bridge, keys):
+    """The same command, bound for the same provider stub (a response cache is keyed by the endpoint), over a copy of a
+    completed scratch directory left as a crash during stage 2b would leave it once every reply was in the response
+    cache: the state rewound to the bridge check, and stage 2b's rows and status and every later stage's results not yet
+    written. The completed run is the base's scratch directory run to its end under the same stub, so the cache the
+    crash leaves was filled under the endpoint the resume passes; the requests counted are those of the resume alone."""
+    completed = copy_scratch(tmp_path_factory, base.directory, "rehearsal-crashed-first")
 
     def work(stub):
+        rehearse(completed, stub, guard, keys)
+        sent_before_the_crash = len(stub.read_chat_requests())
+        directory = rewind(tmp_path_factory, completed, "rehearsal-crashed", STAGES_THROUGH_THE_BRIDGE, UNWRITTEN_FILES)
+        finished_before = find_latest_writes(directory, FINISHED_FILES)
+        manifest = directory / MANIFEST_FILE
         status, attempts = rehearse(directory, stub, guard, keys)
         return SimpleNamespace(
             status=status,
             attempts=attempts,
-            requests=len(stub.read_chat_requests()),
+            requests=len(stub.read_chat_requests()) - sent_before_the_crash,
             finished_before=finished_before,
             finished_after=find_latest_writes(directory, FINISHED_FILES),
             manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
@@ -564,19 +567,19 @@ def rerun_after_2a_rehearsal(
 @pytest.fixture(scope="module")
 def crashed_rehearsal(
     tmp_path_factory,
-    complete_rehearsal,
     rehearsal_base,
     make_provider_stub,
     refuse_off_loopback_with,
     bridge_replies,
 ):
-    """The completed scratch directory as a crash during stage 2b leaves it, copied, resumed by the same command."""
+    """A run completed under one stub, its scratch directory as a crash during stage 2b leaves it, copied, resumed by
+    the same command under the same stub."""
     return build_once(
         tmp_path_factory,
         "p2-recorded-run-rehearsal-crashed",
         lambda: build_crashed(
             tmp_path_factory,
-            complete_rehearsal,
+            rehearsal_base,
             make_provider_stub,
             refuse_off_loopback_with,
             bridge_replies,
