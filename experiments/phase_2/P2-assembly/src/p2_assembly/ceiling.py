@@ -13,7 +13,7 @@ import random
 import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -54,8 +54,8 @@ class CeilingRecord:
     steps: tuple[str, ...]  # the steps that were timed
     sample: Mapping[str, Mapping[str, Sequence[str]]]  # per step, per document, the units timed
     commit: str
-    maximum_minutes: int = STAGE_2A_MAXIMUM_MINUTES
-    step_seconds: Mapping[str, float] = field(default_factory=dict)  # each step's extrapolated time
+    maximum_minutes: int
+    step_seconds: Mapping[str, float]  # each step's extrapolated time
 
     @property
     def ceiling_seconds(self) -> float:

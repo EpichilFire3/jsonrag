@@ -7,6 +7,7 @@ W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 
 
 import argparse
 import json
+import time
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
@@ -450,6 +451,7 @@ def estimate_stage_2a(
     documents: Collection[str] | None = None,
     report: Callable[[str], None] = print,
     root: Path | None = None,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> CeilingRecord:
     """Time the steps stage 2a runs on a sample of their units (requirement 56). Free: no LLM call."""
     root = root or find_main_checkout() / CORPUS
@@ -507,7 +509,7 @@ def estimate_stage_2a(
         {label: [query.id for query in found.queries] for label, (_, found) in by_label.items()},
         run_lists,
     )
-    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), report=report)
+    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), clock=clock, report=report)
 
 
 def run_stage_2a(
