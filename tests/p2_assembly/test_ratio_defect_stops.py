@@ -20,8 +20,8 @@ real model tokenizers, so they need the network or a populated Hugging Face cach
 steps the stage's limits hold, so a test can see whether W-BIG work began. The preflight runs on the committed plan with
 stage 2a restricted to the W-GURU examples document (ledger ruling R12). Before any stage step it checks that phase 0's
 40 prompts still count as phase 0 recorded them, which reads phase 0's tasks from the corpus it is given, so its corpus
-is the hand corpus with the real W-GURU documents and query rows of phase 0's tasks copied in from the built corpus,
-unchanged, beside the examples document. Stage 2b's renders are those render_task_texts makes for a request task on the
+is the hand corpus with the real W-GURU documents, query rows and sample.json entries of phase 0's tasks copied in from
+the built corpus, unchanged, beside the examples document. Stage 2b's renders are those render_task_texts makes for a request task on the
 examples document; the corpus directory's W-GURU workload holds it (ruling R13).
 """
 
@@ -252,22 +252,41 @@ def read_rows(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def merge_sample_entries(root, corpus_root, documents):
+    """Append to root's w-guru/sample.json the built corpus's entries for `documents`, each in the same one of the two
+    document lists ("docs" or "expansion_2026_11_11"."docs") it sits in there, after the hand entries."""
+    hand_path = root / "w-guru" / "sample.json"
+    hand = json.loads(hand_path.read_text(encoding="utf-8"))
+    real = json.loads((corpus_root / "w-guru" / "sample.json").read_text(encoding="utf-8"))
+    hand["docs"].extend(item for item in real["docs"] if item["doc"] in documents)
+    hand["expansion_2026_11_11"]["docs"].extend(
+        item for item in real["expansion_2026_11_11"]["docs"] if item["doc"] in documents
+    )
+    hand_path.write_text(json.dumps(hand), encoding="utf-8")
+
+
 @pytest.fixture(scope="module")
 def preflight_corpus(hand_corpus, corpus_root, phase_0, tmp_path_factory):
-    """The hand corpus with phase 0's W-GURU documents and query rows copied in, unchanged, from the built corpus: each
-    document a phase 0 task names, and the rows of each query file whose id is a phase 0 task's, after the hand rows."""
+    """The hand corpus with phase 0's W-GURU documents, query rows and sample entries copied in, unchanged, from the
+    built corpus: the rows of each query file whose id is a phase 0 task's, after the hand rows, each document a phase 0
+    task or one of those query rows names, and each such document's sample.json entry with its quartile, after the hand
+    entries (load_queries refuses a W-GURU query whose document sample.json gives no quartile)."""
     root = tmp_path_factory.mktemp("ratio-preflight-corpus")
     shutil.copytree(hand_corpus, root, dirs_exist_ok=True)
     tasks = phase_0.read_tasks()
     task_ids = {task.id for task in tasks}
-    for document in sorted({task.doc for task in tasks}):
-        target = root / "w-guru" / document
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(corpus_root / "w-guru" / document, target)
+    named = {task.doc for task in tasks}
     for name in QUERY_FILES:
         hand_rows = read_rows(root / "w-guru" / name)
         real_rows = [row for row in read_rows(corpus_root / "w-guru" / name) if row["id"] in task_ids]
         write_rows(root / "w-guru" / name, [*hand_rows, *real_rows])
+        if name == "queries.jsonl":
+            named |= {row["doc"] for row in real_rows}
+    for document in sorted(named):
+        target = root / "w-guru" / document
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(corpus_root / "w-guru" / document, target)
+    merge_sample_entries(root, corpus_root, named)
     return root
 
 
