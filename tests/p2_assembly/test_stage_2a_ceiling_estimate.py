@@ -40,6 +40,7 @@ from p2_assembly.ceiling import (
     read_ceiling,
     write_record,
 )
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 
 COMMIT = "6303862f4b1e0c2d9a7b5e3f1c8d6a4b2e0f9c7d"
 
@@ -148,6 +149,8 @@ def hand_record(steps):
         steps=steps,
         sample={"tables": {"a.json": ["a-1", "a-2", "a-3", "a-4"], "b.json": ["b-07", "b-19", "b-42"]}},
         commit=COMMIT,
+        maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        step_seconds=dict.fromkeys(steps, 312.0),
     )
 
 
