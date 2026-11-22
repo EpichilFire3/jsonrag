@@ -13,11 +13,17 @@ read. A read past READ_LIMIT fails the test, so a wait that never ends cannot ha
 "At most 60 minutes" does not say where the hour starts (at the last paid call, at the first read, or when the wait
 begins). The test of a balance that never settles therefore asserts the bound every reading satisfies: reads every 2
 minutes from minute 10, the last one no earlier than minute 58 and no later than minute 70 after the last paid call.
+
+recorded_run.read_last_paid_at gives the time the wait counts from: when the cost log's last row was written, in epoch
+seconds. Whether it reads that from the row or from the file is not specified, so the test of a log with a row brackets
+the append between two readings of the wall clock, one second wider on each side for a time kept to the second.
 """
 
-from itertools import count
+import time
+from itertools import count, pairwise
 
 import pytest
+from gate_stub import DEEPSEEK, REPLY_PROVIDER
 
 from jsonrag_eval.spend import CostLog
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
@@ -94,7 +100,7 @@ def test_settlement_reads_no_balance_before_10_minutes_after_the_last_paid_call(
 
 def test_settlement_reads_the_balance_every_2_minutes_after_the_first_read():
     _, times = settle((7.5, 7.25, 7.25))
-    gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+    gaps = [later - earlier for earlier, later in pairwise(times)]
     assert gaps == pytest.approx([120.0, 120.0])
 
 
@@ -123,7 +129,7 @@ def test_balance_that_never_settles_is_read_for_about_60_minutes_and_no_longer()
 
 def test_balance_that_never_settles_is_still_read_every_2_minutes():
     _, times = settle(never_agreeing())
-    gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+    gaps = [later - earlier for earlier, later in pairwise(times)]
     assert gaps == pytest.approx([120.0] * (len(times) - 1))
 
 
@@ -136,3 +142,12 @@ def test_cost_log_with_no_row_has_no_last_paid_call(tmp_path):
     path = tmp_path / "costs.tsv"
     CostLog(path, hard_cap=3.0)
     assert read_last_paid_at(path) is None
+
+
+def test_cost_log_with_a_row_was_last_paid_when_the_row_was_written(tmp_path):
+    path = tmp_path / "costs.tsv"
+    log = CostLog(path, hard_cap=3.0)
+    before = time.time()
+    log.append(0.25, False, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
+    after = time.time()
+    assert before - 1.0 <= read_last_paid_at(path) <= after + 1.0

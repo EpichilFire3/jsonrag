@@ -14,7 +14,7 @@ from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
 from p2_assembly.recorded_run import Served, describe_served
 
 OFF_PIN_ROWS = 13
-SERVED_WITH_ONE_PROVIDER_OFF_PIN = [
+SERVED_WITH_ONE_OFF_PIN = [
     Served(model=DEEPSEEK, pinned_provider="DeepInfra", provider="DeepInfra", rows=200),
     Served(model=GEMMA, pinned_provider="Novita", provider="Novita", rows=187),
     Served(model=GEMMA, pinned_provider="Novita", provider="Together", rows=OFF_PIN_ROWS),
@@ -23,10 +23,10 @@ SERVED_WITH_ONE_PROVIDER_OFF_PIN = [
 
 
 def test_verdict_section_names_the_provider_that_served_rows_off_its_pin():
-    text = "\n".join(describe_served(SERVED_WITH_ONE_PROVIDER_OFF_PIN))
+    text = "\n".join(describe_served(SERVED_WITH_ONE_OFF_PIN))
     assert "Together" in text
 
 
 def test_verdict_section_counts_the_rows_served_off_their_pin():
-    text = "\n".join(describe_served(SERVED_WITH_ONE_PROVIDER_OFF_PIN))
+    text = "\n".join(describe_served(SERVED_WITH_ONE_OFF_PIN))
     assert re.search(rf"\b{OFF_PIN_ROWS}\b", text) is not None

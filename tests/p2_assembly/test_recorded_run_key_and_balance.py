@@ -19,6 +19,10 @@ A run ended with end_run and no paid call reads the balance once for its closing
 balance is the stub's one scripted credits answer, USD 3.25, and the closing one its standing answer, USD 3.00: USD 0.25
 spent by the balance against USD 0 logged.
 
+A resumed recorded run starts over a results/ directory that already holds the run state (recorded_run.STATE, written
+as the State the driver reads back) of a run begun at the toy repository's HEAD: a recorded run's own state resumes, and
+a rehearsal's is refused. The commit matches in both, so only the kind of run tells them apart.
+
 The stage 2b rows the off-pin tests read are written in the run directory as stage 2b writes them, one MeasuredRow per
 line in measured_rows.jsonl, each with the request kind the committed plan's own calls carry (read_row_kinds).
 """
@@ -34,7 +38,7 @@ from stage_stub import STANDING_USAGE
 from jsonrag_eval.routing import DEFAULT_URLS
 from jsonrag_eval.runs import RunRefused
 from p2_assembly.plan_2b import Cell
-from p2_assembly.recorded_run import Options, count_served, end_run, read_state, start
+from p2_assembly.recorded_run import STATE, Options, State, count_served, end_run, read_state, start
 from p2_assembly.stage_2b import ROWS, MeasuredRow
 
 KEY_NAME = "OPENROUTER_API_KEY"
@@ -47,6 +51,7 @@ STOP_STAGE = "dry run"
 STOP_REASON = "a stop the test arranges"
 OFF_PIN_PROVIDER = "Together"
 ANCHOR_LABEL = Cell("inline-stub", "minified").label
+FINISHED_THROUGH_2A = ("preflight", "stage 2a")
 
 # total_usage against total_credits 10, and the unspent balance it leaves.
 REFUSED_BALANCES = [
@@ -147,7 +152,24 @@ def end_recorded_run(recorded):
     return end
 
 
-# The balance floor (criterion 2).
+@pytest.fixture
+def resume_recorded(recorded, toy_repo):
+    """Start the recorded run over its directory holding the state of a run begun at the toy repository's HEAD with the
+    preflight and stage 2a finished, recorded as a rehearsal's or a recorded run's as given, at a balance of USD 10;
+    what start returns."""
+
+    def resume(is_rehearsal):
+        state = State(
+            commit=toy_repo.head(),
+            balance_before=TOTAL_CREDITS,
+            finished=FINISHED_THROUGH_2A,
+            is_rehearsal=is_rehearsal,
+        )
+        (recorded.directory / STATE).write_text(state.model_dump_json(), encoding="utf-8")
+        recorded.stub.answer_credits_always(TOTAL_CREDITS, 0.0)
+        return start(recorded.options, lambda _line: None)
+
+    return resume
 
 
 @pytest.mark.parametrize("usage", REFUSED_BALANCES)
@@ -169,9 +191,6 @@ def test_recorded_run_starts_at_a_balance_of_usd_3_or_more_and_records_it(usage,
     recorded.stub.answer_credits_always(TOTAL_CREDITS, usage)
     run, _ = start(recorded.options, lambda _line: None)
     assert run.state.balance_before == pytest.approx(balance)
-
-
-# The key, into the process only (criterion 2).
 
 
 def test_recorded_run_puts_the_key_into_no_environment_variable(recorded):
@@ -196,9 +215,6 @@ def test_recorded_run_writes_the_key_into_no_file_of_its_directory(recorded, end
     assert [path.name for path in files if FAKE_KEY.encode() in path.read_bytes()] == []
 
 
-# What the manifest of a recorded run names (criteria 6 and 7).
-
-
 def test_recorded_run_manifest_says_the_tree_was_clean_and_reachable(end_recorded_run):
     manifest = end_recorded_run()
     assert (manifest.was_clean, manifest.is_reachable) == (True, True)
@@ -210,7 +226,7 @@ def test_recorded_run_manifest_names_development_as_the_integration_branch(end_r
 
 def test_recorded_run_manifest_records_the_balance_before_and_after_the_run(end_recorded_run):
     manifest = end_recorded_run()
-    assert (manifest.balance_before, manifest.balance_after) == pytest.approx((3.25, 3.0))
+    assert (manifest.credit_before, manifest.credit_after) == pytest.approx((3.25, 3.0))
 
 
 def test_recorded_run_manifest_records_the_gap_between_the_balance_spent_and_the_logged_cost(end_recorded_run):
@@ -219,6 +235,16 @@ def test_recorded_run_manifest_records_the_gap_between_the_balance_spent_and_the
 
 def test_recorded_run_manifest_counts_the_stage_2b_rows_served_off_their_pin(end_recorded_run, read_row_kinds):
     assert end_recorded_run(build_rows(read_row_kinds)).mismatched_rows == OFF_PIN_ROWS
+
+
+def test_recorded_run_resumes_its_own_records_from_the_stages_they_finished(resume_recorded):
+    run, _ = resume_recorded(is_rehearsal=False)
+    assert tuple(run.state.finished) == FINISHED_THROUGH_2A
+
+
+def test_recorded_run_refuses_to_resume_a_rehearsals_records(resume_recorded):
+    with pytest.raises(RunRefused):
+        resume_recorded(is_rehearsal=True)
 
 
 def test_served_counts_the_rows_off_their_pin_apart_from_those_on_it(tmp_path, read_row_kinds):

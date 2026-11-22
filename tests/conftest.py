@@ -72,7 +72,7 @@ test process opens. A directory switches it on for all of its tests (tests/retri
 takes it by name (the GPU cache filler's upload tests). `refuse_off_loopback` is the same
 guard with this machine's loopback let through, for tests served by the provider stub, and a fixture
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
-addresses it refused.
+addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
 """
 
 import csv
@@ -90,6 +90,7 @@ import threading
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -296,6 +297,13 @@ def refuse_off_loopback(monkeypatch):
     refused connection raises."""
     refuse_connections(monkeypatch, allows=is_on_loopback)
     return HostedEndpointCalled
+
+
+@pytest.fixture(name="refuse_off_loopback_with", scope="session")
+def refuse_off_loopback_with_fixture():
+    """refuse_off_loopback, for a fixture of another scope than one test: call it with a MonkeyPatch it holds for as
+    long as the guard should stand, and read the refused addresses from the list it returns."""
+    return partial(refuse_connections, allows=is_on_loopback)
 
 
 _PREFIXES = {"document": "passage: ", "query": "query: "}
