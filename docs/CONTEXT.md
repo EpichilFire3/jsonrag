@@ -110,6 +110,10 @@ gives p below 0.05.
 **Unresolved.** A cell that is not clearly worse, clearly better or equivalent: the data cannot separate it from the anchor.
 
 **Field reachability.** Whether a gold field's content is visible in the render of its gold operation under a given reference
-policy and budget.
+policy and budget. It has three outcomes: visible, not visible, and over the line, when the render is not a sendable render.
 
 **Token budget.** The largest number of tokens of specification text that assembly may put in a prompt. It limits size, not money.
+
+**Sendable render.** A rendered operation whose o200k_base token count is at most 131,072, the smallest context window among the
+carried LLMs, so every carried model could receive it. A render above that is over the line: its size is recorded and nothing
+else is measured on it. Not the same as over the cap, which is a render past 2,000,000 nodes that has no text at all.
