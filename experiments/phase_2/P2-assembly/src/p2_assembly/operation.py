@@ -358,23 +358,21 @@ def _keep_deepest(
 ) -> Render:
     """A pass is not always larger than the one before (a reference cut at one depth is met again, shallower, in a
     later place), so every pass is judged and the last one within the budget is kept. A pass whose minified count is
-    over budget / the serialisation's bound cannot fit in it and is not written (requirement 80); a ratio defect in a
-    written pass ends the search with that render."""
+    over budget / the serialisation's bound cannot fit in it and is not written (requirement 80). A ratio defect does
+    not end the search, since the kept render must be the one a search that wrote every pass keeps: the first defect
+    found is carried on the kept render."""
     kept = check_ratio(passes.cache[0], serialisation, 0)
-    if kept.ratio_defect:
-        return kept
-    if not kept.fits(budget):
-        return replace(kept, is_over_budget=True)
-    largest = budget / RATIO_BOUNDS.get(serialisation, 1.0)
-    for number, expansion in islice(enumerate(passes), 1, None):
-        if count_minified(expansion) > largest:
-            continue
-        candidate = check_ratio(expansion, serialisation, number)
-        if candidate.ratio_defect:
-            return candidate
-        if candidate.fits(budget):
-            kept = candidate
-    return kept
+    defect = kept.ratio_defect
+    if kept.fits(budget):
+        largest = budget / RATIO_BOUNDS.get(serialisation, 1.0)
+        for number, expansion in islice(enumerate(passes), 1, None):
+            if count_minified(expansion) > largest:
+                continue
+            candidate = check_ratio(expansion, serialisation, number)
+            defect = defect or candidate.ratio_defect
+            if candidate.fits(budget):
+                kept = candidate
+    return replace(kept, ratio_defect=defect, is_over_budget=not kept.fits(budget))
 
 
 def ratio_defects(operation_id: str, policy: Policy, renders: Mapping[Serialisation, Render]) -> list[str]:
