@@ -73,6 +73,7 @@ HEADER = [
     "full_p95",
     "full_share_above_4000",
     "full_share_above_8000",
+    "unwritten_lists",
 ]
 FULL_COLUMNS = ["full_mean", "full_p95", "full_share_above_4000", "full_share_above_8000"]
 SHARE = 0.0001
