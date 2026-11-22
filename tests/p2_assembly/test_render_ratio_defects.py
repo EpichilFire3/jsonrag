@@ -28,37 +28,14 @@ from p2_assembly.plan_2b import HarnessBugError, check_renders
 
 ORDERS_GET = "w-guru-orders.json#/paths/~1orders/get"
 
-# The examples document (ledger, Bundle round 2, document D1, counts measured in o200k_base): getX holds no reference,
-# and its response schema's example holds 150 short members. Under deref-control, pointers and inline-stub alike its
-# minified render counts 935 tokens and its unquoted render 637, a ratio of 0.681, under 0.75; pretty 1,422, yaml
-# 1,089, ts-like 1,265 and flat-paths 2,585 are all over 0.95 of minified.
+# The examples document (ledger, Bundle round 2, document D1, counts measured in o200k_base; the shared examples_document
+# fixture of tests/p2_assembly/conftest.py): getX holds no reference, and its response schema's example holds 150 short
+# members. Under deref-control, pointers and inline-stub alike its minified render counts 935 tokens and its unquoted
+# render 637, a ratio of 0.681, under 0.75; pretty 1,422, yaml 1,089, ts-like 1,265 and flat-paths 2,585 are all over
+# 0.95 of minified.
 EXAMPLES_NAME = "t.json"
 EXAMPLES_SHA = "0" * 64
 EXAMPLES_GET = "t.json#/paths/~1x/get"
-EXAMPLES = {
-    "openapi": "3.0.3",
-    "info": {"title": "t", "version": "1"},
-    "paths": {
-        "/x": {
-            "get": {
-                "operationId": "getX",
-                "responses": {
-                    "200": {
-                        "description": "ok",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "example": {f"k{index}": f"v{index}" for index in range(150)},
-                                }
-                            }
-                        },
-                    }
-                },
-            }
-        }
-    },
-}
 
 # Every serialisation within its bound against a minified count of 1,000.
 WITHIN = {"pretty": 1300, "minified": 1000, "unquoted": 800, "ts-like": 1000, "yaml": 1000, "flat-paths": 1200}
@@ -66,9 +43,9 @@ OVER_CAP = Render(text="", is_round_trip=None, tokens=None, is_over_cap=True)
 
 
 @pytest.fixture(scope="module")
-def examples_graph():
+def examples_graph(examples_document):
     """The unit graph the OpenAPI adapter builds from a copy of the examples document."""
-    return OpenApiAdapter().build(copy.deepcopy(EXAMPLES), EXAMPLES_NAME, EXAMPLES_SHA)
+    return OpenApiAdapter().build(copy.deepcopy(examples_document), EXAMPLES_NAME, EXAMPLES_SHA)
 
 
 def renders_at(tokens):

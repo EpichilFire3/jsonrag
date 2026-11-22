@@ -20,6 +20,10 @@ of 40,000 tokens and some dozens of structure, over 16,000 / 0.75 and 16,000 / 0
 R1). So budgeted-1k keeps pass 0 and budgeted-4k and budgeted-16k keep pass 1, none of them flagged over budget, in all
 six serialisations. Every pass is mostly hello text, which reads the same in every serialisation, so each written text
 is within its ratio bound.
+
+That a pass over its bound is not written is seen through the ratio check (the bulk document at the end of this file): a
+pass of 40,000 minified tokens or more whose unquoted text is under 0.75 of its minified text is a defect once written,
+so a budgeted search that leaves it unwritten names no such defect.
 """
 
 import copy
@@ -172,3 +176,85 @@ def test_ratio_defects_names_a_written_budgeted_pass_under_its_bound_that_the_se
     assert [(words[:5], words[5], float(words[6])) for words in defects] == [
         ([EXAMPLES_GET, "budgeted-1k", "unquoted", "pass", "1"], "ratio", pytest.approx(0.685, abs=0.01))
     ]
+
+
+# The bulk document (ledger ruling R18): a pass over budget / r is over budget without being written, so no text of it
+# exists whose ratio could be checked. "Not written" is seen through the rule that every text written has its ratio
+# checked and every written pass under its bound is named, discarded or kept (the D2 test above): a pass that is
+# written in unquoted at under 0.75 of its minified count is named, so the same pass left unwritten is not.
+#
+# getBulk (GET /bulk) carries 600 words of hello and references Wrapper, 100 words of hello with one property that
+# references Bulk, which holds 50 properties, each an object whose example is the 150 short members of document D1
+# (tests/p2_assembly/conftest.py, examples_document: minified 935 tokens, unquoted 637, a ratio of 0.681, for the one
+# example). Pass 0 (the operation unexpanded) and pass 1 (Wrapper inlined, Bulk cut) are hello text, and within every
+# bound. Pass 2 inlines Bulk: 50 examples, a minified count of some 45,000 tokens, over 1,000 / 0.75, 4,000 / 0.75 and
+# 16,000 / 0.75, and over each of them divided by 0.95; written in unquoted it would be a ratio near 0.68, under 0.75.
+BULK_NAME = "bulk.json"
+BULK_GET = "bulk.json#/paths/~1bulk/get"
+BULK_COPIES = 50
+BULK_EXAMPLE = {f"k{index}": f"v{index}" for index in range(150)}
+BULK = {
+    "openapi": "3.0.3",
+    "info": {"title": "Bulk", "version": "1"},
+    "paths": {
+        "/bulk": {
+            "get": {
+                "description": hello(600),
+                "operationId": "getBulk",
+                "responses": {
+                    "200": {
+                        "description": "ok",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Wrapper"}}},
+                    }
+                },
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Wrapper": {
+                "type": "object",
+                "description": hello(100),
+                "properties": {"bulk": {"$ref": "#/components/schemas/Bulk"}},
+            },
+            "Bulk": {
+                "type": "object",
+                "properties": {
+                    f"p{index}": {"type": "object", "example": BULK_EXAMPLE} for index in range(BULK_COPIES)
+                },
+            },
+        }
+    },
+}
+
+
+@pytest.fixture(scope="module")
+def bulk_graph():
+    """The unit graph the OpenAPI adapter builds from a copy of the bulk document."""
+    return OpenApiAdapter().build(copy.deepcopy(BULK), BULK_NAME, SHA)
+
+
+@pytest.fixture(scope="module")
+def bulk_whole_renders(bulk_graph):
+    """The whole expansion of the bulk operation, written in every serialisation (inline-stub writes it, whatever its
+    size)."""
+    return render_operation(bulk_graph, BULK_GET, "inline-stub")
+
+
+def test_the_whole_expansion_of_the_bulk_operation_is_a_pass_of_over_40000_minified_tokens(bulk_whole_renders):
+    assert bulk_whole_renders["minified"].tokens >= 40_000
+
+
+def test_the_whole_expansion_of_the_bulk_operation_is_an_unquoted_ratio_defect_when_it_is_written(
+    bulk_whole_renders,
+):
+    defects = [defect.split(" ") for defect in ratio_defects(BULK_GET, "inline-stub", bulk_whole_renders)]
+    assert [(words[2], float(words[6]) < 0.75) for words in defects] == [("unquoted", True)]
+
+
+@pytest.mark.parametrize("policy", BUDGETED)
+def test_budgeted_search_leaves_a_pass_over_budget_over_r_unwritten_so_no_ratio_defect_of_it_is_named(
+    policy, bulk_graph
+):
+    renders = render_operation(bulk_graph, BULK_GET, policy)
+    assert ratio_defects(BULK_GET, policy, renders) == []

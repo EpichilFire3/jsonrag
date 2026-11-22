@@ -30,6 +30,18 @@ LateAfterWBigClock is shared by the stage 2a runs that are given a W-BIG documen
 the step its limits hold at every reading and stands at 0 seconds until a W-BIG step is seen, then moves `late`
 seconds at every reading, so a run stops within its first W-BIG renders instead of measuring a large document whole.
 
+Stage 2a over a hand-written corpus (hand_stage_2a): the stop tests of stage 2a write a temporary corpus root of two
+workloads, each document of which has one query naming its one operation as gold, and run stage 2a over some of its
+documents under limits whose clock never moves but notes the steps they hold. hand_stage_2a gives build_corpus (the
+root, the W-GURU documents and the W-BIG documents, each given as (name, document, method, path, query text)), run
+(corpus, documents: the result and the steps held, in the order first seen), w_big_steps (the steps of W-BIG work among
+those held), write_rows (one JSON Lines corpus file), the rows grid of a clean document (grid: (policy, serialisation)
+under each of the three 2b policies, sorted) and the names of the stage 2a tables (tables, sorted). examples_document
+is document D1 of the ticket #81 ledger (.spec/p2-assembly-card.md, Addendum 9 Behaviour 80): its one operation, GET /x,
+holds a response example of 150 short members and no reference, so under deref-control, pointers and inline-stub its
+minified render counts 935 o200k_base tokens and its unquoted render 637, a ratio of 0.681 under 0.75, and every other
+serialisation is over 0.95 of minified. It is defined here once; a test deep-copies it before it hands it to an adapter.
+
 The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
 send to a loopback stub only. The shared refuse_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
 connection to an address other than this machine's loopback for one test, so a gate that ignored the stub's base URL
@@ -51,6 +63,7 @@ that reads only the plan pays for neither; and list_record_files, the record fil
 import json
 import random
 from functools import cached_property
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -249,6 +262,134 @@ class LateAfterWBigClock:
 def late_after_w_big_clock_fixture():
     """LateAfterWBigClock, for module fixtures: call it with the seconds to move once a W-BIG step is seen."""
     return LateAfterWBigClock
+
+
+EXAMPLES_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "t", "version": "1"},
+    "paths": {
+        "/x": {
+            "get": {
+                "operationId": "getX",
+                "responses": {
+                    "200": {
+                        "description": "ok",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "example": {f"k{index}": f"v{index}" for index in range(150)},
+                                }
+                            }
+                        },
+                    }
+                },
+            }
+        }
+    },
+}
+HAND_STAGE_2A_TABLES = [
+    "stage_2a_cells",
+    "stage_2a_document_p95",
+    "stage_2a_excluded",
+    "stage_2a_fields",
+    "stage_2a_list_cost",
+    "stage_2a_reachability",
+    "stage_2a_shares",
+    "stage_2a_status",
+]
+HAND_RARE_POLL = 3600.0
+
+
+@pytest.fixture(name="examples_document", scope="session")
+def examples_document_fixture():
+    """Document D1, the one operation of which holds a response example of 150 short members (not to be altered: a test
+    deep-copies it before it hands it to an adapter)."""
+    return EXAMPLES_DOCUMENT
+
+
+def write_rows(path, rows):
+    """One JSON Lines corpus file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def write_hand_workload(root, workload, prefix, documents):
+    """A workload of the documents given, each as (name, document, method, path, query text), with one query per document
+    (ids prefix-0001, prefix-0002, ... in the order given) naming the document's one operation as gold."""
+    directory = root / workload
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, document, *_ in documents:
+        (directory / name).write_text(json.dumps(document) + "\n", encoding="utf-8")
+    queries = [(f"{prefix}-{number:04d}", each) for number, each in enumerate(documents, start=1)]
+    write_rows(
+        directory / "queries.jsonl",
+        [
+            {
+                "id": query_id,
+                "workload": workload,
+                "doc": name,
+                "style": "llm",
+                "query": text,
+                "gold_ops": [[method, path]],
+                "gold_pointer": None,
+            }
+            for query_id, (name, _, method, path, text) in queries
+        ],
+    )
+    write_rows(
+        directory / "query_meta.jsonl",
+        [{"id": query_id, "kind": "llm", "persona": "developer", "author": None} for query_id, _ in queries],
+    )
+    write_rows(directory / "gold_equiv.jsonl", [{"id": query_id, "equiv": [[]]} for query_id, _ in queries])
+
+
+def build_hand_corpus(root, guru_documents, big_documents):
+    """The hand-written corpus root: W-GURU and W-BIG, each holding only the files its queries need to load
+    (queries.jsonl, query_meta.jsonl, gold_equiv.jsonl, and sample.json for W-GURU, which lists every W-GURU document
+    with quartile 1)."""
+    write_hand_workload(root, "w-guru", "guru", guru_documents)
+    write_hand_workload(root, "w-big", "big", big_documents)
+    sample = {
+        "docs": [{"doc": name, "quartile": 1} for name, *_ in guru_documents],
+        "expansion_2026_11_11": {"docs": []},
+    }
+    (root / "w-guru" / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
+    return root
+
+
+def run_hand_stage_2a(corpus, documents):
+    """Run stage 2a over the documents given of a hand corpus, with no plan and a clock that never moves; the result and
+    the steps its limits held, in the order first seen."""
+    from p2_assembly.stage_2a import run_stage_2a
+
+    clock = LateAfterWBigClock(0.0)
+    limits = StageLimits(
+        budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=HAND_RARE_POLL
+    )
+    clock.limits = limits
+    reported = []
+    result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
+    return result, clock.steps
+
+
+def list_w_big_steps(steps):
+    """The steps of W-BIG work among those held."""
+    return [step for step in steps if step.startswith("2a w-big/")]
+
+
+@pytest.fixture(name="hand_stage_2a", scope="session")
+def hand_stage_2a_fixture():
+    """The stage 2a run machinery over a hand-written corpus: build_corpus, run, w_big_steps, write_rows, the rows grid of
+    a clean document (grid) and the stage 2a table names (tables)."""
+    return SimpleNamespace(
+        build_corpus=build_hand_corpus,
+        run=run_hand_stage_2a,
+        w_big_steps=list_w_big_steps,
+        write_rows=write_rows,
+        grid=sorted(product(ROW_POLICIES, ROW_SERIALISATIONS)),
+        tables=HAND_STAGE_2A_TABLES,
+    )
 
 
 COMMITTED_PLAN = Path(__file__).resolve().parents[2] / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
