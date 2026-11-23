@@ -1,10 +1,10 @@
 """Stage 2a's maximum (.spec/p2-assembly-card.md, Addendum 9, requirement 81; Data flow, Preflight, step 2).
 
-Stage 2a's measured ceiling has a maximum of 240 minutes. The estimator's record holds the maximum beside the
+Stage 2a's measured ceiling has a maximum of 300 minutes (Addendum 12, requirement 91, raised it from 240). The estimator's record holds the maximum beside the
 ceiling: estimate, ceiling, maximum, steps, sample, commit. When the ceiling exceeds the maximum, the preflight fails,
 printing each step's projected minutes, the ceiling and the maximum, and stage 2a refuses to start from that record.
-Requirement 81's Given: an estimate of 210 minutes gives a ceiling of 252 minutes, which fails; 180 minutes gives 216,
-which passes. 200 minutes gives exactly the maximum, 240, which does not exceed it; a second more gives 241.
+Requirement 91's Given: an estimate of 250 minutes gives exactly the maximum, 300, which does not exceed it, and passes;
+251 minutes gives 301.2, which fails. 210 minutes gives 252 and 180 minutes gives 216, which both pass.
 
 The estimator is given hand-built steps and the test's own clock, which moves only when a unit's work runs. Each
 document below holds 10 units, so its seeded 10% sample is one unit and its time is that unit's cost times 10: a
@@ -41,7 +41,7 @@ from p2_assembly.stage_2a import run_stage_2a
 COMMIT = "6303862f4b1e0c2d9a7b5e3f1c8d6a4b2e0f9c7d"
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 STAGE_2A_STEPS = ("tables", "field-reachability", LIST_INDEX_STEP, LIST_COST_STEP)
-MAXIMUM = 240
+MAXIMUM = 300
 
 UNITS = [f"op-{letter}" for letter in "abcdefghij"]
 
@@ -74,7 +74,7 @@ def estimate_one_document(unit_seconds):
 
 
 def record_of(minutes):
-    """A record that timed every step stage 2a runs, holding a ceiling of `minutes` and the 240-minute maximum."""
+    """A record that timed every step stage 2a runs, holding a ceiling of `minutes` and the 300-minute maximum."""
     return CeilingRecord(
         estimate_seconds=minutes * 50.0,
         ceiling_minutes=minutes,
@@ -99,6 +99,7 @@ def run_small_document(corpus_root, ceiling):
         pytest.param(10800.0, 216, id="estimate-180-minutes-gives-216"),
         pytest.param(12000.0, 240, id="estimate-200-minutes-gives-the-240-maximum"),
         pytest.param(12001.0, 241, id="a-second-over-200-minutes-gives-241"),
+        pytest.param(15000.0, 300, id="estimate-250-minutes-gives-the-300-maximum"),
     ],
 )
 def test_ceiling_from_an_estimate_is_120_percent_rounded_up_to_the_whole_minute(estimate_seconds, minutes):
@@ -111,16 +112,16 @@ def test_estimator_record_holds_the_ceiling_of_its_final_estimate(unit_seconds, 
 
 
 @pytest.mark.parametrize(("unit_seconds", "minutes"), FINAL_ESTIMATES)
-def test_estimator_record_holds_stage_2a_maximum_of_240_minutes(unit_seconds, minutes):
-    assert estimate_one_document(unit_seconds).maximum_minutes == 240
+def test_estimator_record_holds_stage_2a_maximum_of_300_minutes(unit_seconds, minutes):
+    assert estimate_one_document(unit_seconds).maximum_minutes == 300
 
 
 def test_written_ceiling_record_holds_the_maximum_beside_the_ceiling(tmp_path):
-    # The 210-minute record: ceiling 252, maximum 240. No other field of it holds the digits 240.
+    # The 210-minute record: ceiling 252, maximum 300. No other field of it holds the digits 300.
     path = tmp_path / "ceiling.json"
     write_record(estimate_one_document(1260.0), path)
     text = path.read_text(encoding="utf-8")
-    assert ("252" in text, "240" in text) == (True, True)
+    assert ("252" in text, "300" in text) == (True, True)
 
 
 def test_projection_names_each_steps_projected_minutes_the_ceiling_and_the_maximum():
@@ -133,8 +134,8 @@ def test_projection_names_each_steps_projected_minutes_the_ceiling_and_the_maxim
 @pytest.mark.parametrize(
     "minutes",
     [
-        pytest.param(252, id="ceiling-252-from-a-210-minute-estimate"),
-        pytest.param(241, id="ceiling-241-one-over-the-maximum"),
+        pytest.param(306, id="ceiling-306-from-a-255-minute-estimate"),
+        pytest.param(301, id="ceiling-301-one-over-the-maximum"),
     ],
 )
 def test_stage_2a_refuses_to_start_from_a_record_whose_ceiling_exceeds_the_maximum(minutes, corpus_root, tmp_path):
@@ -160,7 +161,7 @@ def test_command_line_offers_no_option_for_the_maximum(main, capsys):
 
 
 def test_stage_2a_starts_from_a_record_whose_ceiling_equals_the_maximum(corpus_root, tmp_path):
-    # Requirement 81 refuses a ceiling that exceeds the maximum; 240 does not, so the stage runs the document through.
+    # Requirement 81 refuses a ceiling that exceeds the maximum; 300 does not, so the stage runs the document through.
     path = tmp_path / "ceiling.json"
-    write_record(record_of(240), path)
+    write_record(record_of(300), path)
     assert run_small_document(corpus_root, path).status == "complete"
