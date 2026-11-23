@@ -28,7 +28,6 @@ from p2_assembly.ceiling import draw_sample
 from p2_assembly.operation import JsonObject, Policy, render_operation
 
 
-
 def find_corpus_directory() -> Path:
     """eval/corpus/data under the main checkout, the parent of git's common directory, so a worktree reads the corpus
     its main checkout holds; under this checkout when git cannot say where that is."""
