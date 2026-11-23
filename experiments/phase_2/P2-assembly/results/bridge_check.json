@@ -1,0 +1,261 @@
+{
+ "has_passed": true,
+ "stop": "",
+ "rows": [
+  {
+   "task": "guru-01-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-08-06",
+   "was_valid": false,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-09-03",
+   "was_valid": false,
+   "is_valid": false,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-10-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-13-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-13-05",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-13-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-15-07",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-15-10",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-16-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-16-10",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-17-01",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-18-01",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-18-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-18-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-18-08",
+   "was_valid": false,
+   "is_valid": false,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-23-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-23-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-23-09",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-27-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-28-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-31-08",
+   "was_valid": false,
+   "is_valid": false,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-32-03",
+   "was_valid": false,
+   "is_valid": false,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-32-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-39-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-40-08",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-43-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-43-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-44-01",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-45-06",
+   "was_valid": false,
+   "is_valid": false,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-51-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-51-07",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-54-07",
+   "was_valid": false,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-56-09",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-57-01",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-58-03",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-60-04",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-60-06",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-67-02",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  },
+  {
+   "task": "guru-67-03",
+   "was_valid": true,
+   "is_valid": true,
+   "provider": "Groq"
+  }
+ ],
+ "was_valid": 33,
+ "is_valid": 35,
+ "limit_points": 3,
+ "harness": {
+  "grader": "ddc24369cf465440b140c79fa947eb51c5d4871589ce0ab246f9d38a3ce95142",
+  "render": "c694d498af95871a58e93b3f6919bebfe1d5e5002d7a8ff72d1fe7474892ba3a",
+  "prompt": "24492b897a5c7c1d02e890bdd1f6e673929b6a97f5204f685b0988a8e0e8179e"
+ },
+ "accepted": {
+  "by": "the user",
+  "on": "2026-11-23",
+  "under": "Addendum 14",
+  "stop": "validity is 35/40 through OpenRouter and 33/40 in phase 0's first sample, more than 3 points apart",
+  "note": "the two tasks that differ (guru-08-06, guru-54-07) went from invalid in phase 0 to valid through OpenRouter; none went the other way"
+ }
+}

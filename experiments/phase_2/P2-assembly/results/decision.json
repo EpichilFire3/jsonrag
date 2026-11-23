@@ -1,0 +1,483 @@
+{
+ "state": "complete",
+ "reason": "",
+ "contrasts": [
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "request validity",
+   [
+    "pointers",
+    "minified"
+   ],
+   92,
+   -10.869565217391305,
+   -18.47826086956522,
+   -4.3478260869565215,
+   0.00634765625,
+   0.03173828125,
+   "clearly worse"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "request validity",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   92,
+   -5.434782608695652,
+   -10.869565217391305,
+   -1.0869565217391304,
+   0.0625,
+   0.25,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "request validity",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   92,
+   1.0869565217391304,
+   0.0,
+   3.260869565217391,
+   1.0,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "request validity",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   92,
+   1.0869565217391304,
+   0.0,
+   3.260869565217391,
+   1.0,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "request validity",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   92,
+   1.0869565217391304,
+   0.0,
+   3.260869565217391,
+   1.0,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "factual accuracy",
+   [
+    "pointers",
+    "minified"
+   ],
+   150,
+   -24.0,
+   -31.333333333333332,
+   -17.333333333333332,
+   2.9103830456733704e-11,
+   1.4551915228366852e-10,
+   "clearly worse"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "factual accuracy",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   150,
+   -6.666666666666667,
+   -10.666666666666666,
+   -2.6666666666666665,
+   0.001953125,
+   0.0078125,
+   "clearly worse"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   150,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   150,
+   -2.0,
+   -4.666666666666667,
+   0.0,
+   0.25,
+   0.75,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   150,
+   -0.6666666666666666,
+   -2.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "request validity",
+   [
+    "pointers",
+    "minified"
+   ],
+   92,
+   -28.26086956521739,
+   -38.04347826086956,
+   -19.565217391304348,
+   2.9802322387695312e-08,
+   1.4901161193847656e-07,
+   "clearly worse"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "request validity",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   92,
+   -7.608695652173913,
+   -13.043478260869565,
+   -2.1739130434782608,
+   0.015625,
+   0.0625,
+   "unresolved"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "request validity",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   92,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "request validity",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   92,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "request validity",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   92,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "factual accuracy",
+   [
+    "pointers",
+    "minified"
+   ],
+   150,
+   -53.333333333333336,
+   -61.333333333333336,
+   -45.333333333333336,
+   1.6543612251060553e-24,
+   8.271806125530277e-24,
+   "clearly worse"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "factual accuracy",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   150,
+   -20.666666666666668,
+   -27.333333333333332,
+   -14.0,
+   9.313225746154785e-10,
+   3.725290298461914e-09,
+   "clearly worse"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   150,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   150,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   150,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   "equivalent"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "request validity",
+   [
+    "pointers",
+    "minified"
+   ],
+   92,
+   -19.565217391304348,
+   -30.434782608695652,
+   -8.695652173913043,
+   0.001430906355381012,
+   0.00715453177690506,
+   "clearly worse"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "request validity",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   92,
+   -5.434782608695652,
+   -13.043478260869565,
+   2.1739130434782608,
+   0.266845703125,
+   0.800537109375,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "request validity",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   92,
+   7.608695652173913,
+   1.0869565217391304,
+   15.217391304347826,
+   0.0654296875,
+   0.26171875,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "request validity",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   92,
+   -1.0869565217391304,
+   -7.608695652173913,
+   5.434782608695652,
+   1.0,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "request validity",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   92,
+   2.1739130434782608,
+   -4.3478260869565215,
+   8.695652173913043,
+   0.75390625,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "factual accuracy",
+   [
+    "pointers",
+    "minified"
+   ],
+   150,
+   -26.0,
+   -33.333333333333336,
+   -19.333333333333332,
+   3.637978807091713e-12,
+   1.8189894035458565e-11,
+   "clearly worse"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "factual accuracy",
+   [
+    "budgeted-1k",
+    "minified"
+   ],
+   150,
+   -11.333333333333334,
+   -16.666666666666668,
+   -6.666666666666667,
+   1.52587890625e-05,
+   6.103515625e-05,
+   "clearly worse"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "pretty"
+   ],
+   150,
+   -1.3333333333333333,
+   -5.333333333333333,
+   2.0,
+   0.7265625,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "unquoted"
+   ],
+   150,
+   -2.0,
+   -5.333333333333333,
+   1.3333333333333333,
+   0.453125,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "factual accuracy",
+   [
+    "inline-stub",
+    "yaml"
+   ],
+   150,
+   -0.6666666666666666,
+   -4.0,
+   2.6666666666666665,
+   1.0,
+   1.0,
+   "unresolved"
+  ]
+ ],
+ "eliminated": [
+  [
+   "pointers",
+   "minified"
+  ],
+  [
+   "budgeted-1k",
+   "minified"
+  ]
+ ],
+ "policy_winner": [
+  "inline-stub",
+  "minified"
+ ],
+ "serialisation_winner": [
+  "inline-stub",
+  "unquoted"
+ ],
+ "convergence": null,
+ "convergence_note": "",
+ "default": [
+  "inline-stub",
+  "unquoted"
+ ],
+ "second": null,
+ "budget": "4k",
+ "budget_note": "4k's accuracy is untested"
+}

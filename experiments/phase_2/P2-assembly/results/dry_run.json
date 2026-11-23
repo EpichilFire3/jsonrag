@@ -1,0 +1,203 @@
+{
+ "has_passed": true,
+ "stop": "",
+ "calls": [
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "task": "guru-31-14",
+   "cell": "inline-stub + pretty",
+   "provider": "DeepInfra",
+   "resolved_model": "deepseek/deepseek-v4.1-flash",
+   "prompt_tokens": 6518,
+   "output_tokens": 112,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00009044
+  },
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "task": "guru-29-12",
+   "cell": "inline-stub + minified",
+   "provider": "DeepInfra",
+   "resolved_model": "deepseek/deepseek-v4.1-flash",
+   "prompt_tokens": 2964,
+   "output_tokens": 146,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.0000764848
+  },
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "task": "guru-09-04",
+   "cell": "inline-stub + minified",
+   "provider": "DeepInfra",
+   "resolved_model": "deepseek/deepseek-v4.1-flash",
+   "prompt_tokens": 3264,
+   "output_tokens": 1024,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00045248
+  },
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "task": "factual-dfb491406544",
+   "cell": "inline-stub + minified",
+   "provider": "DeepInfra",
+   "resolved_model": "deepseek/deepseek-v4.1-flash",
+   "prompt_tokens": 3609,
+   "output_tokens": 8,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.0000219128
+  },
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "task": "factual-968100f559e8",
+   "cell": "inline-stub + minified",
+   "provider": "DeepInfra",
+   "resolved_model": "deepseek/deepseek-v4.1-flash",
+   "prompt_tokens": 2247,
+   "output_tokens": 6,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.0000215992
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "task": "guru-31-14",
+   "cell": "inline-stub + pretty",
+   "provider": "Novita",
+   "resolved_model": "google/gemma-4-31b-it",
+   "prompt_tokens": 7632,
+   "output_tokens": 147,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00112728
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "task": "guru-29-12",
+   "cell": "inline-stub + minified",
+   "provider": "Novita",
+   "resolved_model": "google/gemma-4-31b-it",
+   "prompt_tokens": 3177,
+   "output_tokens": 216,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00053118
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "task": "guru-09-04",
+   "cell": "inline-stub + minified",
+   "provider": "Novita",
+   "resolved_model": "google/gemma-4-31b-it",
+   "prompt_tokens": 3286,
+   "output_tokens": 1024,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00086964
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "task": "factual-dfb491406544",
+   "cell": "inline-stub + minified",
+   "provider": "Novita",
+   "resolved_model": "google/gemma-4-31b-it",
+   "prompt_tokens": 3579,
+   "output_tokens": 16,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.00050746
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "task": "factual-968100f559e8",
+   "cell": "inline-stub + minified",
+   "provider": "Novita",
+   "resolved_model": "google/gemma-4-31b-it",
+   "prompt_tokens": 2170,
+   "output_tokens": 11,
+   "reasoning_tokens": 0,
+   "cost_usd": 0.0003082
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "task": "factual-5082a2110c43",
+   "cell": "inline-stub + pretty",
+   "provider": "Groq",
+   "resolved_model": "openai/gpt-oss-20b",
+   "prompt_tokens": 6229,
+   "output_tokens": 46,
+   "reasoning_tokens": 32,
+   "cost_usd": 0.000480975
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "task": "guru-29-12",
+   "cell": "inline-stub + minified",
+   "provider": "Groq",
+   "resolved_model": "openai/gpt-oss-20b",
+   "prompt_tokens": 2844,
+   "output_tokens": 156,
+   "reasoning_tokens": 12,
+   "cost_usd": 0.0002601
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "task": "guru-09-04",
+   "cell": "inline-stub + minified",
+   "provider": "Groq",
+   "resolved_model": "openai/gpt-oss-20b",
+   "prompt_tokens": 3224,
+   "output_tokens": 1024,
+   "reasoning_tokens": 41,
+   "cost_usd": 0.000549
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "task": "factual-e06fa35b5095",
+   "cell": "inline-stub + minified",
+   "provider": "Groq",
+   "resolved_model": "openai/gpt-oss-20b",
+   "prompt_tokens": 1217,
+   "output_tokens": 59,
+   "reasoning_tokens": 45,
+   "cost_usd": 0.000108975
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "task": "factual-9a7abdb1e97b",
+   "cell": "inline-stub + minified",
+   "provider": "Groq",
+   "resolved_model": "openai/gpt-oss-20b",
+   "prompt_tokens": 1765,
+   "output_tokens": 28,
+   "reasoning_tokens": 14,
+   "cost_usd": 0.000140775
+  }
+ ],
+ "projections": [
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "calls": 1940,
+   "input_tokens": 2860772,
+   "output_tokens_per_call": 194,
+   "input_usd": 0.320406464,
+   "output_usd": 0.12645696
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "calls": 1940,
+   "input_tokens": 3058978,
+   "output_tokens_per_call": 264,
+   "input_usd": 0.42825692,
+   "output_usd": 0.204864
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "calls": 1980,
+   "input_tokens": 2786550,
+   "output_tokens_per_call": 245,
+   "input_usd": 0.20899125,
+   "output_usd": 0.14553
+  }
+ ],
+ "logged_usd": 0.0055465018,
+ "projected_usd": 1.4400520958,
+ "cap_usd": 4.0,
+ "prompts": {
+  "factual": "d6604813655779198930fd3d631e756c274d3575f7dcc24d8b9d9f8589ad6cb1"
+ }
+}
