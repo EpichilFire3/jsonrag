@@ -42,6 +42,7 @@ from p2_assembly.ceiling import (
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import (
     BUDGETS,
+    LINE,
     Policy,
     References,
     Render,
@@ -97,7 +98,7 @@ class Cell(NamedTuple):
 
 
 class DocumentRender(NamedTuple):
-    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document p95."""
+    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document size report."""
 
     document: str
     policy: Policy
@@ -426,14 +427,14 @@ class Measurements:
         return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
 
     def document_rows(self) -> list[DocumentP95]:
-        """Per W-BIG document and policy, in document order, the p95 of the pretty renders with text and the
-        renders with no text counted apart."""
+        """Per W-BIG document and policy, in document order, the size report of the pretty renders (requirement 84)."""
         groups: dict[tuple[str, Policy], list[DocumentRender]] = defaultdict(list)
         for render in self.document_renders:
             groups[render.document, render.policy].append(render)
         rows = []
         for (document, policy), renders in sorted(groups.items()):
-            _, p95, _ = _summary([render.tokens for render in renders if render.tokens is not None])
+            sizes = [render.tokens for render in renders if render.tokens is not None]
+            median, p95, largest = _summary(sizes)
             rows.append(
                 DocumentP95(
                     document,
@@ -442,6 +443,10 @@ class Measurements:
                     sum(render.outcome == "library failure" for render in renders),
                     sum(render.outcome == "over the node cap" for render in renders),
                     p95,
+                    median,
+                    largest,
+                    sum(size <= LINE for size in sizes) / len(renders),
+                    sum(size > LINE for size in sizes) / len(renders),
                 )
             )
         return rows
@@ -450,7 +455,11 @@ class Measurements:
         return format_tsv(
             DocumentP95._fields,
             [
-                (*row[:5], "None" if row.p95_o200k_base is None else f"{row.p95_o200k_base:.1f}")
+                (
+                    *row[:5],
+                    *(f"{value:.1f}" if value is not None else "None" for value in row[5:8]),
+                    *(f"{share:.4f}" for share in row[8:]),
+                )
                 for row in self.document_rows()
             ],
         )

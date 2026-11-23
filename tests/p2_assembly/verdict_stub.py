@@ -301,6 +301,10 @@ def build_documents(stripe_deref_control_p95, leave_out=()):
             library_failures=library_failures,
             over_cap=over_cap,
             p95_o200k_base=float(p95),
+            median_o200k_base=float(p95) / 2,
+            max_o200k_base=float(p95) * 2,
+            sendable_share=0.75,
+            over_the_line_share=0.125,
         )
         for (document, policy), (operations, library_failures, over_cap, p95) in counts.items()
         if (document, policy) not in leave_out

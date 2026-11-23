@@ -3,7 +3,8 @@ hypothesis is a 2a measurement; Addendum 8 requirement 77: measured on pretty, w
 
 Stage 2a writes stage_2a_tables.DOCUMENT_P95, one row per W-BIG document and policy (deref-control and inline-stub, on
 pretty): the document, the policy, the operations measured, the library failures, the renders over the node cap and
-the o200k_base p95, None when no render of the document had text. Its tables are written with
+the o200k_base p95, median and maximum (None when no render of the document had text) and the shares of operations
+sendable and over the line (Addendum 9 requirement 84). Its tables are written with
 tsv.format_tsv(header, rows), which writes None as "None". read_document_p95 reads the file back into DocumentP95 rows,
 and raises DocumentP95Error, naming the path, on a file that is missing, whose header lacks a field or with a line that
 does not validate. The row order is not specified, so rows compare as sets.
@@ -16,19 +17,20 @@ from p2_assembly.tsv import format_tsv
 
 COLUMNS = list(DocumentP95._fields)
 ROWS = [
-    DocumentP95("stripe_spec3.json", "deref-control", 580, 7, 0, 16001.0),
-    DocumentP95("stripe_spec3.json", "inline-stub", 587, 0, 0, 9137.0),
-    DocumentP95("github_api.github.com.json", "deref-control", 898, 0, 2, 41250.0),
+    DocumentP95("stripe_spec3.json", "deref-control", 580, 7, 0, 16001.0, 4200.0, 52000.0, 0.75, 0.125),
+    DocumentP95("stripe_spec3.json", "inline-stub", 587, 0, 0, 9137.0, 3100.0, 21000.0, 0.875, 0.125),
+    DocumentP95("github_api.github.com.json", "deref-control", 898, 0, 2, 41250.0, 8800.0, 90000.0, 0.5, 0.25),
 ]
-# A document every deref-control render of which failed in the library: no render has text, so there is no p95.
-NO_TEXT_ROW = DocumentP95("w-big-api-00.json", "deref-control", 3, 3, 0, None)
+# A document every deref-control render of which failed in the library: no render has text, so no token statistic, and
+# no operation is sendable or over the line.
+NO_TEXT_ROW = DocumentP95("w-big-api-00.json", "deref-control", 3, 3, 0, None, None, None, 0.0, 0.0)
 RECORDS = [
-    ["stripe_spec3.json", "deref-control", "580", "7", "0", "16001"],
-    ["stripe_spec3.json", "inline-stub", "587", "0", "0", "9137"],
-    ["github_api.github.com.json", "deref-control", "898", "0", "2", "41250"],
+    ["stripe_spec3.json", "deref-control", "580", "7", "0", "16001", "4200", "52000", "0.75", "0.125"],
+    ["stripe_spec3.json", "inline-stub", "587", "0", "0", "9137", "3100", "21000", "0.875", "0.125"],
+    ["github_api.github.com.json", "deref-control", "898", "0", "2", "41250", "8800", "90000", "0.5", "0.25"],
 ]
-# A line of five of the six fields, appended after a well-formed table.
-SHORT_LINE = "stripe_spec3.json\tderef-control\t580\t7\t0\n"
+# A line of nine of the ten fields, appended after a well-formed table.
+SHORT_LINE = "stripe_spec3.json\tderef-control\t580\t7\t0\t16001\t4200\t52000\t0.75\n"
 
 
 def write_table(path, columns, records, appended=""):
@@ -43,8 +45,8 @@ def without_column(name):
     return [COLUMNS[index] for index in keep], [[record[index] for index in keep] for record in RECORDS]
 
 
-WORD_P95_RECORDS = [*RECORDS[:2], [*RECORDS[2][:5], "many"]]
-WORD_OPERATIONS_RECORDS = [["stripe_spec3.json", "deref-control", "several", "7", "0", "16001"]]
+WORD_P95_RECORDS = [*RECORDS[:2], [*RECORDS[2][:5], "many", *RECORDS[2][6:]]]
+WORD_OPERATIONS_RECORDS = [["stripe_spec3.json", "deref-control", "several", *RECORDS[0][3:]]]
 
 MALFORMED = [
     pytest.param(lambda path: None, id="missing-file"),
@@ -59,15 +61,15 @@ MALFORMED = [
 def test_document_p95_table_reads_back_each_row(tmp_path):
     rows = read_document_p95(write_table(tmp_path / DOCUMENT_P95, COLUMNS, ROWS))
     assert set(rows) == {
-        DocumentP95("github_api.github.com.json", "deref-control", 898, 0, 2, 41250.0),
-        DocumentP95("stripe_spec3.json", "deref-control", 580, 7, 0, 16001.0),
-        DocumentP95("stripe_spec3.json", "inline-stub", 587, 0, 0, 9137.0),
+        DocumentP95("github_api.github.com.json", "deref-control", 898, 0, 2, 41250.0, 8800.0, 90000.0, 0.5, 0.25),
+        DocumentP95("stripe_spec3.json", "deref-control", 580, 7, 0, 16001.0, 4200.0, 52000.0, 0.75, 0.125),
+        DocumentP95("stripe_spec3.json", "inline-stub", 587, 0, 0, 9137.0, 3100.0, 21000.0, 0.875, 0.125),
     }
 
 
 def test_document_p95_row_with_no_p95_reads_back_as_none(tmp_path):
     rows = read_document_p95(write_table(tmp_path / DOCUMENT_P95, COLUMNS, [NO_TEXT_ROW]))
-    assert list(rows) == [DocumentP95("w-big-api-00.json", "deref-control", 3, 3, 0, None)]
+    assert list(rows) == [DocumentP95("w-big-api-00.json", "deref-control", 3, 3, 0, None, None, None, 0.0, 0.0)]
 
 
 def test_document_p95_table_with_a_header_alone_reads_back_no_rows(tmp_path):
