@@ -361,3 +361,14 @@ Three further checks, also local:
 - Human-style requests for the default (not read by the rule). Only gpt-oss-20b fails any: 2 of 24 on `inline-stub + unquoted` (guru-39-16, guru-43-19) against 1 on the anchor (guru-40-05) and 0 on its repeat.
 
 10 gpt-oss-20b replies (all Groq, all factual, finish reason stop) arrived with empty content after 21 to 40 output tokens, most of them reasoning: 4 on `inline-stub + pretty`, 3 on `inline-stub + unquoted`, 2 on `inline-stub + yaml`, 1 on the anchor. An arrived reply is never retried (requirement 35), so they are scored invalid as they arrived.
+
+## Gate 2 (2026-11-24)
+
+The user's ruling on this verdict:
+
+- Default: `inline-stub + unquoted`, as the decision rule chose.
+- Second configuration for small models: none.
+- Default budget: 4k, as a per-result size limit; its accuracy stays untested here.
+- P3-agent carries `inline-stub + minified` as a comparison arm beside the default.
+
+Why: the rule was fixed before the run, and its default is about 10% smaller than the anchor at p95 (2,918 against 3,241 o200k_base tokens). Its doubts are unresolved, not losses: DeepSeek's three depth-0 factual misses beyond its A/A floor, gpt-oss-20b at request depth 2, and an interval reaching -7.6 points. P3 tests full result lists at scale, where minified beside unquoted settles them.
