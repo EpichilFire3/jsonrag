@@ -261,9 +261,9 @@ SHARES = [
 
 @pytest.mark.parametrize(("document", "policy", "shares"), SHARES)
 def test_size_report_shares_are_over_every_operation_of_the_document(document, policy, shares, size_rows):
-    assert [
-        (row.sendable_share, row.over_the_line_share) for row in rows_of(size_rows, document, policy)
-    ] == [pytest.approx(shares)]
+    assert [(row.sendable_share, row.over_the_line_share) for row in rows_of(size_rows, document, policy)] == [
+        pytest.approx(shares)
+    ]
 
 
 SIZES_POLICIES = [
