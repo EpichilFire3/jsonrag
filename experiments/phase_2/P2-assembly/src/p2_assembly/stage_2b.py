@@ -55,7 +55,7 @@ CACHE = "response_cache"
 CEILING_STAGE = "ceiling sample"
 SIX_CELL_STAGE = "six-cell stage"
 CONVERGENCE_STAGE = "convergence cell"
-MAXIMUM_MINUTES = 240  # requirement 81: changes only by an addendum to the card, never by an option
+MAXIMUM_MINUTES = 300  # requirements 81 and 94: changes only by an addendum to the card, never by an option
 STALL_SECONDS = 600.0  # requirement 40's ten minutes without progress
 PROGRESS_EVERY = 50
 

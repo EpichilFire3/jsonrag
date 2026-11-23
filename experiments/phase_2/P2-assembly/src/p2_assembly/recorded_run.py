@@ -1,13 +1,14 @@
 """The recorded P2 run, end to end (the P2-assembly spec, Technical constraints, requirements 36 to 40, 45 and 64): the
-stages the earlier tickets built, run in the spec's order from one command, under one cost log and its USD 3.00 cap,
+stages the earlier tickets built, run in the spec's order from one command, under one cost log and its USD 4.00 cap,
 with everything written in the results directory.
 
     python -m p2_assembly.recorded_run [--stop-after-2a]
+    python -m p2_assembly.recorded_run --reuse-stage-2a
     python -m p2_assembly.recorded_run --verify
     python -m p2_assembly.recorded_run --rehearse <loopback base URL> --scratch <directory> [--documents NAME ...]
 
 A recorded run starts from a clean tree at a commit reachable from the integration branch and refuses otherwise, before
-the key is read. The key is read into this process only and the balance before the first paid call; under USD 3.00
+the key is read. The key is read into this process only and the balance before the first paid call; under USD 4.00
 the run is refused. The stages are the preflight, stage 2a, the dry run, the bridge check, stage 2b, the decision
 rule with the convergence cell, and the verdict. Each writes its results when it ends and `recorded_run.json` names the
 stages finished, so the same command after a pause, a crash or `--stop-after-2a` continues from the first unfinished
@@ -20,7 +21,10 @@ written, a run that made paid calls waits for billing to settle and rewrites it 
 
 A recorded run writes only in the results directory. A rehearsal runs the same path against a loopback stub, in a scratch
 directory (which a recorded run never resumes, nor a rehearsal a recorded run's), with no key read, no check of the tree
-and every off-machine connection refused. `--documents` limits stage 2a's documents and is a rehearsal's only."""
+and every off-machine connection refused. `--documents` limits stage 2a's documents and is a rehearsal's only.
+
+`--reuse-stage-2a` starts a new recorded run from the dry run, on the preflight record, the ceiling record and the stage
+2a tables already committed in the results directory by a stopped run (Addendum 13): stage 2a is not run again."""
 
 import argparse
 import json
@@ -64,6 +68,7 @@ from p2_assembly.operation_rows import OPERATION_ROWS, read_operation_rows
 from p2_assembly.phase_0 import Phase0, load_phase_0
 from p2_assembly.plan_2b import Cell, HarnessBugError, read_plan, read_plan_names
 from p2_assembly.preflight import (
+    PREFLIGHT,
     OffMachineRequest,
     PreflightFailed,
     is_loopback,
@@ -73,7 +78,14 @@ from p2_assembly.preflight import (
 )
 from p2_assembly.prompts import TaskPrompts, render_task_texts
 from p2_assembly.stage_2a import TokenizerCounter, run_stage_2a, write_result
-from p2_assembly.stage_2b import CONVERGENCE_STAGE, MAXIMUM_MINUTES, read_rows, read_status, run_stage_2b
+from p2_assembly.stage_2b import (
+    CONVERGENCE_STAGE,
+    MAXIMUM_MINUTES,
+    MeasuredRow,
+    read_rows,
+    read_status,
+    run_stage_2b,
+)
 from p2_assembly.stage_2b import RunRefused as StageRefused
 from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 from p2_assembly.verdict import write_verdict
@@ -92,7 +104,7 @@ COSTS = "costs.tsv"
 CEILING = "stage_2a_ceiling.json"
 STAGE_2A = "stage_2a"
 
-MIN_BALANCE_USD = 3.00
+MIN_BALANCE_USD = SPEND_CAP_USD  # the cap is the floor (requirement 92)
 SETTLE_AFTER_SECONDS = 10 * 60  # no read of the closing balance sooner than this after the last paid call
 SETTLE_EVERY_SECONDS = 2 * 60
 SETTLE_AT_MOST_SECONDS = 60 * 60
@@ -122,6 +134,7 @@ class State(Frozen):
     balance_before: float
     finished: tuple[str, ...]
     is_rehearsal: bool = False
+    stage_2a_commit: str | None = None  # the commit an earlier run measured the reused stage 2a at (Addendum 13)
 
 
 class Options(NamedTuple):
@@ -130,6 +143,7 @@ class Options(NamedTuple):
     documents: tuple[str, ...] | None = None
     is_stopping_after_2a: bool = False
     is_estimating: bool = True
+    is_reusing_2a: bool = False
 
     @property
     def is_rehearsal(self) -> bool:
@@ -195,6 +209,48 @@ def describe_served(served: Sequence[Served]) -> list[str]:
         "",
         f"Rows served by another provider than their pin: {mismatched}.",
     ]
+
+
+def describe_truncated(rows: Sequence[MeasuredRow]) -> list[str]:
+    """The VERDICT.md section that reports the replies cut off at max_tokens (finish reason length), by task and model:
+    each is scored as it arrived (requirement 35), and guru-09-04 is the task known to reach it (Addendum 13)."""
+    counts = Counter((row.task, row.model) for row in rows if row.finish_reason == "length")
+    return [
+        "",
+        "## Truncated replies",
+        "",
+        "Stage 2b rows whose reply stopped at max_tokens (1,024), by task and model. They are scored as they arrived.",
+        "",
+        "| task | model | rows |",
+        "|---|---|---|",
+        *(f"| {task} | {model} | {n} |" for (task, model), n in sorted(counts.items())),
+        "",
+        f"Truncated rows: {sum(counts.values())} of {len(rows)}.",
+    ]
+
+
+def describe_reused(commit: str | None) -> list[str]:
+    """The VERDICT.md line that names where stage 2a's tables come from when the run reused them."""
+    if commit is None:
+        return []
+    return [
+        "",
+        "## Stage 2a",
+        "",
+        f"Stage 2a was not run again: its tables are the ones a stopped run measured at {commit}, reused under Addendum 13.",
+    ]
+
+
+def read_reusable_2a(directory: Path) -> str:
+    """The commit the committed stage 2a was measured at; RunRefused when the directory does not hold a complete one."""
+    status = directory / STAGE_2A / "stage_2a_status.tsv"
+    needed = (directory / PREFLIGHT, directory / CEILING, directory / STAGE_2A / OPERATION_ROWS, status)
+    missing = [path.name for path in needed if not path.is_file()]
+    if missing:
+        raise RunRefused(f"run refused: no stage 2a to reuse in {directory}; missing {', '.join(missing)}")
+    if not status.read_text().splitlines()[1].startswith("complete"):
+        raise RunRefused(f"run refused: the stage 2a in {directory} did not complete")
+    return str(json.loads((directory / CEILING).read_text())["commit"])
 
 
 def read_state(directory: Path) -> State | None:
@@ -351,7 +407,12 @@ class RecordedRun:
 
     def run_verdict(self) -> None:
         verdict = write_verdict(self.directory, PLAN, self.stage_2a, self.ceiling, self.corpus)
-        verdict.write_text(verdict.read_text() + "\n".join(describe_served(count_served(self.directory))) + "\n")
+        sections = [
+            *describe_served(count_served(self.directory)),
+            *describe_truncated(read_rows(self.directory)),
+            *describe_reused(self.state.stage_2a_commit),
+        ]
+        verdict.write_text(verdict.read_text() + "\n".join(sections) + "\n")
         self.report(f"wrote {verdict}")
 
 
@@ -449,7 +510,7 @@ def read_stopped(directory: Path) -> str | None:
 
 def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun, bool]:
     """The run, ready to run its stages, and whether the tree was checked. A recorded run is refused, before the key is
-    read, on a tree not clean at a commit reachable from the integration branch, and on a balance under USD 3.00;
+    read, on a tree not clean at a commit reachable from the integration branch, and on a balance under USD 4.00;
     a resumed one on a commit other than the one it began at."""
     directory = options.directory
     state = read_state(directory)
@@ -482,7 +543,16 @@ def start(options: Options, report: Callable[[str], None]) -> tuple[RecordedRun,
         if balance < MIN_BALANCE_USD:
             raise RunRefused(f"recorded run refused: the balance is USD {balance:.2f}, under USD {MIN_BALANCE_USD:.2f}")
         directory.mkdir(parents=True, exist_ok=True)
-        state = State(commit=commit, balance_before=balance, finished=(), is_rehearsal=options.is_rehearsal)
+        reused = read_reusable_2a(directory) if options.is_reusing_2a else None
+        state = State(
+            commit=commit,
+            balance_before=balance,
+            finished=THROUGH_2A if reused else (),
+            is_rehearsal=options.is_rehearsal,
+            stage_2a_commit=reused,
+        )
+        if reused:
+            report(f"stage 2a reused from the run at {reused}; the run starts at the dry run")
         (directory / STATE).write_text(state.model_dump_json(indent=1) + "\n")
     cost_log = CostLog(directory / COSTS, SPEND_CAP_USD)
     endpoint = Endpoint(ClientFactory("w-guru", cost_log), key, options.base_url)
@@ -511,6 +581,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--scratch", type=Path, help="the rehearsal's (or the verified run's) directory")
     parser.add_argument("--documents", nargs="+", help="stage 2a's documents in a rehearsal")
     parser.add_argument(
+        "--reuse-stage-2a",
+        action="store_true",
+        help="start a new run at the dry run, on the stage 2a tables committed in results/ (Addendum 13)",
+    )
+    parser.add_argument(
         "--no-estimator", action="store_true", help="skip the stage 2a estimator; stage 2a runs under its fixed bound"
     )
     arguments = parser.parse_args(argv)
@@ -537,6 +612,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         tuple(arguments.documents or ()) or None,
         arguments.stop_after_2a,
         not arguments.no_estimator,
+        arguments.reuse_stage_2a,
     )
     try:
         if options.is_rehearsal:

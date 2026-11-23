@@ -1,5 +1,5 @@
 """A recorded run's manifest holds stage 2b's maximum (.spec/p2-assembly-card.md, Addendum 9 Behaviour 81: "Both
-maximums are written into the run manifest"; stage 2b's maximum is 240 minutes).
+maximums are written into the run manifest"; stage 2b's maximum is 300 minutes, Addendum 13 requirement 94).
 
 recorded_run.end_run writes manifest.json (recorded_run.MANIFEST) in the run directory whenever the run ends: complete,
 stopped, or partial for a pause. Each end is a rehearsal started by recorded_run.start bound for the provider stub
@@ -17,7 +17,7 @@ from p2_assembly.recorded_run import MANIFEST, Manifest, Options, end_run, start
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 # Behaviour 81: stage 2b's maximum.
-STAGE_2B_MAXIMUM_MINUTES = 240
+STAGE_2B_MAXIMUM_MINUTES = 300
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 END_STAGE = "stage 2b"

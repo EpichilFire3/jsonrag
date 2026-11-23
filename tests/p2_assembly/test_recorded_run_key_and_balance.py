@@ -1,5 +1,5 @@
 """A recorded run reads the OpenRouter key into the process only, reads the balance before its first paid call and
-refuses a balance under USD 3.00, and its manifest names what it ran on (.spec/p2-assembly-card.md, Technical
+refuses a balance under USD 4.00 (the cap, Addendum 13 requirement 92), and its manifest names what it ran on (.spec/p2-assembly-card.md, Technical
 constraints: "the OpenRouter balance is read before the run and after billing has settled", "A recorded run starts from
 a clean tree at a commit reachable from the integration branch", Verification: "Every 2b row names the model and
 provider that served it, and no provider differs from its pin"; ticket #79 criteria 2 and 7).
@@ -16,7 +16,7 @@ still unspent, total_credits less total_usage; every case answers total_credits 
 total_credits alone shows. refuse_off_loopback refuses any connection off this machine, so nothing reaches OpenRouter.
 
 A run ended with end_run and no paid call reads the balance once for its closing balance (no settle wait). The opening
-balance is the stub's one scripted credits answer, USD 3.25, and the closing one its standing answer, USD 3.00: USD 0.25
+balance is the stub's one scripted credits answer, USD 4.25, and the closing one its standing answer, USD 4.00: USD 0.25
 spent by the balance against USD 0 logged. A run whose closing credits request has no answer (the stub answers 404)
 cannot read its closing balance: the manifest records the opening balance less the USD 0 logged, marked estimated,
 with no read time, not settled and no gap.
@@ -47,8 +47,8 @@ KEY_NAME = "OPENROUTER_API_KEY"
 FAKE_KEY = "sk-or-v1-fake-key-79-never-a-real-one-0123456789abcdef"
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 TOTAL_CREDITS = 10.0
-OPENING_USAGE = 6.75  # USD 3.25 unspent
-CLOSING_USAGE = 7.0  # USD 3.00 unspent
+OPENING_USAGE = 5.75  # USD 4.25 unspent
+CLOSING_USAGE = 6.0  # USD 4.00 unspent
 STOP_STAGE = "dry run"
 STOP_REASON = "a stop the test arranges"
 OFF_PIN_PROVIDER = "Together"
@@ -59,11 +59,11 @@ FINISHED_THROUGH_2A = ("preflight", "stage 2a")
 REFUSED_BALANCES = [
     pytest.param(10.5, id="overdrawn"),
     pytest.param(10.0, id="zero"),
-    pytest.param(7.01, id="one-cent-under-the-floor"),
+    pytest.param(6.01, id="one-cent-under-the-floor"),
 ]
 ACCEPTED_BALANCES = [
-    pytest.param(7.0, 3.0, id="at-the-floor"),
-    pytest.param(6.99, 3.01, id="one-cent-over-the-floor"),
+    pytest.param(6.0, 4.0, id="at-the-floor"),
+    pytest.param(5.99, 4.01, id="one-cent-over-the-floor"),
     pytest.param(0.0, 10.0, id="well-over-the-floor"),
 ]
 
@@ -140,8 +140,8 @@ def recorded(tmp_path, toy_repo, provider_stub, refuse_off_loopback, monkeypatch
 
 @pytest.fixture
 def end_recorded_run(recorded):
-    """Start the recorded run with an opening balance of USD 3.25, then, once the rows given are written in its
-    directory, end it stopped with a closing balance of USD 3.00; the manifest end_run returns."""
+    """Start the recorded run with an opening balance of USD 4.25, then, once the rows given are written in its
+    directory, end it stopped with a closing balance of USD 4.00; the manifest end_run returns."""
 
     def end(rows=()):
         recorded.stub.answer_credits(TOTAL_CREDITS, OPENING_USAGE)
@@ -156,7 +156,7 @@ def end_recorded_run(recorded):
 
 @pytest.fixture
 def end_unread_run(recorded):
-    """Start the recorded run with an opening balance of USD 3.25 and end it stopped with no answer to the closing
+    """Start the recorded run with an opening balance of USD 4.25 and end it stopped with no answer to the closing
     credits request: once the one scripted answer is used, the stub answers 404 with an error body, a status
     requirement 53 does not retry. The manifest end_run returns."""
     recorded.stub.answer_credits(TOTAL_CREDITS, OPENING_USAGE)
@@ -185,7 +185,7 @@ def resume_recorded(recorded, toy_repo):
 
 
 @pytest.mark.parametrize("usage", REFUSED_BALANCES)
-def test_recorded_run_refuses_a_balance_under_usd_3(usage, recorded):
+def test_recorded_run_refuses_a_balance_under_usd_4(usage, recorded):
     recorded.stub.answer_credits_always(TOTAL_CREDITS, usage)
     with pytest.raises(RunRefused):
         start(recorded.options, lambda _line: None)
@@ -199,7 +199,7 @@ def test_recorded_run_refused_for_its_balance_records_no_run_state(recorded):
 
 
 @pytest.mark.parametrize(("usage", "balance"), ACCEPTED_BALANCES)
-def test_recorded_run_starts_at_a_balance_of_usd_3_or_more_and_records_it(usage, balance, recorded):
+def test_recorded_run_starts_at_a_balance_of_usd_4_or_more_and_records_it(usage, balance, recorded):
     recorded.stub.answer_credits_always(TOTAL_CREDITS, usage)
     run, _ = start(recorded.options, lambda _line: None)
     assert run.state.balance_before == pytest.approx(balance)
@@ -238,7 +238,7 @@ def test_recorded_run_manifest_names_development_as_the_integration_branch(end_r
 
 def test_recorded_run_manifest_records_the_balance_before_and_after_the_run(end_recorded_run):
     manifest = end_recorded_run()
-    assert (manifest.credit_before, manifest.credit_after) == pytest.approx((3.25, 3.0))
+    assert (manifest.credit_before, manifest.credit_after) == pytest.approx((4.25, 4.0))
 
 
 def test_recorded_run_manifest_records_the_gap_between_the_balance_spent_and_the_logged_cost(end_recorded_run):
@@ -250,7 +250,7 @@ def test_recorded_run_closing_balance_read_is_not_estimated(end_recorded_run):
 
 
 def test_recorded_run_closing_balance_left_unread_is_the_opening_one_estimated(end_unread_run):
-    assert (end_unread_run.credit_after, end_unread_run.balance_after_estimated) == (pytest.approx(3.25), True)
+    assert (end_unread_run.credit_after, end_unread_run.balance_after_estimated) == (pytest.approx(4.25), True)
 
 
 def test_recorded_run_closing_balance_left_unread_records_no_read(end_unread_run):

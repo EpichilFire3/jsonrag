@@ -6,15 +6,14 @@ model's tokens, sent in that cell, and four tasks drawn from the plan with seed 
 sent in the anchor, none of them the task already chosen, so five distinct texts (requirement 72). A request refused under
 the routing, or one that does not resolve to the pinned provider, stops the run. Its projection is, per model, the input
 tokens of every distinct text the run may send, counted with that model's own tokenizer, at the pinned endpoint's listed
-input price, plus the number of those calls at the larger of phase 0's p95 output tokens and the dry run's largest
-output, at the listed output price; the three models' projections are summed with the cost already logged, and the run
-stops when the sum exceeds USD 3.00.
+input price, plus the number of those calls at phase 0's p95 output tokens for that model, at the listed output price (Addendum
+13 requirement 93: the dry run's own replies no longer set it); the three models' projections are summed with the cost
+already logged, and the run stops when the sum exceeds the cap (USD 4.00 since Addendum 13 requirement 92).
 
 On a stop the dry run records that it did not pass and raises the GateStopped itself, the client's failure kept as its
 cause (requirements 36 and 38: the run stops). A pinned provider that never answers pauses the run: RunPaused leaves the
 dry run with no record written (requirements 39 and 45). Each call keeps the usage its reply reported, in the dry run's
-own cache too, so a rerun answered from that cache projects as the first run did (requirement 72's projection prices the
-dry run's largest output). The record carries the factual prompt's hash.
+own cache too, so a rerun answered from that cache projects as the first run did. The record carries the factual prompt's hash.
 
 The plan is the committed plan_2b.json and the inventory is built from it over the built corpus (gate_inputs in
 tests/p2_assembly/conftest.py). Token counts come from the harness's model_counter, which counts every text as 50,001
@@ -25,8 +24,8 @@ OpenRouter is the external boundary: the provider stub in tests/conftest.py stan
 (openrouter_stub) and lists each pinned endpoint at the prices a test sets beside a far dearer decoy;
 refuse_off_loopback refuses any other connection, so nothing reaches OpenRouter or Groq. Prices are
 binary-exact where a product is compared: input 2^-36 and output 2^-30 USD per token. Where a test says so, the dry
-run's replies report 16,384 output tokens, above any p95 phase 0 can have recorded under its max_tokens, so the larger of
-the two is 16,384 and each call's output costs 2^-16 USD.
+run's replies report 16,384 output tokens, above any p95 phase 0 can have recorded under its max_tokens; each call's
+output is still priced at phase 0's p95 for its model.
 """
 
 import json
@@ -47,6 +46,7 @@ from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.dry_run import DryRunRecord, run_dry_run
 from p2_assembly.factual_tasks import derive_task_id
+from p2_assembly.phase_0 import read_output_p95
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
 from p2_assembly.plan_2b import ANCHOR
 from p2_assembly.prompts import hash_factual_prompt
@@ -234,20 +234,22 @@ def test_dry_run_projects_each_of_the_three_models(run_gate_dry_run):
     assert sorted(projection.model for projection in record.projections) == sorted([DEEPSEEK, GEMMA, GPT_OSS])
 
 
-def test_dry_run_prices_each_call_at_the_dry_runs_largest_output_above_phase_0s_p95(openrouter_stub, run_gate_dry_run):
+def test_dry_run_prices_each_call_at_phase_0s_p95_not_the_dry_runs_largest_output(openrouter_stub, run_gate_dry_run):
     answer_every_pinned_model(openrouter_stub, output_tokens=LARGEST_OUTPUT)
     list_pinned_endpoints(openrouter_stub, INPUT_PRICE, OUTPUT_PRICE)
     record = run_gate_dry_run()
-    assert [projection.output_tokens_per_call for projection in record.projections] == [16384, 16384, 16384]
+    p95 = read_output_p95()
+    assert {p.model: p.output_tokens_per_call for p in record.projections} == {p.model: p95[p.model] for p in record.projections}
 
 
 def test_dry_run_prices_output_tokens_at_the_listed_output_price(openrouter_stub, run_gate_dry_run):
     answer_every_pinned_model(openrouter_stub, output_tokens=LARGEST_OUTPUT)
     list_pinned_endpoints(openrouter_stub, INPUT_PRICE, OUTPUT_PRICE)
     record = run_gate_dry_run()
-    # Requirement 72: the number of calls at 16,384 output tokens each, at 2^-30 USD per token, is 2^-16 USD a call.
+    # Requirement 93: the number of calls at phase 0's p95 output tokens each, at 2^-30 USD per token.
+    p95 = read_output_p95()
     assert [projection.output_usd for projection in record.projections] == pytest.approx(
-        [projection.calls * 2**-16 for projection in record.projections]
+        [projection.calls * p95[projection.model] * 2**-30 for projection in record.projections]
     )
 
 
@@ -276,18 +278,6 @@ def test_dry_run_calls_record_the_usage_their_replies_reported(openrouter_stub, 
     record = run_gate_dry_run()
     usage = {(call.prompt_tokens, call.output_tokens, call.reasoning_tokens, call.cost_usd) for call in record.calls}
     assert usage == {(12, 16384, 7, 2**-20)}
-
-
-def test_dry_run_rerun_from_its_cache_prices_each_call_at_the_largest_output_the_cache_kept(
-    openrouter_stub, run_gate_dry_run
-):
-    answer_every_pinned_model(openrouter_stub, output_tokens=LARGEST_OUTPUT)
-    list_pinned_endpoints(openrouter_stub, INPUT_PRICE, OUTPUT_PRICE)
-    run_gate_dry_run()
-    # A reply sent again would now report 3 output tokens; one answered from the cache keeps the 16,384 it billed.
-    answer_every_pinned_model(openrouter_stub, output_tokens=SMALL_OUTPUT)
-    rerun = run_gate_dry_run()
-    assert [projection.output_tokens_per_call for projection in rerun.projections] == [16384, 16384, 16384]
 
 
 def test_dry_run_rerun_from_its_cache_projects_the_first_runs_cost(openrouter_stub, run_gate_dry_run):

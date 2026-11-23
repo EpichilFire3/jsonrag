@@ -1,29 +1,29 @@
 """Stage 2b's measured ceiling against its maximum (.spec/p2-assembly-card.md, Addendum 9 Behaviour 81 for stage 2b and
 Failure 87, Addendum 9's Stage 2b data flow; Addendum 1 requirement 45 and Addendum 5 requirement 64, which they name).
 
-Behaviour 81: stage 2b's measured ceiling has a maximum of 240 minutes. Once its sample (requirement 64) has set the
+Behaviour 81: stage 2b's measured ceiling has a maximum, 300 minutes since Addendum 13 requirement 94. Once its sample (requirement 64) has set the
 ceiling, a ceiling above the maximum pauses the run, which reads paused with the projection, the ceiling and the
 maximum, and the sample's replies stay in the response cache; otherwise the stage continues. Failure 87: a resumed run
 paused this way checks the same maximum again and pauses again. Requirement 45: a resumed run sends no call already in
 the response cache. Requirement 64: the ceiling is 120% of the projection, rounded up to the whole minute, each sampled
 call's duration is recorded as it is sent, and a resumed run uses the ceiling it recorded.
 
-The ticket's numbers, hand-derived: 210 minutes is 12,600 seconds, at 120% 15,120 seconds, a ceiling of 252 minutes,
-above the maximum; 180 minutes is 10,800 seconds, at 120% 12,960 seconds, 216 minutes, under it. At the bound: 200
-minutes is 12,000 seconds, at 120% 14,400 seconds, exactly the 240-minute maximum, which a ceiling must exceed to pause;
-12,000.5 seconds is 14,400.6 seconds at 120%, 240.01 minutes, rounded up to 241. Durations are binary-exact, so each
+The numbers, hand-derived: 260 minutes is 15,600 seconds, at 120% 18,720 seconds, a ceiling of 312 minutes, above
+the maximum; 210 minutes is 12,600 seconds, at 120% 15,120 seconds, 252 minutes, under it. At the bound: 250 minutes is
+15,000 seconds, at 120% 18,000 seconds, exactly the 300-minute maximum, which a ceiling must exceed to pause; 15,000.5
+seconds is 18,000.6 seconds at 120%, 300.01 minutes, rounded up to 301. Durations are binary-exact, so each
 mean is exact.
 
 A run is steered by the durations its calls report: a sampled call's duration is the one its client's call record
 (Completion.duration_seconds) carries as it is sent, so the run goes through an endpoint whose client factory hands out
 the pinned clients the real factory makes, each reply reporting `step` seconds as its call's duration. The stage clock
-stays at 0 seconds, so neither the ceiling's time nor the stall rule can end a run. At 14,400 seconds a call the
-projection is at least 240 minutes (one call at least) and the ceiling at least 288 minutes (17,280 seconds), above the
-maximum whatever the plan's call count, so only the maximum can end the run. At 60 seconds a call, the 240-minute
-ceiling needs a 200-minute projection, 200 calls; the two-task plan (7 rows per task and model, 3 models, and the
+stays at 0 seconds, so neither the ceiling's time nor the stall rule can end a run. At 18,000 seconds a call the
+projection is at least 300 minutes (one call at least) and the ceiling at least 360 minutes (21,600 seconds), above the
+maximum whatever the plan's call count, so only the maximum can end the run. At 60 seconds a call, the 300-minute
+ceiling needs a 250-minute projection, 250 calls; the two-task plan (7 rows per task and model, 3 models, and the
 convergence cell's few) sends far fewer, so its ceiling stays under the maximum and only the stage's end can end it.
 
-The resumed runs with stated numbers are a run first paused over its maximum at 14,400 seconds a call, its recorded
+The resumed runs with stated numbers are a run first paused over its maximum at 18,000 seconds a call, its recorded
 status written back with the ceiling and projection given and no time elapsed (the convention of
 test_recorded_run_rehearsal.py, read_status(...).model_copy written as JSON to run_status.json), then rerun through the
 stub's own durations with the clock at 0 seconds, so neither the ceiling's time nor the stall rule can end it.
@@ -42,10 +42,10 @@ from p2_assembly.stage_2b import extrapolate, read_status, run_stage_2b
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 # Behaviour 81: stage 2b's maximum.
-MAXIMUM_MINUTES = 240
-# Seconds each sent call reports: a projection of at least 240 minutes, so a ceiling of at least 288 minutes.
-OVER_STEP = 14_400.0
-LEAST_CEILING_OVER = 288
+MAXIMUM_MINUTES = 300
+# Seconds each sent call reports: a projection of at least 300 minutes, so a ceiling of at least 360 minutes.
+OVER_STEP = 18_000.0
+LEAST_CEILING_OVER = 360
 # Seconds each sent call reports in a run whose ceiling stays under the maximum.
 UNDER_STEP = 60.0
 
@@ -100,10 +100,10 @@ def run_stepped(step):
 
 
 PROJECTIONS = [
+    pytest.param([6.0], 2600, 312, id="260-minutes-gives-312"),
     pytest.param([6.0], 2100, 252, id="210-minutes-gives-252"),
-    pytest.param([6.0], 1800, 216, id="180-minutes-gives-216"),
-    pytest.param([6.0], 2000, 240, id="200-minutes-gives-the-240-minute-maximum"),
-    pytest.param([0.5], 24001, 241, id="half-a-second-over-200-minutes-gives-241"),
+    pytest.param([6.0], 2500, 300, id="250-minutes-gives-the-300-minute-maximum"),
+    pytest.param([0.5], 30001, 301, id="half-a-second-over-250-minutes-gives-301"),
 ]
 
 
@@ -170,10 +170,10 @@ def test_resumed_run_paused_over_its_maximum_sends_no_call(resumed_over_maximum,
 
 
 RECORDED_CEILINGS = [
-    pytest.param(12_600.0, 252, "paused", id="210-minute-projection-252-ceiling-pauses"),
-    pytest.param(12_000.5, 241, "paused", id="241-minute-ceiling-pauses"),
-    pytest.param(12_000.0, 240, "complete", id="ceiling-at-the-240-minute-maximum-continues"),
-    pytest.param(10_800.0, 216, "complete", id="180-minute-projection-216-ceiling-continues"),
+    pytest.param(15_600.0, 312, "paused", id="260-minute-projection-312-ceiling-pauses"),
+    pytest.param(15_000.5, 301, "paused", id="301-minute-ceiling-pauses"),
+    pytest.param(15_000.0, 300, "complete", id="ceiling-at-the-300-minute-maximum-continues"),
+    pytest.param(12_600.0, 252, "complete", id="210-minute-projection-252-ceiling-continues"),
 ]
 
 
@@ -185,5 +185,5 @@ def test_resumed_run_checks_its_recorded_ceiling_against_the_maximum(
 
 
 def test_resumed_run_paused_over_its_maximum_names_the_projection_the_ceiling_and_the_maximum(resume_with_recorded):
-    reason = resume_with_recorded(12_600.0, 252).reason
-    assert ("210" in reason, "252" in reason, str(MAXIMUM_MINUTES) in reason) == (True, True, True)
+    reason = resume_with_recorded(15_600.0, 312).reason
+    assert ("260" in reason, "312" in reason, str(MAXIMUM_MINUTES) in reason) == (True, True, True)

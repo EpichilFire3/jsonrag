@@ -204,7 +204,7 @@ Modules are listed at module level, not file level.
   another provider than the pin), the record each writes when it ends, and `require_gates`, which
   a measured run calls first. `dry_run` sends five tasks per model through OpenRouter, in a reply
   cache of its own, and projects the run's cost from the distinct texts it may send, each model's
-  own tokenizer and the listed prices, stopping above USD 3.00 with the cost already logged.
+  own tokenizer and the listed prices, stopping above USD 4.00 with the cost already logged.
   `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
   stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
   per-operation step of both stages on the corpus's worst-case inputs with every request off
@@ -218,7 +218,7 @@ Modules are listed at module level, not file level.
   (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
   cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
   stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
-  minute); `stage_limits` enforces it and the stall rule. A ceiling above `MAXIMUM_MINUTES` (240) pauses the
+  minute); `stage_limits` enforces it and the stall rule. A ceiling above `MAXIMUM_MINUTES` (300) pauses the
   run, once the sample sets it and again on every resume, and changes only by an addendum to the card. Rows (`MeasuredRow`, naming the model
   and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
   (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
@@ -250,10 +250,11 @@ Modules are listed at module level, not file level.
   `recorded_run` is the one command that runs the card as a recorded run (`python -m p2_assembly.recorded_run
   [--stop-after-2a | --verify | --rehearse <loopback URL> --scratch <dir> [--documents NAME ...]]`): it refuses a tree
   that is dirty or not reachable from `development` (`jsonrag_eval.runs.check_recordable`), reads the OpenRouter key into
-  the process only and the balance (under USD 3.00 refuses), then runs the preflight, stage 2a, the dry run, the bridge
+  the process only and the balance (under USD 4.00 refuses), then runs the preflight, stage 2a, the dry run, the bridge
   check, stage 2b, `decision_run.decide_run` and the verdict into `experiments/phase_2/P2-assembly/results/`, under one
-  cost log (`costs.tsv`) and the USD 3.00 cap. `recorded_run.json` names the stages finished, so a rerun after a pause, a
-  crash or `--stop-after-2a` continues at the first unfinished stage. A stop or pause is written to `manifest.json` as
+  cost log (`costs.tsv`) and the USD 4.00 cap. `recorded_run.json` names the stages finished, so a rerun after a pause, a
+  crash or `--stop-after-2a` continues at the first unfinished stage; `--reuse-stage-2a` starts a new run at the dry
+  run on the stage 2a records already committed in `results/` (Addendum 13). A stop or pause is written to `manifest.json` as
   it happens, with the stage and reason and a non-zero exit, and the same command refuses to rerun a stop. A run that
   made paid calls then waits for billing to settle (10 minutes, then a read every 2 until two agree, at most 60) and
   rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps

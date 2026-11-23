@@ -1119,8 +1119,8 @@ def test_run_keeps_one_cost_log(complete_rehearsal):
     assert complete_rehearsal.cost_logs == 1
 
 
-def test_manifest_names_the_usd_3_hard_cap(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).cap_usd == pytest.approx(3.0)
+def test_manifest_names_the_usd_4_hard_cap(complete_rehearsal):
+    assert Manifest.model_validate_json(complete_rehearsal.manifest).cap_usd == pytest.approx(4.0)
 
 
 def test_manifest_names_the_commit_the_run_ran_at(complete_rehearsal, read_head):
