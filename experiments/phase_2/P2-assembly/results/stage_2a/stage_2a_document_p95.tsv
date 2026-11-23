@@ -1,0 +1,7 @@
+document	policy	operations	library_failures	over_cap	p95_o200k_base	median_o200k_base	max_o200k_base	sendable_share	over_the_line_share
+github_api.github.com.json	deref-control	1272	0	0	24878.1	1511.5	173727.0	0.9992	0.0008
+github_api.github.com.json	inline-stub	1272	0	0	15591.2	1428.5	54376.0	1.0000	0.0000
+kubernetes_swagger.json	deref-control	1172	8	0	118582.8	7431.0	512563.0	0.9497	0.0435
+kubernetes_swagger.json	inline-stub	1172	0	0	46856.2	5663.5	55691.0	1.0000	0.0000
+stripe_spec3.json	deref-control	612	0	612	None	None	None	0.0000	0.0000
+stripe_spec3.json	inline-stub	612	0	0	365842.7	330599.0	402846.0	0.0000	1.0000

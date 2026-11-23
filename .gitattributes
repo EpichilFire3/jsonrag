@@ -1,0 +1,2 @@
+# Recorded result tables: an empty last column ends a line with a tab, which is data, not a whitespace error.
+experiments/**/results/**/*.tsv -whitespace

@@ -1,0 +1,945 @@
+{
+ "has_passed": true,
+ "failure": "",
+ "commit": "2c14b88bdf5c6de5068ffbda2f9b613431656161",
+ "harness": {
+  "grader": "ddc24369cf465440b140c79fa947eb51c5d4871589ce0ab246f9d38a3ce95142",
+  "render": "c694d498af95871a58e93b3f6919bebfe1d5e5002d7a8ff72d1fe7474892ba3a",
+  "prompt": "24492b897a5c7c1d02e890bdd1f6e673929b6a97f5204f685b0988a8e0e8179e"
+ },
+ "prompts": {
+  "factual": "d6604813655779198930fd3d631e756c274d3575f7dcc24d8b9d9f8589ad6cb1"
+ },
+ "steps": [
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/adafruit.com__2.0.0__swagger.yaml adafruit.com__2.0.0__swagger.yaml#/paths/~1{username}~1dashboards/get",
+   "seconds": 0.6959153460047673
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/adafruit.com__2.0.0__swagger.yaml guru-86-10",
+   "seconds": 0.0015135900030145422
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/adyen.com__TestCardService__1__openapi.yaml adyen.com__TestCardService__1__openapi.yaml#/paths/~1createTestCardRanges/post",
+   "seconds": 0.5294489759980934
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/adyen.com__TestCardService__1__openapi.yaml guru-01-06",
+   "seconds": 0.0020744829962495714
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amadeus.com__amadeus-trip-purpose-prediction__1.1.4__swagger.yaml amadeus.com__amadeus-trip-purpose-prediction__1.1.4__swagger.yaml#/paths/~1travel~1predictions~1trip-purpose/get",
+   "seconds": 0.5164046739955666
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amadeus.com__amadeus-trip-purpose-prediction__1.1.4__swagger.yaml guru-53-06",
+   "seconds": 0.002049917005933821
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__ds__2015-04-16__openapi.yaml amazonaws.com__ds__2015-04-16__openapi.yaml#/paths/~1#X-Amz-Target=DirectoryService_20150416.CreateMicrosoftAD/post",
+   "seconds": 0.6271558339940384
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__ds__2015-04-16__openapi.yaml guru-39-06",
+   "seconds": 0.0018545759958215058
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml#/paths/~1#X-Amz-Target=AWSMPEntitlementService.GetEntitlements/post",
+   "seconds": 0.6734094720013672
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__entitlement.marketplace__2017-01-11__openapi.yaml guru-02-04",
+   "seconds": 0.0029156780074117705
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__gamelift__2015-10-01__openapi.yaml amazonaws.com__gamelift__2015-10-01__openapi.yaml#/paths/~1#X-Amz-Target=GameLift.CreateGameServerGroup/post",
+   "seconds": 1.9162292299879482
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__gamelift__2015-10-01__openapi.yaml guru-40-03",
+   "seconds": 0.0026717760047176853
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__pinpoint__2016-12-01__openapi.yaml amazonaws.com__pinpoint__2016-12-01__openapi.yaml#/paths/~1v1~1apps~1{application-id}~1journeys~1{journey-id}/put",
+   "seconds": 7.464176777008106
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__pinpoint__2016-12-01__openapi.yaml guru-41-11",
+   "seconds": 0.002218927998910658
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__rbin__2021-06-15__openapi.yaml amazonaws.com__rbin__2021-06-15__openapi.yaml#/paths/~1rules/post",
+   "seconds": 0.9685739150008885
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__rbin__2021-06-15__openapi.yaml guru-27-05",
+   "seconds": 0.002503076000721194
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml#/paths/~1#X-Amz-Target=RedshiftServerless.UpdateWorkgroup/post",
+   "seconds": 1.1276266509958077
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__redshift-serverless__2021-04-21__openapi.yaml guru-42-19",
+   "seconds": 0.0026047690043924376
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__waf-regional__2016-11-28__openapi.yaml amazonaws.com__waf-regional__2016-11-28__openapi.yaml#/paths/~1#X-Amz-Target=AWSWAF_Regional_20161128.GetSampledRequests/post",
+   "seconds": 1.2610622460051673
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__waf-regional__2016-11-28__openapi.yaml guru-43-05",
+   "seconds": 0.001966358002391644
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/amazonaws.com__xray__2016-04-12__openapi.yaml amazonaws.com__xray__2016-04-12__openapi.yaml#/paths/~1TraceSummaries/post",
+   "seconds": 2.4360775649984134
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/amazonaws.com__xray__2016-04-12__openapi.yaml guru-44-05",
+   "seconds": 0.0023033670004224405
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/anchore.io__0.1.20__openapi.yaml anchore.io__0.1.20__openapi.yaml#/paths/~1images/post",
+   "seconds": 0.7960631079913583
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/anchore.io__0.1.20__openapi.yaml guru-83-03",
+   "seconds": 0.0012741160026052967
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/apache.org__airflow__2.5.3__openapi.yaml apache.org__airflow__2.5.3__openapi.yaml#/paths/~1dags~1~0~1dagRuns~1~0~1taskInstances~1list/post",
+   "seconds": 0.8295421250077197
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/apache.org__airflow__2.5.3__openapi.yaml guru-68-16",
+   "seconds": 0.0014137100079096854
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/apideck.com__ecommerce__10.0.0__openapi.yaml apideck.com__ecommerce__10.0.0__openapi.yaml#/paths/~1ecommerce~1orders/get",
+   "seconds": 3.8595064069959335
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/apideck.com__ecommerce__10.0.0__openapi.yaml guru-59-06",
+   "seconds": 0.0021452369983308017
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/apigee.local__registry__0.0.1__openapi.yaml apigee.local__registry__0.0.1__openapi.yaml#/paths/~1v1~1projects~1{project}~1locations~1{location}~1apis~1{api}~1versions~1{version}~1specs~1{spec}:listRevisions/get",
+   "seconds": 0.5769963369966717
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/apigee.local__registry__0.0.1__openapi.yaml guru-73-05",
+   "seconds": 0.0011867809953400865
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/appwrite.io__server__0.9.3__openapi.yaml appwrite.io__server__0.9.3__openapi.yaml#/paths/~1account~1sessions/get",
+   "seconds": 0.4240586720115971
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/appwrite.io__server__0.9.3__openapi.yaml guru-74-06",
+   "seconds": 0.0015003640000941232
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ApiManagement~1service~1{serviceName}~1groups~1{groupId}/patch",
+   "seconds": 0.4162883899989538
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__apimanagement-apimgroups__2019-12-01-preview__swagger.yaml guru-28-04",
+   "seconds": 0.0015935710107441992
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.Deployment.Admin~1locations~1global~1productPackages~1{productId}~1secrets/get",
+   "seconds": 0.855686524999328
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__azsadmin-ProductSecret__2019-01-01__swagger.yaml guru-14-02",
+   "seconds": 0.0018494059913791716
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml#/paths/~1providers~1Microsoft.AzureStack~1operations/get",
+   "seconds": 0.5987009820091771
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__azurestack-AzureStack__2017-06-01__swagger.yaml guru-08-06",
+   "seconds": 0.001665707997744903
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.ContainerRegistry~1registries~1{registryName}~1tasks~1{taskName}/patch",
+   "seconds": 4.133764500991674
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__containerregistry-containerregistry_build__2019-06-01-preview__swagger.yaml guru-29-04",
+   "seconds": 0.0014651579986093566
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__iothub__2019-07-01-preview__swagger.yaml azure.com__iothub__2019-07-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Devices~1IotHubs~1{resourceName}/patch",
+   "seconds": 1.918936449001194
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__iothub__2019-07-01-preview__swagger.yaml guru-45-12",
+   "seconds": 0.0020422620000317693
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningCompute~1operationalizationClusters/get",
+   "seconds": 1.7067251889966428
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__machinelearningcompute-machineLearningCompute__2017-08-01-preview__swagger.yaml guru-30-05",
+   "seconds": 0.001992176999920048
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.MachineLearningServices~1workspaces~1{workspaceName}~1computes~1{computeName}/patch",
+   "seconds": 0.7997115260077408
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__machinelearningservices-machineLearningServices__2019-06-01__swagger.yaml guru-31-05",
+   "seconds": 0.0013120770017849281
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Media~1mediaServices~1{accountName}~1assets/get",
+   "seconds": 1.297367431994644
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__mediaservices-Assets__2018-06-01-preview__swagger.yaml guru-15-08",
+   "seconds": 0.0023110220063244924
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1providers~1Microsoft.MixedReality~1spatialAnchorsAccounts/get",
+   "seconds": 0.4674942359997658
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__mixedreality-spatial-anchors__2019-12-02-preview__swagger.yaml guru-16-01",
+   "seconds": 0.001344999996945262
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__signalr__2018-10-01__swagger.yaml azure.com__signalr__2018-10-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.SignalRService~1signalR~1{resourceName}/put",
+   "seconds": 1.3573245269944891
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__signalr__2018-10-01__swagger.yaml guru-32-11",
+   "seconds": 0.0016285680030705407
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1servers~1{serverName}~1tdeCertificates/post",
+   "seconds": 0.7328740600059973
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__sql-TdeCertificates__2017-10-01-preview__swagger.yaml guru-09-09",
+   "seconds": 0.0017667289939709008
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourceGroups~1{resourceGroupName}~1providers~1Microsoft.Sql~1managedInstances~1{managedInstanceName}/patch",
+   "seconds": 1.7330198589916108
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__sql-managedInstances__2018-06-01-preview__swagger.yaml guru-17-01",
+   "seconds": 0.0024779579980531707
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/azure.com__streamanalytics-functions__2016-03-01__swagger.yaml azure.com__streamanalytics-functions__2016-03-01__swagger.yaml#/paths/~1subscriptions~1{subscriptionId}~1resourcegroups~1{resourceGroupName}~1providers~1Microsoft.StreamAnalytics~1streamingjobs~1{jobName}~1functions/get",
+   "seconds": 0.5379136559931794
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/azure.com__streamanalytics-functions__2016-03-01__swagger.yaml guru-18-10",
+   "seconds": 0.0022190180025063455
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/bethmardutho.org__1.0.0__swagger.yaml bethmardutho.org__1.0.0__swagger.yaml#/paths/~1word~1{id}/get",
+   "seconds": 0.4567551460058894
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/bethmardutho.org__1.0.0__swagger.yaml guru-55-04",
+   "seconds": 0.0025223429984180257
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/bintable.com__1.0.0-oas3__openapi.yaml bintable.com__1.0.0-oas3__openapi.yaml#/paths/~1balance/get",
+   "seconds": 0.12116995199176017
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/bintable.com__1.0.0-oas3__openapi.yaml guru-51-02",
+   "seconds": 0.0016765089967520908
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/byautomata.io__1.0.1__openapi.yaml byautomata.io__1.0.1__openapi.yaml#/paths/~1similar/get",
+   "seconds": 0.4346108589961659
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/byautomata.io__1.0.1__openapi.yaml guru-57-07",
+   "seconds": 0.0013506609975593165
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/carbone.io__1.2.0__openapi.yaml carbone.io__1.2.0__openapi.yaml#/paths/~1render~1{renderId}/get",
+   "seconds": 0.18138855900906492
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/carbone.io__1.2.0__openapi.yaml guru-58-03",
+   "seconds": 0.0016244299913523719
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/codesearch.debian.net__1.4.0__openapi.yaml codesearch.debian.net__1.4.0__openapi.yaml#/paths/~1searchperpackage/get",
+   "seconds": 0.3405209819902666
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/codesearch.debian.net__1.4.0__openapi.yaml guru-54-01",
+   "seconds": 0.0014720610051881522
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/conjur.local__5.3.0__openapi.yaml conjur.local__5.3.0__openapi.yaml#/paths/~1roles~1{account}~1{kind}~1{identifier}/get",
+   "seconds": 0.47218699599034153
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/conjur.local__5.3.0__openapi.yaml guru-66-10",
+   "seconds": 0.001628807993256487
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/cybertaxonomy.eu__1.0__swagger.yaml cybertaxonomy.eu__1.0__swagger.yaml#/paths/~1search/get",
+   "seconds": 0.8636279330094112
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/cybertaxonomy.eu__1.0__swagger.yaml guru-10-02",
+   "seconds": 0.0012301030074013397
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/deutschebahn.com__fasta__2.1__swagger.yaml deutschebahn.com__fasta__2.1__swagger.yaml#/paths/~1stations~1{stationnumber}/get",
+   "seconds": 0.25992191200202797
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/deutschebahn.com__fasta__2.1__swagger.yaml guru-61-06",
+   "seconds": 0.0017493270133854821
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/dnd5eapi.co__0.1__openapi.yaml dnd5eapi.co__0.1__openapi.yaml#/paths/~1api~1traits~1{index}/get",
+   "seconds": 1.9278325990017038
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/dnd5eapi.co__0.1__openapi.yaml guru-69-11",
+   "seconds": 0.0017659180011833087
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/eos.local__1.0.0__openapi.yaml eos.local__1.0.0__openapi.yaml#/paths/~1net~1connections/post",
+   "seconds": 0.26920867200533394
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/eos.local__1.0.0__openapi.yaml guru-60-04",
+   "seconds": 0.001955378000275232
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/flickr.com__1.0.0__openapi.yaml flickr.com__1.0.0__openapi.yaml#/paths/~1rest?method=flickr.photosets.getPhotos/get",
+   "seconds": 0.47570969400112517
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/flickr.com__1.0.0__openapi.yaml guru-72-10",
+   "seconds": 0.00245153799187392
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/gambitcomm.local__mimic__21.00__openapi.yaml gambitcomm.local__mimic__21.00__openapi.yaml#/paths/~1mimic~1agent~1{agentNum}~1protocol~1msg~1telnet~1get~1trace/get",
+   "seconds": 0.11169611998775508
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/gambitcomm.local__mimic__21.00__openapi.yaml guru-88-03",
+   "seconds": 0.002000043008592911
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__assuredworkloads__v1beta1__openapi.yaml googleapis.com__assuredworkloads__v1beta1__openapi.yaml#/paths/~1v1beta1~1{parent}~1workloads/post",
+   "seconds": 1.3563304980052635
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__assuredworkloads__v1beta1__openapi.yaml guru-35-20",
+   "seconds": 0.0017603689921088517
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__datapipelines__v1__openapi.yaml googleapis.com__datapipelines__v1__openapi.yaml#/paths/~1v1~1{name}:stop/post",
+   "seconds": 1.37300244900689
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__datapipelines__v1__openapi.yaml guru-21-05",
+   "seconds": 0.0022276840027188882
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__driveactivity__v2__openapi.yaml googleapis.com__driveactivity__v2__openapi.yaml#/paths/~1v2~1activity:query/post",
+   "seconds": 5.2851900520036
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__driveactivity__v2__openapi.yaml guru-11-03",
+   "seconds": 0.001905251992866397
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__iap__v1beta1__openapi.yaml googleapis.com__iap__v1beta1__openapi.yaml#/paths/~1v1beta1~1{resource}:getIamPolicy/post",
+   "seconds": 0.9320781340065878
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__iap__v1beta1__openapi.yaml guru-22-10",
+   "seconds": 0.0018117250001523644
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__language__v2__openapi.yaml googleapis.com__language__v2__openapi.yaml#/paths/~1v2~1documents:annotateText/post",
+   "seconds": 0.892414991001715
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__language__v2__openapi.yaml guru-23-10",
+   "seconds": 0.002002636989345774
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/googleapis.com__workloadmanager__v1__openapi.yaml googleapis.com__workloadmanager__v1__openapi.yaml#/paths/~1v1~1{location}~1insights:writeInsight/post",
+   "seconds": 1.4151834679942112
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/googleapis.com__workloadmanager__v1__openapi.yaml guru-36-20",
+   "seconds": 0.0021643439977196977
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/healthcare.gov__1.0.0__openapi.yaml healthcare.gov__1.0.0__openapi.yaml#/paths/~1blog~1{pageName}{mediaTypeExtension}/get",
+   "seconds": 0.1683396879961947
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/healthcare.gov__1.0.0__openapi.yaml guru-65-01",
+   "seconds": 0.0015394789952551946
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/id4i.de__1.0.2__openapi.yaml id4i.de__1.0.2__openapi.yaml#/paths/~1api~1v1~1organizations~1{organizationId}~1logo/delete",
+   "seconds": 0.9973769990028813
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/id4i.de__1.0.2__openapi.yaml guru-87-01",
+   "seconds": 0.0014799560012761503
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml#/paths/~1spots~1{id}/put",
+   "seconds": 0.5826342629879946
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/intellifi.nl__2.23.4+0.gb463b49.dirty__openapi.yaml guru-70-13",
+   "seconds": 0.0012595580046763644
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/kumpeapps.com__5.0.0__openapi.yaml kumpeapps.com__5.0.0__openapi.yaml#/paths/~1kkid~1userlist/put",
+   "seconds": 0.6749626009986969
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/kumpeapps.com__5.0.0__openapi.yaml guru-77-08",
+   "seconds": 0.0009816210076678544
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/mandrillapp.com__1.0__swagger.yaml mandrillapp.com__1.0__swagger.yaml#/paths/~1messages~1send-raw.json/post",
+   "seconds": 0.11205138299555983
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/mandrillapp.com__1.0__swagger.yaml guru-78-05",
+   "seconds": 0.0019318429986014962
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/nba.com__version__swagger.yaml nba.com__version__swagger.yaml#/paths/~1playerdashptshotdefend/get",
+   "seconds": 0.2205263250070857
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/nba.com__version__swagger.yaml guru-79-03",
+   "seconds": 0.0037929609970888123
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/netboxdemo.com__2.8__openapi.yaml netboxdemo.com__2.8__openapi.yaml#/paths/~1dcim~1sites~1{id}~1/put",
+   "seconds": 0.737689613000839
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/netboxdemo.com__2.8__openapi.yaml guru-90-06",
+   "seconds": 0.002906420995714143
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/openfigi.com__1.4.0__openapi.yaml openfigi.com__1.4.0__openapi.yaml#/paths/~1mapping/post",
+   "seconds": 0.95486900099786
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/openfigi.com__1.4.0__openapi.yaml guru-52-09",
+   "seconds": 0.0014646870113210753
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/opentargets.io__19.02.1__openapi.yaml opentargets.io__19.02.1__openapi.yaml#/paths/~1platform~1public~1search/get",
+   "seconds": 0.16984833400056232
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/opentargets.io__19.02.1__openapi.yaml guru-71-05",
+   "seconds": 0.0016413120029028505
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/patrowl.local__1.0.0__openapi.yaml patrowl.local__1.0.0__openapi.yaml#/paths/~1startscan/post",
+   "seconds": 0.14043899299576879
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/patrowl.local__1.0.0__openapi.yaml guru-63-05",
+   "seconds": 0.0010238109971396625
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/ptv.vic.gov.au__v3__openapi.yaml ptv.vic.gov.au__v3__openapi.yaml#/paths/~1v3~1pattern~1run~1{run_ref}~1route_type~1{route_type}/get",
+   "seconds": 2.267406569008017
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/ptv.vic.gov.au__v3__openapi.yaml guru-64-07",
+   "seconds": 0.0014747259992873296
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/redhat.com__catalog_inventory__1.0.0__openapi.yaml redhat.com__catalog_inventory__1.0.0__openapi.yaml#/paths/~1sources/get",
+   "seconds": 0.47703286800242495
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/redhat.com__catalog_inventory__1.0.0__openapi.yaml guru-75-03",
+   "seconds": 0.0011472050100564957
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/reverb.com__3.0__openapi.yaml reverb.com__3.0__openapi.yaml#/paths/~1my~1follows~1{follow_id}/delete",
+   "seconds": 0.05130547599401325
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/reverb.com__3.0__openapi.yaml guru-89-02",
+   "seconds": 0.001690835997578688
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/sheetlabs.com__vedic-society__1.2__swagger.yaml sheetlabs.com__vedic-society__1.2__swagger.yaml#/paths/~1resources/get",
+   "seconds": 0.058147858013398945
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/sheetlabs.com__vedic-society__1.2__swagger.yaml guru-56-02",
+   "seconds": 0.0011197330022696406
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/skynewz-api-fortnite.herokuapp.com__3.1.5__swagger.yaml skynewz-api-fortnite.herokuapp.com__3.1.5__swagger.yaml#/paths/~1oauth~1token/post",
+   "seconds": 0.1184555130021181
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/skynewz-api-fortnite.herokuapp.com__3.1.5__swagger.yaml guru-62-03",
+   "seconds": 0.0012740759993903339
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/tcgdex.net__2.0.0__openapi.yaml tcgdex.net__2.0.0__openapi.yaml#/paths/~1sets~1{set}~1{cardLocalId}/get",
+   "seconds": 0.5200825540086953
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/tcgdex.net__2.0.0__openapi.yaml guru-76-04",
+   "seconds": 0.0010639469983289018
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/telnyx.com__2.0.0__openapi.yaml telnyx.com__2.0.0__openapi.yaml#/paths/~1ip_connections/post",
+   "seconds": 1.7580844549956964
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/telnyx.com__2.0.0__openapi.yaml guru-80-03",
+   "seconds": 0.002707012987229973
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/twilio.com__twilio_flex_v2__1.55.0__openapi.yaml twilio.com__twilio_flex_v2__1.55.0__openapi.yaml#/paths/~1v2~1WebChats/post",
+   "seconds": 0.20389620000787545
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/twilio.com__twilio_flex_v2__1.55.0__openapi.yaml guru-13-08",
+   "seconds": 0.0019959649944212288
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/velopayments.com__2.35.57__openapi.yaml velopayments.com__2.35.57__openapi.yaml#/paths/~1v4~1payees/get",
+   "seconds": 2.2347741550038336
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/velopayments.com__2.35.57__openapi.yaml guru-81-08",
+   "seconds": 0.0018624919903231785
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/wikimedia.org__1.0.0__swagger.yaml wikimedia.org__1.0.0__swagger.yaml#/paths/~1media~1math~1render~1{format}~1{hash}/get",
+   "seconds": 0.17449852099525742
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/wikimedia.org__1.0.0__swagger.yaml guru-82-03",
+   "seconds": 0.0023118329991120845
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/xero.com__xero-payroll-au__2.9.4__openapi.yaml xero.com__xero-payroll-au__2.9.4__openapi.yaml#/paths/~1Employees~1{EmployeeID}/get",
+   "seconds": 2.028213664001669
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/xero.com__xero-payroll-au__2.9.4__openapi.yaml guru-67-14",
+   "seconds": 0.0024261700018541887
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/xtrf.eu__2.0__openapi.yaml xtrf.eu__2.0__openapi.yaml#/paths/~1browser~1views~1for~1{className}/get",
+   "seconds": 0.20482839699252509
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/xtrf.eu__2.0__openapi.yaml guru-85-07",
+   "seconds": 0.0013471649872371927
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-guru/zoom.us__2.0.0__openapi.yaml zoom.us__2.0.0__openapi.yaml#/paths/~1phone~1users~1{userId}/get",
+   "seconds": 0.51137504199869
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-guru/zoom.us__2.0.0__openapi.yaml guru-84-03",
+   "seconds": 0.0024068839993560687
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-big/github_api.github.com.json github_api.github.com.json#/paths/~1user~1emails/delete",
+   "seconds": 0.38244497998675797
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-big/github_api.github.com.json big-github-009",
+   "seconds": 0.004038236002088524
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-big/kubernetes_swagger.json kubernetes_swagger.json#/paths/~1api~1v1~1namespaces~1{namespace}~1pods/get",
+   "seconds": 10.850484794005752
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-big/kubernetes_swagger.json big-k8s-065",
+   "seconds": 0.0035490490117808804
+  },
+  {
+   "stage": "2a",
+   "step": "tables",
+   "input": "w-big/stripe_spec3.json stripe_spec3.json#/paths/~1v1~1quotes~1{quote}~1pdf/get",
+   "seconds": 6.464472628998919
+  },
+  {
+   "stage": "2a",
+   "step": "field-reachability",
+   "input": "w-big/stripe_spec3.json big-stripe-081",
+   "seconds": 0.004851257996051572
+  },
+  {
+   "stage": "2a",
+   "step": "list-index",
+   "input": "w-guru/netboxdemo.com__2.8__openapi.yaml",
+   "seconds": 15.358955017989501
+  },
+  {
+   "stage": "2a",
+   "step": "list-cost",
+   "input": "w-guru/netboxdemo.com__2.8__openapi.yaml all 10 queries",
+   "seconds": 14.128412970996578
+  },
+  {
+   "stage": "2a",
+   "step": "list-index",
+   "input": "w-big/github_api.github.com.json",
+   "seconds": 3.6638315090094693
+  },
+  {
+   "stage": "2a",
+   "step": "list-cost",
+   "input": "w-big/github_api.github.com.json all 100 queries",
+   "seconds": 118.00426501499896
+  },
+  {
+   "stage": "2b",
+   "step": "render",
+   "input": "266 tasks in 12 cells",
+   "seconds": 62.279206614010036
+  },
+  {
+   "stage": "2b",
+   "step": "prompts and tokens",
+   "input": "every prompt in 3 tokenizers",
+   "seconds": 23.80699260700203
+  },
+  {
+   "stage": "2b",
+   "step": "phase 0 grader",
+   "input": "116 request tasks' documents",
+   "seconds": 8.9218866200099
+  }
+ ],
+ "slowest": {
+  "stage": "2a",
+  "step": "list-cost",
+  "input": "w-big/github_api.github.com.json all 100 queries",
+  "seconds": 118.00426501499896
+ },
+ "ceiling_minutes": 300,
+ "ceiling_record": "/home/sahil/projects/json-rag/experiments/phase_2/P2-assembly/results/stage_2a_ceiling.json",
+ "paid_calls": 0,
+ "grader_fallbacks": [
+  "guru-27-08"
+ ]
+}
