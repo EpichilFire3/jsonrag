@@ -42,7 +42,6 @@ from p2_assembly.ceiling import (
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import (
     BUDGETS,
-    LINE,
     Policy,
     References,
     Render,
@@ -104,6 +103,7 @@ class DocumentRender(NamedTuple):
     policy: Policy
     tokens: int | None  # o200k_base; None for a render with no text
     outcome: Literal["rendered", "over the node cap", "library failure", "over the line"]
+    is_over_the_line: bool
 
 
 class FieldResult(NamedTuple):
@@ -296,7 +296,9 @@ class Measurements:
             self.ratio_defects += ratio_defects(operation_id, policy, renders)
             if workload == "w-big" and policy in DOCUMENT_POLICIES:
                 pretty = renders["pretty"]
-                self.document_renders.append(DocumentRender(document, policy, pretty.tokens, pretty.outcome))
+                self.document_renders.append(
+                    DocumentRender(document, policy, pretty.tokens, pretty.outcome, pretty.is_over_the_line)
+                )
             for serialisation, render in renders.items():
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
@@ -464,8 +466,8 @@ class Measurements:
                     p95,
                     median,
                     largest,
-                    sum(size <= LINE for size in sizes) / len(renders),
-                    sum(size > LINE for size in sizes) / len(renders),
+                    sum(render.tokens is not None and not render.is_over_the_line for render in renders) / len(renders),
+                    sum(render.is_over_the_line for render in renders) / len(renders),
                 )
             )
         return rows
