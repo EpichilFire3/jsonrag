@@ -140,11 +140,16 @@ Modules are listed at module level, not file level.
   apart). The stage also tables
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
-  share per workload and policy.
-  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
-  W-BIG document of the deref-control and inline-stub pretty renders, with each
-  document's library-failure and over-cap counts (renders with no text, in no p95)
-  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  share per workload and policy; a pointer whose render is over the line reads
+  over the line, a third outcome, and is left out of the share and counted
+  apart beside the renders with no text.
+  It also tables, in `stage_2a_document_p95.tsv`, the per-document size report of
+  W-BIG's deref-control and inline-stub pretty renders: each document's operation
+  count, the shares of its operations whose render is sendable and over the line
+  (over every operation, renders with no text included), its library-failure and
+  over-cap counts, and the median, p95 and maximum o200k_base tokens over the
+  renders that have a size (over the line included; renders with no text in none),
+  read from the same renders (`DocumentP95`, read back and validated by
   `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
   from it.
   `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,

@@ -1089,7 +1089,7 @@ def test_reachability_table_header_names_the_cell_the_counts_the_share_and_the_r
     reachability_table,
 ):
     header, _ = reachability_table
-    assert header == ["workload", "policy", "pointers", "visible", "visible_share", "no_text"]
+    assert header == ["workload", "policy", "pointers", "visible", "visible_share", "no_text", "over_the_line"]
 
 
 def test_reachability_table_counts_visible_pointers_per_workload_and_policy(reachability_table):

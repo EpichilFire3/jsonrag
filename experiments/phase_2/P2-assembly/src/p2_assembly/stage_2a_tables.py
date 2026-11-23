@@ -20,19 +20,25 @@ EXCLUDED = "stage_2a_excluded.tsv"
 FIELDS = "stage_2a_fields.tsv"
 REACHABILITY = "stage_2a_reachability.tsv"
 SIXTH_CELL = "stage_2a_sixth_cell.tsv"
-DOCUMENT_P95 = "stage_2a_document_p95.tsv"  # requirements 44 and 77: W-BIG's per-document p95 on pretty
+DOCUMENT_P95 = "stage_2a_document_p95.tsv"  # requirements 44 and 77: W-BIG's per-document size report on pretty
 
 
 class DocumentP95(NamedTuple):
-    """The p95 o200k_base tokens of one W-BIG document's pretty renders under one policy; renders with no text join
-    no statistic and are counted apart (`library_failures`, `over_cap`)."""
+    """The size report of one W-BIG document's pretty renders under one policy (requirements 44, 77 and 84). The shares
+    are over every operation, renders with no text included; the token statistics are over the renders that have a
+    count, renders over the line included. Over-cap renders and library failures have none and are counted apart
+    (`over_cap`, `library_failures`)."""
 
     document: str
     policy: Policy
     operations: int
     library_failures: int
     over_cap: int
-    p95_o200k_base: float | None  # None when no render has text
+    p95_o200k_base: float | None  # None when no render has a count
+    median_o200k_base: float | None
+    max_o200k_base: float | None
+    sendable_share: float
+    over_the_line_share: float
 
 
 class Excluded(NamedTuple):
@@ -77,7 +83,7 @@ class FieldRow(NamedTuple):
     policy: Policy
     serialisation: Serialisation
     render: Literal["rendered", "over the node cap", "library failure", "over the line"]
-    visibility: Literal["visible", "not-visible"]
+    visibility: Literal["visible", "not-visible", "over the line"]
 
 
 class ReachabilityRow(NamedTuple):
@@ -89,6 +95,7 @@ class ReachabilityRow(NamedTuple):
     visible: int
     visible_share: float | None
     no_text: int
+    over_the_line: int
 
 
 class SixthCellRow(NamedTuple):

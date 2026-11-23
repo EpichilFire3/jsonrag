@@ -97,12 +97,13 @@ class Cell(NamedTuple):
 
 
 class DocumentRender(NamedTuple):
-    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document p95."""
+    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document size report."""
 
     document: str
     policy: Policy
     tokens: int | None  # o200k_base; None for a render with no text
     outcome: Literal["rendered", "over the node cap", "library failure", "over the line"]
+    is_over_the_line: bool
 
 
 class FieldResult(NamedTuple):
@@ -295,7 +296,9 @@ class Measurements:
             self.ratio_defects += ratio_defects(operation_id, policy, renders)
             if workload == "w-big" and policy in DOCUMENT_POLICIES:
                 pretty = renders["pretty"]
-                self.document_renders.append(DocumentRender(document, policy, pretty.tokens, pretty.outcome))
+                self.document_renders.append(
+                    DocumentRender(document, policy, pretty.tokens, pretty.outcome, pretty.is_over_the_line)
+                )
             for serialisation, render in renders.items():
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
@@ -331,8 +334,12 @@ class Measurements:
         progress(f"2a {workload}/{document.name} {target.query} field")
         renders = self.field_renders[workload, document.name, target.operation]
         for (policy, serialisation), render in renders.items():
-            kind = render.outcome
-            visible = is_field_visible(document.graph, target.operation, render, target.pointer)
+            # Requirement 83: a written render over the line has a count, so `outcome` reads rendered; the field is
+            # still left out of the share.
+            kind = "over the line" if render.is_over_the_line else render.outcome
+            visible = not render.is_over_the_line and is_field_visible(
+                document.graph, target.operation, render, target.pointer
+            )
             self.fields.append(
                 FieldResult(workload, document.name, target.query, target.pointer, policy, serialisation, kind, visible)
             )
@@ -407,13 +414,24 @@ class Measurements:
     def field_table(self) -> str:
         return format_tsv(
             ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"],
-            [(*result[:7], "visible" if result.is_visible else "not-visible") for result in self.fields],
+            [
+                (
+                    *result[:7],
+                    "over the line"
+                    if result.render == "over the line"
+                    else "visible"
+                    if result.is_visible
+                    else "not-visible",
+                )
+                for result in self.fields
+            ],
         )
 
     def reachability_table(self) -> str:
         """The share of gold field pointers visible, per workload and policy, judged on the minified render
         (requirement 69). A pointer whose render has no text is left out of `pointers` and the share, and counted in
-        `no_text`; its rows in the field table say which."""
+        `no_text`; one whose render is over the line (requirement 83) is left out the same way and counted in
+        `over_the_line`. Its rows in the field table say which."""
         groups: dict[tuple[Workload, Policy], list[FieldResult]] = defaultdict(list)
         for result in self.fields:
             if result.serialisation == "minified":
@@ -422,18 +440,22 @@ class Measurements:
         for (workload, policy), results in sorted(groups.items()):
             judged = [result.is_visible for result in results if result.render == "rendered"]
             share = f"{sum(judged) / len(judged):.4f}" if judged else ""
-            rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
-        return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
+            over_the_line = sum(result.render == "over the line" for result in results)
+            no_text = len(results) - len(judged) - over_the_line
+            rows.append([workload, policy, len(judged), sum(judged), share, no_text, over_the_line])
+        return format_tsv(
+            ["workload", "policy", "pointers", "visible", "visible_share", "no_text", "over_the_line"], rows
+        )
 
     def document_rows(self) -> list[DocumentP95]:
-        """Per W-BIG document and policy, in document order, the p95 of the pretty renders with text and the
-        renders with no text counted apart."""
+        """Per W-BIG document and policy, in document order, the size report of the pretty renders (requirement 84)."""
         groups: dict[tuple[str, Policy], list[DocumentRender]] = defaultdict(list)
         for render in self.document_renders:
             groups[render.document, render.policy].append(render)
         rows = []
         for (document, policy), renders in sorted(groups.items()):
-            _, p95, _ = _summary([render.tokens for render in renders if render.tokens is not None])
+            sizes = [render.tokens for render in renders if render.tokens is not None]
+            median, p95, largest = _summary(sizes)
             rows.append(
                 DocumentP95(
                     document,
@@ -442,6 +464,10 @@ class Measurements:
                     sum(render.outcome == "library failure" for render in renders),
                     sum(render.outcome == "over the node cap" for render in renders),
                     p95,
+                    median,
+                    largest,
+                    sum(render.tokens is not None and not render.is_over_the_line for render in renders) / len(renders),
+                    sum(render.is_over_the_line for render in renders) / len(renders),
                 )
             )
         return rows
@@ -450,7 +476,11 @@ class Measurements:
         return format_tsv(
             DocumentP95._fields,
             [
-                (*row[:5], "None" if row.p95_o200k_base is None else f"{row.p95_o200k_base:.1f}")
+                (
+                    *row[:5],
+                    *(f"{value:.1f}" if value is not None else "None" for value in row[5:8]),
+                    *(f"{share:.4f}" for share in row[8:]),
+                )
                 for row in self.document_rows()
             ],
         )
