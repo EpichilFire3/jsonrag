@@ -140,7 +140,9 @@ Modules are listed at module level, not file level.
   apart). The stage also tables
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
-  share per workload and policy.
+  share per workload and policy; a pointer whose render is over the line reads
+  over the line, a third outcome, and is left out of the share and counted
+  apart beside the renders with no text.
   It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
   W-BIG document of the deref-control and inline-stub pretty renders, with each
   document's library-failure and over-cap counts (renders with no text, in no p95)
