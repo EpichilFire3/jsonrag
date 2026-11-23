@@ -655,8 +655,14 @@ def _report_stage_2a(inputs: Inputs) -> list[str]:
         ),
         "",
         (
-            f"Stage 2a's ceiling was measured: {ceiling.ceiling_minutes} minutes from an estimate of {ceiling.estimate_seconds:.0f} s "
-            f"(steps timed: {', '.join(ceiling.steps)}), at commit `{ceiling.commit}`. Stage 2b's ceiling: "
+            (
+                f"Stage 2a's ceiling was measured: {ceiling.ceiling_minutes} minutes from an estimate of "
+                f"{ceiling.estimate_seconds:.0f} s (steps timed: {', '.join(ceiling.steps)}), at commit `{ceiling.commit}`. "
+                if ceiling.sample
+                else f"Stage 2a's ceiling was not measured: the estimator was skipped (--no-estimator), and stage 2a ran "
+                f"under its {ceiling.ceiling_minutes}-minute maximum, at commit `{ceiling.commit}`. "
+            )
+            + f"Stage 2b's ceiling: "
             f"{status.ceiling_minutes if status.ceiling_minutes is not None else 'not recorded'} minutes from an estimate of "
             f"{f'{status.estimate_seconds:.0f} s' if status.estimate_seconds is not None else 'not recorded'}."
         ),

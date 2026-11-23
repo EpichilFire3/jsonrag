@@ -60,7 +60,7 @@ from p2_assembly.stage_2a import (
     estimate_stage_2a,
     find_stage_units,
 )
-from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES, StageLimits, StageStopped
 from p2_assembly.tasks import SEED
 
 PREFLIGHT = "preflight.json"
@@ -289,6 +289,20 @@ class PreflightRecord(GateRecord):
     grader_fallbacks: tuple[str, ...] = ()
 
 
+def unmeasured_ceiling() -> CeilingRecord:
+    """A ceiling record for a run that skipped the estimator: stage 2a's maximum as its ceiling, an estimate of 0
+    and an empty sample, which is how the verdict tells it from a measured one."""
+    return CeilingRecord(
+        estimate_seconds=0.0,
+        ceiling_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        steps=(TABLES_STEP, FIELDS_STEP, LIST_INDEX_STEP, LIST_COST_STEP),
+        sample={},
+        commit=current_commit(),
+        maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        step_seconds={},
+    )
+
+
 def run_preflight(
     plan_path: Path,
     directory: Path,
@@ -297,6 +311,7 @@ def run_preflight(
     documents: Collection[str] | None = None,
     report: Callable[[str], None] = print,
     clock: Callable[[], float] = time.perf_counter,
+    is_estimating: bool = True,
 ) -> list[StepTime]:
     """Runs the preflight, writes the ceiling record at `ceiling` and the preflight's own record in `directory` and
     returns the step times. When a step fails, the record is written and the failure itself is raised after it:
@@ -329,8 +344,12 @@ def run_preflight(
                 except EstimatorStopped as stopped:
                     raise PreflightFailed(str(stopped)) from stopped
 
-            run_bounded("2a", "estimator", "the sampled units", estimate, clock)
-            record = records[0]
+            if is_estimating:
+                run_bounded("2a", "estimator", "the sampled units", estimate, clock)
+                record = records[0]
+            else:
+                record = unmeasured_ceiling()
+                report(f"estimator skipped: stage 2a runs under its {record.ceiling_minutes}-minute maximum, unmeasured")
             write_record(record, ceiling)
             estimate_minutes = record.ceiling_minutes
             if record.ceiling_minutes > record.maximum_minutes:

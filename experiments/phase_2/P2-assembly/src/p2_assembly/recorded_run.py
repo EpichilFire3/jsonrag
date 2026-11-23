@@ -129,6 +129,7 @@ class Options(NamedTuple):
     base_url: str | None = None  # a loopback stub: a rehearsal
     documents: tuple[str, ...] | None = None
     is_stopping_after_2a: bool = False
+    is_estimating: bool = True
 
     @property
     def is_rehearsal(self) -> bool:
@@ -250,7 +251,15 @@ class RecordedRun:
 
     def run_preflight(self) -> None:
         try:
-            run_preflight(PLAN, self.directory, self.ceiling, self.corpus, self.options.documents, self.report)
+            run_preflight(
+                PLAN,
+                self.directory,
+                self.ceiling,
+                self.corpus,
+                self.options.documents,
+                self.report,
+                is_estimating=self.options.is_estimating,
+            )
         except (PreflightFailed, OffMachineRequest) as failed:
             raise Stopped("preflight", str(failed)) from failed
 
@@ -501,6 +510,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--rehearse", metavar="BASE_URL", help="a rehearsal against a loopback stub at this URL")
     parser.add_argument("--scratch", type=Path, help="the rehearsal's (or the verified run's) directory")
     parser.add_argument("--documents", nargs="+", help="stage 2a's documents in a rehearsal")
+    parser.add_argument(
+        "--no-estimator", action="store_true", help="skip the stage 2a estimator; stage 2a runs under its fixed bound"
+    )
     arguments = parser.parse_args(argv)
     if arguments.rehearse and not arguments.scratch:
         parser.error("--rehearse needs --scratch")
@@ -519,7 +531,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         if not verify(directory, PLAN, report):
             raise SystemExit("the rerun differs from the recorded outcome")
         return
-    options = Options(directory, arguments.rehearse, tuple(arguments.documents or ()) or None, arguments.stop_after_2a)
+    options = Options(
+        directory,
+        arguments.rehearse,
+        tuple(arguments.documents or ()) or None,
+        arguments.stop_after_2a,
+        not arguments.no_estimator,
+    )
     try:
         if options.is_rehearsal:
             with refuse_hub_downloads(), refuse_off_machine():
