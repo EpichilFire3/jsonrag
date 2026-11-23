@@ -3,20 +3,20 @@
 
 After each unit, the estimator extrapolates from the units already timed alone: each step's time per document scaled
 by that document's count of the step's units, units not yet timed adding nothing, so this is a lower bound on the
-final estimate. When 120% of that lower bound exceeds stage 2a's 240-minute maximum, the estimator stops, writes no
-ceiling and names the steps timed so far, without timing the remaining units. Requirement 82a's Given: units timed so
-far that extrapolate to 205 minutes put 120% at 246, above 240. A lower bound of exactly 200 minutes puts 120% at
-240, which does not exceed the maximum; 201 minutes puts it at 241.2, which does.
+final estimate. When 120% of that lower bound exceeds stage 2a's 300-minute maximum (Addendum 12, requirement 91),
+the estimator stops, writes no ceiling and names the steps timed so far, without timing the remaining units.
+Requirement 91's Given: units timed so far that extrapolate to 255 minutes put 120% at 306, above 300. A lower bound
+of exactly 250 minutes puts 120% at 300, which does not exceed the maximum; 251 minutes puts it at 301.2, which does.
 
 The estimator is given a hand-built "tables" step and the test's own clock, which moves only when a unit's work runs.
 Every document holds 10 units, so its seeded 10% sample is one unit and its extrapolation is that unit's cost times
 10. Which document the estimator times first is not in the spec, so each case is built to hold in any order:
-- The stop: three documents of 615-second units (6,150 seconds, 102.5 minutes each). Whichever two are timed first,
-  the lower bound after the second is 205 minutes, and the third is left untimed. With 603-second units the lower
-  bound after the second is 201 minutes.
-- At the maximum: a.json of 1,200-second units (12,000 seconds, 200 minutes) and b.json and c.json of units that cost
-  nothing. The lower bound never passes 200 minutes, so the estimator times every unit and its record holds a ceiling
-  of 240 minutes.
+- The stop: three documents of 765-second units (7,650 seconds, 127.5 minutes each). Whichever two are timed first,
+  the lower bound after the second is 255 minutes, and the third is left untimed. With 753-second units the lower
+  bound after the second is 251 minutes.
+- At the maximum: a.json of 1,500-second units (15,000 seconds, 250 minutes) and b.json and c.json of units that cost
+  nothing. The lower bound never passes 250 minutes, so the estimator times every unit and its record holds a ceiling
+  of 300 minutes.
 
 A progress line is observed through the clock: time moves only during a unit's work, so the distinct non-zero clock
 readings at which the estimator prints are one per unit it timed, whatever the line says. a.json holds 20 units of 1
@@ -45,14 +45,14 @@ PROGRESS_SECONDS = {
 }
 
 AT_THE_MAXIMUM_SECONDS = {
-    **dict.fromkeys(THREE_DOCUMENTS["a.json"], 1200.0),
+    **dict.fromkeys(THREE_DOCUMENTS["a.json"], 1500.0),
     **dict.fromkeys(THREE_DOCUMENTS["b.json"], 0.0),
     **dict.fromkeys(THREE_DOCUMENTS["c.json"], 0.0),
 }
 
 OVER_THE_MAXIMUM = [
-    pytest.param(615.0, id="lower-bound-205-minutes"),
-    pytest.param(603.0, id="lower-bound-201-minutes"),
+    pytest.param(765.0, id="lower-bound-255-minutes"),
+    pytest.param(753.0, id="lower-bound-251-minutes"),
 ]
 
 
@@ -97,14 +97,14 @@ def test_estimator_stop_leaves_the_remaining_units_untimed(unit_seconds):
 
 
 def test_estimator_stop_names_the_steps_timed():
-    work = StepWork(dict.fromkeys(EVERY_UNIT, 615.0))
+    work = StepWork(dict.fromkeys(EVERY_UNIT, 765.0))
     with pytest.raises(EstimatorStopped, match="tables"):
         estimate(work, THREE_DOCUMENTS)
 
 
 def test_estimator_goes_on_when_120_percent_of_its_lower_bound_equals_the_maximum():
     work = StepWork(AT_THE_MAXIMUM_SECONDS)
-    assert estimate(work, THREE_DOCUMENTS).ceiling_minutes == 240
+    assert estimate(work, THREE_DOCUMENTS).ceiling_minutes == 300
 
 
 def test_estimator_prints_a_progress_line_for_each_unit_it_times():

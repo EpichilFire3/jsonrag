@@ -14,7 +14,7 @@ seconds apart, and the stall rule, whether its progress call or its watchdog fin
 a unit's line has been printed. The lines printed from the estimator's start are those that came after the thread
 running the preflight first read the clock. Because the clock never moves while a unit's work
 runs, every unit the estimator times measures 0 seconds, the estimate stays 0, and neither of the estimator's own stops
-can fire: the lower bound never exceeds 200 minutes (requirement 82a) and the ceiling never exceeds 240 (requirement 81).
+can fire: the lower bound never exceeds 250 minutes (requirement 82a) and the ceiling never exceeds 300 (requirements 81, 91).
 A failure of this preflight is the stall rule's. Every
 IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared guard (refuse_connections,
 tests/conftest.py), so a paid call would fail the run and show in the notes. Both Hugging Face variables are unset

@@ -170,7 +170,7 @@ Modules are listed at module level, not file level.
   workload's other steps.
   `ceiling` estimates the stage from a seeded sample of each step's units and
   writes the record whose ceiling (120% of the estimate) the stage requires,
-  with the maximum (`STAGE_2A_MAXIMUM_MINUTES`, 240, in `stage_limits`) beside it;
+  with the maximum (`STAGE_2A_MAXIMUM_MINUTES`, 300, in `stage_limits`) beside it;
   it prints a line per unit and stops early (`EstimatorStopped`) once 120% of the
   units timed so far is above the maximum. Stage 2a refuses a record whose ceiling
   is above the maximum, which changes only by an addendum to the card.

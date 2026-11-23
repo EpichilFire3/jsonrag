@@ -1,5 +1,5 @@
 """A recorded run's manifest holds stage 2a's maximum (.spec/p2-assembly-card.md, Addendum 9, requirement 81: "Both
-maximums are written into the run manifest"; stage 2a's maximum is 240 minutes; ticket #85 criterion 5).
+maximums are written into the run manifest"; stage 2a's maximum is 300 minutes, Addendum 12; ticket #85 criterion 5, #89).
 
 recorded_run.start begins a recorded run (Options with no base URL) and end_run writes its manifest. As in
 test_recorded_run_key_and_balance.py, recorded_run.REPO points at a clean toy repository (tests/conftest.py, toy_repo)
@@ -54,10 +54,10 @@ def ended_run(recorded):
     return SimpleNamespace(manifest=manifest, directory=recorded.directory)
 
 
-def test_recorded_run_manifest_holds_stage_2a_maximum_of_240_minutes(ended_run):
-    assert ended_run.manifest.stage_2a_maximum_minutes == 240
+def test_recorded_run_manifest_holds_stage_2a_maximum_of_300_minutes(ended_run):
+    assert ended_run.manifest.stage_2a_maximum_minutes == 300
 
 
 def test_recorded_run_manifest_written_in_its_directory_holds_stage_2a_maximum(ended_run):
     text = (ended_run.directory / MANIFEST).read_text(encoding="utf-8")
-    assert Manifest.model_validate_json(text).stage_2a_maximum_minutes == 240
+    assert Manifest.model_validate_json(text).stage_2a_maximum_minutes == 300
