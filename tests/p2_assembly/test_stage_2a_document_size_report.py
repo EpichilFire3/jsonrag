@@ -47,9 +47,13 @@ round-trip rule (getHuge's shape is the one test_stage_2a_over_the_line.py's run
 holds 2 operations under each policy, sendable 0.5 and over the line 0.5. The run counts tokens under the real model
 tokenizers, so it needs the network or a populated Hugging Face cache, as that file's runs do.
 
-Stripe (criterion 2): stage 2a over W-BIG's stripe_spec3.json, whole, since the median is over every operation; its
-pretty median under inline-stub is above 131,072 (Addendum 9 Verification: the measured sample's minified median was
-221,264). It reads the built corpus and is marked slow.
+Stripe (criterion 2): a recorded per-operation report of a document named as W-BIG's stripe_spec3.json, made up and
+small, no corpus data: DocumentRender entries (pretty render of one operation under one policy) with invented o200k_base
+counts are given to Measurements, which writes the table and read_document_p95 reads it back. Under inline-stub the five
+sized renders are 10,000, 20,000, 140,000, 150,000 and 160,000 tokens, the last three over the line, and a sixth
+operation is over the cap with no size; the median over every render that has a size, those over the line included, is
+the third of five, 140,000, above 131,072 (Addendum 9 Verification: the report's pretty median for Stripe under
+inline-stub is above 131,072). Leaving the renders over the line out would give 15,000. It runs in milliseconds.
 """
 
 import copy
@@ -57,12 +61,10 @@ import copy
 import pytest
 
 from jsonrag.openapi import OpenApiAdapter
-from p2_assembly.stage_2a import Measurements, run_stage_2a
+from p2_assembly.stage_2a import DocumentRender, Measurements
 from p2_assembly.stage_2a_tables import DOCUMENT_P95, read_document_p95
-from p2_assembly.stage_limits import StageLimits
 
 FRACTION = 0.005
-RARE_POLL = 3600.0
 DOCUMENT_P95_TABLE = "stage_2a_document_p95"
 
 SIZES = "sizes.json"
@@ -416,14 +418,31 @@ def test_stage_2a_run_records_the_shares_of_a_w_big_document_with_a_render_over_
     ]
 
 
-@pytest.mark.slow  # stage 2a over W-BIG's whole Stripe document in the built corpus
-def test_stripe_pretty_median_under_inline_stub_is_over_the_line(corpus_root, tmp_path):
-    limits = StageLimits(
-        budget_seconds=1_000_000_000.0, stall_seconds=1_000_000_000.0, clock=lambda: 0.0, poll_seconds=RARE_POLL
-    )
-    reported = []
-    result = run_stage_2a(documents=[STRIPE], limits=limits, report=reported.append, root=corpus_root)
+def stripe_renders():
+    """Made-up pretty renders of a document named as Stripe: under inline-stub six operations, two sendable (10,000
+    and 20,000 tokens), three over the line (140,000, 150,000 and 160,000) and one over the cap with no size; under
+    deref-control one sendable render. The five sized inline-stub renders have the median 140,000."""
+    sized = [
+        (10_000, "rendered", False),
+        (20_000, "rendered", False),
+        (140_000, "over the line", True),
+        (150_000, "over the line", True),
+        (160_000, "over the line", True),
+    ]
+    renders = [
+        DocumentRender(STRIPE, "inline-stub", tokens, outcome, is_over_the_line=is_over_the_line)
+        for tokens, outcome, is_over_the_line in sized
+    ]
+    renders.append(DocumentRender(STRIPE, "inline-stub", None, "over the node cap", is_over_the_line=False))
+    renders.append(DocumentRender(STRIPE, "deref-control", 5_000, "rendered", is_over_the_line=False))
+    return renders
+
+
+def test_stripe_pretty_median_under_inline_stub_is_over_the_line(model_counter, tmp_path):
+    measurements = Measurements(model_counter)
+    measurements.document_renders.extend(stripe_renders())
     path = tmp_path / DOCUMENT_P95
-    path.write_text(result.tables[DOCUMENT_P95_TABLE], encoding="utf-8")
+    path.write_text(measurements.document_table(), encoding="utf-8")
     medians = [row.median_o200k_base for row in rows_of(read_document_p95(path), STRIPE, "inline-stub")]
-    assert (result.status, [median > 131_072 for median in medians]) == ("complete", [True])
+    assert [median is not None and median > 131_072 for median in medians] == [True]
+    assert medians == [pytest.approx(140_000.0)]
