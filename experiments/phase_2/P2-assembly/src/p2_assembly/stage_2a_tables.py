@@ -77,7 +77,7 @@ class FieldRow(NamedTuple):
     policy: Policy
     serialisation: Serialisation
     render: Literal["rendered", "over the node cap", "library failure", "over the line"]
-    visibility: Literal["visible", "not-visible"]
+    visibility: Literal["visible", "not-visible", "over the line"]
 
 
 class ReachabilityRow(NamedTuple):
@@ -89,6 +89,7 @@ class ReachabilityRow(NamedTuple):
     visible: int
     visible_share: float | None
     no_text: int
+    over_the_line: int
 
 
 class SixthCellRow(NamedTuple):

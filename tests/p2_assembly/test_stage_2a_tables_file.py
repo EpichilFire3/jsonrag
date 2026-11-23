@@ -53,7 +53,7 @@ NO_FIGURES = Stage2aTables(
     shares=[ShareRow("w-guru", 0, 0, None, None)],
     excluded=[],
     fields=[],
-    reachability=[ReachabilityRow("w-big", "deref-control", 0, 0, None, 0)],
+    reachability=[ReachabilityRow("w-big", "deref-control", 0, 0, None, 0, 0)],
     sixth_cell=[SixthCellRow(None, None, None, None, None, "")],
 )
 
@@ -72,7 +72,7 @@ NONE_READS = [
     pytest.param("excluded", [], id="excluded-no-rows"),
     pytest.param("fields", [], id="fields-no-rows"),
     pytest.param(
-        "reachability", [ReachabilityRow("w-big", "deref-control", 0, 0, None, 0)], id="reachability-no-share"
+        "reachability", [ReachabilityRow("w-big", "deref-control", 0, 0, None, 0, 0)], id="reachability-no-share"
     ),
     pytest.param("sixth_cell", [SixthCellRow(None, None, None, None, None, "")], id="sixth-cell-not-named"),
 ]
