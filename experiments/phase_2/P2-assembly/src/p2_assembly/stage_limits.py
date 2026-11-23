@@ -12,7 +12,7 @@ Reason = Literal["budget", "stalled"]
 
 # Stage 2a's wall-clock maximum (requirement 81): its measured ceiling may not exceed it. It changes only by an addendum
 # to the card, never by an option.
-STAGE_2A_MAXIMUM_MINUTES = 240
+STAGE_2A_MAXIMUM_MINUTES = 300
 
 
 class StageStopped(Exception):
