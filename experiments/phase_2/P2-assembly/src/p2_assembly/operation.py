@@ -281,14 +281,22 @@ def _is_expanded(graph: UnitGraph, pointer: str, inlined: frozenset[str]) -> boo
     return True
 
 
-def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
+def render_operation(
+    graph: UnitGraph,
+    operation_id: str,
+    policy: Policy = "pointers",
+    on_write: Callable[[Serialisation, int], None] | None = None,
+) -> dict[Serialisation, Render]:
     """The operation's method and path on a first line, then its object with the path-level parameters copied in and
     every `x-` key and example kept, its references handled by the policy, in each serialisation. The method and path
     are the unit's display name; no breadcrumb line follows. Round-trip is checked on the text as returned, its first
     line cut off.
 
     A budgeted policy keeps, per serialisation, the deepest pass whose text is within its budget. When even the
-    unexpanded render is over it, that render is sent whole and flagged. A render past the node cap has no text."""
+    unexpanded render is over it, that render is sent whole and flagged. A render past the node cap has no text.
+
+    on_write, when given, is called with the serialisation and the pass number each time a budgeted search writes a
+    pass's text for judging (a pass requirement 80's bound rules out is never reported). It changes nothing kept."""
     unit = find_operation(graph, operation_id)
     node = copy_inherited(unit, graph)
 
@@ -312,6 +320,8 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         serialisation the minified count rules out as over the line is not written (requirement 79)."""
         if serialisation not in ALWAYS_WRITTEN and count_minified(expansion) > LINE / RATIO_BOUNDS[serialisation]:
             return Render("", None, None, is_over_the_line=True)
+        if on_write is not None:
+            on_write(serialisation, number)
         result = render(expansion, serialisation)
         bound = RATIO_BOUNDS.get(serialisation)
         ratio = cast(int, result.tokens) / count_minified(expansion)

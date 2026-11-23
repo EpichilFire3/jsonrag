@@ -175,6 +175,12 @@ Modules are listed at module level, not file level.
   units timed so far is above the maximum. Stage 2a refuses a record whose ceiling
   is above the maximum, which changes only by an addendum to the card.
   `stage_limits` enforces that ceiling and the 10-minute stall stop.
+  `render_time` pins, per W-BIG document, the operation of the estimator's sample with the most inline-stub minified
+  tokens, and reads its reduced copy (`load_copy`): the operation and only the components it reaches, gzipped in
+  the gitignored `eval/corpus/data/render_time/` (third-party data, never committed), built from the corpus by
+  `python -m p2_assembly.render_time <corpus>`, which `ensure_copies` runs when a copy is missing and the corpus is
+  present, and reports False, for the check to skip naming `BUILD_COMMAND`, when neither is. The render-time check
+  renders it under the 36 cells without the full corpus.
   `tasks` selects the request-construction tasks from W-GURU (the spec's
   requirement 13 filters, in the seed's order) and records their query ids in
   `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
