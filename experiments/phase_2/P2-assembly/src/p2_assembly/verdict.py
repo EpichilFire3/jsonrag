@@ -436,6 +436,36 @@ def _judge_stripe(inputs: Inputs) -> str:
     )
 
 
+def _report_document_sizes(inputs: Inputs) -> list[str]:
+    """Hypothesis 1's evidence (requirement 84): each W-BIG document's pretty render sizes under the two policies, the
+    shares over every operation and the token statistics over every render with a count."""
+    if inputs.documents is None:
+        return []
+    rows = (
+        (
+            row.document,
+            row.policy,
+            row.operations,
+            f"{row.sendable_share:.4f}",
+            f"{row.over_the_line_share:.4f}",
+            row.over_cap,
+            row.library_failures,
+            *(
+                _format_figure(value, ".0f")
+                for value in (row.median_o200k_base, row.p95_o200k_base, row.max_o200k_base)
+            ),
+        )
+        for row in inputs.documents
+    )
+    header = ("document", "policy", "operations", "sendable", "over the line", "over cap", "library failures")
+    return [
+        "",
+        "Per-document size on pretty, in o200k_base tokens. The shares are over every operation, over-cap and library-failure ones included; the statistics are over every render with a count, renders over the line included and over-cap renders not.",
+        "",
+        *_format_table((*header, "median", "p95", "max"), rows),
+    ]
+
+
 def _report_hypotheses(inputs: Inputs, scores: Scores, tasks: Tasks) -> list[str]:
     outcomes = {(c.model, c.metric, c.cell): c.outcome for c in inputs.decision.contrasts}
 
@@ -451,6 +481,7 @@ def _report_hypotheses(inputs: Inputs, scores: Scores, tasks: Tasks) -> list[str
         ),
         "",
         _judge_stripe(inputs),
+        *_report_document_sizes(inputs),
     ]
     if inputs.decision.state != "complete":
         reason = f"the run is not complete ({inputs.decision.state})"
