@@ -19,7 +19,7 @@ from operator import methodcaller
 import pytest
 
 from jsonrag_eval.runs import RunRefused
-from p2_assembly.recorded_run import Options, start
+from p2_assembly.recorded_run import STATE, Options, State, start
 
 pytestmark = pytest.mark.usefixtures("no_hosted_endpoint")
 
@@ -64,3 +64,17 @@ def test_recorded_run_refusal_names_both_failed_conditions(toy_repo, recorded_op
         start(recorded_options, [].append)
     message = str(refusal.value)
     assert ("dirty" in message.lower(), "development" in message) == (True, True)
+
+
+def test_recorded_run_refuses_a_directory_outside_the_repository(recorded_options):
+    with pytest.raises(RunRefused, match="outside the repository"):
+        start(recorded_options, [].append)
+
+
+def test_recorded_run_refuses_to_resume_after_head_moved(toy_repo, recorded_options):
+    directory = toy_repo.path / "results"
+    directory.mkdir()
+    began_at = State(commit="0" * 40, balance_before=10.0, finished=())
+    (directory / STATE).write_text(began_at.model_dump_json())
+    with pytest.raises(RunRefused, match=f"began at {began_at.commit}, HEAD is {toy_repo.head()}"):
+        start(recorded_options._replace(directory=directory), [].append)
