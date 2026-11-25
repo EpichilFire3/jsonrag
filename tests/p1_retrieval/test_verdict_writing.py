@@ -338,7 +338,11 @@ def step_2_run(tmp_path_factory, step_4_analysis, build_summary, cell_of, read_v
     after write_verdict."""
     directory = tmp_path_factory.mktemp("step-2-run")
     lay_out_run(
-        directory, manifest(read_version, "complete"), run_summaries(build_summary, cell_of), step_4_analysis, fit_step="2"
+        directory,
+        manifest(read_version, "complete"),
+        run_summaries(build_summary, cell_of),
+        step_4_analysis,
+        fit_step="2",
     )
     write_verdict(directory, RULINGS)
     return SimpleNamespace(directory=directory, text=(directory / "VERDICT.md").read_text(encoding="utf-8"))
@@ -365,33 +369,33 @@ def w_big_recheck_run(tmp_path_factory, step_4_analysis, build_summary, cell_of,
 
 
 def factor_contrasts(results, model, factor):
-    return [contrast for contrast in read_analysis(results).effects if (contrast.model, contrast.factor) == (model, factor)]
+    return [
+        contrast for contrast in read_analysis(results).effects if (contrast.model, contrast.factor) == (model, factor)
+    ]
 
 
-@pytest.mark.parametrize(("model", "factor"), FACTOR_CLAIMS)
-def test_each_factor_claim_names_step_4_when_the_fit_reached_it(model, factor, written_run):
-    contrasts = factor_contrasts(written_run.directory / "results", model, factor)
-    found = claim_steps(written_run.text, contrasts)
-    assert {"4" in steps for steps in found.values()} == {True}
+def reports_each_factor_claim_at_step(run, step):
+    """Whether, for every model and factor, the verdict's reporting lines name the step and its factor claims
+    table holds that factor's one row with the analysis's claim and the step."""
+    results = run.directory / "results"
+    return {
+        (model, factor): (
+            frozenset(
+                step in steps for steps in claim_steps(run.text, factor_contrasts(results, model, factor)).values()
+            ),
+            factor_claim_rows(run.text, model, factor)
+            == [[model, factor, analysis_claim(results, model, factor), step]],
+        )
+        for model, factor in (param.values for param in FACTOR_CLAIMS)
+    }
 
 
-@pytest.mark.parametrize(("model", "factor"), FACTOR_CLAIMS)
-def test_each_factor_claim_names_step_2_when_the_fit_stopped_there(model, factor, step_2_run):
-    contrasts = factor_contrasts(step_2_run.directory / "results", model, factor)
-    found = claim_steps(step_2_run.text, contrasts)
-    assert {"2" in steps for steps in found.values()} == {True}
+def test_each_factor_claim_names_step_4_and_has_one_table_row_when_the_fit_reached_it(written_run):
+    assert set(reports_each_factor_claim_at_step(written_run, "4").values()) == {(frozenset({True}), True)}
 
 
-@pytest.mark.parametrize(("model", "factor"), FACTOR_CLAIMS)
-def test_factor_claims_table_gives_each_factor_one_row_at_step_4(model, factor, written_run):
-    claim = analysis_claim(written_run.directory / "results", model, factor)
-    assert factor_claim_rows(written_run.text, model, factor) == [[model, factor, claim, "4"]]
-
-
-@pytest.mark.parametrize(("model", "factor"), FACTOR_CLAIMS)
-def test_factor_claims_table_gives_each_factor_one_row_at_step_2(model, factor, step_2_run):
-    claim = analysis_claim(step_2_run.directory / "results", model, factor)
-    assert factor_claim_rows(step_2_run.text, model, factor) == [[model, factor, claim, "2"]]
+def test_each_factor_claim_names_step_2_and_has_one_table_row_when_the_fit_stopped_there(step_2_run):
+    assert set(reports_each_factor_claim_at_step(step_2_run, "2").values()) == {(frozenset({True}), True)}
 
 
 def test_factor_claims_table_holds_a_row_for_each_factor_the_analysis_reports_and_no_other(written_run):
@@ -474,15 +478,13 @@ def test_verdict_reports_the_spend_and_the_balance_before_and_after(amount, writ
 
 
 @pytest.mark.parametrize("ruling", [pytest.param(ruling, id=ruling.key) for ruling in RULINGS])
-def test_verdict_lists_each_ruling_under_its_own_heading(ruling, written_run):
+def test_verdict_lists_each_ruling_under_its_own_heading_flagged_for_gate_2_when_it_is(ruling, written_run):
     headings = [line for line in heading_lines(written_run.text) if ruling.title in line]
-    assert (len(headings), ruling.text in written_run.text) == (1, True)
-
-
-@pytest.mark.parametrize("ruling", [pytest.param(ruling, id=ruling.key) for ruling in RULINGS])
-def test_flagged_ruling_heading_says_it_is_flagged_for_gate_2(ruling, written_run):
-    (heading,) = [line for line in heading_lines(written_run.text) if ruling.title in line]
-    assert heading.rstrip().endswith("(flagged for Gate 2)") is ruling.is_flagged
+    assert (
+        len(headings),
+        ruling.text in written_run.text,
+        headings[0].rstrip().endswith("(flagged for Gate 2)") is ruling.is_flagged,
+    ) == (1, True, True)
 
 
 def test_complete_recorded_run_directory_holds_exactly_one_verdict_file_named_verdict_md(
