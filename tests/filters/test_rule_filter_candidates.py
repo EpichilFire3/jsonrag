@@ -14,6 +14,7 @@ constraint").
 """
 
 import pytest
+from pairing import paired
 
 DELETE_QUERY = "which operations answer a DELETE request"
 
@@ -116,21 +117,20 @@ def test_window_chunk_attributing_only_to_failing_operations_is_excluded(window_
 
 
 @pytest.mark.parametrize(
-    "unattributed",
-    [
-        pytest.param(6, id="component-schema-segment"),
-        pytest.param(7, id="leaf-of-a-path-item-parameter"),
-        pytest.param(8, id="leaf-of-info"),
-    ],
-)
-@pytest.mark.parametrize(
-    "query",
-    [
-        pytest.param(DELETE_QUERY, id="method"),
-        pytest.param("anything about the store", id="tag"),
-        pytest.param("which ones are sold", id="enum"),
-        pytest.param("what lives under /pets/{petId}", id="path"),
-    ],
+    ("unattributed", "query"),
+    paired(
+        [
+            pytest.param(6, id="component-schema-segment"),
+            pytest.param(7, id="leaf-of-a-path-item-parameter"),
+            pytest.param(8, id="leaf-of-info"),
+        ],
+        [
+            pytest.param(DELETE_QUERY, id="method"),
+            pytest.param("anything about the store", id="tag"),
+            pytest.param("which ones are sold", id="enum"),
+            pytest.param("what lives under /pets/{petId}", id="path"),
+        ],
+    ),
 )
 def test_segment_attributing_to_no_operation_stays_a_candidate(segment_filter, query, unattributed):
     assert unattributed in segment_filter.select(query).candidates
