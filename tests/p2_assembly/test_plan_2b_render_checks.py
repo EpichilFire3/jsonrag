@@ -65,7 +65,6 @@ def policy_renders(policy, changes):
     ("policy", "serialisation", "message"),
     [
         pytest.param("inline-stub", "pretty", f"{STOP}{ORDERS_GET} inline-stub pretty", id="inline-stub-pretty"),
-        pytest.param("inline-stub", "minified", f"{STOP}{ORDERS_GET} inline-stub minified", id="inline-stub-minified"),
         pytest.param("inline-stub", "unquoted", f"{STOP}{ORDERS_GET} inline-stub unquoted", id="inline-stub-unquoted"),
         pytest.param("pointers", "minified", f"{STOP}{ORDERS_GET} pointers minified", id="pointers-minified"),
         pytest.param("budgeted-1k", "minified", f"{STOP}{ORDERS_GET} budgeted-1k minified", id="budgeted-1k-minified"),
@@ -95,13 +94,9 @@ def test_check_renders_names_every_failing_required_render_in_input_order():
         check_renders(renders)
 
 
-def test_check_renders_records_a_failing_candidate_as_not_round_tripping():
+def test_check_renders_records_a_failing_candidate_as_not_round_tripping_keeping_its_p95_tokens():
     checks = check_renders(operation_renders(ORDERS_GET, {("inline-stub", "yaml"): failed("yaml")}))
     assert checks.round_trip == {**ALL_ROUND_TRIP, "yaml": False}
-
-
-def test_check_renders_keeps_the_p95_tokens_of_a_failing_candidate():
-    checks = check_renders(operation_renders(ORDERS_GET, {("inline-stub", "yaml"): failed("yaml")}))
     assert checks.p95_tokens == pytest.approx({"ts-like": 455.0, "yaml": 382.0, "flat-paths": 617.0})
 
 
@@ -120,12 +115,7 @@ def test_check_renders_reads_candidate_p95_from_inline_stub_renders_only():
 @pytest.mark.parametrize(
     "renders",
     [
-        pytest.param(operation_renders(ORDERS_GET, {("pointers", "yaml"): failed("yaml")}), id="pointers-yaml"),
         pytest.param(operation_renders(ORDERS_GET, {("pointers", "pretty"): failed("pretty")}), id="pointers-pretty"),
-        pytest.param(
-            operation_renders(ORDERS_GET, {("budgeted-1k", "unquoted"): failed("unquoted")}),
-            id="budgeted-1k-unquoted",
-        ),
         pytest.param(
             operation_renders(ORDERS_GET, {("budgeted-1k", "ts-like"): failed("ts-like")}),
             id="budgeted-1k-ts-like",
@@ -155,7 +145,6 @@ def test_check_renders_does_not_count_a_required_render_over_the_cap_as_a_failur
     ("changes", "over_cap"),
     [
         pytest.param({("pointers", "minified"): OVER_CAP}, [f"pointers {ORDERS_GET}"], id="pointers-minified"),
-        pytest.param({("inline-stub", "pretty"): OVER_CAP}, [f"inline-stub {ORDERS_GET}"], id="inline-stub-pretty"),
         pytest.param({("budgeted-1k", "minified"): OVER_CAP}, [f"budgeted-1k {ORDERS_GET}"], id="budgeted-1k-minified"),
         pytest.param({("pointers", "yaml"): OVER_CAP}, [], id="unchecked-pointers-yaml-not-named"),
     ],

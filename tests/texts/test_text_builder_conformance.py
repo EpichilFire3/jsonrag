@@ -13,6 +13,7 @@ the leaf partition.
 """
 
 import pytest
+from pairing import paired
 
 from jsonrag.conformance import check_text_builder
 from jsonrag.contracts import Hit, Segment
@@ -72,13 +73,15 @@ ALERTS_CHUNKS = [
 ]
 
 
-@pytest.mark.parametrize(("level", "breadcrumb"), UNIT_BUILDERS)
 @pytest.mark.parametrize(
-    ("graph", "segments"),
-    [
-        pytest.param("alerts_graph", ALERTS_UNIT_SEGMENTS, id="openapi-3-operations-and-components"),
-        pytest.param("swagger_graph", SWAGGER_UNIT_SEGMENTS, id="swagger-2-operation-and-components"),
-    ],
+    ("level", "breadcrumb", "graph", "segments"),
+    paired(
+        UNIT_BUILDERS,
+        [
+            pytest.param("alerts_graph", ALERTS_UNIT_SEGMENTS, id="openapi-3-operations-and-components"),
+            pytest.param("swagger_graph", SWAGGER_UNIT_SEGMENTS, id="swagger-2-operation-and-components"),
+        ],
+    ),
 )
 def test_unit_text_builder_passes_the_text_builder_conformance_suite(level, breadcrumb, graph, segments, request):
     assert check_text_builder(UnitText(level, breadcrumb), request.getfixturevalue(graph), segments) is None

@@ -6,8 +6,10 @@ the major version or in any part while at 0.x, naming both versions and never re
 import json
 
 import pytest
+from pairing import paired
 from pydantic import ValidationError
 
+from jsonrag import contracts as product_contracts
 from jsonrag.contracts import (
     Diagnostic,
     Edge,
@@ -17,6 +19,7 @@ from jsonrag.contracts import (
     UnitGraph,
     UnitRecord,
 )
+from jsonrag_eval import contracts as evaluation_contracts
 
 CODE_VERSION = "1.0.0"
 
@@ -31,6 +34,13 @@ ACCEPTED_VERSIONS = [
     pytest.param("1.1.0", id="minor-newer"),
     pytest.param("1.0.1", id="patch-newer"),
     pytest.param("1.7.3", id="minor-and-patch-newer"),
+]
+
+# The version rule is one validator every contract inherits, so the contract and the version are paired
+# (each contract once, each version once) rather than crossed.
+CONTRACTS = [
+    pytest.param(contract, id=contract.__name__)
+    for contract in (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 ]
 
 
@@ -63,12 +73,8 @@ def test_serialised_unit_graph_carries_each_nested_contracts_own_version(read_ve
                 filterable={},
                 text={"/summary": "List all pets"},
                 other={"/security": ()},
-                inherited=(
-                    InheritedValue(source=path_item, path="/parameters/0/name", leaf_class="V", value="limit"),
-                ),
-                edges=(
-                    Edge(type="parent", source=operation, path=None, reference=None, target=path_item, cycle=None),
-                ),
+                inherited=(InheritedValue(source=path_item, path="/parameters/0/name", leaf_class="V", value="limit"),),
+                edges=(Edge(type="parent", source=operation, path=None, reference=None, target=path_item, cycle=None),),
                 size=87,
                 position=Position(line=12, column=7),
             ),
@@ -98,23 +104,21 @@ def test_reader_accepts_an_artifact_at_the_code_version_unchanged(data_contract,
     assert json.loads(loaded.model_dump_json()) == written
 
 
-@pytest.mark.parametrize("artifact_version", REFUSED_VERSIONS)
+@pytest.mark.parametrize(("contract", "artifact_version"), paired(CONTRACTS, REFUSED_VERSIONS))
 def test_reader_at_1_0_refuses_an_artifact_at_another_major_or_at_0x_naming_both(
-    data_contract, artifact_version, contract_payloads, read_refusal_messages
+    contract, artifact_version, contract_payloads, read_refusal_messages
 ):
-    artifact = json.dumps({**contract_payloads[data_contract], "schema_version": artifact_version})
+    artifact = json.dumps({**contract_payloads[contract], "schema_version": artifact_version})
     with pytest.raises(ValidationError) as refusal:
-        data_contract.model_validate_json(artifact)
+        contract.model_validate_json(artifact)
     messages = read_refusal_messages(refusal)
     assert (artifact_version in messages, CODE_VERSION in messages) == (True, True)
 
 
-@pytest.mark.parametrize("artifact_version", ACCEPTED_VERSIONS)
-def test_reader_at_1_0_loads_an_artifact_at_the_same_major_version(
-    data_contract, artifact_version, contract_payloads
-):
-    written = contract_payloads[data_contract]
-    loaded = data_contract.model_validate_json(json.dumps({**written, "schema_version": artifact_version}))
+@pytest.mark.parametrize(("contract", "artifact_version"), paired(CONTRACTS, ACCEPTED_VERSIONS))
+def test_reader_at_1_0_loads_an_artifact_at_the_same_major_version(contract, artifact_version, contract_payloads):
+    written = contract_payloads[contract]
+    loaded = contract.model_validate_json(json.dumps({**written, "schema_version": artifact_version}))
     fields = json.loads(loaded.model_dump_json())
     assert {name: value for name, value in fields.items() if name != "schema_version"} == {
         name: value for name, value in written.items() if name != "schema_version"

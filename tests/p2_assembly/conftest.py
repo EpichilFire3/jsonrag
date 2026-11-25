@@ -53,13 +53,12 @@ The gates' OpenRouter stand-in is the shared provider stub: openrouter_stub give
 from each pinned model's provider, the pinned endpoints' listing beside a decoy (tests/p2_assembly/gate_stub.py) and a
 credits balance. make_gate_endpoint builds the endpoint a gate sends through, bound for the stub, and
 build_spent_cost_log a cost log that already holds spend; the gate send and dry run tests share it. The bridge check,
-dry run, record and grading tests share phase 0's harness over the built corpus (phase_0); build_valid_reply, a reply
-phase 0's grader accepts for one of its tasks, made by phase 0's own selftest through Phase0.build_gold_request with
-Python's global random seeded (the selftest draws pattern strings from it) and restored; valid_bridge_replies and
-build_bridge_contents, such replies for phase 0's 40 tasks; gate_inputs,
-the committed plan_2b.json, each task operation's text and the inventory of every text the run may send, built from it
-over the built corpus on first read and once for the session across the xdist workers (tests/build_once.py), so a test
-that reads only the plan pays for neither; and list_record_files, the record files a gate wrote in its directory.
+dry run, record and grading tests share phase 0's own harness over the hand pets corpus (hand_phase_0, holding one pets task;
+make_pets_phase_0(count) holds count of them, as the bridge check's 40); build_valid_reply, a reply phase 0's grader
+accepts for one of its tasks, made by phase 0's own selftest through Phase0.build_gold_request with Python's global
+random seeded (the selftest draws pattern strings from it) and restored; gate_inputs, the hand plan, each task operation's
+text and the inventory of every text the run may send, built from it over the pets corpus (hand_texts, hand_inventory); and
+list_record_files, the record files a gate wrote in its directory.
 
 read_head is the commit this checkout is at (git rev-parse HEAD), which the recorded run's state names for a run it
 resumes; the recorded run tests share it.
@@ -68,13 +67,14 @@ resumes; the recorded run tests share it.
 import json
 import random
 import subprocess
-from functools import cached_property
+from contextlib import contextmanager
+from dataclasses import asdict
 from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from build_once import build_once
+from corpus_files import write_rows
 from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
 
 from jsonrag.openapi import OpenApiAdapter
@@ -83,7 +83,7 @@ from p2_assembly.dry_run import build_inventory, list_convergence_candidates
 from p2_assembly.factual_tasks import FactualTask, select_factual_tasks
 from p2_assembly.operation_rows import OperationRow
 from p2_assembly.phase_0 import Phase0, Phase0Task, load_phase_0
-from p2_assembly.plan_2b import Cell, freeze_plan
+from p2_assembly.plan_2b import Cell, freeze_plan, read_plan
 from p2_assembly.prompts import TaskPrompts, render_task_texts
 from p2_assembly.stage_limits import StageLimits
 from p2_assembly.tasks import RequestTask
@@ -395,25 +395,29 @@ EXAMPLES_DOCUMENT = {
         }
     },
 }
-PETS_DOCUMENT = {
-    "openapi": "3.0.3",
-    "info": {"title": "Hand pets", "version": "1.0.0"},
-    "paths": {
-        "/pets": {
-            "get": {
-                "description": " ".join(["hello"] * 600),
-                "operationId": "listPets",
-                "summary": "List pets",
-                "responses": {
-                    "200": {
-                        "description": "The pets",
-                        "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
-                    }
-                },
+
+
+def build_pets_document(description=None):
+    """A document of one small operation, listPets (GET /pets), with the operation description given, if any."""
+    operation = {
+        "operationId": "listPets",
+        "summary": "List pets",
+        "responses": {
+            "200": {
+                "description": "The pets",
+                "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
             }
-        }
-    },
-}
+        },
+    }
+    described = {"description": description, **operation} if description is not None else operation
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Hand pets", "version": "1.0.0"},
+        "paths": {"/pets": {"get": described}},
+    }
+
+
+PETS_DOCUMENT = build_pets_document(" ".join(["hello"] * 600))
 HAND_STAGE_2A_TABLES = [
     "stage_2a_cells",
     "stage_2a_document_p95",
@@ -441,10 +445,11 @@ def pets_document_fixture():
     return PETS_DOCUMENT
 
 
-def write_rows(path, rows):
-    """One JSON Lines corpus file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+@pytest.fixture(name="build_pets_document", scope="session")
+def build_pets_document_fixture():
+    """build_pets_document, for tests: the pets document with the operation description given, if any (a new one at
+    each call, so a test may alter it)."""
+    return build_pets_document
 
 
 def write_hand_workload(root, workload, prefix, documents):
@@ -493,7 +498,18 @@ def build_hand_corpus(root, guru_documents, big_documents):
     return root
 
 
-def run_hand_stage_2a(corpus, documents):
+@contextmanager
+def patch_stage_2a(embedder_class, cache):
+    """Stage 2a counting under FixedModelCounter and embedding with embedder_class into the cache directory given, so no
+    tokenizer and no model is loaded and no vector reaches the user's cache."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.stage_2a.TokenizerCounter", FixedModelCounter)
+        patch.setattr("p2_assembly.list_cost.LocalEmbedder", embedder_class)
+        patch.setattr("p2_assembly.list_cost.read_embedding_cache", lambda: cache)
+        yield
+
+
+def run_hand_stage_2a(corpus, documents, embedder_class, cache):
     """Run stage 2a over the documents given of a hand corpus, with no plan and a clock that never moves; the result and
     the steps its limits held, in the order first seen."""
     from p2_assembly.stage_2a import run_stage_2a
@@ -502,7 +518,8 @@ def run_hand_stage_2a(corpus, documents):
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=HAND_RARE_POLL)
     clock.limits = limits
     reported = []
-    result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
+    with patch_stage_2a(embedder_class, cache):
+        result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
     return result, clock.steps
 
 
@@ -512,12 +529,16 @@ def list_w_big_steps(steps):
 
 
 @pytest.fixture(name="hand_stage_2a", scope="session")
-def hand_stage_2a_fixture():
+def hand_stage_2a_fixture(make_hash_embedder, tmp_path_factory):
     """The stage 2a run machinery over a hand-written corpus: build_corpus, run, w_big_steps, write_rows, the rows grid of
-    a clean document (grid) and the stage 2a table names (tables)."""
+    a clean document (grid) and the stage 2a table names (tables). A run counts under FixedModelCounter and embeds with
+    the hash embedder into a temporary cache; patched() gives a test that calls stage 2a itself (under limits or a
+    ceiling of its own) the same counter and embedder."""
+    cache = tmp_path_factory.mktemp("hand-embedding-cache")
     return SimpleNamespace(
         build_corpus=build_hand_corpus,
-        run=run_hand_stage_2a,
+        run=lambda corpus, documents: run_hand_stage_2a(corpus, documents, make_hash_embedder, cache),
+        patched=lambda: patch_stage_2a(make_hash_embedder, cache),
         w_big_steps=list_w_big_steps,
         write_rows=write_rows,
         grid=sorted(product(ROW_POLICIES, ROW_SERIALISATIONS)),
@@ -555,21 +576,69 @@ HAND_FACTUAL_TASKS = tuple(
 )
 
 
-@pytest.fixture(scope="session")
-def pets_corpus(tmp_path_factory, pets_document):
-    """The hand corpus whose W-GURU holds the pets document, three queries (guru-0001 to guru-0003, the request tasks of
-    the hand plan) naming GET /pets, the first a field-level query whose gold pointer is PETS_GOLD_FIELD, and whose
-    W-BIG holds it too."""
-    root = build_hand_corpus(
-        tmp_path_factory.mktemp("pets-corpus"),
-        [(GURU_PETS, pets_document, "GET", "/pets", f"list the pets {number}") for number in (1, 2, 3)],
-        [(BIG_PETS, pets_document, "GET", "/pets", "list the pets")],
+def build_pets_corpus(root, document):
+    """The hand corpus whose W-GURU holds the document given as guru-pets.json, three queries (guru-0001 to guru-0003, the
+    request tasks of the hand plan) naming GET /pets, the first a field-level query whose gold pointer is PETS_GOLD_FIELD,
+    and whose W-BIG holds it too."""
+    build_hand_corpus(
+        root,
+        [(GURU_PETS, document, "GET", "/pets", f"list the pets {number}") for number in (1, 2, 3)],
+        [(BIG_PETS, document, "GET", "/pets", "list the pets")],
     )
     queries = root / "w-guru" / "queries.jsonl"
     rows = [json.loads(line) for line in queries.read_text(encoding="utf-8").splitlines()]
     rows[0]["gold_pointer"] = PETS_GOLD_FIELD
     write_rows(queries, rows)
     return root
+
+
+@pytest.fixture(scope="session")
+def pets_corpus(tmp_path_factory, pets_document):
+    """The hand corpus over the clean pets document (build_pets_corpus)."""
+    return build_pets_corpus(tmp_path_factory.mktemp("pets-corpus"), pets_document)
+
+
+# The pets document with a reference, so that its policies render differently: pointers keep the reference, inline-stub
+# stubs it. A convergence cell (pointers + unquoted) over a document with none renders as the six-cell stage's
+# inline-stub + unquoted does, and its call is served from that cell's reply instead of being sent.
+STAGE_DOCUMENT = {
+    **PETS_DOCUMENT,
+    "paths": {
+        "/pets": {
+            "get": {
+                "operationId": "listPets",
+                "summary": "List pets",
+                "responses": {
+                    "200": {
+                        "description": "The pets",
+                        "content": {
+                            "application/json": {
+                                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/Pet"}}
+                            }
+                        },
+                    }
+                },
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Pet": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "The pet's name"},
+                    "tag": {"type": "string", "enum": ["cat", "dog"]},
+                },
+            }
+        }
+    },
+}
+
+
+@pytest.fixture(scope="session")
+def stage_corpus(tmp_path_factory):
+    """The pets corpus over STAGE_DOCUMENT, which stage 2b's run tests send."""
+    return build_pets_corpus(tmp_path_factory.mktemp("stage-corpus"), STAGE_DOCUMENT)
 
 
 @pytest.fixture(scope="session")
@@ -606,24 +675,43 @@ def pets_bridge_replies(hand_phase_0):
 
 
 @pytest.fixture(scope="session")
-def hand_inventory(pets_corpus, hand_plan, hand_phase_0):
-    """Every call the hand plan may send, rendered as the recorded run renders its inventory."""
+def hand_texts(pets_corpus, hand_plan):
+    """Each hand task operation's text under the hand plan's cells and the convergence candidates."""
     cells = [*hand_plan.cells, *list_convergence_candidates(hand_plan)]
-    texts = render_task_texts(pets_corpus, (*hand_plan.request_tasks, *hand_plan.factual_tasks), cells)
-    return build_inventory(hand_plan, TaskPrompts(pets_corpus, hand_phase_0), texts, hand_phase_0)
+    return render_task_texts(pets_corpus, (*hand_plan.request_tasks, *hand_plan.factual_tasks), cells)
 
 
-class HandPhase0(Phase0):
-    """Phase 0's harness with its 40 tasks replaced by one, the pets query PETS_TASK."""
+@pytest.fixture(scope="session")
+def hand_inventory(pets_corpus, hand_plan, hand_texts, hand_phase_0):
+    """Every call the hand plan may send, rendered as the recorded run renders its inventory."""
+    return build_inventory(hand_plan, TaskPrompts(pets_corpus, hand_phase_0), hand_texts, hand_phase_0)
 
-    def read_tasks(self):
-        return [PETS_TASK]
 
+def load_hand_phase_0(corpus, tasks=(PETS_TASK,)):
+    """Phase 0's own harness (its grader, prompt and render) over corpus, holding the tasks given (the one pets task
+    unless a test gives more); it reads the corpus it is pointed at, so no real document is read. A subclass, not a
+    patch of Phase0, so that no other test sees these tasks."""
 
-def load_hand_phase_0(corpus):
-    """Phase 0's own harness (its grader, prompt and render) over corpus, holding one task; it reads the corpus it is
-    pointed at, so no real document is read. A subclass, not a patch of Phase0, so that no other test sees one task."""
+    class HandPhase0(Phase0):
+        def read_tasks(self):
+            return list(tasks)
+
     return HandPhase0(*load_phase_0(corpus))
+
+
+def build_pets_tasks(count):
+    """count phase 0 tasks on GET /pets of the pets corpus (guru-0001 on), each with a query text of its own."""
+    return [
+        Phase0Task(f"guru-{number:04d}", GURU_PETS, ("GET", "/pets"), f"list the pets {number}")
+        for number in range(1, count + 1)
+    ]
+
+
+@pytest.fixture(scope="session")
+def make_pets_phase_0(pets_corpus):
+    """Build phase 0's harness over the pets corpus holding `count` pets tasks, as many as a gate's count arithmetic
+    needs (the bridge check's 40 are 40 of these)."""
+    return lambda count: load_hand_phase_0(pets_corpus, build_pets_tasks(count))
 
 
 @pytest.fixture(scope="session")
@@ -633,7 +721,6 @@ def hand_phase_0(pets_corpus):
 
 
 CHECKOUT = Path(__file__).resolve().parents[2]
-COMMITTED_PLAN = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
 GATE_API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
 HARD_CAP = 3.0
@@ -714,14 +801,6 @@ def make_gate_endpoint_fixture():
     return make_gate_endpoint
 
 
-@pytest.fixture(scope="session")
-def phase_0(corpus_root):
-    """Phase 0's harness, with the built corpus as its corpus."""
-    from p2_assembly.phase_0 import load_phase_0
-
-    return load_phase_0(corpus_root)
-
-
 def build_valid_reply(phase_0, task):
     """A reply phase 0's grader accepts for task: the request phase 0's selftest builds for the task's gold operation,
     as JSON. The selftest draws from Python's global random, so it is seeded first and its state restored after."""
@@ -741,118 +820,41 @@ def build_valid_reply_fixture():
 
 
 @pytest.fixture(scope="session")
-def valid_bridge_replies(phase_0):
-    """Phase 0's 40 tasks in its file order, each with a reply phase 0's grader accepts, as (task, reply)."""
-    return [(task, build_valid_reply(phase_0, task)) for task in phase_0.read_tasks()]
-
-
-@pytest.fixture(scope="session")
-def build_bridge_contents(phase_0, valid_bridge_replies):
-    """Build the contents the stub answers the bridge check with: a valid reply for the first `valid` of phase 0's
-    tasks in its file order, by the task's user turn. The stub answers every other task with UNSCRIPTED_CONTENT,
-    which phase 0's grader grades invalid."""
-
-    def build_bridge_contents(valid):
-        return {phase_0.build_user_text(task): reply for task, reply in valid_bridge_replies[:valid]}
-
-    return build_bridge_contents
-
-
-class GateInputs:
-    """The committed plan, read at once, and the texts and inventory built over the built corpus the first time a test
-    reads them: a test of the plan alone pays for neither. The two are made once across the xdist workers."""
-
-    def __init__(self, corpus_root, phase_0, tmp_path_factory):
-        from p2_assembly.plan_2b import read_plan
-
-        self.plan = read_plan(COMMITTED_PLAN)
-        self._corpus_root = corpus_root
-        self._phase_0 = phase_0
-        self._tmp_path_factory = tmp_path_factory
-
-    @cached_property
-    def texts(self):
-        """Each task operation's text under the plan's cells and the convergence candidates."""
-        from p2_assembly.dry_run import list_convergence_candidates
-        from p2_assembly.prompts import render_task_texts
-
-        plan = self.plan
-        return build_once(
-            self._tmp_path_factory,
-            "p2-gate-texts",
-            lambda: render_task_texts(
-                self._corpus_root,
-                [*plan.request_tasks, *plan.factual_tasks],
-                [*plan.cells, *list_convergence_candidates(plan)],
-            ),
-        )
-
-    @cached_property
-    def inventory(self):
-        """The inventory of every text the run may send."""
-        from p2_assembly.dry_run import build_inventory
-        from p2_assembly.prompts import TaskPrompts
-
-        return build_once(
-            self._tmp_path_factory,
-            "p2-gate-inventory",
-            lambda: build_inventory(
-                self.plan, TaskPrompts(self._corpus_root, self._phase_0), self.texts, self._phase_0
-            ),
-        )
-
-
-@pytest.fixture(scope="session")
-def gate_inputs(corpus_root, phase_0, tmp_path_factory):
-    """The committed plan, each task operation's text under the plan's cells and the convergence candidates, and the
-    inventory of every text the run may send, built over the built corpus (the texts and the inventory on first read)."""
-    return GateInputs(corpus_root, phase_0, tmp_path_factory)
+def gate_inputs(hand_plan, hand_texts, hand_inventory):
+    """The hand plan, each task operation's text under its cells and the convergence candidates, and the inventory of
+    every text the run may send: the gates and the plan tests read these, not the committed plan's."""
+    return SimpleNamespace(plan=hand_plan, texts=hand_texts, inventory=hand_inventory)
 
 
 # Stage 2b (Behaviour 17, Addendum requirements 45, 52, 64 and 70) runs every task of a plan through every cell on every
-# pinned model. A run over the whole committed plan sends thousands of requests, so the run tests use two tasks: the
-# committed plan with its request tasks, factual tasks and render hashes cut to one request task (by its index in the
-# committed list) and the first factual task, read back through plan_2b.read_plan, with its inventory built over the
-# built corpus as gate_inputs builds the whole plan's. Each two-task plan is built once for the session.
+# pinned model. The run tests use two tasks: a plan frozen over the stage corpus (pets with a reference) with one of the hand plan's request tasks
+# (by its index in HAND_REQUEST_TASKS) and its first factual task, written to a plan file and read back through
+# plan_2b.read_plan, with its inventory built over the stage corpus as hand_inventory builds the whole hand plan's. Each
+# two-task plan is built once for the session.
 
 
 @pytest.fixture(name="build_stage_inputs", scope="session")
-def build_stage_inputs_fixture(corpus_root, phase_0, gate_inputs, tmp_path_factory):
-    """Build the two-task plan and its inventory: the committed plan's request task at the index given and its first
-    factual task. `path` is the plan file the plan was read from, for a reader that takes the frozen plan's path."""
-    from p2_assembly.dry_run import build_inventory, list_convergence_candidates
-    from p2_assembly.factual_tasks import derive_task_id
-    from p2_assembly.plan_2b import read_plan
-    from p2_assembly.prompts import TaskPrompts, render_task_texts
-
-    committed = json.loads(COMMITTED_PLAN.read_text(encoding="utf-8"))
+def build_stage_inputs_fixture(stage_corpus, tmp_path_factory):
+    """Build the two-task plan and its inventory: the hand plan's request task at the index given and its first
+    factual task. `path` is the plan file the plan was read from, for a reader that takes the frozen plan's path; `phase_0` is phase 0's
+    harness over the stage corpus, for the grading."""
     built = {}
+    phase_0 = load_hand_phase_0(stage_corpus)
 
     def build_stage_inputs(request_index):
         if request_index in built:
             return built[request_index]
-        requests = slice(request_index, request_index + 1)
-        factuals = slice(0, 1)
-        kept = {
-            derive_task_id(task)
-            for task in [*gate_inputs.plan.request_tasks[requests], *gate_inputs.plan.factual_tasks[factuals]]
-        }
-        narrowed = {
-            **committed,
-            "request_tasks": committed["request_tasks"][requests],
-            "factual_tasks": committed["factual_tasks"][factuals],
-            "render_hashes": {task: hashes for task, hashes in committed["render_hashes"].items() if task in kept},
-        }
+        frozen = freeze_plan(stage_corpus, [HAND_REQUEST_TASKS[request_index]], [HAND_FACTUAL_TASKS[0]])
         path = tmp_path_factory.mktemp("plan") / "plan_2b.json"
-        path.write_text(json.dumps(narrowed), encoding="utf-8")
+        path.write_text(json.dumps(asdict(frozen)), encoding="utf-8")
         plan = read_plan(path)
         texts = render_task_texts(
-            corpus_root,
+            stage_corpus,
             [*plan.request_tasks, *plan.factual_tasks],
             [*plan.cells, *list_convergence_candidates(plan)],
         )
-        inventory = build_inventory(plan, TaskPrompts(corpus_root, phase_0), texts, phase_0)
-        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory, path=path)
+        inventory = build_inventory(plan, TaskPrompts(stage_corpus, phase_0), texts, phase_0)
+        built[request_index] = SimpleNamespace(plan=plan, inventory=inventory, path=path, phase_0=phase_0)
         return built[request_index]
 
     return build_stage_inputs
@@ -908,15 +910,15 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
 
 
 @pytest.fixture(scope="session")
-def read_row_kinds(gate_inputs):
+def read_row_kinds(hand_plan):
     """The kind a graded row carries for a request task and for a factual task, as `request` and `factual`, read from
-    the committed plan's own calls. A call's kind comes from its task alone, so the calls are listed over an inventory
+    the hand plan's own calls. A call's kind comes from its task alone, so the calls are listed over an inventory
     of one empty message list per task, not the texts built over the corpus."""
     from p2_assembly.dry_run import Inventory
     from p2_assembly.factual_tasks import derive_task_id
     from p2_assembly.stage_2b import list_calls
 
-    plan = gate_inputs.plan
+    plan = hand_plan
     tasks = [*plan.request_tasks, *plan.factual_tasks]
     inventory = Inventory({(derive_task_id(task), plan.cells[0]): () for task in tasks}, {}, [])
     kind_of = {call.task: call.kind for call in list_calls(plan, inventory)}

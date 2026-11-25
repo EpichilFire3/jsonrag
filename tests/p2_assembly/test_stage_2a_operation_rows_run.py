@@ -13,7 +13,7 @@ far are kept. A run over the whole corpus needs the plan.
 
 The corpus is hand-written under a temporary root by the shared stage 2a machinery (hand_stage_2a): W-GURU holds the clean
 pets document, whose one gold operation has text in every render, and W-BIG holds a second copy, named as W-BIG's. The
-run counts tokens under the real model tokenizers, so it needs the network or a populated Hugging Face cache. The plans
+run counts tokens under the shared fixed model counter and embeds with the shared hash embedder, so it loads no model. The plans
 given here name the pets operation as their task operation; its id is read from a run without a plan, and the plans name
 the sixth cell that run's rows name, or another candidate. The planned runs that may go on are given the W-BIG document
 as well, behind the shared LateAfterWBigClock, so a run that went on into W-BIG stops within its first W-BIG renders. The

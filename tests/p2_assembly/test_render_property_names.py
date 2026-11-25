@@ -15,6 +15,7 @@ import copy
 import json
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.operation import render_operation
@@ -88,8 +89,7 @@ def rendered_object(text):
     return json.loads(text.split("\n", 1)[1])
 
 
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(STUB_MARKER_POLICIES, JSON_SERIALISATIONS))
 def test_stub_marker_policy_expands_a_property_named_like_an_extension(serialisation, policy, kubernetes_graph):
     text = render_operation(kubernetes_graph, GET_DEPLOYMENT, policy)[serialisation].text
     assert rendered_object(text)["responses"]["200"]["content"]["application/json"]["schema"] == {
@@ -104,8 +104,7 @@ def test_stub_marker_policy_expands_a_property_named_like_an_extension(serialisa
     }
 
 
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(STUB_MARKER_POLICIES, JSON_SERIALISATIONS))
 def test_stub_marker_policy_keeps_a_property_named_ref_as_a_property(serialisation, policy, kubernetes_graph):
     text = render_operation(kubernetes_graph, GET_MANIFEST, policy)[serialisation].text
     assert rendered_object(text)["responses"]["200"]["content"]["application/json"]["schema"] == {

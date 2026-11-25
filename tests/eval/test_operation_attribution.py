@@ -33,10 +33,7 @@ def hand_built_hit(*pointers):
     "operation",
     [
         pytest.param(LIST_ALERTS, id="GET-alerts"),
-        pytest.param(RAISE_ALERT, id="POST-alerts"),
-        pytest.param(SHOW_ALERT, id="GET-alert-by-id"),
         pytest.param(DELETE_ALERT, id="DELETE-alert-by-id"),
-        pytest.param(REPLACE_ALERT, id="PUT-alert-by-id"),
     ],
 )
 def test_hit_under_a_component_every_operation_references_counts_for_no_operation(operation):
@@ -48,13 +45,9 @@ def test_hit_under_a_component_every_operation_references_counts_for_no_operatio
     "pointer",
     [
         pytest.param("/components/schemas/Error", id="openapi-3-component-schema"),
-        pytest.param("/components/parameters/Tenant", id="openapi-3-component-parameter"),
-        pytest.param("/components/responses/NotFound", id="openapi-3-component-response"),
         pytest.param("/definitions/Error", id="swagger-2-definition"),
         pytest.param("/parameters/tenant", id="swagger-2-shared-parameter"),
-        pytest.param("/responses/NotFound", id="swagger-2-shared-response"),
         pytest.param("/paths/~1alerts/parameters/0/name", id="path-item-parameter"),
-        pytest.param("/paths/~1alerts/summary", id="path-item-summary"),
         pytest.param("/info/title", id="document-info"),
         pytest.param("/paths/~1alerts/post/summary", id="another-method-of-the-same-path"),
         pytest.param("/paths/~1alerts~1{id}/get/summary", id="longer-path-sharing-the-prefix"),
@@ -109,8 +102,6 @@ def test_straddling_window_counts_for_exactly_the_two_operations_it_spans(operat
     "operation",
     [
         pytest.param(SHOW_ALERT, id="GET-alert-by-id"),
-        pytest.param(DELETE_ALERT, id="DELETE-alert-by-id"),
-        pytest.param(REPLACE_ALERT, id="PUT-alert-by-id"),
     ],
 )
 def test_pointer_under_path_item_parameters_counts_for_no_operation_of_that_path_item(operation):

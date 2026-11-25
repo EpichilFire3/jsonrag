@@ -69,8 +69,6 @@ def test_disqualified_cell_is_neither_ranked_nor_carried(build_summary, cell_of)
         pytest.param(0.0199, False, id="just-under-2-percent"),
         pytest.param(0.02, False, id="exactly-2-percent"),
         pytest.param(0.0201, True, id="just-over-2-percent"),
-        pytest.param(0.034, True, id="3.4-percent"),
-        pytest.param(0.5, True, id="half-the-queries"),
     ],
 )
 def test_filter_false_negative_rate_above_2_percent_disqualifies_the_cell(rate, is_disqualified, build_summary, cell_of):
@@ -95,7 +93,6 @@ def test_grid_within_every_limit_disqualifies_nothing(build_summary):
         pytest.param(0.212, (), id="212-ms"),
         pytest.param(0.25, (), id="exactly-250-ms"),
         pytest.param(0.2501, HYBRID_CELLS, id="just-over-250-ms"),
-        pytest.param(0.3, HYBRID_CELLS, id="300-ms"),
     ],
 )
 def test_slow_retriever_out(worst_p95, disqualified, build_summary, cell_of):

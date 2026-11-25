@@ -12,7 +12,7 @@ ranks first. decision_run.decide_from_records reruns the rule from the records a
 plan's file and stage 2a's per-operation rows file), with phase 0's harness for the grading, and gives the same
 Decision.
 
-The plan is a two-task plan (build_stage_inputs) whose request task is the committed plan's first llm-style one, so
+The plan is a two-task plan (build_stage_inputs) whose request task is the hand plan's first llm-style one, so
 request validity has a task to pair; its six-cell stage is run by run_stage against the provider stub on 127.0.0.1, every
 pinned model answered by its pinned provider with "not json", which phase 0's grader and the factual grader both score a
 strict miss. Every cell then scores the anchor's scores on every task, model and metric: no contrast has a non-zero
@@ -80,13 +80,13 @@ ARRANGEMENTS = [
 
 @pytest.fixture
 def stage_inputs(gate_inputs, build_stage_inputs):
-    """The two-task plan of the committed plan's first llm-style request task and its first factual task."""
+    """The two-task plan of the hand plan's first llm-style request task and its first factual task."""
     index = next(index for index, task in enumerate(gate_inputs.plan.request_tasks) if task.style == "llm")
     return build_stage_inputs(index)
 
 
 @pytest.fixture
-def decide_stage(run_stage, phase_0, stage_inputs, operation_row_grid):
+def decide_stage(run_stage, stage_inputs, operation_row_grid):
     """Run decide_run through run_stage over the two-task plan's run in tmp_path / "run", with stage 2a's rows at the
     tokens and changes given (POINTERS_WIN unless a test gives others), over a new cost log, as a second process would.
     The clock reads 0 seconds; progress lines are discarded."""
@@ -99,7 +99,7 @@ def decide_stage(run_stage, phase_0, stage_inputs, operation_row_grid):
                 stage.inventory,
                 directory,
                 cost_log,
-                phase_0,
+                stage.phase_0,
                 operation_row_grid.build_operation_rows(stage.plan, tokens, changes),
                 clock=clock,
                 stall_seconds=stall_seconds,
@@ -222,7 +222,7 @@ def test_decide_run_with_a_failing_sixth_says_why(run_stage, decide_stage, stage
 
 @pytest.mark.parametrize("arrange", ARRANGEMENTS)
 def test_decision_from_records_equals_the_decide_run_decision(
-    arrange, run_stage, decide_stage, operation_row_grid, stage_inputs, phase_0, tmp_path
+    arrange, run_stage, decide_stage, operation_row_grid, stage_inputs, tmp_path
 ):
     tokens, changes = arrange(stage_inputs.plan.sixth)
     rows = operation_row_grid.build_operation_rows(stage_inputs.plan, tokens, changes)
@@ -230,5 +230,5 @@ def test_decision_from_records_equals_the_decide_run_decision(
     decision = decide_stage(tokens, changes)
     rows_path = tmp_path / OPERATION_ROWS
     rows_path.write_text(format_tsv(OperationRow._fields, rows), encoding="utf-8")
-    again = decide_from_records(tmp_path / "run", stage_inputs.path, rows_path, phase_0)
+    again = decide_from_records(tmp_path / "run", stage_inputs.path, rows_path, stage_inputs.phase_0)
     assert again == decision

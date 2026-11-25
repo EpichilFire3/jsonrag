@@ -17,11 +17,13 @@ flat-paths passes, the one value it is asserted to pass on.
 """
 
 import pytest
+from pairing import paired
 
 from p2_assembly.serialisations import SERIALISATIONS, is_round_trip, write
 
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 LOSSLESS = ["pretty", "minified", "unquoted"]
+JSON_SERIALISATIONS = ["pretty", "minified"]
 
 DOG = {"name": "Biscuit the beagle", "breed": "whippet-longcoat", "tags": ["gentle", "small"]}
 
@@ -133,21 +135,30 @@ def test_serialisations_are_the_six_the_card_names():
 
 
 @pytest.mark.parametrize("value", VALUES)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
-def test_lossless_serialisation_reads_back_to_the_value(serialisation, value):
-    text = write(value, serialisation)
-    assert is_round_trip(text, value, serialisation) is True
+def test_unquoted_reads_back_to_the_value(value):
+    # Pretty and minified are json.dumps and json.loads, so one value stands for the value factor there; unquoted is
+    # written by hand, so it carries the whole edge-case checklist.
+    assert is_round_trip(write(value, "unquoted"), value, "unquoted") is True
+
+
+@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+def test_json_serialisation_reads_back_to_the_value(serialisation):
+    value = {"edge": [1, "1", None, "null", True, "true", 1.5, "1.5"]}
+    assert is_round_trip(write(value, serialisation), value, serialisation) is True
 
 
 @pytest.mark.parametrize(("value", "look_alike"), LOOK_ALIKES)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
-def test_lossless_serialisation_keeps_look_alike_values_apart(serialisation, value, look_alike):
-    text = write(value, serialisation)
-    assert is_round_trip(text, look_alike, serialisation) is False
+def test_unquoted_keeps_look_alike_values_apart(value, look_alike):
+    assert is_round_trip(write(value, "unquoted"), look_alike, "unquoted") is False
 
 
-@pytest.mark.parametrize("other", OTHER_DOGS)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+def test_json_serialisation_keeps_a_look_alike_value_apart(serialisation):
+    text = write({"edge": "0"}, serialisation)
+    assert is_round_trip(text, {"edge": 0}, serialisation) is False
+
+
+@pytest.mark.parametrize(("other", "serialisation"), paired(OTHER_DOGS, SIX))
 def test_round_trip_check_fails_for_a_different_value(serialisation, other):
     text = write(DOG, serialisation)
     assert is_round_trip(text, other, serialisation) is False
@@ -164,8 +175,7 @@ def test_round_trip_check_fails_for_empty_text(serialisation):
     assert is_round_trip("", DOG, serialisation) is False
 
 
-@pytest.mark.parametrize(("value", "other"), SAME_PAIRS)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
+@pytest.mark.parametrize(("value", "other", "serialisation"), paired(SAME_PAIRS, LOSSLESS))
 def test_lossless_round_trip_fails_for_another_shape_with_the_same_pointer_value_pairs(serialisation, value, other):
     text = write(value, serialisation)
     assert is_round_trip(text, other, serialisation) is False

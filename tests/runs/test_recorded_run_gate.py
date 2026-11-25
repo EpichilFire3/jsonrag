@@ -17,6 +17,7 @@ import pytest
 
 from jsonrag_eval.runs import RunRefused, check_recordable
 
+
 def read_words(message):
     """The words of a refusal message, so a contract name is matched whole."""
     return re.findall(r"\w+", message)
@@ -110,11 +111,11 @@ def test_recorded_run_raises_a_failing_git_instead_of_reading_a_clean_tree(toy_r
         check_recordable(toy_repo.path)
 
 
-def test_recorded_run_refusal_does_not_name_a_frozen_data_contract(toy_repo, data_contract):
+def test_recorded_run_refusal_does_not_name_a_frozen_data_contract(toy_repo, data_contracts):
     toy_repo.modify_tracked_file()
     with pytest.raises(RunRefused) as refusal:
         check_recordable(toy_repo.path)
-    assert data_contract.__name__ not in read_words(str(refusal.value))
+    assert {contract.__name__ for contract in data_contracts} & set(read_words(str(refusal.value))) == set()
 
 
 @pytest.mark.parametrize("contract", ["Adapter", "Embedder", "EmbeddingCache"])

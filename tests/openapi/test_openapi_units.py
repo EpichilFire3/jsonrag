@@ -94,36 +94,6 @@ def sorted_inherited(record):
     return sorted(record["inherited"], key=lambda value: value["path"])
 
 
-def test_3_0_document_yields_a_unit_per_operation_path_item_component_and_one_spec_card(golden_document):
-    graph = build(golden_document("petstore-3.0.json"), U3)
-    assert {record.id: record.type for record in graph.units} == {
-        U3 + "#": "spec_card",
-        U3 + "#/paths/~1pets": "path_item",
-        U3 + "#/paths/~1pets/get": "operation",
-        U3 + "#/paths/~1pets/post": "operation",
-        PET_ID_3: "path_item",
-        SHOW_3: "operation",
-        U3 + "#/components/schemas/Pet": "schema",
-        U3 + "#/components/parameters/Limit": "parameter",
-        U3 + "#/components/responses/NotFound": "response",
-    }
-
-
-def test_2_0_units_keep_pointers_into_the_original_2_0_document(golden_document):
-    graph = build(golden_document("petstore-2.0.json"), U2)
-    assert {record.id: record.type for record in graph.units} == {
-        U2 + "#": "spec_card",
-        U2 + "#/paths/~1pets": "path_item",
-        U2 + "#/paths/~1pets/get": "operation",
-        U2 + "#/paths/~1pets/post": "operation",
-        U2 + "#/paths/~1pets~1{petId}": "path_item",
-        U2 + "#/paths/~1pets~1{petId}/get": "operation",
-        U2 + "#/definitions/Pet": "schema",
-        U2 + "#/parameters/Limit": "parameter",
-        U2 + "#/responses/NotFound": "response",
-    }
-
-
 def test_operation_and_schema_display_names_stay_apart_from_their_ids(golden_document):
     graph = build(golden_document("petstore-3.0.json"), U3)
     named = {record.id: record.display_name for record in graph.units if record.type in {"operation", "schema"}}

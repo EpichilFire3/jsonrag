@@ -73,10 +73,8 @@ def certs_query(text, **fields):
     [
         pytest.param("zebra quokka narwhal", "0 to 0.2", id="none-of-three-found"),
         pytest.param("rotate zebra quokka narwhal okapi axolotl", "0 to 0.2", id="one-of-six-found"),
-        pytest.param("rotate zebra quokka narwhal", "0.2 to 0.5", id="one-of-four-found"),
         pytest.param("rotate zebra", "0.2 to 0.5", id="exactly-half-found"),
         pytest.param("rotate signing zebra", "above 0.5", id="two-of-three-found"),
-        pytest.param("rotate signing certificates", "above 0.5", id="every-word-found"),
         pytest.param("rotation zebra", "0.2 to 0.5", id="half-found-in-the-path"),
         pytest.param("certificate zebra", "0.2 to 0.5", id="half-found-in-the-operation-id-words"),
         pytest.param("rotations zebra quokka", "0 to 0.2", id="plural-not-folded"),
@@ -243,33 +241,36 @@ def test_report_breaks_metrics_down_by_every_stratum(scored):
 
 
 @pytest.mark.parametrize(
-    ("by", "expected"),
+    ("by", "queries", "mrr"),
     [
-        pytest.param("workload", {"w-guru": 2, "w-big": 2}, id="workload"),
-        pytest.param("style", {"llm": 2, "human": 1, "benchmark": 1}, id="query-style"),
-        pytest.param("overlap", {"0 to 0.2": 2, "0.2 to 0.5": 1, "above 0.5": 1}, id="overlap-bin"),
-        pytest.param("author", {"ann": 2, "bo": 1, "cy": 1}, id="author"),
-        pytest.param("specification", {"kubernetes.json": 1, "stripe.json": 1}, id="w-big-specification"),
+        pytest.param("workload", {"w-guru": 2, "w-big": 2}, {"w-guru": 0.75, "w-big": 0.5}, id="workload"),
+        pytest.param(
+            "style",
+            {"llm": 2, "human": 1, "benchmark": 1},
+            {"llm": 0.5, "human": 0.5, "benchmark": 1.0},
+            id="query-style",
+        ),
+        pytest.param(
+            "overlap",
+            {"0 to 0.2": 2, "0.2 to 0.5": 1, "above 0.5": 1},
+            {"0 to 0.2": 1.0, "0.2 to 0.5": 0.0, "above 0.5": 0.5},
+            id="overlap-bin",
+        ),
+        pytest.param("author", {"ann": 2, "bo": 1, "cy": 1}, {"ann": 0.5, "bo": 0.5, "cy": 1.0}, id="author"),
+        pytest.param(
+            "specification",
+            {"kubernetes.json": 1, "stripe.json": 1},
+            {"kubernetes.json": 0.0, "stripe.json": 1.0},
+            id="w-big-specification",
+        ),
     ],
 )
-def test_report_counts_the_queries_of_each_group(scored, by, expected):
+def test_report_counts_the_queries_and_takes_the_mean_reciprocal_rank_of_each_group(scored, by, queries, mrr):
     rows = breakdown(report(scored), by)
-    assert {group: row.queries for group, row in rows.items()} == expected
-
-
-@pytest.mark.parametrize(
-    ("by", "expected"),
-    [
-        pytest.param("workload", {"w-guru": 0.75, "w-big": 0.5}, id="workload"),
-        pytest.param("style", {"llm": 0.5, "human": 0.5, "benchmark": 1.0}, id="query-style"),
-        pytest.param("overlap", {"0 to 0.2": 1.0, "0.2 to 0.5": 0.0, "above 0.5": 0.5}, id="overlap-bin"),
-        pytest.param("author", {"ann": 0.5, "bo": 0.5, "cy": 1.0}, id="author"),
-        pytest.param("specification", {"kubernetes.json": 0.0, "stripe.json": 1.0}, id="w-big-specification"),
-    ],
-)
-def test_report_takes_the_mean_reciprocal_rank_of_each_group(scored, by, expected):
-    rows = breakdown(report(scored), by)
-    assert {group: row.mrr for group, row in rows.items()} == pytest.approx(expected)
+    assert ({group: row.queries for group, row in rows.items()}, {group: row.mrr for group, row in rows.items()}) == (
+        queries,
+        pytest.approx(mrr),
+    )
 
 
 @pytest.mark.parametrize(

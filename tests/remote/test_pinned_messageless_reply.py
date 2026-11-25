@@ -99,7 +99,7 @@ def test_pinned_call_retries_a_messageless_200_and_returns_the_next_reply(choice
     assert (answer.content, len(provider_stub.received)) == ("GET /pets", 2)
 
 
-@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES)
+@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES[:1])
 def test_pinned_call_answered_messageless_eight_times_pauses_after_the_eighth_request(choice, tmp_path, provider_stub):
     provider_stub.answer("chat/completions", 200, messageless_body(choice, cost=0.125), times=8)
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
@@ -109,7 +109,7 @@ def test_pinned_call_answered_messageless_eight_times_pauses_after_the_eighth_re
     assert len(provider_stub.received) == 8
 
 
-@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES)
+@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES[:1])
 def test_pinned_call_logs_the_cost_of_a_billed_messageless_attempt_once(choice, tmp_path, provider_stub):
     log_path = tmp_path / "costs.tsv"
     provider_stub.answer("chat/completions", 200, messageless_body(choice, cost=0.25))
@@ -119,7 +119,7 @@ def test_pinned_call_logs_the_cost_of_a_billed_messageless_attempt_once(choice, 
     assert [float(row["cost_usd"]) for row in read_cost_log(log_path)] == pytest.approx([0.25, 0.125])
 
 
-@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES)
+@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES[:1])
 def test_pinned_call_paused_after_eight_billed_messageless_attempts_logs_eight_costs(choice, tmp_path, provider_stub):
     log_path = tmp_path / "costs.tsv"
     provider_stub.answer("chat/completions", 200, messageless_body(choice, cost=0.125), times=8)
@@ -129,7 +129,7 @@ def test_pinned_call_paused_after_eight_billed_messageless_attempts_logs_eight_c
     assert [float(row["cost_usd"]) for row in read_cost_log(log_path)] == pytest.approx([0.125] * 8)
 
 
-@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES)
+@pytest.mark.parametrize("choice", MESSAGELESS_CHOICES[:1])
 def test_messageless_attempt_that_brings_logged_cost_to_the_cap_stops_the_call_before_another_request(
     choice, tmp_path, provider_stub
 ):

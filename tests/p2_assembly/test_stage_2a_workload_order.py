@@ -2,8 +2,8 @@
 
 The run is given a W-BIG document first and a small W-GURU document second, so a stage that measured documents in the
 order given would start with W-BIG. The corpus is the hand corpus of tests/p2_assembly/conftest.py (pets_corpus): the pets
-document in W-GURU, whose first query names a gold field, and again in W-BIG. The run counts tokens under the real model
-tokenizers, so it needs the network or a populated Hugging Face cache.
+document in W-GURU, whose first query names a gold field, and again in W-BIG. The run counts tokens under the shared fixed
+model counter (hand_stage_2a), so it loads no tokenizer.
 
 Progress is reported per table render as "2a <workload>/<document> <operation name> <policy>" and per field
 reachability judgement as "2a <workload>/<document> <query> field <policy>"; the render-step tests below keep only

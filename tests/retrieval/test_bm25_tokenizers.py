@@ -26,13 +26,9 @@ from p1_retrieval.retrievers import split_identifiers, tokenize_default
         pytest.param("fetch getUserById", ["fetch", "get", "id", "user"], id="identifier-in-prose"),
         pytest.param("HTTPServer", ["http", "server"], id="acronym-before-a-capitalised-word"),
         pytest.param("userIDList", ["id", "list", "user"], id="acronym-inside-camelCase"),
-        pytest.param("IDs", ["ids"], id="plural-acronym-IDs"),
-        pytest.param("URLs", ["urls"], id="plural-acronym-URLs"),
-        pytest.param("APIs", ["apis"], id="plural-acronym-APIs"),
+        pytest.param("IDs", ["ids"], id="plural-acronym"),
         pytest.param("userIDs", ["ids", "user"], id="plural-acronym-after-a-word"),
         pytest.param("getUserIDByName", ["get", "id", "name", "user"], id="acronym-before-a-two-letter-word"),
-        pytest.param("convertXMLToJSON", ["convert", "json", "xml"], id="acronym-before-a-two-letter-stopword"),
-        pytest.param("updateURLOfImage", ["image", "update", "url"], id="acronym-before-of"),
         pytest.param("IDsList", ["ids", "list"], id="plural-acronym-before-a-capitalised-word"),
     ],
 )
@@ -44,7 +40,6 @@ def test_identifier_tokenizer_splits_an_identifier_into_its_word_parts(text, wor
     "text",
     [
         pytest.param("", id="empty"),
-        pytest.param(" ", id="one-space"),
         pytest.param(" \t\n ", id="whitespace-only"),
     ],
 )

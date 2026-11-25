@@ -11,8 +11,8 @@ The corpus here is hand-written under a temporary root, each workload holding on
 its document. Two documents per workload: a pets document whose one operation renders cleanly, and a limits document
 whose one operation, GET /overflow (operationId "overflow"), holds a JSON number that overflows to infinity, 1e400. The
 unquoted serialisation of such a value does not round-trip under any policy, so measuring that operation is a real
-requirement 32 failure, with no double. No document name holds the word "overflow". The run counts tokens under the real
-model tokenizers, so it needs the network or a populated Hugging Face cache. The runs' clock never moves; it notes the
+requirement 32 failure, with no double. No document name holds the word "overflow". The run counts tokens under
+FixedModelCounter, so no tokenizer is loaded. The runs' clock never moves; it notes the
 steps the stage's limits hold, so a test can see whether W-BIG work began. Each run is made once for the module. The
 corpus and the runs are built by the shared hand_stage_2a machinery of tests/p2_assembly/conftest.py; the limits document
 is given to it as its text, which the machinery writes as it is.
@@ -25,24 +25,6 @@ GURU_PETS = "guru-pets.json"
 BIG_LIMITS = "big-limits.json"
 BIG_PETS = "big-pets.json"
 
-PETS_DOCUMENT = {
-    "openapi": "3.0.3",
-    "info": {"title": "Hand pets", "version": "1.0.0"},
-    "paths": {
-        "/pets": {
-            "get": {
-                "operationId": "listPets",
-                "summary": "List pets",
-                "responses": {
-                    "200": {
-                        "description": "The pets",
-                        "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
-                    }
-                },
-            }
-        }
-    },
-}
 LIMITS_DOCUMENT_TEXT = (
     '{"openapi": "3.0.3", "info": {"title": "Hand limits", "version": "1.0.0"}, "paths": {"/overflow": {"get": '
     '{"operationId": "overflow", "summary": "Read a limit past any float", "parameters": [{"name": "limit", '
@@ -52,17 +34,17 @@ LIMITS_DOCUMENT_TEXT = (
 
 
 @pytest.fixture(scope="module")
-def hand_corpus(tmp_path_factory, hand_stage_2a):
+def hand_corpus(tmp_path_factory, hand_stage_2a, build_pets_document):
     """The hand-written corpus root: W-GURU and W-BIG, each with a limits and a pets document."""
     return hand_stage_2a.build_corpus(
         tmp_path_factory.mktemp("hand-corpus"),
         [
             (GURU_LIMITS, LIMITS_DOCUMENT_TEXT, "GET", "/overflow", "read the overflowing limit"),
-            (GURU_PETS, PETS_DOCUMENT, "GET", "/pets", "list the pets"),
+            (GURU_PETS, build_pets_document(), "GET", "/pets", "list the pets"),
         ],
         [
             (BIG_LIMITS, LIMITS_DOCUMENT_TEXT, "GET", "/overflow", "read the overflowing limit"),
-            (BIG_PETS, PETS_DOCUMENT, "GET", "/pets", "list the pets"),
+            (BIG_PETS, build_pets_document(), "GET", "/pets", "list the pets"),
         ],
     )
 

@@ -1,7 +1,7 @@
 """Queries and gold labels load from the pinned corpus. A query's scope is its doc: one file, or for W-SOC a
 domain directory whose service files are searched together. gold_ops are [METHOD, path] in the query's one
 document; for W-SOC the gold comes from gold_ops_resolved.jsonl, where each gold operation names the
-service file or files it may belong to (110 of 2,484 name two or three). A missing corpus is reported
+service file or files it may belong to. A missing corpus is reported
 rather than read as empty (.spec/p1-harness-core.md, requirement 21; ticket criterion 8).
 
 Every behaviour is checked on hand-written corpora under tmp_path, each holding only the files its workload needs to
@@ -13,6 +13,7 @@ eval/corpus/data, is read for real, by the one real-data test: every workload's 
 import json
 
 import pytest
+from corpus_files import write_rows
 
 from jsonrag_eval.queries import CorpusNotBuiltError, load_queries
 
@@ -24,11 +25,6 @@ WORKLOADS = ["w-rest", "w-soc", "w-big", "w-guru", "w-pm"]
 def test_workload_queries_load_from_the_built_corpus_under_their_own_workload(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
     assert {query.workload for query in queries} == {workload}
-
-
-def write_rows(path, rows):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
 def test_guru_query_carries_the_gold_pointer_equivalents_author_and_quartile_its_files_give(tmp_path):

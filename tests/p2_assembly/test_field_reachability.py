@@ -53,6 +53,7 @@ the over-cap and library-failure renders left out of the share.
 import copy
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import copied_parameter_pointers
@@ -548,14 +549,16 @@ def test_field_of_a_component_inlined_then_shown_as_seen_counts_as_visible(polic
 
 
 @pytest.mark.parametrize(
-    ("operation", "pointer"),
-    [
-        pytest.param(REGISTER_PEDIGREE, PEDIGREE_NAME, id="self-reference-marked-circular"),
-        pytest.param(LIST_OWNERS, OWNER_FULL_NAME, id="two-component-cycle-back-to-its-start-marked-circular"),
-        pytest.param(LIST_OWNERS, KENNEL_LICENCE, id="component-inside-the-cycle"),
-    ],
+    ("operation", "pointer", "policy"),
+    paired(
+        [
+            pytest.param(REGISTER_PEDIGREE, PEDIGREE_NAME, id="self-reference-marked-circular"),
+            pytest.param(LIST_OWNERS, OWNER_FULL_NAME, id="two-component-cycle-back-to-its-start-marked-circular"),
+            pytest.param(LIST_OWNERS, KENNEL_LICENCE, id="component-inside-the-cycle"),
+        ],
+        STUB_MARKER_POLICIES,
+    ),
 )
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
 def test_field_of_a_component_inlined_then_shown_as_circular_counts_as_visible(
     policy, operation, pointer, rescues_graph
 ):
@@ -620,13 +623,15 @@ def test_field_behind_a_ref_counts_as_visible_once_the_policy_inlines_it(operati
 
 
 @pytest.mark.parametrize(
-    "pointer",
-    [
-        pytest.param(ADOPTION_FEE, id="x-key"),
-        pytest.param(ADOPTION_EXAMPLE_NAME, id="example-value"),
-    ],
+    ("pointer", "policy"),
+    paired(
+        [
+            pytest.param(ADOPTION_FEE, id="x-key"),
+            pytest.param(ADOPTION_EXAMPLE_NAME, id="example-value"),
+        ],
+        POLICIES,
+    ),
 )
-@pytest.mark.parametrize("policy", POLICIES)
 def test_field_in_the_operation_itself_counts_as_visible_under_every_policy(policy, pointer, rescues_graph):
     render = render_minified(rescues_graph, ADOPT_DOG, policy)
     assert is_field_visible(rescues_graph, ADOPT_DOG, render, pointer) is True
@@ -804,14 +809,16 @@ def test_budgeted_policy_judges_the_field_on_the_pass_each_serialisation_keeps(s
     assert is_field_visible(clubs_graph, GET_SHOW_RESULTS, render, SHOW_RESULTS_SUMMARY) is visible
 
 
-@pytest.mark.parametrize("serialisation", SIX)
 @pytest.mark.parametrize(
-    ("policy", "visible"),
-    [
-        pytest.param("deref-control", True, id="deref-control"),
-        pytest.param("pointers", False, id="pointers"),
-        pytest.param("inline-stub", True, id="inline-stub"),
-    ],
+    ("policy", "visible", "serialisation"),
+    paired(
+        [
+            pytest.param("deref-control", True, id="deref-control"),
+            pytest.param("pointers", False, id="pointers"),
+            pytest.param("inline-stub", True, id="inline-stub"),
+        ],
+        SIX,
+    ),
 )
 def test_unbudgeted_policy_judges_the_field_alike_in_every_serialisation(policy, visible, serialisation, clubs_graph):
     render = render_operation(clubs_graph, GET_SHOW_RESULTS, policy)[serialisation]

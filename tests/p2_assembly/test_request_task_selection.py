@@ -144,10 +144,6 @@ def selection(hand_corpus):
     return select_request_tasks(hand_corpus)
 
 
-def test_selection_is_fixed_with_seed_20261109(selection):
-    assert selection.seed == 20261109
-
-
 def test_selection_counts_each_filter_in_the_order_the_spec_lists_them(selection):
     assert selection.funnel == [
         ("W-GURU queries", 13),

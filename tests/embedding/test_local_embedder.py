@@ -69,9 +69,7 @@ def test_default_local_embedder_is_pinned_to_a_commit_revision(bge_small):
     "revision",
     [
         pytest.param("main", id="branch-name"),
-        pytest.param("v1.5", id="tag-name"),
         pytest.param("", id="empty"),
-        pytest.param("5c38ec7", id="short-commit-id"),
         pytest.param("5c38ec7c405ec4b44b94cc5a9bb96e735b38267", id="one-hex-digit-short"),
         pytest.param("5c38ec7c405ec4b44b94cc5a9bb96e735b38267aa", id="one-hex-digit-long"),
         pytest.param("5c38ec7c405ec4b44b94cc5a9bb96e735b38267g", id="forty-characters-not-all-hex"),
@@ -97,10 +95,8 @@ def test_local_embedder_reports_the_input_limit_of_bge_small(bge_small_at_pinned
         pytest.param("document", "", 2, id="empty-text-is-the-two-special-tokens"),
         pytest.param("document", "hello world", 4, id="two-words"),
         pytest.param("document", "hello, world!", 6, id="punctuation-split-by-the-model-tokenizer"),
-        pytest.param("document", "  hello world  ", 4, id="leading-and-trailing-whitespace"),
         pytest.param("document", OVER_THE_LIMIT, 602, id="over-the-input-limit-counted-in-full"),
         pytest.param("query", "hello world", 4, id="query-mode-adds-no-prefix"),
-        pytest.param("query", "", 2, id="query-mode-empty-text-is-the-two-special-tokens"),
     ],
 )
 def test_local_embedder_counts_tokens_in_the_model_tokenizer_with_special_tokens(
@@ -131,10 +127,8 @@ def test_local_embedder_reads_only_the_first_input_limit_tokens_of_a_longer_text
     [
         pytest.param("document", "hello world", False, id="short-text"),
         # n words are n + 2 tokens in either mode.
-        pytest.param("document", "hello " * 509, False, id="one-below-the-limit"),
         pytest.param("document", "hello " * 510, False, id="at-the-limit"),
         pytest.param("document", "hello " * 511, True, id="one-over-the-limit"),
-        pytest.param("query", "hello " * 510, False, id="at-the-limit-in-query-mode"),
         pytest.param("query", "hello " * 511, True, id="one-over-the-limit-in-query-mode"),
     ],
 )

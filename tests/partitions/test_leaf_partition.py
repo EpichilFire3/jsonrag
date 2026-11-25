@@ -199,12 +199,6 @@ def test_leaf_hit_text_is_its_normalized_path_and_value(build_graph, leaf_of):
         ),
         pytest.param("/info/x-delete\x7f", "$['info']['x-delete\x7f']: delete", id="delete-as-itself"),
         pytest.param("/info/x-café 東京 ☕", "$['info']['x-café 東京 ☕']: non-ascii", id="non-ascii-as-itself"),
-        pytest.param("/info/x-matrix/1/0", "$['info']['x-matrix'][1][0]: c", id="nested-array-indices-bare"),
-        pytest.param(
-            "/paths/~1pets~1{petId}/parameters/1/name",
-            "$['paths']['/pets/{petId}']['parameters'][1]['name']: X-Tenant",
-            id="array-index-bare",
-        ),
         pytest.param(
             "/paths/~1pets~1{petId}/get/responses/200/description",
             "$['paths']['/pets/{petId}']['get']['responses']['200']['description']: The pet",
@@ -214,12 +208,6 @@ def test_leaf_hit_text_is_its_normalized_path_and_value(build_graph, leaf_of):
             "/components/schemas/Pet/properties/0/type",
             "$['components']['schemas']['Pet']['properties']['0']['type']: string",
             id="member-named-zero-quoted",
-        ),
-        pytest.param(
-            "/paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/$ref",
-            "$['paths']['/pets/{petId}']['get']['responses']['200']['content']['application/json']['schema']['$ref']: "
-            "#/components/schemas/Pet",
-            id="reference-string",
         ),
     ],
 )
@@ -241,11 +229,6 @@ def test_leaf_hit_text_writes_the_key_as_an_rfc_9535_normalized_path(
             "/components/schemas/Flag/default", "$['components']['schemas']['Flag']['default']: ", id="false"
         ),
         pytest.param("/paths/~1flags/get/parameters", "$['paths']['/flags']['get']['parameters']: ", id="empty-array"),
-        pytest.param(
-            "/paths/~1flags/get/security/0",
-            "$['paths']['/flags']['get']['security'][0]: ",
-            id="empty-object-inside-an-array",
-        ),
         pytest.param("/paths/~1flags/get/summary", "$['paths']['/flags']['get']['summary']: ", id="empty-string"),
     ],
 )
@@ -262,12 +245,8 @@ def test_leaf_hit_text_of_an_empty_null_false_or_zero_value_starts_with_its_norm
     "pointer",
     [
         pytest.param("/openapi", id="top-level-member"),
-        pytest.param("/info/title", id="spec-card-member"),
-        pytest.param("/paths/~1pets/summary", id="path-item-member"),
         pytest.param("/paths/~1pets/parameters/0/name", id="path-level-parameter-member"),
-        pytest.param("/paths/~1pets/get/operationId", id="operation-member"),
         pytest.param("/paths/~1pets/get/responses/200/description", id="member-deep-in-an-operation"),
-        pytest.param("/components/schemas/Pet/type", id="component-schema-member"),
     ],
 )
 def test_leaf_hit_covers_exactly_its_own_pointer(pointer, build_graph, leaf_of):

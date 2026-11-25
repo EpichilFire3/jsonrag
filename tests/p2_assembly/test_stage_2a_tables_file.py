@@ -12,6 +12,9 @@ its row's fields (an empty file has no header, so it lacks them all).
 The tables written are the verdict stub's (tests/p2_assembly/verdict_stub.py, build_tables) with two field rows added,
 written by write_stage_2a_tables, each with format_tsv(Row._fields, rows). Rows compare as sets: the reader's order is
 not specified.
+
+The formatter every table is written with is held here too: format_tsv's output read back by conftest's read_table gives
+the header and the records given, an empty field as an empty string and an integer as its digits.
 """
 
 import pytest
@@ -142,3 +145,31 @@ def test_stage_2a_tables_with_a_file_missing_or_empty_raise_naming_it(file_name,
     with pytest.raises(Stage2aTablesError) as error:
         read_stage_2a_tables(tmp_path)
     assert str(tmp_path / file_name) in str(error.value)
+
+
+TSV_HEADER = ["workload", "configuration", "k", "mean"]
+
+
+def test_formatted_table_reads_back_as_its_header_and_rows(read_table):
+    text = format_tsv(
+        TSV_HEADER,
+        [
+            ["w-guru", "operation.terse.long.hybrid.off", 5, "5120"],
+            ["w-big", "operation.multi-view.none.dense.off", 20, ""],
+        ],
+    )
+    assert read_table(text) == (
+        TSV_HEADER,
+        [
+            {"workload": "w-guru", "configuration": "operation.terse.long.hybrid.off", "k": "5", "mean": "5120"},
+            {"workload": "w-big", "configuration": "operation.multi-view.none.dense.off", "k": "20", "mean": ""},
+        ],
+    )
+
+
+def test_formatted_table_of_no_rows_reads_back_as_its_header_alone(read_table):
+    assert read_table(format_tsv(TSV_HEADER, [])) == (TSV_HEADER, [])
+
+
+def test_formatted_table_ends_its_last_row_with_a_newline():
+    assert format_tsv(TSV_HEADER, [["w-guru", "operation.terse.long.hybrid.off", 10, "4096"]]).endswith("4096\n")

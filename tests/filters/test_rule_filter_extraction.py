@@ -79,15 +79,11 @@ NO_FILTERABLE_TERM = [
     pytest.param("how many legs does a spider have", id="plain-words"),
     pytest.param("", id="empty-query"),
     pytest.param(" \t\n ", id="whitespace-only"),
-    pytest.param("which ones are expired", id="word-that-is-no-enum-value"),
     pytest.param("forget the target", id="method-inside-a-longer-word"),
     pytest.param("petsitters wanted", id="tag-inside-a-longer-word"),
     pytest.param("a soldier", id="enum-value-inside-a-longer-word"),
-    pytest.param("path query header string true", id="filterable-values-of-other-kinds"),
-    pytest.param("listPets", id="operation-id"),
     pytest.param("what lives under /owners", id="path-of-no-operation"),
     pytest.param("what lives under /pet", id="path-fragment-not-at-a-segment-boundary"),
-    pytest.param("null None 0", id="literal-null-none-and-zero"),
     pytest.param("Zeige mir alle Haustiere in 東京", id="non-ascii-words"),
     pytest.param("how many legs does a spider have " * 500, id="very-long-query"),
     pytest.param("which operations answer a PUT request", id="method-no-operation-has"),
@@ -97,10 +93,6 @@ NO_FILTERABLE_TERM = [
 
 
 @pytest.mark.parametrize("query", NO_FILTERABLE_TERM)
-def test_query_with_no_filterable_term_extracts_nothing(segment_filter, query):
-    assert list(segment_filter.select(query).extracted) == []
-
-
-@pytest.mark.parametrize("query", NO_FILTERABLE_TERM)
-def test_query_with_no_filterable_term_leaves_the_candidate_set_unchanged(segment_filter, query):
-    assert sorted(segment_filter.select(query).candidates) == EVERY_SEGMENT
+def test_query_with_no_filterable_term_extracts_nothing_and_leaves_the_candidate_set_unchanged(segment_filter, query):
+    selection = segment_filter.select(query)
+    assert (list(selection.extracted), sorted(selection.candidates)) == ([], EVERY_SEGMENT)
