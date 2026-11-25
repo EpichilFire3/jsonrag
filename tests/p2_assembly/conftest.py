@@ -74,6 +74,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from corpus_files import write_rows
 from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
 
 from jsonrag.openapi import OpenApiAdapter
@@ -449,12 +450,6 @@ def build_pets_document_fixture():
     """build_pets_document, for tests: the pets document with the operation description given, if any (a new one at
     each call, so a test may alter it)."""
     return build_pets_document
-
-
-def write_rows(path, rows):
-    """One JSON Lines corpus file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
 def write_hand_workload(root, workload, prefix, documents):

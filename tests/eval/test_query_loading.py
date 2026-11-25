@@ -13,6 +13,7 @@ eval/corpus/data, is read for real, by the one real-data test: every workload's 
 import json
 
 import pytest
+from corpus_files import write_rows
 
 from jsonrag_eval.queries import CorpusNotBuiltError, load_queries
 
@@ -24,11 +25,6 @@ WORKLOADS = ["w-rest", "w-soc", "w-big", "w-guru", "w-pm"]
 def test_workload_queries_load_from_the_built_corpus_under_their_own_workload(workload, corpus_root):
     queries = load_queries(workload, root=corpus_root)
     assert {query.workload for query in queries} == {workload}
-
-
-def write_rows(path, rows):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
 def test_guru_query_carries_the_gold_pointer_equivalents_author_and_quartile_its_files_give(tmp_path):
