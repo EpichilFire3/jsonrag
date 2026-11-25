@@ -16,6 +16,11 @@ as a second process would build them. The paused first run is arranged through t
 call answered and cached at USD 0.25, then a call whose eight attempts all fail, which pauses the run. Replies
 come from the provider stub in tests/conftest.py, scripted per attempt, and name the requested model and its
 pinned provider unless a case says otherwise. Costs are binary-exact.
+
+The A/A repeat's own cache key (Addendum 2 requirement 52; Addendum 1 requirement 45): a pinned client's call takes
+a tag that keeps a call repeating another's request apart in the cache. The repeat is sent as its own call and stored
+under a key of its own; the tag is never sent, so the repeat's request body is the anchor's byte for byte. The key is
+the endpoint, the full request body and the tag, and a resumed run answers the repeat from its key.
 """
 
 import json
@@ -25,6 +30,8 @@ import pytest
 from jsonrag_eval.clients import ChatMessage, ClientFactory
 from jsonrag_eval.pinned import Completion, ResponseCache, RunPaused, Usage
 from jsonrag_eval.spend import CostLog
+
+pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
@@ -36,6 +43,7 @@ REPLY_PROVIDER = {DEEPSEEK: "DeepInfra", GEMMA: "Novita", GPT_OSS: "Groq"}
 # any pinned provider.
 SERVED_MODEL = "deepseek/deepseek-v4.1-flash-20261101"
 SERVED_PROVIDER = "Chutes"
+REPEAT = "aa-repeat"
 FAILURE_BODY = '{"error": {"message": "Provider returned error"}}'
 FIRST = [ChatMessage(role="user", content="Which operation lists the pets?")]
 SECOND = [ChatMessage(role="user", content="Which operation creates a pet?")]
@@ -92,6 +100,12 @@ CACHED_COMPLETIONS = [
         ),
         id="usage-no-figure-reported",
     ),
+]
+
+TAG_MISMATCHES = [
+    pytest.param("", REPEAT, id="put-untagged-looked-up-tagged"),
+    pytest.param(REPEAT, "", id="put-tagged-looked-up-untagged"),
+    pytest.param(REPEAT, "another-tag", id="put-under-one-tag-looked-up-under-another"),
 ]
 
 DIFFERING_LOOKUPS = [
@@ -159,6 +173,17 @@ def paused_run(tmp_path, provider_stub):
     chat.complete(FIRST)
     with pytest.raises(RunPaused):
         chat.complete(SECOND)
+
+
+@pytest.fixture
+def send_anchor_then_repeat(tmp_path, provider_stub):
+    """A first run that sent FIRST untagged, answered "GET /pets", then tagged as the repeat, answered
+    "GET /pets/{petId}": two requests reached the stub."""
+    for answer in ("GET /pets", "GET /pets/{petId}"):
+        provider_stub.answer("chat/completions", 200, completion_body(answer, DEEPSEEK, cost=0.125))
+    chat = pinned_client(tmp_path, provider_stub)
+    chat.call(FIRST)
+    return chat.call(FIRST, tag=REPEAT)
 
 
 @pytest.fixture
@@ -261,3 +286,35 @@ def test_response_cache_misses_a_request_that_differs(url, body, cache_directory
 
 def test_response_cache_returns_none_for_a_request_never_put(cache_directory):
     assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY) is None
+
+
+def test_tagged_call_is_sent_although_the_untagged_request_is_cached(send_anchor_then_repeat, provider_stub):
+    assert (send_anchor_then_repeat.content, len(provider_stub.received)) == ("GET /pets/{petId}", 2)
+
+
+@pytest.mark.usefixtures("send_anchor_then_repeat")
+def test_tag_is_never_sent(provider_stub):
+    anchor, repeat = provider_stub.received
+    assert repeat.body == anchor.body
+
+
+@pytest.mark.usefixtures("send_anchor_then_repeat")
+@pytest.mark.parametrize(
+    ("tag", "expected"),
+    [pytest.param(REPEAT, "GET /pets/{petId}", id="tagged"), pytest.param("", "GET /pets", id="untagged")],
+)
+def test_call_in_a_new_run_is_answered_from_its_own_key(tag, expected, tmp_path, provider_stub):
+    answer = pinned_client(tmp_path, provider_stub).call(FIRST, tag=tag)
+    assert (answer.content, answer.from_cache, len(provider_stub.received)) == (expected, True, 2)
+
+
+@pytest.mark.parametrize(("put_tag", "looked_up_tag"), TAG_MISMATCHES)
+def test_response_cache_misses_a_request_under_another_tag(put_tag, looked_up_tag, cache_directory):
+    cache = ResponseCache(cache_directory)
+    cache.put(CACHE_URL, CACHE_BODY, CACHED, tag=put_tag)
+    assert cache.get(CACHE_URL, CACHE_BODY, tag=looked_up_tag) is None
+
+
+def test_response_cache_returns_a_reply_put_under_its_tag(cache_directory):
+    ResponseCache(cache_directory).put(CACHE_URL, CACHE_BODY, CACHED, tag=REPEAT)
+    assert ResponseCache(cache_directory).get(CACHE_URL, CACHE_BODY, tag=REPEAT) == CACHED
