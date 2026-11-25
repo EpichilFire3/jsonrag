@@ -5,9 +5,10 @@ of each task's render under each cell before any call: plan_2b's render_hashes m
 derive_task_id) to, per cell of the plan, "<policy> + <serialisation>" and the sha256 (hex) of the task operation's
 render text in that cell. A render over the node cap has no text and no entry.
 
-The plan is the committed experiments/phase_2/P2-assembly/plan_2b.json, and each task operation's text in each cell is
-rendered over the built corpus by prompts.render_task_texts, which leaves out a cell over the node cap (gate_inputs in
-tests/p2_assembly/conftest.py). The hashes are compared per cell as sets, since tasks that share an operation share its
+The plan is the hand plan frozen over the hand pets corpus, and each task operation's text in each cell is rendered over
+that corpus by prompts.render_task_texts, which leaves out a cell over the node cap (gate_inputs in
+tests/p2_assembly/conftest.py). That the committed plan_2b.json holds the hashes of the built corpus's renders is a
+fact of the data, not of the code. The hashes are compared per cell as sets, since tasks that share an operation share its
 render.
 """
 

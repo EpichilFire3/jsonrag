@@ -18,7 +18,6 @@ directly in its directory (list_record_files); its reply cache is a subdirectory
 """
 
 import re
-from types import SimpleNamespace
 
 import pytest
 from gate_stub import GPT_OSS, REPLY_PROVIDER
@@ -44,12 +43,6 @@ def phase_0(hand_phase_0, monkeypatch):
     """Phase 0's harness over the pets corpus, whose one task phase 0's first sample passed."""
     monkeypatch.setattr("p2_assembly.bridge_check.read_first_sample", lambda: {"guru-0001": True})
     return hand_phase_0
-
-
-@pytest.fixture
-def gate_inputs(hand_plan, hand_inventory):
-    """The plan and the inventory the dry run prices: the hand ones."""
-    return SimpleNamespace(plan=hand_plan, inventory=hand_inventory)
 
 
 @pytest.fixture

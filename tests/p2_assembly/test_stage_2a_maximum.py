@@ -12,9 +12,9 @@ document of 1,260-second units extrapolates to 12,600 seconds (210 minutes), one
 seconds (180 minutes). With one sampled unit in all, that unit is the estimator's last, so its estimate is final and
 the record holds it for the preflight to judge.
 
-Stage 2a is run on the small W-GURU document sheetlabs.com__vedic-society__1.2__swagger.yaml, read for real through
-the shared corpus_root fixture, from a hand-written record that timed every step stage 2a runs. A run that is not
-refused counts tokens under the real model tokenizers, as the other stage 2a ceiling tests do.
+Stage 2a is run on the small W-GURU document guru-pets.json of the hand pets corpus (pets_corpus), from a hand-written
+record that timed every step stage 2a runs. A run that is not refused counts under FixedModelCounter and embeds with the
+hash embedder into a temporary cache (hand_stage_2a), as the other stage 2a ceiling tests do.
 
 A maximum changes only by an addendum, never by a command-line option: the help each of the three commands prints
 (the preflight, stage 2a and the recorded run) names no option for a maximum.
@@ -39,7 +39,7 @@ from p2_assembly.stage_2a import main as stage_2a_main
 from p2_assembly.stage_2a import run_stage_2a
 
 COMMIT = "6303862f4b1e0c2d9a7b5e3f1c8d6a4b2e0f9c7d"
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
+SMALL_W_GURU = "guru-pets.json"
 STAGE_2A_STEPS = ("tables", "field-reachability", LIST_INDEX_STEP, LIST_COST_STEP)
 MAXIMUM = 300
 
@@ -86,10 +86,16 @@ def record_of(minutes):
     )
 
 
-def run_small_document(corpus_root, ceiling):
-    """Stage 2a over the small W-GURU document, its ceiling read from the record at `ceiling` and no limits given."""
-    reported = []
-    return run_stage_2a(documents=[SMALL_W_GURU], report=reported.append, root=corpus_root, ceiling=ceiling)
+@pytest.fixture(scope="module")
+def run_small_document(hand_stage_2a, pets_corpus):
+    """Stage 2a over the small W-GURU document, its ceiling read from the record at the path given and no limits given."""
+
+    def run_small_document(ceiling):
+        reported = []
+        with hand_stage_2a.patched():
+            return run_stage_2a(documents=[SMALL_W_GURU], report=reported.append, root=pets_corpus, ceiling=ceiling)
+
+    return run_small_document
 
 
 @pytest.mark.parametrize(
@@ -138,11 +144,13 @@ def test_projection_names_each_steps_projected_minutes_the_ceiling_and_the_maxim
         pytest.param(301, id="ceiling-301-one-over-the-maximum"),
     ],
 )
-def test_stage_2a_refuses_to_start_from_a_record_whose_ceiling_exceeds_the_maximum(minutes, corpus_root, tmp_path):
+def test_stage_2a_refuses_to_start_from_a_record_whose_ceiling_exceeds_the_maximum(
+    minutes, run_small_document, tmp_path
+):
     path = tmp_path / "ceiling.json"
     write_record(record_of(minutes), path)
     with pytest.raises(CeilingError):
-        run_small_document(corpus_root, path)
+        run_small_document(path)
 
 
 @pytest.mark.parametrize(
@@ -160,8 +168,8 @@ def test_command_line_offers_no_option_for_the_maximum(main, capsys):
     assert "maximum" not in capsys.readouterr().out.lower()
 
 
-def test_stage_2a_starts_from_a_record_whose_ceiling_equals_the_maximum(corpus_root, tmp_path):
+def test_stage_2a_starts_from_a_record_whose_ceiling_equals_the_maximum(run_small_document, tmp_path):
     # Requirement 81 refuses a ceiling that exceeds the maximum; 300 does not, so the stage runs the document through.
     path = tmp_path / "ceiling.json"
     write_record(record_of(300), path)
-    assert run_small_document(corpus_root, path).status == "complete"
+    assert run_small_document(path).status == "complete"

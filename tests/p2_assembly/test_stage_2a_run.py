@@ -5,10 +5,10 @@ the list cost table, stage_2a_list_cost; ticket #69, Addendum 8 requirement 77: 
 stage_2a_document_p95, which holds W-BIG documents only). Each run here is given its own StageLimits, which replace the ceiling record of Addendum 4,
 requirement 56 as a test seam.
 
-The corpus is read-only data, read for real through the shared corpus_root fixture. Each run is restricted to one
-small W-GURU document holding gold operations, sheetlabs.com__vedic-society__1.2__swagger.yaml: W-BIG's documents
-are too large to run whole in a test. The run counts tokens under the real model tokenizers, which load from Hugging
-Face by pinned revision, so these tests need the network or a populated Hugging Face cache.
+The corpus is a hand-written one (hand_stage_2a, tests/p2_assembly/conftest.py): W-GURU holds one small document,
+guru-pets.json, whose GET /pets is the one gold operation, and two queries, guru-0001 and guru-0002, each with a gold
+field pointer. A run counts tokens under FixedModelCounter and embeds with the hash embedder into a temporary cache, so
+no tokenizer and no model is loaded and no network or cache is read.
 
 Every run gets its own StageLimits with the test's clock, so none waits on the wall clock. The finished run's clock
 never moves. The document has one gold operation, so a run reports progress six times, once per policy. The budget
@@ -17,12 +17,12 @@ reading: 3,660 seconds against a 3,600-second budget and a stall time it never r
 600-second stall time and a budget it never reaches. The clock starts on steps, not readings, so the stop falls at
 the second or third of the six renders however often the stage reads it, and the step running is a render. Progress is reported per render
 as "2a <workload>/<document> <operation name> <policy>", and the result and the status table hold the step running
-when the stage stopped. The document's two gold field queries, guru-56-02 and guru-56-06 (the built corpus's
-w-guru/queries.jsonl), give the finished run's field table seventy-two rows, one per query, policy and serialisation
+when the stage stopped. The document's two gold field queries, guru-0001 and guru-0002, give the finished run's field table seventy-two rows, one per query, policy and serialisation
 (Addendum 7, requirement 69), and the run reports "2a <workload>/<document>: N gold fields" for the document. Each run
 is made once for the module; the watchdog polls rarely, so the stage's own progress calls meet each limit.
 """
 
+import json
 import re
 
 import pytest
@@ -31,11 +31,12 @@ from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_2a_tables import DOCUMENT_P95, read_document_p95
 from p2_assembly.stage_limits import StageLimits
 
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
+SMALL_W_GURU = "guru-pets.json"
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 POLICIES = ["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
 SORTED_POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control", "inline-stub", "pointers"]
-GOLD_FIELD_QUERIES = ["guru-56-02", "guru-56-06"]
+GOLD_FIELD_QUERIES = ["guru-0001", "guru-0002"]
+GOLD_FIELD_POINTERS = ["/paths/~1pets/get/responses/200/description", "/paths/~1pets/get/summary"]
 TABLES = [
     "stage_2a_cells",
     "stage_2a_document_p95",
@@ -52,7 +53,7 @@ TOKEN_STATISTICS = [
     for statistic in ("median", "p95", "max")
 ]
 RENDER_STEP = re.compile(
-    r"2a w-guru/sheetlabs\.com__vedic-society__1\.2__swagger\.yaml .+ "
+    r"2a w-guru/guru-pets\.json .+ "
     r"(deref-control|pointers|inline-stub|budgeted-1k|budgeted-4k|budgeted-16k)"
 )
 RARE_POLL = 3600.0
@@ -103,19 +104,49 @@ def limits_late_after_two_steps(late, budget_seconds, stall_seconds):
     return limits
 
 
-def run_small_document(corpus_root, limits):
-    """Stage 2a over the small W-GURU document under the limits given."""
-    reported = []
-    return run_stage_2a(documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=corpus_root)
+@pytest.fixture(scope="module")
+def two_field_corpus(tmp_path_factory, hand_stage_2a, build_pets_document):
+    """The hand corpus whose W-GURU holds the small document and two queries naming GET /pets, each with a gold field
+    pointer."""
+    root = hand_stage_2a.build_corpus(
+        tmp_path_factory.mktemp("stage-2a-run-corpus"),
+        [(SMALL_W_GURU, build_pets_document(), "GET", "/pets", f"list the pets {number}") for number in (1, 2)],
+        [],
+    )
+    workload = root / "w-guru"
+    queries = workload / "queries.jsonl"
+    rows = [json.loads(line) for line in queries.read_text(encoding="utf-8").splitlines()]
+    for row, pointer in zip(rows, GOLD_FIELD_POINTERS, strict=True):
+        row["gold_pointer"] = pointer
+    hand_stage_2a.write_rows(queries, rows)
+    # build_corpus lists a document once per query that names it; the corpus lists it once.
+    (workload / "sample.json").write_text(
+        json.dumps({"docs": [{"doc": SMALL_W_GURU, "quartile": 1}], "expansion_2026_11_11": {"docs": []}}),
+        encoding="utf-8",
+    )
+    return root
 
 
 @pytest.fixture(scope="module")
-def finished_and_reported(corpus_root):
+def run_small_document(hand_stage_2a, two_field_corpus):
+    """Stage 2a over the small W-GURU document under the limits given, the result and the lines it reported."""
+
+    def run_small_document(limits):
+        reported = []
+        with hand_stage_2a.patched():
+            result = run_stage_2a(
+                documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=two_field_corpus
+            )
+        return result, reported
+
+    return run_small_document
+
+
+@pytest.fixture(scope="module")
+def finished_and_reported(run_small_document):
     """The small document measured to the end, its clock never moving: the run's result and the lines it reported."""
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=600.0, clock=StepClock(0.0), poll_seconds=RARE_POLL)
-    reported = []
-    result = run_stage_2a(documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=corpus_root)
-    return result, reported
+    return run_small_document(limits)
 
 
 @pytest.fixture(scope="module")
@@ -126,19 +157,21 @@ def finished_run(finished_and_reported):
 
 
 @pytest.fixture(scope="module")
-def budget_run(corpus_root):
+def budget_run(run_small_document):
     """The small document measured until, at its second or third render, 3,660 seconds have passed since the stage
     began: past the 3,600-second budget."""
     limits = limits_late_after_two_steps(late=3660.0, budget_seconds=3600.0, stall_seconds=1_000_000_000.0)
-    return run_small_document(corpus_root, limits)
+    result, _ = run_small_document(limits)
+    return result
 
 
 @pytest.fixture(scope="module")
-def stall_run(corpus_root):
+def stall_run(run_small_document):
     """The small document measured until, at its second or third render, 601 seconds have passed since the last
     progress report: past the 600-second stall time."""
     limits = limits_late_after_two_steps(late=601.0, budget_seconds=1_000_000_000.0, stall_seconds=600.0)
-    return run_small_document(corpus_root, limits)
+    result, _ = run_small_document(limits)
+    return result
 
 
 def test_finished_run_ends_with_status_complete(finished_run):

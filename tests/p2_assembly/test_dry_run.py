@@ -32,7 +32,6 @@ output is still priced at phase 0's p95 for its model.
 import json
 import re
 from collections import Counter
-from types import SimpleNamespace
 
 import pytest
 from gate_stub import (
@@ -81,12 +80,6 @@ MODELS = [
     pytest.param(GEMMA, id="gemma-4-31b"),
     pytest.param(GPT_OSS, id="gpt-oss-20b"),
 ]
-
-
-@pytest.fixture(scope="module")
-def gate_inputs(hand_plan, hand_inventory):
-    """The plan and the inventory the dry run prices: the hand ones."""
-    return SimpleNamespace(plan=hand_plan, inventory=hand_inventory)
 
 
 @pytest.fixture

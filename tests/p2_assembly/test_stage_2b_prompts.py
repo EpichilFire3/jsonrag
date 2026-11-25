@@ -8,7 +8,7 @@ prompt explains the serialisation, so no system turn the stage sends names it: t
 factual prompt test, "quote", "serialis", "serializ" and the six serialisations' names. A user turn carries the
 operation's render, whose own text may hold any word, so only system turns are checked.
 
-The calls are stage_2b.list_calls over the committed plan and its inventory (gate_inputs, tests/p2_assembly/
+The calls are stage_2b.list_calls over the hand plan and its inventory (gate_inputs, tests/p2_assembly/
 conftest.py); a call's messages are what it sends to each model. A task is matched to its calls by its id
 (factual_tasks.derive_task_id).
 """
@@ -34,7 +34,7 @@ SERIALISATION_WORDS = [
 
 @pytest.fixture(scope="module")
 def list_plan_calls(gate_inputs):
-    """Every call of the six-cell stage over the committed plan, with the ids of its factual tasks."""
+    """Every call of the six-cell stage over the hand plan, with the ids of its factual tasks."""
     calls = list_calls(gate_inputs.plan, gate_inputs.inventory)
     factual = {derive_task_id(task) for task in gate_inputs.plan.factual_tasks}
     return calls, factual

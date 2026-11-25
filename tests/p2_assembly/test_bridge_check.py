@@ -10,8 +10,10 @@ On a stop the check records that it did not pass and raises the GateStopped itse
 its cause (requirement 37: the run stops and the user decides). A pinned provider that never answers pauses the run
 instead: RunPaused leaves the check with no record written, and a rerun resumes from its cache (requirements 39 and 45).
 
-phase_0 reads phase 0's harness by path over the built corpus, read-only data read for real (tests/p2_assembly/
-conftest.py). Replies come from the provider stub in tests/conftest.py standing in for OpenRouter (openrouter_stub),
+phase_0 is phase 0's own harness (its grader, prompt and render) over the hand pets corpus (tests/p2_assembly/
+conftest.py), holding 40 pets tasks in place of the 40 real ones, with the first sample patched to the real one's shape:
+the first 33 tasks valid, the last 7 not. The 33 of 40 arithmetic is the check's, not the corpus's, and the real first
+sample is read once, by the last test. Replies come from the provider stub in tests/conftest.py standing in for OpenRouter (openrouter_stub),
 every reply naming gpt-oss-20b and Groq, the provider OpenRouter reports for its pinned endpoint. Unless a test says
 otherwise every reply is "not json", which phase 0's grader grades invalid; the counted cases answer the first N tasks
 in phase 0's file order with the request phase 0's own selftest builds for the task's gold operation (Phase0.
@@ -49,6 +51,40 @@ DATA_POLICY_REFUSAL = (
     'Configure: https://openrouter.ai/settings/privacy", "code": 404}}'
 )
 TRANSIENT_BODY = '{"error": {"message": "Provider returned error", "code": 503}}'
+TASKS = 40
+FIRST_SAMPLE_VALID = 33
+
+
+@pytest.fixture(scope="module")
+def pets_phase_0(make_pets_phase_0):
+    """Phase 0's harness over the pets corpus, holding 40 tasks."""
+    return make_pets_phase_0(TASKS)
+
+
+@pytest.fixture
+def phase_0(pets_phase_0, monkeypatch):
+    """pets_phase_0, with phase 0's first sample read as 33 of its 40 tasks valid, in file order."""
+    first_sample = {task.id: number < FIRST_SAMPLE_VALID for number, task in enumerate(pets_phase_0.read_tasks())}
+    monkeypatch.setattr("p2_assembly.bridge_check.read_first_sample", lambda: first_sample)
+    return pets_phase_0
+
+
+@pytest.fixture(scope="module")
+def valid_bridge_replies(pets_phase_0, build_valid_reply):
+    """The 40 tasks in file order, each with a reply phase 0's grader accepts, as (task, reply)."""
+    return [(task, build_valid_reply(pets_phase_0, task)) for task in pets_phase_0.read_tasks()]
+
+
+@pytest.fixture
+def build_bridge_contents(pets_phase_0, valid_bridge_replies):
+    """Build the contents the stub answers the bridge check with: a valid reply for the first `valid` tasks in file
+    order, by the task's user turn. The stub answers every other task with UNSCRIPTED_CONTENT, which phase 0's grader
+    grades invalid."""
+
+    def build_bridge_contents(valid):
+        return {pets_phase_0.build_user_text(task): reply for task, reply in valid_bridge_replies[:valid]}
+
+    return build_bridge_contents
 
 
 @pytest.fixture
@@ -73,7 +109,7 @@ def test_bridge_check_stops_when_no_reply_is_valid(phase_0, bridge_endpoint, gat
 def test_bridge_check_sends_phase_0s_40_tasks(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
     with pytest.raises(GateStopped):
         run_bridge_check(bridge_endpoint, phase_0, gate_directory)
-    assert len(openrouter_stub.read_chat_requests()) == 40
+    assert len(openrouter_stub.read_chat_requests()) == TASKS
 
 
 def test_bridge_check_routes_every_task_to_groq(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
@@ -83,7 +119,7 @@ def test_bridge_check_routes_every_task_to_groq(phase_0, openrouter_stub, bridge
         [("groq" in name.lower()) for name in body["provider"]["order"]]
         for body in openrouter_stub.read_chat_requests()
     ]
-    assert routed == [[True]] * 40
+    assert routed == [[True]] * TASKS
 
 
 def test_bridge_check_sends_phase_0s_own_render_of_each_task(phase_0, openrouter_stub, bridge_endpoint, gate_directory):
@@ -139,9 +175,9 @@ def test_paused_bridge_check_writes_no_record(
     assert list_record_files(gate_directory) == []
 
 
-def test_gold_requests_are_valid_under_phase_0s_grader(phase_0, valid_bridge_replies):
-    graded = [phase_0.is_valid(task, reply) for task, reply in valid_bridge_replies]
-    assert graded == [True] * 40
+def test_gold_requests_are_valid_under_phase_0s_grader(pets_phase_0, valid_bridge_replies):
+    graded = [pets_phase_0.is_valid(task, reply) for task, reply in valid_bridge_replies]
+    assert graded == [True] * TASKS
 
 
 @pytest.mark.parametrize("valid", WITHIN_3_POINTS)
