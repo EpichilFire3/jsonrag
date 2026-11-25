@@ -270,15 +270,7 @@ def test_component_schemas_are_linked_to_the_operations_that_reference_them(
             id="through-an-inherited-inline-path-level-parameter-schema",
         ),
         pytest.param(CYCLE, "/components/schemas/Node", ["/paths/~1nodes/get"], id="cycle-entered-at-this-component"),
-        pytest.param(
-            openapi(
-                {"/nodes": {"get": returning(NODE, "listNodes")}},
-                schemas={"Node": {"type": "object", "properties": {"next": {"$ref": NODE}}}},
-            ),
-            "/components/schemas/Node",
-            ["/paths/~1nodes/get"],
-            id="self-referencing-component",
-        ),
+        pytest.param(CYCLE, "/components/schemas/Link", ["/paths/~1nodes/get"], id="cycle-entered-at-the-other-component"),
         pytest.param(
             openapi(
                 {

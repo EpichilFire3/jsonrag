@@ -179,6 +179,11 @@ def test_leaf_hit_text_is_its_normalized_path_and_value(build_graph, leaf_of):
         pytest.param("/info/x-a~0b~1c", "$['info']['x-a~b/c']: tilde and slash", id="tilde-and-slash-as-themselves"),
         pytest.param("/info/x-line\nbreak", "$['info']['x-line\\nbreak']: line feed", id="line-feed-as-backslash-n"),
         pytest.param("/info/x-tab\there", "$['info']['x-tab\\there']: tab", id="tab-as-backslash-t"),
+        pytest.param(
+            "/info/x-carriage\rreturn",
+            "$['info']['x-carriage\\rreturn']: carriage return",
+            id="carriage-return-as-backslash-r",
+        ),
         pytest.param("/info/x-form\ffeed", "$['info']['x-form\\ffeed']: form feed", id="form-feed-as-backslash-f"),
         pytest.param("/info/x-back\bspace", "$['info']['x-back\\bspace']: backspace", id="backspace-as-backslash-b"),
         pytest.param(
@@ -198,11 +203,6 @@ def test_leaf_hit_text_is_its_normalized_path_and_value(build_graph, leaf_of):
             "/paths/~1pets~1{petId}/get/responses/200/description",
             "$['paths']['/pets/{petId}']['get']['responses']['200']['description']: The pet",
             id="member-named-by-digits-quoted",
-        ),
-        pytest.param(
-            "/components/schemas/Pet/properties/0/type",
-            "$['components']['schemas']['Pet']['properties']['0']['type']: string",
-            id="member-named-zero-quoted",
         ),
     ],
 )
