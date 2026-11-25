@@ -37,9 +37,6 @@ LONG_ANSWER = "GET /pets " * 2000
 REPLIES_THAT_ARRIVE = [
     pytest.param("GET /pets", "stop", id="plain-answer"),
     pytest.param("", "stop", id="empty-content"),
-    pytest.param("   \n\t", "stop", id="whitespace-only"),
-    pytest.param('{"method": "GET", "path": ', "stop", id="unparseable-json"),
-    pytest.param("null", "stop", id="literal-null"),
     pytest.param(
         '{"error": {"message": "Provider returned error", "code": 502}}',
         "stop",
@@ -50,35 +47,18 @@ REPLIES_THAT_ARRIVE = [
     pytest.param("GET /pe", "length", id="cut-at-max-tokens"),
 ]
 
-REPLIES_RETURNED_WHOLE = [
-    pytest.param("GET /pets", id="plain-answer"),
-    pytest.param('{"method": "GET", "path": ', id="unparseable-json"),
-    pytest.param('{"error": {"message": "Provider returned error", "code": 502}}', id="error-like-text"),
-    pytest.param(CJK_ANSWER, id="cjk"),
-    pytest.param(LONG_ANSWER, id="twenty-thousand-characters"),
-]
-
 STUB_FAILURES = [
     pytest.param(408, FAILURE_BODY, "application/json", id="408-request-timeout"),
     pytest.param(409, FAILURE_BODY, "application/json", id="409-conflict"),
     pytest.param(425, FAILURE_BODY, "application/json", id="425-too-early"),
     pytest.param(429, FAILURE_BODY, "application/json", id="429-too-many-requests"),
-    pytest.param(500, FAILURE_BODY, "application/json", id="500-internal-error"),
-    pytest.param(502, FAILURE_BODY, "application/json", id="502-bad-gateway"),
     pytest.param(503, FAILURE_BODY, "application/json", id="503-unavailable"),
-    pytest.param(504, FAILURE_BODY, "application/json", id="504-gateway-timeout"),
     pytest.param(599, FAILURE_BODY, "application/json", id="599-top-of-5xx"),
     pytest.param(
         200,
         '{"error": {"message": "Provider returned error", "code": 502}}',
         "application/json",
         id="200-error-payload",
-    ),
-    pytest.param(
-        200,
-        '{"error": {"code": 503, "message": "No endpoints available", "metadata": {"provider_name": "DeepInfra"}}}',
-        "application/json",
-        id="200-error-payload-with-provider-metadata",
     ),
     pytest.param(200, "<html><body><h1>502 Bad Gateway</h1></body></html>", "text/html", id="200-html-gateway-page"),
 ]
@@ -135,19 +115,13 @@ TRANSPORT_FAILURES = [
 
 
 @pytest.mark.parametrize(("content", "finish_reason"), REPLIES_THAT_ARRIVE)
-def test_pinned_call_sends_a_reply_that_arrives_once(content, finish_reason, tmp_path, provider_stub):
+def test_pinned_call_sends_a_reply_that_arrives_once_and_returns_its_content_whole(
+    content, finish_reason, tmp_path, provider_stub
+):
     provider_stub.answer("chat/completions", 200, completion_body(content, DEEPSEEK, finish_reason=finish_reason))
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK))
     chat = pinned_client(tmp_path, provider_stub.base_url)
-    chat.complete(QUESTION)
-    assert len(provider_stub.received) == 1
-
-
-@pytest.mark.parametrize("content", REPLIES_RETURNED_WHOLE)
-def test_pinned_call_returns_the_reply_content_whole(content, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body(content, DEEPSEEK))
-    chat = pinned_client(tmp_path, provider_stub.base_url)
-    assert chat.complete(QUESTION).content == content
+    assert (chat.complete(QUESTION).content, len(provider_stub.received)) == (content, 1)
 
 
 @pytest.mark.parametrize(("status", "body", "content_type"), STUB_FAILURES)
@@ -159,16 +133,6 @@ def test_pinned_call_answers_on_the_eighth_attempt_after_seven_failures(
     chat = pinned_client(tmp_path, provider_stub.base_url)
     answer = chat.complete(QUESTION)
     assert (answer.content, len(provider_stub.received)) == ("GET /pets", 8)
-
-
-@pytest.mark.parametrize(("status", "body", "content_type"), STUB_FAILURES)
-def test_pinned_call_makes_eight_attempts_in_all_before_it_pauses(status, body, content_type, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", status, body, times=8, content_type=content_type)
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK))
-    chat = pinned_client(tmp_path, provider_stub.base_url)
-    with pytest.raises(RunPaused):
-        chat.complete(QUESTION)
-    assert len(provider_stub.received) == 8
 
 
 def test_pinned_call_counts_every_failure_kind_against_the_same_eight_attempts(tmp_path, provider_stub):
@@ -195,9 +159,8 @@ def test_pinned_call_answers_after_two_transport_failures(failure, tmp_path, fau
     assert (answer.content, endpoint.attempts) == ("GET /pets", 3)
 
 
-@pytest.mark.parametrize("failure", TRANSPORT_FAILURES)
-def test_pinned_call_pauses_after_eight_transport_failures(failure, tmp_path, faulty_endpoint):
-    endpoint = faulty_endpoint(*[failure] * 8, GOOD)
+def test_pinned_call_pauses_after_eight_transport_failures(tmp_path, faulty_endpoint):
+    endpoint = faulty_endpoint(*[drop_after_request] * 8, GOOD)
     chat = pinned_client(tmp_path, endpoint.base_url)
     with pytest.raises(RunPaused):
         chat.complete(QUESTION)

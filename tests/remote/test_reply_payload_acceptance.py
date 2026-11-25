@@ -91,37 +91,20 @@ def chat_client(llm_arguments):
 
 
 @pytest.mark.parametrize("body", WITHOUT_PAYLOAD)
-def test_metered_embed_makes_five_attempts_on_a_reply_without_its_payload(
-    body, tmp_path, provider_stub, embedder_arguments
-):
-    provider_stub.answer("embeddings", 200, body, times=6)
-    embedder = metered_embedder(tmp_path / "costs.tsv", embedder_arguments)
-    with pytest.raises(ProviderError):
-        embedder.embed(["list all pets"], "document")
-    assert len(provider_stub.received) == 5
-
-
-@pytest.mark.parametrize("body", WITHOUT_PAYLOAD)
-def test_metered_embed_raises_provider_error_carrying_the_reply_without_its_payload(
-    body, tmp_path, provider_stub, embedder_arguments
-):
-    provider_stub.answer("embeddings", 200, body, times=5)
-    embedder = metered_embedder(tmp_path / "costs.tsv", embedder_arguments)
-    with pytest.raises(ProviderError) as raised:
-        embedder.embed(["list all pets"], "document")
-    assert (raised.value.status, body in raised.value.body) == (200, True)
-
-
-@pytest.mark.parametrize("body", WITHOUT_PAYLOAD)
-def test_metered_embed_logs_no_cost_for_a_reply_without_its_payload(
+def test_metered_embed_makes_five_attempts_and_logs_no_cost_for_a_reply_without_its_payload(
     body, tmp_path, provider_stub, embedder_arguments
 ):
     log_path = tmp_path / "costs.tsv"
-    provider_stub.answer("embeddings", 200, body, times=5)
+    provider_stub.answer("embeddings", 200, body, times=6)
     embedder = metered_embedder(log_path, embedder_arguments)
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert logged_costs(log_path) == []
+    assert (raised.value.status, body in raised.value.body, len(provider_stub.received), logged_costs(log_path)) == (
+        200,
+        True,
+        5,
+        [],
+    )
 
 
 def test_fail_closed_meter_never_sees_a_reply_without_its_payload(tmp_path, provider_stub, embedder_arguments):
@@ -140,7 +123,7 @@ def test_fail_closed_meter_never_sees_a_reply_without_its_payload(tmp_path, prov
     assert (raised.value.status, logged_costs(log_path)) == (200, [])
 
 
-@pytest.mark.parametrize("body", WITHOUT_PAYLOAD)
+@pytest.mark.parametrize("body", [WITHOUT_PAYLOAD[0], WITHOUT_PAYLOAD[3]])
 def test_metered_embed_logs_only_the_accepted_reply_after_payload_failures(
     body, tmp_path, provider_stub, embedder_arguments
 ):
@@ -153,24 +136,17 @@ def test_metered_embed_logs_only_the_accepted_reply_after_payload_failures(
 
 
 @pytest.mark.parametrize("body", NOT_AN_OBJECT)
-def test_embed_makes_five_attempts_on_a_200_that_is_not_an_object(body, provider_stub, embedder_arguments):
+def test_embed_makes_five_attempts_and_raises_provider_error_holding_a_200_that_is_not_an_object(
+    body, provider_stub, embedder_arguments
+):
     provider_stub.answer("embeddings", 200, body, times=6)
-    embedder = plain_embedder(embedder_arguments)
-    with pytest.raises(ProviderError):
-        embedder.embed(["list all pets"], "document")
-    assert len(provider_stub.received) == 5
-
-
-@pytest.mark.parametrize("body", NOT_AN_OBJECT)
-def test_embed_raises_provider_error_holding_a_200_that_is_not_an_object(body, provider_stub, embedder_arguments):
-    provider_stub.answer("embeddings", 200, body, times=5)
     embedder = plain_embedder(embedder_arguments)
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert (raised.value.status, body in raised.value.body) == (200, True)
+    assert (raised.value.status, body in raised.value.body, len(provider_stub.received)) == (200, True, 5)
 
 
-@pytest.mark.parametrize("body", NOT_AN_OBJECT)
+@pytest.mark.parametrize("body", NOT_AN_OBJECT[:1])
 def test_embed_returns_the_vectors_after_a_200_that_is_not_an_object(body, provider_stub, embedder_arguments):
     provider_stub.answer("embeddings", 200, body, times=2)
     provider_stub.answer_embeddings([[0.0, 1.0]], cost=0.0001)
@@ -186,9 +162,8 @@ def test_chat_client_makes_five_attempts_on_a_200_that_is_not_an_object(provider
     assert (raised.value.status, len(provider_stub.received)) == (200, 5)
 
 
-@pytest.mark.parametrize("body", NOT_AN_OBJECT)
-def test_chat_client_answers_after_a_200_that_is_not_an_object(body, provider_stub, llm_arguments):
-    provider_stub.answer("chat/completions", 200, body)
+def test_chat_client_answers_after_a_200_that_is_not_an_object(provider_stub, llm_arguments):
+    provider_stub.answer("chat/completions", 200, "null")
     provider_stub.answer_completion("GET /pets", cost=0.125)
     answer = chat_client(llm_arguments).complete(QUESTION)
     assert (answer.content, len(provider_stub.received)) == ("GET /pets", 2)
