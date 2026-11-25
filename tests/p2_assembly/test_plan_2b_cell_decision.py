@@ -305,17 +305,25 @@ def test_check_rows_names_a_checked_row_over_the_cap_by_policy_and_operation(ope
 
 
 @pytest.mark.parametrize(
-    ("policy", "serialisation"),
+    ("policy", "serialisation", "named"),
     paired(
         ["inline-stub", "pointers", "budgeted-1k", "deref-control", "budgeted-4k", "budgeted-16k"],
         ["pretty", "minified", "unquoted"],
+        [
+            "w-guru-orders.json#/paths/~1orders/get inline-stub pretty",
+            "w-guru-orders.json#/paths/~1orders/get pointers minified",
+            "w-guru-orders.json#/paths/~1orders/get budgeted-1k unquoted",
+            "w-guru-orders.json#/paths/~1orders/get deref-control pretty",
+            "w-guru-orders.json#/paths/~1orders/get budgeted-4k minified",
+            "w-guru-orders.json#/paths/~1orders/get budgeted-16k unquoted",
+        ],
     ),
 )
 def test_required_failures_names_a_required_row_that_fails_round_trip_under_any_policy(
-    policy, serialisation, operation_row_grid
+    policy, serialisation, named, operation_row_grid
 ):
     rows = [*operation_row_grid.checked_rows(ORDERS_GET), (ORDERS_GET, policy, serialisation, 700, False)]
-    assert required_failures(rows) == [f"{ORDERS_GET} {policy} {serialisation}"]
+    assert required_failures(rows) == [named]
 
 
 def test_required_failures_names_every_failure_in_combination_across_operations_in_input_order(operation_row_grid):

@@ -140,14 +140,20 @@ def test_retriever_never_returns_a_candidate_its_inputs_exclude(
     assert sorted(hit.position for hit in ranked) == admitted
 
 
-# The full order per level, k cutting its head; k is paired with a level (0, one, the whole count, a head of
-# two), so each level and each k appears once and the hybrid is read at a cut that is not the whole order.
-FULL_ORDER = {"dense": [1, 3, 0, 2], "bm25-default": [2, 3, 1, 0], "bm25-ident": [2, 3, 1, 0], "hybrid": [1, 3, 2, 0]}
-
-
-@pytest.mark.parametrize(("retriever_level", "k"), paired(LEVELS, [0, 1, 5, 2]))
-def test_retriever_returns_the_best_k_candidates_best_first(retriever_level, ranked_corpus, k):
+# The best k candidates per level, each with its hand-written order: k is paired with a level (0, one, past the
+# whole count of 4, a head of two), so each level and each k appears once and the hybrid is read at a cut that is
+# not the whole order.
+@pytest.mark.parametrize(
+    ("retriever_level", "k", "expected"),
+    [
+        pytest.param("dense", 0, [], id="dense-k-0"),
+        pytest.param("bm25-default", 1, [2], id="bm25-default-k-1"),
+        pytest.param("bm25-ident", 5, [2, 3, 1, 0], id="bm25-ident-k-past-the-count"),
+        pytest.param("hybrid", 2, [1, 3], id="hybrid-k-2"),
+    ],
+)
+def test_retriever_returns_the_best_k_candidates_best_first(retriever_level, k, expected, ranked_corpus):
     retriever = build_retriever(retriever_level, ranked_corpus.embedder)
     retriever.index(ranked_corpus.entries)
     ranked = retriever.retrieve(ranked_corpus.query, k, candidates={0, 1, 2, 3}, explicit=[], extracted=[])
-    assert [hit.position for hit in ranked] == FULL_ORDER[retriever_level][:k]
+    assert [hit.position for hit in ranked] == expected
