@@ -15,9 +15,9 @@ test triggered the build, so the result does not depend on run order or on how x
 """
 
 import contextlib
-import os
 
 import pytest
+from build_once import BUILD_CPU_SECONDS, measure_cpu_seconds
 
 CORPUS_FIXTURES = frozenset({"corpus_root"})
 CASE_BUDGET = 16
@@ -39,13 +39,8 @@ def is_exempt_from_cpu_limit(item):
     return item.get_closest_marker("realdata") is not None or item.get_closest_marker("p1") is not None
 
 
-def cpu_seconds():
-    times = os.times()
-    return times.user + times.system + times.children_user + times.children_system
-
-
 def fail_if_corpus_unmarked(item):
-    requested = CORPUS_FIXTURES.intersection(getattr(item, "fixturenames", ()))
+    requested = CORPUS_FIXTURES.intersection(item.fixturenames)
     if requested and item.get_closest_marker("realdata") is None:
         pytest.fail(
             f"real-data-in-gate: {item.nodeid} requests {', '.join(sorted(requested))}, which loads the real corpus, "
@@ -55,7 +50,7 @@ def fail_if_corpus_unmarked(item):
         )
 
 
-def fail_if_shared_build_is_heavy(item):
+def fail_heavy_shared_build(item):
     if is_exempt_from_cpu_limit(item):
         return
     costs = item.config.stash.get(BUILD_COSTS, {})
@@ -72,10 +67,10 @@ def fail_if_shared_build_is_heavy(item):
 
 
 @contextlib.contextmanager
-def limited_cpu(item, phase):
-    start = cpu_seconds()
+def limit_cpu(item, phase):
+    start = measure_cpu_seconds()
     yield
-    used = cpu_seconds() - start
+    used = measure_cpu_seconds() - start
     if used > CPU_LIMIT_SECONDS and not is_exempt_from_cpu_limit(item):
         pytest.fail(
             f"heavy-setup: the {phase} phase of {item.nodeid} used {used:.1f} CPU seconds, over the "
@@ -88,15 +83,15 @@ def limited_cpu(item, phase):
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_setup(item):
     fail_if_corpus_unmarked(item)
-    with limited_cpu(item, "setup"):
+    with limit_cpu(item, "setup"):
         result = yield
-        fail_if_shared_build_is_heavy(item)
+        fail_heavy_shared_build(item)
     return result
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_call(item):
-    with limited_cpu(item, "call"):
+    with limit_cpu(item, "call"):
         return (yield)
 
 
@@ -108,17 +103,21 @@ def pytest_fixture_setup(fixturedef, request):
     stash = request.config.stash
     open_builds = stash.setdefault(OPEN_BUILDS, [])
     open_builds.append(0.0)
-    start = cpu_seconds()
+    builds_seen = len(BUILD_CPU_SECONDS)
+    start = measure_cpu_seconds()
     try:
         return (yield)
     finally:
-        total = cpu_seconds() - start
-        stash.setdefault(BUILD_COSTS, {})[fixturedef] = total - open_builds.pop()
+        total = measure_cpu_seconds() - start
+        # build_once under xdist loads a value another worker built: the cost it recorded beside the value is the
+        # build's, whichever worker ran it.
+        recorded = max(BUILD_CPU_SECONDS[builds_seen:], default=0.0)
+        stash.setdefault(BUILD_COSTS, {})[fixturedef] = max(total - open_builds.pop(), recorded)
         if open_builds:
             open_builds[-1] += total
 
 
-def named_spec_items(item):
+def list_named_spec_items(item):
     return [
         arg
         for marker in item.own_markers
@@ -138,7 +137,7 @@ def pytest_itemcollected(item):
     function = item.nodeid.partition("[")[0]
     cases = item.config.stash.setdefault(CASES, {})
     count, _budget = cases.get(function, (0, 0))
-    cases[function] = (count + 1, CASE_BUDGET + len(named_spec_items(item)))
+    cases[function] = (count + 1, CASE_BUDGET + len(list_named_spec_items(item)))
 
 
 def pytest_collection_modifyitems(config):
