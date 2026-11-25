@@ -129,6 +129,12 @@ def test_a_missing_copy_is_built_from_the_corpus_when_the_corpus_is_there(hand_b
     assert (ensure_copies(), (hand_big_corpus / "chain.json.gz").is_file()) == (True, True)
 
 
+def test_copies_already_on_disk_are_ready_without_the_corpus(hand_big_corpus):
+    hand_big_corpus.mkdir()
+    (hand_big_corpus / "chain.json.gz").write_bytes(b"")
+    assert (ensure_copies(), (hand_big_corpus / "chain.json.gz").read_bytes()) == (True, b"")  # not built again
+
+
 def test_a_built_copy_renders_the_pinned_operation_as_the_document_does(hand_big_corpus, capsys):
     ensure_copies()
     full = OpenApiAdapter().build(copy.deepcopy(CHAIN_DOCUMENT), "chain.json", "0" * 64)

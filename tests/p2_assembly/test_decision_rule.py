@@ -73,7 +73,7 @@ from decision_stub import (
 )
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
 
-from p2_assembly.decision import IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
+from p2_assembly.decision import Decision, IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.plan_2b import Cell
 from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE
@@ -785,3 +785,8 @@ def test_contrast_bounds_do_not_depend_on_the_other_cells(run_decision):
 def test_report_names_the_default_cell(run_decision):
     decision = run_decision()
     assert POINTERS.label in report(decision)
+
+
+def test_report_of_an_incomplete_decision_says_there_is_no_default_and_why():
+    decision = Decision(state="paused", reason="the six-cell stage paused at a gpt-oss call")
+    assert report(decision) == "no default: the six-cell stage paused at a gpt-oss call"
