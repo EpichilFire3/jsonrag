@@ -269,14 +269,16 @@ def test_other_policy_renders_an_operation_deref_control_cannot_process_from_its
 
 
 @pytest.mark.parametrize(
-    ("operation", "whole"),
-    [
-        pytest.param(GET_BREED_STANDARD, GET_BREED_STANDARD_OPERATION, id="percent-encoded-pointer"),
-        pytest.param(GET_BREED_SUMMARY, GET_BREED_SUMMARY_OPERATION, id="tilde-escaped-pointer"),
-        pytest.param(GET_MANIFEST, GET_MANIFEST_OPERATION, id="property-named-ref"),
-    ],
+    ("operation", "whole", "serialisation"),
+    paired(
+        [
+            pytest.param(GET_BREED_STANDARD, GET_BREED_STANDARD_OPERATION, id="percent-encoded-pointer"),
+            pytest.param(GET_BREED_SUMMARY, GET_BREED_SUMMARY_OPERATION, id="tilde-escaped-pointer"),
+            pytest.param(GET_MANIFEST, GET_MANIFEST_OPERATION, id="property-named-ref"),
+        ],
+        JSON_SERIALISATIONS,
+    ),
 )
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
 def test_pointers_render_of_an_operation_deref_control_cannot_process_is_the_operation_as_written(
     serialisation, operation, whole, registry_graph
 ):

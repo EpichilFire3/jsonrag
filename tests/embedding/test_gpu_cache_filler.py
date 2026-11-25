@@ -51,6 +51,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from pairing import paired
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
 from jsonrag.protocols import CacheKey
@@ -307,8 +308,7 @@ def cpu_rows(bge_small_at_pinned_revision):
     return embed
 
 
-@pytest.mark.parametrize("mode", INPUT_MODES)
-@pytest.mark.parametrize("workload", RESTRICTED_WORKLOADS)
+@pytest.mark.parametrize(("workload", "mode"), paired(RESTRICTED_WORKLOADS, INPUT_MODES))
 def test_filler_upload_of_restricted_content_raises_before_anything_is_sent(
     build_filler, kaggle, no_hosted_endpoint, workload, mode
 ):

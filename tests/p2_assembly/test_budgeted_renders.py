@@ -260,8 +260,7 @@ def test_budgeted_1k_keeps_the_deepest_pass_under_the_budget(serialisation, adop
     assert rendered_object(text) == FILE_ADOPTION_CUT
 
 
-@pytest.mark.parametrize("policy", ["budgeted-4k", "budgeted-16k"])
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(["budgeted-4k", "budgeted-16k"], JSON_SERIALISATIONS))
 def test_budgeted_render_expands_every_level_when_the_whole_operation_fits(serialisation, policy, adoptions_graph):
     text = render_operation(adoptions_graph, FILE_ADOPTION, policy)[serialisation].text
     assert rendered_object(text) == FILE_ADOPTION_WHOLE

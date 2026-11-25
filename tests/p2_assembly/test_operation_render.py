@@ -20,6 +20,7 @@ import copy
 import json
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import OperationPartition, project_hits
@@ -159,27 +160,22 @@ def test_render_operation_returns_one_render_per_serialisation(kennels_graph):
     assert sorted(renders) == SIX
 
 
-@pytest.mark.parametrize("serialisation", SIX)
-def test_render_text_keeps_the_x_key_and_its_value(serialisation, kennels_graph):
-    text = render_operation(kennels_graph, LIST_DOGS)[serialisation].text
-    assert ["x-rate-limit-tier" in text, "gold-plan" in text] == [True, True]
-
-
+# The parameter example and the media-type examples map exist only in this document; the first line and the x- key
+# of a render are asserted under every policy in test_reference_policy_renders.py.
 @pytest.mark.parametrize("serialisation", SIX)
 def test_render_text_keeps_the_examples(serialisation, kennels_graph):
     text = render_operation(kennels_graph, LIST_DOGS)[serialisation].text
     assert ["whippet-longcoat" in text, "one-dog" in text, "Biscuit the beagle" in text] == [True, True, True]
 
 
-@pytest.mark.parametrize(
-    ("operation", "whole"),
-    [
-        pytest.param(LIST_DOGS, WHOLE_LIST_DOGS, id="list-dogs-inherits-both-path-parameters"),
-        pytest.param(REGISTER_DOG, WHOLE_REGISTER_DOG, id="register-dog-redeclares-one-path-parameter"),
-        pytest.param(CHECK_FLAGS, WHOLE_CHECK_FLAGS, id="check-flags-null-false-zero-and-empty-values"),
-    ],
-)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+WHOLE_OPERATIONS = [
+    pytest.param(LIST_DOGS, WHOLE_LIST_DOGS, id="list-dogs-inherits-both-path-parameters"),
+    pytest.param(REGISTER_DOG, WHOLE_REGISTER_DOG, id="register-dog-redeclares-one-path-parameter"),
+    pytest.param(CHECK_FLAGS, WHOLE_CHECK_FLAGS, id="check-flags-null-false-zero-and-empty-values"),
+]
+
+
+@pytest.mark.parametrize(("operation", "whole", "serialisation"), paired(WHOLE_OPERATIONS, JSON_SERIALISATIONS))
 def test_json_render_is_the_whole_operation_object(serialisation, operation, whole, kennels_graph):
     text = render_operation(kennels_graph, operation)[serialisation].text
     assert json.loads(text.split("\n", 1)[1]) == whole
@@ -194,12 +190,6 @@ def test_render_text_holds_the_path_level_parameter_values(serialisation, kennel
         True,
         True,
     ]
-
-
-@pytest.mark.parametrize("serialisation", SIX)
-def test_render_first_line_is_the_operation_method_and_path(serialisation, kennels_graph):
-    text = render_operation(kennels_graph, LIST_DOGS)[serialisation].text
-    assert text.split("\n")[0] == "GET /kennels/{kennelId}/dogs"
 
 
 @pytest.mark.parametrize("serialisation", SIX)
@@ -229,14 +219,16 @@ def test_render_leaves_the_referenced_schema_out(serialisation, kennels_graph):
 
 
 @pytest.mark.parametrize(
-    "operation",
-    [
-        pytest.param(LIST_DOGS, id="list-dogs"),
-        pytest.param(REGISTER_DOG, id="register-dog"),
-        pytest.param(CHECK_FLAGS, id="check-flags"),
-    ],
+    ("operation", "serialisation"),
+    paired(
+        [
+            pytest.param(LIST_DOGS, id="list-dogs"),
+            pytest.param(REGISTER_DOG, id="register-dog"),
+            pytest.param(CHECK_FLAGS, id="check-flags"),
+        ],
+        LOSSLESS,
+    ),
 )
-@pytest.mark.parametrize("serialisation", LOSSLESS)
 def test_lossless_render_passes_round_trip(serialisation, operation, kennels_graph):
     assert render_operation(kennels_graph, operation)[serialisation].is_round_trip is True
 

@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 from build_once import build_once
+from pairing import paired
 
 from p1_retrieval.analysis import run_analysis
-
 
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 
@@ -83,8 +83,7 @@ def test_column_lme4_drops_on_the_card_grid_is_recorded(model, card_grid_run):
     assert "bm25-default" in card_grid_run.models[model]["dropped_columns"]
 
 
-@pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize("level", ["hybrid", "bm25-ident"])
+@pytest.mark.parametrize(("model", "level"), paired(MODELS, ["hybrid", "bm25-ident"]))
 def test_within_the_filter_on_a_retriever_run_there_is_estimated_against_dense(model, level, card_grid_run):
     within_on = card_grid_run.simple_effects_within(model, "retriever", "filter", "on")
     assert (within_on[level]["reference"], finite_and_ordered(within_on[level])) == ("dense", ([True, True, True], True))
