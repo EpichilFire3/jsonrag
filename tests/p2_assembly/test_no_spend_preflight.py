@@ -33,24 +33,29 @@ timeout. A step that meets the guard raises its OffMachineRequest unchanged, not
 import json
 import os
 import random
+import re
 import socket
 import subprocess
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, read_ceiling
+from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, EstimatorStopped, read_ceiling
 from p2_assembly.gates import read_gate_record
 from p2_assembly.preflight import (
     OffMachineRequest,
+    PreflightFailed,
     PreflightRecord,
     refuse_hub_downloads,
     refuse_off_machine,
     run_bounded,
     run_preflight,
+    run_stage_2b_worst_case,
+    unmeasured_ceiling,
 )
+from p2_assembly.plan_2b import HarnessBugError
 from p2_assembly.prompts import hash_factual_prompt
 
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -240,3 +245,59 @@ def test_preflight_step_that_leaves_the_machine_raises_off_machine_request_uncha
 
     with refuse_off_machine(), pytest.raises(OffMachineRequest):
         run_bounded("2b", "render", "a step that calls out", leave_the_machine)
+
+
+def test_the_2b_render_step_fails_naming_a_render_harness_bug(
+    pets_corpus, hand_plan, hand_phase_0, model_counter, monkeypatch
+):
+    def refuse(*_):
+        raise HarnessBugError("a render the harness cannot make")
+
+    monkeypatch.setattr("p2_assembly.preflight.render_task_texts", refuse)
+    with pytest.raises(PreflightFailed, match="2b render: a render the harness cannot make"):
+        run_stage_2b_worst_case(pets_corpus, hand_plan, hand_phase_0, model_counter)
+
+
+def test_the_grader_step_grades_a_task_on_a_minimal_request_when_its_pattern_cannot_be_drawn(
+    pets_corpus, hand_plan, hand_phase_0, model_counter, monkeypatch
+):
+    def reject(_gold):
+        raise re.error("bad escape \\p at position 0")
+
+    monkeypatch.setattr(hand_phase_0, "build_gold_request", reject)
+    fallbacks = []
+    run_stage_2b_worst_case(pets_corpus, hand_plan, hand_phase_0, model_counter, fallbacks)
+    assert fallbacks == [task.query_id for task in hand_plan.request_tasks]
+
+
+def run_preflight_over_no_steps(corpus, plan, tmp_path, monkeypatch, estimate):
+    """run_preflight over the hand plan with both stages' worst-case steps replaced by none and stage 2a's estimator
+    by `estimate`: the preflight's own checks of what the estimator returned or raised."""
+    monkeypatch.setattr("p2_assembly.preflight.run_stage_2a_worst_case", lambda *_, **__: [])
+    monkeypatch.setattr("p2_assembly.preflight.run_stage_2b_worst_case", lambda *_, **__: [])
+    monkeypatch.setattr("p2_assembly.preflight.estimate_stage_2a", estimate)
+    plan_path = tmp_path / "plan_2b.json"
+    plan_path.write_text(json.dumps(asdict(plan)), encoding="utf-8")
+    (tmp_path / "preflight").mkdir()
+    return run_preflight(
+        plan_path, tmp_path / "preflight", tmp_path / "ceiling.json", corpus=corpus, documents=[SMALL_W_GURU]
+    )
+
+
+@pytest.mark.usefixtures("cheap_preflight")
+def test_preflight_fails_when_the_stage_2a_estimator_stops(pets_corpus, hand_plan, tmp_path, monkeypatch):
+    def stop(*_, **__):
+        raise EstimatorStopped("the estimator stopped on a lower bound over its limit")
+
+    with pytest.raises(PreflightFailed, match="the estimator stopped on a lower bound over its limit"):
+        run_preflight_over_no_steps(pets_corpus, hand_plan, tmp_path, monkeypatch, stop)
+
+
+@pytest.mark.usefixtures("cheap_preflight")
+def test_preflight_fails_when_stage_2a_ceiling_is_above_its_maximum(pets_corpus, hand_plan, tmp_path, monkeypatch):
+    def over(*_, **__):
+        record = unmeasured_ceiling()
+        return replace(record, ceiling_minutes=record.maximum_minutes + 1)
+
+    with pytest.raises(PreflightFailed, match="stage 2a's ceiling is above its maximum"):
+        run_preflight_over_no_steps(pets_corpus, hand_plan, tmp_path, monkeypatch, over)
