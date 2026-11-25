@@ -66,7 +66,10 @@ def test_guru_query_carries_the_gold_pointer_equivalents_author_and_quartile_its
         tmp_path / "w-guru" / "gold_equiv.jsonl",
         [{"id": "guru-0001", "equiv": [[["POST", "/v2/refunds"]]]}, {"id": "guru-0002", "equiv": [[]]}],
     )
-    sample = {"docs": [{"doc": "stripe.json", "quartile": 2}], "expansion_2026_11_11": {"docs": [{"doc": "twilio.json", "quartile": 4}]}}
+    sample = {
+        "docs": [{"doc": "stripe.json", "quartile": 2}],
+        "expansion_2026_11_11": {"docs": [{"doc": "twilio.json", "quartile": 4}]},
+    }
     (tmp_path / "w-guru" / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
     queries = load_queries("w-guru", root=tmp_path)
     assert [
@@ -117,7 +120,9 @@ def write_soc_corpus(root, service_directories):
     )
 
 
-def test_soc_query_is_scoped_to_the_service_files_of_its_domain_and_takes_its_gold_files_from_the_resolved_rows(tmp_path):
+def test_soc_query_is_scoped_to_the_service_files_of_its_domain_and_takes_its_gold_files_from_the_resolved_rows(
+    tmp_path,
+):
     write_soc_corpus(tmp_path, ["svc1", "svc2"])
     queries = load_queries("w-soc", root=tmp_path)
     assert [(query.id, query.scope, [gold.files for gold in query.gold]) for query in queries] == [

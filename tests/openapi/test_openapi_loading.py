@@ -167,7 +167,11 @@ def test_json_unit_records_have_a_null_source_position(tmp_path, build_loaded):
     ],
 )
 def test_yaml_scalars_load_under_yaml_1_2_rules(scalar, value, tmp_path):
-    write(tmp_path, "scalars.yaml", "openapi: 3.0.3\ninfo: {title: Pets, version: 1.0.0}\npaths: {}\nx-value: " + scalar + "\n")
+    write(
+        tmp_path,
+        "scalars.yaml",
+        "openapi: 3.0.3\ninfo: {title: Pets, version: 1.0.0}\npaths: {}\nx-value: " + scalar + "\n",
+    )
     source = load(tmp_path, "scalars.yaml")
     assert source.document["x-value"] == value
 

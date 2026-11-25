@@ -501,9 +501,7 @@ def projection_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding
 
 @pytest.fixture(scope="module")
 def failing_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run):
-    return scratch_run(
-        tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, "failing", fail_first_batch
-    )
+    return scratch_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, "failing", fail_first_batch)
 
 
 @pytest.fixture(scope="module")
@@ -542,9 +540,7 @@ def w_big_cached(hand_corpus, build_loaded, bge_small, embedding_cache, normal_r
         if summary.cell.retriever in REMOTE_RETRIEVERS
     }
     builds = sorted(embedding, key=lambda build: build.id)
-    documents = dict.fromkeys(
-        text for build in builds for entry in Piece(build, graph, window).texts for text in entry
-    )
+    documents = dict.fromkeys(text for build in builds for entry in Piece(build, graph, window).texts for text in entry)
     queries = dict.fromkeys(
         query.text for query in load_queries("w-big", root=hand_corpus) if query.doc == w_big_document
     )
@@ -743,9 +739,7 @@ def test_pool_of_one_answers_each_w_guru_query_as_its_own_scope_does(cell, norma
     [pytest.param("w-guru", "grid", id="w-guru"), pytest.param("w-rest", "confirmation", id="w-rest")],
 )
 def test_single_document_row_counts_the_operations_of_its_own_document(workload, stage, normal_run, corpus_slice):
-    counted = {
-        (row.document, row.doc_ops) for row in normal_run.outcome.rows[stage] if row.workload == workload
-    }
+    counted = {(row.document, row.doc_ops) for row in normal_run.outcome.rows[stage] if row.workload == workload}
     assert counted == set(corpus_slice.operations[workload].items())
 
 

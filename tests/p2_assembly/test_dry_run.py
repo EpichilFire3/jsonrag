@@ -246,7 +246,9 @@ def test_dry_run_prices_each_call_at_phase_0s_p95_not_the_dry_runs_largest_outpu
     list_pinned_endpoints(openrouter_stub, INPUT_PRICE, OUTPUT_PRICE)
     record = run_gate_dry_run()
     p95 = read_output_p95()
-    assert {p.model: p.output_tokens_per_call for p in record.projections} == {p.model: p95[p.model] for p in record.projections}
+    assert {p.model: p.output_tokens_per_call for p in record.projections} == {
+        p.model: p95[p.model] for p in record.projections
+    }
 
 
 def test_dry_run_prices_output_tokens_at_the_listed_output_price(openrouter_stub, run_gate_dry_run):

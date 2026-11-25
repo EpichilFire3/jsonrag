@@ -60,9 +60,7 @@ def unit_segments(graph):
 def held_leaf_segments(graph, leaf_segment):
     """One leaf segment per value a unit of the graph holds, at the value's path relative to the unit's
     root."""
-    return [
-        leaf_segment(unit.id, path) for unit in graph.units for path in (*unit.filterable, *unit.text, *unit.other)
-    ]
+    return [leaf_segment(unit.id, path) for unit in graph.units for path in (*unit.filterable, *unit.text, *unit.other)]
 
 
 def nonconforming(builder, documents):
