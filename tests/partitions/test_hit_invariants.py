@@ -14,7 +14,7 @@ here.
 
 import pytest
 from edge_documents import TILDE_SLASH_AND_BRACES, UNICODE_AND_CONTROL_CHARACTERS
-from hand_documents import EMPTY_AND_NULL, ESCAPES, NO_PATHS, PETSTORE_3, REFERENCES, SWAGGER_2, UNICODE_3_1
+from hand_documents import EMPTY_AND_NULL, ESCAPES, NO_PATHS, PETSTORE_3, SWAGGER_2, UNICODE_3_1
 
 from jsonrag.contracts import Hit
 from p1_retrieval.chunkers import cut_windows, split_recursive_json
@@ -45,7 +45,7 @@ CASES = [
     pytest.param(window_512, EMPTY_AND_NULL, id="window-512-empty-null-false-and-empty-string"),
     pytest.param(window_512, SWAGGER_2, id="window-512-swagger-2-0"),
     pytest.param(window_512, TILDE_SLASH_AND_BRACES, id="window-512-tilde-slash-and-braces"),
-    pytest.param(window_512, REFERENCES, id="window-512-references"),
+    pytest.param(window_512, UNICODE_AND_CONTROL_CHARACTERS, id="window-512-unicode-and-control"),
     pytest.param(recursive_json, EMPTY_AND_NULL, id="recursive-json-empty-null-false-and-empty-string"),
     pytest.param(recursive_json, SWAGGER_2, id="recursive-json-swagger-2-0"),
     pytest.param(recursive_json, UNICODE_AND_CONTROL_CHARACTERS, id="recursive-json-unicode-and-control"),
