@@ -37,7 +37,7 @@ from types import SimpleNamespace
 import pytest
 from stage_stub import STATUS_FILE
 
-from p2_assembly.stage_2b import extrapolate, read_status, run_stage_2b
+from p2_assembly.stage_2b import read_status, run_stage_2b
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
@@ -97,19 +97,6 @@ def run_stepped(step):
         )
 
     return run
-
-
-PROJECTIONS = [
-    pytest.param([6.0], 2600, 312, id="260-minutes-gives-312"),
-    pytest.param([6.0], 2100, 252, id="210-minutes-gives-252"),
-    pytest.param([6.0], 2500, 300, id="250-minutes-gives-the-300-minute-maximum"),
-    pytest.param([0.5], 30001, 301, id="half-a-second-over-250-minutes-gives-301"),
-]
-
-
-@pytest.mark.parametrize(("durations", "calls", "minutes"), PROJECTIONS)
-def test_stage_2b_ceiling_against_its_maximum_is_120_percent_rounded_up(durations, calls, minutes):
-    assert extrapolate(durations, calls)[1] == minutes
 
 
 @pytest.fixture

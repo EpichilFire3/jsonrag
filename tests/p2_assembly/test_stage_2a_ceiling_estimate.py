@@ -163,6 +163,7 @@ def hand_record(steps):
         pytest.param(600.0, 12, id="ten-minutes-gives-twelve"),
         pytest.param(610.0, 13, id="part-of-a-minute-rounds-up"),
         pytest.param(1.0, 1, id="one-second-gives-one-minute"),
+        pytest.param(15000.0, 300, id="estimate-250-minutes-gives-the-300-minute-stage-2a-maximum"),
     ],
 )
 def test_ceiling_is_120_percent_of_the_estimate_rounded_up_to_the_whole_minute(estimate_seconds, minutes):

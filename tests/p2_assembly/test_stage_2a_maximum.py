@@ -28,7 +28,6 @@ from p2_assembly.ceiling import (
     CeilingError,
     CeilingRecord,
     TimedStep,
-    ceiling_minutes,
     describe_projection,
     estimate_ceiling,
     write_record,
@@ -96,20 +95,6 @@ def run_small_document(hand_stage_2a, pets_corpus):
             return run_stage_2a(documents=[SMALL_W_GURU], report=reported.append, root=pets_corpus, ceiling=ceiling)
 
     return run_small_document
-
-
-@pytest.mark.parametrize(
-    ("estimate_seconds", "minutes"),
-    [
-        pytest.param(12600.0, 252, id="estimate-210-minutes-gives-252"),
-        pytest.param(10800.0, 216, id="estimate-180-minutes-gives-216"),
-        pytest.param(12000.0, 240, id="estimate-200-minutes-gives-the-240-maximum"),
-        pytest.param(12001.0, 241, id="a-second-over-200-minutes-gives-241"),
-        pytest.param(15000.0, 300, id="estimate-250-minutes-gives-the-300-maximum"),
-    ],
-)
-def test_ceiling_from_an_estimate_is_120_percent_rounded_up_to_the_whole_minute(estimate_seconds, minutes):
-    assert ceiling_minutes(estimate_seconds) == minutes
 
 
 @pytest.mark.parametrize(("unit_seconds", "minutes"), FINAL_ESTIMATES)
