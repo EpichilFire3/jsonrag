@@ -78,9 +78,7 @@ def test_path_fragment_leaves_only_segments_of_operations_whose_path_contains_it
         pytest.param("add a POST under /pets", [1, 6, 7, 8], id="method-and-path"),
     ],
 )
-def test_terms_of_different_kinds_leave_only_segments_of_operations_meeting_every_one(
-    segment_filter, query, expected
-):
+def test_terms_of_different_kinds_leave_only_segments_of_operations_meeting_every_one(segment_filter, query, expected):
     assert sorted(segment_filter.select(query).candidates) == expected
 
 
