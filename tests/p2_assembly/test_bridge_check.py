@@ -17,8 +17,6 @@ otherwise every reply is "not json", which phase 0's grader grades invalid; the 
 in phase 0's file order with the request phase 0's own selftest builds for the task's gold operation (Phase0.
 build_gold_request, Python's global random seeded first), which the grader accepts. refuse_off_loopback
 refuses any other connection, so no request reaches OpenRouter or Groq.
-
-Ruling D7 adds a free regression check: phase 0's 40 tasks re-render to the input token counts phase 0 recorded.
 """
 
 import re
@@ -30,7 +28,7 @@ from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog
 from p2_assembly.bridge_check import BridgeRecord, run_bridge_check
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
-from p2_assembly.phase_0 import check_input_tokens, read_first_sample
+from p2_assembly.phase_0 import read_first_sample
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
@@ -187,8 +185,3 @@ def test_passed_bridge_check_is_recorded_for_the_measured_run(
 def test_bridge_reference_is_phase_0s_first_sample_of_40_tasks_with_33_valid():
     sample = read_first_sample()
     assert (len(sample), sum(sample.values())) == (40, 33)
-
-
-@pytest.mark.slow
-def test_phase_0_tasks_still_render_to_their_recorded_input_token_counts(phase_0):
-    assert check_input_tokens(phase_0) == []

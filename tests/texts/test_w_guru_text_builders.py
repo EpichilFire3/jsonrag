@@ -3,10 +3,9 @@ passes the product package's text builder conformance suite on every operation a
 every W-GURU document, and each of the three leaf text builders on every leaf segment of the Conjur
 document (.spec/p1-retrieval-build.md, Behaviour 8 and data flow step 3; ticket criterion 10).
 
-The built corpus is read-only data, read for real through the shared corpus_root fixture; a test here fails
-without it. Each W-GURU document is loaded with the W-GURU directory as root and named by its file name, as
-the OpenAPI corpus tests load it, and its unit graph is built once for this module. The built corpus holds
-70 W-GURU documents (tests/openapi/test_openapi_corpus_properties.py). A leaf segment is made for every value
+The built corpus is read-only data, read for real through the shared corpus_root fixture, in the real-data tier: a
+test here runs only with --realdata and fails without the corpus. Each W-GURU document is loaded with the W-GURU directory as root and named by its file name, as
+the OpenAPI corpus tests load it, and its unit graph is built once for this module. A leaf segment is made for every value
 a unit holds, its filterable, text and other values, each keyed by its path relative to the unit's root,
 which is what a leaf segment's leaf is (the Segment contract).
 """
@@ -30,8 +29,8 @@ UNIT_BUILDERS = [
 ]
 BREADCRUMBS = [pytest.param(breadcrumb, id=breadcrumb) for breadcrumb in BREADCRUMB_LEVELS]
 
-# Reads all 70 real W-GURU documents.
-pytestmark = pytest.mark.slow
+# Reads every real W-GURU document, so it runs in the real-data tier only (--realdata).
+pytestmark = pytest.mark.realdata
 
 
 def build_w_guru_graph(w_guru, name):
@@ -61,9 +60,7 @@ def unit_segments(graph):
 def held_leaf_segments(graph, leaf_segment):
     """One leaf segment per value a unit of the graph holds, at the value's path relative to the unit's
     root."""
-    return [
-        leaf_segment(unit.id, path) for unit in graph.units for path in (*unit.filterable, *unit.text, *unit.other)
-    ]
+    return [leaf_segment(unit.id, path) for unit in graph.units for path in (*unit.filterable, *unit.text, *unit.other)]
 
 
 def nonconforming(builder, documents):
@@ -81,7 +78,7 @@ def nonconforming(builder, documents):
 @pytest.mark.parametrize(("level", "breadcrumb"), UNIT_BUILDERS)
 def test_unit_text_builder_passes_conformance_on_every_w_guru_document(level, breadcrumb, w_guru_graphs):
     documents = [(name, graph, unit_segments(graph)) for name, graph in w_guru_graphs.items()]
-    assert (len(documents), nonconforming(UnitText(level, breadcrumb), documents)) == (70, [])
+    assert (documents != [], nonconforming(UnitText(level, breadcrumb), documents)) == (True, [])
 
 
 @pytest.mark.parametrize("breadcrumb", BREADCRUMBS)

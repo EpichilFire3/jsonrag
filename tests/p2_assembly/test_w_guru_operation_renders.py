@@ -20,7 +20,8 @@ from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import OperationPartition, project_hits
 from p2_assembly.operation import render_operation
 
-pytestmark = pytest.mark.slow  # renders every operation of every W-GURU document of the built corpus
+# Renders every operation of every real W-GURU document, so it runs in the real-data tier only (--realdata).
+pytestmark = pytest.mark.realdata
 
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 LOSSLESS = ["pretty", "minified", "unquoted"]

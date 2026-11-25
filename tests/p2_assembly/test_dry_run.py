@@ -15,8 +15,9 @@ cause (requirements 36 and 38: the run stops). A pinned provider that never answ
 dry run with no record written (requirements 39 and 45). Each call keeps the usage its reply reported, in the dry run's
 own cache too, so a rerun answered from that cache projects as the first run did. The record carries the factual prompt's hash.
 
-The plan is the committed plan_2b.json and the inventory is built from it over the built corpus (gate_inputs in
-tests/p2_assembly/conftest.py). Token counts come from the harness's model_counter, which counts every text as 50,001
+The plan is the hand plan of tests/p2_assembly/conftest.py (hand_plan: three request and three factual tasks on the
+pets document, so the draw of two of each kind has tasks to draw) and the inventory is built from it over the hand corpus
+(hand_inventory), with phase 0's harness over that corpus. Token counts come from the harness's model_counter, which counts every text as 50,001
 under DeepSeek's tokenizer, 50,002 under Gemma's and 50,003 under gpt-oss-20b's, so no tokenizer is loaded and each
 distinct text the projection prices carries that model's count.
 
@@ -31,6 +32,7 @@ output is still priced at phase 0's p95 for its model.
 import json
 import re
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 from gate_stub import (
@@ -46,13 +48,12 @@ from jsonrag_eval.pinned import RunPaused
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.dry_run import DryRunRecord, run_dry_run
 from p2_assembly.factual_tasks import derive_task_id
-from p2_assembly.phase_0 import read_output_p95
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError, GateStopped, read_gate_record, require_gates
+from p2_assembly.phase_0 import read_output_p95
 from p2_assembly.plan_2b import ANCHOR
 from p2_assembly.prompts import hash_factual_prompt
 
-# slow: the inventory the dry run prices is built over the built corpus
-pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("refuse_off_loopback")]
+pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
 HARD_CAP = 3.0
 MODEL_TOKENS = {DEEPSEEK: 50_001, GEMMA: 50_002, GPT_OSS: 50_003}
@@ -80,6 +81,12 @@ MODELS = [
     pytest.param(GEMMA, id="gemma-4-31b"),
     pytest.param(GPT_OSS, id="gpt-oss-20b"),
 ]
+
+
+@pytest.fixture(scope="module")
+def gate_inputs(hand_plan, hand_inventory):
+    """The plan and the inventory the dry run prices: the hand ones."""
+    return SimpleNamespace(plan=hand_plan, inventory=hand_inventory)
 
 
 @pytest.fixture
@@ -239,7 +246,9 @@ def test_dry_run_prices_each_call_at_phase_0s_p95_not_the_dry_runs_largest_outpu
     list_pinned_endpoints(openrouter_stub, INPUT_PRICE, OUTPUT_PRICE)
     record = run_gate_dry_run()
     p95 = read_output_p95()
-    assert {p.model: p.output_tokens_per_call for p in record.projections} == {p.model: p95[p.model] for p in record.projections}
+    assert {p.model: p.output_tokens_per_call for p in record.projections} == {
+        p.model: p95[p.model] for p in record.projections
+    }
 
 
 def test_dry_run_prices_output_tokens_at_the_listed_output_price(openrouter_stub, run_gate_dry_run):
@@ -300,3 +309,9 @@ def test_passed_dry_run_is_recorded_for_the_measured_run(tmp_path, run_gate_dry_
         require_gates(tmp_path / "gates")
     message = str(refused.value)
     assert (DRY_RUN in message, BRIDGE_CHECK in message) == (False, True)
+
+
+def test_dry_run_stops_when_a_pinned_endpoint_is_not_listed_naming_the_missing_price(openrouter_stub, run_gate_dry_run):
+    openrouter_stub.list_endpoints(GEMMA)
+    with pytest.raises(GateStopped, match="price is not listed"):
+        run_gate_dry_run()

@@ -343,9 +343,12 @@ Terms are defined once, in `docs/CONTEXT.md`.
   pytest` runs the suite from the repo root (`tests/`).
 - Running the suite: it runs in parallel under pytest-xdist, through the
   machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
-  -p no:cacheprovider -ra`. For intermediate checks add `-m "not slow"`: tests
-  that read real W-BIG or full-corpus data carry `@pytest.mark.slow` and stay
-  in the full run and the merge gate, never skipped. A fixture whose value
+  -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
+  finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
+  carry `p1` and run in the full suite, not the wide run. Tests that read the
+  real corpus carry `realdata` and are deselected in every run unless it
+  passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
+  markers come from the plugin `tests/tiers.py`. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
   A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
