@@ -40,7 +40,7 @@ from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER, answer_every_pin
 from stage_stub import NOT_FOUND_BODY, ROWS_FILE, TRANSIENT_BODY, count_repeated_bodies
 
 from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError
-from p2_assembly.stage_2b import CEILING_STAGE, RunRefused, list_calls, read_rows
+from p2_assembly.stage_2b import CEILING_STAGE, RunRefused, list_calls, read_rows, read_status
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
@@ -137,3 +137,25 @@ def test_resumed_stage_2b_completes_without_resending_cached_calls_or_rewriting_
     # is logged.
     answered = len(openrouter_stub.read_chat_requests()) - ATTEMPTS
     assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([LOGGED_REPLY_COST] * answered)
+
+
+def test_resumed_stage_2b_rewrites_a_rows_file_whose_last_write_was_cut_short(run_stage, openrouter_stub, tmp_path):
+    path = tmp_path / "run" / ROWS_FILE
+    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
+    run_stage()
+    path.write_bytes(path.read_bytes()[:-10])
+    openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS])
+    assert run_stage().state == "complete"
+    written = Counter((row.task, row.cell, row.is_repeat, row.model) for row in read_rows(tmp_path / "run"))
+    assert (sorted(written.values()), path.read_text().endswith("\n")) == ([1] * ROWS, True)
+
+
+def test_stage_2b_records_an_unexpected_error_as_a_stopped_run_and_raises_it_again(run_stage, monkeypatch, tmp_path):
+    def fail(self, calls):
+        raise ZeroDivisionError("a bug in the harness")
+
+    monkeypatch.setattr("p2_assembly.stage_2b._Stage.send_calls", fail)
+    with pytest.raises(ZeroDivisionError):
+        run_stage()
+    status = read_status(tmp_path / "run")
+    assert (status.state, status.reason) == ("stopped", "ZeroDivisionError: a bug in the harness")
