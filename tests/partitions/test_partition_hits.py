@@ -68,9 +68,13 @@ def test_unit_segment_hit_pointers_are_the_shared_segment_locator_pointers(strat
 
 
 @pytest.mark.parametrize("strategy", PARTITIONS)
-def test_segment_hit_names_the_document_by_its_workload_path_and_every_pointer_resolves(
-    strategy, hand_document, build_graph, unresolved_pointers
+def test_segment_hit_names_the_document_by_its_workload_path_resolves_and_covers_every_operation(
+    strategy, hand_document, build_graph, unresolved_pointers, uncovered_operations, declared_operations
 ):
     graph = build_graph(hand_document.document, W_GURU_NAME)
     hits = project_hits(graph, strategy().partition(graph))
-    assert ({hit.document for hit in hits}, unresolved_pointers(hits, hand_document.document)) == ({W_GURU_NAME}, [])
+    assert (
+        {hit.document for hit in hits},
+        unresolved_pointers(hits, hand_document.document),
+        uncovered_operations(hits, declared_operations(hand_document.document)),
+    ) == ({W_GURU_NAME}, [], [])
