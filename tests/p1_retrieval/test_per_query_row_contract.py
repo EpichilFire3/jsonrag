@@ -12,6 +12,7 @@ are held once for every data contract, in tests/contracts/test_schema_versions.p
 import json
 
 import pytest
+from pairing import paired
 
 from jsonrag.contracts import find_stale_schemas
 from p1_retrieval import contracts as member_contracts
@@ -49,24 +50,14 @@ def test_benchmark_query_on_a_confirmation_workload_is_a_per_query_row(workload,
     assert json.loads(loaded.model_dump_json()) == written
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        pytest.param("workload", "w-rest", id="workload-w-rest"),
-        pytest.param("workload", "w-soc", id="workload-w-soc"),
-        pytest.param("workload", "w-big", id="workload-w-big"),
-        pytest.param("workload", "w-guru", id="workload-w-guru"),
-        pytest.param("workload", "w-pm", id="workload-w-pm"),
-        pytest.param("style", "benchmark", id="style-benchmark"),
-        pytest.param("style", "llm", id="style-llm"),
-        pytest.param("style", "human", id="style-human"),
-        pytest.param("retriever", "bm25-default", id="retriever-bm25-default"),
-        pytest.param("retriever", "bm25-ident", id="retriever-bm25-ident"),
-        pytest.param("retriever", "dense", id="retriever-dense"),
-        pytest.param("retriever", "hybrid", id="retriever-hybrid"),
-    ],
-)
-def test_per_query_row_takes_every_value_of_the_repos_own_value_sets(field, value, member_payloads):
-    written = {**member_payloads[PerQueryRow], field: value}
+WORKLOADS = ["w-rest", "w-soc", "w-big", "w-guru", "w-pm"]
+STYLES = ["benchmark", "llm", "human"]
+RETRIEVERS = ["bm25-default", "bm25-ident", "dense", "hybrid"]
+
+
+@pytest.mark.parametrize(("workload", "style", "retriever"), paired(WORKLOADS, STYLES, RETRIEVERS))
+def test_per_query_row_takes_every_value_of_the_repos_own_value_sets(workload, style, retriever, member_payloads):
+    written = {**member_payloads[PerQueryRow], "workload": workload, "style": style, "retriever": retriever}
     loaded = PerQueryRow.model_validate_json(json.dumps(written))
-    assert json.loads(loaded.model_dump_json())[field] == value
+    read_back = json.loads(loaded.model_dump_json())
+    assert (read_back["workload"], read_back["style"], read_back["retriever"]) == (workload, style, retriever)
