@@ -108,7 +108,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
 
-pytest_plugins = ["tiers"]
+pytest_plugins = ["tiers", "suite_checks"]
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
