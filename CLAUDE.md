@@ -13,7 +13,7 @@ lists the lanes; start work through them.
   root pytest config; the cap, not `--slots`, bounds the workers. A worker peaks at about 4.5 GB, so more than two
   run this 12 GB machine out of memory.
 - Wide-run command: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q -p no:cacheprovider -ra -m "not p1"` (`p1` marks the finished phase 1 experiment's tests, every test under tests/p1_retrieval; the full suite runs them and a radius selection includes them).
-- Real-data tier command: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q -p no:cacheprovider -ra --realdata -m realdata`. Tests marked `realdata` read the real corpus and are deselected in every run, whichever way it selected them, unless it passes `--realdata`; the full-suite command above therefore leaves them out, and a bare `--realdata` adds them to any run.
+- Real-data tier command: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q -p no:cacheprovider -ra --realdata -m realdata`. Tests marked `realdata` read the real corpus or the real embedding model and are deselected in every run, whichever way it selected them, unless it passes `--realdata`; the full-suite command above therefore leaves them out, and a bare `--realdata` adds them to any run.
 - Always-run tests: tests/remote/test_client_factory_bypass.py
 - Integration branch: development. Only main is protected: nothing is committed on main directly.
 - When compacting, keep the run's slug, its ledger paths and the pending question; the ledgers hold the rest.

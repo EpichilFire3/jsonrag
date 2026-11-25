@@ -1,6 +1,6 @@
 """The two test tiers outside the merge gate's wide run, loaded as a plugin by tests/conftest.py.
 
-`realdata` marks a test that reads the real corpus. It is deselected in every run unless the run passes `--realdata`,
+`realdata` marks a test that reads the real corpus or loads the real embedding model. It is deselected in every run unless the run passes `--realdata`,
 whichever way the run selected it (a node id, a file, a marker expression or the radius selection) and whatever other
 marker it carries. `--realdata -m realdata` then runs that tier alone; any other marker expression, or none, selects as it
 would without the flag, so a bare `--realdata` adds the tier to a run. A default `-m` expression was rejected for this:

@@ -346,7 +346,7 @@ Terms are defined once, in `docs/CONTEXT.md`.
   -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
   finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
   carry `p1` and run in the full suite, not the wide run. Tests that read the
-  real corpus carry `realdata` and are deselected in every run unless it
+  real corpus or load the real embedding model carry `realdata` and are deselected in every run unless it
   passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
   markers come from the plugin `tests/tiers.py`. Three checks in the plugin
   `tests/suite_checks.py` keep the suite from regrowing: a test that requests
@@ -355,8 +355,9 @@ Terms are defined once, in `docs/CONTEXT.md`.
   marker names each added combination's spec item (`cartesian-params`), and a
   setup or call phase outside the `realdata` and `p1` tiers over 10 CPU
   seconds, a shared fixture's build included, fails (`heavy-setup`); the
-  entries are in `docs/MISTAKES.md`. A coverage run needs the CPU limit lifted,
-  since tracing inflates CPU time. A fixture whose value
+  entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so a
+  coverage run patches the module constant `CPU_LIMIT_SECONDS` of
+  `tests/suite_checks.py` from outside the repo. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
   A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
