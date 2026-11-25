@@ -1,5 +1,6 @@
-"""A recorded run's manifest holds stage 2b's maximum (.spec/p2-assembly-card.md, Addendum 9 Behaviour 81: "Both
-maximums are written into the run manifest"; stage 2b's maximum is 300 minutes, Addendum 13 requirement 94).
+"""A recorded run's manifest holds both stages' maximums (.spec/p2-assembly-card.md, Addendum 9 Behaviour 81: "Both
+maximums are written into the run manifest"; each stage's maximum is 300 minutes, Addendum 12 for stage 2a and
+Addendum 13 requirement 94 for stage 2b; ticket #85 criterion 5, #89).
 
 recorded_run.end_run writes manifest.json (recorded_run.MANIFEST) in the run directory whenever the run ends: complete,
 stopped, or partial for a pause. Each end is a rehearsal started by recorded_run.start bound for the provider stub
@@ -16,8 +17,8 @@ from p2_assembly.recorded_run import MANIFEST, Manifest, Options, end_run, start
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
-# Behaviour 81: stage 2b's maximum.
-STAGE_2B_MAXIMUM_MINUTES = 300
+# Behaviour 81: both maximums.
+MAXIMUM_MINUTES = 300
 SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 END_STAGE = "stage 2b"
@@ -50,5 +51,6 @@ def end_rehearsal(tmp_path, openrouter_stub, monkeypatch):
 
 
 @pytest.mark.parametrize("status", ENDS)
-def test_manifest_holds_stage_2b_maximum_of_240_minutes(status, end_rehearsal):
-    assert end_rehearsal(status).stage_2b_maximum_minutes == STAGE_2B_MAXIMUM_MINUTES
+def test_manifest_holds_both_stage_maximums_of_300_minutes(status, end_rehearsal):
+    manifest = end_rehearsal(status)
+    assert (manifest.stage_2a_maximum_minutes, manifest.stage_2b_maximum_minutes) == (MAXIMUM_MINUTES, MAXIMUM_MINUTES)
