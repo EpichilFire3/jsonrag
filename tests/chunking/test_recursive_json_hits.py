@@ -40,7 +40,7 @@ item's size leaves out the ancestor keys the chunk nests it in.
 - empty top-level list: it becomes an empty object, the splitter's one chunk stays empty, and LangChain
   drops an empty last chunk, so there is no chunk and no hit.
 
-The edge documents of edge_documents.py are checked in test_hit_invariants.py.
+The edge documents of edge_documents.py are checked, with the hand documents, in tests/partitions/test_hit_invariants.py.
 """
 
 import pytest

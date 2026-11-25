@@ -17,7 +17,7 @@ Criterion 6: cut_windows takes only a name, the parsed document and a size. The 
 plain dict that no adapter describes, so no unit graph can be built from it, and none is passed; the
 chunker still cuts it into windows with their minimal covered sets.
 
-The edge documents of edge_documents.py are checked in test_hit_invariants.py.
+The edge documents of edge_documents.py are checked, with the hand documents, in tests/partitions/test_hit_invariants.py.
 """
 
 import pytest
