@@ -57,6 +57,7 @@ def build_bridge_contents(pets_bridge_replies):
     """The bridge check's answers: the one valid reply the pets task has, whatever count of valid replies is asked."""
     return lambda valid: pets_bridge_replies
 
+
 GATES = [
     pytest.param(DRY_RUN, id="dry-run"),
     pytest.param(BRIDGE_CHECK, id="bridge-check"),
