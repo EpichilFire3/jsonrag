@@ -202,6 +202,74 @@ def write_rows(path, rows):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
+def write_soc_corpus(root, service_directories):
+    """A W-SOC corpus of one domain directory, domain-a, holding the service directories given, each with an openapi.json,
+    and two queries on it: soc-0001 whose gold operation names one service file, soc-0002 whose gold operation names
+    two."""
+    for service in service_directories:
+        (root / "w-soc" / "domain-a" / service).mkdir(parents=True)
+        (root / "w-soc" / "domain-a" / service / "openapi.json").write_text("{}", encoding="utf-8")
+    write_rows(
+        root / "w-soc" / "queries.jsonl",
+        [
+            {
+                "id": query_id,
+                "workload": "w-soc",
+                "doc": "domain-a",
+                "style": "benchmark",
+                "query": "read the status",
+                "gold_ops": [["GET", "/status"]],
+                "gold_pointer": None,
+            }
+            for query_id in ("soc-0001", "soc-0002")
+        ],
+    )
+    write_rows(
+        root / "w-soc" / "gold_ops_resolved.jsonl",
+        [
+            {"id": "soc-0001", "gold": [{"op": ["GET", "/status"], "service_files": ["domain-a/svc1/openapi.json"]}]},
+            {
+                "id": "soc-0002",
+                "gold": [
+                    {
+                        "op": ["GET", "/status"],
+                        "service_files": ["domain-a/svc1/openapi.json", "domain-a/svc2/openapi.json"],
+                    }
+                ],
+            },
+        ],
+    )
+
+
+def test_soc_query_is_scoped_to_the_service_files_of_its_domain_and_takes_its_gold_files_from_the_resolved_rows(tmp_path):
+    write_soc_corpus(tmp_path, ["svc1", "svc2"])
+    queries = load_queries("w-soc", root=tmp_path)
+    assert [(query.id, query.scope, [gold.files for gold in query.gold]) for query in queries] == [
+        (
+            "soc-0001",
+            ("domain-a/svc1/openapi.json", "domain-a/svc2/openapi.json"),
+            [("domain-a/svc1/openapi.json",)],
+        ),
+        (
+            "soc-0002",
+            ("domain-a/svc1/openapi.json", "domain-a/svc2/openapi.json"),
+            [("domain-a/svc1/openapi.json", "domain-a/svc2/openapi.json")],
+        ),
+    ]
+
+
+def test_soc_query_carries_the_socbench_author_and_neither_equivalents_nor_a_quartile(tmp_path):
+    write_soc_corpus(tmp_path, ["svc1", "svc2"])
+    [query, _] = load_queries("w-soc", root=tmp_path)
+    assert (query.author, query.quartile, query.gold[0].equivalents) == ("socbench", None, ())
+
+
+def test_soc_query_whose_domain_holds_no_service_file_fails_naming_the_query(tmp_path):
+    write_soc_corpus(tmp_path, [])
+    with pytest.raises(CorpusNotBuiltError, match=r"soc-0001: no service files under"):
+        load_queries("w-soc", root=tmp_path)
+
+
 def test_corpus_row_missing_a_field_fails_naming_the_file_and_the_line(tmp_path):
     write_rows(
         tmp_path / "w-rest" / "queries.jsonl",
