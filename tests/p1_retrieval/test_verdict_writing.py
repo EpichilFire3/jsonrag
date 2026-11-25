@@ -373,7 +373,7 @@ def factor_contrasts(results, model, factor):
     ]
 
 
-def reports_each_factor_claim_at_step(run, step):
+def check_factor_claims(run, step):
     """Whether, for every model and factor, the verdict's reporting lines name the step and its factor claims
     table holds that factor's one row with the analysis's claim and the step."""
     results = run.directory / "results"
@@ -390,11 +390,11 @@ def reports_each_factor_claim_at_step(run, step):
 
 
 def test_each_factor_claim_names_step_4_and_has_one_table_row_when_the_fit_reached_it(written_run):
-    assert set(reports_each_factor_claim_at_step(written_run, "4").values()) == {(frozenset({True}), True)}
+    assert set(check_factor_claims(written_run, "4").values()) == {(frozenset({True}), True)}
 
 
 def test_each_factor_claim_names_step_2_and_has_one_table_row_when_the_fit_stopped_there(step_2_run):
-    assert set(reports_each_factor_claim_at_step(step_2_run, "2").values()) == {(frozenset({True}), True)}
+    assert set(check_factor_claims(step_2_run, "2").values()) == {(frozenset({True}), True)}
 
 
 def test_factor_claims_table_holds_a_row_for_each_factor_the_analysis_reports_and_no_other(written_run):
