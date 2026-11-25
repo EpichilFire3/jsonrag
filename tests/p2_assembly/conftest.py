@@ -395,25 +395,28 @@ EXAMPLES_DOCUMENT = {
         }
     },
 }
-PETS_DOCUMENT = {
-    "openapi": "3.0.3",
-    "info": {"title": "Hand pets", "version": "1.0.0"},
-    "paths": {
-        "/pets": {
-            "get": {
-                "description": " ".join(["hello"] * 600),
-                "operationId": "listPets",
-                "summary": "List pets",
-                "responses": {
-                    "200": {
-                        "description": "The pets",
-                        "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
-                    }
-                },
+
+def build_pets_document(description=None):
+    """A document of one small operation, listPets (GET /pets), with the operation description given, if any."""
+    operation = {
+        "operationId": "listPets",
+        "summary": "List pets",
+        "responses": {
+            "200": {
+                "description": "The pets",
+                "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
             }
-        }
-    },
-}
+        },
+    }
+    described = {"description": description, **operation} if description is not None else operation
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Hand pets", "version": "1.0.0"},
+        "paths": {"/pets": {"get": described}},
+    }
+
+
+PETS_DOCUMENT = build_pets_document(" ".join(["hello"] * 600))
 HAND_STAGE_2A_TABLES = [
     "stage_2a_cells",
     "stage_2a_document_p95",
@@ -439,6 +442,13 @@ def pets_document_fixture():
     """A clean document, one operation GET /pets whose 600-word description reads the same in every serialisation, so
     no render of it has a ratio defect (not to be altered: a test deep-copies it before it hands it to an adapter)."""
     return PETS_DOCUMENT
+
+
+@pytest.fixture(name="build_pets_document", scope="session")
+def build_pets_document_fixture():
+    """build_pets_document, for tests: the pets document with the operation description given, if any (a new one at
+    each call, so a test may alter it)."""
+    return build_pets_document
 
 
 def write_rows(path, rows):

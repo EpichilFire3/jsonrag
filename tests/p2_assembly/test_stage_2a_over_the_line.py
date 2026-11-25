@@ -36,8 +36,8 @@ maximum of 1e400, a JSON number that overflows to infinity. Its inline-stub mini
 and flat-paths are not. The unquoted serialisation of 1e400 does not round-trip
 (tests/p2_assembly/test_stage_2a_round_trip_stop.py), so a stage that round-trip checked this unquoted render would stop
 the run under requirement 32. Pointers and the budgeted policies keep the component unexpanded, so the sendable renders
-hold neither the long text nor the overflowing number. The run counts tokens under the real model tokenizers, so it
-needs the network or a populated Hugging Face cache, as that file's runs do.
+hold neither the long text nor the overflowing number. The run counts tokens under FixedModelCounter, so no
+tokenizer is loaded.
 """
 
 import copy
@@ -112,25 +112,6 @@ READING_DOCUMENT = {
 }
 # The document as text, its maximum the number 1e400, which no Python float writes.
 READING_TEXT = json.dumps(READING_DOCUMENT).replace('"OVERFLOW"', "1e400") + "\n"
-
-PETS_DOCUMENT = {
-    "openapi": "3.0.3",
-    "info": {"title": "Hand pets", "version": "1.0.0"},
-    "paths": {
-        "/pets": {
-            "get": {
-                "operationId": "listPets",
-                "summary": "List pets",
-                "responses": {
-                    "200": {
-                        "description": "The pets",
-                        "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
-                    }
-                },
-            }
-        }
-    },
-}
 
 GURU_HUGE = "guru-huge.json"
 GURU_READING = "guru-reading.json"
@@ -255,7 +236,7 @@ def test_share_table_x_share_includes_an_operation_whose_anchor_render_is_over_t
 
 
 @pytest.fixture(scope="module")
-def over_the_line_corpus(tmp_path_factory, hand_stage_2a):
+def over_the_line_corpus(tmp_path_factory, hand_stage_2a, build_pets_document):
     """The hand-written corpus root: W-GURU with the huge and the reading documents, W-BIG with a pets document."""
     return hand_stage_2a.build_corpus(
         tmp_path_factory.mktemp("over-the-line-corpus"),
@@ -263,7 +244,7 @@ def over_the_line_corpus(tmp_path_factory, hand_stage_2a):
             (GURU_HUGE, HUGE_DOCUMENT, "GET", "/huge", "read the huge notes"),
             (GURU_READING, READING_TEXT, "GET", "/reading", "read the overflowing reading"),
         ],
-        [(BIG_PETS, PETS_DOCUMENT, "GET", "/pets", "list the pets")],
+        [(BIG_PETS, build_pets_document(), "GET", "/pets", "list the pets")],
     )
 
 

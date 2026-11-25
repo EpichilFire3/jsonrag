@@ -44,8 +44,8 @@ The model tokenizers are the external boundary: Measurements gets the shared Fix
 The run: stage 2a over a hand-written corpus (tests/p2_assembly/conftest.py, hand_stage_2a) of one W-BIG document,
 big-sizes.json: getHuge as above and listPets padded with 300 words of hello, so neither stops the run on a ratio or a
 round-trip rule (getHuge's shape is the one test_stage_2a_over_the_line.py's run completes on). Its recorded report
-holds 2 operations under each policy, sendable 0.5 and over the line 0.5. The run counts tokens under the real model
-tokenizers, so it needs the network or a populated Hugging Face cache, as that file's runs do.
+holds 2 operations under each policy, sendable 0.5 and over the line 0.5. The run counts tokens under
+FixedModelCounter, so no tokenizer is loaded.
 
 Stripe (criterion 2): a recorded per-operation report of a document named as W-BIG's stripe_spec3.json, made up and
 small, no corpus data: DocumentRender entries (pretty render of one operation under one policy) with invented o200k_base
@@ -145,26 +145,6 @@ SIZES_OPERATIONS = [
 ]
 
 
-def pets_document(description=None):
-    """A document of one small operation, listPets (GET /pets), with the operation description given, if any."""
-    operation = {
-        "operationId": "listPets",
-        "summary": "List pets",
-        "responses": {
-            "200": {
-                "description": "The pets",
-                "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
-            }
-        },
-    }
-    described = {**operation, "description": description} if description is not None else operation
-    return {
-        "openapi": "3.0.3",
-        "info": {"title": "Hand pets", "version": "1.0.0"},
-        "paths": {"/pets": {"get": described}},
-    }
-
-
 MANIFEST_DOCUMENT = {
     "openapi": "3.0.3",
     "info": {"title": "Hand manifest", "version": "1.0.0"},
@@ -179,7 +159,7 @@ def build_graph(document, name, sha):
 
 
 @pytest.fixture(scope="module")
-def size_measurements(model_counter):
+def size_measurements(model_counter, build_pets_document):
     """sizes.json's five operations, pets.json and manifest.json measured for W-BIG, guru-pets.json for W-GURU."""
     measurements = Measurements(model_counter)
     reported = []
@@ -187,7 +167,7 @@ def size_measurements(model_counter):
     for operation in SIZES_OPERATIONS:
         measurements.measure("w-big", SIZES, sizes_graph, operation, reported.append)
     measurements.measure(
-        "w-big", PETS, build_graph(pets_document(), PETS, "2" * 64), f"{PETS}#/paths/~1pets/get", reported.append
+        "w-big", PETS, build_graph(build_pets_document(), PETS, "2" * 64), f"{PETS}#/paths/~1pets/get", reported.append
     )
     measurements.measure(
         "w-big",
@@ -199,7 +179,7 @@ def size_measurements(model_counter):
     measurements.measure(
         "w-guru",
         GURU_PETS,
-        build_graph(pets_document(), GURU_PETS, "4" * 64),
+        build_graph(build_pets_document(), GURU_PETS, "4" * 64),
         f"{GURU_PETS}#/paths/~1pets/get",
         reported.append,
     )
@@ -375,24 +355,25 @@ def test_size_report_table_reads_back_the_token_statistics(read_back_rows):
 
 RUN_BIG = "big-sizes.json"
 RUN_GURU = "guru-pets.json"
-RUN_BIG_DOCUMENT = {
-    "openapi": "3.0.3",
-    "info": {"title": "Hand big sizes", "version": "1.0.0"},
-    "paths": {
-        "/huge": {"get": get_operation("getHuge", "Huge")},
-        "/pets": pets_document(hello(300))["paths"]["/pets"],
-    },
-    "components": {"schemas": {"Huge": {"type": "string", "x-notes": hello(140_000)}}},
-}
 
 
 @pytest.fixture(scope="module")
-def size_report_run(tmp_path_factory, hand_stage_2a):
-    """Stage 2a over the one W-BIG document of a hand corpus: its result."""
+def size_report_run(tmp_path_factory, hand_stage_2a, build_pets_document):
+    """Stage 2a over the one W-BIG document of a hand corpus, a huge operation beside a pets operation of a 300-word
+    description: its result."""
+    big_document = {
+        "openapi": "3.0.3",
+        "info": {"title": "Hand big sizes", "version": "1.0.0"},
+        "paths": {
+            "/huge": {"get": get_operation("getHuge", "Huge")},
+            "/pets": build_pets_document(hello(300))["paths"]["/pets"],
+        },
+        "components": {"schemas": {"Huge": {"type": "string", "x-notes": hello(140_000)}}},
+    }
     corpus = hand_stage_2a.build_corpus(
         tmp_path_factory.mktemp("size-report-corpus"),
-        [(RUN_GURU, pets_document(), "GET", "/pets", "list the pets")],
-        [(RUN_BIG, RUN_BIG_DOCUMENT, "GET", "/pets", "list the pets")],
+        [(RUN_GURU, build_pets_document(), "GET", "/pets", "list the pets")],
+        [(RUN_BIG, big_document, "GET", "/pets", "list the pets")],
     )
     result, _ = hand_stage_2a.run(corpus, [RUN_BIG])
     return result
