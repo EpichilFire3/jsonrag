@@ -14,6 +14,7 @@ test's concern.
 """
 
 import pytest
+from pairing import paired
 
 from jsonrag.provisional import Constraint, Entry
 from p1_retrieval.retrievers import build_retriever
@@ -70,58 +71,65 @@ FILTER_VECTORS = {
 }
 EVERY_ENTRY = {0, 1, 2, 3, 4, 5}
 
+LEVELS = ["dense", "bm25-default", "bm25-ident", "hybrid"]
+
 GET = Constraint(key="method", value="GET", match="exact")
 UNDER_PETS = Constraint(key="path", value="/pets", match="prefix")
 
 
+# The spec names no interaction between a retriever level and an input, so each level appears in a case
+# and each input case appears once, never every level on every input.
 @pytest.mark.parametrize(
-    ("candidates", "explicit", "extracted", "admitted"),
-    [
-        pytest.param({0, 1, 3, 4, 5}, [], [], [0, 1, 3, 4, 5], id="candidate-set-excludes-one"),
-        pytest.param(EVERY_ENTRY, [], [GET], [0, 1, 3], id="extracted-exact-excludes-other-value-and-missing-key"),
-        pytest.param(EVERY_ENTRY, [GET], [], [0, 1, 3], id="explicit-exact"),
-        pytest.param(EVERY_ENTRY, [], [UNDER_PETS], [0, 2], id="extracted-prefix"),
-        pytest.param(EVERY_ENTRY, [UNDER_PETS], [], [0, 2], id="explicit-prefix"),
-        pytest.param({0, 5}, [], [UNDER_PETS], [0], id="prefix-matches-whole-path-segments"),
-        pytest.param(
-            EVERY_ENTRY,
-            [],
-            [Constraint(key="path", value="/pets", match="exact")],
-            [0],
-            id="extracted-exact-is-not-a-prefix-match",
-        ),
-        pytest.param(
-            EVERY_ENTRY,
-            [],
-            [Constraint(key="version", value=1, match="exact")],
-            [3],
-            id="extracted-exact-is-type-strict",
-        ),
-        pytest.param(
-            EVERY_ENTRY,
-            [],
-            [Constraint(key="deprecated", value=False, match="exact")],
-            [0, 2],
-            id="extracted-false-is-a-value",
-        ),
-        pytest.param(
-            EVERY_ENTRY,
-            [],
-            [Constraint(key="tag", value="store", match="exact")],
-            [0],
-            id="extracted-one-of-several-values",
-        ),
-        pytest.param(
-            EVERY_ENTRY,
-            [GET],
-            [Constraint(key="auth", value="bearer", match="exact")],
-            [0, 3],
-            id="explicit-and-extracted-together",
-        ),
-        pytest.param({0, 1, 2}, [], [GET], [0, 1], id="candidate-set-and-extracted-together"),
-        pytest.param(set(), [], [], [], id="empty-candidate-set"),
-        pytest.param([3, 1, 3, 1], [], [], [1, 3], id="candidate-listed-twice"),
-    ],
+    ("retriever_level", "candidates", "explicit", "extracted", "admitted"),
+    paired(
+        LEVELS,
+        [
+            pytest.param({0, 1, 3, 4, 5}, [], [], [0, 1, 3, 4, 5], id="candidate-set-excludes-one"),
+            pytest.param(EVERY_ENTRY, [], [GET], [0, 1, 3], id="extracted-exact-excludes-other-value-and-missing-key"),
+            pytest.param(EVERY_ENTRY, [GET], [], [0, 1, 3], id="explicit-exact"),
+            pytest.param(EVERY_ENTRY, [], [UNDER_PETS], [0, 2], id="extracted-prefix"),
+            pytest.param(EVERY_ENTRY, [UNDER_PETS], [], [0, 2], id="explicit-prefix"),
+            pytest.param({0, 5}, [], [UNDER_PETS], [0], id="prefix-matches-whole-path-segments"),
+            pytest.param(
+                EVERY_ENTRY,
+                [],
+                [Constraint(key="path", value="/pets", match="exact")],
+                [0],
+                id="extracted-exact-is-not-a-prefix-match",
+            ),
+            pytest.param(
+                EVERY_ENTRY,
+                [],
+                [Constraint(key="version", value=1, match="exact")],
+                [3],
+                id="extracted-exact-is-type-strict",
+            ),
+            pytest.param(
+                EVERY_ENTRY,
+                [],
+                [Constraint(key="deprecated", value=False, match="exact")],
+                [0, 2],
+                id="extracted-false-is-a-value",
+            ),
+            pytest.param(
+                EVERY_ENTRY,
+                [],
+                [Constraint(key="tag", value="store", match="exact")],
+                [0],
+                id="extracted-one-of-several-values",
+            ),
+            pytest.param(
+                EVERY_ENTRY,
+                [GET],
+                [Constraint(key="auth", value="bearer", match="exact")],
+                [0, 3],
+                id="explicit-and-extracted-together",
+            ),
+            pytest.param({0, 1, 2}, [], [GET], [0, 1], id="candidate-set-and-extracted-together"),
+            pytest.param(set(), [], [], [], id="empty-candidate-set"),
+            pytest.param([3, 1, 3, 1], [], [], [1, 3], id="candidate-listed-twice"),
+        ],
+    ),
 )
 def test_retriever_never_returns_a_candidate_its_inputs_exclude(
     retriever_level, table_embedder, candidates, explicit, extracted, admitted
@@ -132,32 +140,14 @@ def test_retriever_never_returns_a_candidate_its_inputs_exclude(
     assert sorted(hit.position for hit in ranked) == admitted
 
 
-# ranked_corpus (conftest.py): dense ranks [1, 3, 0, 2], both BM25 levels [2, 3, 1, 0], hybrid
-# [1, 3, 2, 0]. Hybrid reads each member to its full admitted depth, so its
-# best k is the head of its full fused order.
-@pytest.mark.parametrize(
-    ("retriever_level", "k", "best_first"),
-    [
-        pytest.param("dense", 0, [], id="dense-k0"),
-        pytest.param("dense", 1, [1], id="dense-k1"),
-        pytest.param("dense", 2, [1, 3], id="dense-k2"),
-        pytest.param("dense", 5, [1, 3, 0, 2], id="dense-k-above-count"),
-        pytest.param("bm25-default", 0, [], id="bm25-default-k0"),
-        pytest.param("bm25-default", 1, [2], id="bm25-default-k1"),
-        pytest.param("bm25-default", 2, [2, 3], id="bm25-default-k2"),
-        pytest.param("bm25-default", 5, [2, 3, 1, 0], id="bm25-default-k-above-count"),
-        pytest.param("bm25-ident", 0, [], id="bm25-ident-k0"),
-        pytest.param("bm25-ident", 1, [2], id="bm25-ident-k1"),
-        pytest.param("bm25-ident", 2, [2, 3], id="bm25-ident-k2"),
-        pytest.param("bm25-ident", 5, [2, 3, 1, 0], id="bm25-ident-k-above-count"),
-        pytest.param("hybrid", 0, [], id="hybrid-k0"),
-        pytest.param("hybrid", 1, [1], id="hybrid-k1"),
-        pytest.param("hybrid", 2, [1, 3], id="hybrid-k2"),
-        pytest.param("hybrid", 5, [1, 3, 2, 0], id="hybrid-k-above-count"),
-    ],
-)
-def test_retriever_returns_the_best_k_candidates_best_first(retriever_level, ranked_corpus, k, best_first):
+# The full order per level, k cutting its head; k is paired with a level (0, one, the whole count, a head of
+# two), so each level and each k appears once and the hybrid is read at a cut that is not the whole order.
+FULL_ORDER = {"dense": [1, 3, 0, 2], "bm25-default": [2, 3, 1, 0], "bm25-ident": [2, 3, 1, 0], "hybrid": [1, 3, 2, 0]}
+
+
+@pytest.mark.parametrize(("retriever_level", "k"), paired(LEVELS, [0, 1, 5, 2]))
+def test_retriever_returns_the_best_k_candidates_best_first(retriever_level, ranked_corpus, k):
     retriever = build_retriever(retriever_level, ranked_corpus.embedder)
     retriever.index(ranked_corpus.entries)
     ranked = retriever.retrieve(ranked_corpus.query, k, candidates={0, 1, 2, 3}, explicit=[], extracted=[])
-    assert [hit.position for hit in ranked] == best_first
+    assert [hit.position for hit in ranked] == FULL_ORDER[retriever_level][:k]

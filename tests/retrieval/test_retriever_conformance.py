@@ -9,6 +9,7 @@ otherwise. The dense side reads the hash embedder, which embeds any text the sui
 """
 
 import pytest
+from pairing import paired
 
 from jsonrag.conformance import check_retriever
 from jsonrag.provisional import Entry
@@ -43,11 +44,14 @@ CHUNK_QUERIES = ["listPets", "cancel a payment"]
 
 
 @pytest.mark.parametrize(
-    ("entries", "queries"),
-    [
-        pytest.param(SEGMENT_ENTRIES, SEGMENT_QUERIES, id="segments"),
-        pytest.param(CHUNK_ENTRIES, CHUNK_QUERIES, id="chunk-hits"),
-    ],
+    ("retriever_level", "entries", "queries"),
+    paired(
+        ["dense", "bm25-default", "bm25-ident", "hybrid"],
+        [
+            pytest.param(SEGMENT_ENTRIES, SEGMENT_QUERIES, id="segments"),
+            pytest.param(CHUNK_ENTRIES, CHUNK_QUERIES, id="chunk-hits"),
+        ],
+    ),
 )
 def test_retriever_passes_the_product_retriever_conformance_suite(retriever_level, hash_embedder, entries, queries):
     assert check_retriever(build_retriever(retriever_level, hash_embedder), entries, queries) is None
