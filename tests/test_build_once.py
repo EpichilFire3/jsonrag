@@ -2,7 +2,6 @@
 
 import os
 import threading
-import time
 from types import SimpleNamespace
 
 from build_once import build_once
@@ -27,15 +26,19 @@ def test_under_two_workers_the_value_is_built_once(tmp_path, monkeypatch):
     calls = []
     both_ready = threading.Barrier(2)
     results = []
+    second_is_calling = threading.Event()
 
     def build():
         calls.append(1)
-        time.sleep(0.2)
+        # Hold the build open until the second worker is about to call build_once, so it contends for the lock.
+        second_is_calling.wait(timeout=30)
         return {"numbers": [1, 2, 3]}
 
     def worker(name):
         both_ready.wait()
         factory = SimpleNamespace(getbasetemp=lambda: tmp_path / name)
+        if name == "popen-gw1":
+            second_is_calling.set()
         results.append(build_once(factory, "probe", build))
 
     threads = [threading.Thread(target=worker, args=(name,)) for name in ("popen-gw0", "popen-gw1")]
