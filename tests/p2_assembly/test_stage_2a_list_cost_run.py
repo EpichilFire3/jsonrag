@@ -4,8 +4,8 @@
 List cost runs on P1's W-GURU decision queries, which are asked of documents over 10 operations, ranking each in its
 own document. The hand wide document, guru-wide.json, is such a document: 12 operations, GET /clean0 to /clean11, each
 the pets document's clean operation, and 10 queries, each naming one of the first ten as gold. The corpus is written under
-a temporary root by the shared stage 2a machinery (hand_stage_2a); the stage counts tokens under the real model
-tokenizers, so these tests need the network or a populated Hugging Face cache. The list cost's embedder is the shared
+a temporary root by the shared stage 2a machinery (hand_stage_2a); the stage counts tokens under the shared fixed
+model counter, so no tokenizer is loaded. The list cost's embedder is the shared
 hash embedder and its embedding cache a temporary directory, so no model is loaded and no vector reaches the user's
 cache; what is ranked does not matter here, only what the stage times, reports and tabulates.
 
