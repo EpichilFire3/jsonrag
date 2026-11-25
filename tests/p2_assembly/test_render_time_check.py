@@ -1,5 +1,6 @@
-"""Render time is checked at every merge into the integration branch (.spec/p2-assembly-card.md, Addendum 9, Technical
-constraints: render time, as Addendum 10 amends it; ticket #87 criteria 1, 3 and 4).
+"""Render time is checked in the real-data tier, run with --realdata (.spec/p2-assembly-card.md, Addendum 9, Technical
+constraints: render time, as Addendum 10 amends it; ticket #87 criteria 1, 3 and 4). By the user's ruling of 2026-11-25
+this replaces the card's 5 MB slow rule: the module reads real W-BIG documents and asserts a wall-clock bound.
 
 The heaviest operation of each W-BIG document, pinned by operation id, renders under all six reference policies and six
 serialisations within 60 seconds per document, from a locally built reduced copy holding the operation and only the
@@ -13,8 +14,9 @@ This module guards render time only. It is not the guard on every-pass writing: 
 that to the pass-write test, tests/p2_assembly/test_budgeted_pass_writes.py, which observes the passes a budgeted search
 writes over a made-up operation.
 
-When this module is collected, a missing copy is built from the corpus when the corpus is present (ensure_copies,
-under a lock so two xdist workers do not build the same copy at once). When neither the copies nor the corpus are
+When a test that reads the copies runs, a missing copy is built from the corpus when the corpus is present
+(ensure_copies, under a lock so two xdist workers do not build the same copy at once); collecting the module builds and
+reads nothing. When neither the copies nor the corpus are
 present, the tests that read the copies are skipped, naming the build command: that skip is requirement 88's own
 behaviour, not a test left out.
 
@@ -37,6 +39,9 @@ from filelock import FileLock
 from p2_assembly.operation import render_operation
 from p2_assembly.render_time import BUILD_COMMAND, COPIES, PINNED, ensure_copies, load_copy
 
+# Real W-BIG documents and a wall-clock bound, so the module runs in the real-data tier only (--realdata).
+pytestmark = pytest.mark.realdata
+
 W_BIG = ["github_api.github.com.json", "kubernetes_swagger.json", "stripe_spec3.json"]
 POLICIES = ["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
@@ -45,20 +50,19 @@ SECONDS_PER_DOCUMENT = 60.0
 CHECKOUT = Path(__file__).resolve().parents[2]
 BUILD_LOCK = Path(tempfile.gettempdir()) / "json-rag-render-time-copies.lock"
 
-with FileLock(str(BUILD_LOCK)):
-    COPIES_READY = ensure_copies()
-
 
 class CorpusRead(BaseException):
     """A test opened a file of the corpus other than a reduced copy while the corpus was meant to be absent. A
     BaseException, so no fallback that catches Exception can swallow it."""
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def reduced_copies():
-    """The reduced copies are present, built from the corpus at collection when it was there; with neither the copies
-    nor the corpus the test is skipped, naming the build command (requirement 88)."""
-    if not COPIES_READY:
+    """The reduced copies are present, built from the corpus when it is there; with neither the copies nor the corpus
+    the test is skipped, naming the build command (requirement 88)."""
+    with FileLock(str(BUILD_LOCK)):
+        ready = ensure_copies()
+    if not ready:
         pytest.skip(
             f"no reduced copies under {COPIES} and no corpus to build them from; build them with {BUILD_COMMAND}"
         )
