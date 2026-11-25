@@ -20,7 +20,7 @@ Where:    tests/
 Origin:   guideline (test-author invariant 7 arrived 2026-11-21, after most such tests)
 Instead:  check the code on the smallest hand fixture that fails when it is wrong; a claim about the data is a data fact, held by the recorded run's artifacts, not by a test
 Seen:     #16; #20; #29; #38; #61; #80; #81; #84
-Status:   recurring (encoded once the debloat lands: M1 corpus guard in tests/conftest.py fails a test not marked realdata)
+Status:   encoded (the corpus guard in tests/suite_checks.py fails a test that requests corpus_root without the realdata marker, at setup)
 
 ## cartesian-params: stacked parametrize tables multiply into same-path cases
 
@@ -29,7 +29,7 @@ Where:    tests/
 Origin:   guideline (implement-tests core.md rules 10 and 11: a parametrised table per edge-case section, with no partition rule)
 Instead:  one case per equivalence partition plus its boundary values; add only the factor combinations the spec names, never a full cross
 Seen:     audit 2026-11-25 (2048 of 3877 cases repeat a sibling's coverage path; 36 stacked crosses)
-Status:   recurring (encoded once the debloat lands: M2 case budget at collection)
+Status:   encoded (the case budget in tests/suite_checks.py fails collection of a test function over 16 cases unless a spec_combinations marker names the added combinations)
 
 ## heavy-setup: one-assertion tests re-run an expensive setup
 
@@ -38,7 +38,7 @@ Where:    tests/p2_assembly/, tests/p1_retrieval/
 Origin:   guideline (one test function per matrix row; the author runs nothing and never sees the cost)
 Instead:  module-scope or build_once the shared build, or build a hand plan small enough that its cost does not matter
 Seen:     audit 2026-11-25 (53 files; the top 50 tests hold 73% of not-slow time)
-Status:   recurring (encoded once the debloat lands: M3 CPU limit per test phase)
+Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 10 CPU seconds outside the realdata and p1 tiers)
 
 ## shape-pin: a test pins a whole shape that a later ticket legitimately grows
 
