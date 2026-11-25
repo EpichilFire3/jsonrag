@@ -1,39 +1,21 @@
 """The P1 member's own data contracts, PerQueryRow among them, under the contract rules that apply to
 every contract, through the member's own list rather than the harness's frozen tier: the serialised
-object carries its own schema_version, a reader refuses another version by Contract's rule (another
-major, or any part while at 0.x) naming both, an artifact at the code version reads back unchanged,
+object carries its own schema_version, an artifact at the code version reads back unchanged,
 and the committed schema matches the code. PerQueryRow's workload, style and retriever take the
 repo's own value sets, so a benchmark-style query on w-rest or w-soc is a row
 (.spec/p1-harness-core.md, requirements 10 and 11; .spec/p1-retrieval-build.md, requirement 14;
 orchestrator rulings R19 e and R21).
 
-Since R26 (ticket #31) the member contracts are at 1.0.0, so the refusal cases are the 1.0 rule
-tests/contracts/test_schema_versions.py holds for the frozen tier: another major, or any 0.x version,
-is refused naming both versions; a newer minor or patch of the same major reads."""
+The member contracts inherit the Contract version rule, so the refusal and acceptance of other versions
+are held once for every data contract, in tests/contracts/test_schema_versions.py."""
 
 import json
 
 import pytest
-from pydantic import ValidationError
 
 from jsonrag.contracts import find_stale_schemas
 from p1_retrieval import contracts as member_contracts
 from p1_retrieval.contracts import PerQueryRow
-
-CODE_VERSION = "1.0.0"
-
-REFUSED_VERSIONS = [
-    pytest.param("2.0.0", id="major-newer"),
-    pytest.param("0.1.0", id="the-0x-version-before-the-freeze"),
-    pytest.param("0.9.0", id="any-0x-minor"),
-    pytest.param("0.0.0", id="0.0.0"),
-]
-
-ACCEPTED_VERSIONS = [
-    pytest.param("1.1.0", id="minor-newer"),
-    pytest.param("1.0.1", id="patch-newer"),
-    pytest.param("1.7.3", id="minor-and-patch-newer"),
-]
 
 
 def test_serialised_member_contract_carries_its_own_schema_version(member_contract, member_payloads, read_version):
@@ -47,29 +29,6 @@ def test_member_contract_reads_an_artifact_at_the_code_version_unchanged(member_
     written = member_payloads[member_contract]
     loaded = member_contract.model_validate_json(json.dumps(written))
     assert json.loads(loaded.model_dump_json()) == written
-
-
-@pytest.mark.parametrize("artifact_version", REFUSED_VERSIONS)
-def test_member_contract_at_1_0_refuses_an_artifact_at_another_major_or_at_0x_naming_both(
-    member_contract, artifact_version, member_payloads, read_refusal_messages
-):
-    artifact = json.dumps({**member_payloads[member_contract], "schema_version": artifact_version})
-    with pytest.raises(ValidationError) as refusal:
-        member_contract.model_validate_json(artifact)
-    messages = read_refusal_messages(refusal)
-    assert (artifact_version in messages, CODE_VERSION in messages) == (True, True)
-
-
-@pytest.mark.parametrize("artifact_version", ACCEPTED_VERSIONS)
-def test_member_contract_at_1_0_loads_an_artifact_at_the_same_major_version(
-    member_contract, artifact_version, member_payloads
-):
-    written = member_payloads[member_contract]
-    loaded = member_contract.model_validate_json(json.dumps({**written, "schema_version": artifact_version}))
-    fields = json.loads(loaded.model_dump_json())
-    assert {name: value for name, value in fields.items() if name != "schema_version"} == {
-        name: value for name, value in written.items() if name != "schema_version"
-    }
 
 
 def test_committed_member_schemas_agree_with_the_code():

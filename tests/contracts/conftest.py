@@ -536,33 +536,3 @@ def postman_collection():
 def postman_graph_payload(read_version):
     """The unit graph of the Postman collection, built by hand from the worked mapping."""
     return _postman_graph(read_version)
-
-
-@pytest.fixture
-def postman_artifacts(read_version):
-    """Every data contract a Postman adapter's output reaches, each with a hand-built payload."""
-    return {
-        "unit-graph": (UnitGraph, _postman_graph(read_version)),
-        "segment": (Segment, {"schema_version": read_version(Segment), "units": [CANCEL_REQUEST], "leaf": None}),
-        "hit": (
-            Hit,
-            {
-                "schema_version": read_version(Hit),
-                "document": COLLECTION,
-                "pointers": ["/item/0/item/0/item/0"],
-                "text": "POST {{baseUrl}}/cancels\nCancel a payment",
-            },
-        ),
-        "diagnostic": (
-            Diagnostic,
-            {
-                "schema_version": read_version(Diagnostic),
-                "code": "version.unknown",
-                "severity": "warning",
-                "document": "file:///corpus/postman/legacy.postman_collection.json",
-                "pointer": "/info/schema",
-                "message": "info.schema https://schema.getpostman.com/json/collection/v2.0.0/collection.json "
-                "does not end in v2.1.0/collection.json",
-            },
-        ),
-    }

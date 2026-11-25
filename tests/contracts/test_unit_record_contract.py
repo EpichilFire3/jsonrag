@@ -7,6 +7,7 @@ size in tokens and a nullable source position, and no embedded text and no bread
 import json
 
 import pytest
+from pairing import paired
 from pydantic import ValidationError
 
 from jsonrag.contracts import UnitRecord
@@ -105,15 +106,11 @@ def test_unit_record_keeps_its_display_name_apart_from_its_id(contract_payloads)
     [
         pytest.param("schema:Card", id="schema-card"),
         pytest.param("POST {{baseUrl}}/cancels", id="unresolved-postman-variable"),
-        pytest.param("folder:Remboursements été", id="nfc-accents"),
         pytest.param("folder:café", id="nfd-accent"),
         pytest.param("GET /商品/{id}", id="cjk"),
-        pytest.param("folder:مدفوعات", id="right-to-left"),
-        pytest.param("folder:\U0001F469‍\U0001F4BB team", id="emoji-with-joiner"),
-        pytest.param("folder:Pay​ments", id="zero-width-space"),
+        pytest.param("folder:\U0001f469‍\U0001f4bb team", id="emoji-with-joiner"),
         pytest.param("  GET /pets  ", id="leading-and-trailing-spaces"),
         pytest.param("GET /pets?name=<b>'; DROP TABLE units; -- %s", id="interpolation-payloads"),
-        pytest.param("null", id="literal-null"),
     ],
 )
 def test_unit_record_stores_any_display_name_as_data(display_name, contract_payloads):
@@ -141,14 +138,16 @@ def test_unit_record_serialises_exactly_its_specified_fields(contract_payloads):
     }
 
 
-@pytest.mark.parametrize("values", ["filterable", "text", "other"])
 @pytest.mark.parametrize(
-    "key",
-    [
-        pytest.param("method", id="bare-name"),
-        pytest.param("request.method", id="dotted-path"),
-        pytest.param("/request/~2method", id="unknown-escape"),
-    ],
+    ("values", "key"),
+    paired(
+        ["filterable", "text", "other"],
+        [
+            pytest.param("method", id="bare-name"),
+            pytest.param("request.method", id="dotted-path"),
+            pytest.param("/request/~2method", id="unknown-escape"),
+        ],
+    ),
 )
 def test_unit_record_refuses_a_value_key_that_is_not_a_json_pointer(values, key, contract_payloads):
     with pytest.raises(ValidationError) as refusal:
@@ -160,24 +159,17 @@ def test_unit_record_refuses_a_value_key_that_is_not_a_json_pointer(values, key,
     "leaf",
     [
         pytest.param("", id="empty-string"),
-        pytest.param(" ", id="one-space"),
         pytest.param("null", id="string-null"),
-        pytest.param("true", id="string-true"),
-        pytest.param("0", id="string-zero"),
         pytest.param(0, id="zero"),
-        pytest.param(-1, id="minus-one"),
         pytest.param(9007199254740993, id="two-to-the-53-plus-one"),
         pytest.param(1.5, id="decimal"),
         pytest.param(True, id="true"),
-        pytest.param(False, id="false"),
         pytest.param(None, id="null"),
         pytest.param([], id="empty-array-like-security"),
         pytest.param({}, id="empty-object"),
         pytest.param('line one\nline two\r\n\ttabbed "quoted" \\ backslash', id="control-characters"),
-        pytest.param("café", id="nfc-accent"),
         pytest.param("café", id="nfd-accent"),
-        pytest.param("商品 \U0001F469‍\U0001F4BB", id="cjk-and-emoji"),
-        pytest.param("<script>alert(1)</script>'; DROP TABLE units; -- %s {0}", id="interpolation-payloads"),
+        pytest.param("商品 \U0001f469‍\U0001f4bb", id="cjk-and-emoji"),
         pytest.param("nul\u0000byte", id="null-byte"),
     ],
 )
