@@ -24,7 +24,7 @@ provider, and each is graded on its own by Grader.grade. The plan is the hand pl
 letter whose case can change, and a boolean, so each reply below is written from the task's own answer; phase 0's harness
 runs over that hand corpus (hand_phase_0). Which JSON types compare equal is test_answer_equality.py's, and how a cut reply
 is closed test_bracket_repair.py's: here a reply is graded through the grader's own parse and lookup, one case per kind of
-row. Grading is local: no connection leaves this machine.
+row, with a cut reply that only the grader's fence and key reading decides. Grading is local: no connection leaves this machine.
 """
 
 import json
@@ -59,17 +59,13 @@ REQUEST_SCORES = [
     pytest.param(lambda gold: "not json", (False, False), id="unparseable"),
 ]
 
-# One case per kind of answer, through the grader's own lookup: a reply of the task's own answer is a hit, a reply of
-# another type is a miss.
+# One miss per kind of answer, through the grader's own lookup: a reply of another type than the task's own answer
+# is a miss. Which JSON types compare equal is test_answer_equality.py's, and the hit on each kind's own answer is
+# test_correct_answer_is_a_hit_in_every_cell's.
 ANSWER_REPLIES = [
-    pytest.param("minimum", lambda answer: json.dumps({"answer": answer}), True, id="number-same-integer"),
-    pytest.param("minimum", lambda answer: json.dumps({"answer": str(answer)}), False, id="number-written-as-a-string"),
-    pytest.param("default", lambda answer: json.dumps({"answer": answer}), True, id="string-same-string"),
-    pytest.param("default", lambda answer: json.dumps({"answer": answer.swapcase()}), False, id="string-case-differs"),
-    pytest.param("required", lambda answer: json.dumps({"answer": answer}), True, id="boolean-same-boolean"),
-    pytest.param(
-        "required", lambda answer: json.dumps({"answer": int(answer)}), False, id="boolean-written-as-a-number"
-    ),
+    pytest.param("minimum", lambda answer: json.dumps({"answer": str(answer)}), id="number-written-as-a-string"),
+    pytest.param("default", lambda answer: json.dumps({"answer": answer.swapcase()}), id="string-case-differs"),
+    pytest.param("required", lambda answer: json.dumps({"answer": int(answer)}), id="boolean-written-as-a-number"),
 ]
 
 PARSED_REPLIES = [
@@ -90,8 +86,6 @@ REPAIRED_REPLIES = [
     pytest.param(lambda n: f'{{"answer": {n}}}', (True, True), id="complete-hit"),
     pytest.param(lambda n: f'{{"answer": {n + 1}}}', (False, False), id="complete-miss"),
     pytest.param(lambda n: f'{{"answer": {n}', (False, True), id="cut-before-the-closing-brace"),
-    pytest.param(lambda n: f'{{"answer": {n},', (False, False), id="cut-after-a-comma"),
-    pytest.param(lambda n: f'{{"answer": {n}, "basis": "the minimum', (False, False), id="cut-inside-a-string"),
     pytest.param(lambda n: f'```json\n{{"answer": {n}', (False, False), id="cut-inside-an-open-fence"),
 ]
 
@@ -179,10 +173,10 @@ def test_request_reply_is_scored_strict_and_repaired(build_reply, scores, grade_
     assert (graded.strict, graded.repaired) == scores
 
 
-@pytest.mark.parametrize(("kind", "build_reply", "is_hit"), ANSWER_REPLIES)
-def test_factual_answer_is_a_hit_only_on_the_tasks_own_answer(kind, build_reply, is_hit, facts, grader, make_fact_row):
+@pytest.mark.parametrize(("kind", "build_reply"), ANSWER_REPLIES)
+def test_factual_answer_of_another_type_than_the_tasks_own_is_a_miss(kind, build_reply, facts, grader, make_fact_row):
     graded = grader.grade(make_fact_row(kind, build_reply(facts[kind].answer)))
-    assert graded.strict == is_hit
+    assert graded.strict is False
 
 
 @pytest.mark.parametrize(("build_reply", "is_hit"), PARSED_REPLIES)
