@@ -40,7 +40,9 @@ under each of the three 2b policies, sorted) and the names of the stage 2a table
 is document D1 of the ticket #81 ledger (.spec/p2-assembly-card.md, Addendum 9 Behaviour 80): its one operation, GET /x,
 holds a response example of 150 short members and no reference, so under deref-control, pointers and inline-stub its
 minified render counts 935 o200k_base tokens and its unquoted render 637, a ratio of 0.681 under 0.75, and every other
-serialisation is over 0.95 of minified. It is defined here once; a test deep-copies it before it hands it to an adapter.
+serialisation is over 0.95 of minified. It is defined here once; a test deep-copies it before it hands it to an
+adapter. pets_document is the clean one: GET /pets, whose 600-word description reads the same in every serialisation,
+so no render of it has a ratio defect.
 
 The gates (requirements 36 to 38, Addendum 8 requirement 72) send through OpenRouter in the recorded run; in a test they
 send to a loopback stub only. The shared refuse_off_loopback (tests/conftest.py) refuses every IPv4 and IPv6
@@ -292,6 +294,25 @@ EXAMPLES_DOCUMENT = {
         }
     },
 }
+PETS_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Hand pets", "version": "1.0.0"},
+    "paths": {
+        "/pets": {
+            "get": {
+                "description": " ".join(["hello"] * 600),
+                "operationId": "listPets",
+                "summary": "List pets",
+                "responses": {
+                    "200": {
+                        "description": "The pets",
+                        "content": {"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}},
+                    }
+                },
+            }
+        }
+    },
+}
 HAND_STAGE_2A_TABLES = [
     "stage_2a_cells",
     "stage_2a_document_p95",
@@ -310,6 +331,13 @@ def examples_document_fixture():
     """Document D1, the one operation of which holds a response example of 150 short members (not to be altered: a test
     deep-copies it before it hands it to an adapter)."""
     return EXAMPLES_DOCUMENT
+
+
+@pytest.fixture(name="pets_document", scope="session")
+def pets_document_fixture():
+    """A clean document, one operation GET /pets whose 600-word description reads the same in every serialisation, so
+    no render of it has a ratio defect (not to be altered: a test deep-copies it before it hands it to an adapter)."""
+    return PETS_DOCUMENT
 
 
 def write_rows(path, rows):

@@ -346,6 +346,12 @@ def hash_embedder():
     return _HashEmbedder()
 
 
+@pytest.fixture(name="make_hash_embedder", scope="session")
+def make_hash_embedder_fixture():
+    """The class of hash_embedder, for a fixture of another scope than one test: call it for an embedder."""
+    return _HashEmbedder
+
+
 @pytest.fixture(scope="session")
 def bge_small():
     """bge-small-en-v1.5 at the embedder's default pinned revision, on the CPU provider."""
