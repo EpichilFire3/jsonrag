@@ -47,15 +47,9 @@ KNOWN_VERSIONS = [
 
 
 @pytest.mark.parametrize(("key", "version"), KNOWN_VERSIONS)
-def test_known_version_at_any_patch_level_gets_no_diagnostic(key, version):
+def test_known_version_at_any_patch_level_gets_no_diagnostic_and_its_units_carry_it(key, version):
     graph = build({key: version, "info": INFO, "paths": PATHS}, "pets.json")
-    assert diagnosed(graph) == []
-
-
-@pytest.mark.parametrize(("key", "version"), KNOWN_VERSIONS)
-def test_known_version_units_carry_the_declared_version(key, version):
-    graph = build({key: version, "info": INFO, "paths": PATHS}, "pets.json")
-    assert {record.version for record in graph.units} == {version}
+    assert (diagnosed(graph), {record.version for record in graph.units}) == ([], {version})
 
 
 def test_unknown_minor_version_keeps_its_operations_as_units():
@@ -118,15 +112,12 @@ MISSING_PATHS = [
 
 
 @pytest.mark.parametrize(("document", "severity", "schema_unit"), MISSING_PATHS)
-def test_missing_paths_object_gets_structure_missing_paths(document, severity, schema_unit):
+def test_missing_paths_object_gets_structure_missing_paths_and_keeps_the_other_units(document, severity, schema_unit):
     graph = build(document, "pets.json")
-    assert diagnosed(graph) == [("structure.missing_paths", severity, "pets.json")]
-
-
-@pytest.mark.parametrize(("document", "severity", "schema_unit"), MISSING_PATHS)
-def test_document_without_paths_keeps_its_other_units(document, severity, schema_unit):
-    graph = build(document, "pets.json")
-    assert sorted(record.id for record in graph.units) == ["pets.json#", schema_unit]
+    assert (diagnosed(graph), sorted(record.id for record in graph.units)) == (
+        [("structure.missing_paths", severity, "pets.json")],
+        ["pets.json#", schema_unit],
+    )
 
 
 @pytest.mark.parametrize(
