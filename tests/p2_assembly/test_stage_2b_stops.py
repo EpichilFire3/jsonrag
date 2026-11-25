@@ -20,6 +20,12 @@ paused run resumes: a rerun over a stopped run is refused with RunRefused before
 A reply that names a provider other than the pin's stops the run, and a run whose logged cost has already reached the
 cap stops before it sends anything.
 
+Requirements 36 and 37: stage 2b starts only after both gates have passed. run_stage_2b raises GateError, before any row,
+when a gate's record is missing or records that it did not pass; each gate writes its record as the file gates.DRY_RUN or
+gates.BRIDGE_CHECK names in the directory the run is given (write_gate_records, tests/p2_assembly/stage_stub.py). A
+refused run writes no measured_rows.jsonl and sends nothing, the ceiling's sample included. What each gate records is
+in tests/p2_assembly/test_gate_records.py.
+
 The plan is the two-task plan (build_stage_inputs), run by run_stage against the provider stub on 127.0.0.1, each model
 answered by its pinned provider unless a test says otherwise; refuse_off_loopback refuses any other connection. The cost
 log (read_logged_costs, tests/conftest.py) writes each cost with 8 decimals (jsonrag_eval.spend), so a cost is compared
@@ -31,8 +37,9 @@ from collections import Counter
 
 import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER, answer_every_pinned_model
-from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY, count_repeated_bodies
+from stage_stub import NOT_FOUND_BODY, ROWS_FILE, TRANSIENT_BODY, count_repeated_bodies
 
+from p2_assembly.gates import BRIDGE_CHECK, DRY_RUN, GateError
 from p2_assembly.stage_2b import CEILING_STAGE, RunRefused, list_calls, read_rows
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
@@ -46,6 +53,14 @@ ATTEMPTS = 8
 ROWS = 42
 
 
+# Each gate absent or not passed in turn; both absent is the third partition of each.
+GATES_NOT_PASSED = [
+    pytest.param({}, id="no-gate-record"),
+    pytest.param({DRY_RUN: False, BRIDGE_CHECK: True}, id="dry-run-not-passed"),
+    pytest.param({DRY_RUN: True, BRIDGE_CHECK: False}, id="bridge-check-not-passed"),
+]
+
+
 @pytest.fixture
 def pause_then_resume(run_stage, openrouter_stub):
     """Run the stage with every reply costing REPLY_COST and gpt-oss-20b answering 503 to every attempt, so the run
@@ -55,91 +70,6 @@ def pause_then_resume(run_stage, openrouter_stub):
     run_stage()
     openrouter_stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], cost=REPLY_COST)
     return run_stage()
-
-
-def test_stage_2b_sends_no_second_request_after_a_404(run_stage, openrouter_stub):
-    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-    run_stage()
-    requests = openrouter_stub.read_chat_requests()
-    assert (Counter(body["model"] for body in requests)[GPT_OSS], requests[-1]["model"]) == (1, GPT_OSS)
-
-
-def test_stage_2b_stops_on_a_404_naming_the_status(run_stage, openrouter_stub):
-    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-    status = run_stage()
-    assert (status.state, "404" in status.reason) == ("stopped", True)
-
-
-def test_stage_2b_stopped_by_a_404_names_the_call(run_stage, openrouter_stub, build_stage_inputs):
-    inputs = build_stage_inputs(0)
-    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
-    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-    status = run_stage()
-    assert status.call in listed
-
-
-def test_stage_2b_scores_no_row_for_a_call_answered_404(run_stage, openrouter_stub, tmp_path):
-    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    assert [row for row in rows if row.model == GPT_OSS] == []
-
-
-def test_stage_2b_pauses_after_eight_attempts_at_one_provider(run_stage, openrouter_stub):
-    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
-    run_stage()
-    routed = [
-        json.dumps(body["provider"], sort_keys=True)
-        for body in openrouter_stub.read_chat_requests()
-        if body["model"] == GPT_OSS
-    ]
-    assert list(Counter(routed).values()) == [ATTEMPTS]
-
-
-def test_paused_stage_2b_records_the_stage_it_reached(run_stage, openrouter_stub):
-    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
-    status = run_stage()
-    assert (status.state, status.stage) == ("paused", CEILING_STAGE)
-
-
-def test_paused_stage_2b_names_the_call_it_reached(run_stage, openrouter_stub, build_stage_inputs):
-    inputs = build_stage_inputs(0)
-    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
-    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
-    status = run_stage()
-    assert status.call in listed
-
-
-def test_resumed_stage_2b_sends_no_cached_call_again(pause_then_resume, openrouter_stub):
-    assert count_repeated_bodies(openrouter_stub, (DEEPSEEK, GEMMA)) == {DEEPSEEK: [2, 2], GEMMA: [2, 2]}
-
-
-def test_resumed_stage_2b_writes_each_row_once(pause_then_resume, tmp_path):
-    rows = read_rows(tmp_path / "run")
-    written = Counter((row.task, row.cell, row.is_repeat, row.model) for row in rows)
-    assert sorted(written.values()) == [1] * ROWS
-
-
-def test_resumed_stage_2b_ends_complete(pause_then_resume):
-    assert pause_then_resume.state == "complete"
-
-
-def test_resumed_stage_2b_logs_cost_only_for_calls_sent(
-    pause_then_resume, openrouter_stub, read_logged_costs, tmp_path
-):
-    # Every request but the eight failed attempts was answered, at REPLY_COST each; nothing answered from the cache
-    # is logged.
-    answered = len(openrouter_stub.read_chat_requests()) - ATTEMPTS
-    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([LOGGED_REPLY_COST] * answered)
-
-
-def test_rerun_of_a_stopped_stage_is_refused_and_sends_nothing(run_stage, openrouter_stub):
-    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
-    run_stage()
-    sent = len(openrouter_stub.read_chat_requests())
-    with pytest.raises(RunRefused) as refused:
-        run_stage()
-    assert (refused.value.state, len(openrouter_stub.read_chat_requests())) == ("stopped", sent)
 
 
 def test_stage_2b_stops_on_a_reply_from_another_provider(run_stage, openrouter_stub, tmp_path):
@@ -153,3 +83,57 @@ def test_stage_2b_stops_before_any_request_at_the_spend_cap(run_stage, openroute
     cost_log = build_spent_cost_log(tmp_path / "costs.tsv", 3.0)
     status = run_stage(cost_log=cost_log)
     assert (status.state, openrouter_stub.read_chat_requests()) == ("stopped", [])
+
+
+@pytest.mark.parametrize("gates", GATES_NOT_PASSED)
+def test_stage_2b_refuses_to_start_without_both_gates_passed_writing_no_row_and_sending_nothing(
+    gates, run_stage, openrouter_stub, tmp_path
+):
+    with pytest.raises(GateError):
+        run_stage(gates=gates)
+    assert ((tmp_path / "run" / ROWS_FILE).exists(), openrouter_stub.read_chat_requests()) == (False, [])
+
+
+def test_stage_2b_stops_on_a_404_at_once_naming_the_status_and_the_call_and_scoring_no_row(
+    run_stage, openrouter_stub, build_stage_inputs, tmp_path
+):
+    inputs = build_stage_inputs(0)
+    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
+    openrouter_stub.refuse_model(GPT_OSS, 404, NOT_FOUND_BODY)
+    status = run_stage()
+    requests = openrouter_stub.read_chat_requests()
+    assert (Counter(body["model"] for body in requests)[GPT_OSS], requests[-1]["model"]) == (1, GPT_OSS)
+    assert (status.state, "404" in status.reason, status.call in listed) == ("stopped", True, True)
+    assert [row for row in read_rows(tmp_path / "run") if row.model == GPT_OSS] == []
+    with pytest.raises(RunRefused) as refused:
+        run_stage()
+    assert (refused.value.state, len(openrouter_stub.read_chat_requests())) == ("stopped", len(requests))
+
+
+def test_stage_2b_pauses_after_eight_attempts_at_one_provider_recording_the_stage_and_call_it_reached(
+    run_stage, openrouter_stub, build_stage_inputs
+):
+    inputs = build_stage_inputs(0)
+    listed = {f"{GPT_OSS} {call.id}" for call in list_calls(inputs.plan, inputs.inventory)}
+    openrouter_stub.refuse_model(GPT_OSS, 503, TRANSIENT_BODY)
+    status = run_stage()
+    routed = [
+        json.dumps(body["provider"], sort_keys=True)
+        for body in openrouter_stub.read_chat_requests()
+        if body["model"] == GPT_OSS
+    ]
+    assert list(Counter(routed).values()) == [ATTEMPTS]
+    assert (status.state, status.stage, status.call in listed) == ("paused", CEILING_STAGE, True)
+
+
+def test_resumed_stage_2b_completes_without_resending_cached_calls_or_rewriting_rows(
+    pause_then_resume, openrouter_stub, read_logged_costs, tmp_path
+):
+    written = Counter((row.task, row.cell, row.is_repeat, row.model) for row in read_rows(tmp_path / "run"))
+    assert pause_then_resume.state == "complete"
+    assert count_repeated_bodies(openrouter_stub, (DEEPSEEK, GEMMA)) == {DEEPSEEK: [2, 2], GEMMA: [2, 2]}
+    assert sorted(written.values()) == [1] * ROWS
+    # Every request but the eight failed attempts was answered, at REPLY_COST each; nothing answered from the cache
+    # is logged.
+    answered = len(openrouter_stub.read_chat_requests()) - ATTEMPTS
+    assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([LOGGED_REPLY_COST] * answered)
