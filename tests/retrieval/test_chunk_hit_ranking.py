@@ -18,14 +18,20 @@ from p1_retrieval.retrievers import build_retriever
 QUERY = "cancelPayment"
 
 WINDOW_512_CHUNKS = (
-    '{"openapi": "3.0.3", "info": {"title": "Swagger Petstore", "version": "1.0.0"}, "paths": '
-    '{"/pets": {"get": {"summary": "List all pets", "operationId": "listPets", "responses": '
-    '{"200": {"description": "A paged array of pets"}}}}, ',
-    '"/payments/{paymentId}/cancels": {"post": {"summary": "Cancel an authorised payment", '
-    '"operationId": "cancelPayment", "requestBody": {"content": {"application/json": {"schema": '
-    '{"$ref": "#/components/schemas/CancelRequest"}}}}, ',
-    '"responses": {"201": {"description": "Request received"}}}}}, "components": {"schemas": '
-    '{"Pet": {"type": "object", "required": ["id", "name"]}}}}',
+    (
+        '{"openapi": "3.0.3", "info": {"title": "Swagger Petstore", "version": "1.0.0"}, "paths": '
+        '{"/pets": {"get": {"summary": "List all pets", "operationId": "listPets", "responses": '
+        '{"200": {"description": "A paged array of pets"}}}}, '
+    ),
+    (
+        '"/payments/{paymentId}/cancels": {"post": {"summary": "Cancel an authorised payment", '
+        '"operationId": "cancelPayment", "requestBody": {"content": {"application/json": {"schema": '
+        '{"$ref": "#/components/schemas/CancelRequest"}}}}, '
+    ),
+    (
+        '"responses": {"201": {"description": "Request received"}}}}}, "components": {"schemas": '
+        '{"Pet": {"type": "object", "required": ["id", "name"]}}}}'
+    ),
 )
 
 RECURSIVE_JSON_CHUNKS = (

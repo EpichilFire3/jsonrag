@@ -32,7 +32,6 @@ from p1_retrieval.contracts import Check
 from p1_retrieval.decision import COMPARATOR, CONTROL
 from p1_retrieval.verdict import Ruling, read_analysis, write_verdict
 
-
 ANALYSIS_OUTPUTS = (
     "analysis_effects.tsv",
     "analysis_pairs.tsv",

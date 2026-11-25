@@ -17,6 +17,7 @@ import pytest
 
 from jsonrag_eval.runs import RunRefused, check_recordable
 
+
 def read_words(message):
     """The words of a refusal message, so a contract name is matched whole."""
     return re.findall(r"\w+", message)
