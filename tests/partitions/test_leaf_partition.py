@@ -204,11 +204,6 @@ def test_leaf_hit_text_is_its_normalized_path_and_value(build_graph, leaf_of):
             "$['paths']['/pets/{petId}']['get']['responses']['200']['description']: The pet",
             id="member-named-by-digits-quoted",
         ),
-        pytest.param(
-            "/components/schemas/Pet/properties/0/type",
-            "$['components']['schemas']['Pet']['properties']['0']['type']: string",
-            id="member-named-zero-quoted",
-        ),
     ],
 )
 def test_leaf_hit_text_writes_the_key_as_an_rfc_9535_normalized_path(

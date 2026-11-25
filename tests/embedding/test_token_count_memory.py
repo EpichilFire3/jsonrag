@@ -25,6 +25,10 @@ import sys
 import pytest
 from build_once import build_once
 
+# The child counts 10 million tokens on the real model: 47 CPU seconds, over the wide run's 10 second limit, and the
+# batch size that separates bounded from unbounded memory cannot be scaled down. It runs on request, with --realdata.
+pytestmark = pytest.mark.realdata
+
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_PINNED_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 

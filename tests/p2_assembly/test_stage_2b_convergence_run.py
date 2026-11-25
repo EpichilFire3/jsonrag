@@ -257,3 +257,13 @@ def test_convergence_rerun_after_a_stop_is_refused(run_stage, run_cell, openrout
     with pytest.raises(RunRefused) as refused:
         run_cell()
     assert (refused.value.state, len(openrouter_stub.read_chat_requests())) == ("stopped", sent)
+
+
+@pytest.mark.parametrize(
+    "is_six_cell_cell", [pytest.param(True, id="a-six-cell-cell"), pytest.param(False, id="a-cell-the-inventory-lacks")]
+)
+def test_listing_a_convergence_run_refuses_a_cell_that_is_not_a_convergence_cell(is_six_cell_cell, build_stage_inputs):
+    inputs = build_stage_inputs(0)
+    cell = inputs.plan.cells[0] if is_six_cell_cell else Cell("pointers", "no-such-form")
+    with pytest.raises(ConvergenceRefused, match="not a convergence cell"):
+        list_convergence_run(inputs.plan, inputs.inventory, cell)

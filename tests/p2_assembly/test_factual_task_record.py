@@ -14,7 +14,7 @@ from dataclasses import replace
 
 import pytest
 
-from p2_assembly.factual_tasks import MismatchError, list_mismatches, record_factual_tasks, rederive
+from p2_assembly.factual_tasks import MismatchError, list_mismatches, main, record_factual_tasks, rederive
 
 EXISTING_RECORD = b'{"seed": 20261109, "eligible": {"0": 1}, "tasks": ["an existing record"]}\n'
 WITHHELD = "recorded answer withheld"
@@ -109,3 +109,16 @@ def test_record_writes_the_selection_when_every_answer_is_derived_again(factual_
     output = tmp_path / "factual_tasks.json"
     record_factual_tasks(factual_corpus, factual_selection, output)
     assert json.loads(output.read_text(encoding="utf-8"))["seed"] == factual_selection.seed
+
+
+def test_main_prints_the_mismatches_writes_nothing_and_exits_1(
+    factual_corpus, factual_selection, first_boolean_task, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        "p2_assembly.factual_tasks.select_factual_tasks",
+        lambda _corpus: negate_boolean_answers(factual_selection, 1),
+    )
+    output = tmp_path / "factual_tasks.json"
+    with pytest.raises(SystemExit) as exited:
+        main(factual_corpus, output)
+    assert (exited.value.code, first_boolean_task.doc in capsys.readouterr().out, output.exists()) == (1, True, False)

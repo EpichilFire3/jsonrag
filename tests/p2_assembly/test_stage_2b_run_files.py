@@ -14,7 +14,7 @@ import pytest
 from pydantic import ValidationError
 from stage_stub import ROWS_FILE, STATUS_FILE
 
-from p2_assembly.stage_2b import read_rows, read_status
+from p2_assembly.stage_2b import RunRecordError, read_rows, read_status
 
 MALFORMED_STATUSES = [
     pytest.param('{"state": "paused", "reason": ', id="json-cut-short"),
@@ -42,3 +42,9 @@ def test_malformed_measured_rows_are_refused_naming_the_file(text, tmp_path):
     with pytest.raises(Exception, match=re.escape(ROWS_FILE)) as refused:
         read_rows(tmp_path)
     assert not isinstance(refused.value, ValidationError)
+
+
+def test_measured_rows_that_are_not_utf_8_are_refused_naming_the_file(tmp_path):
+    (tmp_path / ROWS_FILE).write_bytes(b'{"task": "\xff\xfe"}\n')
+    with pytest.raises(RunRecordError, match=re.escape(ROWS_FILE)):
+        read_rows(tmp_path)

@@ -452,6 +452,8 @@ def test_filler_download_of_a_repeated_text_caches_its_kernel_vector(
     assert as_lists(FileEmbeddingCache(cache_root).get(keys)) == approximately(rows)
 
 
+# Embeds a 200-text sample on the real model: over 20 CPU seconds, so it runs on request, with --realdata.
+@pytest.mark.realdata
 def test_filler_download_caches_every_text_of_a_fill_larger_than_the_sample(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):
@@ -516,6 +518,8 @@ def test_filler_download_refuses_kernel_vectors_that_disagree_with_the_cpu(
     assert holds_kernel_rows(cache_root, THREE_TEXT_KEYS, rows) == [False, False, False]
 
 
+# Embeds a 200-text sample on the real model: over 20 CPU seconds, so it runs on request, with --realdata.
+@pytest.mark.realdata
 def test_filler_download_compares_every_text_of_a_200_text_fill(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):

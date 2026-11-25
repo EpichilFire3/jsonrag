@@ -47,6 +47,8 @@ def cosine(left, right) -> float:
             ["hello world", OVER_THE_LIMIT, "hello, world!"],
             3,
             id="one-text-over-the-input-limit-among-three",
+            # A full-length input on the real model costs over 10 CPU seconds, so this row runs with --realdata.
+            marks=pytest.mark.realdata,
         ),
         pytest.param([], 0, id="no-texts"),
     ],
