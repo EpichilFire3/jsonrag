@@ -13,9 +13,10 @@ and tests/p2_assembly/test_gate_records.py; here is the check's own: how far its
 
 phase_0 is phase 0's own harness (its grader, prompt and render) over the hand pets corpus (tests/p2_assembly/
 conftest.py), holding 40 pets tasks in place of the 40 real ones, with the first sample patched to the real one's shape:
-the first 33 tasks valid, the last 7 not. The 33 of 40 arithmetic is the check's, not the corpus's, and the real first
-sample is read once, by the last test. Replies come from the provider stub in tests/conftest.py standing in for OpenRouter (openrouter_stub),
-every reply naming gpt-oss-20b and Groq, the provider OpenRouter reports for its pinned endpoint. Unless a test says
+the first 33 tasks valid, the last 7 not. The 33 of 40 arithmetic is the check's, not the corpus's, and the first
+sample's reader is checked once, on a hand table, by the last test. Replies come from the provider stub in
+tests/conftest.py standing in for OpenRouter (openrouter_stub), every reply naming gpt-oss-20b and Groq, the provider
+OpenRouter reports for its pinned endpoint. Unless a test says
 otherwise every reply is "not json", which phase 0's grader grades invalid; the counted cases answer the first N tasks
 in phase 0's file order with the request phase 0's own selftest builds for the task's gold operation (Phase0.
 build_gold_request, Python's global random seeded first), which the grader accepts. refuse_off_loopback
@@ -130,6 +131,16 @@ def test_bridge_check_stops_more_than_3_points_from_phase_0s_first_sample(
         run_bridge_check(bridge_endpoint, phase_0, gate_directory)
 
 
-def test_bridge_reference_is_phase_0s_first_sample_of_40_tasks_with_33_valid():
-    sample = read_first_sample()
-    assert (len(sample), sum(sample.values())) == (40, 33)
+def test_first_sample_reads_the_bridge_render_first_repetition_of_the_small_model_by_task(tmp_path, monkeypatch):
+    header = "task\trender\trep\tvalid\trequested_model\n"
+    rows = [
+        ("t-valid", "stub-minified", "rep1", "1", "openai/gpt-oss-20b"),
+        ("t-invalid", "stub-minified", "rep1", "0", "openai/gpt-oss-20b"),
+        ("t-second-sample", "stub-minified", "rep2", "1", "openai/gpt-oss-20b"),
+        ("t-other-render", "stub-compact", "rep1", "1", "openai/gpt-oss-20b"),
+        ("t-other-model", "stub-minified", "rep1", "1", "openai/gpt-oss-120b"),
+    ]
+    table = tmp_path / "small.tsv"
+    table.write_text(header + "".join("\t".join(row) + "\n" for row in rows), encoding="utf-8")
+    monkeypatch.setattr("p2_assembly.phase_0.SMALL_ROWS", table)
+    assert read_first_sample() == {"t-valid": True, "t-invalid": False}

@@ -1,7 +1,7 @@
 """Queries and gold labels load from the pinned corpus. A query's scope is its doc: one file, or for W-SOC a
 domain directory whose service files are searched together. gold_ops are [METHOD, path] in the query's one
 document; for W-SOC the gold comes from gold_ops_resolved.jsonl, where each gold operation names the
-service file or files it may belong to (110 of 2,484 name two or three). A missing corpus is reported
+service file or files it may belong to. A missing corpus is reported
 rather than read as empty (.spec/p1-harness-core.md, requirement 21; ticket criterion 8).
 
 Every behaviour is checked on hand-written corpora under tmp_path, each holding only the files its workload needs to

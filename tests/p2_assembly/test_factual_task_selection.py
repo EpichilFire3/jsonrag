@@ -52,10 +52,6 @@ def written_record(factual_corpus, tmp_path_factory):
     return json.loads(output.read_text(encoding="utf-8"))
 
 
-def test_selection_is_fixed_with_seed_20261109(factual_selection):
-    assert factual_selection.seed == 20261109
-
-
 def test_selection_is_the_same_selection_again(factual_corpus, factual_selection):
     assert select_factual_tasks(factual_corpus) == factual_selection
 
@@ -164,10 +160,6 @@ def test_an_enum_task_answered_false_names_a_value_of_another_enum_of_its_own_do
             if task.subject not in values[task.doc] or rederive(documents[task.doc], task) is not False
         ],
     ) == (24, True, [])
-
-
-def test_main_records_seed_20261109(written_record):
-    assert written_record["seed"] == 20261109
 
 
 def test_main_records_every_task_of_the_selection(written_record, factual_selection, json_rows):

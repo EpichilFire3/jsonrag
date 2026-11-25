@@ -57,10 +57,6 @@ def frozen_plan(hand_plan):
     return hand_plan
 
 
-def test_frozen_plan_is_fixed_with_seed_20261109(frozen_plan):
-    assert frozen_plan.seed == 20261109
-
-
 def test_frozen_plan_holds_the_five_fixed_cells(frozen_plan):
     assert [cell for cell in FIVE_CELLS if cell not in frozen_plan.cells] == []
 

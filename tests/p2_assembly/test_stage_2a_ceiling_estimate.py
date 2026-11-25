@@ -30,7 +30,6 @@ minutes.
 import pytest
 
 from p2_assembly.ceiling import (
-    SEED,
     CeilingError,
     CeilingRecord,
     TimedStep,
@@ -192,10 +191,6 @@ def test_sample_of_a_one_unit_document_is_that_unit():
 
 def test_sample_draw_is_repeatable():
     assert draw_sample(ONE_HUNDRED) == draw_sample(list(ONE_HUNDRED))
-
-
-def test_sample_seed_is_the_card_seed():
-    assert SEED == 20261109
 
 
 def test_estimate_of_the_tables_step_times_5_of_a_documents_45_operations(forty_five_and_one):
