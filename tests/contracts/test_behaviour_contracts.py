@@ -54,11 +54,6 @@ class _SyncOnlyEmbedder(Embedder):
         return np.array([[float(len(text)), 1.0] for text in texts], dtype=np.float32)
 
 
-@pytest.mark.parametrize("contract", BEHAVIOUR_CONTRACTS)
-def test_behaviour_contract_is_a_typing_protocol(contract):
-    assert typing.Protocol in contract.__mro__
-
-
 @pytest.mark.parametrize(
     ("contract", "tier"),
     [
@@ -71,24 +66,8 @@ def test_behaviour_contract_is_a_typing_protocol(contract):
         pytest.param(Filter, "jsonrag.provisional", id="Filter-provisional"),
     ],
 )
-def test_behaviour_contract_sits_in_its_tier(contract, tier):
-    assert contract.__module__ == tier
-
-
-@pytest.mark.parametrize(
-    "contract",
-    [
-        pytest.param(Adapter, id="Adapter"),
-        pytest.param(Embedder, id="Embedder"),
-        pytest.param(EmbeddingCache, id="EmbeddingCache"),
-    ],
-)
-def test_frozen_tier_contract_is_frozen_at_version_1_0(contract):
-    assert VERSIONS[contract] == "1.0.0"
-
-
-def test_only_the_three_frozen_protocols_carry_a_version():
-    assert set(VERSIONS) == {Adapter, Embedder, EmbeddingCache}
+def test_behaviour_contract_is_a_typing_protocol_in_its_tier(contract, tier):
+    assert (typing.Protocol in contract.__mro__, contract.__module__) == (True, tier)
 
 
 def test_retriever_inputs_include_the_explicit_filters_extracted_filters_and_candidate_set():

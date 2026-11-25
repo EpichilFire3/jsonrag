@@ -111,15 +111,9 @@ EXTENSION_CASES = [
 
 
 @pytest.mark.parametrize(("document", "uri"), EXTENSION_CASES)
-def test_reference_inside_an_x_extension_yields_no_edge(document, uri):
+def test_reference_inside_an_x_extension_yields_no_edge_and_no_diagnostic(document, uri):
     graph = build(document, uri)
-    assert [(edge.source, edge.reference) for edge in ref_edges(graph)] == []
-
-
-@pytest.mark.parametrize(("document", "uri"), EXTENSION_CASES)
-def test_reference_inside_an_x_extension_yields_no_diagnostic(document, uri):
-    graph = build(document, uri)
-    assert codes(graph) == []
+    assert ([(edge.source, edge.reference) for edge in ref_edges(graph)], codes(graph)) == ([], [])
 
 
 @pytest.mark.parametrize(
@@ -180,9 +174,9 @@ def test_reference_in_a_property_named_like_an_extension_is_resolved():
 def test_dangling_reference_becomes_an_unresolved_edge(golden_document):
     graph = build(golden_document(UD), UD)
     record = {record.id: record for record in graph.units}[CREATE_ORDER]
-    assert [
-        (edge.type, edge.target, edge.reference, edge.path) for edge in record.edges if edge.type == "ref"
-    ] == [("ref", None, "#/components/schemas/OrderInput", "/requestBody/content/application~1json/schema/$ref")]
+    assert [(edge.type, edge.target, edge.reference, edge.path) for edge in record.edges if edge.type == "ref"] == [
+        ("ref", None, "#/components/schemas/OrderInput", "/requestBody/content/application~1json/schema/$ref")
+    ]
 
 
 def test_dangling_reference_gets_one_ref_dangling_warning(golden_document):
@@ -209,15 +203,12 @@ REMOTE = [
 
 
 @pytest.mark.parametrize("reference", REMOTE)
-def test_remote_reference_stays_an_unresolved_edge(reference):
+def test_remote_reference_stays_an_unresolved_edge_with_a_ref_remote_warning(reference):
     graph = build(document_referencing(reference), "remote.json")
-    assert [(edge.reference, edge.target, edge.cycle) for edge in ref_edges(graph)] == [(reference, None, None)]
-
-
-@pytest.mark.parametrize("reference", REMOTE)
-def test_remote_reference_gets_a_ref_remote_warning(reference):
-    graph = build(document_referencing(reference), "remote.json")
-    assert diagnosed(graph) == [("ref.remote", "warning", RESPONSE_SCHEMA_REF)]
+    assert (
+        [(edge.reference, edge.target, edge.cycle) for edge in ref_edges(graph)],
+        diagnosed(graph),
+    ) == ([(reference, None, None)], [("ref.remote", "warning", RESPONSE_SCHEMA_REF)])
 
 
 def test_dangling_reference_leaves_the_rest_of_the_graph_produced(golden_document):
@@ -266,17 +257,14 @@ UNDER_ROOT = [
 
 
 @pytest.mark.parametrize(("document", "reference", "target"), UNDER_ROOT)
-def test_relative_file_reference_under_the_root_becomes_a_typed_edge(
+def test_relative_file_reference_under_the_root_becomes_a_typed_edge_with_no_diagnostic(
     document, reference, target, root, build_loaded
 ):
     graph = build_under(root, document, reference, build_loaded)
-    assert [(edge.type, edge.reference, edge.target) for edge in ref_edges(graph)] == [("ref", reference, target)]
-
-
-@pytest.mark.parametrize(("document", "reference", "target"), UNDER_ROOT)
-def test_relative_file_reference_under_the_root_gets_no_diagnostic(document, reference, target, root, build_loaded):
-    graph = build_under(root, document, reference, build_loaded)
-    assert codes(graph) == []
+    assert ([(edge.type, edge.reference, edge.target) for edge in ref_edges(graph)], codes(graph)) == (
+        [("ref", reference, target)],
+        [],
+    )
 
 
 NAMING_NOTHING = [
@@ -287,15 +275,14 @@ NAMING_NOTHING = [
 
 
 @pytest.mark.parametrize("reference", NAMING_NOTHING)
-def test_relative_file_reference_naming_nothing_becomes_an_unresolved_edge(reference, root, build_loaded):
+def test_relative_file_reference_naming_nothing_becomes_an_unresolved_edge_with_a_ref_dangling_warning(
+    reference, root, build_loaded
+):
     graph = build_under(root, "api.json", reference, build_loaded)
-    assert [(edge.reference, edge.target) for edge in ref_edges(graph)] == [(reference, None)]
-
-
-@pytest.mark.parametrize("reference", NAMING_NOTHING)
-def test_relative_file_reference_naming_nothing_gets_a_ref_dangling_warning(reference, root, build_loaded):
-    graph = build_under(root, "api.json", reference, build_loaded)
-    assert codes(graph) == [("ref.dangling", "warning")]
+    assert ([(edge.reference, edge.target) for edge in ref_edges(graph)], codes(graph)) == (
+        [(reference, None)],
+        [("ref.dangling", "warning")],
+    )
 
 
 OUTSIDE_ROOT = [
@@ -305,25 +292,22 @@ OUTSIDE_ROOT = [
 
 
 @pytest.mark.parametrize("reference", OUTSIDE_ROOT)
-def test_relative_file_reference_outside_the_root_becomes_an_unresolved_edge(reference, root, build_loaded):
+def test_relative_file_reference_outside_the_root_becomes_an_unresolved_edge_with_a_ref_out_of_root_warning(
+    reference, root, build_loaded
+):
     graph = build_under(root, "api.json", reference, build_loaded)
-    assert [(edge.reference, edge.target) for edge in ref_edges(graph)] == [(reference, None)]
+    assert ([(edge.reference, edge.target) for edge in ref_edges(graph)], codes(graph)) == (
+        [(reference, None)],
+        [("ref.out_of_root", "warning")],
+    )
 
 
-@pytest.mark.parametrize("reference", OUTSIDE_ROOT)
-def test_relative_file_reference_outside_the_root_gets_a_ref_out_of_root_warning(reference, root, build_loaded):
-    graph = build_under(root, "api.json", reference, build_loaded)
-    assert codes(graph) == [("ref.out_of_root", "warning")]
-
-
-def test_relative_file_reference_with_no_root_configured_becomes_an_unresolved_edge():
+def test_relative_file_reference_with_no_root_configured_becomes_an_unresolved_edge_with_a_ref_out_of_root_warning():
     graph = build(document_referencing("schemas.json#/Pet"), "api.json")
-    assert [(edge.reference, edge.target) for edge in ref_edges(graph)] == [("schemas.json#/Pet", None)]
-
-
-def test_relative_file_reference_with_no_root_configured_gets_a_ref_out_of_root_warning():
-    graph = build(document_referencing("schemas.json#/Pet"), "api.json")
-    assert diagnosed(graph) == [("ref.out_of_root", "warning", RESPONSE_SCHEMA_REF)]
+    assert ([(edge.reference, edge.target) for edge in ref_edges(graph)], diagnosed(graph)) == (
+        [("schemas.json#/Pet", None)],
+        [("ref.out_of_root", "warning", RESPONSE_SCHEMA_REF)],
+    )
 
 
 # Cycles: the Stripe-style subset (golden/stripe-cyclic.json) and self-referencing schemas.
@@ -372,14 +356,11 @@ SELF_REFERENCES = [
 
 
 @pytest.mark.parametrize(("required", "flags"), SELF_REFERENCES)
-def test_self_referencing_schema_edge_carries_its_cycle_flag(required, flags):
+def test_self_referencing_schema_edge_carries_its_cycle_flag_and_gets_one_ref_cycle_diagnostic_below_error(
+    required, flags
+):
     graph = build(self_referencing_document(required), "self-loop.json")
-    assert [(edge.source, edge.target, cycle_of(edge)) for edge in ref_edges(graph)] == [
-        ("self-loop.json#/components/schemas/Node", "self-loop.json#/components/schemas/Node", flags)
-    ]
-
-
-@pytest.mark.parametrize(("required", "flags"), SELF_REFERENCES)
-def test_self_referencing_schema_gets_one_ref_cycle_diagnostic_below_error(required, flags):
-    graph = build(self_referencing_document(required), "self-loop.json")
-    assert codes(graph) == [("ref.cycle", "info")]
+    assert ([(edge.source, edge.target, cycle_of(edge)) for edge in ref_edges(graph)], codes(graph)) == (
+        [("self-loop.json#/components/schemas/Node", "self-loop.json#/components/schemas/Node", flags)],
+        [("ref.cycle", "info")],
+    )
