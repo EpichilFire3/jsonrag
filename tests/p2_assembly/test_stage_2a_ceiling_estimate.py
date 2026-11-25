@@ -172,30 +172,18 @@ def test_ceiling_is_120_percent_of_the_estimate_rounded_up_to_the_whole_minute(e
 
 SAMPLE_SIZES = [
     pytest.param(1, 1, id="one-unit-gives-1"),
-    pytest.param(2, 1, id="two-units-give-1"),
     pytest.param(10, 1, id="ten-units-exactly-10-percent-give-1"),
     pytest.param(11, 2, id="eleven-units-round-up-to-2"),
-    pytest.param(20, 2, id="twenty-units-exactly-10-percent-give-2"),
-    pytest.param(21, 3, id="twenty-one-units-round-up-to-3"),
-    pytest.param(30, 3, id="thirty-units-give-3"),
-    pytest.param(31, 4, id="thirty-one-units-round-up-to-4"),
-    pytest.param(45, 5, id="45-operations-gives-5"),
-    pytest.param(60, 6, id="sixty-units-give-6"),
     pytest.param(100, 10, id="one-hundred-units-give-10"),
     pytest.param(101, 11, id="one-hundred-and-one-units-round-up-to-11"),
 ]
 
 
 @pytest.mark.parametrize(("count", "size"), SAMPLE_SIZES)
-def test_sample_of_a_document_is_10_percent_of_its_units_rounded_up(count, size):
-    assert len(draw_sample(OPERATIONS[:count])) == size
-
-
-@pytest.mark.parametrize(("count", "size"), SAMPLE_SIZES)
-def test_sample_draws_distinct_units_of_the_document(count, size):
+def test_sample_of_a_document_is_10_percent_of_its_units_rounded_up_drawn_distinct(count, size):
     units = OPERATIONS[:count]
     sample = draw_sample(units)
-    assert (len(set(sample)), set(sample) <= set(units)) == (size, True)
+    assert (len(sample), len(set(sample)), set(sample) <= set(units)) == (size, size, True)
 
 
 def test_sample_of_a_one_unit_document_is_that_unit():

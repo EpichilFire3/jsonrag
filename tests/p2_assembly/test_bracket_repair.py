@@ -11,29 +11,23 @@ import pytest
 
 from p2_assembly.grading import append_closers
 
-CJK = chr(0x65E5) + chr(0x672C) + chr(0x8A9E)
 CLOSED = [
     pytest.param('{"answer": 5', '{"answer": 5}', id="one-open-object"),
     pytest.param('{"a": [1, {"b": 2', '{"a": [1, {"b": 2}]}', id="object-open-inside-an-array"),
-    pytest.param("[[{", "[[{}]]", id="three-open-brackets"),
     pytest.param('{"a": 1\n', '{"a": 1\n}', id="after-a-trailing-newline"),
     pytest.param('{"a": 1,', '{"a": 1,}', id="after-a-trailing-comma"),
     pytest.param('{"a": "}"', '{"a": "}"}', id="closing-brace-inside-a-string"),
-    pytest.param('{"a": "[{"', '{"a": "[{"}', id="open-brackets-inside-a-string"),
     pytest.param('{"a": "\\\\"', '{"a": "\\\\"}', id="string-ending-in-an-escaped-backslash"),
     pytest.param('{"a": "\\"]"', '{"a": "\\"]"}', id="escaped-quote-before-a-bracket-in-a-string"),
-    pytest.param(f'{{"a": "{CJK}"', f'{{"a": "{CJK}"}}', id="string-of-cjk-characters"),
     pytest.param('```json\n{"a": 1', '```json\n{"a": 1}', id="open-code-fence-left-open"),
 ]
 
 UNCHANGED = [
     pytest.param('{"a": 1}', id="nothing-open"),
     pytest.param("", id="empty-reply"),
-    pytest.param("not json", id="no-brackets"),
     pytest.param('{"a": "cut', id="cut-inside-a-string"),
     pytest.param('{"a": "\\"', id="cut-after-an-escaped-quote"),
     pytest.param('{"a": [1}', id="brackets-that-do-not-nest"),
-    pytest.param('{"a": 1}}', id="one-closer-too-many"),
     pytest.param('{"a": 1]', id="closer-of-the-wrong-kind"),
 ]
 

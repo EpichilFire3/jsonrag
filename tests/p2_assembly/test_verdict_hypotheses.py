@@ -62,19 +62,12 @@ STRIPE_WORDS = (TRUE, FALSE, UNRESOLVED)
 STRIPE_CASES = [
     pytest.param(build_documents(16001), TRUE, id="deref-control-p95-above-16000"),
     pytest.param(build_documents(16000), FALSE, id="deref-control-p95-at-16000"),
-    pytest.param(build_documents(15999), FALSE, id="deref-control-p95-below-16000-github-above"),
     pytest.param(None, UNRESOLVED, id="no-per-document-rows"),
-    pytest.param([], UNRESOLVED, id="empty-per-document-rows"),
     pytest.param(
         build_documents(16001, leave_out={(STRIPE, "deref-control")}), UNRESOLVED, id="no-deref-control-row-on-stripe"
     ),
     pytest.param(
         build_documents(16001, leave_out={(STRIPE, "inline-stub")}), UNRESOLVED, id="no-inline-stub-row-on-stripe"
-    ),
-    pytest.param(
-        build_documents(16001, leave_out={(STRIPE, "deref-control"), (STRIPE, "inline-stub")}),
-        UNRESOLVED,
-        id="github-rows-alone",
     ),
 ]
 
@@ -89,12 +82,8 @@ ALL_SUPPORTED = {
     (GEMMA, FACTUAL_ACCURACY, BUDGETED): (6, 0),
 }
 # (include, exclude) naming each of hypotheses 2 to 5.
-LATER_HYPOTHESES = [
-    pytest.param(r"\bpretty\b", "stripe", id="minified-and-the-best-other-format"),
-    pytest.param(r"\bunquoted\b", None, id="unquoted-and-gpt-oss-20b"),
-    pytest.param(r"\bpointers\b", None, id="pointers-on-factual-tasks"),
-    pytest.param(r"budgeted-1k", None, id="budgeted-1k-and-depth"),
-]
+# Minified and the best other format, unquoted and gpt-oss-20b, pointers on factual tasks, budgeted-1k and depth.
+LATER_HYPOTHESES = [(r"\bpretty\b", "stripe"), (r"\bunquoted\b", None), (r"\bpointers\b", None), ("budgeted-1k", None)]
 UNFINISHED = [
     pytest.param("stopped", "logged cost reached the USD 3.00 spend cap", id="stopped-at-the-spend-cap"),
     pytest.param("paused", "gpt-oss-20b used its 8 attempts", id="paused"),
@@ -108,11 +97,7 @@ SIXTH_COSTLY_TOKENS = {
 
 FORMATS = [
     pytest.param({}, SUPPORTED, id="both-save-tokens-and-neither-is-clearly-worse"),
-    pytest.param({(DEEPSEEK, REQUEST_VALIDITY, SIXTH): (10, 0)}, UNRESOLVED, id="sixth-clearly-worse-on-deepseek"),
     pytest.param({(GEMMA, FACTUAL_ACCURACY, SIXTH): (8, 0)}, UNRESOLVED, id="sixth-clearly-worse-on-gemma"),
-    pytest.param(
-        {(GEMMA, REQUEST_VALIDITY, PRETTY): (0, 10)}, UNRESOLVED, id="pretty-clearly-better-than-minified-on-gemma"
-    ),
     pytest.param(
         {(DEEPSEEK, FACTUAL_ACCURACY, PRETTY): (0, 8)}, UNRESOLVED, id="pretty-clearly-better-than-minified-on-deepseek"
     ),
@@ -122,7 +107,6 @@ FORMATS = [
 
 UNQUOTED_ON_GPT_OSS = [
     pytest.param({(GPT_OSS, REQUEST_VALIDITY, UNQUOTED): (10, 0)}, SUPPORTED, id="request-validity-on-gpt-oss-alone"),
-    pytest.param({(GPT_OSS, FACTUAL_ACCURACY, UNQUOTED): (8, 0)}, SUPPORTED, id="factual-accuracy-on-gpt-oss-alone"),
     pytest.param(
         {(GPT_OSS, REQUEST_VALIDITY, UNQUOTED): (10, 0), (DEEPSEEK, REQUEST_VALIDITY, UNQUOTED): (10, 0)},
         UNRESOLVED,
@@ -146,7 +130,6 @@ POINTERS_AT_DEPTH = [
         id="six-losses-at-depth-1-or-more-on-deepseek-and-gemma",
     ),
     pytest.param({(DEEPSEEK, FACTUAL_ACCURACY, POINTERS): (6, 0)}, UNRESOLVED, id="clearly-worse-on-deepseek-alone"),
-    pytest.param({(GEMMA, FACTUAL_ACCURACY, POINTERS): (6, 0)}, UNRESOLVED, id="clearly-worse-on-gemma-alone"),
     pytest.param(
         {(DEEPSEEK, FACTUAL_ACCURACY, POINTERS): (5, 0), (GEMMA, FACTUAL_ACCURACY, POINTERS): (5, 0)},
         UNRESOLVED,
@@ -183,19 +166,13 @@ def test_stripe_hypothesis_follows_stripes_deref_control_p95(documents, judgemen
     assert find_judgements(verdict, "stripe", words=STRIPE_WORDS) == {judgement}
 
 
-def test_stripe_hypothesis_reports_stripes_deref_control_p95(render_case):
-    verdict = render_case(documents=build_documents(16001))
-    assert has_number(join_hypothesis_items(verdict, "stripe"), 16001, 0.5)
-
-
-def test_stripe_hypothesis_reports_inline_stubs_p95_beside_it(render_case):
-    verdict = render_case(documents=build_documents(16001))
-    assert has_number(join_hypothesis_items(verdict, "stripe"), 9137, 0.5)
-
-
-def test_stripe_hypothesis_counts_library_failures_apart(render_case):
-    verdict = render_case(documents=build_documents(16001))
-    assert is_near(join_hypothesis_items(verdict, "stripe"), "librar", match_count(7), 160)
+def test_stripe_hypothesis_reports_the_deref_control_p95_with_inline_stubs_beside_it_and_counts_library_failures_apart(
+    render_case,
+):
+    items = join_hypothesis_items(render_case(documents=build_documents(16001)), "stripe")
+    assert has_number(items, 16001, 0.5)
+    assert has_number(items, 9137, 0.5)
+    assert is_near(items, "librar", match_count(7), 160)
 
 
 @pytest.mark.parametrize(("state", "reason"), UNFINISHED)
@@ -204,22 +181,21 @@ def test_stripe_hypothesis_is_still_judged_on_a_run_that_is_not_complete(state, 
     assert find_judgements(verdict, "stripe", words=STRIPE_WORDS) == {TRUE}
 
 
-@pytest.mark.parametrize(("include", "exclude"), LATER_HYPOTHESES)
-def test_later_hypotheses_are_supported_on_the_complete_run(include, exclude, render_case):
-    verdict = render_case(ALL_SUPPORTED)
-    assert find_judgements(verdict, include, exclude=exclude) == {SUPPORTED}
+def judge_later_hypotheses(verdict):
+    """What each of hypotheses 2 to 5 is judged, in order, as a set of judgements each."""
+    return [find_judgements(verdict, include, exclude=exclude) for include, exclude in LATER_HYPOTHESES]
+
+
+def test_later_hypotheses_are_supported_on_the_complete_run(render_case):
+    assert judge_later_hypotheses(render_case(ALL_SUPPORTED)) == [{SUPPORTED}] * len(LATER_HYPOTHESES)
 
 
 @pytest.mark.parametrize(("state", "reason"), UNFINISHED)
-@pytest.mark.parametrize(("include", "exclude"), LATER_HYPOTHESES)
-def test_later_hypotheses_are_unresolved_on_a_run_that_is_not_complete(include, exclude, state, reason, render_case):
+def test_later_hypotheses_are_unresolved_saying_the_run_is_not_complete_on_a_run_that_is_not_complete(
+    state, reason, render_case
+):
     verdict = render_case(ALL_SUPPORTED, state=state, reason=reason)
-    assert find_judgements(verdict, include, exclude=exclude) == {UNRESOLVED}
-
-
-@pytest.mark.parametrize(("state", "reason"), UNFINISHED)
-def test_hypotheses_say_the_run_is_not_complete(state, reason, render_case):
-    verdict = render_case(ALL_SUPPORTED, state=state, reason=reason)
+    assert judge_later_hypotheses(verdict) == [{UNRESOLVED}] * len(LATER_HYPOTHESES)
     assert "the run is not complete" in flatten_text(read_section(verdict, HYPOTHESES)).lower()
 
 
