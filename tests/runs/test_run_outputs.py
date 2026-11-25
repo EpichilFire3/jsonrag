@@ -16,9 +16,9 @@ by name: any file under the directory whose name contains "verdict", in any case
 from operator import methodcaller
 
 import pytest
-from pydantic import ValidationError
+from run_files import list_verdict_files, parse_manifest
 
-from jsonrag_eval.contracts import FailedCell, RunManifest
+from jsonrag_eval.contracts import FailedCell
 from jsonrag_eval.runs import RunEnd, RunPermit, finish_run
 
 OPERATION_CELL = "operation-bge-small"
@@ -45,9 +45,7 @@ FAILED_CELL_THEN_SPEND_CAP = {
 def read_written_texts(directory):
     """The content of every file under the run directory."""
     return [
-        path.read_bytes().decode("utf-8", errors="replace")
-        for path in sorted(directory.rglob("*"))
-        if path.is_file()
+        path.read_bytes().decode("utf-8", errors="replace") for path in sorted(directory.rglob("*")) if path.is_file()
     ]
 
 
@@ -55,15 +53,6 @@ def find_written(directory, texts):
     """The texts, in the order given, that some file under the run directory contains."""
     written = read_written_texts(directory)
     return [text for text in texts if any(text in content for content in written)]
-
-
-def parse_manifest(content):
-    """The manifest a file holds, read through RunManifest's reader, or None when it holds another
-    thing."""
-    try:
-        return RunManifest.model_validate_json(content)
-    except ValidationError:
-        return None
 
 
 def read_manifests(directory):
@@ -118,13 +107,6 @@ def test_recorded_run_writes_the_manifest_it_returns(toy_repo, run_directory, ru
     assert manifest in read_manifests(run_directory)
 
 
-def list_verdict_files(directory):
-    """The names of the files under the run directory whose name contains "verdict", in any case."""
-    return sorted(
-        path.name for path in directory.rglob("*") if path.is_file() and "verdict" in path.name.lower()
-    )
-
-
 @pytest.mark.parametrize(
     "ending",
     [
@@ -134,9 +116,7 @@ def list_verdict_files(directory):
         pytest.param(FAILED_CELL_THEN_SPEND_CAP, id="stopped-after-a-failed-cell"),
     ],
 )
-def test_recorded_run_end_writes_no_verdict_file_for_any_status(
-    toy_repo, run_directory, run_end_fields, ending
-):
+def test_recorded_run_end_writes_no_verdict_file_for_any_status(toy_repo, run_directory, run_end_fields, ending):
     permit = RunPermit(commit=toy_repo.head())
     manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields(**ending)), permit=permit)
     assert manifest in read_manifests(run_directory)

@@ -19,9 +19,9 @@ analysis_pairs.tsv, analysis_simple_effects.tsv, analysis_models.tsv).
 import subprocess
 
 import pytest
-from pydantic import ValidationError
+from run_files import list_verdict_files, parse_manifest
 
-from jsonrag_eval.contracts import FailedCell, RunManifest
+from jsonrag_eval.contracts import FailedCell
 from jsonrag_eval.runs import RunEnd, RunPermit
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.decision import COMPARATOR
@@ -52,13 +52,6 @@ def read_head(repo):
     ).stdout.strip()
 
 
-def parse_manifest(content):
-    try:
-        return RunManifest.model_validate_json(content)
-    except ValidationError:
-        return None
-
-
 def read_manifest_statuses(directory):
     """The status of every manifest written under the directory."""
     manifests = [
@@ -67,10 +60,6 @@ def read_manifest_statuses(directory):
         if path.is_file()
     ]
     return [manifest.status for manifest in manifests if manifest is not None]
-
-
-def list_verdict_files(directory):
-    return sorted(path.name for path in directory.rglob("*") if path.is_file() and "verdict" in path.name.lower())
 
 
 def list_analysis_outputs(directory):
