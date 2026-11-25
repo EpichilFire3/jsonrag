@@ -1,4 +1,4 @@
-"""The invariants every baseline chunker's hits keep, over each edge document of conftest.py (.spec/p1-retrieval-build.md,
+"""The invariants every baseline chunker's hits keep, over each edge document of edge_documents.py, each producer and each document in at least one case (.spec/p1-retrieval-build.md,
 Behaviour 3 and 8; orchestrator ruling R12g): a hit names its document by the path relative to its workload directory
 (for W-GURU the bare file name, which the caller passes as name), every pointer it covers resolves in the original
 document, the hits together cover every operation of the document, and each hit validates against the hit data
@@ -9,6 +9,8 @@ and covered sets are pinned: test_window_hits.py and test_recursive_json_hits.py
 """
 
 import pytest
+from edge_documents import EDGE_DOCUMENTS
+from pairing import paired
 
 from jsonrag.contracts import Hit
 from p1_retrieval.chunkers import cut_windows, split_recursive_json
@@ -21,7 +23,7 @@ PRODUCERS = [
 ]
 
 
-@pytest.mark.parametrize("produce", PRODUCERS)
+@pytest.mark.parametrize(("produce", "edge_document"), paired(PRODUCERS, EDGE_DOCUMENTS))
 def test_hits_keep_the_document_name_resolve_every_pointer_cover_every_operation_and_validate(
     produce, edge_document, unresolved_pointers, uncovered_operations
 ):

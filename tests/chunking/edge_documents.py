@@ -1,4 +1,4 @@
-"""Shared by the baseline chunker tests (.spec/p1-retrieval-build.md, Behaviour 3 and 8).
+"""The edge documents of the baseline chunker tests (.spec/p1-retrieval-build.md, Behaviour 3 and 8).
 
 window-512 and recursive-json cut chunks from a document's raw text and emit hits directly, each hit
 covering the minimal set of RFC 6901 JSON Pointers its chunk covers. The two checks both chunkers' tests
@@ -68,8 +68,7 @@ UNICODE_AND_CONTROL_CHARACTERS = SimpleNamespace(
     name="cafes.json",
     document={
         "info": {
-            "description": "Ein Café in 東京 – カフェ ☕; team "
-            "\U0001f469‍\U0001f4bb; é beside é",
+            "description": "Ein Café in 東京 – カフェ ☕; team \U0001f469‍\U0001f4bb; é beside é",
             "title": 'Line one\nLine "two"\twith \\ backslash',
         },
         "openapi": "3.1.0",
@@ -142,21 +141,10 @@ SWAGGER_2 = SimpleNamespace(
     operations=["/paths/~1pets/get", "/paths/~1pets/post"],
 )
 
-
-@pytest.fixture(
-    params=[
-        TILDE_SLASH_AND_BRACES,
-        UNICODE_AND_CONTROL_CHARACTERS,
-        EMPTY_AND_NULL_VALUES,
-        SWAGGER_2,
-    ],
-    ids=[
-        "openapi-3-keys-with-tilde-slash-and-braces",
-        "unicode-and-control-characters-in-values",
-        "empty-containers-null-false-and-an-empty-key",
-        "swagger-2-document",
-    ],
-)
-def edge_document(request):
-    """Each edge document: its name, the parsed document, and the pointers of its operations."""
-    return request.param
+# Each edge document with the id of the partition it stands for, for the table of the hit invariants.
+EDGE_DOCUMENTS = [
+    pytest.param(TILDE_SLASH_AND_BRACES, id="openapi-3-keys-with-tilde-slash-and-braces"),
+    pytest.param(UNICODE_AND_CONTROL_CHARACTERS, id="unicode-and-control-characters-in-values"),
+    pytest.param(EMPTY_AND_NULL_VALUES, id="empty-containers-null-false-and-an-empty-key"),
+    pytest.param(SWAGGER_2, id="swagger-2-document"),
+]

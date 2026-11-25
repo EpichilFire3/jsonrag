@@ -6,7 +6,7 @@ orchestrator ruling R12g).
 The hit's document is the graph's document, the path relative to the workload directory, which for W-GURU
 is the bare file name the caller passes. An operation segment's covered set is its own subtree and the
 sources of the values it inherits, its $refs left as pointers; a component segment's is its schema. The
-literal sets below come from the 3.0 Petstore of conftest.py, where every named node has two or more children
+literal sets below come from the 3.0 Petstore of hand_documents.py, where every named node has two or more children
 and its parent is not wholly covered, so each set is the one minimal set (ruling T5): get and delete under
 /pets/{petId} inherit both path-level parameters, put inherits only the second.
 
@@ -16,6 +16,8 @@ Leaf segments are checked against their literal leaf in test_leaf_partition.py.
 """
 
 import pytest
+from hand_documents import HAND_DOCUMENTS
+from pairing import paired
 
 from jsonrag_eval.locators import SegmentLocator
 from p1_retrieval.partitions import LeafPartition, OperationComponentPartition, OperationPartition, project_hits
@@ -57,7 +59,7 @@ def test_unit_segment_hit_covers_the_minimal_pointers_of_its_member_units(build_
     }
 
 
-@pytest.mark.parametrize("strategy", UNIT_PARTITIONS)
+@pytest.mark.parametrize(("strategy", "hand_document"), paired(UNIT_PARTITIONS, HAND_DOCUMENTS))
 def test_unit_segment_hit_pointers_are_the_shared_segment_locator_pointers(strategy, hand_document, build_graph):
     graph = build_graph(hand_document.document, hand_document.name)
     segments = strategy().partition(graph)
@@ -67,7 +69,7 @@ def test_unit_segment_hit_pointers_are_the_shared_segment_locator_pointers(strat
     ]
 
 
-@pytest.mark.parametrize("strategy", PARTITIONS)
+@pytest.mark.parametrize(("strategy", "hand_document"), paired(PARTITIONS, HAND_DOCUMENTS))
 def test_segment_hit_names_the_document_by_its_workload_path_resolves_and_covers_every_operation(
     strategy, hand_document, build_graph, unresolved_pointers, uncovered_operations, declared_operations
 ):

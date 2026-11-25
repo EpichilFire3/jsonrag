@@ -9,7 +9,7 @@ inherits under OpenAPI's override rule: an operation that redeclares a parameter
 does not inherit the path-level one. Its hit covers the minimal set of pointers of the operation's own
 subtree and of the inherited values' sources.
 
-In the 3.0 Petstore of conftest.py, /pets/{petId} declares petId and X-Tenant at the path level; its get
+In the 3.0 Petstore of hand_documents.py, /pets/{petId} declares petId and X-Tenant at the path level; its get
 inherits both, and its put redeclares petId and inherits only X-Tenant. The path item also holds delete, so
 no operation segment covers the whole path item, and each parameter has several members, so a parameter
 wholly inherited is named by its own pointer and both together by /parameters.
