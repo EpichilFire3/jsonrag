@@ -493,16 +493,21 @@ def build_hand_corpus(root, guru_documents, big_documents):
     return root
 
 
-def run_hand_stage_2a(corpus, documents):
+def run_hand_stage_2a(corpus, documents, embedder_class, cache):
     """Run stage 2a over the documents given of a hand corpus, with no plan and a clock that never moves; the result and
-    the steps its limits held, in the order first seen."""
+    the steps its limits held, in the order first seen. Counts under FixedModelCounter and embeds with embedder_class
+    into the cache directory given, so no tokenizer and no model is loaded and no vector reaches the user's cache."""
     from p2_assembly.stage_2a import run_stage_2a
 
     clock = LateAfterWBigClock(0.0)
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=HAND_RARE_POLL)
     clock.limits = limits
     reported = []
-    result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.stage_2a.TokenizerCounter", FixedModelCounter)
+        patch.setattr("p2_assembly.list_cost.LocalEmbedder", embedder_class)
+        patch.setattr("p2_assembly.list_cost.read_embedding_cache", lambda: cache)
+        result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus)
     return result, clock.steps
 
 
@@ -512,12 +517,14 @@ def list_w_big_steps(steps):
 
 
 @pytest.fixture(name="hand_stage_2a", scope="session")
-def hand_stage_2a_fixture():
+def hand_stage_2a_fixture(make_hash_embedder, tmp_path_factory):
     """The stage 2a run machinery over a hand-written corpus: build_corpus, run, w_big_steps, write_rows, the rows grid of
-    a clean document (grid) and the stage 2a table names (tables)."""
+    a clean document (grid) and the stage 2a table names (tables). A run counts under FixedModelCounter and embeds with
+    the hash embedder into a temporary cache."""
+    cache = tmp_path_factory.mktemp("hand-embedding-cache")
     return SimpleNamespace(
         build_corpus=build_hand_corpus,
-        run=run_hand_stage_2a,
+        run=lambda corpus, documents: run_hand_stage_2a(corpus, documents, make_hash_embedder, cache),
         w_big_steps=list_w_big_steps,
         write_rows=write_rows,
         grid=sorted(product(ROW_POLICIES, ROW_SERIALISATIONS)),
@@ -908,15 +915,15 @@ def run_stage(tmp_path, openrouter_stub, make_gate_endpoint, build_stage_inputs)
 
 
 @pytest.fixture(scope="session")
-def read_row_kinds(gate_inputs):
+def read_row_kinds(hand_plan):
     """The kind a graded row carries for a request task and for a factual task, as `request` and `factual`, read from
-    the committed plan's own calls. A call's kind comes from its task alone, so the calls are listed over an inventory
+    the hand plan's own calls. A call's kind comes from its task alone, so the calls are listed over an inventory
     of one empty message list per task, not the texts built over the corpus."""
     from p2_assembly.dry_run import Inventory
     from p2_assembly.factual_tasks import derive_task_id
     from p2_assembly.stage_2b import list_calls
 
-    plan = gate_inputs.plan
+    plan = hand_plan
     tasks = [*plan.request_tasks, *plan.factual_tasks]
     inventory = Inventory({(derive_task_id(task), plan.cells[0]): () for task in tasks}, {}, [])
     kind_of = {call.task: call.kind for call in list_calls(plan, inventory)}

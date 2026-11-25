@@ -5,8 +5,8 @@ A finished dry run and bridge check record their results before any measured row
 gates.require_gates before its first row: it raises GateError naming each gate whose record is missing, unreadable or
 did not pass. The names are the gates module's DRY_RUN and BRIDGE_CHECK. With no gate run, both are named. With both
 gates passed in one directory, against the provider stub standing in for OpenRouter on 127.0.0.1 (openrouter_stub), the
-measured run may start. The bridge check there is answered validly for 33 of phase 0's 40 tasks, as phase 0's first
-sample was; the dry run's pinned endpoints are listed at no cost and its replies cost nothing, so its projection is far
+measured run may start. The hand plan and its inventory stand in for the committed plan's (the gates read neither's content), and phase 0's
+harness holds the one task of the pets corpus, answered validly as its first sample was; the dry run's pinned endpoints are listed at no cost and its replies cost nothing, so its projection is far
 below USD 3.00. A gate that passed or stopped alone is read the same way in tests/p2_assembly/test_dry_run.py and
 tests/p2_assembly/test_bridge_check.py.
 
@@ -18,6 +18,7 @@ directly in its directory (list_record_files); its reply cache is a subdirectory
 """
 
 import re
+from types import SimpleNamespace
 
 import pytest
 from gate_stub import GPT_OSS, REPLY_PROVIDER
@@ -36,6 +37,25 @@ from p2_assembly.gates import (
 )
 
 HARD_CAP = 3.0
+
+
+@pytest.fixture
+def phase_0(hand_phase_0, monkeypatch):
+    """Phase 0's harness over the pets corpus, whose one task phase 0's first sample passed."""
+    monkeypatch.setattr("p2_assembly.bridge_check.read_first_sample", lambda: {"guru-0001": True})
+    return hand_phase_0
+
+
+@pytest.fixture
+def gate_inputs(hand_plan, hand_inventory):
+    """The plan and the inventory the dry run prices: the hand ones."""
+    return SimpleNamespace(plan=hand_plan, inventory=hand_inventory)
+
+
+@pytest.fixture
+def build_bridge_contents(pets_bridge_replies):
+    """The bridge check's answers: the one valid reply the pets task has, whatever count of valid replies is asked."""
+    return lambda valid: pets_bridge_replies
 
 GATES = [
     pytest.param(DRY_RUN, id="dry-run"),
