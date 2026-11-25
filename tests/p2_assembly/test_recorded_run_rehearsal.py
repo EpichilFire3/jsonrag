@@ -3,61 +3,43 @@ Technical constraints, requirements 36 to 40, Data flow Stage 2b, Verification, 
 ticket #79 criteria 3, 4, 5, 7, 8 and 9).
 
 `python -m p2_assembly.recorded_run --rehearse BASE_URL --scratch SCRATCH --documents ...` runs the approved card on the
-committed plan (the full task set) against the OpenAI-compatible stub at BASE_URL, with stage 2a limited to the named
-documents, writing everything into SCRATCH. It runs the stages in the spec's order: preflight, stage 2a, dry run, bridge
-check, stage 2b, decision rule with the convergence cell, verdict. Each stage writes its results when it ends. A rehearsal
-reads no key, sends nothing off the machine and logs spend of USD 0; it writes the cost log, manifest.json and VERDICT.md
-into SCRATCH. `--stop-after-2a` ends the run after the preflight and stage 2a; the same command without it continues from
-the first unfinished stage, repeats no finished stage and re-sends no cached call. A stop the spec leaves to the user
-writes the manifest with status stopped, chooses no default and exits non-zero; the manifest is written when the stop
-happens, before the closing balance is read, and rewritten once it is read. The user decides, so the same command
-over a stopped run does not go on by itself. The manifest's run_state says what the run reached (complete, paused or
-stopped) beside the contract's status (partial for a pause); a closing balance that is not read (a pause, or a read
-that fails) is the opening one less the logged cost, marked estimated. `--scratch` names the rehearsal's or the verified run's directory; a
-recorded run's results go under the recorded results directory, so `--scratch` alone is refused.
+plan against the OpenAI-compatible stub at BASE_URL, with stage 2a limited to the named documents, writing everything into
+SCRATCH. It runs the stages in the spec's order: preflight, stage 2a, dry run, bridge check, stage 2b, decision rule with
+the convergence cell, verdict. Each stage writes its results when it ends. A rehearsal reads no key, sends nothing off the
+machine and logs spend of USD 0; it writes the cost log, manifest.json and VERDICT.md into SCRATCH. `--stop-after-2a` ends
+the run after the preflight and stage 2a; the same command without it continues from the first unfinished stage, repeats no
+finished stage and re-sends no cached call. A stop the spec leaves to the user writes the manifest with status stopped,
+chooses no default and exits non-zero, and the same command over a stopped run does not go on by itself: the user decides.
+A pause is the same with status partial (run state paused) and the same command resumes it.
 
-The stub is the shared provider stub (tests/conftest.py) standing in for OpenRouter: every pinned model answered by its
-pinned provider (tests/p2_assembly/gate_stub.py) at no cost with "not json", gpt-oss-20b answering phase 0's bridge tasks
-with valid replies for 33 of the 40 (phase 0's own first sample, tests/p2_assembly/test_bridge_check.py), each pinned
-endpoint listed at no cost, and a standing balance of USD 10. Python is called in-process through main, so the shared
-connection guard (refuse_off_loopback_with) sees every connection the run opens and notes any off this machine's
-loopback. recorded_run.KEYS points at a file that does not exist, so a rehearsal that read the key could not complete;
-the real key file is never read (run override 2). Hugging Face is held offline for each run; the tokenizers load from
-the populated cache, as the stage 2a tests need.
+The plan is the hand plan of tests/p2_assembly/conftest.py (three request and three factual tasks on the pets document) and
+the corpus the pets corpus, so the whole run costs seconds; phase 0's own harness reads that corpus, its one task the pets
+query, and the check that phase 0's 40 prompts count as recorded is skipped (cheap_preflight, which also counts tokens as
+the harness's model_counter does and embeds with the hash embedder). What the real plan's full task set sends, and what
+the committed results record, are the recorded run's. The stub is the shared provider stub standing in for OpenRouter:
+every pinned model answered by its pinned provider (tests/p2_assembly/gate_stub.py) at no cost with "not json", gpt-oss-20b
+answering the bridge task with a valid reply, each pinned endpoint listed at no cost, and a standing balance of USD 10.
+Python is called in-process through main, so the shared connection guard (refuse_off_loopback_with) sees every connection
+the run opens and notes any off this machine's loopback. recorded_run.KEYS points at a file that does not exist, so a
+rehearsal that read the key could not complete.
 
-What runs: one rehearsal ended after stage 2a (the base), then copies of its scratch directory resumed under different
-stub answers: once to completion, once with --stop-after-2a again, and once into each of four stops left to the user
-(the bridge check beyond 3 points, the dry run refused, the dry run resolved to another provider, the dry run's
-projection over USD 3.00). Each stopped directory is copied and run again by the same command under the stub of a run
-with no stop. The completed directory is copied again for a rerun of the same command, for a crash, and for the verify
-option: untouched, with the recorded second configuration altered to one the rerun does not name, with the recorded
-default removed, and with the recorded decision's fields in reverse order. The crash is a copy of the completed
-directory as a crash during stage 2b leaves it once every reply is in the response cache: the run's state
-(recorded_run.STATE, written as the State it reads back) rewound to the bridge check, and stage 2b's rows and status,
-the decision, VERDICT.md and the manifest not yet written. The pause is a copy of the completed directory as a crash
-right after the bridge check leaves it (the same, with stage 2b's response cache not yet written either), resumed while
-Gemma's pinned provider answers every request 503, so each Gemma call uses all 8 attempts; jsonrag.remote's time.sleep
-is replaced for that run, so the backoff between attempts is not waited. The paused directory is copied and run again
-once the provider has recovered. The stage ceiling stop is a copy of the base rewound to the preflight (stage 2a's
-directory not yet written) whose ceiling record is written back, through p2_assembly.ceiling, as an estimate of 0
-seconds and a ceiling of 0 minutes. The stage 2b stop is a copy of the completed directory rewound to the bridge
-check, as a crash leaves it once stage 2b has recorded a stop in its own status (stage_2b.STATUS written back as
-stopped by its measured ceiling, its rows and response cache kept, the decision, VERDICT.md and the manifest not yet
-written); its stub notes, as each GET /credits reaches it, the manifest on disk at that moment, so the last note shows
-what the closing read found written. That directory is copied once more with the manifest put back as it stood at the
-closing read, as a process killed during the settlement wait leaves it, and run again by the same command. The stop
-stage 2b makes in the run is a copy of the completed directory rewound to the bridge check as a crash during stage 2b
-leaves it once its measured ceiling is spent (its status written back as running with a ceiling of 0 minutes and a
-minute elapsed, its rows, the decision, VERDICT.md and the manifest not yet written): stage 2b resumes, records its own
-stop before its first call and returns, and the driver reads that status. A
-rehearsal is also started over a scratch directory holding only a run state, once a rehearsal's and once a recorded
-run's, and over an empty scratch directory, then ended by end_run after one paid call of USD 0.125 is appended to its
-cost log, with the closing balance read as USD 9.50 or left unanswered (a rehearsal does not wait for settlement). A
-copy keeps every file's modification time, so a stage
-whose files keep their times was not run again. Each run is built once for the session across the xdist workers
-(tests/build_once.py). Which files a stage writes is read from the names the modules declare (preflight.PREFLIGHT,
-operation_rows.OPERATION_ROWS, gates.DRY_RUN and gates.BRIDGE_CHECK, stage_2b.ROWS, recorded_run.DECISION, VERDICT.md),
-found anywhere under the scratch directory: the order the stages ended in is the order of their files' latest writes.
+What runs: one rehearsal ended after stage 2a (the base), a copy of its scratch directory resumed to completion, and copies
+of the completed one run again (nothing left to send), verified, and verified with the recorded decision altered. A copy of
+the base is run into each of three stops left to the user (the dry run refused, the bridge check beyond 3 points) and a
+pause (Gemma's pinned provider down, so each Gemma call uses all 8 attempts; jsonrag.remote's time.sleep is replaced for
+that run, so the backoff is not waited), and each stopped or paused directory is run again under the stub of a run with no
+stop. A copy keeps every file's modification time, so a stage whose files keep their times was not run again.
+
+Stage 2b's own records are read from copies of the completed directory as a crash during stage 2b leaves it: the run's
+state (recorded_run.STATE, written as the State it reads back) rewound to the bridge check, and stage 2b's rows, status and
+every later stage's results not yet written, or its status written back as stopped or as running with a ceiling of 0 minutes
+(a stage that resumes, records its own stop before its first call and returns), or Gemma's provider down so the stage
+pauses. A run started with --reuse-stage-2a goes on from the dry run over a copy of the base with its run state removed.
+Also run from copies of the base or the completed run: a rehearsal over the records of a recorded run (refused), the dry run answered by
+another provider than Gemma's pin (logged under that provider), stage 2a with its ceiling spent (a stop), a stopped
+run's manifest put back as it stood when the closing balance was asked for (the rerun is refused), a completed run
+left as a crash during stage 2b leaves it and resumed under the stub that answered it (no cached call is sent again),
+and the closing balance read USD 0.50 under the opening one.
 """
 
 import contextlib
@@ -68,11 +50,11 @@ import io
 import json
 import shutil
 from collections import Counter
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
-from build_once import build_once
-from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
+from gate_stub import GEMMA, GPT_OSS, REPLY_PROVIDER, answer_every_pinned_model, list_pinned_endpoints
 from stage_stub import NOT_FOUND_BODY, TRANSIENT_BODY
 
 from jsonrag import remote
@@ -85,51 +67,37 @@ from p2_assembly.recorded_run import (
     CEILING,
     COSTS,
     DECISION,
-    PLAN,
     RESULTS,
     STAGE_2A,
     STATE,
-    Manifest,
-    Options,
-    State,
     Stopped,
-    end_run,
     main,
     read_state,
-    start,
     verify,
 )
 from p2_assembly.stage_2b import CACHE, ROWS, SIX_CELL_STAGE, STATUS, read_rows, read_status
 from p2_assembly.stage_2b import RunRefused as StageRunRefused
 
-pytestmark = pytest.mark.slow  # every run here renders and sends the committed plan's full task set
-
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
+SMALL_W_GURU = "guru-pets.json"
 MANIFEST_FILE = "manifest.json"
 VERDICT = "VERDICT.md"
 BALANCE = 10.0
-BRIDGE_VALID = 33
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 ANOTHER_PROVIDER = "Together"
-
-# Each stage's results, in the spec's order of the stages.
+CLOSING_USAGE = 0.5
 STAGE_FILES = (PREFLIGHT, OPERATION_ROWS, DRY_RUN, BRIDGE_CHECK, ROWS, DECISION, VERDICT)
-# What the preflight and stage 2a write: a resumed run that does not repeat them leaves these as they were.
 EARLY_STAGE_FILES = (PREFLIGHT, CEILING, OPERATION_ROWS)
+AFTER_2A_FILES = (DRY_RUN, BRIDGE_CHECK, ROWS, DECISION, VERDICT)
 # The results of every stage that ended before a crash during stage 2b: a resumed run leaves these as they were.
 FINISHED_FILES = (PREFLIGHT, CEILING, OPERATION_ROWS, DRY_RUN, BRIDGE_CHECK)
-# What a crash during stage 2b leaves unwritten: stage 2b's rows and status and every later stage's results.
-UNWRITTEN_FILES = (ROWS, STATUS, DECISION, VERDICT, MANIFEST_FILE)
-# What a crash right after the bridge check leaves unwritten: the same, and stage 2b's response cache, no call yet sent.
-BEFORE_STAGE_2B = (*UNWRITTEN_FILES, CACHE)
-# The results of every stage after stage 2a: a run stopped in stage 2a writes none of them.
-AFTER_2A_FILES = (DRY_RUN, BRIDGE_CHECK, ROWS, DECISION, VERDICT)
 PINNED_PAIRS = sorted(REPLY_PROVIDER.items())
 SERVED_BY_PINS = sorted((model, provider, provider) for model, provider in REPLY_PROVIDER.items())
+THROUGH_2A = ("preflight", "stage 2a")
+EVERY_STAGE = ("preflight", "stage 2a", "dry run", "bridge check", "stage 2b", "decision", "verdict")
 
 
 def answer_as_pinned(stub, bridge):
-    """Every pinned model answered by its pinned provider at no cost, gpt-oss-20b with the bridge replies given by user
+    """Every pinned model answered by its pinned provider at no cost, gpt-oss-20b with the bridge reply given by user
     turn; each pinned endpoint listed at no cost; a standing balance of USD 10."""
     answer_every_pinned_model(stub)
     stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=bridge)
@@ -137,8 +105,15 @@ def answer_as_pinned(stub, bridge):
     stub.answer_credits_always(BALANCE, 0.0)
 
 
+def answer_no_credits(stub, bridge):
+    """As answer_as_pinned, with no credits answer at all."""
+    answer_every_pinned_model(stub)
+    stub.answer_model(GPT_OSS, provider=REPLY_PROVIDER[GPT_OSS], contents=bridge)
+    list_pinned_endpoints(stub, 0.0, 0.0)
+
+
 def answer_no_bridge_task_valid(stub, bridge):
-    """As answer_as_pinned, with no valid bridge reply: 0 of 40 valid, 33 points from phase 0's first sample."""
+    """As answer_as_pinned, with no valid bridge reply: 0 of 1 valid, 1 from phase 0's first sample."""
     answer_as_pinned(stub, {})
 
 
@@ -148,113 +123,23 @@ def answer_gemma_off_its_pin(stub, bridge):
     stub.answer_model(GEMMA, provider=ANOTHER_PROVIDER)
 
 
+def close_usd_0_50_under(stub, bridge):
+    """As answer_as_pinned, with every credits request answered with a balance USD 0.50 under the opening one."""
+    answer_as_pinned(stub, bridge)
+    stub.answer_credits_always(BALANCE, CLOSING_USAGE)
+
+
 def refuse_gemma(stub, bridge):
-    """As answer_as_pinned, with every Gemma request refused 404, a status that fails the call at once (Addendum 2
-    requirement 53)."""
+    """As answer_as_pinned, with every Gemma request refused 404, a status that fails the call at once."""
     answer_as_pinned(stub, bridge)
     stub.refuse_model(GEMMA, 404, NOT_FOUND_BODY)
 
 
-def list_prices_over_the_cap(stub, bridge):
-    """As answer_as_pinned, with each pinned endpoint listed at USD 0.001 per input and output token, so the dry run's
-    projection over the run's thousands of calls is far above USD 3.00."""
-    answer_as_pinned(stub, bridge)
-    list_pinned_endpoints(stub, 0.001, 0.001)
-
-
 def take_gemma_down(stub, bridge):
     """As answer_as_pinned, with Gemma's pinned provider down: every Gemma request answered 503, a status retried with
-    backoff (Addendum 2 requirement 53), so each Gemma call uses all 8 attempts and the run pauses (requirement 39)."""
+    backoff, so each Gemma call uses all 8 attempts and the run pauses (requirement 39)."""
     answer_as_pinned(stub, bridge)
     stub.refuse_model(GEMMA, 503, TRANSIENT_BODY)
-
-
-def close_at_usd_9_50(stub):
-    """Every credits request after the scripted ones answered with a balance of USD 9.50."""
-    stub.answer_credits_always(BALANCE, CLOSING_USAGE)
-
-
-def answer_no_closing_read(stub):
-    """No standing credits answer: once the scripted ones are used, the stub answers a credits request 404 with an
-    error body, a status requirement 53 does not retry, so the closing balance cannot be read."""
-
-
-def note_manifest_reads(stub_class, manifest):
-    """A provider stub that, as each credits request reaches it, notes in `manifests` the text of the manifest at
-    manifest as it stands on disk then (None when there is none), before answering as stub_class does. The run that
-    asked is waiting on the answer, so the file is as the run left it."""
-
-    class ManifestNotingStub(stub_class):
-        def __init__(self):
-            super().__init__()
-            self.manifests = []
-
-        def respond(self, method, path, raw):
-            if path.endswith("/credits"):
-                self.manifests.append(manifest.read_text(encoding="utf-8") if manifest.is_file() else None)
-            return super().respond(method, path, raw)
-
-    return ManifestNotingStub()
-
-
-STOP_ARRANGEMENTS = {
-    "bridge-check-beyond-3-points": answer_no_bridge_task_valid,
-    "dry-run-refused": refuse_gemma,
-    "dry-run-resolved-to-another-provider": answer_gemma_off_its_pin,
-    "dry-run-projection-over-the-cap": list_prices_over_the_cap,
-}
-
-# The stage files a run stopped this way has written: the stages before the stop and the one that stopped, no later one,
-# so no measured row and no decision.
-STOP_WRITTEN = {
-    "bridge-check-beyond-3-points": [PREFLIGHT, OPERATION_ROWS, DRY_RUN, BRIDGE_CHECK],
-    "dry-run-refused": [PREFLIGHT, OPERATION_ROWS, DRY_RUN],
-    "dry-run-resolved-to-another-provider": [PREFLIGHT, OPERATION_ROWS, DRY_RUN],
-    "dry-run-projection-over-the-cap": [PREFLIGHT, OPERATION_ROWS, DRY_RUN],
-}
-
-# The stage each stop records: the dry run's refusal, its other provider and its projection over USD 3.00 stop the dry
-# run (requirement 38: "If the dry run projects more than USD 3.00"); validity beyond 3 points stops the bridge check.
-STOP_STAGE = {
-    "bridge-check-beyond-3-points": "bridge check",
-    "dry-run-refused": "dry run",
-    "dry-run-resolved-to-another-provider": "dry run",
-    "dry-run-projection-over-the-cap": "dry run",
-}
-
-# The stages by the names the run records, in the spec's order: preflight, stage 2a, dry run, bridge check, stage 2b,
-# decision rule with the convergence cell, verdict.
-SPEC_STAGES = ("preflight", "stage 2a", "dry run", "bridge check", "stage 2b", "decision", "verdict")
-STAGES_BEFORE_THE_DRY_RUN = ("preflight", "stage 2a")
-STAGES_THROUGH_THE_BRIDGE = ("preflight", "stage 2a", "dry run", "bridge check")
-
-# A second configuration no rerun of the rehearsal's rule names: its decision records none (second is null).
-UNREPRODUCIBLE_SECOND = ["pointers", "minified"]
-
-# A stop stage 2b records in its own status (by its measured ceiling here; the spend cap and a stall are recorded the
-# same way), and the stage names the driver may record it under: its own, or the status's.
-STATUS_STOP_REASON = "stage 2b outlasted its measured ceiling"
-STOPPED_STATUS = {"state": "stopped", "stage": SIX_CELL_STAGE, "reason": STATUS_STOP_REASON}
-STAGE_2B_NAMES = ("stage 2b", SIX_CELL_STAGE)
-
-# Stage 2b's status as a crash leaves it once its measured ceiling is spent: running in the six-cell stage, a ceiling
-# of 0 minutes and a minute elapsed, so the resumed stage records its own stop on its first call and returns it.
-CEILING_SPENT_STATUS = {
-    "state": "running",
-    "stage": SIX_CELL_STAGE,
-    "reason": "",
-    "ceiling_minutes": 0,
-    "elapsed_seconds": 60.0,
-}
-
-# A run ended by end_run after one paid call: the opening balance USD 10, the call's logged cost, the closing balance
-# USD 9.50 (total_usage 0.5 of total_credits 10) when it is read, and the stop it ends with.
-LOGGED_COST = 0.125
-CLOSING_USAGE = 0.5
-END_STAGE = "stage 2b"
-END_REASON = "a stop the test arranges"
-
-STOPS = [pytest.param(name, id=name) for name in STOP_ARRANGEMENTS]
 
 
 def exit_status(argv):
@@ -272,17 +157,18 @@ def exit_status(argv):
 
 def rehearse(directory, stub, guard, keys, *options):
     """Run the command in rehearsal mode bound for the stub into directory, stage 2a limited to SMALL_W_GURU, with KEYS at
-    keys, Hugging Face offline and the connection guard raised by guard (refuse_off_loopback_with); its exit status
-    and the refused addresses."""
+    keys, Hugging Face offline and the connection guard raised by guard (refuse_off_loopback_with); its exit status, what
+    it printed and the refused addresses."""
     argv = ["--rehearse", stub.base_url, "--scratch", str(directory), "--documents", SMALL_W_GURU, *options]
+    printed = io.StringIO()
     with pytest.MonkeyPatch.context() as patch:
         attempts = guard(patch)
         patch.setattr("p2_assembly.recorded_run.KEYS", keys)
         for name in HUB_OFFLINE:
             patch.setenv(name, "1")
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(printed):
             status = exit_status(argv)
-    return status, list(attempts)
+    return status, printed.getvalue(), list(attempts)
 
 
 def with_stub(make_provider_stub, arrange, bridge, work):
@@ -325,6 +211,24 @@ def count_sent_bodies(stub, leaving_out=()):
     return Counter(hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest() for body in bodies)
 
 
+def note_manifest_reads(stub_class, manifest):
+    """A provider stub that, as each credits request reaches it, notes in `manifests` the text of the manifest at manifest
+    as it stands on disk then (None when there is none), before answering as stub_class does. The run that asked is
+    waiting on the answer, so the file is as the run left it."""
+
+    class ManifestNotingStub(stub_class):
+        def __init__(self):
+            super().__init__()
+            self.manifests = []
+
+        def respond(self, method, path, raw):
+            if path.endswith("/credits"):
+                self.manifests.append(manifest.read_text(encoding="utf-8") if manifest.is_file() else None)
+            return super().respond(method, path, raw)
+
+    return ManifestNotingStub()
+
+
 def copy_scratch(tmp_path_factory, source, label):
     """A copy of a scratch directory, every file keeping its modification time."""
     target = tmp_path_factory.mktemp(label) / "scratch"
@@ -332,10 +236,137 @@ def copy_scratch(tmp_path_factory, source, label):
     return target
 
 
-def rewind(tmp_path_factory, source, label, finished, unwritten):
-    """A copy of the scratch directory source as a crash leaves it once the stages in finished have ended: the run's
-    state (recorded_run.STATE, written as the State it reads back) rewound to them, and each file or directory named in
-    unwritten not yet written."""
+@pytest.fixture(scope="module")
+def rehearsal(pets_corpus, hand_plan, cheap_preflight, pets_bridge_replies, tmp_path_factory, make_provider_stub):
+    """What a rehearsal needs of the hand inputs: the recorded run reads the plan and the corpus through its own
+    constants, the bridge check reads phase 0's first sample of the one task, and a run is bound for a stub."""
+    root = tmp_path_factory.mktemp("rehearsal-inputs")
+    plan = root / "plan_2b.json"
+    plan.write_text(json.dumps(asdict(hand_plan)), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.recorded_run.PLAN", plan)
+        patch.setattr("p2_assembly.recorded_run.CORPUS", pets_corpus)
+        patch.setattr("p2_assembly.bridge_check.read_first_sample", lambda: {"guru-0001": True})
+        yield SimpleNamespace(plan=plan, keys=root / "keys.env", bridge=pets_bridge_replies)
+
+
+def run_into(directory, rehearsal, guard, make_provider_stub, arrange=answer_as_pinned, *options):
+    """The command over directory under the stub arrange sets up, and what it left: its exit status, what it printed,
+    the connections it was refused, the requests the stub received (and the bodies of those for a model that answered),
+    the files written, the manifest as it stood when the closing balance was asked for, and the cost log."""
+    manifest = directory / MANIFEST_FILE
+
+    def work(stub):
+        status, printed, attempts = rehearse(directory, stub, guard, rehearsal.keys, *options)
+        costs = read_cost_rows(directory / COSTS) if (directory / COSTS).is_file() else []
+        return SimpleNamespace(
+            directory=directory,
+            status=status,
+            printed=printed,
+            attempts=attempts,
+            requests=len(stub.read_chat_requests()),
+            sent=count_sent_bodies(stub),
+            answered=count_sent_bodies(stub, leaving_out=(GEMMA,)),
+            written=find_latest_writes(directory, STAGE_FILES),
+            early=find_latest_writes(directory, EARLY_STAGE_FILES),
+            manifest=json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else None,
+            manifest_text=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
+            at_closing_read=stub.manifests[-1] if stub.manifests else None,
+            state=read_state(directory),
+            cost_rows=costs,
+            cost_logs=len([path for path in directory.rglob(COSTS) if path.is_file()]),
+        )
+
+    return with_stub(lambda: note_manifest_reads(make_provider_stub, manifest), arrange, rehearsal.bridge, work)
+
+
+@pytest.fixture(scope="module")
+def base(tmp_path_factory, rehearsal, make_provider_stub, refuse_off_loopback_with):
+    """A rehearsal run with --stop-after-2a into a fresh scratch directory."""
+    directory = tmp_path_factory.mktemp("rehearsal-base") / "scratch"
+    directory.mkdir()
+    results_before = snapshot_files(RESULTS)
+    run = run_into(
+        directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_as_pinned, "--stop-after-2a"
+    )
+    run.results_unchanged = snapshot_files(RESULTS) == results_before
+    return run
+
+
+@pytest.fixture(scope="module")
+def complete(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    """The same command over a copy of the base, without the option: it continues from the dry run."""
+    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-complete")
+    results_before = snapshot_files(RESULTS)
+    run = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+    run.results_unchanged = snapshot_files(RESULTS) == results_before
+    return run
+
+
+@pytest.fixture(scope="module")
+def rerun(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """The same command over a copy of the completed run, which has nothing left to run."""
+    directory = copy_scratch(tmp_path_factory, complete.directory, "rehearsal-rerun")
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+
+
+def stop_from(tmp_path_factory, rehearsal, base, make_provider_stub, guard, arrange, label):
+    """The same command over a copy of the base under a stub that arranges a stop, and then again over what it left under
+    the stub of a run with no stop."""
+    directory = copy_scratch(tmp_path_factory, base.directory, label)
+    first = run_into(directory, rehearsal, guard, make_provider_stub, arrange)
+    first.again = run_into(directory, rehearsal, guard, make_provider_stub)
+    return first
+
+
+@pytest.fixture(scope="module")
+def refused_dry_run(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    return stop_from(
+        tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with, refuse_gemma, "dry"
+    )
+
+
+@pytest.fixture(scope="module")
+def failed_bridge_check(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    return stop_from(
+        tmp_path_factory,
+        rehearsal,
+        base,
+        make_provider_stub,
+        refuse_off_loopback_with,
+        answer_no_bridge_task_valid,
+        "bridge",
+    )
+
+
+@pytest.fixture(scope="module")
+def paused_run(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    """The command over a copy of the base while Gemma's pinned provider is down, its backoff not waited, and then again
+    over what it left once the provider has recovered."""
+    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-paused")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(remote.time, "sleep", lambda _seconds: None)
+        paused = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub, take_gemma_down)
+    paused.resumed = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+    return paused
+
+
+STOPPED_STATUS = {"state": "stopped", "stage": SIX_CELL_STAGE, "reason": "stage 2b outlasted its measured ceiling"}
+# A crash leaves stage 2b with its measured ceiling spent: running, a ceiling of 0 minutes and a minute elapsed.
+CEILING_SPENT_STATUS = {
+    "state": "running",
+    "stage": SIX_CELL_STAGE,
+    "reason": "",
+    "ceiling_minutes": 0,
+    "elapsed_seconds": 60.0,
+}
+UNWRITTEN_BY_A_CRASH = (ROWS, STATUS, DECISION, VERDICT, MANIFEST_FILE)
+STAGES_THROUGH_THE_BRIDGE = ("preflight", "stage 2a", "dry run", "bridge check")
+
+
+def rewind(tmp_path_factory, source, label, unwritten, finished=STAGES_THROUGH_THE_BRIDGE):
+    """A copy of the scratch directory source as a crash leaves it: the run's state rewound to the stages in finished (the
+    bridge check by default, a crash during stage 2b), and each file or directory named in unwritten not yet written."""
     directory = copy_scratch(tmp_path_factory, source, label)
     rewound = read_state(directory).model_copy(update={"finished": finished})
     (directory / STATE).write_text(rewound.model_dump_json(), encoding="utf-8")
@@ -344,1059 +375,648 @@ def rewind(tmp_path_factory, source, label, finished, unwritten):
         if path.is_dir():
             shutil.rmtree(path)
         else:
-            path.unlink()
+            path.unlink(missing_ok=True)
     return directory
 
 
-def build_base(tmp_path_factory, make_provider_stub, guard, bridge):
-    root = tmp_path_factory.mktemp("rehearsal-base")
-    directory = root / "scratch"
+def run_after_status(tmp_path_factory, complete, label, unwritten, status_update, rehearsal, make_provider_stub, guard):
+    """The command over a rewound copy of the completed run, stage 2b's status written back as the update says."""
+    directory = rewind(tmp_path_factory, complete.directory, label, unwritten)
+    written = read_status(directory).model_copy(update=status_update)
+    (directory / STATUS).write_text(written.model_dump_json(), encoding="utf-8")
+    run = run_into(directory, rehearsal, guard, make_provider_stub)
+    run.recorded = read_status(directory)
+    return run
+
+
+@pytest.fixture(scope="module")
+def stopped_stage_2b(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A run whose stage 2b recorded a stop in its own status before a crash: the rerun is refused by that stage."""
+    return run_after_status(
+        tmp_path_factory,
+        complete,
+        "rehearsal-status-stop",
+        (DECISION, VERDICT, MANIFEST_FILE),
+        STOPPED_STATUS,
+        rehearsal,
+        make_provider_stub,
+        refuse_off_loopback_with,
+    )
+
+
+@pytest.fixture(scope="module")
+def ceiling_spent(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A run whose stage 2b has spent its ceiling: it resumes, records its own stop before its first call and returns."""
+    return run_after_status(
+        tmp_path_factory,
+        complete,
+        "rehearsal-ceiling-spent",
+        (ROWS, DECISION, VERDICT, MANIFEST_FILE),
+        CEILING_SPENT_STATUS,
+        rehearsal,
+        make_provider_stub,
+        refuse_off_loopback_with,
+    )
+
+
+@pytest.fixture(scope="module")
+def paused_stage_2b(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A crash right after the bridge check, stage 2b's response cache not yet written either, resumed while Gemma's
+    pinned provider is down, its backoff not waited, and then again once it has recovered."""
+    directory = rewind(tmp_path_factory, complete.directory, "rehearsal-paused-2b", (*UNWRITTEN_BY_A_CRASH, CACHE))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(remote.time, "sleep", lambda _seconds: None)
+        paused = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub, take_gemma_down)
+    paused.resumed = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+    return paused
+
+
+@pytest.fixture(scope="module")
+def incomplete_scores(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A crash after stage 2b whose rows lost all but the first: the decision rule is given scores that are not complete."""
+    directory = rewind(
+        tmp_path_factory,
+        complete.directory,
+        "rehearsal-incomplete",
+        (DECISION, VERDICT, MANIFEST_FILE),
+        (*STAGES_THROUGH_THE_BRIDGE, "stage 2b"),
+    )
+    rows = directory / ROWS
+    rows.write_text("".join(rows.read_text(encoding="utf-8").splitlines(keepends=True)[:1]), encoding="utf-8")
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+
+
+@pytest.fixture(scope="module")
+def failed_preflight(tmp_path_factory, rehearsal, make_provider_stub, refuse_off_loopback_with):
+    """A run whose preflight finds phase 0's prompts no longer count as phase 0 recorded them."""
+    directory = tmp_path_factory.mktemp("rehearsal-preflight-fails") / "scratch"
     directory.mkdir()
-    keys = root / "keys.env"
-    results_before = snapshot_files(RESULTS)
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, keys, "--stop-after-2a")
-        return SimpleNamespace(
-            directory=directory,
-            keys=keys,
-            status=status,
-            attempts=attempts,
-            requests=len(stub.read_chat_requests()),
-            written=find_latest_writes(directory, STAGE_FILES),
-            early=find_latest_writes(directory, EARLY_STAGE_FILES),
-            state=read_state(directory),
-            results_before=results_before,
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            "p2_assembly.preflight.check_input_tokens", lambda phase_0: ["guru-0001: recorded 1 tokens, now 2"]
         )
+        return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
 
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
+
+@pytest.fixture(scope="module")
+def stopped_by_the_sixth_cell(tmp_path_factory, rehearsal, make_provider_stub, refuse_off_loopback_with):
+    """A run whose plan names another sixth serialisation than the one stage 2a's rows name: stage 2a stops before W-BIG."""
+    directory = tmp_path_factory.mktemp("rehearsal-sixth") / "scratch"
+    directory.mkdir()
+    plan = json.loads(rehearsal.plan.read_text(encoding="utf-8"))
+    other = next(name for name in ("ts-like", "yaml", "flat-paths") if name != plan["sixth"])
+    changed = directory.parent / "plan_other_sixth.json"
+    changed.write_text(json.dumps({**plan, "sixth": other}), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.recorded_run.PLAN", changed)
+        return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
 
 
-def build_complete(tmp_path_factory, base, make_provider_stub, guard, bridge):
-    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-complete")
-    manifest = directory / MANIFEST_FILE
+@pytest.fixture(scope="module")
+def without_a_closing_read(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A crash after the verdict was written but before the manifest, under a stub that answers no credits request (a
+    404, a status that is not retried), so the closing balance cannot be read."""
+    directory = rewind(
+        tmp_path_factory,
+        complete.directory,
+        "rehearsal-no-closing-read",
+        (MANIFEST_FILE,),
+        (*STAGES_THROUGH_THE_BRIDGE, "stage 2b", "decision", "verdict"),
+    )
+
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_no_credits)
+
+
+def start_fresh_reusing_2a(tmp_path_factory, base, label, damage=None):
+    """A copy of the base with its run state removed, as the directory a stopped run leaves to be reused, damaged as
+    damage says when it does."""
+    directory = copy_scratch(tmp_path_factory, base.directory, label)
+    (directory / STATE).unlink()
+    if damage:
+        damage(directory)
+    return directory
+
+
+@pytest.fixture(scope="module")
+def reused(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    directory = start_fresh_reusing_2a(tmp_path_factory, base, "rehearsal-reuse")
+    run = run_into(
+        directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_as_pinned, "--reuse-stage-2a"
+    )
+    run.verdict = (directory / VERDICT).read_text(encoding="utf-8") if (directory / VERDICT).is_file() else ""
+    return run
+
+
+def verify_over(plan, tmp_path_factory, complete, label, alter=None):
+    """verify over a copy of the completed scratch directory, its recorded decision, read as a JSON object, written back as
+    alter(decision) when alter is given: whether it reproduced, and what it reported."""
+    directory = copy_scratch(tmp_path_factory, complete.directory, label)
+    if alter:
+        decision = json.loads((directory / DECISION).read_text(encoding="utf-8"))
+        (directory / DECISION).write_text(json.dumps(alter(decision)), encoding="utf-8")
+    report = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        reproduced = verify(directory, plan, report.append)
+    return SimpleNamespace(reproduced=reproduced, report=report)
+
+
+@pytest.fixture(scope="module")
+def killed_in_the_settlement_wait(
+    tmp_path_factory, rehearsal, refused_dry_run, make_provider_stub, refuse_off_loopback_with
+):
+    """The refused dry run's directory with its manifest put back as it stood when the closing balance was asked for, as a
+    process killed during the settlement wait leaves it, run again."""
+    directory = copy_scratch(tmp_path_factory, refused_dry_run.directory, "rehearsal-killed")
+    (directory / MANIFEST_FILE).write_text(refused_dry_run.at_closing_read, encoding="utf-8")
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+
+
+@pytest.fixture(scope="module")
+def dry_run_off_the_pin(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-off-the-pin")
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_gemma_off_its_pin)
+
+
+@pytest.fixture(scope="module")
+def outlasted_ceiling(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    """The base rewound to the preflight, as a crash right after it leaves it, with the preflight's ceiling record written
+    back as an estimate of 0 seconds and a ceiling of 0 minutes: stage 2a outlasts it once it starts."""
+    directory = rewind(tmp_path_factory, base.directory, "rehearsal-ceiling-2a", (STAGE_2A,), ("preflight",))
+    record = read_ceiling(directory / CEILING)
+    write_record(dataclasses.replace(record, estimate_seconds=0.0, ceiling_minutes=0), directory / CEILING)
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+
+
+@pytest.fixture(scope="module")
+def resumed_after_a_crash(tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with):
+    """A run completed under one stub, its directory then left as a crash during stage 2b leaves it once every reply was
+    cached (the state rewound to the bridge check, stage 2b's rows and status and every later result not yet written),
+    and run again by the same command under that same stub: the response cache is keyed by the endpoint."""
+    completed = copy_scratch(tmp_path_factory, base.directory, "rehearsal-crash-first")
 
     def work(stub):
-        status, attempts = rehearse(directory, stub, guard, base.keys)
-        costs = read_cost_rows(directory / COSTS) if (directory / COSTS).is_file() else []
-        rows = [row for path in directory.rglob(ROWS) if path.is_file() for row in read_rows(path.parent)]
-        return SimpleNamespace(
-            directory=directory,
-            status=status,
-            attempts=attempts,
-            requests=len(stub.read_chat_requests()),
-            sent=count_sent_bodies(stub),
-            written=find_latest_writes(directory, STAGE_FILES),
-            early=find_latest_writes(directory, EARLY_STAGE_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-            cost_pairs=Counter((row["model"], row["provider"]) for row in costs),
-            cost_total=sum(float(row["cost_usd"]) for row in costs),
-            cost_logs=len([path for path in directory.rglob(COSTS) if path.is_file()]),
-            outputs=sorted(name for name in (COSTS, MANIFEST_FILE, VERDICT) if (directory / name).is_file()),
-            served_rows=Counter((row.model, row.provider) for row in rows),
-            results_after=snapshot_files(RESULTS),
-            state=read_state(directory),
-        )
-
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
-
-
-def build_rerun(tmp_path_factory, source, label, make_provider_stub, guard, bridge, keys, *options):
-    """The same command, with the options given, over a copy of the scratch directory source, under the stub of a
-    run with no stop."""
-    directory = copy_scratch(tmp_path_factory, source, label)
-    manifest = directory / MANIFEST_FILE
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, keys, *options)
-        return SimpleNamespace(
-            status=status,
-            attempts=attempts,
-            requests=len(stub.read_chat_requests()),
-            sent=count_sent_bodies(stub),
-            cost_rows=len(read_cost_rows(directory / COSTS)) if (directory / COSTS).is_file() else 0,
-            written=find_latest_writes(directory, STAGE_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-        )
-
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
-
-
-def build_crashed(tmp_path_factory, base, make_provider_stub, guard, bridge, keys):
-    """The same command, bound for the same provider stub (a response cache is keyed by the endpoint), over a copy of a
-    completed scratch directory left as a crash during stage 2b would leave it once every reply was in the response
-    cache: the state rewound to the bridge check, and stage 2b's rows and status and every later stage's results not yet
-    written. The completed run is the base's scratch directory run to its end under the same stub, so the cache the
-    crash leaves was filled under the endpoint the resume passes; the requests counted are those of the resume alone."""
-    completed = copy_scratch(tmp_path_factory, base.directory, "rehearsal-crashed-first")
-
-    def work(stub):
-        rehearse(completed, stub, guard, keys)
+        rehearse(completed, stub, refuse_off_loopback_with, rehearsal.keys)
         sent_before_the_crash = len(stub.read_chat_requests())
-        directory = rewind(tmp_path_factory, completed, "rehearsal-crashed", STAGES_THROUGH_THE_BRIDGE, UNWRITTEN_FILES)
+        directory = rewind(tmp_path_factory, completed, "rehearsal-crashed", UNWRITTEN_BY_A_CRASH)
         finished_before = find_latest_writes(directory, FINISHED_FILES)
+        status, _, _ = rehearse(directory, stub, refuse_off_loopback_with, rehearsal.keys)
         manifest = directory / MANIFEST_FILE
-        status, attempts = rehearse(directory, stub, guard, keys)
         return SimpleNamespace(
             status=status,
-            attempts=attempts,
             requests=len(stub.read_chat_requests()) - sent_before_the_crash,
             finished_before=finished_before,
             finished_after=find_latest_writes(directory, FINISHED_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
+            manifest=json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else None,
         )
 
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
+    return with_stub(make_provider_stub, answer_as_pinned, rehearsal.bridge, work)
 
 
-def build_paused(tmp_path_factory, complete, make_provider_stub, guard, bridge, keys):
-    """The same command over a copy of the completed scratch directory left as a crash right after the bridge check
-    leaves it, before stage 2b sent any call (stage 2b's response cache included in what is not yet written), with
-    Gemma's pinned provider down. The waits between a call's attempts are not waited: jsonrag.remote's time.sleep is
-    replaced for the run, as tests/remote/test_pinned_backoff_waits.py replaces it."""
-    directory = rewind(
-        tmp_path_factory, complete.directory, "rehearsal-paused", STAGES_THROUGH_THE_BRIDGE, BEFORE_STAGE_2B
-    )
-    manifest = directory / MANIFEST_FILE
-
-    def work(stub):
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(remote.time, "sleep", lambda _seconds: None)
-            status, attempts = rehearse(directory, stub, guard, keys)
-        return SimpleNamespace(
-            directory=directory,
-            status=status,
-            attempts=attempts,
-            answered=count_sent_bodies(stub, leaving_out=(GEMMA,)),
-            cost_rows=len(read_cost_rows(directory / COSTS)),
-            written=find_latest_writes(directory, STAGE_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-            state=read_state(directory),
-        )
-
-    return with_stub(make_provider_stub, take_gemma_down, bridge, work)
-
-
-def build_ceiling_stop(tmp_path_factory, base, make_provider_stub, guard, bridge):
-    """The same command over a copy of the base's scratch directory left as a crash right after the preflight leaves it
-    (stage 2a's directory not yet written), with the preflight's ceiling record written back as an estimate of 0
-    seconds and its ceiling, 120% of that rounded up to the whole minute, 0 minutes: stage 2a outlasts it once it
-    starts."""
-    directory = rewind(tmp_path_factory, base.directory, "rehearsal-ceiling", ("preflight",), (STAGE_2A,))
-    record = read_ceiling(directory / CEILING)
-    write_record(dataclasses.replace(record, estimate_seconds=0.0, ceiling_minutes=0), directory / CEILING)
-    manifest = directory / MANIFEST_FILE
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, base.keys)
-        return SimpleNamespace(
-            status=status,
-            attempts=attempts,
-            written=find_latest_writes(directory, STAGE_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-        )
-
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
-
-
-def build_status_stop(tmp_path_factory, complete, make_provider_stub, guard, bridge, keys):
-    """The same command over a copy of the completed scratch directory as a crash leaves it once stage 2b has
-    recorded a stop in its own status: the state rewound to the bridge check, stage 2b's rows and response cache kept,
-    its status written back as STOPPED_STATUS, and the decision, VERDICT.md and the manifest not yet written. The stub
-    notes the manifest on disk at each credits request; the last note is the closing read's."""
+@pytest.fixture(scope="module")
+def closed_usd_0_50_under(tmp_path_factory, rehearsal, complete, make_provider_stub, refuse_off_loopback_with):
+    """A crash after the verdict was written but before the manifest, under a stub whose closing balance is USD 0.50 under
+    the opening one."""
     directory = rewind(
         tmp_path_factory,
         complete.directory,
-        "rehearsal-status-stop",
-        STAGES_THROUGH_THE_BRIDGE,
-        (DECISION, VERDICT, MANIFEST_FILE),
+        "rehearsal-closing-lower",
+        (MANIFEST_FILE,),
+        (*STAGES_THROUGH_THE_BRIDGE, "stage 2b", "decision", "verdict"),
     )
-    stopped = read_status(directory).model_copy(update=STOPPED_STATUS)
-    (directory / STATUS).write_text(stopped.model_dump_json(), encoding="utf-8")
-    manifest = directory / MANIFEST_FILE
-    rows_before = find_latest_writes(directory, (ROWS,))
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, keys)
-        return SimpleNamespace(
-            directory=directory,
-            status=status,
-            attempts=attempts,
-            written=find_latest_writes(directory, STAGE_FILES),
-            rows_before=rows_before,
-            rows_after=find_latest_writes(directory, (ROWS,)),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-            at_closing_read=stub.manifests[-1] if stub.manifests else None,
-        )
-
-    return with_stub(lambda: note_manifest_reads(make_provider_stub, manifest), answer_as_pinned, bridge, work)
+    return run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub, close_usd_0_50_under)
 
 
-def build_in_run_stop(tmp_path_factory, complete, make_provider_stub, guard, bridge, keys):
-    """The same command over a copy of the completed scratch directory as a crash during stage 2b leaves it once its
-    measured ceiling is spent: the state rewound to the bridge check, stage 2b's response cache kept, its rows, the
-    decision, VERDICT.md and the manifest not yet written, and its status written back as CEILING_SPENT_STATUS. Stage
-    2b resumes (a running status is not refused), records its own stop and returns; what it recorded is read after."""
-    directory = rewind(
+def test_a_rehearsal_stopped_after_2a_runs_the_preflight_and_stage_2a_and_sends_nothing(base):
+    assert (base.status, base.requests, base.state.finished) == (0, 0, THROUGH_2A)
+
+
+def test_a_rehearsal_stopped_after_2a_writes_no_later_stage(base):
+    assert [name for name in AFTER_2A_FILES if name in base.written] == []
+
+
+def test_a_rehearsal_opens_no_connection_off_the_machine_and_writes_nothing_in_the_results_directory(base, complete):
+    assert (base.attempts, complete.attempts, base.results_unchanged, complete.results_unchanged) == (
+        [],
+        [],
+        True,
+        True,
+    )
+
+
+def test_a_rehearsal_continues_from_the_dry_run_to_the_end_and_records_every_stage_finished(complete):
+    assert (complete.status, complete.state.finished) == (0, EVERY_STAGE)
+
+
+def test_a_rehearsal_repeats_no_finished_stage(base, complete):
+    assert {name: complete.early[name] for name in EARLY_STAGE_FILES} == {
+        name: base.early[name] for name in EARLY_STAGE_FILES
+    }
+
+
+def test_a_completed_rehearsal_writes_every_stage_file_the_manifest_and_the_verdict(complete):
+    assert sorted(complete.written) == sorted(STAGE_FILES)
+
+
+def test_a_completed_rehearsal_writes_a_complete_manifest_of_a_rehearsal_with_spend_of_zero(complete):
+    manifest = complete.manifest
+    assert (manifest["status"], manifest["is_rehearsal"], manifest["cost_usd"], manifest["stage"]) == (
+        "complete",
+        True,
+        0.0,
+        "verdict",
+    )
+
+
+def test_a_completed_rehearsal_reads_the_closing_balance_and_marks_it_not_estimated(complete):
+    manifest = complete.manifest
+    assert (manifest["credit_after"], manifest["balance_after_estimated"]) == (BALANCE, False)
+
+
+def test_a_completed_rehearsal_names_the_provider_that_served_every_model(complete):
+    served = {(row["model"], row["provider"]) for row in complete.manifest["served"]}
+    assert served == {(model, provider) for model, provider in REPLY_PROVIDER.items()}
+
+
+def test_a_rehearsal_that_has_nothing_left_to_run_sends_no_call_and_changes_no_file(complete, rerun):
+    assert (rerun.status, rerun.requests, rerun.written) == (0, 0, complete.written)
+
+
+def test_a_dry_run_refused_under_the_routing_stops_the_run_with_status_one(refused_dry_run):
+    assert refused_dry_run.status == 1
+
+
+def test_a_stopped_run_writes_a_manifest_with_status_stopped_naming_the_stage(refused_dry_run):
+    manifest = refused_dry_run.manifest
+    assert (manifest["status"], manifest["run_state"], manifest["stage"]) == ("stopped", "stopped", "dry run")
+
+
+def test_a_stopped_run_records_the_stages_before_the_stop_as_finished(refused_dry_run):
+    assert refused_dry_run.state.finished == THROUGH_2A
+
+
+def test_the_same_command_over_a_stopped_run_is_refused_until_the_user_decides(refused_dry_run):
+    again = refused_dry_run.again
+    assert (again.status, again.requests, again.written) == (1, 0, refused_dry_run.written)
+
+
+def test_a_bridge_check_beyond_3_points_stops_the_run_at_the_bridge_check(failed_bridge_check):
+    assert (failed_bridge_check.status, failed_bridge_check.manifest["stage"]) == (1, "bridge check")
+
+
+def test_the_same_command_over_a_run_stopped_at_the_bridge_check_is_refused(failed_bridge_check):
+    assert failed_bridge_check.again.status == 1
+
+
+def test_a_pinned_provider_that_never_answers_pauses_the_run_with_status_partial(paused_run):
+    manifest = paused_run.manifest
+    assert (paused_run.status, manifest["status"], manifest["run_state"]) == (1, "partial", "paused")
+
+
+def test_a_paused_run_resumes_to_the_end_when_the_provider_has_recovered(paused_run):
+    resumed = paused_run.resumed
+    assert (resumed.status, resumed.manifest["status"], resumed.state.finished) == (0, "complete", EVERY_STAGE)
+
+
+def test_verify_reproduces_the_recorded_decision_on_the_recorded_tables(rehearsal, tmp_path_factory, complete):
+    assert verify_over(rehearsal.plan, tmp_path_factory, complete, "rehearsal-verify").reproduced is True
+
+
+def test_verify_reports_a_default_the_decision_rule_does_not_reproduce(rehearsal, tmp_path_factory, complete):
+    altered = verify_over(
+        rehearsal.plan,
         tmp_path_factory,
-        complete.directory,
-        "rehearsal-in-run-stop",
-        STAGES_THROUGH_THE_BRIDGE,
-        (ROWS, DECISION, VERDICT, MANIFEST_FILE),
+        complete,
+        "rehearsal-altered",
+        lambda decision: {**decision, "default": ["inline-stub", "pretty"]},
     )
-    running = read_status(directory).model_copy(update=CEILING_SPENT_STATUS)
-    (directory / STATUS).write_text(running.model_dump_json(), encoding="utf-8")
-    manifest = directory / MANIFEST_FILE
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, keys)
-        return SimpleNamespace(
-            status=status,
-            attempts=attempts,
-            requests=len(stub.read_chat_requests()),
-            written=find_latest_writes(directory, STAGE_FILES),
-            recorded=read_status(directory),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-        )
-
-    return with_stub(make_provider_stub, answer_as_pinned, bridge, work)
+    assert (altered.reproduced, any(line.startswith("default: ") and "DIFFERS" in line for line in altered.report)) == (
+        False,
+        True,
+    )
 
 
-def restore_manifest(directory, text):
-    """The manifest in directory put back as text, or removed when text is None (no manifest was on disk)."""
-    (directory / MANIFEST_FILE).unlink(missing_ok=True)
-    if text is not None:
-        (directory / MANIFEST_FILE).write_text(text, encoding="utf-8")
+def test_a_stage_2b_that_recorded_a_stop_in_its_own_status_refuses_the_rerun_and_the_run_stops(stopped_stage_2b):
+    manifest = stopped_stage_2b.manifest
+    assert (stopped_stage_2b.status, manifest["status"], manifest["stage"]) == (1, "stopped", "stage 2b")
 
 
-def build_killed(tmp_path_factory, stopped, make_provider_stub, guard, bridge, keys):
-    """The same command, under the stub of a run with no stop, over a copy of a stopped scratch directory as a process
-    killed during its settlement wait leaves it: the manifest as it stood when the closing balance was asked for."""
-    killed = copy_scratch(tmp_path_factory, stopped.directory, "rehearsal-killed")
-    restore_manifest(killed, stopped.at_closing_read)
-    return build_rerun(tmp_path_factory, killed, "rehearsal-killed-rerun", make_provider_stub, guard, bridge, keys)
+def test_a_stage_2b_that_has_spent_its_ceiling_records_its_own_stop_before_its_first_call(ceiling_spent):
+    assert (ceiling_spent.status, ceiling_spent.requests, ceiling_spent.recorded.state) == (1, 0, "stopped")
 
 
-def build_verified(tmp_path_factory, complete):
-    directory = copy_scratch(tmp_path_factory, complete.directory, "rehearsal-verify")
-    report = []
+def test_a_stop_stage_2b_records_is_the_stop_the_run_records_with_the_stage_2b_recorded(ceiling_spent):
+    manifest = ceiling_spent.manifest
+    assert (manifest["status"], SIX_CELL_STAGE in manifest["reason"]) == ("stopped", True)
+
+
+def test_a_pinned_provider_that_never_answers_in_stage_2b_pauses_the_run_in_that_stage(paused_stage_2b):
+    manifest = paused_stage_2b.manifest
+    assert (paused_stage_2b.status, manifest["status"], manifest["run_state"]) == (1, "partial", "paused")
+
+
+def test_a_run_paused_in_stage_2b_resumes_to_the_end_when_the_provider_has_recovered(paused_stage_2b):
+    resumed = paused_stage_2b.resumed
+    assert (resumed.status, resumed.manifest["status"], resumed.state.finished) == (0, "complete", EVERY_STAGE)
+
+
+def test_reusing_stage_2a_starts_a_new_run_at_the_dry_run_and_leaves_the_earlier_stages_as_they_were(base, reused):
+    assert (reused.status, reused.state.finished, reused.early) == (0, EVERY_STAGE, base.early)
+
+
+def test_a_run_that_reused_stage_2a_names_the_run_the_tables_come_from_in_its_state_and_its_verdict(reused):
+    commit = reused.state.stage_2a_commit
+    assert (commit is not None, "Stage 2a was not run again" in reused.verdict, commit in reused.verdict) == (True,) * 3
+
+
+def test_a_run_that_reused_stage_2a_says_so_when_it_starts(reused):
+    assert "stage 2a reused from the run at " in reused.printed
+
+
+@pytest.mark.parametrize(
+    ("label", "damage"),
+    [
+        pytest.param("no-ceiling", lambda directory: (directory / CEILING).unlink(), id="a-record-is-missing"),
+        pytest.param(
+            "unfinished",
+            lambda directory: (directory / STAGE_2A / "stage_2a_status.tsv").write_text(
+                "status\nstopped\n", encoding="utf-8"
+            ),
+            id="stage-2a-did-not-complete",
+        ),
+    ],
+)
+def test_reusing_a_stage_2a_that_is_missing_or_did_not_complete_is_refused_and_writes_no_state(
+    label, damage, tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with
+):
+    directory = start_fresh_reusing_2a(tmp_path_factory, base, f"rehearsal-reuse-{label}", damage)
+    run = run_into(
+        directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_as_pinned, "--reuse-stage-2a"
+    )
+    assert (run.status, run.state, run.requests) == (1, None, 0)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param(["--rehearse", "http://127.0.0.1:1/api/v1"], id="a-rehearsal-without-a-scratch-directory"),
+        pytest.param(["--scratch", "scratch"], id="a-scratch-directory-without-a-rehearsal-or-verify"),
+        pytest.param(["--documents", SMALL_W_GURU], id="documents-without-a-rehearsal"),
+        pytest.param(["--rehearse", "http://example.test/api/v1", "--scratch", "scratch"], id="a-url-off-the-machine"),
+    ],
+)
+def test_the_command_refuses_options_that_do_not_go_together_with_status_two(argv, rehearsal):
+    assert exit_status(argv) == 2
+
+
+def test_the_verify_option_exits_cleanly_over_a_decision_it_reproduces(rehearsal, tmp_path_factory, complete):
+    directory = copy_scratch(tmp_path_factory, complete.directory, "rehearsal-verify-main")
     with contextlib.redirect_stdout(io.StringIO()):
-        reproduced = verify(directory, PLAN, report.append)
-    return SimpleNamespace(reproduced=reproduced, report=report)
+        assert exit_status(["--verify", "--scratch", str(directory)]) == 0
 
 
-def build_altered(tmp_path_factory, complete, label, alter):
-    """verify over a copy of the completed scratch directory whose recorded decision, read as a JSON object, is
-    written back as alter(decision)."""
-    directory = copy_scratch(tmp_path_factory, complete.directory, label)
+def test_the_verify_option_exits_non_zero_over_a_decision_it_does_not_reproduce(rehearsal, tmp_path_factory, complete):
+    directory = copy_scratch(tmp_path_factory, complete.directory, "rehearsal-verify-differs")
     decision = json.loads((directory / DECISION).read_text(encoding="utf-8"))
-    (directory / DECISION).write_text(json.dumps(alter(decision)), encoding="utf-8")
-    report = []
+    (directory / DECISION).write_text(json.dumps({**decision, "default": ["inline-stub", "pretty"]}), encoding="utf-8")
     with contextlib.redirect_stdout(io.StringIO()):
-        reproduced = verify(directory, PLAN, report.append)
-    return SimpleNamespace(reproduced=reproduced, report=report)
+        assert exit_status(["--verify", "--scratch", str(directory)]) == 1
 
 
-def build_stop(tmp_path_factory, base, make_provider_stub, guard, bridge, name):
-    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-stop")
-    manifest = directory / MANIFEST_FILE
-
-    def work(stub):
-        status, attempts = rehearse(directory, stub, guard, base.keys)
-        costs = read_cost_rows(directory / COSTS) if (directory / COSTS).is_file() else []
-        return SimpleNamespace(
-            name=name,
-            directory=directory,
-            status=status,
-            attempts=attempts,
-            written=find_latest_writes(directory, STAGE_FILES),
-            manifest=manifest.read_text(encoding="utf-8") if manifest.is_file() else None,
-            cost_pairs=sorted({(row["model"], row["provider"]) for row in costs}),
-        )
-
-    return with_stub(make_provider_stub, STOP_ARRANGEMENTS[name], bridge, work)
+def test_a_decision_given_scores_that_are_not_complete_stops_the_run_at_the_decision(incomplete_scores):
+    manifest = incomplete_scores.manifest
+    assert (incomplete_scores.status, manifest["status"], manifest["stage"]) == (1, "stopped", "decision")
 
 
-@pytest.fixture(scope="module")
-def bridge_replies(build_bridge_contents):
-    """Valid replies for the first 33 of phase 0's 40 bridge tasks, by user turn."""
-    return build_bridge_contents(BRIDGE_VALID)
+def test_a_preflight_that_fails_stops_the_run_at_the_preflight_before_stage_2a(failed_preflight):
+    manifest = failed_preflight.manifest
+    assert (failed_preflight.status, manifest["stage"], failed_preflight.state.finished) == (1, "preflight", ())
 
 
-@pytest.fixture(scope="module")
-def rehearsal_base(tmp_path_factory, make_provider_stub, refuse_off_loopback_with, bridge_replies):
-    """A rehearsal run with --stop-after-2a into a fresh scratch directory."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-base",
-        lambda: build_base(tmp_path_factory, make_provider_stub, refuse_off_loopback_with, bridge_replies),
-    )
+def test_stage_2a_stops_the_run_when_its_rows_name_another_sixth_cell_than_the_plan(stopped_by_the_sixth_cell):
+    manifest = stopped_by_the_sixth_cell.manifest
+    assert (stopped_by_the_sixth_cell.status, manifest["stage"], manifest["status"]) == (1, "stage 2a", "stopped")
 
 
-@pytest.fixture(scope="module")
-def complete_rehearsal(
-    tmp_path_factory,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
+def test_a_closing_balance_that_cannot_be_read_is_the_opening_one_less_the_logged_cost_marked_estimated(
+    without_a_closing_read,
 ):
-    """The base's scratch directory, copied, resumed by the same command without --stop-after-2a."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-complete",
-        lambda: build_complete(
-            tmp_path_factory,
-            rehearsal_base,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-        ),
-    )
+    manifest = without_a_closing_read.manifest
+    assert (
+        without_a_closing_read.status,
+        manifest["balance_after_estimated"],
+        "the closing balance could not be read" in manifest["reason"],
+    ) == (0, True, True)
 
 
-@pytest.fixture(scope="module")
-def rerun_rehearsal(
-    tmp_path_factory,
-    complete_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
+def test_the_no_estimator_option_runs_stage_2a_under_its_fixed_bound_and_says_so(
+    tmp_path_factory, rehearsal, make_provider_stub, refuse_off_loopback_with
 ):
-    """The completed scratch directory, copied, run again by the same command against a fresh stub."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-rerun",
-        lambda: build_rerun(
-            tmp_path_factory,
-            complete_rehearsal.directory,
-            "rehearsal-rerun",
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def rerun_after_2a_rehearsal(
-    tmp_path_factory,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The base's scratch directory, whose stage 2a has finished, copied, run again by the same command with
-    --stop-after-2a."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-rerun-after-2a",
-        lambda: build_rerun(
-            tmp_path_factory,
-            rehearsal_base.directory,
-            "rehearsal-rerun-after-2a",
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-            "--stop-after-2a",
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def crashed_rehearsal(
-    tmp_path_factory,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """A run completed under one stub, its scratch directory as a crash during stage 2b leaves it, copied, resumed by
-    the same command under the same stub."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-crashed",
-        lambda: build_crashed(
-            tmp_path_factory,
-            rehearsal_base,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def paused_rehearsal(
-    tmp_path_factory,
-    complete_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The completed scratch directory as a crash right after the bridge check leaves it, copied, resumed by the same
-    command while Gemma's pinned provider is down."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-paused",
-        lambda: build_paused(
-            tmp_path_factory,
-            complete_rehearsal,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def resumed_after_pause(
-    tmp_path_factory,
-    paused_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The paused scratch directory, copied, run again by the same command once the provider has recovered."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-resumed-after-pause",
-        lambda: build_rerun(
-            tmp_path_factory,
-            paused_rehearsal.directory,
-            "rehearsal-resumed-after-pause",
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def ceiling_stopped_rehearsal(
-    tmp_path_factory,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The base's scratch directory rewound to the preflight with a ceiling of 0 minutes, copied, resumed by the same
-    command."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-ceiling-stop",
-        lambda: build_ceiling_stop(
-            tmp_path_factory,
-            rehearsal_base,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def status_stopped_rehearsal(
-    tmp_path_factory,
-    complete_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The completed scratch directory rewound to the bridge check with stage 2b's status recorded stopped, copied,
-    resumed by the same command."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-status-stop",
-        lambda: build_status_stop(
-            tmp_path_factory,
-            complete_rehearsal,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def in_run_stopped_rehearsal(
-    tmp_path_factory,
-    complete_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The completed scratch directory rewound into stage 2b with its ceiling spent, copied, resumed by the same
-    command: stage 2b stops itself in the run."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-in-run-stop",
-        lambda: build_in_run_stop(
-            tmp_path_factory,
-            complete_rehearsal,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def killed_rehearsal(
-    tmp_path_factory,
-    status_stopped_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """The stage 2b stopped scratch directory as a kill during its settlement wait leaves it, copied, run again by the
-    same command."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-killed",
-        lambda: build_killed(
-            tmp_path_factory,
-            status_stopped_rehearsal,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
-    )
-
-
-@pytest.fixture
-def end_rehearsal(tmp_path, provider_stub, refuse_off_loopback, monkeypatch):
-    """Start a rehearsal bound for the stub into an empty scratch directory, stage 2a limited to SMALL_W_GURU, at an
-    opening balance of USD 10 (KEYS at a file that does not exist, Hugging Face offline); log one paid call of
-    LOGGED_COST in its cost log, arrange the closing read with close(stub), and end the run stopped. What end_run
-    returns."""
-    monkeypatch.setattr("p2_assembly.recorded_run.KEYS", tmp_path / "no-keys" / "keys.env")
-    for name in HUB_OFFLINE:
-        monkeypatch.setenv(name, "1")
-    answer_every_pinned_model(provider_stub)
-    list_pinned_endpoints(provider_stub, 0.0, 0.0)
-    directory = tmp_path / "scratch"
+    directory = tmp_path_factory.mktemp("rehearsal-no-estimator") / "scratch"
     directory.mkdir()
-
-    def end(close):
-        provider_stub.answer_credits(BALANCE, 0.0)
-        close(provider_stub)
-        options = Options(directory=directory, base_url=provider_stub.base_url, documents=(SMALL_W_GURU,))
-        run, is_checked = start(options, lambda _line: None)
-        run.cost_log.append(LOGGED_COST, False, DEEPSEEK, REPLY_PROVIDER[DEEPSEEK])
-        return end_run(run, "stopped", END_STAGE, END_REASON, is_checked)
-
-    return end
-
-
-@pytest.fixture
-def resume_scratch(tmp_path, provider_stub, refuse_off_loopback, monkeypatch, read_head):
-    """Start a rehearsal bound for the stub, stage 2a limited to SMALL_W_GURU, over a scratch directory holding the
-    state of a run begun at this checkout's HEAD with the preflight and stage 2a finished, recorded as a rehearsal's
-    or a recorded run's as given; KEYS at a file that does not exist, Hugging Face offline. What start returns."""
-    monkeypatch.setattr("p2_assembly.recorded_run.KEYS", tmp_path / "no-keys" / "keys.env")
-    for name in HUB_OFFLINE:
-        monkeypatch.setenv(name, "1")
-    answer_as_pinned(provider_stub, {})
-    directory = tmp_path / "scratch"
-    directory.mkdir()
-
-    def resume(is_rehearsal):
-        state = State(
-            commit=read_head(),
-            balance_before=BALANCE,
-            finished=STAGES_BEFORE_THE_DRY_RUN,
-            is_rehearsal=is_rehearsal,
-        )
-        (directory / STATE).write_text(state.model_dump_json(), encoding="utf-8")
-        options = Options(directory=directory, base_url=provider_stub.base_url, documents=(SMALL_W_GURU,))
-        return start(options, lambda _line: None)
-
-    return resume
-
-
-@pytest.fixture(scope="module")
-def verified_rehearsal(tmp_path_factory, complete_rehearsal):
-    """verify over a copy of the completed scratch directory and the committed plan: its result and its report."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-verify",
-        lambda: build_verified(tmp_path_factory, complete_rehearsal),
+    run = run_into(
+        directory,
+        rehearsal,
+        refuse_off_loopback_with,
+        make_provider_stub,
+        answer_as_pinned,
+        "--stop-after-2a",
+        "--no-estimator",
     )
+    assert (run.status, "estimator skipped" in run.printed) == (0, True)
 
 
-@pytest.fixture(scope="module")
-def unreproduced_rehearsal(tmp_path_factory, complete_rehearsal):
-    """verify over a copy of the completed scratch directory whose recorded decision names UNREPRODUCIBLE_SECOND as its
-    second configuration: its result."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-verify-altered",
-        lambda: build_altered(
-            tmp_path_factory,
-            complete_rehearsal,
-            "rehearsal-verify-altered",
-            lambda decision: {**decision, "second": UNREPRODUCIBLE_SECOND},
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def default_altered_rehearsal(tmp_path_factory, complete_rehearsal):
-    """verify over a copy of the completed scratch directory whose recorded decision names no default, where the
-    complete run's rule names one: its result."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-verify-default-altered",
-        lambda: build_altered(
-            tmp_path_factory,
-            complete_rehearsal,
-            "rehearsal-verify-default-altered",
-            lambda decision: {**decision, "default": None},
-        ),
-    )
-
-
-@pytest.fixture(scope="module")
-def reordered_rehearsal(tmp_path_factory, complete_rehearsal):
-    """verify over a copy of the completed scratch directory whose recorded decision holds the same fields and values
-    in reverse order: its result."""
-    return build_once(
-        tmp_path_factory,
-        "p2-recorded-run-rehearsal-verify-reordered",
-        lambda: build_altered(
-            tmp_path_factory,
-            complete_rehearsal,
-            "rehearsal-verify-reordered",
-            lambda decision: dict(reversed(decision.items())),
-        ),
-    )
-
-
-@pytest.fixture(scope="module", params=STOPS)
-def stopped_rehearsal(
-    request,
-    tmp_path_factory,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
+def test_the_stop_after_2a_option_over_a_finished_stage_2a_sends_no_call_and_runs_no_stage(
+    tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with
 ):
-    """The base's scratch directory, copied, resumed against a stub arranged for one stop left to the user."""
-    name = request.param
-    return build_once(
-        tmp_path_factory,
-        f"p2-recorded-run-rehearsal-stop-{name}",
-        lambda: build_stop(
-            tmp_path_factory,
-            rehearsal_base,
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            name,
-        ),
+    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-stop-again")
+    run = run_into(
+        directory, rehearsal, refuse_off_loopback_with, make_provider_stub, answer_as_pinned, "--stop-after-2a"
+    )
+    assert (run.status, run.requests, run.written) == (0, 0, base.written)
+
+
+def test_a_completed_rehearsal_records_its_run_state_as_complete(complete):
+    assert (complete.manifest["run_state"], complete.state.finished) == ("complete", EVERY_STAGE)
+
+
+def test_a_completed_rehearsal_logs_every_call_it_sent_once_under_the_model_and_provider_that_served_it(complete):
+    pairs = Counter((row["model"], row["provider"]) for row in complete.cost_rows)
+    assert (sum(pairs.values()), sorted(pairs)) == (complete.requests, PINNED_PAIRS)
+
+
+def test_a_completed_rehearsal_keeps_one_cost_log_and_logs_a_spend_of_zero(complete):
+    assert (complete.cost_logs, {float(row["cost_usd"]) for row in complete.cost_rows}) == (1, {0.0})
+
+
+def test_a_completed_rehearsal_names_the_usd_4_cap_and_the_commit_it_ran_at(complete):
+    manifest = complete.manifest
+    assert (manifest["cap_usd"], manifest["commit"]) == (pytest.approx(4.0), complete.state.commit)
+
+
+def test_a_completed_rehearsal_records_the_balance_before_and_after_with_no_gap_from_the_logged_cost(complete):
+    manifest = complete.manifest
+    assert (manifest["credit_before"], manifest["credit_after"], manifest["balance_gap_usd"]) == pytest.approx(
+        (BALANCE, BALANCE, 0.0)
     )
 
 
-@pytest.fixture(scope="module")
-def rerun_stopped_rehearsal(
-    tmp_path_factory,
-    stopped_rehearsal,
-    rehearsal_base,
-    make_provider_stub,
-    refuse_off_loopback_with,
-    bridge_replies,
-):
-    """A stopped run's scratch directory, copied, run again by the same command against the stub of a run with no
-    stop."""
-    return build_once(
-        tmp_path_factory,
-        f"p2-recorded-run-rehearsal-rerun-stop-{stopped_rehearsal.name}",
-        lambda: build_rerun(
-            tmp_path_factory,
-            stopped_rehearsal.directory,
-            "rehearsal-rerun-stop",
-            make_provider_stub,
-            refuse_off_loopback_with,
-            bridge_replies,
-            rehearsal_base.keys,
-        ),
+def test_a_completed_rehearsal_counts_the_stage_2b_rows_each_pinned_provider_served_and_none_off_its_pin(complete):
+    rows = Counter((row.model, row.provider) for row in read_rows(complete.directory))
+    manifest = complete.manifest
+    assert (
+        sorted((each["model"], each["pinned_provider"], each["provider"]) for each in manifest["served"]),
+        {(each["model"], each["provider"]): each["rows"] for each in manifest["served"]},
+        manifest["mismatched_rows"],
+    ) == (SERVED_BY_PINS, dict(rows), 0)
+
+
+def test_a_stop_is_on_disk_with_an_estimated_closing_balance_when_the_closing_balance_is_read(refused_dry_run):
+    on_disk = json.loads(refused_dry_run.at_closing_read)
+    assert (
+        on_disk["status"],
+        on_disk["run_state"],
+        on_disk["balance_after_estimated"],
+        on_disk["balance_read_at"],
+    ) == (
+        "stopped",
+        "stopped",
+        True,
+        None,
     )
 
 
-def test_run_ended_after_stage_2a_sends_no_call(rehearsal_base):
-    assert rehearsal_base.requests == 0
+def test_a_stop_holds_the_balance_read_once_the_closing_balance_has_been_read(refused_dry_run):
+    manifest = refused_dry_run.manifest
+    assert (manifest["balance_after_estimated"], manifest["credit_after"], manifest["balance_read_at"] is None) == (
+        False,
+        pytest.approx(BALANCE),
+        False,
+    )
 
 
-def test_run_ended_after_stage_2a_writes_the_preflight_and_stage_2a_results_and_no_later_stages(rehearsal_base):
-    assert sorted(rehearsal_base.written) == sorted([PREFLIGHT, OPERATION_ROWS])
+def test_a_stopped_run_keeps_what_ran_runs_no_later_stage_and_sends_nothing_off_the_machine(refused_dry_run):
+    assert (sorted(refused_dry_run.written), refused_dry_run.attempts, bool(refused_dry_run.manifest["reason"])) == (
+        sorted((PREFLIGHT, OPERATION_ROWS, DRY_RUN)),
+        [],
+        True,
+    )
 
 
-def test_preflight_writes_stage_2a_ceiling_record_before_stage_2a(rehearsal_base):
-    assert CEILING in rehearsal_base.early
+def test_a_run_stopped_at_the_bridge_check_keeps_the_stages_before_it_and_runs_no_later_stage(failed_bridge_check):
+    assert sorted(failed_bridge_check.written) == sorted((PREFLIGHT, OPERATION_ROWS, DRY_RUN, BRIDGE_CHECK))
 
 
-def test_run_ended_after_stage_2a_records_two_finished_stages(rehearsal_base):
-    assert len(rehearsal_base.state.finished) == 2
-
-
-def test_run_ended_after_stage_2a_records_the_preflight_and_stage_2a_as_finished(rehearsal_base):
-    assert tuple(rehearsal_base.state.finished) == STAGES_BEFORE_THE_DRY_RUN
-
-
-def test_run_resumed_after_stage_2a_repeats_neither_the_preflight_nor_stage_2a(rehearsal_base, complete_rehearsal):
-    assert complete_rehearsal.early == rehearsal_base.early
-
-
-def test_stop_after_2a_over_a_finished_stage_2a_sends_no_call(rerun_after_2a_rehearsal):
-    assert rerun_after_2a_rehearsal.requests == 0
-
-
-def test_stop_after_2a_over_a_finished_stage_2a_runs_no_stage(rerun_after_2a_rehearsal, rehearsal_base):
-    assert rerun_after_2a_rehearsal.written == rehearsal_base.written
-
-
-def test_rehearsal_resumed_without_the_option_exits_0(complete_rehearsal):
-    assert complete_rehearsal.status == 0
-
-
-def test_rehearsal_without_a_key_file_ends_complete(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).status == "complete"
-
-
-def test_complete_run_records_its_run_state_as_complete(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).run_state == "complete"
-
-
-def test_rehearsal_logs_spend_of_usd_0(complete_rehearsal):
-    assert complete_rehearsal.cost_total == pytest.approx(0.0)
-
-
-def test_rehearsal_opens_no_connection_off_the_machine(rehearsal_base, complete_rehearsal):
-    assert [*rehearsal_base.attempts, *complete_rehearsal.attempts] == []
-
-
-def test_rehearsal_writes_the_cost_log_manifest_and_verdict_into_the_scratch_directory(complete_rehearsal):
-    assert complete_rehearsal.outputs == sorted([COSTS, MANIFEST_FILE, VERDICT])
-
-
-def test_rehearsal_writes_nothing_under_the_recorded_results_directory(rehearsal_base, complete_rehearsal):
-    assert complete_rehearsal.results_after == rehearsal_base.results_before
-
-
-def test_stages_end_in_the_spec_order(complete_rehearsal):
-    written = complete_rehearsal.written
-    assert sorted(written, key=written.get) == list(STAGE_FILES)
-
-
-def test_complete_run_records_every_stage_finished_in_the_spec_order(complete_rehearsal):
-    assert tuple(complete_rehearsal.state.finished) == SPEC_STAGES
-
-
-def test_every_paid_call_is_logged_once_in_the_cost_log(complete_rehearsal):
-    assert sum(complete_rehearsal.cost_pairs.values()) == complete_rehearsal.requests
-
-
-def test_every_cost_log_row_names_the_model_and_provider_that_served_it(complete_rehearsal):
-    assert sorted(complete_rehearsal.cost_pairs) == PINNED_PAIRS
-
-
-def test_run_keeps_one_cost_log(complete_rehearsal):
-    assert complete_rehearsal.cost_logs == 1
-
-
-def test_manifest_names_the_usd_4_hard_cap(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).cap_usd == pytest.approx(4.0)
-
-
-def test_manifest_names_the_commit_the_run_ran_at(complete_rehearsal, read_head):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).commit == read_head()
-
-
-def test_manifest_records_the_logged_cost(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).cost_usd == pytest.approx(0.0)
-
-
-def test_manifest_records_the_balance_before_and_after_the_run(complete_rehearsal):
-    manifest = Manifest.model_validate_json(complete_rehearsal.manifest)
-    assert (manifest.credit_before, manifest.credit_after) == pytest.approx((BALANCE, BALANCE))
-
-
-def test_manifest_records_no_gap_between_the_balance_and_the_logged_cost(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).balance_gap_usd == pytest.approx(0.0)
-
-
-def test_manifest_names_the_pinned_provider_that_served_each_model(complete_rehearsal):
-    served = Manifest.model_validate_json(complete_rehearsal.manifest).served
-    assert sorted((each.model, each.pinned_provider, each.provider) for each in served) == SERVED_BY_PINS
-
-
-def test_manifest_counts_the_stage_2b_rows_each_provider_served(complete_rehearsal):
-    served = Manifest.model_validate_json(complete_rehearsal.manifest).served
-    assert {(each.model, each.provider): each.rows for each in served} == dict(complete_rehearsal.served_rows)
-
-
-def test_every_stage_2b_row_names_its_pinned_model_and_provider(complete_rehearsal):
-    assert sorted(complete_rehearsal.served_rows) == PINNED_PAIRS
-
-
-def test_manifest_counts_no_row_served_off_its_pin(complete_rehearsal):
-    assert Manifest.model_validate_json(complete_rehearsal.manifest).mismatched_rows == 0
-
-
-def test_rerun_of_a_complete_run_sends_no_call(rerun_rehearsal):
-    assert rerun_rehearsal.requests == 0
-
-
-def test_rerun_of_a_complete_run_repeats_no_stage(rerun_rehearsal, complete_rehearsal):
-    assert rerun_rehearsal.written == complete_rehearsal.written
-
-
-def test_run_resumed_after_a_crash_sends_no_cached_call(crashed_rehearsal):
-    assert crashed_rehearsal.requests == 0
-
-
-def test_run_resumed_after_a_crash_repeats_no_finished_stage(crashed_rehearsal):
-    assert crashed_rehearsal.finished_after == crashed_rehearsal.finished_before
-
-
-def test_run_resumed_after_a_crash_continues_to_complete(crashed_rehearsal):
-    assert Manifest.model_validate_json(crashed_rehearsal.manifest).status == "complete"
-
-
-def test_run_paused_by_a_provider_down_is_marked_paused_not_stopped(paused_rehearsal):
-    manifest = Manifest.model_validate_json(paused_rehearsal.manifest)
-    assert (manifest.status, manifest.run_state) == ("partial", "paused")
-
-
-def test_run_paused_by_a_provider_down_estimates_its_closing_balance(paused_rehearsal):
-    manifest = Manifest.model_validate_json(paused_rehearsal.manifest)
-    assert (manifest.credit_after, manifest.balance_after_estimated) == (pytest.approx(BALANCE), True)
-
-
-def test_run_paused_by_a_provider_down_records_no_closing_balance_read(paused_rehearsal):
-    manifest = Manifest.model_validate_json(paused_rehearsal.manifest)
-    assert (manifest.balance_read_at, manifest.has_settled, manifest.balance_gap_usd) == (None, False, None)
-
-
-def test_run_paused_by_a_provider_down_chooses_no_default(paused_rehearsal):
-    assert [name for name in (DECISION, VERDICT) if name in paused_rehearsal.written] == []
-
-
-def test_run_paused_by_a_provider_down_records_stage_2b_unfinished(paused_rehearsal):
-    assert tuple(paused_rehearsal.state.finished) == STAGES_THROUGH_THE_BRIDGE
-
-
-def test_run_resumed_after_a_pause_continues_to_complete(resumed_after_pause):
-    assert Manifest.model_validate_json(resumed_after_pause.manifest).status == "complete"
-
-
-def test_run_resumed_after_a_pause_resends_no_call_the_pause_had_answered(
-    paused_rehearsal, resumed_after_pause, complete_rehearsal
+def test_a_run_killed_in_the_settlement_wait_is_refused_on_its_rerun_and_the_stop_stays_as_it_was(
+    refused_dry_run, killed_in_the_settlement_wait
 ):
-    resent = paused_rehearsal.answered + resumed_after_pause.sent - complete_rehearsal.sent
-    assert resent == Counter()
+    run = killed_in_the_settlement_wait
+    assert (run.status, run.requests, run.manifest_text) == (1, 0, refused_dry_run.at_closing_read)
 
 
-def test_run_resumed_after_a_pause_logs_a_cost_only_for_the_calls_it_sends(paused_rehearsal, resumed_after_pause):
-    assert resumed_after_pause.cost_rows - paused_rehearsal.cost_rows == resumed_after_pause.requests
+def test_a_dry_run_answered_by_a_provider_other_than_its_pin_is_logged_under_that_provider(dry_run_off_the_pin):
+    assert (GEMMA, ANOTHER_PROVIDER) in {(row["model"], row["provider"]) for row in dry_run_off_the_pin.cost_rows}
 
 
-def test_stage_outlasting_its_ceiling_writes_the_manifest_with_status_stopped(ceiling_stopped_rehearsal):
-    assert Manifest.model_validate_json(ceiling_stopped_rehearsal.manifest).status == "stopped"
-
-
-def test_stage_outlasting_its_ceiling_records_its_run_state_as_stopped(ceiling_stopped_rehearsal):
-    assert Manifest.model_validate_json(ceiling_stopped_rehearsal.manifest).run_state == "stopped"
-
-
-def test_stage_outlasting_its_ceiling_records_stage_2a_as_the_stage_running(ceiling_stopped_rehearsal):
-    assert Manifest.model_validate_json(ceiling_stopped_rehearsal.manifest).stage == "stage 2a"
-
-
-def test_stage_outlasting_its_ceiling_exits_non_zero(ceiling_stopped_rehearsal):
-    assert ceiling_stopped_rehearsal.status != 0
-
-
-def test_stage_outlasting_its_ceiling_runs_no_later_stage(ceiling_stopped_rehearsal):
-    assert [name for name in AFTER_2A_FILES if name in ceiling_stopped_rehearsal.written] == []
-
-
-def test_stage_2b_recorded_stopped_writes_the_manifest_with_status_stopped(status_stopped_rehearsal):
-    assert Manifest.model_validate_json(status_stopped_rehearsal.manifest).status == "stopped"
-
-
-def test_stage_2b_recorded_stopped_records_its_run_state_as_stopped(status_stopped_rehearsal):
-    assert Manifest.model_validate_json(status_stopped_rehearsal.manifest).run_state == "stopped"
-
-
-def test_stage_2b_recorded_stopped_records_stage_2b_as_the_stage(status_stopped_rehearsal):
-    assert Manifest.model_validate_json(status_stopped_rehearsal.manifest).stage in STAGE_2B_NAMES
-
-
-def test_stage_2b_recorded_stopped_records_the_reason_stage_2b_gave(status_stopped_rehearsal):
-    assert STATUS_STOP_REASON in Manifest.model_validate_json(status_stopped_rehearsal.manifest).reason
-
-
-def test_stage_2b_recorded_stopped_chooses_no_default(status_stopped_rehearsal):
-    assert [name for name in (DECISION, VERDICT) if name in status_stopped_rehearsal.written] == []
-
-
-def test_stage_2b_recorded_stopped_keeps_the_rows_it_wrote(status_stopped_rehearsal):
-    assert status_stopped_rehearsal.rows_after == status_stopped_rehearsal.rows_before
-
-
-def test_stage_2b_recorded_stopped_exits_non_zero(status_stopped_rehearsal):
-    assert status_stopped_rehearsal.status != 0
-
-
-def test_stage_2b_stopping_in_the_run_records_its_stop_in_its_status(in_run_stopped_rehearsal):
-    assert (in_run_stopped_rehearsal.recorded.state, in_run_stopped_rehearsal.requests) == ("stopped", 0)
-
-
-def test_stage_2b_stopping_in_the_run_writes_the_manifest_with_status_stopped(in_run_stopped_rehearsal):
-    manifest = Manifest.model_validate_json(in_run_stopped_rehearsal.manifest)
-    assert (manifest.status, manifest.run_state) == ("stopped", "stopped")
-
-
-def test_stage_2b_stopping_in_the_run_records_stage_2b_as_the_stage(in_run_stopped_rehearsal):
-    assert Manifest.model_validate_json(in_run_stopped_rehearsal.manifest).stage in STAGE_2B_NAMES
-
-
-def test_stage_2b_stopping_in_the_run_records_the_reason_stage_2b_gave(in_run_stopped_rehearsal):
-    reason = Manifest.model_validate_json(in_run_stopped_rehearsal.manifest).reason
-    assert in_run_stopped_rehearsal.recorded.reason in reason
-
-
-def test_stage_2b_stopping_in_the_run_chooses_no_default_and_exits_non_zero(in_run_stopped_rehearsal):
-    decided = [name for name in (DECISION, VERDICT) if name in in_run_stopped_rehearsal.written]
-    assert (decided, in_run_stopped_rehearsal.status != 0) == ([], True)
-
-
-def test_stop_manifest_is_on_disk_when_the_closing_balance_is_read(status_stopped_rehearsal):
-    manifest = Manifest.model_validate_json(status_stopped_rehearsal.at_closing_read)
-    assert (manifest.status, manifest.run_state) == ("stopped", "stopped")
-
-
-def test_stop_manifest_before_the_closing_read_estimates_the_closing_balance(status_stopped_rehearsal):
-    manifest = Manifest.model_validate_json(status_stopped_rehearsal.at_closing_read)
-    assert (manifest.balance_after_estimated, manifest.balance_read_at) == (True, None)
-
-
-def test_stop_manifest_after_the_closing_read_holds_the_balance_read(status_stopped_rehearsal):
-    assert Manifest.model_validate_json(status_stopped_rehearsal.manifest).balance_after_estimated is False
-
-
-def test_rerun_after_a_kill_in_the_settlement_wait_exits_non_zero(killed_rehearsal):
-    assert killed_rehearsal.status != 0
-
-
-def test_rerun_after_a_kill_in_the_settlement_wait_leaves_the_stop_as_it_was(
-    killed_rehearsal, status_stopped_rehearsal
+def test_a_rehearsal_is_refused_over_the_records_of_a_recorded_run_and_changes_nothing(
+    tmp_path_factory, rehearsal, base, make_provider_stub, refuse_off_loopback_with
 ):
-    assert killed_rehearsal.manifest == status_stopped_rehearsal.at_closing_read
+    directory = copy_scratch(tmp_path_factory, base.directory, "rehearsal-over-recorded")
+    recorded = read_state(directory).model_copy(update={"is_rehearsal": False})
+    (directory / STATE).write_text(recorded.model_dump_json(), encoding="utf-8")
+    run = run_into(directory, rehearsal, refuse_off_loopback_with, make_provider_stub)
+    assert (run.status, run.requests, run.state.is_rehearsal, run.written) == (1, 0, False, base.written)
 
 
-def test_balance_gap_is_the_balance_spent_less_the_logged_cost(end_rehearsal):
-    assert end_rehearsal(close_at_usd_9_50).balance_gap_usd == pytest.approx(0.375)
+def test_stage_2a_outlasting_its_ceiling_stops_the_run_at_stage_2a_and_runs_no_later_stage(outlasted_ceiling):
+    manifest = outlasted_ceiling.manifest
+    assert (
+        outlasted_ceiling.status,
+        manifest["status"],
+        manifest["run_state"],
+        manifest["stage"],
+        [name for name in AFTER_2A_FILES if name in outlasted_ceiling.written],
+    ) == (1, "stopped", "stopped", "stage 2a", [])
 
 
-def test_closing_balance_left_unread_is_the_opening_one_less_the_logged_cost(end_rehearsal):
-    manifest = end_rehearsal(answer_no_closing_read)
-    assert (manifest.credit_after, manifest.balance_after_estimated) == (pytest.approx(9.875), True)
+def test_a_stage_2b_that_recorded_a_stop_keeps_its_rows_chooses_no_default_and_gives_its_reason(
+    complete, stopped_stage_2b
+):
+    run = stopped_stage_2b
+    assert (
+        run.written[ROWS] == complete.written[ROWS],
+        DECISION in run.written,
+        STOPPED_STATUS["reason"] in run.manifest["reason"],
+    ) == (True, False, True)
 
 
-def test_rehearsal_resumes_its_own_records_from_the_stages_they_finished(resume_scratch):
-    run, _ = resume_scratch(is_rehearsal=True)
-    assert tuple(run.state.finished) == STAGES_BEFORE_THE_DRY_RUN
+def test_a_run_resumed_after_a_crash_in_stage_2b_sends_no_cached_call_and_repeats_no_finished_stage(
+    resumed_after_a_crash,
+):
+    run = resumed_after_a_crash
+    assert (run.requests, run.finished_after == run.finished_before, run.manifest["status"]) == (0, True, "complete")
 
 
-def test_rehearsal_refuses_to_resume_a_recorded_runs_records(resume_scratch):
-    with pytest.raises(RunRefused):
-        resume_scratch(is_rehearsal=False)
+def test_a_run_paused_in_stage_2b_estimates_its_closing_balance_reads_none_and_chooses_no_default(paused_stage_2b):
+    manifest = paused_stage_2b.manifest
+    assert (
+        manifest["credit_after"],
+        manifest["balance_after_estimated"],
+        (manifest["balance_read_at"], manifest["has_settled"], manifest["balance_gap_usd"]),
+        [name for name in (DECISION, VERDICT) if name in paused_stage_2b.written],
+        paused_stage_2b.state.finished,
+    ) == (pytest.approx(BALANCE), True, (None, False, None), [], STAGES_THROUGH_THE_BRIDGE)
 
 
-def test_verify_reproduces_every_recorded_outcome_of_an_untouched_run(verified_rehearsal):
-    assert verified_rehearsal.reproduced is True
+def test_a_run_resumed_after_a_pause_sends_no_call_the_pause_had_answered_and_logs_only_the_calls_it_sends(
+    complete, paused_stage_2b
+):
+    resumed = paused_stage_2b.resumed
+    resent = paused_stage_2b.answered + resumed.sent - complete.sent
+    assert (resent, len(resumed.cost_rows) - len(paused_stage_2b.cost_rows) == resumed.requests) == (Counter(), True)
 
 
-def test_verify_reports_a_recorded_second_configuration_the_rerun_does_not_reproduce(unreproduced_rehearsal):
-    assert unreproduced_rehearsal.reproduced is False
+def test_a_closing_balance_under_the_opening_one_is_the_gap_between_them_less_the_logged_cost(
+    closed_usd_0_50_under,
+):
+    manifest = closed_usd_0_50_under.manifest
+    assert (manifest["balance_after_estimated"], manifest["credit_after"], manifest["balance_gap_usd"]) == (
+        False,
+        pytest.approx(BALANCE - CLOSING_USAGE),
+        pytest.approx(CLOSING_USAGE),
+    )
 
 
-def test_verify_reports_a_recorded_default_the_rerun_does_not_reproduce(default_altered_rehearsal):
-    assert default_altered_rehearsal.reproduced is False
+def test_verify_reads_the_recorded_decision_by_field_name_not_by_position(rehearsal, tmp_path_factory, complete):
+    reordered = verify_over(
+        rehearsal.plan,
+        tmp_path_factory,
+        complete,
+        "rehearsal-reordered",
+        lambda decision: dict(reversed(decision.items())),
+    )
+    assert reordered.reproduced is True
 
 
-def test_verify_reads_the_recorded_decision_by_field_name(reordered_rehearsal):
-    assert reordered_rehearsal.reproduced is True
+def test_verify_reports_a_second_configuration_the_decision_rule_does_not_reproduce(
+    rehearsal, tmp_path_factory, complete
+):
+    altered = verify_over(
+        rehearsal.plan,
+        tmp_path_factory,
+        complete,
+        "rehearsal-second",
+        lambda decision: {**decision, "second": ["pointers", "minified"]},
+    )
+    assert (altered.reproduced, any(line.startswith("second: ") and "DIFFERS" in line for line in altered.report)) == (
+        False,
+        True,
+    )
 
 
-def test_stop_left_to_the_user_writes_the_manifest_with_status_stopped(stopped_rehearsal):
-    assert Manifest.model_validate_json(stopped_rehearsal.manifest).status == "stopped"
-
-
-def test_stop_left_to_the_user_records_its_run_state_as_stopped(stopped_rehearsal):
-    assert Manifest.model_validate_json(stopped_rehearsal.manifest).run_state == "stopped"
-
-
-def test_stop_left_to_the_user_exits_non_zero(stopped_rehearsal):
-    assert stopped_rehearsal.status != 0
-
-
-def test_stop_left_to_the_user_records_a_reason(stopped_rehearsal):
-    assert Manifest.model_validate_json(stopped_rehearsal.manifest).reason != ""
-
-
-def test_stop_left_to_the_user_records_the_stage_that_stopped(stopped_rehearsal):
-    assert Manifest.model_validate_json(stopped_rehearsal.manifest).stage == STOP_STAGE[stopped_rehearsal.name]
-
-
-def test_stop_left_to_the_user_keeps_what_ran_and_runs_no_later_stage(stopped_rehearsal):
-    assert sorted(stopped_rehearsal.written) == sorted(STOP_WRITTEN[stopped_rehearsal.name])
-
-
-def test_stop_left_to_the_user_sends_nothing_off_the_machine(stopped_rehearsal):
-    assert stopped_rehearsal.attempts == []
-
-
-@pytest.mark.parametrize("stopped_rehearsal", ["dry-run-resolved-to-another-provider"], indirect=True)
-def test_dry_run_reply_from_another_provider_is_logged_under_that_provider(stopped_rehearsal):
-    assert (GEMMA, ANOTHER_PROVIDER) in stopped_rehearsal.cost_pairs
-
-
-def test_rerun_of_a_stopped_run_sends_no_call(rerun_stopped_rehearsal):
-    assert rerun_stopped_rehearsal.requests == 0
-
-
-def test_rerun_of_a_stopped_run_repeats_no_stage(rerun_stopped_rehearsal, stopped_rehearsal):
-    assert rerun_stopped_rehearsal.written == stopped_rehearsal.written
-
-
-def test_rerun_of_a_stopped_run_keeps_it_stopped_at_its_stage(rerun_stopped_rehearsal, stopped_rehearsal):
-    manifest = Manifest.model_validate_json(rerun_stopped_rehearsal.manifest)
-    assert (manifest.status, manifest.stage) == ("stopped", STOP_STAGE[stopped_rehearsal.name])
-
-
-@pytest.mark.usefixtures("no_hosted_endpoint")
-def test_scratch_without_rehearse_or_verify_is_refused_writing_nothing(tmp_path, toy_repo, monkeypatch):
-    monkeypatch.setattr("p2_assembly.recorded_run.REPO", toy_repo.path)
+def test_a_scratch_directory_without_a_rehearsal_or_verify_is_refused_and_nothing_is_written_in_it(
+    tmp_path, monkeypatch
+):
     monkeypatch.setattr("p2_assembly.recorded_run.KEYS", tmp_path / "no-keys" / "keys.env")
     scratch = tmp_path / "scratch"
     scratch.mkdir()
-    status = exit_status(["--scratch", str(scratch)])
-    assert (status != 0, sorted(scratch.iterdir())) == (True, [])
+    assert (exit_status(["--scratch", str(scratch)]), sorted(scratch.iterdir())) == (2, [])

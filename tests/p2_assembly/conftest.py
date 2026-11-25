@@ -79,11 +79,14 @@ from gate_stub import DEEPSEEK, REPLY_PROVIDER, answer_every_pinned_model, list_
 
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.spend import CostLog, SpendCapReached
-from p2_assembly import factual_tasks
-from p2_assembly.factual_tasks import select_factual_tasks
+from p2_assembly.dry_run import build_inventory, list_convergence_candidates
+from p2_assembly.factual_tasks import FactualTask, select_factual_tasks
 from p2_assembly.operation_rows import OperationRow
-from p2_assembly.plan_2b import Cell
+from p2_assembly.phase_0 import Phase0, Phase0Task, load_phase_0
+from p2_assembly.plan_2b import Cell, freeze_plan
+from p2_assembly.prompts import TaskPrompts, render_task_texts
 from p2_assembly.stage_limits import StageLimits
+from p2_assembly.tasks import RequestTask
 
 MODEL_COUNTS = {"deepseek-v4.1-flash": 50_001, "gemma-4-31b": 50_002, "gpt-oss-20b": 50_003}
 
@@ -126,34 +129,132 @@ def json_rows_fixture():
     return json_rows
 
 
-@pytest.fixture(scope="session")
-def factual_selection(corpus_root, tmp_path_factory):
-    """The factual tasks the generator selects from the built corpus, made once across the xdist workers."""
-    return build_once(tmp_path_factory, "p2-factual-selection", lambda: select_factual_tasks(corpus_root))
+FACTS_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Hand facts", "version": "1.0.0"},
+    "paths": {
+        "/items": {
+            "parameters": [
+                {"name": "region", "in": "query", "schema": {"type": "string", "default": "eu", "enum": ["eu", "us"]}}
+            ],
+            "get": {
+                "operationId": "listItems",
+                "parameters": [{"$ref": "#/components/parameters/Limit"}],
+                "responses": {"200": {"description": "ok"}},
+            },
+            "post": {
+                "operationId": "createItem",
+                "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}},
+                "responses": {"201": {"description": "created", "x-note": {"type": "opaque"}}},
+            },
+        },
+        "/items/{id}": {
+            "get": {
+                "operationId": "getItem",
+                "parameters": [
+                    {"name": "id", "in": "path", "required": True, "schema": {"type": "integer", "minimum": 1}},
+                    {"name": "verbose", "in": "query", "schema": {"type": "boolean", "default": False}},
+                ],
+                "responses": {"200": {"description": "ok"}},
+            }
+        },
+        "/big": {
+            "post": {
+                "operationId": "postBig",
+                "description": " ".join(["hello"] * 7000),
+                "parameters": [{"name": "huge", "in": "query", "schema": {"type": "integer", "maximum": 5}}],
+                "responses": {"200": {"description": "ok"}},
+            }
+        },
+    },
+    "components": {
+        "parameters": {
+            "Limit": {
+                "name": "limit",
+                "in": "query",
+                "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10},
+            }
+        },
+        "schemas": {
+            "Item": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                    "name": {"type": "string"},
+                    "status": {"type": "string", "enum": ["new", "done"], "example": "new"},
+                    "owner": {"$ref": "#/components/schemas/Owner"},
+                },
+            },
+            "Owner": {
+                "type": "object",
+                "properties": {
+                    "role": {"type": "string", "enum": ["admin", "user"]},
+                    "age": {"type": "number"},
+                    "gone": {"$ref": "#/components/schemas/Gone"},
+                },
+            },
+        },
+    },
+}
+OWNERS_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Hand owners", "version": "1.0.0"},
+    "paths": {
+        "/owners": {
+            "get": {
+                "operationId": "listOwners",
+                "parameters": [
+                    {"name": "page", "in": "query", "schema": {"type": "integer", "maximum": 9, "default": 1}},
+                    {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["asc", "desc"]}},
+                ],
+                "responses": {"200": {"description": "ok"}},
+            }
+        },
+        "/owners/{id}": {
+            "delete": {
+                "operationId": "deleteOwner",
+                "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}],
+                "responses": {"204": {"description": "gone"}},
+            }
+        },
+    },
+}
 
 
 @pytest.fixture(scope="session")
-def factual_documents(factual_selection, corpus_root, build_loaded):
+def factual_corpus(tmp_path_factory):
+    """The hand corpus the factual task tests select from: W-GURU holds two documents of six operations, one query naming
+    each (so every operation is a gold operation) and one operation over the 6,000-token limit. The first document holds
+    path-level and own parameters, a parameter given as a $ref, a request body whose schema is a $ref to a schema that
+    holds a $ref (depths 0, 1 and 2), strings, numbers and a boolean as defaults, enums, bounds and a required property,
+    a $ref that names nothing, and example and x- values no fact is read from; the second has one enum the first's enum questions may draw a false
+    value from."""
+    operations = [
+        ("guru-facts.json", FACTS_DOCUMENT, "GET", "/items"),
+        ("guru-facts.json", FACTS_DOCUMENT, "POST", "/items"),
+        ("guru-facts.json", FACTS_DOCUMENT, "GET", "/items/{id}"),
+        ("guru-facts.json", FACTS_DOCUMENT, "POST", "/big"),
+        ("guru-owners.json", OWNERS_DOCUMENT, "GET", "/owners"),
+        ("guru-owners.json", OWNERS_DOCUMENT, "DELETE", "/owners/{id}"),
+    ]
+    documents = [(name, document, method, path, f"call {method} {path}") for name, document, method, path in operations]
+    return build_hand_corpus(tmp_path_factory.mktemp("factual-corpus"), documents, [])
+
+
+@pytest.fixture(scope="session")
+def factual_selection(factual_corpus):
+    """The factual tasks the generator selects from the hand corpus."""
+    return select_factual_tasks(factual_corpus)
+
+
+@pytest.fixture(scope="session")
+def factual_documents(factual_selection, factual_corpus, build_loaded):
     """Every specification a selected factual task names, loaded and built, by document name."""
-    workload = corpus_root / "w-guru"
+    workload = factual_corpus / "w-guru"
     return {
         name: build_loaded(workload, name, OpenApiAdapter(root=workload))
         for name in sorted({task.doc for task in factual_selection.tasks})
     }
-
-
-@pytest.fixture(scope="module")
-def loaded_documents_served(factual_documents):
-    """For a module: the factual task code reads each document through the session's loaded copy of it, falling back
-    to the file for a document not among them."""
-    read_file = factual_tasks.load
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            factual_tasks,
-            "load",
-            lambda root, name: factual_documents[name].source if name in factual_documents else read_file(root, name),
-        )
-        yield
 
 
 ROW_POLICIES = ("inline-stub", "pointers", "budgeted-1k")
@@ -422,6 +523,113 @@ def hand_stage_2a_fixture():
         grid=sorted(product(ROW_POLICIES, ROW_SERIALISATIONS)),
         tables=HAND_STAGE_2A_TABLES,
     )
+
+
+GURU_PETS = "guru-pets.json"
+BIG_PETS = "big-pets.json"
+PETS_OPERATION = f"{GURU_PETS}#/paths/~1pets/get"
+PETS_GOLD_FIELD = "/paths/~1pets/get/responses/200/description"
+PETS_TASK = Phase0Task("guru-0001", GURU_PETS, ("GET", "/pets"), "list the pets")
+HAND_REQUEST_TASKS = tuple(
+    RequestTask(f"guru-000{number}", GURU_PETS, PETS_OPERATION, "llm", 1, 900) for number in (1, 2, 3)
+)
+# Three factual tasks, one per kind of answer the grader compares: an integer, a string with a letter whose case can
+# change, and a boolean. Their pointers name nodes a pets-like document would hold; the plan's renders read the operation.
+HAND_FACTUAL_TASKS = tuple(
+    FactualTask(
+        GURU_PETS,
+        PETS_OPERATION,
+        kind,
+        f"/parameters/0/schema/{kind}",
+        f"/paths/~1pets/get/{kind}",
+        None,
+        0,
+        answer,
+        question,
+    )
+    for kind, answer, question in (
+        ("minimum", 7, "what is the declared minimum of limit?"),
+        ("default", "Cat", "what is the declared default of kind?"),
+        ("required", True, "is the property limit required?"),
+    )
+)
+
+
+@pytest.fixture(scope="session")
+def pets_corpus(tmp_path_factory, pets_document):
+    """The hand corpus whose W-GURU holds the pets document, three queries (guru-0001 to guru-0003, the request tasks of
+    the hand plan) naming GET /pets, the first a field-level query whose gold pointer is PETS_GOLD_FIELD, and whose
+    W-BIG holds it too."""
+    root = build_hand_corpus(
+        tmp_path_factory.mktemp("pets-corpus"),
+        [(GURU_PETS, pets_document, "GET", "/pets", f"list the pets {number}") for number in (1, 2, 3)],
+        [(BIG_PETS, pets_document, "GET", "/pets", "list the pets")],
+    )
+    queries = root / "w-guru" / "queries.jsonl"
+    rows = [json.loads(line) for line in queries.read_text(encoding="utf-8").splitlines()]
+    rows[0]["gold_pointer"] = PETS_GOLD_FIELD
+    write_rows(queries, rows)
+    return root
+
+
+@pytest.fixture(scope="session")
+def hand_plan(pets_corpus):
+    """The 2b plan frozen over the pets corpus: HAND_REQUEST_TASKS and HAND_FACTUAL_TASKS, all on GET /pets."""
+    return freeze_plan(pets_corpus, list(HAND_REQUEST_TASKS), list(HAND_FACTUAL_TASKS))
+
+
+@pytest.fixture(scope="module")
+def cheap_preflight(model_counter, make_hash_embedder, tmp_path_factory):
+    """For a module: a preflight or a rehearsal over the hand plan loads phase 0's harness with its one task (the harness
+    the preflight and the recorded run load for themselves), skips phase 0's own check that its 40 prompts count as
+    recorded (it reads the 40 real tasks' documents), counts every text as the harness's model_counter does under the
+    three models' tokenizers, and embeds with the hash embedder into a temporary cache, so no tokenizer and no model is
+    loaded."""
+    cache = tmp_path_factory.mktemp("embedding-cache")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.preflight.load_phase_0", load_hand_phase_0)
+        patch.setattr("p2_assembly.recorded_run.load_phase_0", load_hand_phase_0)
+        patch.setattr("p2_assembly.preflight.check_input_tokens", lambda phase_0: [])
+        patch.setattr("p2_assembly.preflight.TokenizerCounter", lambda: model_counter)
+        patch.setattr("p2_assembly.stage_2a.TokenizerCounter", lambda: model_counter)
+        patch.setattr("p2_assembly.recorded_run.TokenizerCounter", lambda: model_counter)
+        patch.setattr("p2_assembly.list_cost.LocalEmbedder", make_hash_embedder)
+        patch.setattr("p2_assembly.list_cost.read_embedding_cache", lambda: cache)
+        yield
+
+
+@pytest.fixture(scope="session")
+def pets_bridge_replies(hand_phase_0):
+    """The contents the stub answers the bridge check with, for the one task phase 0's harness holds over the pets corpus:
+    a reply its grader accepts, by the task's user turn."""
+    return {hand_phase_0.build_user_text(PETS_TASK): build_valid_reply(hand_phase_0, PETS_TASK)}
+
+
+@pytest.fixture(scope="session")
+def hand_inventory(pets_corpus, hand_plan, hand_phase_0):
+    """Every call the hand plan may send, rendered as the recorded run renders its inventory."""
+    cells = [*hand_plan.cells, *list_convergence_candidates(hand_plan)]
+    texts = render_task_texts(pets_corpus, (*hand_plan.request_tasks, *hand_plan.factual_tasks), cells)
+    return build_inventory(hand_plan, TaskPrompts(pets_corpus, hand_phase_0), texts, hand_phase_0)
+
+
+class HandPhase0(Phase0):
+    """Phase 0's harness with its 40 tasks replaced by one, the pets query PETS_TASK."""
+
+    def read_tasks(self):
+        return [PETS_TASK]
+
+
+def load_hand_phase_0(corpus):
+    """Phase 0's own harness (its grader, prompt and render) over corpus, holding one task; it reads the corpus it is
+    pointed at, so no real document is read. A subclass, not a patch of Phase0, so that no other test sees one task."""
+    return HandPhase0(*load_phase_0(corpus))
+
+
+@pytest.fixture(scope="session")
+def hand_phase_0(pets_corpus):
+    """Phase 0's own harness over the pets corpus, its 40 tasks replaced by one, the pets query PETS_TASK."""
+    return load_hand_phase_0(pets_corpus)
 
 
 CHECKOUT = Path(__file__).resolve().parents[2]

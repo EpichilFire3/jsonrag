@@ -14,14 +14,15 @@ The preflight runs with Hugging Face offline (HF_HUB_OFFLINE and TRANSFORMERS_OF
 restored after), so the tokenizers' own downloader cannot reach the network. Its phase 0 grader step seeds Python's
 global random for phase 0's selftest and restores the state after.
 
-The preflight runs once for the module, on the committed experiments/phase_2/P2-assembly/plan_2b.json and the built
-corpus, read-only data read for real, with stage 2a restricted to one small W-GURU document,
-sheetlabs.com__vedic-society__1.2__swagger.yaml: W-BIG's documents are too large to run whole in a test. It counts
-tokens under the real model tokenizers, which, offline, load from a populated Hugging Face cache, as the stage 2a
-ceiling tests need. Every IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared
-guard (refuse_connections, tests/conftest.py), loopback included, so a paid call, a price read or a credit read fails
-the run and shows in the notes. Both Hugging Face variables are unset before it runs, and Python's global random is
-seeded with a probe value, so what the preflight leaves behind can be compared with what it found.
+The preflight runs once for the module, on the hand plan of tests/p2_assembly/conftest.py (hand_plan, written as JSON)
+over the pets corpus, with stage 2a restricted to the pets document and phase 0's own harness read over that corpus:
+what the real corpus's worst-case inputs cost is for the recorded run to show. The one check it skips is phase 0's own
+prompts counting as phase 0 recorded them (check_input_tokens), which reads the 40 real tasks' documents. It counts tokens
+under the harness's model_counter (cheap_preflight), which counts every text as a fixed number under each model's
+tokenizer, so no model is loaded and no count is read. Every IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared guard
+(refuse_connections, tests/conftest.py), loopback included, so a paid call, a price read or a credit read fails the run
+and shows in the notes. Both Hugging Face variables are unset before it runs, and Python's global random is seeded with a
+probe value, so what the preflight leaves behind can be compared with what it found.
 
 Ruling D7: the preflight fails any request that leaves the machine. refuse_off_machine is that guard; its refusal is
 checked against documentation addresses (192.0.2.1, 2001:db8::1), so a guard that let the connection through would
@@ -29,15 +30,16 @@ send one packet to an address no host answers, never to OpenRouter or Groq, and 
 timeout. A step that meets the guard raises its OffMachineRequest unchanged, not as a PreflightFailed.
 """
 
+import json
 import os
 import random
 import socket
 import subprocess
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from build_once import build_once
 
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, read_ceiling
 from p2_assembly.gates import read_gate_record
@@ -52,8 +54,7 @@ from p2_assembly.preflight import (
 from p2_assembly.prompts import hash_factual_prompt
 
 CHECKOUT = Path(__file__).resolve().parents[2]
-COMMITTED_PLAN = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
+SMALL_W_GURU = "guru-pets.json"
 STAGE_2A_STEPS = {"tables", "field-reachability", LIST_INDEX_STEP, LIST_COST_STEP}
 STAGE_2B_STEPS = {"render", "prompts and tokens", "phase 0 grader"}
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
@@ -85,13 +86,15 @@ HUB_SETTINGS_RESTORED = [
 ]
 
 
-def run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections):
-    """The preflight run over the committed plan and the small W-GURU document with every connection refused, both
-    Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE."""
+def run_guarded_preflight(corpus, plan, tmp_path_factory, refuse_connections):
+    """The preflight run over the hand plan and the pets document with every connection refused, both Hugging Face
+    variables unset and Python's global random seeded with RANDOM_PROBE."""
     root = tmp_path_factory.mktemp("preflight")
     directory = root / "preflight"
     directory.mkdir()
     ceiling = root / "ceiling.json"
+    plan_path = root / "plan_2b.json"
+    plan_path.write_text(json.dumps(asdict(plan)), encoding="utf-8")
     reported = []
     original_random = random.getstate()
     try:
@@ -102,10 +105,10 @@ def run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections):
             random.seed(RANDOM_PROBE)
             random_before = random.getstate()
             times = run_preflight(
-                COMMITTED_PLAN,
+                plan_path,
                 directory,
                 ceiling,
-                corpus=corpus_root,
+                corpus=corpus,
                 documents=[SMALL_W_GURU],
                 report=reported.append,
             )
@@ -125,17 +128,13 @@ def run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections):
 
 
 @pytest.fixture(scope="module")
-def preflight(corpus_root, tmp_path_factory, refuse_connections):
-    """The preflight run once, across the xdist workers, over the committed plan and the small W-GURU document with
-    every connection refused, both Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE:
-    the step times it returns, the connections it attempted, its directory and the path of the ceiling record it wrote,
-    and the Hugging Face variables and global random state before and after it ran. The run's files stay in the
-    directory of the worker that ran it, for the session."""
-    return build_once(
-        tmp_path_factory,
-        "p2-no-spend-preflight",
-        lambda: run_guarded_preflight(corpus_root, tmp_path_factory, refuse_connections),
-    )
+def preflight(pets_corpus, hand_plan, cheap_preflight, tmp_path_factory, refuse_connections):
+    """The preflight run once over the hand plan and the pets document with every connection refused, both Hugging Face
+    variables unset and Python's global random seeded with RANDOM_PROBE: the step times it returns, the connections it
+    attempted, its directory and the path of the ceiling record it wrote, and the Hugging Face variables and global
+    random state before and after it ran. cheap_preflight loads no tokenizer and no model: no count and no ranking is
+    read here."""
+    return run_guarded_preflight(pets_corpus, hand_plan, tmp_path_factory, refuse_connections)
 
 
 @pytest.fixture(scope="module")
@@ -144,62 +143,51 @@ def preflight_records(preflight, list_record_files):
     return [read_gate_record(PreflightRecord, path) for path in list_record_files(preflight.directory)]
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_every_step_stage_2a_runs(preflight):
     timed = {time.step for time in preflight.times if time.stage == "2a"}
     assert sorted(STAGE_2A_STEPS - timed) == []
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_every_per_operation_step_stage_2b_runs(preflight):
     timed = {time.step for time in preflight.times if time.stage == "2b"}
     assert sorted(STAGE_2B_STEPS - timed) == []
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_times_only_the_two_stages(preflight):
     assert sorted({time.stage for time in preflight.times}) == ["2a", "2b"]
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_opens_no_network_connection(preflight):
     assert preflight.attempts == []
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_that_it_made_no_paid_call(preflight_records):
     assert [record.paid_calls for record in preflight_records] == [0]
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_that_it_passed(preflight_records):
     assert [record.has_passed for record in preflight_records] == [True]
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_records_the_factual_prompts_hash(preflight_records):
     assert [record.prompts for record in preflight_records] == [{"factual": hash_factual_prompt()}]
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_writes_a_ceiling_record_that_timed_every_stage_2a_step(preflight):
     record = read_ceiling(preflight.ceiling, required=())
     assert sorted(record.steps) == sorted(STAGE_2A_STEPS)
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_ceiling_record_holds_the_checkout_commit(preflight):
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=CHECKOUT, capture_output=True, text=True, check=True)
     record = read_ceiling(preflight.ceiling, required=())
     assert record.commit == head.stdout.strip()
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_restores_the_hugging_face_settings_it_found(preflight):
     assert preflight.hub_after == {"HF_HUB_OFFLINE": None, "TRANSFORMERS_OFFLINE": None}
 
 
-@pytest.mark.slow  # the preflight runs over the committed plan and the built corpus
 def test_preflight_leaves_pythons_global_random_state_as_it_found_it(preflight):
     assert preflight.random_after == preflight.random_before
 
