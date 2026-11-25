@@ -62,16 +62,16 @@ TRANSIENT_FAILURES = [
     pytest.param(TRUNCATED_503, id="503-error-body-truncated"),
 ]
 
-# The failure, the status it leaves on the ProviderError, and a text its body holds ("" when the failure
-# brings none of its own).
+# The failure, the status it leaves on the ProviderError, and a text its body holds (None when the failure
+# brings none of its own, so nothing is asserted about the body).
 EXHAUSTED = [
-    pytest.param(drop_on_accept, 0, "", id="connection-dropped-on-accept-has-no-status"),
+    pytest.param(drop_on_accept, 0, None, id="connection-dropped-on-accept-has-no-status"),
     pytest.param(drop_after_request, 0, "closed", id="connection-dropped-before-the-reply-has-no-status"),
     pytest.param(reset_after_request, 0, "reset", id="connection-reset-has-no-status"),
     pytest.param(TRUNCATED_200, 200, CUT_SHORT.decode().lower(), id="200-truncated-keeps-200"),
     pytest.param(NOT_JSON_200, 200, NOT_JSON.decode().lower(), id="200-not-json-keeps-200"),
-    pytest.param(TRUNCATED_429, 429, "", id="429-error-body-truncated-keeps-429"),
-    pytest.param(TRUNCATED_503, 503, "", id="503-error-body-truncated-keeps-503"),
+    pytest.param(TRUNCATED_429, 429, None, id="429-error-body-truncated-keeps-429"),
+    pytest.param(TRUNCATED_503, 503, None, id="503-error-body-truncated-keeps-503"),
 ]
 NOT_RETRIED = [
     pytest.param(400, id="400-bad-request"),
@@ -191,13 +191,15 @@ def answer_with_vectors():
     return StandInResponse(200, GOOD_BODY)
 
 
-# The timeout, and the status the exhausted ProviderError keeps from it.
+# The timeout, the status the exhausted ProviderError keeps from it, and a text its body holds (None when
+# nothing is asserted about the body).
 TIMEOUTS = [
-    pytest.param(timeout_before_reply, 0, id="timeout-before-the-reply-has-no-status"),
-    pytest.param(timeout_inside_200_body, 200, id="200-timeout-inside-the-body-keeps-200"),
-    pytest.param(timeout_inside_error_body(429), 429, id="429-timeout-inside-the-error-body-keeps-429"),
-    pytest.param(timeout_inside_error_body(503), 503, id="503-timeout-inside-the-error-body-keeps-503"),
+    pytest.param(timeout_before_reply, 0, "timed out", id="timeout-before-the-reply-has-no-status"),
+    pytest.param(timeout_inside_200_body, 200, None, id="200-timeout-inside-the-body-keeps-200"),
+    pytest.param(timeout_inside_error_body(429), 429, None, id="429-timeout-inside-the-error-body-keeps-429"),
+    pytest.param(timeout_inside_error_body(503), 503, None, id="503-timeout-inside-the-error-body-keeps-503"),
 ]
+TIMEOUT_ACTIONS = [pytest.param(row.values[0], id=row.id) for row in TIMEOUTS]
 
 
 class ScriptedUrlopen:
@@ -237,9 +239,9 @@ def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_failures(failur
     assert (np.asarray(vectors).tolist(), endpoint.attempts) == ([[0.0, 1.0]], 5)
 
 
-@pytest.mark.parametrize(("timeout", "status"), TIMEOUTS)
+@pytest.mark.parametrize("timeout", TIMEOUT_ACTIONS)
 def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_timeouts(
-    timeout, status, scripted_urlopen, embedder_arguments
+    timeout, scripted_urlopen, embedder_arguments
 ):
     urlopen = scripted_urlopen(timeout, timeout, timeout, timeout, answer_with_vectors)
     vectors = build_embedder(embedder_arguments, EMBEDDINGS_URL).embed(["list all pets"], "document")
@@ -254,22 +256,22 @@ def test_embed_makes_five_attempts_then_raises_the_status_and_text_the_failure_c
     embedder = build_embedder(embedder_arguments, endpoint.base_url)
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert (raised.value.status, text in raised.value.body.lower(), endpoint.attempts) == (status, True, 5)
+    assert (raised.value.status, endpoint.attempts) == (status, 5)
+    if text is not None:
+        assert text in raised.value.body.lower()
 
 
-@pytest.mark.parametrize(("timeout", "status"), TIMEOUTS)
+@pytest.mark.parametrize(("timeout", "status", "text"), TIMEOUTS)
 def test_embed_makes_five_attempts_then_raises_the_status_a_timeout_came_with(
-    timeout, status, scripted_urlopen, embedder_arguments
+    timeout, status, text, scripted_urlopen, embedder_arguments
 ):
     urlopen = scripted_urlopen(timeout, timeout, timeout, timeout, timeout, answer_with_vectors)
     embedder = build_embedder(embedder_arguments, EMBEDDINGS_URL)
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert (raised.value.status, "timed out" in raised.value.body.lower() or status != 0, urlopen.attempts) == (
-        status,
-        True,
-        5,
-    )
+    assert (raised.value.status, urlopen.attempts) == (status, 5)
+    if text is not None:
+        assert text in raised.value.body.lower()
 
 
 def test_embed_raises_status_zero_with_the_failure_text_when_the_connection_is_refused(embedder_arguments):

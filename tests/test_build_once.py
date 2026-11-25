@@ -20,8 +20,8 @@ def test_serially_it_calls_build(tmp_path_factory):
 
 
 def test_under_two_workers_the_value_is_built_once(tmp_path, monkeypatch):
-    # Two workers under xdist share the parent of their own basetemps; two threads with their own file locks
-    # contend for the same lock file as two worker processes do.
+    # Two workers under xdist share the parent of their own basetemps; two threads with their own basetemps
+    # share one build through that parent's lock file, as two worker processes do.
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
     calls = []
     both_ready = threading.Barrier(2)
@@ -30,7 +30,7 @@ def test_under_two_workers_the_value_is_built_once(tmp_path, monkeypatch):
 
     def build():
         calls.append(1)
-        # Hold the build open until the second worker is about to call build_once, so it contends for the lock.
+        # The build waits for the second thread to start, so the two calls overlap in time.
         second_is_calling.wait(timeout=30)
         return {"numbers": [1, 2, 3]}
 
