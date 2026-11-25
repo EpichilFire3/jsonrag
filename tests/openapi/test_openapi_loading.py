@@ -18,7 +18,7 @@ import json
 import pytest
 
 from jsonrag.contracts import Position
-from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, load
+from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, load, locate
 from jsonrag.openapi import OpenApiAdapter
 
 INFO = {"title": "Pets", "version": "1.0.0"}
@@ -158,6 +158,8 @@ def test_json_unit_records_have_a_null_source_position(tmp_path, build_loaded):
         pytest.param("true", True, id="yaml-1-2-boolean"),
         pytest.param("null", None, id="yaml-1-2-null"),
         pytest.param("0o10", 8, id="yaml-1-2-octal"),
+        pytest.param("1.5", 1.5, id="yaml-1-2-float"),
+        pytest.param("&flag true", True, id="anchored-boolean"),
         pytest.param("2024-01-01", "2024-01-01", id="date"),
         pytest.param("2024-02-29", "2024-02-29", id="leap-day"),
         pytest.param("2023-02-30", "2023-02-30", id="thirtieth-of-february"),
@@ -168,6 +170,57 @@ def test_yaml_scalars_load_under_yaml_1_2_rules(scalar, value, tmp_path):
     write(tmp_path, "scalars.yaml", "openapi: 3.0.3\ninfo: {title: Pets, version: 1.0.0}\npaths: {}\nx-value: " + scalar + "\n")
     source = load(tmp_path, "scalars.yaml")
     assert source.document["x-value"] == value
+
+
+# YAML reads `200:` as an integer key, and JSON Pointer tokens are strings: every key that is not a string becomes the
+# JSON text of its value, in its place and with the line and column of its value kept, whatever kind it was.
+
+KEYED_YAML = (
+    "openapi: 3.0.3\n"
+    "info: {title: Pets, version: 1.0.0}\n"
+    "paths:\n"
+    "  /pets:\n"
+    "    get:\n"
+    "      responses:\n"
+    "        200:\n"
+    "          description: Pets\n"
+    "        KEY\n"
+    "          description: Other\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        pytest.param("404:", "404", id="integer"),
+        pytest.param("1.5:", "1.5", id="float"),
+        pytest.param("true:", "true", id="boolean"),
+        pytest.param("null:", "null", id="null"),
+        pytest.param("? [a, b]\n        :", "('a', 'b')", id="sequence"),
+    ],
+)
+def test_yaml_keys_that_are_not_strings_load_as_their_text_in_place(key, text, tmp_path):
+    write(tmp_path, "keys.yaml", KEYED_YAML.replace("KEY", key))
+    responses = load(tmp_path, "keys.yaml").document["paths"]["/pets"]["get"]["responses"]
+    assert list(responses) == ["200", text]
+
+
+def test_yaml_integer_key_keeps_the_position_of_its_value(tmp_path):
+    write(tmp_path, "keys.yaml", KEYED_YAML.replace("KEY", "404:"))
+    responses = load(tmp_path, "keys.yaml").document["paths"]["/pets"]["get"]["responses"]
+    assert (locate(responses, "200"), locate(responses, "404")) == (
+        Position(line=8, column=11),
+        Position(line=10, column=11),
+    )
+
+
+def test_yaml_integer_keys_reach_the_unit_graph_as_pointer_tokens(tmp_path, build_loaded):
+    write(tmp_path, "keys.yaml", KEYED_YAML.replace("KEY", "404:"))
+    graph = build_loaded(tmp_path, "keys.yaml").graph
+    assert (
+        "keys.yaml#/paths/~1pets/get" in {record.id for record in graph.units},
+        [diagnostic.code for diagnostic in graph.diagnostics],
+    ) == (True, [])
 
 
 def test_load_reads_a_document_whose_name_has_spaces_and_accents(tmp_path):

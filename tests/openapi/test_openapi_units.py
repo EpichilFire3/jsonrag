@@ -265,6 +265,44 @@ def test_operation_declaring_servers_even_none_inherits_no_path_level_server():
     assert sorted_inherited(record) == PET_ID_PARAMETER + VERBOSE_PARAMETER
 
 
+# A parameter with no name and in to read (a reference that dangles or cycles, or one that names neither) overrides
+# nothing, so an operation that declares only such parameters still inherits the path-level one.
+
+KEYLESS_URI = "keyless.json"
+KEYLESS_PATH_ITEM = KEYLESS_URI + "#/paths/~1pets"
+KEYLESS_PARAMETERS = {
+    "Loop": {"$ref": "#/components/parameters/Loop"},
+    "Nameless": {"in": "query"},
+}
+
+
+@pytest.mark.parametrize(
+    "declared",
+    [
+        pytest.param({"$ref": "#/components/parameters/Missing"}, id="dangling-reference"),
+        pytest.param({"$ref": "#/components/parameters/Loop"}, id="cyclic-reference"),
+        pytest.param({"$ref": "#/components/parameters/Nameless"}, id="reference-to-a-nameless-parameter"),
+    ],
+)
+def test_operation_declaring_a_parameter_with_no_key_still_inherits_the_path_level_one(declared):
+    document = {
+        "openapi": "3.0.3",
+        "info": INFO,
+        "paths": {
+            "/pets": {
+                "parameters": [{"name": "verbose", "in": "query"}],
+                "get": {"parameters": [declared], "responses": {"200": {"description": "Pets"}}},
+            }
+        },
+        "components": {"parameters": KEYLESS_PARAMETERS},
+    }
+    record = records_by_id(build(document, KEYLESS_URI))[KEYLESS_PATH_ITEM + "/get"]
+    assert [(value["path"], value["value"]) for value in sorted_inherited(record)] == [
+        ("/parameters/0/in", "query"),
+        ("/parameters/0/name", "verbose"),
+    ]
+
+
 REFERENCED_URI = "override-ref.json"
 REFERENCED_PATH_ITEM = REFERENCED_URI + "#/paths/~1pets"
 REFERENCED_DOCUMENT = {
