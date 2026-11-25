@@ -1,5 +1,5 @@
-"""The checks that keep the trimmed suite from regrowing (.epf3/spec/test-suite-debloat.md, requirements 15 to 18, 21
-and 22), loaded as a plugin by tests/conftest.py. Each failure message names the docs/MISTAKES.md entry it encodes.
+"""The three checks that keep the trimmed suite from regrowing (.epf3/spec/test-suite-debloat.md, requirements 15 to 18,
+21 and 22), loaded as a plugin by tests/conftest.py. Each failure message names the docs/MISTAKES.md entry it encodes.
 
 Corpus guard (`real-data-in-gate`): a test that requests a fixture loading the real corpus and is not marked `realdata`
 fails at setup. `item.fixturenames` is the whole closure, so a fixture that requests `corpus_root` is caught too.
@@ -7,21 +7,41 @@ fails at setup. `item.fixturenames` is the whole closure, so a fixture that requ
 Case budget (`cartesian-params`): at collection a test function with more than 16 cases fails the run, however the
 cases arose. `@pytest.mark.spec_combinations("<spec item>", ...)` on the function raises its budget by one per named
 item; it never exempts the function, and a marker naming nothing counts as absent.
+
+CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` and `p1` tiers fails past 10 CPU
+seconds, the process and its finished child processes together; teardown is not measured. A module- or
+session-scoped fixture's build is measured on its own, and every non-exempt test that requests it fails, whichever
+test triggered the build, so the result does not depend on run order or on how xdist splits the tests.
 """
+
+import contextlib
+import os
 
 import pytest
 
 CORPUS_FIXTURES = frozenset({"corpus_root"})
 CASE_BUDGET = 16
+CPU_LIMIT_SECONDS = 10.0
 BUDGET_MARKER = "spec_combinations"
 
 CASES = pytest.StashKey[dict]()
+BUILD_COSTS = pytest.StashKey[dict]()
+OPEN_BUILDS = pytest.StashKey[list]()
 
 
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", f"{BUDGET_MARKER}(*spec_items): raises the function's 16-case budget by one per spec item named"
     )
+
+
+def is_exempt_from_cpu_limit(item):
+    return item.get_closest_marker("realdata") is not None or item.get_closest_marker("p1") is not None
+
+
+def cpu_seconds():
+    times = os.times()
+    return times.user + times.system + times.children_user + times.children_system
 
 
 def fail_if_corpus_unmarked(item):
@@ -35,9 +55,67 @@ def fail_if_corpus_unmarked(item):
         )
 
 
-@pytest.hookimpl(tryfirst=True)
+def fail_if_shared_build_is_heavy(item):
+    if is_exempt_from_cpu_limit(item):
+        return
+    costs = item.config.stash.get(BUILD_COSTS, {})
+    for name, definitions in item._fixtureinfo.name2fixturedefs.items():
+        used = costs.get(definitions[-1], 0.0)
+        if used > CPU_LIMIT_SECONDS:
+            pytest.fail(
+                f"heavy-setup: the shared fixture {name} ({definitions[-1].scope} scope) used {used:.1f} CPU seconds "
+                f"to build, over the {CPU_LIMIT_SECONDS:g} second limit, and {item.nodeid} requests it. Build a "
+                "smaller one, or move the tests that need it to the realdata or p1 tier "
+                "(docs/MISTAKES.md, heavy-setup).",
+                pytrace=False,
+            )
+
+
+@contextlib.contextmanager
+def limited_cpu(item, phase):
+    start = cpu_seconds()
+    yield
+    used = cpu_seconds() - start
+    if used > CPU_LIMIT_SECONDS and not is_exempt_from_cpu_limit(item):
+        pytest.fail(
+            f"heavy-setup: the {phase} phase of {item.nodeid} used {used:.1f} CPU seconds, over the "
+            f"{CPU_LIMIT_SECONDS:g} second limit. Build a smaller fixture or share the build, or move the test to "
+            "the realdata or p1 tier (docs/MISTAKES.md, heavy-setup).",
+            pytrace=False,
+        )
+
+
+@pytest.hookimpl(wrapper=True)
 def pytest_runtest_setup(item):
     fail_if_corpus_unmarked(item)
+    with limited_cpu(item, "setup"):
+        result = yield
+        fail_if_shared_build_is_heavy(item)
+    return result
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    with limited_cpu(item, "call"):
+        return (yield)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    """Records what a shared fixture's build cost by itself: fixtures built inside its own setup are taken out."""
+    if fixturedef.scope == "function":
+        return (yield)
+    stash = request.config.stash
+    open_builds = stash.setdefault(OPEN_BUILDS, [])
+    open_builds.append(0.0)
+    start = cpu_seconds()
+    try:
+        return (yield)
+    finally:
+        total = cpu_seconds() - start
+        stash.setdefault(BUILD_COSTS, {})[fixturedef] = total - open_builds.pop()
+        if open_builds:
+            open_builds[-1] += total
 
 
 def named_spec_items(item):
