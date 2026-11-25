@@ -21,6 +21,7 @@ import copy
 import json
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.operation import render_operation
@@ -197,8 +198,12 @@ def test_deref_control_library_failure_has_no_round_trip_result(operation, regis
     }
 
 
-@pytest.mark.parametrize("budget", [1000, 4000, 16000], ids=["1k", "4k", "16k"])
-@pytest.mark.parametrize("operation", LIBRARY_FAILURE_CASES)
+@pytest.mark.parametrize(
+    ("operation", "budget"),
+    paired(
+        LIBRARY_FAILURE_CASES, [pytest.param(1000, id="1k"), pytest.param(4000, id="4k"), pytest.param(16000, id="16k")]
+    ),
+)
 def test_deref_control_library_failure_fits_no_budget(operation, budget, registry_graph):
     renders = render_operation(registry_graph, operation, "deref-control")
     assert {serialisation: render.fits(budget) for serialisation, render in renders.items()} == {
@@ -223,8 +228,7 @@ def test_deref_control_records_no_library_failure_for_an_operation_the_library_p
     }
 
 
-@pytest.mark.parametrize("policy", OTHER_POLICIES)
-@pytest.mark.parametrize("operation", LIBRARY_FAILURE_CASES)
+@pytest.mark.parametrize(("operation", "policy"), paired(LIBRARY_FAILURE_CASES, OTHER_POLICIES))
 def test_other_policy_records_no_library_failure_for_an_operation_deref_control_cannot_process(
     operation, policy, registry_graph
 ):
@@ -239,14 +243,16 @@ def test_other_policy_records_no_library_failure_for_an_operation_deref_control_
     }
 
 
-@pytest.mark.parametrize("policy", OTHER_POLICIES)
 @pytest.mark.parametrize(
-    ("operation", "first_line"),
-    [
-        pytest.param(GET_BREED_STANDARD, "GET /breeds/{breedId}/standard", id="percent-encoded-pointer"),
-        pytest.param(GET_BREED_SUMMARY, "GET /breeds/summary", id="tilde-escaped-pointer"),
-        pytest.param(GET_MANIFEST, "GET /manifests", id="property-named-ref"),
-    ],
+    ("operation", "first_line", "policy"),
+    paired(
+        [
+            pytest.param(GET_BREED_STANDARD, "GET /breeds/{breedId}/standard", id="percent-encoded-pointer"),
+            pytest.param(GET_BREED_SUMMARY, "GET /breeds/summary", id="tilde-escaped-pointer"),
+            pytest.param(GET_MANIFEST, "GET /manifests", id="property-named-ref"),
+        ],
+        OTHER_POLICIES,
+    ),
 )
 def test_other_policy_renders_an_operation_deref_control_cannot_process_from_its_method_and_path(
     operation, first_line, policy, registry_graph

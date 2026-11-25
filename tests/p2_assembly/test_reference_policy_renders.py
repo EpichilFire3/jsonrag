@@ -21,6 +21,7 @@ import copy
 import json
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.operation import render_operation
@@ -410,16 +411,30 @@ def test_inline_stub_inlines_a_component_seen_in_an_earlier_operation(serialisat
     }
 
 
+MARKED_OPERATIONS = [
+    pytest.param(ADOPT_DOG, ADOPT_DOG_WITH_MARKERS, id="adopt-dog-component-twice"),
+    pytest.param(REGISTER_PEDIGREE, REGISTER_PEDIGREE_WITH_MARKERS, id="register-pedigree-self-cycle"),
+    pytest.param(LIST_OWNERS, LIST_OWNERS_WITH_MARKERS, id="list-owners-two-component-cycle"),
+]
+DEREFERENCED_OPERATIONS = [
+    pytest.param(ADOPT_DOG, ADOPT_DOG_DEREFERENCED, id="adopt-dog-component-twice"),
+    pytest.param(REGISTER_PEDIGREE, REGISTER_PEDIGREE_DEREFERENCED, id="register-pedigree-self-cycle"),
+    pytest.param(LIST_OWNERS, LIST_OWNERS_DEREFERENCED, id="list-owners-two-component-cycle"),
+]
+COPIES = [
+    pytest.param("pointers", 0, id="pointers-expands-nothing"),
+    pytest.param("deref-control", 2, id="deref-control-inlines-both"),
+    pytest.param("inline-stub", 1, id="inline-stub-inlines-the-first"),
+    pytest.param("budgeted-1k", 1, id="budgeted-1k-inlines-the-first"),
+    pytest.param("budgeted-4k", 1, id="budgeted-4k-inlines-the-first"),
+    pytest.param("budgeted-16k", 1, id="budgeted-16k-inlines-the-first"),
+]
+
+
 @pytest.mark.parametrize(
-    ("operation", "whole"),
-    [
-        pytest.param(ADOPT_DOG, ADOPT_DOG_WITH_MARKERS, id="adopt-dog-component-twice"),
-        pytest.param(REGISTER_PEDIGREE, REGISTER_PEDIGREE_WITH_MARKERS, id="register-pedigree-self-cycle"),
-        pytest.param(LIST_OWNERS, LIST_OWNERS_WITH_MARKERS, id="list-owners-two-component-cycle"),
-    ],
+    ("operation", "whole", "policy", "serialisation"),
+    paired(MARKED_OPERATIONS, STUB_MARKER_POLICIES, JSON_SERIALISATIONS),
 )
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
 def test_stub_marker_policy_render_is_the_whole_operation_with_markers(
     serialisation, policy, operation, whole, shelters_graph
 ):
@@ -427,15 +442,7 @@ def test_stub_marker_policy_render_is_the_whole_operation_with_markers(
     assert rendered_object(text) == whole
 
 
-@pytest.mark.parametrize(
-    ("operation", "whole"),
-    [
-        pytest.param(ADOPT_DOG, ADOPT_DOG_DEREFERENCED, id="adopt-dog-component-twice"),
-        pytest.param(REGISTER_PEDIGREE, REGISTER_PEDIGREE_DEREFERENCED, id="register-pedigree-self-cycle"),
-        pytest.param(LIST_OWNERS, LIST_OWNERS_DEREFERENCED, id="list-owners-two-component-cycle"),
-    ],
-)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("operation", "whole", "serialisation"), paired(DEREFERENCED_OPERATIONS, JSON_SERIALISATIONS))
 def test_deref_control_render_is_the_whole_operation_with_every_reference_inlined(
     serialisation, operation, whole, shelters_graph
 ):
@@ -466,55 +473,39 @@ def test_pointers_render_leaves_every_reference_as_written(serialisation, shelte
     }
 
 
-@pytest.mark.parametrize("policy", EXPANDING_POLICIES)
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(EXPANDING_POLICIES, JSON_SERIALISATIONS))
 def test_expanding_policy_inlines_a_referenced_path_level_parameter(serialisation, policy, shelters_graph):
     text = render_operation(shelters_graph, LIST_SHELTER_DOGS, policy)[serialisation].text
     assert rendered_object(text) == LIST_SHELTER_DOGS_EXPANDED
 
 
-@pytest.mark.parametrize(
-    ("policy", "copies"),
-    [
-        pytest.param("pointers", 0, id="pointers-expands-nothing"),
-        pytest.param("deref-control", 2, id="deref-control-inlines-both"),
-        pytest.param("inline-stub", 1, id="inline-stub-inlines-the-first"),
-        pytest.param("budgeted-1k", 1, id="budgeted-1k-inlines-the-first"),
-        pytest.param("budgeted-4k", 1, id="budgeted-4k-inlines-the-first"),
-        pytest.param("budgeted-16k", 1, id="budgeted-16k-inlines-the-first"),
-    ],
-)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "copies", "serialisation"), paired(COPIES, SIX))
 def test_component_text_occurs_once_per_inlined_copy(serialisation, policy, copies, shelters_graph):
     # The description lies only inside Dog, so it reaches the text once per inlined occurrence.
     text = render_operation(shelters_graph, ADOPT_DOG, policy)[serialisation].text
     assert text.count("Fifteen-digit implant code") == copies
 
 
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(STUB_MARKER_POLICIES, SIX))
 def test_stub_marker_render_carries_one_seen_marker_naming_the_component(serialisation, policy, shelters_graph):
     # With Dog inlined once and marked once, its pointer survives only in the marker.
     text = render_operation(shelters_graph, ADOPT_DOG, policy)[serialisation].text
     assert (text.count("$seen"), text.count("#/components/schemas/Dog")) == (1, 1)
 
 
-@pytest.mark.parametrize("policy", STUB_MARKER_POLICIES)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(STUB_MARKER_POLICIES, SIX))
 def test_stub_marker_render_carries_one_circular_and_one_seen_marker(serialisation, policy, shelters_graph):
     text = render_operation(shelters_graph, REGISTER_PEDIGREE, policy)[serialisation].text
     assert (text.count("$circular"), text.count("$seen"), text.count("#/components/schemas/Pedigree")) == (1, 1, 2)
 
 
-@pytest.mark.parametrize("policy", POLICIES)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(POLICIES, SIX))
 def test_render_first_line_is_the_method_and_path_under_every_policy(serialisation, policy, shelters_graph):
     text = render_operation(shelters_graph, ADOPT_DOG, policy)[serialisation].text
     assert text.split("\n")[0] == "POST /dogs/adoptions"
 
 
-@pytest.mark.parametrize("policy", POLICIES)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(POLICIES, SIX))
 def test_render_keeps_the_x_key_and_the_example_under_every_policy(serialisation, policy, shelters_graph):
     text = render_operation(shelters_graph, ADOPT_DOG, policy)[serialisation].text
     assert ["x-adoption-fee" in text, "waived-for-seniors" in text, "Biscuit the beagle" in text] == [

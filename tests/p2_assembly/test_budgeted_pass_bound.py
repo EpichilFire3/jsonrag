@@ -29,6 +29,7 @@ so a budgeted search that leaves it unwritten names no such defect.
 import copy
 
 import pytest
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p2_assembly.operation import RATIO_BOUNDS, ratio_defects, render_operation
@@ -94,15 +95,13 @@ KEPT = [
 ]
 
 
-@pytest.mark.parametrize(("policy", "kept"), KEPT)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize(("policy", "kept", "serialisation"), paired(KEPT, SIX))
 def test_budgeted_render_keeps_the_deepest_pass_within_its_budget(serialisation, policy, kept, inspections_graph):
     render = render_operation(inspections_graph, INSPECT, policy)[serialisation]
     assert (render.text.count("hello"), render.text.count("$omitted"), render.is_over_budget) == kept
 
 
-@pytest.mark.parametrize("policy", BUDGETED)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(BUDGETED, LOSSLESS))
 def test_budgeted_kept_render_carries_its_round_trip_result(serialisation, policy, inspections_graph):
     assert render_operation(inspections_graph, INSPECT, policy)[serialisation].is_round_trip is True
 
