@@ -21,9 +21,6 @@ behaviour, not a test left out.
 With the copies present, the check reads nothing else of the corpus: while it runs, opening any file under the corpus
 directory (the corpus_directory ini value, and eval/corpus/data under this checkout) other than a reduced copy raises
 CorpusRead, so a copy that fell back on the full documents fails the check instead of reading them.
-
-The check runs with the tests every merge runs while the reduced copies together are at most 5 MB (5,000,000 bytes, as
-stored); above that this module is marked slow and runs in the reruns a merge makes over what it changes.
 """
 
 import builtins
@@ -45,16 +42,11 @@ POLICIES = ["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 CELLS = sorted(product(POLICIES, SIX))
 SECONDS_PER_DOCUMENT = 60.0
-SLOW_ABOVE_BYTES = 5_000_000
 CHECKOUT = Path(__file__).resolve().parents[2]
 BUILD_LOCK = Path(tempfile.gettempdir()) / "json-rag-render-time-copies.lock"
 
 with FileLock(str(BUILD_LOCK)):
     COPIES_READY = ensure_copies()
-REDUCED_COPIES_BYTES = sum(
-    (COPIES / f"{document}.gz").stat().st_size for document in W_BIG if (COPIES / f"{document}.gz").is_file()
-)
-pytestmark = [pytest.mark.slow] if REDUCED_COPIES_BYTES > SLOW_ABOVE_BYTES else []
 
 
 class CorpusRead(BaseException):
@@ -96,17 +88,6 @@ def corpus_absent(monkeypatch, pytestconfig):
 
 def test_an_operation_is_pinned_for_each_w_big_document():
     assert sorted(PINNED) == W_BIG
-
-
-@pytest.mark.usefixtures("reduced_copies")
-def test_the_check_is_marked_slow_exactly_when_the_reduced_copies_exceed_5_mb(request, pytestconfig):
-    copies = Path(pytestconfig.getini("corpus_directory")) / "render_time"
-    copies_bytes = sum((copies / f"{document}.gz").stat().st_size for document in W_BIG)
-    is_marked_slow = request.node.get_closest_marker("slow") is not None
-    assert (Path(os.path.realpath(COPIES)), is_marked_slow) == (
-        Path(os.path.realpath(copies)),
-        copies_bytes > 5_000_000,
-    ), f"copies at {COPIES}, {copies_bytes} bytes"
 
 
 @pytest.mark.usefixtures("reduced_copies", "corpus_absent")

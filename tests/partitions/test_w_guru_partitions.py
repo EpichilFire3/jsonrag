@@ -24,8 +24,8 @@ from jsonrag.conformance import ConformanceError, check_partition
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import LeafPartition, OperationComponentPartition, OperationPartition, project_hits
 
-# Reads all 70 real W-GURU documents.
-pytestmark = pytest.mark.slow
+# Reads every real W-GURU document, so it runs in the real-data tier only (--realdata).
+pytestmark = pytest.mark.realdata
 
 
 @pytest.fixture(scope="module")
