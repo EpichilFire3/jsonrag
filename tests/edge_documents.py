@@ -6,15 +6,14 @@ make, which covered pointers name nothing in the original document and which ope
 are tests/conftest.py's unresolved_pointers and uncovered_operations fixtures, written from RFC 6901 and
 requirement 20 rather than taken from the product or evaluation package.
 
-The edge documents are small hand-written API descriptions, each with the operations it holds. Their keys
-are sorted at every level, so the minified text lists the leaves in one order whether or not the minifier
-sorts keys. They carry the inputs the edge-case checklist names for a document: keys with ~, / and braces,
-non-ASCII and control characters, empty containers, null, false and an empty key, and a Swagger 2.0 root.
+The two edge documents are small hand-written API descriptions. Their keys are sorted at every level, so the
+minified text lists the leaves in one order whether or not the minifier sorts keys. They carry the inputs the
+edge-case checklist names that the hand documents of tests/partitions/hand_documents.py do not: keys with ~, /
+and braces, and non-ASCII and control characters. The empty containers, null, false, the empty key and the
+Swagger 2.0 root are those hand documents'.
 """
 
 from types import SimpleNamespace
-
-import pytest
 
 TILDE_SLASH_AND_BRACES = SimpleNamespace(
     name="alerts.json",
@@ -55,13 +54,6 @@ TILDE_SLASH_AND_BRACES = SimpleNamespace(
             "/~user/files/{path}": {"put": {"operationId": "storeFile", "summary": "Store one file"}},
         },
     },
-    operations=[
-        "/paths/~1alerts/get",
-        "/paths/~1alerts/post",
-        "/paths/~1alerts~1{id}/delete",
-        "/paths/~1alerts~1{id}/get",
-        "/paths/~1~0user~1files~1{path}/put",
-    ],
 )
 
 UNICODE_AND_CONTROL_CHARACTERS = SimpleNamespace(
@@ -85,66 +77,4 @@ UNICODE_AND_CONTROL_CHARACTERS = SimpleNamespace(
             },
         },
     },
-    operations=[
-        "/paths/~1cafés~1{名前}/get",
-        "/paths/~1cafés~1{名前}/patch",
-        "/paths/~1תפריט/get",
-    ],
 )
-
-EMPTY_AND_NULL_VALUES = SimpleNamespace(
-    name="flags.json",
-    document={
-        "components": {
-            "schemas": {
-                "Empty": {},
-                "Flag": {"default": False, "nullable": True, "type": "boolean"},
-            },
-        },
-        "info": {"": "empty key", "title": "Edge service", "x-none": None},
-        "openapi": "3.0.3",
-        "paths": {
-            "/flags": {
-                "get": {"operationId": "listFlags", "parameters": [], "security": [{}], "summary": "List flags"},
-                "head": {"operationId": "checkFlags", "responses": {}},
-            },
-        },
-    },
-    operations=["/paths/~1flags/get", "/paths/~1flags/head"],
-)
-
-SWAGGER_2 = SimpleNamespace(
-    name="petstore.json",
-    document={
-        "definitions": {"Pet": {"properties": {"name": {"type": "string"}}, "type": "object"}},
-        "info": {"title": "Petstore", "version": "1.0.0"},
-        "paths": {
-            "/pets": {
-                "get": {
-                    "operationId": "listPets",
-                    "responses": {
-                        "200": {
-                            "description": "The pets",
-                            "schema": {"items": {"$ref": "#/definitions/Pet"}, "type": "array"},
-                        },
-                    },
-                },
-                "post": {
-                    "operationId": "createPet",
-                    "parameters": [{"in": "body", "name": "pet", "schema": {"$ref": "#/definitions/Pet"}}],
-                    "responses": {"201": {"description": "Created"}},
-                },
-            },
-        },
-        "swagger": "2.0",
-    },
-    operations=["/paths/~1pets/get", "/paths/~1pets/post"],
-)
-
-# Each edge document with the id of the partition it stands for, for the table of the hit invariants.
-EDGE_DOCUMENTS = [
-    pytest.param(TILDE_SLASH_AND_BRACES, id="openapi-3-keys-with-tilde-slash-and-braces"),
-    pytest.param(UNICODE_AND_CONTROL_CHARACTERS, id="unicode-and-control-characters-in-values"),
-    pytest.param(EMPTY_AND_NULL_VALUES, id="empty-containers-null-false-and-an-empty-key"),
-    pytest.param(SWAGGER_2, id="swagger-2-document"),
-]
