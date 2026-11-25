@@ -159,8 +159,15 @@ def test_pinned_call_answers_after_two_transport_failures(failure, tmp_path, fau
     assert (answer.content, endpoint.attempts) == ("GET /pets", 3)
 
 
-def test_pinned_call_pauses_after_eight_transport_failures(tmp_path, faulty_endpoint):
-    endpoint = faulty_endpoint(*[drop_after_request] * 8, GOOD)
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(drop_after_request, id="connection-dropped-before-the-reply"),
+        pytest.param(TRUNCATED_200, id="200-truncated"),
+    ],
+)
+def test_pinned_call_pauses_after_eight_transport_failures(failure, tmp_path, faulty_endpoint):
+    endpoint = faulty_endpoint(*[failure] * 8, GOOD)
     chat = pinned_client(tmp_path, endpoint.base_url)
     with pytest.raises(RunPaused):
         chat.complete(QUESTION)
