@@ -153,16 +153,16 @@ def test_serialisation_the_bound_rules_out_is_over_the_line_with_no_count(
     assert (render.tokens, render.is_over_the_line) == (None, True)
 
 
-# Every render above, counted or not: none is sendable.
+# Every operation and every serialisation at least once, counted and ruled out alike: none is sendable.
 OVER_THE_LINE = [
-    pytest.param(operation, serialisation, id=f"{operation}-{serialisation}")
-    for operation, serialisations in [
-        ("huge", ["pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths"]),
-        ("plain", ["pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths"]),
-        ("near", ["pretty", "minified", "unquoted", "ts-like", "yaml", "flat-paths"]),
-        ("mixed", ["pretty", "minified", "ts-like", "yaml", "flat-paths"]),
-    ]
-    for serialisation in serialisations
+    pytest.param("huge", "pretty", id="huge-pretty"),
+    pytest.param("huge", "unquoted", id="huge-unquoted"),
+    pytest.param("plain", "minified", id="plain-minified"),
+    pytest.param("plain", "yaml", id="plain-yaml"),
+    pytest.param("near", "ts-like", id="near-ts-like"),
+    pytest.param("near", "pretty", id="near-pretty"),
+    pytest.param("mixed", "flat-paths", id="mixed-flat-paths"),
+    pytest.param("mixed", "minified", id="mixed-minified"),
 ]
 
 

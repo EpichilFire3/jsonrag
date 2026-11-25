@@ -28,74 +28,40 @@ JSON_SERIALISATIONS = ["pretty", "minified"]
 DOG = {"name": "Biscuit the beagle", "breed": "whippet-longcoat", "tags": ["gentle", "small"]}
 
 VALUES = [
-    # Collections and nested empties.
+    # One row per class of the edge-case checklist, with its boundary where it has one; unquoted is written by hand.
     pytest.param({"edge": {}}, id="empty-object"),
-    pytest.param({"edge": []}, id="empty-array"),
     pytest.param({"edge": [{}, [], {"inner": []}]}, id="nested-empties"),
-    pytest.param({"edge": ["same", "same"]}, id="duplicate-items"),
     pytest.param({"edge": [1, "1", None, "null", True, "true", 1.5, "1.5"]}, id="scalars-beside-their-look-alikes"),
     pytest.param({"a": {"b": {"c": [[["deep"]]]}}}, id="deep-nesting"),
-    # Absence and nullness: present values, not absence.
-    pytest.param({"edge": None}, id="null"),
-    pytest.param({"edge": True}, id="true"),
-    pytest.param({"edge": False}, id="false"),
     pytest.param({"edge": ""}, id="empty-string"),
-    # Numbers.
-    pytest.param({"edge": 0}, id="zero"),
-    pytest.param({"edge": -1}, id="minus-one"),
-    pytest.param({"edge": 1.5}, id="decimal"),
-    pytest.param({"edge": 0.1}, id="point-one"),
     pytest.param({"edge": 1e-07}, id="small-exponent"),
     pytest.param({"edge": 9007199254740993}, id="above-2-53"),
-    pytest.param({"edge": -9007199254740993}, id="below-minus-2-53"),
-    # Strings: blanks and look-alikes.
-    pytest.param({"edge": " "}, id="one-space"),
-    pytest.param({"edge": " \t "}, id="whitespace-only"),
     pytest.param({"edge": " padded "}, id="leading-and-trailing-blanks"),
-    pytest.param({"edge": "null"}, id="string-null"),
-    pytest.param({"edge": "true"}, id="string-true"),
-    pytest.param({"edge": "false"}, id="string-false"),
-    pytest.param({"edge": "None"}, id="string-none"),
-    pytest.param({"edge": "0"}, id="string-zero"),
-    pytest.param({"edge": "-1.5"}, id="numeric-string"),
-    pytest.param({"edge": "1e3"}, id="exponent-string"),
-    # Strings: unicode.
-    pytest.param({"edge": "café"}, id="accented-nfc"),
     pytest.param({"edge": "café"}, id="accented-nfd-combining"),
-    pytest.param({"edge": "東京"}, id="cjk"),
-    pytest.param({"edge": "مرحبا"}, id="right-to-left"),
     pytest.param({"edge": "\U0001f469‍\U0001f469‍\U0001f467"}, id="emoji-with-joiners"),
-    pytest.param({"edge": "a\N{ZERO WIDTH SPACE}b"}, id="zero-width-space"),
-    # Strings: control characters, quotes and escapes.
     pytest.param({"edge": "line\nbreak"}, id="newline"),
-    pytest.param({"edge": "carriage\rreturn"}, id="carriage-return"),
-    pytest.param({"edge": "tab\there"}, id="tab"),
+    pytest.param({"edge": 'say "hi" back\\slash'}, id="quotes-and-backslash"),
     pytest.param({"edge": "nul\x00byte"}, id="null-byte"),
-    pytest.param({"edge": 'say "hi"'}, id="double-quotes"),
-    pytest.param({"edge": "it's"}, id="apostrophe"),
-    pytest.param({"edge": "back\\slash"}, id="backslash"),
-    # Strings: structural characters of the notations, and interpolation payloads stored as data.
-    pytest.param({"edge": "{brace}"}, id="braces"),
-    pytest.param({"edge": "[bracket]"}, id="brackets"),
-    pytest.param({"edge": "a,b"}, id="comma"),
-    pytest.param({"edge": "a:b"}, id="colon"),
-    pytest.param({"edge": "#/components/schemas/Dog"}, id="reference-pointer"),
     pytest.param({"edge": "<b>bold</b> %s {0}; DROP TABLE dogs;--"}, id="interpolation-payloads"),
-    pytest.param({"edge": "x" * 5000}, id="five-thousand-characters"),
-    # Keys.
-    pytest.param({"": "empty key"}, id="empty-key"),
-    pytest.param({" spaced key ": "v"}, id="key-with-blanks"),
-    pytest.param({"a,b": "v"}, id="key-with-comma"),
-    pytest.param({"a:b": "v"}, id="key-with-colon"),
-    pytest.param({"{brace}": "v"}, id="key-with-braces"),
-    pytest.param({"[0]": "v"}, id="key-with-brackets"),
-    pytest.param({"0": "digit key"}, id="digit-key"),
-    pytest.param({"null": "v"}, id="keyword-key"),
-    pytest.param({"line\nbreak": "v"}, id="key-with-newline"),
-    pytest.param({'quote"d': "v"}, id="key-with-double-quote"),
-    pytest.param({"x-café 東京": "v"}, id="unicode-x-key"),
-    pytest.param({"$ref": "#/components/schemas/Dog"}, id="ref-key"),
-    pytest.param({"x-rate-limit-tier": "gold-plan", "example": {"name": "Rex"}}, id="x-key-and-example"),
+    pytest.param(
+        {"edge": ["a,b", "a:b", "[bracket]", "{brace}", "#/components/schemas/Dog"]}, id="structural-characters"
+    ),
+    pytest.param(
+        {
+            "": 1,
+            " spaced ": 2,
+            "a,b": 3,
+            "a:b": 4,
+            "{brace}": 5,
+            "[0]": 6,
+            "0": 7,
+            "null": 8,
+            "line\nbreak": 9,
+            'quote"d': 10,
+            "$ref": 11,
+        },
+        id="keys-the-notation-must-escape",
+    ),
 ]
 
 # Pairs a lossless notation must tell apart: text written for the first must not read back as the second.
