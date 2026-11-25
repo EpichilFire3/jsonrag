@@ -26,7 +26,7 @@ from dataclasses import asdict
 import pytest
 
 from p1_retrieval.chunkers import count_o200k_tokens
-from p2_assembly.factual_tasks import main, select_factual_tasks
+from p2_assembly.factual_tasks import main, rederive, select_factual_tasks
 from p2_assembly.operation import render_operation
 
 LISTED_KINDS = {"required", "type", "default", "minimum", "maximum", "enum"}
@@ -112,6 +112,58 @@ def test_every_task_answer_is_atomic_for_its_kind(kind, type_names, factual_sele
 
 def test_every_enum_task_names_its_value_as_subject(factual_selection):
     assert [task for task in factual_selection.tasks if task.kind == "enum" and not task.subject] == []
+
+
+def enums_document(first, second):
+    """A document of one operation, GET /things, with two query parameters whose schemas hold the two enums given."""
+    parameters = [
+        {"name": name, "in": "query", "schema": {"enum": members}}
+        for name, members in (("first", first), ("second", second))
+    ]
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Hand enums", "version": "1.0.0"},
+        "paths": {
+            "/things": {
+                "get": {
+                    "operationId": "listThings",
+                    "parameters": parameters,
+                    "responses": {"200": {"description": "ok"}},
+                }
+            }
+        },
+    }
+
+
+def test_an_enum_task_answered_false_names_a_value_of_another_enum_of_its_own_document(hand_stage_2a, tmp_path):
+    """Twelve documents of two enums each, no value shared between two enums, so a false value drawn from a place other
+    than the other enum of the task's document is told apart by the document's own values."""
+    documents = {
+        f"enums-{number:02d}.json": enums_document([f"a{number}-1", f"a{number}-2"], [f"b{number}-1", f"b{number}-2"])
+        for number in range(12)
+    }
+    corpus = hand_stage_2a.build_corpus(
+        tmp_path, [(name, document, "GET", "/things", "list things") for name, document in documents.items()], []
+    )
+    enum_tasks = [task for task in select_factual_tasks(corpus).tasks if task.kind == "enum"]
+    false_tasks = [task for task in enum_tasks if task.answer is False]
+    values = {
+        name: {
+            member
+            for parameter in document["paths"]["/things"]["get"]["parameters"]
+            for member in parameter["schema"]["enum"]
+        }
+        for name, document in documents.items()
+    }
+    assert (
+        len(enum_tasks),
+        len(false_tasks) > 0,
+        [
+            task.logical
+            for task in false_tasks
+            if task.subject not in values[task.doc] or rederive(documents[task.doc], task) is not False
+        ],
+    ) == (24, True, [])
 
 
 def test_main_records_seed_20261109(written_record):

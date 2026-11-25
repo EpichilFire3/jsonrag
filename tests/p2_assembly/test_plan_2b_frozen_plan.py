@@ -29,6 +29,7 @@ from dataclasses import asdict
 import pytest
 
 from jsonrag.openapi import OpenApiAdapter
+from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.operation import render_operation
 from p2_assembly.plan_2b import CHECKED_CELLS, Cell, freeze_plan, load_tasks, report
 
@@ -86,8 +87,17 @@ def test_frozen_plan_reports_p95_tokens_for_the_three_candidates(frozen_plan):
     assert sorted(set(CANDIDATES) - set(frozen_plan.p95_tokens)) == []
 
 
-def test_frozen_plan_keeps_the_task_lists_it_was_given(frozen_plan, hand_plan):
-    assert (frozen_plan.request_tasks, frozen_plan.factual_tasks) == (hand_plan.request_tasks, hand_plan.factual_tasks)
+def test_frozen_plan_keeps_the_task_lists_it_was_given(hand_plan, pets_corpus):
+    """Freezing two of the three request tasks, reversed, and two of the three factual tasks, reversed, leaves each list
+    as given: none re-ordered, filled up or filtered, and a render hash for exactly the tasks given."""
+    requests = [hand_plan.request_tasks[2], hand_plan.request_tasks[0]]
+    factuals = [hand_plan.factual_tasks[2], hand_plan.factual_tasks[1]]
+    plan = freeze_plan(pets_corpus, requests, factuals)
+    assert (plan.request_tasks, plan.factual_tasks, sorted(plan.render_hashes)) == (
+        requests,
+        factuals,
+        sorted(derive_task_id(task) for task in (*requests, *factuals)),
+    )
 
 
 def test_frozen_plan_report_names_the_three_candidates(frozen_plan):
