@@ -32,13 +32,6 @@ UNIT_PARTITIONS = [
 W_GURU_NAME = "alerts.example.com__1.0.0__openapi.yaml"
 
 
-@pytest.mark.parametrize("strategy", PARTITIONS)
-def test_segment_hit_names_the_document_by_its_path_in_the_workload_directory(strategy, build_graph, hand_documents):
-    graph = build_graph(hand_documents.petstore_3.document, W_GURU_NAME)
-    hits = project_hits(graph, strategy().partition(graph))
-    assert {hit.document for hit in hits} == {W_GURU_NAME}
-
-
 def test_unit_segment_hit_covers_the_minimal_pointers_of_its_member_units(build_graph, hand_documents):
     petstore = hand_documents.petstore_3
     graph = build_graph(petstore.document, petstore.name)
@@ -75,9 +68,9 @@ def test_unit_segment_hit_pointers_are_the_shared_segment_locator_pointers(strat
 
 
 @pytest.mark.parametrize("strategy", PARTITIONS)
-def test_segment_hit_pointer_resolves_in_the_original_document(
+def test_segment_hit_names_the_document_by_its_workload_path_and_every_pointer_resolves(
     strategy, hand_document, build_graph, unresolved_pointers
 ):
-    graph = build_graph(hand_document.document, hand_document.name)
+    graph = build_graph(hand_document.document, W_GURU_NAME)
     hits = project_hits(graph, strategy().partition(graph))
-    assert unresolved_pointers(hits, hand_document.document) == []
+    assert ({hit.document for hit in hits}, unresolved_pointers(hits, hand_document.document)) == ({W_GURU_NAME}, [])

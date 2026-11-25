@@ -40,7 +40,7 @@ item's size leaves out the ancestor keys the chunk nests it in.
 - empty top-level list: it becomes an empty object, the splitter's one chunk stays empty, and LangChain
   drops an empty last chunk, so there is no chunk and no hit.
 
-The edge documents of conftest.py are split at a maximum of 64 tokens, so each spans several chunks.
+The edge documents of conftest.py are checked in test_hit_invariants.py.
 """
 
 import pytest
@@ -49,7 +49,6 @@ from jsonrag.contracts import Hit
 from p1_retrieval.chunkers import count_oversized, split_recursive_json
 
 MAXIMUM = 224
-SMALL_MAXIMUM = 64
 
 
 def words(count):
@@ -186,30 +185,8 @@ def test_recursive_json_refuses_a_scalar_or_null_document(document):
         split_recursive_json("alerts.json", document, MAXIMUM)
 
 
-def test_recursive_json_hit_names_the_document_by_its_path_in_the_workload_directory():
-    # Orchestrator ruling R12g: a hit names its document by the path relative to its workload directory,
-    # for W-GURU the bare file name, which the caller passes as name.
-    hits = split_recursive_json("alerts.example.com__1.0.0__openapi.yaml", TWO_OPERATIONS, MAXIMUM)
-    assert {hit.document for hit in hits} == {"alerts.example.com__1.0.0__openapi.yaml"}
-
-
 def test_recursive_json_chunks_a_plain_document_no_unit_graph_describes():
     # Criterion 6: split_recursive_json takes only a name, the parsed document and a size, and no unit graph
     # can be built from this document, nor is one passed.
     hits = split_recursive_json("inventory.json", INVENTORY, MAXIMUM)
     assert sorted(sorted(hit.pointers) for hit in hits) == [["/entries/0"], ["/entries/1", "/kind"]]
-
-
-def test_recursive_json_hit_pointer_resolves_in_the_original_document(edge_document, unresolved_pointers):
-    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
-    assert unresolved_pointers(hits, edge_document.document) == []
-
-
-def test_recursive_json_hits_together_cover_every_operation_of_the_document(edge_document, uncovered_operations):
-    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
-    assert uncovered_operations(hits, edge_document.operations) == []
-
-
-def test_recursive_json_hit_validates_against_the_hit_data_contract(edge_document):
-    hits = split_recursive_json(edge_document.name, edge_document.document, SMALL_MAXIMUM)
-    assert [Hit.model_validate_json(hit.model_dump_json()) for hit in hits] == hits
