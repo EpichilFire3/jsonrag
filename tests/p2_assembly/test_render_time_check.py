@@ -90,6 +90,11 @@ def test_an_operation_is_pinned_for_each_w_big_document():
     assert sorted(PINNED) == W_BIG
 
 
+def test_the_reduced_copies_live_under_the_gitignored_corpus_directory(pytestconfig):
+    copies = Path(pytestconfig.getini("corpus_directory")) / "render_time"
+    assert Path(os.path.realpath(COPIES)) == Path(os.path.realpath(copies))
+
+
 @pytest.mark.usefixtures("reduced_copies", "corpus_absent")
 @pytest.mark.parametrize("document", W_BIG)
 def test_the_pinned_operation_renders_every_cell_within_60_seconds_from_its_reduced_copy(document):

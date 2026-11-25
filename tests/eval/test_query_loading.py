@@ -79,6 +79,34 @@ def test_guru_query_carries_the_gold_pointer_equivalents_author_and_quartile_its
         ("guru-0001", "/paths/~1v1~1refunds/post", (("POST", "/v2/refunds"),), "claude", 2, "op"),
         ("guru-0002", None, (), "annotator-3", 4, "field"),
     ]
+    assert [(query.scope, [gold.files for gold in query.gold]) for query in queries] == [
+        (("stripe.json",), [("stripe.json",)]),
+        (("twilio.json",), [("twilio.json",)]),
+    ]
+
+
+def test_rest_query_carries_the_restbench_author_and_is_scoped_to_its_own_document(tmp_path):
+    write_rows(
+        tmp_path / "w-rest" / "queries.jsonl",
+        [
+            {
+                "id": "rest-0001",
+                "workload": "w-rest",
+                "doc": "tmdb.json",
+                "style": "benchmark",
+                "query": "find the movie",
+                "gold_ops": [["GET", "/search/movie"]],
+                "gold_pointer": None,
+            }
+        ],
+    )
+    [query] = load_queries("w-rest", root=tmp_path)
+    assert (query.author, query.scope, query.gold[0].files, query.quartile) == (
+        "restbench",
+        ("tmdb.json",),
+        ("tmdb.json",),
+        None,
+    )
 
 
 def write_soc_corpus(root, service_directories):
