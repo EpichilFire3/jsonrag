@@ -18,8 +18,8 @@ The criterion 1 checks over W-GURU itself are in test_w_guru_partitions.py.
 """
 
 import pytest
-
 from operation_parts import answering
+
 from p1_retrieval.partitions import OperationPartition, project_hits
 
 SHOW_PET = "petstore-3.0.json#/paths/~1pets~1{petId}/get"

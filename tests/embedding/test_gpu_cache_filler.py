@@ -116,7 +116,7 @@ TEXT_SETS = [
         id="cjk-right-to-left-and-both-normal-forms-of-an-accent",
     ),
     pytest.param(
-        ["family \U0001f468‍\U0001f469‍\U0001f467", "zero​width"],
+        ["family \U0001f468‍\U0001f469‍\U0001f467", "zero\u200bwidth"],
         id="emoji-with-joiners-and-zero-width-space",
     ),
     pytest.param(
