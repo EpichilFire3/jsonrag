@@ -73,6 +73,8 @@ takes it by name (the GPU cache filler's upload tests). `refuse_off_loopback` is
 guard with this machine's loopback let through, for tests served by the provider stub, and a fixture
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
 addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
+
+The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
 """
 
 import csv
@@ -105,6 +107,8 @@ from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
+
+pytest_plugins = ["tiers"]
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
