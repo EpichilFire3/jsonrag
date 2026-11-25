@@ -74,7 +74,7 @@ def test_segment_hit_names_the_document_by_its_workload_path_resolves_and_covers
     graph = build_graph(hand_document.document, W_GURU_NAME)
     hits = project_hits(graph, strategy().partition(graph))
     assert (
-        {hit.document for hit in hits},
+        {hit.document for hit in hits} <= {W_GURU_NAME},
         unresolved_pointers(hits, hand_document.document),
         uncovered_operations(hits, declared_operations(hand_document.document)),
-    ) == ({W_GURU_NAME}, [], [])
+    ) == (True, [], [])

@@ -76,6 +76,11 @@ EXHAUSTED = [
 NOT_RETRIED = [
     pytest.param(400, id="400-bad-request"),
     pytest.param(404, id="404-not-found"),
+]
+
+# The statuses at the edges of the retried rule (429 and 5xx); the wire-fault endpoint can only send the names
+# http.HTTPStatus knows, which leaves out 430, so these go through the provider stub.
+JUST_OUTSIDE_THE_RULE = [
     pytest.param(428, id="428-just-below-429"),
     pytest.param(430, id="430-just-above-429"),
     pytest.param(499, id="499-just-below-5xx"),
@@ -332,3 +337,12 @@ def test_embed_makes_five_attempts_on_a_retried_status_then_raises_the_provider_
     with pytest.raises(ProviderError) as failure:
         embedder.embed(["list all pets"], "document")
     assert (failure.value.status, failure.value.body, len(provider_stub.received)) == (status, body, 5)
+
+
+@pytest.mark.parametrize("status", JUST_OUTSIDE_THE_RULE)
+def test_embed_makes_one_attempt_on_a_status_just_outside_the_retried_rule(status, provider_stub, embedder_arguments):
+    provider_stub.answer("embeddings", status, ERROR_BODY.decode(), times=5)
+    embedder = build_embedder(embedder_arguments, provider_stub.base_url)
+    with pytest.raises(ProviderError):
+        embedder.embed(["list all pets"], "document")
+    assert len(provider_stub.received) == 1

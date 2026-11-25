@@ -13,18 +13,8 @@ import numpy as np
 import pytest
 
 from jsonrag.contracts import Hit, Segment, UnitGraph
-from jsonrag.protocols import VERSIONS, Adapter, Embedder, EmbeddingCache
+from jsonrag.protocols import Adapter, Embedder, EmbeddingCache
 from jsonrag.provisional import Filter, PartitionStrategy, Retriever, TextBuilder
-
-BEHAVIOUR_CONTRACTS = [
-    pytest.param(Adapter, id="Adapter"),
-    pytest.param(Embedder, id="Embedder"),
-    pytest.param(EmbeddingCache, id="EmbeddingCache"),
-    pytest.param(PartitionStrategy, id="PartitionStrategy"),
-    pytest.param(TextBuilder, id="TextBuilder"),
-    pytest.param(Retriever, id="Retriever"),
-    pytest.param(Filter, id="Filter"),
-]
 
 
 class _SyncOnlyEmbedder(Embedder):
