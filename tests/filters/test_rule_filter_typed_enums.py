@@ -70,19 +70,22 @@ def kennel_filter(build_filter):
 
 
 @pytest.mark.parametrize(
-    ("query", "expected"),
+    ("query", "extracted", "candidates"),
     [
-        pytest.param("kennels of size 3", [(int, 3)], id="integer-3"),
-        pytest.param("kennels of size 1", [(int, 1)], id="integer-1-beside-boolean-true"),
-        pytest.param("book 2.5 nights", [(float, pytest.approx(2.5))], id="float-2-5"),
-        pytest.param("heated is true", [(bool, True)], id="boolean-true"),
-        pytest.param("force is false", [(bool, False)], id="boolean-false"),
-        pytest.param("heated is TRUE", [(bool, True)], id="boolean-named-in-upper-case"),
+        pytest.param("kennels of size 3", [(int, 3)], [0, 4], id="integer"),
+        pytest.param("kennels of size 1", [(int, 1)], [0, 4], id="integer-1-admits-the-integer-not-the-boolean-true"),
+        pytest.param("book 2.5 nights", [(float, pytest.approx(2.5))], [1, 4], id="float"),
+        pytest.param("heated is true", [(bool, True)], [2, 4], id="true-admits-the-boolean-not-the-integer-1"),
+        pytest.param("force is false", [(bool, False)], [3, 4], id="false"),
+        pytest.param("heated is TRUE", [(bool, True)], [2, 4], id="boolean-named-in-upper-case"),
     ],
 )
-def test_query_naming_a_non_string_enum_value_extracts_it_with_its_held_type(kennel_filter, query, expected):
+def test_query_naming_a_non_string_enum_value_extracts_it_with_its_held_type_and_keeps_its_operations(
+    kennel_filter, query, extracted, candidates
+):
     selection = kennel_filter.select(query)
-    assert [(type(constraint.value), constraint.value) for constraint in selection.extracted] == expected
+    assert [(type(constraint.value), constraint.value) for constraint in selection.extracted] == extracted
+    assert sorted(selection.candidates) == candidates
 
 
 @pytest.mark.parametrize(
@@ -94,17 +97,3 @@ def test_query_naming_a_non_string_enum_value_extracts_it_with_its_held_type(ken
 )
 def test_number_that_is_no_enum_value_of_the_index_extracts_nothing(kennel_filter, query):
     assert list(kennel_filter.select(query).extracted) == []
-
-
-@pytest.mark.parametrize(
-    ("query", "expected"),
-    [
-        pytest.param("kennels of size 3", [0, 4], id="integer"),
-        pytest.param("book 2.5 nights", [1, 4], id="float"),
-        pytest.param("force is false", [3, 4], id="false"),
-        pytest.param("heated is true", [2, 4], id="true-admits-the-boolean-not-the-integer-1"),
-        pytest.param("kennels of size 1", [0, 4], id="integer-1-admits-the-integer-not-the-boolean-true"),
-    ],
-)
-def test_non_string_enum_value_leaves_only_segments_of_operations_holding_it(kennel_filter, query, expected):
-    assert sorted(kennel_filter.select(query).candidates) == expected

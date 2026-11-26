@@ -8,6 +8,9 @@ GateStopped for each of those, with the client's own failure (ProviderError, Spe
 Providers are compared by name (implementer ruling D7): the reply names the provider OpenRouter reports for the
 endpoint, "DeepInfra", "Novita" or "Groq" (tests/p2_assembly/gate_stub.py).
 
+The dry run and the bridge check send through gates.send alone, so these are the stops and the pause for both: what
+each gate records on them is in tests/p2_assembly/test_gate_records.py.
+
 A pinned provider that never answers is not a stop: the client's RunPaused pauses the run, which resumes from the
 response cache (requirements 39 and 45), so it leaves gates.send unchanged.
 
@@ -18,6 +21,7 @@ scripted ahead of a whole 200 reply, so a gate that retried the refusal would be
 
 import pytest
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS, REPLY_PROVIDER
+from pairing import paired
 
 from jsonrag_eval.clients import ChatMessage
 from jsonrag_eval.pinned import RunPaused
@@ -38,18 +42,10 @@ PARAMETERS_REFUSAL = (
 )
 TRANSIENT_BODY = '{"error": {"message": "Provider returned error", "code": 503}}'
 
-MODELS = [
-    pytest.param(DEEPSEEK, id="deepseek-v4.1-flash"),
-    pytest.param(GEMMA, id="gemma-4-31b"),
-    pytest.param(GPT_OSS, id="gpt-oss-20b"),
-]
+MODELS = [DEEPSEEK, GEMMA, GPT_OSS]
 
-OTHER_PROVIDERS = [
-    pytest.param(DEEPSEEK, "Together", id="deepseek-answered-by-together"),
-    pytest.param(GEMMA, "Together", id="gemma-answered-by-together"),
-    pytest.param(GPT_OSS, "Cerebras", id="gpt-oss-answered-by-cerebras"),
-    pytest.param(DEEPSEEK, "Novita", id="deepseek-answered-by-another-pins-provider"),
-]
+# Together and Cerebras are no model's pin; Novita is gemma's, so it is another pin's provider for gpt-oss.
+OTHER_PROVIDERS = paired(MODELS, ["Together", "Cerebras", "Novita"])
 
 ROUTING_REFUSALS = [
     pytest.param(404, DATA_POLICY_REFUSAL, id="404-data-collection-deny"),
@@ -94,19 +90,11 @@ def test_gate_send_stops_on_a_reply_from_a_provider_other_than_the_pin(
 
 
 @pytest.mark.parametrize(("status", "body"), ROUTING_REFUSALS)
-def test_gate_send_stops_on_a_request_refused_under_the_routing(status, body, provider_stub, make_gate_client):
-    provider_stub.answer("chat/completions", status, body)
-    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=GEMMA, provider=REPLY_PROVIDER[GEMMA])
-    client = make_gate_client(GEMMA)
-    with pytest.raises(GateStopped):
-        send(client, GEMMA, QUESTION)
-
-
-@pytest.mark.parametrize(("status", "body"), ROUTING_REFUSALS)
-def test_gate_send_stop_on_a_refusal_keeps_the_provider_error_as_its_cause(
+def test_gate_send_stops_on_a_request_refused_under_the_routing_keeping_the_provider_error_as_cause(
     status, body, provider_stub, make_gate_client
 ):
     provider_stub.answer("chat/completions", status, body)
+    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=GEMMA, provider=REPLY_PROVIDER[GEMMA])
     client = make_gate_client(GEMMA)
     with pytest.raises(GateStopped) as stopped:
         send(client, GEMMA, QUESTION)
@@ -121,35 +109,14 @@ def test_gate_send_routes_with_data_collection_denied(provider_stub, make_gate_c
 
 
 @pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_gate_send_stops_when_logged_cost_has_reached_the_cap(
-    logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
-):
-    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
-    client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
-    with pytest.raises(GateStopped):
-        send(client, DEEPSEEK, QUESTION)
-
-
-@pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_gate_send_stop_at_the_cap_keeps_spend_cap_reached_as_its_cause(
+def test_gate_send_stops_when_logged_cost_has_reached_the_cap_sending_nothing(
     logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
 ):
     provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
     client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
     with pytest.raises(GateStopped) as stopped:
         send(client, DEEPSEEK, QUESTION)
-    assert isinstance(stopped.value.__cause__, SpendCapReached)
-
-
-@pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_gate_send_sends_nothing_when_logged_cost_has_reached_the_cap(
-    logged, tmp_path, provider_stub, make_gate_client, build_spent_cost_log
-):
-    provider_stub.answer_completion("GET /pets", cost=REPLY_COST, model=DEEPSEEK, provider=REPLY_PROVIDER[DEEPSEEK])
-    client = make_gate_client(DEEPSEEK, build_spent_cost_log(tmp_path / "costs.tsv", logged))
-    with pytest.raises(GateStopped):
-        send(client, DEEPSEEK, QUESTION)
-    assert provider_stub.received == []
+    assert (isinstance(stopped.value.__cause__, SpendCapReached), provider_stub.received) == (True, [])
 
 
 def test_gate_send_pauses_the_run_when_the_pinned_provider_never_answers(provider_stub, make_gate_client):

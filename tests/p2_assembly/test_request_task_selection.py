@@ -1,239 +1,195 @@
 """The request-construction tasks selected from W-GURU, and the record of their query ids
 (.spec/p2-assembly-card.md, Behaviour 12 and 13; ticket #60 criteria 1, 2 and 4).
 
-The task set is fixed with seed 20261109, comes from W-GURU only, and excludes phase 0's 40 tasks; every eligible
-query is used. A request-construction task is a single-operation query of kind `op` that does not end in a
-question mark, whose gold operation has a required non-path parameter or a request body, has at least one $ref on
-the request side, and has a stub-pretty render (inline-stub, pretty) of at most 6,000 o200k_base tokens. Given the
-corpus counted on 2026-11-19, 116 tasks qualify: 92 llm-style and 24 human-style, and by the deepest $ref chain on
-the request side 59 at depth 1, 30 at depth 2 and 27 at depth 3 or more. The query ids used are recorded, so
-P3-agent can draw from the rest; the committed record is experiments/phase_2/P2-assembly/request_tasks.json.
+The task set is fixed with seed 20261109, comes from W-GURU only, and excludes phase 0's 40 tasks. A request-construction
+task is a single-operation query of kind `op` that does not end in a question mark, whose gold operation has a required
+non-path parameter or a request body, has at least one $ref on the request side, and has a stub-pretty render
+(inline-stub, pretty) of at most 6,000 o200k_base tokens. The real corpus's counts (116 tasks, 92 llm and 24 human, depths
+59, 30 and 27) and the committed request_tasks.json are data facts the recorded run holds, and are not checked here. The
+query ids used are recorded, so P3-agent can draw from the rest.
 
-The corpus is read-only data, read for real through the shared corpus_root fixture. The selection runs once for
-the module, and main writes its record once, into a temporary directory. The filters are checked per selected
-task against the corpus itself: the W-GURU queries, their metadata file, phase 0's task file, and each task's
-specification read as written. Where OpenAPI allows two readings the check takes the permissive one, so it cannot
-fail a correct filter: parameters declared on the path item count as the operation's, a parameter in a header or a
-cookie is a non-path parameter, and a Swagger 2.0 body or formData parameter is a request body. The request side is
-the parameters of the path item and the operation and the operation's requestBody, read before any reference is
-followed, so a parameter given as a $ref is itself a request-side $ref. W-GURU's references are all local.
+The corpus is hand-written under a temporary root: one W-GURU document of nine operations and thirteen queries, each query
+failing one filter or passing all of them, so every funnel count, the depth of each selected task and the order the seed
+gives are exact. The request side is the parameters of the path item and the operation and the operation's requestBody,
+read before any reference is followed, so a parameter given as a $ref is itself a request-side $ref. A reference back onto
+the chain counts as one and is not followed; a reference that names nothing counts as one; a reference that is not local, a
+value under an x- key, and a property that is named $ref are not references.
 """
 
 import json
-from pathlib import Path
-from types import SimpleNamespace
+import random
 
 import pytest
 
-from jsonrag.openapi import OpenApiAdapter
-from jsonrag_eval.queries import load_queries
-from p1_retrieval.chunkers import count_o200k_tokens
-from p2_assembly.operation import render_operation
-from p2_assembly.tasks import main, select_request_tasks
+from p2_assembly.tasks import PHASE_0_TASKS, SEED, main, select_request_tasks
 
-CHECKOUT = Path(__file__).resolve().parents[2]
-COMMITTED_RECORD = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "request_tasks.json"
-PHASE_0_TASK_FILE = CHECKOUT / "experiments" / "phase_0" / "P0-llm-screen" / "harness" / "tasks.json"
-REQUEST_BODY_LOCATIONS = ("body", "formData")
-REFERENCE_HOPS = 16
+DOCUMENT = "guru-orders.json"
+BIG_DESCRIPTION = " ".join(["hello"] * 7000)
 
 
-def contains_ref(node):
-    """Whether a $ref key appears anywhere in node."""
-    if isinstance(node, dict):
-        return "$ref" in node or any(contains_ref(value) for value in node.values())
-    if isinstance(node, list):
-        return any(contains_ref(value) for value in node)
-    return False
+def build_operation(operation_id, *, parameters=None, body=None, **fields):
+    """An operation with the parameters and the request body given, if any, answering 200."""
+    operation = {"operationId": operation_id, "responses": {"200": {"description": "ok"}}, **fields}
+    if parameters is not None:
+        operation["parameters"] = parameters
+    if body is not None:
+        operation["requestBody"] = {"content": {"application/json": {"schema": body}}}
+    return operation
 
 
-def follow_reference(document, node, resolve):
-    """node with its local $ref followed until it is an object without one; {} when it names nothing."""
-    for _ in range(REFERENCE_HOPS):
-        if not (isinstance(node, dict) and "$ref" in node):
-            break
-        node = resolve(document, node["$ref"][1:])
-    return node if isinstance(node, dict) else {}
+def ref(name):
+    return {"$ref": f"#/components/schemas/{name}"}
 
 
-def read_operation(task, document, graph, resolve):
-    """What the filter checks read for one selected task, from its specification as written."""
-    pointer = task.operation.split("#", 1)[1]
-    path_item_pointer, method = pointer.rsplit("/", 1)
-    path_item = resolve(document, path_item_pointer)
-    path_item = path_item if isinstance(path_item, dict) else {}
-    operation = resolve(document, pointer)
-    operation = operation if isinstance(operation, dict) else {}
-    written_parameters = [*path_item.get("parameters", []), *operation.get("parameters", [])]
-    return SimpleNamespace(
-        query_id=task.query_id,
-        method=method,
-        path=path_item_pointer[len("/paths/") :].replace("~1", "/").replace("~0", "~"),
-        parameters=[follow_reference(document, parameter, resolve) for parameter in written_parameters],
-        has_request_body="requestBody" in operation,
-        request_side=[written_parameters, operation.get("requestBody")],
-        stub_pretty_tokens=count_o200k_tokens(render_operation(graph, task.operation, "inline-stub")["pretty"].text),
-    )
+ORDERS = {
+    "openapi": "3.0.3",
+    "info": {"title": "Hand orders", "version": "1.0.0"},
+    "paths": {
+        "/orders": {
+            "get": build_operation("listOrders", parameters=[{"$ref": "#/components/parameters/Limit"}]),
+            "post": build_operation("createOrder", body=ref("Order")),
+            "put": build_operation("replaceOrder", body={"type": "object"}),
+        },
+        "/orders/{id}": {
+            "delete": build_operation(
+                "deleteOrder", parameters=[{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}]
+            )
+        },
+        "/loop": {"post": build_operation("postLoop", body=ref("Loop"))},
+        "/dangling": {"post": build_operation("postDangling", body=ref("Missing"))},
+        "/remote": {"post": build_operation("postRemote", body={"$ref": "https://example.test/schemas/x.json"})},
+        "/opaque": {
+            "post": build_operation(
+                "postOpaque",
+                body={"type": "object", "properties": {"$ref": {"type": "string"}}},
+                **{"x-note": ref("Item")},
+            )
+        },
+        "/big": {"post": build_operation("postBig", body=ref("Item"), description=BIG_DESCRIPTION)},
+        "/status": {"get": build_operation("getStatus")},
+    },
+    "components": {
+        "parameters": {"Limit": {"name": "limit", "in": "query", "required": True, "schema": {"type": "integer"}}},
+        "schemas": {
+            "Order": {"type": "object", "properties": {"items": {"type": "array", "items": ref("Item")}}},
+            "Item": {"type": "object", "properties": {"tag": ref("Tag")}},
+            "Tag": {"type": "string"},
+            "Loop": {"type": "object", "properties": {"again": ref("Loop")}},
+        },
+    },
+}
 
 
-def meets_parameter_or_body_filter(read):
-    """The filter of requirement 13, read permissively."""
-    return read.has_request_body or any(
-        parameter.get("in") in REQUEST_BODY_LOCATIONS
-        or (parameter.get("in") != "path" and parameter.get("required") is True)
-        for parameter in read.parameters
-    )
-
-
-@pytest.fixture(scope="module")
-def w_guru_selection(corpus_root):
-    """The request tasks the selection picks from the built corpus."""
-    return select_request_tasks(corpus_root)
-
-
-@pytest.fixture(scope="module")
-def written_record(corpus_root, tmp_path_factory):
-    """The record main writes for the built corpus, parsed."""
-    output = tmp_path_factory.mktemp("request-tasks") / "request_tasks.json"
-    main(corpus_root, output)
-    return json.loads(output.read_text(encoding="utf-8"))
-
-
-@pytest.fixture(scope="module")
-def w_guru_queries(corpus_root):
-    """Every W-GURU query, by id."""
-    return {query.id: query for query in load_queries("w-guru", corpus_root)}
-
-
-@pytest.fixture(scope="module")
-def w_guru_kinds(corpus_root):
-    """The kind of every W-GURU query, by id, from its metadata file."""
-    lines = (corpus_root / "w-guru" / "query_meta.jsonl").read_text(encoding="utf-8").splitlines()
-    rows = [json.loads(line) for line in lines if line.strip()]
-    return {row["id"]: row["kind"] for row in rows}
-
-
-@pytest.fixture(scope="module")
-def selected_operations(w_guru_selection, corpus_root, build_loaded, json_pointers):
-    """What the filter checks read for every selected task, each specification loaded once."""
-    workload = corpus_root / "w-guru"
-    loaded = {
-        name: build_loaded(workload, name, OpenApiAdapter(root=workload))
-        for name in sorted({task.doc for task in w_guru_selection.tasks})
-    }
+def build_queries(phase_0_id):
+    """(id, method, path, style, text, kind) of each query; ids guru-0001 to guru-0009 pass the filters on the document,
+    the others fail one each."""
     return [
-        read_operation(task, loaded[task.doc].document, loaded[task.doc].graph, json_pointers.resolve)
-        for task in w_guru_selection.tasks
+        ("guru-0001", "POST", "/orders", "llm", "create an order", "op"),  # depth 3: Order, Item, Tag
+        ("guru-0002", "GET", "/orders", "human", "list orders under a limit", "op"),  # depth 1: the Limit parameter
+        ("guru-0003", "PUT", "/orders", "llm", "replace an order", "op"),  # a body with no $ref
+        ("guru-0004", "DELETE", "/orders/{id}", "llm", "delete an order", "op"),  # a path parameter only
+        ("guru-0005", "POST", "/loop", "llm", "post a loop", "op"),  # depth 2: Loop, then Loop again
+        ("guru-0006", "POST", "/dangling", "llm", "post to a dangling schema", "op"),  # depth 1: names nothing
+        ("guru-0007", "POST", "/remote", "llm", "post to a remote schema", "op"),  # a reference that is not local
+        ("guru-0008", "POST", "/opaque", "llm", "post an opaque value", "op"),  # an x- value and a property named $ref
+        ("guru-0009", "POST", "/big", "llm", "post a big description", "op"),  # over the 6,000-token limit
+        ("guru-0010", "POST", "/orders", "llm", "can I create an order?", "op"),  # ends in a question mark
+        ("guru-0011", "POST", "/orders", "llm", "create an order and say so", "field"),  # not of kind op
+        (phase_0_id, "POST", "/orders", "llm", "create an order for phase 0", "op"),  # one of phase 0's tasks
     ]
 
 
-def test_selection_is_fixed_with_seed_20261109(w_guru_selection):
-    assert w_guru_selection.seed == 20261109
-
-
-def test_selection_counts_116_request_tasks_on_the_w_guru_corpus(w_guru_selection):
-    assert len(w_guru_selection.tasks) == 116
-
-
-def test_selection_uses_each_query_id_once(w_guru_selection):
-    assert len({task.query_id for task in w_guru_selection.tasks}) == 116
-
-
-def test_selection_counts_92_llm_style_and_24_human_style_tasks(w_guru_selection):
-    by_style, _ = w_guru_selection.counts()
-    assert by_style == {"llm": 92, "human": 24}
-
-
-def test_selection_counts_59_30_and_27_tasks_by_request_side_depth(w_guru_selection):
-    _, by_depth = w_guru_selection.counts()
-    assert by_depth == {1: 59, 2: 30, 3: 27}
-
-
-def test_every_selected_task_is_a_w_guru_query(w_guru_selection, w_guru_queries):
-    assert [task.query_id for task in w_guru_selection.tasks if task.query_id not in w_guru_queries] == []
-
-
-def test_every_selected_task_document_is_a_w_guru_specification(w_guru_selection, corpus_root):
-    assert [task.doc for task in w_guru_selection.tasks if not (corpus_root / "w-guru" / task.doc).is_file()] == []
-
-
-def test_no_selected_task_is_one_of_phase_0_tasks(w_guru_selection):
-    phase_0 = {task["id"] for task in json.loads(PHASE_0_TASK_FILE.read_text(encoding="utf-8"))["tasks"]}
-    assert sorted({task.query_id for task in w_guru_selection.tasks} & phase_0) == []
-
-
-def test_every_selected_task_is_a_single_operation_query(w_guru_selection, w_guru_queries):
-    assert [
-        task.query_id
-        for task in w_guru_selection.tasks
-        if task.query_id in w_guru_queries and len(w_guru_queries[task.query_id].gold) != 1
-    ] == []
-
-
-def test_every_selected_task_is_of_kind_op(w_guru_selection, w_guru_kinds):
-    assert [
-        (task.query_id, w_guru_kinds.get(task.query_id))
-        for task in w_guru_selection.tasks
-        if w_guru_kinds.get(task.query_id) != "op"
-    ] == []
-
-
-def test_no_selected_task_ends_in_a_question_mark(w_guru_selection, w_guru_queries):
-    assert [
-        task.query_id
-        for task in w_guru_selection.tasks
-        if task.query_id in w_guru_queries and w_guru_queries[task.query_id].text.endswith("?")
-    ] == []
-
-
-def test_every_selected_task_style_is_its_query_style(w_guru_selection, w_guru_queries):
-    assert [
-        (task.query_id, task.style)
-        for task in w_guru_selection.tasks
-        if task.query_id in w_guru_queries and task.style != w_guru_queries[task.query_id].style
-    ] == []
-
-
-def test_every_selected_task_operation_is_its_query_gold_operation(selected_operations, w_guru_queries):
-    assert [
-        (read.query_id, read.method, read.path)
-        for read in selected_operations
-        if read.query_id in w_guru_queries
-        and (read.method.lower(), read.path)
-        not in {
-            (operation.method.lower(), operation.path)
-            for gold in w_guru_queries[read.query_id].gold
-            for operation in gold.operations
+def write_corpus(root):
+    """The hand corpus: the document, the twelve queries and one more that names two operations, their metadata, their
+    equivalents and the sample file that gives the document its quartile."""
+    phase_0_id = json.loads(PHASE_0_TASKS.read_text(encoding="utf-8"))["tasks"][0]["id"]
+    directory = root / "w-guru"
+    directory.mkdir(parents=True)
+    (directory / DOCUMENT).write_text(json.dumps(ORDERS), encoding="utf-8")
+    rows = [
+        {
+            "id": query_id,
+            "workload": "w-guru",
+            "doc": DOCUMENT,
+            "style": style,
+            "query": text,
+            "gold_ops": [[method, path]],
+            "gold_pointer": None,
         }
-    ] == []
+        for query_id, method, path, style, text, _ in build_queries(phase_0_id)
+    ]
+    rows.append({**rows[0], "id": "guru-0013", "gold_ops": [["POST", "/orders"], ["GET", "/orders"]]})  # two operations
+    kinds = {query_id: kind for query_id, *_, kind in build_queries(phase_0_id)} | {"guru-0013": "op"}
+    files = {
+        "queries.jsonl": rows,
+        "query_meta.jsonl": [
+            {"id": row["id"], "kind": kinds[row["id"]], "persona": None, "author": None} for row in rows
+        ],
+        "gold_equiv.jsonl": [{"id": row["id"], "equiv": [[] for _ in row["gold_ops"]]} for row in rows],
+    }
+    for name, lines in files.items():
+        (directory / name).write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    sample = {"docs": [{"doc": DOCUMENT, "quartile": 1}], "expansion_2026_11_11": {"docs": []}}
+    (directory / "sample.json").write_text(json.dumps(sample), encoding="utf-8")
+    return root
 
 
-def test_every_selected_task_has_a_required_non_path_parameter_or_a_request_body(selected_operations):
-    assert [read.query_id for read in selected_operations if not meets_parameter_or_body_filter(read)] == []
+@pytest.fixture(scope="module")
+def hand_corpus(tmp_path_factory):
+    return write_corpus(tmp_path_factory.mktemp("request-selection-corpus"))
 
 
-def test_every_selected_task_has_a_ref_on_the_request_side(selected_operations):
-    assert [read.query_id for read in selected_operations if not contains_ref(read.request_side)] == []
+@pytest.fixture(scope="module")
+def selection(hand_corpus):
+    return select_request_tasks(hand_corpus)
 
 
-def test_every_selected_task_stub_pretty_render_is_at_most_6000_o200k_tokens(selected_operations):
-    assert [
-        (read.query_id, read.stub_pretty_tokens) for read in selected_operations if read.stub_pretty_tokens > 6000
-    ] == []
+def test_selection_counts_each_filter_in_the_order_the_spec_lists_them(selection):
+    assert selection.funnel == [
+        ("W-GURU queries", 13),
+        ("single-operation queries of kind op", 11),
+        ("not ending in a question mark", 10),
+        ("outside phase 0's tasks", 9),
+        ("a required non-path parameter or a request body", 8),
+        ("a $ref on the request side", 5),
+        ("stub-pretty at most 6,000 o200k_base tokens", 4),
+    ]
 
 
-def test_main_records_the_query_id_of_every_selected_task(written_record, w_guru_selection):
-    assert sorted(task["query_id"] for task in written_record["tasks"]) == sorted(
-        task.query_id for task in w_guru_selection.tasks
-    )
+def test_selection_keeps_each_query_that_passes_every_filter_with_its_style_and_request_side_depth(selection):
+    assert sorted((task.query_id, task.style, task.depth) for task in selection.tasks) == [
+        ("guru-0001", "llm", 3),
+        ("guru-0002", "human", 1),
+        ("guru-0005", "llm", 2),
+        ("guru-0006", "llm", 1),
+    ]
 
 
-def test_main_records_seed_20261109(written_record):
-    assert written_record["seed"] == 20261109
+def test_selection_names_each_tasks_document_and_operation_and_counts_its_stub_pretty_tokens(selection):
+    assert sorted((task.query_id, task.doc, task.operation, task.tokens > 0) for task in selection.tasks) == [
+        ("guru-0001", DOCUMENT, f"{DOCUMENT}#/paths/~1orders/post", True),
+        ("guru-0002", DOCUMENT, f"{DOCUMENT}#/paths/~1orders/get", True),
+        ("guru-0005", DOCUMENT, f"{DOCUMENT}#/paths/~1loop/post", True),
+        ("guru-0006", DOCUMENT, f"{DOCUMENT}#/paths/~1dangling/post", True),
+    ]
 
 
-def test_committed_record_lists_the_query_ids_the_selection_selects(w_guru_selection):
-    committed = json.loads(COMMITTED_RECORD.read_text(encoding="utf-8"))
-    assert sorted(task["query_id"] for task in committed["tasks"]) == sorted(
-        task.query_id for task in w_guru_selection.tasks
+def test_selection_counts_its_tasks_by_style_and_by_depth_with_three_standing_for_three_or_more(selection):
+    assert selection.counts() == ({"llm": 3, "human": 1}, {1: 2, 2: 1, 3: 1})
+
+
+def test_selection_lists_the_tasks_in_the_order_the_seed_shuffles_their_query_ids(selection):
+    expected = ["guru-0001", "guru-0002", "guru-0005", "guru-0006"]
+    random.Random(SEED).shuffle(expected)
+    assert [task.query_id for task in selection.tasks] == expected
+
+
+def test_main_records_the_seed_the_funnel_and_the_query_id_of_every_selected_task(hand_corpus, selection, tmp_path):
+    output = tmp_path / "request_tasks.json"
+    main(hand_corpus, output)
+    record = json.loads(output.read_text(encoding="utf-8"))
+    assert (record["seed"], [task["query_id"] for task in record["tasks"]], len(record["funnel"])) == (
+        20261109,
+        [task.query_id for task in selection.tasks],
+        7,
     )

@@ -62,29 +62,42 @@ TRANSIENT_FAILURES = [
     pytest.param(TRUNCATED_503, id="503-error-body-truncated"),
 ]
 
-EXHAUSTED_STATUSES = [
-    pytest.param(drop_on_accept, 0, id="connection-dropped-on-accept-has-no-status"),
-    pytest.param(drop_after_request, 0, id="connection-dropped-before-the-reply-has-no-status"),
-    pytest.param(reset_after_request, 0, id="connection-reset-has-no-status"),
-    pytest.param(TRUNCATED_200, 200, id="200-truncated-keeps-200"),
-    pytest.param(NOT_JSON_200, 200, id="200-not-json-keeps-200"),
-    pytest.param(TRUNCATED_429, 429, id="429-error-body-truncated-keeps-429"),
-    pytest.param(TRUNCATED_503, 503, id="503-error-body-truncated-keeps-503"),
+# The failure, the status it leaves on the ProviderError, and a text its body holds (None when the failure
+# brings none of its own, so nothing is asserted about the body).
+EXHAUSTED = [
+    pytest.param(drop_on_accept, 0, None, id="connection-dropped-on-accept-has-no-status"),
+    pytest.param(drop_after_request, 0, "closed", id="connection-dropped-before-the-reply-has-no-status"),
+    pytest.param(reset_after_request, 0, "reset", id="connection-reset-has-no-status"),
+    pytest.param(TRUNCATED_200, 200, CUT_SHORT.decode().lower(), id="200-truncated-keeps-200"),
+    pytest.param(NOT_JSON_200, 200, NOT_JSON.decode().lower(), id="200-not-json-keeps-200"),
+    pytest.param(TRUNCATED_429, 429, None, id="429-error-body-truncated-keeps-429"),
+    pytest.param(TRUNCATED_503, 503, None, id="503-error-body-truncated-keeps-503"),
 ]
-
-EXHAUSTED_TEXTS = [
-    pytest.param(drop_after_request, "closed", id="connection-dropped"),
-    pytest.param(reset_after_request, "reset", id="connection-reset"),
-    pytest.param(TRUNCATED_200, CUT_SHORT.decode().lower(), id="200-truncated-holds-what-was-sent"),
-    pytest.param(NOT_JSON_200, NOT_JSON.decode().lower(), id="200-not-json-holds-what-was-sent"),
-]
-
 NOT_RETRIED = [
     pytest.param(400, id="400-bad-request"),
-    pytest.param(401, id="401-unauthorized"),
-    pytest.param(403, id="403-forbidden"),
     pytest.param(404, id="404-not-found"),
-    pytest.param(422, id="422-unprocessable"),
+]
+
+# The statuses at the edges of the retried rule (429 and 5xx); the wire-fault endpoint can only send the names
+# http.HTTPStatus knows, which leaves out 430, so these go through the provider stub.
+JUST_OUTSIDE_THE_RULE = [
+    pytest.param(428, id="428-just-below-429"),
+    pytest.param(430, id="430-just-above-429"),
+    pytest.param(499, id="499-just-below-5xx"),
+]
+
+# Retried statuses by the edges of the rule (429, lowest and highest 5xx) and the provider's own error replies,
+# JSON and an HTML gateway page, which the raised error carries whole.
+RETRIED_REPLIES = [
+    pytest.param(
+        429,
+        '{"error": {"message": "Rate limit exceeded: free-models-per-min", "code": 429}}',
+        "application/json",
+        id="429-json-error",
+    ),
+    pytest.param(500, ERROR_BODY.decode(), "application/json", id="500-lowest-5xx"),
+    pytest.param(502, "<html><body><h1>502 Bad Gateway</h1></body></html>", "text/html", id="502-html-page"),
+    pytest.param(599, ERROR_BODY.decode(), "application/json", id="599-highest-5xx"),
 ]
 
 
@@ -178,19 +191,15 @@ def answer_with_vectors():
     return StandInResponse(200, GOOD_BODY)
 
 
+# The timeout, the status the exhausted ProviderError keeps from it, and a text its body holds (None when
+# nothing is asserted about the body).
 TIMEOUTS = [
-    pytest.param(timeout_before_reply, id="timeout-before-the-reply"),
-    pytest.param(timeout_inside_200_body, id="200-timeout-inside-the-body"),
-    pytest.param(timeout_inside_error_body(429), id="429-timeout-inside-the-error-body"),
-    pytest.param(timeout_inside_error_body(503), id="503-timeout-inside-the-error-body"),
+    pytest.param(timeout_before_reply, 0, "timed out", id="timeout-before-the-reply-has-no-status"),
+    pytest.param(timeout_inside_200_body, 200, None, id="200-timeout-inside-the-body-keeps-200"),
+    pytest.param(timeout_inside_error_body(429), 429, None, id="429-timeout-inside-the-error-body-keeps-429"),
+    pytest.param(timeout_inside_error_body(503), 503, None, id="503-timeout-inside-the-error-body-keeps-503"),
 ]
-
-TIMEOUT_STATUSES = [
-    pytest.param(timeout_before_reply, 0, id="timeout-before-the-reply-has-no-status"),
-    pytest.param(timeout_inside_200_body, 200, id="200-timeout-inside-the-body-keeps-200"),
-    pytest.param(timeout_inside_error_body(429), 429, id="429-timeout-inside-the-error-body-keeps-429"),
-    pytest.param(timeout_inside_error_body(503), 503, id="503-timeout-inside-the-error-body-keeps-503"),
-]
+TIMEOUT_ACTIONS = [pytest.param(row.values[0], id=row.id) for row in TIMEOUTS]
 
 
 class ScriptedUrlopen:
@@ -224,27 +233,13 @@ def build_embedder(embedder_arguments, base_url):
 
 
 @pytest.mark.parametrize("failure", TRANSIENT_FAILURES)
-def test_embed_returns_the_vectors_after_two_failed_attempts(failure, faulty_endpoint, embedder_arguments):
-    endpoint = faulty_endpoint(failure, failure, GOOD)
-    vectors = build_embedder(embedder_arguments, endpoint.base_url).embed(["list all pets"], "document")
-    assert (np.asarray(vectors).tolist(), endpoint.attempts) == ([[0.0, 1.0]], 3)
-
-
-@pytest.mark.parametrize("timeout", TIMEOUTS)
-def test_embed_returns_the_vectors_after_two_timed_out_attempts(timeout, scripted_urlopen, embedder_arguments):
-    urlopen = scripted_urlopen(timeout, timeout, answer_with_vectors)
-    vectors = build_embedder(embedder_arguments, EMBEDDINGS_URL).embed(["list all pets"], "document")
-    assert (np.asarray(vectors).tolist(), urlopen.attempts) == ([[0.0, 1.0]], 3)
-
-
-@pytest.mark.parametrize("failure", TRANSIENT_FAILURES)
 def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_failures(failure, faulty_endpoint, embedder_arguments):
     endpoint = faulty_endpoint(failure, failure, failure, failure, GOOD)
     vectors = build_embedder(embedder_arguments, endpoint.base_url).embed(["list all pets"], "document")
     assert (np.asarray(vectors).tolist(), endpoint.attempts) == ([[0.0, 1.0]], 5)
 
 
-@pytest.mark.parametrize("timeout", TIMEOUTS)
+@pytest.mark.parametrize("timeout", TIMEOUT_ACTIONS)
 def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_timeouts(
     timeout, scripted_urlopen, embedder_arguments
 ):
@@ -253,63 +248,30 @@ def test_embed_returns_the_vectors_of_a_fifth_attempt_after_four_timeouts(
     assert (np.asarray(vectors).tolist(), urlopen.attempts) == ([[0.0, 1.0]], 5)
 
 
-@pytest.mark.parametrize("failure", TRANSIENT_FAILURES)
-def test_embed_makes_five_attempts_then_raises_provider_error(failure, faulty_endpoint, embedder_arguments):
+@pytest.mark.parametrize(("failure", "status", "text"), EXHAUSTED)
+def test_embed_makes_five_attempts_then_raises_the_status_and_text_the_failure_came_with(
+    failure, status, text, faulty_endpoint, embedder_arguments
+):
     endpoint = faulty_endpoint(failure, failure, failure, failure, failure, GOOD)
     embedder = build_embedder(embedder_arguments, endpoint.base_url)
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert endpoint.attempts == 5
+    assert (raised.value.status, endpoint.attempts) == (status, 5)
+    if text is not None:
+        assert text in raised.value.body.lower()
 
 
-@pytest.mark.parametrize("timeout", TIMEOUTS)
-def test_embed_makes_five_attempts_then_raises_provider_error_on_timeouts(
-    timeout, scripted_urlopen, embedder_arguments
+@pytest.mark.parametrize(("timeout", "status", "text"), TIMEOUTS)
+def test_embed_makes_five_attempts_then_raises_the_status_a_timeout_came_with(
+    timeout, status, text, scripted_urlopen, embedder_arguments
 ):
     urlopen = scripted_urlopen(timeout, timeout, timeout, timeout, timeout, answer_with_vectors)
     embedder = build_embedder(embedder_arguments, EMBEDDINGS_URL)
-    with pytest.raises(ProviderError):
-        embedder.embed(["list all pets"], "document")
-    assert urlopen.attempts == 5
-
-
-@pytest.mark.parametrize(("failure", "status"), EXHAUSTED_STATUSES)
-def test_embed_exhausted_raises_the_status_the_failure_came_with(failure, status, faulty_endpoint, embedder_arguments):
-    endpoint = faulty_endpoint(failure, failure, failure, failure, failure)
-    embedder = build_embedder(embedder_arguments, endpoint.base_url)
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
-    assert raised.value.status == status
-
-
-@pytest.mark.parametrize(("timeout", "status"), TIMEOUT_STATUSES)
-def test_embed_exhausted_by_timeouts_raises_the_status_the_failure_came_with(
-    timeout, status, scripted_urlopen, embedder_arguments
-):
-    scripted_urlopen(timeout, timeout, timeout, timeout, timeout)
-    embedder = build_embedder(embedder_arguments, EMBEDDINGS_URL)
-    with pytest.raises(ProviderError) as raised:
-        embedder.embed(["list all pets"], "document")
-    assert raised.value.status == status
-
-
-@pytest.mark.parametrize(("failure", "text"), EXHAUSTED_TEXTS)
-def test_embed_exhausted_raises_a_body_holding_the_failure_text(failure, text, faulty_endpoint, embedder_arguments):
-    endpoint = faulty_endpoint(failure, failure, failure, failure, failure)
-    embedder = build_embedder(embedder_arguments, endpoint.base_url)
-    with pytest.raises(ProviderError) as raised:
-        embedder.embed(["list all pets"], "document")
-    assert text in raised.value.body.lower()
-
-
-def test_embed_exhausted_by_a_timeout_before_the_reply_raises_a_body_holding_the_failure_text(
-    scripted_urlopen, embedder_arguments
-):
-    scripted_urlopen(*[timeout_before_reply] * 5)
-    embedder = build_embedder(embedder_arguments, EMBEDDINGS_URL)
-    with pytest.raises(ProviderError) as raised:
-        embedder.embed(["list all pets"], "document")
-    assert "timed out" in raised.value.body.lower()
+    assert (raised.value.status, urlopen.attempts) == (status, 5)
+    if text is not None:
+        assert text in raised.value.body.lower()
 
 
 def test_embed_raises_status_zero_with_the_failure_text_when_the_connection_is_refused(embedder_arguments):
@@ -366,3 +328,23 @@ def test_embed_stops_at_a_400_that_follows_a_transient_failure(faulty_endpoint, 
     with pytest.raises(ProviderError) as raised:
         embedder.embed(["list all pets"], "document")
     assert (raised.value.status, endpoint.attempts) == (400, 2)
+
+
+@pytest.mark.parametrize(("status", "body", "content_type"), RETRIED_REPLIES)
+def test_embed_makes_five_attempts_on_a_retried_status_then_raises_the_provider_error(
+    status, body, content_type, provider_stub, embedder_arguments
+):
+    provider_stub.answer("embeddings", status, body, times=6, content_type=content_type)
+    embedder = build_embedder(embedder_arguments, provider_stub.base_url)
+    with pytest.raises(ProviderError) as failure:
+        embedder.embed(["list all pets"], "document")
+    assert (failure.value.status, failure.value.body, len(provider_stub.received)) == (status, body, 5)
+
+
+@pytest.mark.parametrize("status", JUST_OUTSIDE_THE_RULE)
+def test_embed_makes_one_attempt_on_a_status_just_outside_the_retried_rule(status, provider_stub, embedder_arguments):
+    provider_stub.answer("embeddings", status, ERROR_BODY.decode(), times=5)
+    embedder = build_embedder(embedder_arguments, provider_stub.base_url)
+    with pytest.raises(ProviderError):
+        embedder.embed(["list all pets"], "document")
+    assert len(provider_stub.received) == 1

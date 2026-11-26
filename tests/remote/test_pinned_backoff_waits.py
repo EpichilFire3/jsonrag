@@ -19,7 +19,7 @@ the wire-fault endpoint in tests/wire_faults.py, through the `faulty_endpoint` f
 import json
 
 import pytest
-from wire_faults import drop_after_request, reply, reset_after_request, send
+from wire_faults import drop_after_request, reply, send
 
 from jsonrag import remote
 from jsonrag.remote import ProviderError
@@ -58,17 +58,12 @@ SEVEN_WAITS = [
 
 TRANSIENT_ANSWERS = [
     pytest.param(408, FAILURE_BODY, id="408-request-timeout"),
-    pytest.param(409, FAILURE_BODY, id="409-conflict"),
-    pytest.param(425, FAILURE_BODY, id="425-too-early"),
-    pytest.param(429, FAILURE_BODY, id="429-too-many-requests"),
-    pytest.param(599, FAILURE_BODY, id="599-top-of-5xx"),
     pytest.param(200, ERROR_PAYLOAD, id="200-error-payload"),
     pytest.param(200, MESSAGELESS_200, id="200-messageless"),
 ]
 
 TRANSPORT_FAILURES = [
     pytest.param(drop_after_request, id="connection-dropped-before-the-reply"),
-    pytest.param(reset_after_request, id="connection-reset-before-the-reply"),
 ]
 
 

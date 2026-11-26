@@ -255,13 +255,26 @@ def w_guru_rows(table, policy):
 
 
 def test_cell_table_header_names_the_cell_the_token_statistics_the_fits_round_trip_and_coverage(get_dog_cells):
-    # Addendum 4 adds coverage_operations; the bundle does not place it, so the tail is compared sorted.
+    # Requirements 79 and 84a add the counts apart and the denominators; the tail is compared sorted.
     header, _ = get_dog_cells
     assert (header[:5], header[5:8], sorted(header[8:17]), sorted(header[17:])) == (
         ["workload", "policy", "serialisation", "operations", "excluded"],
         ["median_o200k_base", "p95_o200k_base", "max_o200k_base"],
         sorted(MODEL_STATISTICS),
-        sorted(["fit_1k", "fit_4k", "fit_16k", "round_trip_share", "coverage_mean", "coverage_operations"]),
+        sorted(
+            [
+                "fit_1k",
+                "fit_4k",
+                "fit_16k",
+                "round_trip_share",
+                "coverage_mean",
+                "coverage_operations",
+                "over_the_line",
+                "unwritten",
+                "sendable",
+                "fit_operations",
+            ]
+        ),
     )
 
 

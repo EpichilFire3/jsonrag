@@ -35,7 +35,7 @@ and metric but no task in common.
 The plan is built by hand (Plan2b, as tests/p2_assembly/test_plan_2b_report.py builds one): 300 llm-style and 24
 human-style request tasks and 200 factual tasks, so 3n/100 is 9 tasks for request validity and 6 for factual accuracy,
 both whole. Each task has an operation of its own. Every row is a GradedRow built as stage 2b writes one
-(tests/p2_assembly/test_reply_grading.py), its kind read from the committed plan's own calls (gate_inputs). On each model
+(tests/p2_assembly/test_reply_grading.py), its kind read from the hand plan's own calls (read_row_kinds). On each model
 and metric the anchor misses the first 40 tasks and hits the rest; a cell given (losses, gains) hits the first `gains`
 of those 40 and misses the `losses` tasks after them, and is the anchor's equal elsewhere, so every other contrast has
 no non-zero difference (p of 1, interval [0, 0]). Sign-flip p values follow by hand: 10 losses give 2^-9 = 0.001953125,
@@ -73,7 +73,7 @@ from decision_stub import (
 )
 from gate_stub import DEEPSEEK, GEMMA, GPT_OSS
 
-from p2_assembly.decision import IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
+from p2_assembly.decision import Decision, IncompleteScores, MissingOperationRows, NoSharedTasks, decide, report
 from p2_assembly.factual_tasks import derive_task_id
 from p2_assembly.plan_2b import Cell
 from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE
@@ -159,7 +159,7 @@ def run_decision(read_row_kinds, operation_row_grid):
     rows `keep` accepts and the convergence rows `keep_convergence` accepts are passed in. The status has the state and
     reason given, at the six-cell stage, or at the convergence stage when a convergence cell is given (the status the
     run writes once the convergence cell has run). Stage 2a's rows are at tokens, or the rows given. A row's kind is
-    the kind the committed plan's own calls carry for a request or a factual task."""
+    the kind the hand plan's own calls carry for a request or a factual task."""
     kinds = read_row_kinds
 
     def run(
@@ -785,3 +785,8 @@ def test_contrast_bounds_do_not_depend_on_the_other_cells(run_decision):
 def test_report_names_the_default_cell(run_decision):
     decision = run_decision()
     assert POINTERS.label in report(decision)
+
+
+def test_report_of_an_incomplete_decision_says_there_is_no_default_and_why():
+    decision = Decision(state="paused", reason="the six-cell stage paused at a gpt-oss call")
+    assert report(decision) == "no default: the six-cell stage paused at a gpt-oss call"

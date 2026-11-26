@@ -10,6 +10,7 @@ never at position 0, so a ranking that falls back to position order cannot put i
 """
 
 import pytest
+from pairing import paired
 
 from jsonrag.provisional import Entry
 from p1_retrieval.retrievers import build_retriever
@@ -17,14 +18,20 @@ from p1_retrieval.retrievers import build_retriever
 QUERY = "cancelPayment"
 
 WINDOW_512_CHUNKS = (
-    '{"openapi": "3.0.3", "info": {"title": "Swagger Petstore", "version": "1.0.0"}, "paths": '
-    '{"/pets": {"get": {"summary": "List all pets", "operationId": "listPets", "responses": '
-    '{"200": {"description": "A paged array of pets"}}}}, ',
-    '"/payments/{paymentId}/cancels": {"post": {"summary": "Cancel an authorised payment", '
-    '"operationId": "cancelPayment", "requestBody": {"content": {"application/json": {"schema": '
-    '{"$ref": "#/components/schemas/CancelRequest"}}}}, ',
-    '"responses": {"201": {"description": "Request received"}}}}}, "components": {"schemas": '
-    '{"Pet": {"type": "object", "required": ["id", "name"]}}}}',
+    (
+        '{"openapi": "3.0.3", "info": {"title": "Swagger Petstore", "version": "1.0.0"}, "paths": '
+        '{"/pets": {"get": {"summary": "List all pets", "operationId": "listPets", "responses": '
+        '{"200": {"description": "A paged array of pets"}}}}, '
+    ),
+    (
+        '"/payments/{paymentId}/cancels": {"post": {"summary": "Cancel an authorised payment", '
+        '"operationId": "cancelPayment", "requestBody": {"content": {"application/json": {"schema": '
+        '{"$ref": "#/components/schemas/CancelRequest"}}}}, '
+    ),
+    (
+        '"responses": {"201": {"description": "Request received"}}}}}, "components": {"schemas": '
+        '{"Pet": {"type": "object", "required": ["id", "name"]}}}}'
+    ),
 )
 
 RECURSIVE_JSON_CHUNKS = (
@@ -46,11 +53,14 @@ CHUNK_VECTORS = {
 
 
 @pytest.mark.parametrize(
-    ("chunks", "target"),
-    [
-        pytest.param(WINDOW_512_CHUNKS, 1, id="window-512"),
-        pytest.param(RECURSIVE_JSON_CHUNKS, 2, id="recursive-json"),
-    ],
+    ("retriever_level", "chunks", "target"),
+    paired(
+        ["dense", "bm25-default", "bm25-ident", "hybrid"],
+        [
+            pytest.param(WINDOW_512_CHUNKS, 1, id="window-512"),
+            pytest.param(RECURSIVE_JSON_CHUNKS, 2, id="recursive-json"),
+        ],
+    ),
 )
 def test_retriever_ranks_first_the_chunk_hit_holding_the_query_identifier(
     retriever_level, table_embedder, chunks, target

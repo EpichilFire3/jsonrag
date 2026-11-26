@@ -19,6 +19,19 @@ from p2_assembly.serialisations import SERIALISATIONS, Serialisation, is_round_t
 Policy = Literal["deref-control", "pointers", "inline-stub", "budgeted-1k", "budgeted-4k", "budgeted-16k"]
 
 BUDGETS = {"budgeted-1k": 1_000, "budgeted-4k": 4_000, "budgeted-16k": 16_000}
+# Requirement 80: the smallest measured ratio of a serialisation's tokens to minified's (0.80 and 1.00 over 2,716
+# renders and passes), rounded down. A written text under its bound is a defect, and a pass over budget / bound in
+# minified tokens cannot fit, so it is not written.
+RATIO_BOUNDS: dict[Serialisation, float] = {
+    "unquoted": 0.75,
+    "pretty": 0.95,
+    "yaml": 0.95,
+    "ts-like": 0.95,
+    "flat-paths": 0.95,
+}
+# Requirement 79: the smallest context window among the carried LLMs (gpt-oss-20b). A render above it is over the line.
+LINE = 131_072
+ALWAYS_WRITTEN: tuple[Serialisation, ...] = ("minified", "pretty")  # so every operation has a size under each policy
 NODE_CAP = 2_000_000  # requirement 31: an expansion past this is recorded as over the cap and not rendered
 
 _LIBRARY_ERRORS = (KeyError, ValueError, TypeError, AttributeError)  # what _retrieve_ref and the traversal raise
@@ -30,19 +43,23 @@ JsonObject = dict[str, JsonValue]
 class Render:
     text: str
     is_round_trip: bool | None  # None when over the cap: there is no text to read back
-    tokens: int | None  # None when over the cap: no count a reader could take for a real one
+    tokens: int | None  # None when over the cap or unwritten: no count a reader could take for a real one
     is_over_budget: bool = False
     is_over_cap: bool = False
     library_failure: str | None = None  # the library's error when deref-control cannot process the operation
+    ratio_defect: str | None = None  # "pass <n> ratio <r>" when its tokens over minified's are under the bound
+    is_over_the_line: bool = False  # requirement 79: counted when written, no text and no count when unwritten
     inlined: frozenset[str] = frozenset()  # pointers of the components whose content the render holds
     tree: JsonValue = field(default=None, compare=False, repr=False)  # the object as written, None without text
 
     @property
-    def outcome(self) -> Literal["rendered", "over the node cap", "library failure"]:
-        """What became of the render: text, or why there is none."""
+    def outcome(self) -> Literal["rendered", "over the node cap", "library failure", "over the line"]:
+        """What became of the render: text, or why there is none. A render over the line that was counted has text."""
         if self.library_failure:
             return "library failure"
-        return "over the node cap" if self.is_over_cap else "rendered"
+        if self.is_over_cap:
+            return "over the node cap"
+        return "over the line" if self.is_over_the_line and self.tokens is None else "rendered"
 
     def fits(self, budget: int) -> bool:
         """An over-cap render has no text and no token count, and fits no budget."""
@@ -264,32 +281,68 @@ def _is_expanded(graph: UnitGraph, pointer: str, inlined: frozenset[str]) -> boo
     return True
 
 
-def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "pointers") -> dict[Serialisation, Render]:
+def render_operation(
+    graph: UnitGraph,
+    operation_id: str,
+    policy: Policy = "pointers",
+    on_write: Callable[[Serialisation, int], None] | None = None,
+) -> dict[Serialisation, Render]:
     """The operation's method and path on a first line, then its object with the path-level parameters copied in and
     every `x-` key and example kept, its references handled by the policy, in each serialisation. The method and path
     are the unit's display name; no breadcrumb line follows. Round-trip is checked on the text as returned, its first
     line cut off.
 
     A budgeted policy keeps, per serialisation, the deepest pass whose text is within its budget. When even the
-    unexpanded render is over it, that render is sent whole and flagged. A render past the node cap has no text."""
+    unexpanded render is over it, that render is sent whole and flagged. A render past the node cap has no text.
+
+    on_write, when given, is called with the serialisation and the pass number each time a budgeted search writes a
+    pass's text for judging (a pass requirement 80's bound rules out is never reported). It changes nothing kept."""
     unit = find_operation(graph, operation_id)
     node = copy_inherited(unit, graph)
 
+    minified: dict[int, Render] = {}  # every ratio and pass bound reads a pass's minified count, so it is made once
+
     def render(expansion: _Expansion, serialisation: Serialisation) -> Render:
-        body = write(expansion.tree, serialisation)
-        text = f"{unit.display_name}\n{body}"
-        return Render(
-            text,
-            is_round_trip(body, expansion.tree, serialisation),
-            count_o200k_tokens(text),
-            inlined=expansion.inlined,
-            tree=expansion.tree,
-        )
+        """Not yet round-trip checked: only the render a search keeps is read back, by `finish`."""
+        if serialisation == "minified" and id(expansion) in minified:
+            return minified[id(expansion)]
+        text = f"{unit.display_name}\n{write(expansion.tree, serialisation)}"
+        result = Render(text, None, count_o200k_tokens(text), inlined=expansion.inlined, tree=expansion.tree)
+        if serialisation == "minified":
+            minified[id(expansion)] = result
+        return result
+
+    def count_minified(expansion: _Expansion) -> int:
+        return cast(int, render(expansion, "minified").tokens)
+
+    def check_ratio(expansion: _Expansion, serialisation: Serialisation, number: int) -> Render:
+        """The render, marked when its ratio to the same pass in minified is under the serialisation's bound. A
+        serialisation the minified count rules out as over the line is not written (requirement 79)."""
+        if serialisation not in ALWAYS_WRITTEN and count_minified(expansion) > LINE / RATIO_BOUNDS[serialisation]:
+            return Render("", None, None, is_over_the_line=True)
+        if on_write is not None:
+            on_write(serialisation, number)
+        result = render(expansion, serialisation)
+        bound = RATIO_BOUNDS.get(serialisation)
+        ratio = cast(int, result.tokens) / count_minified(expansion)
+        if bound is not None and ratio < bound:
+            return replace(result, ratio_defect=f"pass {number} ratio {ratio:.3f}")
+        return result
+
+    def finish(result: Render, serialisation: Serialisation) -> Render:
+        if result.is_over_the_line:
+            return result
+        if cast(int, result.tokens) > LINE:  # counted and never read back: requirement 79
+            return replace(result, is_over_the_line=True)
+        body = result.text.partition("\n")[2]
+        return replace(result, is_round_trip=is_round_trip(body, result.tree, serialisation))
 
     if policy in BUDGETS:
         passes = _Passes(graph, node)
         return {
-            serialisation: _keep_deepest(passes, render, serialisation, BUDGETS[policy])
+            serialisation: finish(
+                _keep_deepest(passes, count_minified, check_ratio, serialisation, BUDGETS[policy]), serialisation
+            )
             for serialisation in SERIALISATIONS
         }
     expansion: _Expansion | None
@@ -316,19 +369,42 @@ def render_operation(graph: UnitGraph, operation_id: str, policy: Policy = "poin
         expansion = _expand(graph, node, None)
     if expansion is None:
         return {serialisation: Render("", None, None, is_over_cap=True) for serialisation in SERIALISATIONS}
-    return {serialisation: render(expansion, serialisation) for serialisation in SERIALISATIONS}
+    return {
+        serialisation: finish(check_ratio(expansion, serialisation, 0), serialisation)
+        for serialisation in SERIALISATIONS
+    }
 
 
 def _keep_deepest(
-    passes: _Passes, render: Callable[[_Expansion, Serialisation], Render], serialisation: Serialisation, budget: int
+    passes: _Passes,
+    count_minified: Callable[[_Expansion], int],
+    check_ratio: Callable[[_Expansion, Serialisation, int], Render],
+    serialisation: Serialisation,
+    budget: int,
 ) -> Render:
     """A pass is not always larger than the one before (a reference cut at one depth is met again, shallower, in a
-    later place), so every pass is tried and the last one within the budget is kept."""
-    kept = render(passes.cache[0], serialisation)
-    if not kept.fits(budget):
-        return replace(kept, is_over_budget=True)
-    for expansion in islice(passes, 1, None):
-        candidate = render(expansion, serialisation)
-        if candidate.fits(budget):
-            kept = candidate
-    return kept
+    later place), so every pass is judged and the last one within the budget is kept. A pass whose minified count is
+    over budget / the serialisation's bound cannot fit in it and is not written (requirement 80). A ratio defect does
+    not end the search, since the kept render must be the one a search that wrote every pass keeps: the first defect
+    found is carried on the kept render."""
+    kept = check_ratio(passes.cache[0], serialisation, 0)
+    defect = kept.ratio_defect
+    if kept.fits(budget):
+        largest = budget / RATIO_BOUNDS.get(serialisation, 1.0)
+        for number, expansion in islice(enumerate(passes), 1, None):
+            if count_minified(expansion) > largest:
+                continue
+            candidate = check_ratio(expansion, serialisation, number)
+            defect = defect or candidate.ratio_defect
+            if candidate.fits(budget):
+                kept = candidate
+    return replace(kept, ratio_defect=defect, is_over_budget=not kept.fits(budget))
+
+
+def ratio_defects(operation_id: str, policy: Policy, renders: Mapping[Serialisation, Render]) -> list[str]:
+    """ "<operation id> <policy> <serialisation> pass <n> ratio <r>" for each render under its serialisation's bound."""
+    return [
+        f"{operation_id} {policy} {serialisation} {render.ratio_defect}"
+        for serialisation, render in renders.items()
+        if render.ratio_defect
+    ]

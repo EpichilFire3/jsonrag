@@ -9,8 +9,9 @@ one is tests/p2_assembly/test_list_cost_statistics.py's), how many are shorter t
 list summed as it is, and the same four over the full-length lists alone. Means and p95s are whole numbers, shares
 carry 4 decimals and a statistic over no list is an empty field. Shares are compared to within 0.0001.
 
-ListCost is given a fresh embedding cache directory under the test's temporary root, so the vectors it lacks are
-computed locally with bge-small; it needs the model in the local Hugging Face cache. The cells are the five fixed 2b
+ListCost is given a fresh embedding cache directory under the test's temporary root and the hash embedder in place of
+bge-small, so no model is loaded and no vector reaches the user's cache; nothing here reads what a model ranks, only that
+each query's list is drawn from its own document. The cells are the five fixed 2b
 cells and the three candidates, every cell a run without a plan renders under.
 
 Three hand documents are measured for W-GURU in this order, each with one query, each prepared, measured and released
@@ -73,6 +74,7 @@ HEADER = [
     "full_p95",
     "full_share_above_4000",
     "full_share_above_8000",
+    "unwritten_lists",
 ]
 FULL_COLUMNS = ["full_mean", "full_p95", "full_share_above_4000", "full_share_above_8000"]
 SHARE = 0.0001
@@ -182,6 +184,13 @@ def lists_document(spec, name, queries):
     return SimpleNamespace(name=name, graph=graph, queries=queries)
 
 
+def hash_embedded_cost(make_hash_embedder, cache):
+    """A ListCost over the cells that embeds with the hash embedder into the cache directory given."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p2_assembly.list_cost.LocalEmbedder", make_hash_embedder)
+        return ListCost(CELLS, cache=cache)
+
+
 def measure_documents(cost, documents):
     """Each document prepared, its queries measured and the document released, in the order given."""
     progress = []
@@ -193,9 +202,9 @@ def measure_documents(cost, documents):
 
 
 @pytest.fixture(scope="module")
-def measured_cost(tmp_path_factory):
+def measured_cost(tmp_path_factory, make_hash_embedder):
     """ListCost over five.json, two.json and one.json, one query each, in that order."""
-    cost = ListCost(CELLS, cache=tmp_path_factory.mktemp("embeddings"))
+    cost = hash_embedded_cost(make_hash_embedder, tmp_path_factory.mktemp("embeddings"))
     measure_documents(
         cost,
         [
@@ -332,7 +341,7 @@ def test_query_list_is_ranked_within_its_own_document(measured_cost):
 
 
 @pytest.fixture(scope="module")
-def warmed_cost(tmp_path_factory):
+def warmed_cost(tmp_path_factory, make_hash_embedder):
     """ListCost over one.json with two queries: the document prepared and its first query measured, the second left
     for the test."""
     lists = lists_document(
@@ -343,7 +352,7 @@ def warmed_cost(tmp_path_factory):
             query("guru-9005", ONE_NAME, "show every kennel", "/kennels"),
         ],
     )
-    cost = ListCost(CELLS, cache=tmp_path_factory.mktemp("embeddings"))
+    cost = hash_embedded_cost(make_hash_embedder, tmp_path_factory.mktemp("embeddings"))
     cost.prepare(lists)
     progress = []
     cost.measure(WORKLOAD, lists, lists.queries[0], progress.append)

@@ -1,19 +1,19 @@
 """Stage 2a does all its W-GURU work before any W-BIG work (.spec/p2-assembly-card.md, Addendum 4, requirement 57).
 
-The run is given a W-BIG document first and a small W-GURU document second, so a stage that measured documents in
-the order given would start with W-BIG. The corpus is read-only data, read for real through the shared corpus_root
-fixture; the run counts tokens under the real model tokenizers, so it needs the network or a populated Hugging Face
-cache.
+The run is given a W-BIG document first and a small W-GURU document second, so a stage that measured documents in the
+order given would start with W-BIG. The corpus is the hand corpus of tests/p2_assembly/conftest.py (pets_corpus): the pets
+document in W-GURU, whose first query names a gold field, and again in W-BIG. The run counts tokens under the shared fixed
+model counter (hand_stage_2a), so it loads no tokenizer.
 
 Progress is reported per table render as "2a <workload>/<document> <operation name> <policy>" and per field
 reachability judgement as "2a <workload>/<document> <query> field <policy>"; the render-step tests below keep only
 the table renders. The run's clock is the
 test's own: it notes, at every reading, the step its limits hold, and stands at 0 seconds until it has seen a W-BIG
 step; from then on it moves 3,660 seconds at every reading, past a 3,600-second budget, so the stage stops within the
-first W-BIG renders instead of measuring a large document whole. The small W-GURU document has one gold operation, so
+first W-BIG renders instead of measuring a large document whole. The W-GURU document has one gold operation, so
 its renders are six steps, one per policy, and its rows in the cells table are its 36 cells of one operation each.
-Its two gold field queries, guru-56-02 and guru-56-06, give 72 W-GURU rows in the field table, one per query, policy
-and serialisation (ticket #59; Addendum 7, requirement 69).
+Its one gold field query, guru-0001, gives 36 W-GURU rows in the field table, one per policy and serialisation (ticket
+#59; Addendum 7, requirement 69).
 """
 
 import re
@@ -23,11 +23,11 @@ import pytest
 from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
-W_BIG_DOCUMENT = "kubernetes_swagger.json"
+SMALL_W_GURU = "guru-pets.json"
+W_BIG_DOCUMENT = "big-pets.json"
 POLICIES = ["budgeted-16k", "budgeted-1k", "budgeted-4k", "deref-control", "inline-stub", "pointers"]
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
-GOLD_FIELD_QUERIES = ["guru-56-02", "guru-56-06"]
+GOLD_FIELD_QUERIES = ["guru-0001"]
 RENDER_STEP = re.compile(
     r"2a (?P<workload>w-guru|w-big)/\S+ (?P<label>.+) "
     r"(?P<policy>deref-control|pointers|inline-stub|budgeted-1k|budgeted-4k|budgeted-16k)"
@@ -36,14 +36,14 @@ RARE_POLL = 3600.0
 
 
 @pytest.fixture(scope="module")
-def ordered_run(corpus_root, late_after_w_big_clock):
+def ordered_run(pets_corpus, late_after_w_big_clock):
     """The run's result and the steps its limits held, in the order first seen."""
     clock = late_after_w_big_clock(3660.0)
     limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
     clock.limits = limits
     reported = []
     result = run_stage_2a(
-        documents=[W_BIG_DOCUMENT, SMALL_W_GURU], limits=limits, report=reported.append, root=corpus_root
+        documents=[W_BIG_DOCUMENT, SMALL_W_GURU], limits=limits, report=reported.append, root=pets_corpus
     )
     return result, clock.steps
 
@@ -86,7 +86,7 @@ def test_stop_during_w_big_leaves_every_w_guru_row_in_the_tables(ordered_run, re
 
 def test_stop_during_w_big_leaves_every_w_guru_field_row_in_the_tables(ordered_run, read_table):
     # Requirement 57 for the field reachability step: the small W-GURU document's two gold field queries are judged
-    # under every policy and serialisation before any W-BIG work, so a stop during W-BIG leaves all 72 rows.
+    # under every policy and serialisation before any W-BIG work, so a stop during W-BIG leaves all 36 rows.
     result, _ = ordered_run
     _, records = read_table(result.tables["stage_2a_fields"])
     assert sorted(

@@ -18,14 +18,16 @@ from contextlib import contextmanager
 
 import pytest
 import tiktoken
+from hub_offline import take_hub_offline
 
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.run import CardRun, Config, RecheckConfig
 
 INPUT_LIMIT = 8191
 CAP_USD = 4.00
-# A fill of one text against the loopback stub takes well under a second.
-FILL_SECONDS = 10
+# A fill of one text against the loopback stub takes well under a second, and the deadline only has to
+# catch a cut that never returns: 60 s leaves a machine under load (the suite runs in parallel) its room.
+FILL_SECONDS = 60
 ONE_TOKEN = " the"
 ENCODING = tiktoken.get_encoding("cl100k_base")
 EMBEDDINGS = ("POST", "/api/v1/embeddings")
@@ -59,7 +61,7 @@ def enforce_deadline(seconds):
 
 @pytest.fixture
 def recheck_run(tmp_path, run_directory, provider_stub, monkeypatch):
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
     keys = tmp_path / "keys.env"
     keys.write_text("RECHECK_API_KEY=sk-stub-recheck\n", encoding="utf-8")
     config = Config(

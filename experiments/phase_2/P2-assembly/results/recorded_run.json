@@ -1,0 +1,15 @@
+{
+ "commit": "43e994b985ce4599b013cee6cc53e3ad5838e2e2",
+ "balance_before": 6.978141543,
+ "finished": [
+  "preflight",
+  "stage 2a",
+  "dry run",
+  "bridge check",
+  "stage 2b",
+  "decision",
+  "verdict"
+ ],
+ "is_rehearsal": false,
+ "stage_2a_commit": "2c14b88bdf5c6de5068ffbda2f9b613431656161"
+}

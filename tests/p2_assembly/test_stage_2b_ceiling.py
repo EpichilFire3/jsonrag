@@ -5,7 +5,8 @@ call stage 2b may send; the ceiling is 120% of it, rounded up to the whole minut
 seconds and the ceiling in minutes. The spec's own case: a sample that extrapolates stage 2b to 100 minutes gives a
 ceiling of 120 minutes. Around it, 5,999 seconds is 7,198.8 seconds at 120%, 119.98 minutes, rounded up to 120; 6,001
 seconds is 7,201.2 seconds, 120.02 minutes, rounded up to 121; and a half-minute stage is 36 seconds at 120%, rounded up
-to 1 minute. Durations are binary-exact, so each mean is exact.
+to 1 minute. The 300-minute maximum's edge: 15,000 seconds gives 300 and half a second more gives 301.
+Durations are binary-exact, so each mean is exact.
 """
 
 import pytest
@@ -18,6 +19,8 @@ EXTRAPOLATIONS = [
     pytest.param([1.0], 5999, 5999.0, 120, id="just-under-100-minutes-rounds-up-to-120"),
     pytest.param([1.0], 6001, 6001.0, 121, id="just-over-100-minutes-rounds-up-to-121"),
     pytest.param([0.5, 1.5, 1.0], 30, 30.0, 1, id="half-a-minute-rounds-up-to-1"),
+    pytest.param([6.0], 2500, 15000.0, 300, id="250-minutes-gives-the-300-minute-stage-2b-maximum"),
+    pytest.param([0.5], 30001, 15000.5, 301, id="half-a-second-over-250-minutes-gives-301"),
 ]
 
 

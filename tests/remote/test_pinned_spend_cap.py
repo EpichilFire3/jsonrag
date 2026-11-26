@@ -43,11 +43,6 @@ CAP_REACHED = [
     pytest.param(3.25, (3.0, 3.25), id="logged-total-above-the-cap"),
 ]
 
-LOGGED_AT_OR_ABOVE_THE_CAP = [
-    pytest.param(3.0, id="logged-total-at-the-cap"),
-    pytest.param(3.25, id="logged-total-above-the-cap"),
-]
-
 PINS = [
     pytest.param(DEEPSEEK, "deepinfra", id="deepseek-on-deepinfra"),
     pytest.param(GEMMA, "novita", id="gemma-on-novita"),
@@ -115,23 +110,14 @@ def pinned_client(tmp_path, provider_stub, cost_log, model=DEEPSEEK):
 
 
 @pytest.mark.parametrize(("logged", "reported"), CAP_REACHED)
-def test_pinned_call_after_logged_cost_reaches_the_cap_raises_spend_cap_reached(
+def test_pinned_call_after_logged_cost_reaches_the_cap_raises_spend_cap_reached_and_sends_nothing(
     logged, reported, tmp_path, provider_stub
 ):
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, cost=0.125))
     chat = pinned_client(tmp_path, provider_stub, cost_log_with_spend(tmp_path / "costs.tsv", logged))
     with pytest.raises(SpendCapReached) as stop:
         chat.complete(QUESTION)
-    assert (stop.value.cap, stop.value.logged) == pytest.approx(reported)
-
-
-@pytest.mark.parametrize("logged", LOGGED_AT_OR_ABOVE_THE_CAP)
-def test_pinned_call_after_logged_cost_reaches_the_cap_sends_nothing(logged, tmp_path, provider_stub):
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets", DEEPSEEK, cost=0.125))
-    chat = pinned_client(tmp_path, provider_stub, cost_log_with_spend(tmp_path / "costs.tsv", logged))
-    with pytest.raises(SpendCapReached):
-        chat.complete(QUESTION)
-    assert provider_stub.received == []
+    assert ((stop.value.cap, stop.value.logged), provider_stub.received) == (pytest.approx(reported), [])
 
 
 def test_pinned_call_one_cent_below_the_cap_is_sent(tmp_path, provider_stub):

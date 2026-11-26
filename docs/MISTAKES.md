@@ -1,0 +1,95 @@
+# Mistakes
+
+Recurring classes of bug in this repo, one entry per class. Each bug's own root cause is in its
+fix commit (`git log --grep '^Root cause:'`). Maintained by `diagnose`. Correct an entry's
+`Instead` line by hand when it is wrong; leave `Seen` alone.
+
+Status: `candidate` (seen once), `recurring` (seen twice or more, mechanism pending), `encoded`
+(a type, lint rule, helper, check or test now fails on it).
+
+This file also records classes of test mistake: tests that were wrong, slow or bloated rather than code
+that was. Their `Seen` lines cite the tickets whose run-tests rounds hit them, or the test-suite audit of
+2026-11-25 (.epf3/audit/test-debloat-2026-11-25.md) where the class was found by reading rather than by a
+failure. Where an `implement-tests` profile rule caused the class, `Origin` names the rule; that profile
+lives in the epf3-skills repo and changes there.
+
+## real-data-in-gate: a merge-gate test reads the real corpus
+
+Pattern:  a test proves a criterion stated about real data by building or reading the real corpus, so one test costs minutes to hours and gigabytes
+Where:    tests/
+Origin:   guideline (test-author invariant 7 arrived 2026-11-21, after most such tests)
+Instead:  check the code on the smallest hand fixture that fails when it is wrong; a claim about the data is a data fact, held by the recorded run's artifacts, not by a test
+Seen:     #16; #20; #29; #38; #61; #80; #81; #84
+Status:   encoded (the corpus guard in tests/suite_checks.py fails a test that requests corpus_root without the realdata marker, at setup)
+
+## cartesian-params: stacked parametrize tables multiply into same-path cases
+
+Pattern:  stacked `@pytest.mark.parametrize` decorators or parametrized fixtures cross every value of every factor, so most cases walk a path a sibling case already walks
+Where:    tests/
+Origin:   guideline (implement-tests core.md rules 10 and 11: a parametrised table per edge-case section, with no partition rule)
+Instead:  one case per equivalence partition plus its boundary values; add only the factor combinations the spec names, never a full cross
+Seen:     audit 2026-11-25 (2048 of 3877 cases repeat a sibling's coverage path; 36 stacked crosses)
+Status:   encoded (the case budget in tests/suite_checks.py fails collection of a test function over 16 cases unless a spec_combinations marker names the added combinations)
+
+## heavy-setup: one-assertion tests re-run an expensive setup
+
+Pattern:  a function-scoped fixture builds a corpus, a plan or a whole stage run, and each one-assertion test pays for it again
+Where:    tests/p2_assembly/, tests/p1_retrieval/
+Origin:   guideline (one test function per matrix row; the author runs nothing and never sees the cost)
+Instead:  module-scope or build_once the shared build, or build a hand plan small enough that its cost does not matter
+Seen:     audit 2026-11-25 (53 files; the top 50 tests hold 73% of not-slow time)
+Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 30 CPU seconds outside the realdata and p1 tiers; the limit is off while a run measures coverage)
+
+## shape-pin: a test pins a whole shape that a later ticket legitimately grows
+
+Pattern:  full header equality, positional dataclass construction or a table count ("four tables") breaks when a later ticket adds a field, column or table
+Where:    tests/p2_assembly/
+Origin:   guideline (implement-tests python-pytest.md: "Response bodies compared whole against a literal dict where the spec gives the shape")
+Instead:  assert the named fields the ticket's spec items state; compare a whole shape only in the ticket that owns that contract's freeze
+Seen:     #59; #63; #81; #82; #83; #84
+Status:   recurring
+
+## arrangement-misses-condition: the arrangement never reaches the case under test
+
+Pattern:  the test steers a clock, cache key or hand corpus through the wrong seam, so the condition it claims to test never happens and the assertion checks something else
+Where:    tests/
+Origin:   guideline (black-box authoring: the failing-change column is reasoned, never observed)
+Instead:  assert that the arrangement reached the condition (the stop fired, the cache missed, the file exists) before asserting the outcome
+Seen:     #18; #38; #43; #58; #61; #63; #64; #66; #68; #69; #72; #79; #80; #81; #83; #86
+Status:   recurring
+
+## wall-clock-bound: a test asserts a real-time limit
+
+Pattern:  a test fails when real elapsed time passes a bound, so it fails under load and cannot see the regression it was written for
+Where:    tests/
+Origin:   implementation
+Instead:  observe a deterministic count through a seam (passes written, calls made), as #87's D2 ruling did; leave elapsed time to the recorded run
+Seen:     #38; #79; #87
+Status:   recurring
+
+## live-git-state: a test reads the real HEAD or working tree
+
+Pattern:  a test calls current_commit() or git directly, so its result depends on the checkout it runs in and flips on a dirty or rebased tree
+Where:    tests/
+Origin:   implementation
+Instead:  run against a toy repo built from a template, or pass the commit in through the seam
+Seen:     #79; #82; #83; #85
+Status:   recurring (no clean hook point for a mechanism; see the debloat ledger, Q11)
+
+## constant-echo: a test asserts a constant equals its own literal
+
+Pattern:  a test asserts BUDGETS, NODE_CAP, LINE or a seed equals the value the spec states, which fails only when someone edits both and proves no behaviour
+Where:    tests/p2_assembly/
+Origin:   guideline (test-author invariant 1, "A bound in the spec is a literal in the test", read as asserting the constant itself)
+Instead:  observe the bound through behaviour: the input at the bound passes and one over it stops
+Seen:     audit 2026-11-25 (27 files)
+Status:   recurring
+
+## import-frozen-env: a test sets an environment variable a library read at import
+
+Pattern:  a guard takes a library offline (or reconfigures it) by setting an environment variable, but the library froze that variable into a module constant when it was first imported, so the setting changes nothing
+Where:    tests/, experiments/
+Origin:   implementation (huggingface_hub reads HF_HUB_OFFLINE once, at import; p2's preflight already patched the constant, the p1 guards did not)
+Instead:  set the variable and patch the frozen constant together, through one helper (tests/hub_offline.py for Hugging Face)
+Seen:     #95
+Status:   candidate

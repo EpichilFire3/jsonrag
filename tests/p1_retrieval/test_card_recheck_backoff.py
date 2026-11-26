@@ -8,6 +8,7 @@ are the re-check's alone.
 """
 
 import pytest
+from hub_offline import take_hub_offline
 
 from jsonrag import remote
 from jsonrag.remote import ProviderError
@@ -57,7 +58,7 @@ def build_run(tmp_path, stub, backoff):
 def test_recheck_waits_between_attempts_from_the_configured_backoff_base(
     backoff, expected, tmp_path, provider_stub, monkeypatch
 ):
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
     run = build_run(tmp_path, provider_stub, backoff)
     waits = []
     monkeypatch.setattr(remote.time, "sleep", waits.append)

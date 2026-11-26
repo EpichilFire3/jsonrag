@@ -25,9 +25,11 @@ Stage 2a's tables are a stage_2a_tables.Stage2aTables of typed rows, each row ho
 - excluded: 17 deref-control library failures, all on W-BIG, each its own operation, 7 of them on stripe_spec3.json;
   4 deref-control and 2 inline-stub renders over the node cap, on W-GURU.
 - reachability, judged on minified: W-GURU budgeted-1k 0.8125 (39 of 48), pointers 0.2500 (12 of 48), deref-control
-  35 of 35 with 13 renders with no text; W-BIG 16 pointers, all visible except under pointers (4 of 16).
+  35 of 35 with 13 renders with no text; W-BIG 16 pointers, all visible except under pointers (4 of 16). No render is
+  over the line unless a case gives the counts per (workload, policy).
 - shares: the x- share 0.1370 on W-BIG and 0.2180 on W-GURU.
-- fields: no rows (the verdict reads them only for a budgeted-1k convergence cell on another serialisation).
+- fields: no rows unless a case gives them (the verdict reads them only for a budgeted-1k convergence cell on another
+  serialisation).
 - sixth_cell: the plan and the rows both name yaml, over all 524 task operations.
 The ceiling record holds an estimate of 3,650 seconds and a ceiling of 73 minutes (120 percent of 60.8 minutes,
 rounded up), having timed every step stage 2a runs.
@@ -82,6 +84,7 @@ from p2_assembly.stage_2a_tables import (
     Stage2aTables,
 )
 from p2_assembly.stage_2b import CONVERGENCE_STAGE, SIX_CELL_STAGE
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 from p2_assembly.tsv import format_tsv
 from p2_assembly.verdict import Inputs
 
@@ -133,6 +136,8 @@ CEILING = CeilingRecord(
     steps=CEILING_STEPS,
     sample={step: {"w-guru-kennel.yaml": ["POST /llm/000"]} for step in CEILING_STEPS},
     commit="9c1e5d7a3b2f4e6d8c0a1b3d5f7e9a2c4b6d8f0e",
+    maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+    step_seconds=dict(zip(CEILING_STEPS, (1000.0, 1000.0, 650.0, 1000.0), strict=True)),
 )
 
 HYPOTHESES = "Pre-registered hypotheses"
@@ -217,8 +222,10 @@ def build_excluded_rows():
     ]
 
 
-def build_reachability_rows():
-    """Stage 2a's reachability table: one row per workload and policy, judged on minified."""
+def build_reachability_rows(over_the_line=None):
+    """Stage 2a's reachability table: one row per workload and policy, judged on minified, with the renders over the
+    line that over_the_line gives for a (workload, policy), none for the rest."""
+    over_the_line = over_the_line or {}
     counts = [
         (workload, policy, *REACHABILITY_FIGURES.get((workload, policy), (judged, judged, 0)))
         for workload, judged in (("w-big", 16), ("w-guru", 48))
@@ -232,13 +239,15 @@ def build_reachability_rows():
             visible=visible,
             visible_share=visible / pointers,
             no_text=no_text,
+            over_the_line=over_the_line.get((workload, policy), 0),
         )
         for workload, policy, pointers, visible, no_text in counts
     ]
 
 
-def build_tables(tokens):
-    """Stage 2a's six tables as typed rows, the cells table at the counts given."""
+def build_tables(tokens, over_the_line=None, fields=()):
+    """Stage 2a's six tables as typed rows, the cells table at the counts given, the reachability table's renders over
+    the line per (workload, policy) as over_the_line gives them and the fields table holding the rows given."""
     return Stage2aTables(
         cells=build_cell_rows(tokens),
         shares=[
@@ -252,8 +261,8 @@ def build_tables(tokens):
             for workload, (operations, share, identical, over_cap) in SHARE_FIGURES.items()
         ],
         excluded=build_excluded_rows(),
-        fields=[],
-        reachability=build_reachability_rows(),
+        fields=list(fields),
+        reachability=build_reachability_rows(over_the_line),
         sixth_cell=[
             SixthCellRow(
                 rows_sixth="yaml",
@@ -298,6 +307,10 @@ def build_documents(stripe_deref_control_p95, leave_out=()):
             library_failures=library_failures,
             over_cap=over_cap,
             p95_o200k_base=float(p95),
+            median_o200k_base=float(p95) / 2,
+            max_o200k_base=float(p95) * 2,
+            sendable_share=0.75,
+            over_the_line_share=0.125,
         )
         for (document, policy), (operations, library_failures, over_cap, p95) in counts.items()
         if (document, policy) not in leave_out
@@ -317,12 +330,16 @@ def build_inputs(
     state="complete",
     reason="",
     convergence=None,
+    over_the_line=None,
+    fields=(),
 ):
     """The verdict's inputs for a six-cell run over the plan in the state given: graded rows with the effects given
     (and an A/A repeat per anchor row with repeats), then, when a convergence cell is given, its rows on every task and
     model with a status at the convergence stage; stage 2a's rows of the task operations at tokens with changes made
     (rows_of is operation_row_grid.build_operation_rows), the Decision decide makes of them, stage 2a's tables at
-    tokens, the ceiling record, the identical-text task ids given and the per-document p95 rows given."""
+    tokens (their reachability rows holding the renders over the line per (workload, policy) that over_the_line gives,
+    their fields table the FieldRows given), the ceiling record, the identical-text task ids given and the per-document
+    p95 rows given."""
     graded = build_graded_rows(plan, kinds, plan.cells, effects, repeats)
     graded += build_graded_rows(plan, kinds, [convergence], {}) if convergence is not None else []
     measured = rows_of(plan, tokens, changes)
@@ -334,7 +351,7 @@ def build_inputs(
         graded=graded,
         decision=decide(graded, plan, measured, status),
         operation_rows=measured,
-        tables=build_tables(tokens),
+        tables=build_tables(tokens, over_the_line, fields),
         ceiling=CEILING,
         identical_text=frozenset(identical),
         documents=documents,

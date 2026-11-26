@@ -33,34 +33,13 @@ MODELS = [
     pytest.param(GPT_OSS, id="gpt-oss-20b"),
 ]
 
-FIXED_SETTINGS = [
-    pytest.param("temperature", 0, id="temperature-0"),
-    pytest.param("seed", 20261109, id="seed-20261109"),
-    pytest.param("max_tokens", 1024, id="max-tokens-1024"),
-    pytest.param("usage", {"include": True}, id="usage-reporting-on"),
-]
+FIXED_SETTINGS = {"temperature": 0, "seed": 20261109, "max_tokens": 1024, "usage": {"include": True}}
 
-ROUTING_FLAGS = [
-    pytest.param("allow_fallbacks", False, id="fallbacks-off"),
-    pytest.param("require_parameters", True, id="required-parameters-on"),
-    pytest.param("data_collection", "deny", id="data-collection-denied"),
-]
+ROUTING_FLAGS = {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"}
 
-PINNED_ENDPOINTS = [
-    pytest.param(DEEPSEEK, "deepinfra", id="deepseek-on-deepinfra"),
-    pytest.param(GEMMA, "novita", id="gemma-on-novita"),
-    pytest.param(GPT_OSS, "groq", id="gpt-oss-on-groq"),
-]
+PINNED_ENDPOINT = {DEEPSEEK: "deepinfra", GEMMA: "novita", GPT_OSS: "groq"}
 
-PINNED_PRECISIONS = [
-    pytest.param(DEEPSEEK, ["fp8"], id="deepseek-fp8"),
-    pytest.param(GEMMA, ["bf16"], id="gemma-bf16"),
-]
-
-REASONING_OFF_MODELS = [
-    pytest.param(DEEPSEEK, id="deepseek-v4.1-flash"),
-    pytest.param(GEMMA, id="gemma-4-31b"),
-]
+PINNED_PRECISION = {DEEPSEEK: ["fp8"], GEMMA: ["bf16"]}
 
 # (reasoning.enabled, reasoning.effort) for the two documented ways OpenRouter turns reasoning off.
 REASONING_OFF = [(False, None), (None, "none"), (False, "none")]
@@ -103,25 +82,34 @@ def pinned_client(tmp_path, provider_stub, model):
 
 
 @pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize(("key", "expected"), FIXED_SETTINGS)
-def test_pinned_request_carries_the_fixed_setting(key, expected, model, tmp_path, provider_stub):
+def test_pinned_request_carries_the_fixed_body_for_its_model(model, tmp_path, provider_stub):
     chat = pinned_client(tmp_path, provider_stub, model)
     chat.complete(QUESTION)
-    assert provider_stub.received[0].body.get(key) == expected
-
-
-@pytest.mark.parametrize("model", MODELS)
-def test_pinned_request_sends_no_response_format(model, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    assert "response_format" not in provider_stub.received[0].body
-
-
-@pytest.mark.parametrize("model", MODELS)
-def test_pinned_request_names_the_model(model, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    assert provider_stub.received[0].body["model"] == model
+    body = provider_stub.received[0].body
+    routing = body["provider"]
+    reasoning = body["reasoning"]
+    reasoning_is_fixed = (
+        reasoning.get("effort") == "low"
+        if model == GPT_OSS
+        else (reasoning.get("enabled"), reasoning.get("effort")) in REASONING_OFF
+    )
+    assert (
+        {key: body.get(key) for key in FIXED_SETTINGS},
+        "response_format" in body,
+        body["model"],
+        [PINNED_ENDPOINT[model] in name.lower() for name in routing["order"]],
+        {key: routing.get(key) for key in ROUTING_FLAGS},
+        routing.get("quantizations") if model in PINNED_PRECISION else None,
+        reasoning_is_fixed,
+    ) == (
+        FIXED_SETTINGS,
+        False,
+        model,
+        [True],
+        ROUTING_FLAGS,
+        PINNED_PRECISION.get(model),
+        True,
+    )
 
 
 def test_pinned_request_sends_the_messages_in_order(tmp_path, provider_stub):
@@ -135,40 +123,3 @@ def test_pinned_request_sends_the_messages_in_order(tmp_path, provider_stub):
         {"role": "system", "content": "Answer with one HTTP method and path."},
         {"role": "user", "content": "Which operation lists the pets?"},
     ]
-
-
-@pytest.mark.parametrize(("model", "provider_name"), PINNED_ENDPOINTS)
-def test_pinned_request_routing_names_the_model_one_endpoint(model, provider_name, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    order = provider_stub.received[0].body["provider"]["order"]
-    assert [provider_name in name.lower() for name in order] == [True]
-
-
-@pytest.mark.parametrize("model", MODELS)
-@pytest.mark.parametrize(("key", "expected"), ROUTING_FLAGS)
-def test_pinned_request_routing_sets_the_fixed_flag(key, expected, model, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    assert provider_stub.received[0].body["provider"].get(key) == expected
-
-
-@pytest.mark.parametrize(("model", "quantizations"), PINNED_PRECISIONS)
-def test_pinned_request_routing_pins_the_endpoint_precision(model, quantizations, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    assert provider_stub.received[0].body["provider"].get("quantizations") == quantizations
-
-
-@pytest.mark.parametrize("model", REASONING_OFF_MODELS)
-def test_pinned_request_disables_reasoning(model, tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, model)
-    chat.complete(QUESTION)
-    reasoning = provider_stub.received[0].body["reasoning"]
-    assert (reasoning.get("enabled"), reasoning.get("effort")) in REASONING_OFF
-
-
-def test_pinned_request_sets_low_reasoning_effort_for_gpt_oss(tmp_path, provider_stub):
-    chat = pinned_client(tmp_path, provider_stub, GPT_OSS)
-    chat.complete(QUESTION)
-    assert provider_stub.received[0].body["reasoning"].get("effort") == "low"

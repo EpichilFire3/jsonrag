@@ -30,7 +30,6 @@ minutes.
 import pytest
 
 from p2_assembly.ceiling import (
-    SEED,
     CeilingError,
     CeilingRecord,
     TimedStep,
@@ -40,6 +39,7 @@ from p2_assembly.ceiling import (
     read_ceiling,
     write_record,
 )
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES
 
 COMMIT = "6303862f4b1e0c2d9a7b5e3f1c8d6a4b2e0f9c7d"
 
@@ -148,6 +148,8 @@ def hand_record(steps):
         steps=steps,
         sample={"tables": {"a.json": ["a-1", "a-2", "a-3", "a-4"], "b.json": ["b-07", "b-19", "b-42"]}},
         commit=COMMIT,
+        maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        step_seconds=dict.fromkeys(steps, 312.0),
     )
 
 
@@ -160,6 +162,7 @@ def hand_record(steps):
         pytest.param(600.0, 12, id="ten-minutes-gives-twelve"),
         pytest.param(610.0, 13, id="part-of-a-minute-rounds-up"),
         pytest.param(1.0, 1, id="one-second-gives-one-minute"),
+        pytest.param(15000.0, 300, id="estimate-250-minutes-gives-the-300-minute-stage-2a-maximum"),
     ],
 )
 def test_ceiling_is_120_percent_of_the_estimate_rounded_up_to_the_whole_minute(estimate_seconds, minutes):
@@ -168,30 +171,18 @@ def test_ceiling_is_120_percent_of_the_estimate_rounded_up_to_the_whole_minute(e
 
 SAMPLE_SIZES = [
     pytest.param(1, 1, id="one-unit-gives-1"),
-    pytest.param(2, 1, id="two-units-give-1"),
     pytest.param(10, 1, id="ten-units-exactly-10-percent-give-1"),
     pytest.param(11, 2, id="eleven-units-round-up-to-2"),
-    pytest.param(20, 2, id="twenty-units-exactly-10-percent-give-2"),
-    pytest.param(21, 3, id="twenty-one-units-round-up-to-3"),
-    pytest.param(30, 3, id="thirty-units-give-3"),
-    pytest.param(31, 4, id="thirty-one-units-round-up-to-4"),
-    pytest.param(45, 5, id="45-operations-gives-5"),
-    pytest.param(60, 6, id="sixty-units-give-6"),
     pytest.param(100, 10, id="one-hundred-units-give-10"),
     pytest.param(101, 11, id="one-hundred-and-one-units-round-up-to-11"),
 ]
 
 
 @pytest.mark.parametrize(("count", "size"), SAMPLE_SIZES)
-def test_sample_of_a_document_is_10_percent_of_its_units_rounded_up(count, size):
-    assert len(draw_sample(OPERATIONS[:count])) == size
-
-
-@pytest.mark.parametrize(("count", "size"), SAMPLE_SIZES)
-def test_sample_draws_distinct_units_of_the_document(count, size):
+def test_sample_of_a_document_is_10_percent_of_its_units_rounded_up_drawn_distinct(count, size):
     units = OPERATIONS[:count]
     sample = draw_sample(units)
-    assert (len(set(sample)), set(sample) <= set(units)) == (size, True)
+    assert (len(sample), len(set(sample)), set(sample) <= set(units)) == (size, size, True)
 
 
 def test_sample_of_a_one_unit_document_is_that_unit():
@@ -200,10 +191,6 @@ def test_sample_of_a_one_unit_document_is_that_unit():
 
 def test_sample_draw_is_repeatable():
     assert draw_sample(ONE_HUNDRED) == draw_sample(list(ONE_HUNDRED))
-
-
-def test_sample_seed_is_the_card_seed():
-    assert SEED == 20261109
 
 
 def test_estimate_of_the_tables_step_times_5_of_a_documents_45_operations(forty_five_and_one):

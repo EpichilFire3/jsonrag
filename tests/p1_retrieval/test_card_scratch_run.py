@@ -2,13 +2,15 @@
 embedding re-check pointed at the loopback provider stub (ticket #31, criteria 1 to 5, 8 to 13 and 16;
 .spec/p1-retrieval-build.md, Behaviour 9 to 13, Failure 18, 19 and 21, Data flow steps 1 to 9).
 
-Each run reads the built corpus for real, narrowed by the configuration's [scratch] table to a slice
-chosen here from the corpus files themselves: the four W-GURU documents with the fewest operations
-above 10 (so every chosen query is in the card's decision set, Addendum 1 D), the W-REST document with
-the fewest operations, the W-SOC domain with the fewest operations among those holding two or more
-service files, no W-BIG document, three queries per document, and seven grid cells over three index
-builds, the control cell and operation + full + dense among them. An operation is /paths/<path>/<method>
-for the eight HTTP methods, a path key starting with x- being an extension (R13 a, R17 f).
+Each run reads a hand-written corpus under a temporary root, which the run finds through p1_retrieval.run.CORPUS,
+narrowed by the configuration's [scratch] table to a slice chosen here from the corpus files themselves: the four
+W-GURU documents with the fewest operations above 10 (so every chosen query is in the card's decision set, Addendum 1
+D; the corpus holds four, of 11 to 14 operations), the W-REST document with the fewest operations, the W-SOC domain
+with the fewest operations among those holding two or more service files, no W-BIG document, three queries per
+document, and seven grid cells over three index builds, the control cell and operation + full + dense among them. An
+operation is /paths/<path>/<method> for the eight HTTP methods, a path key starting with x- being an extension (R13 a,
+R17 f). The corpus is the shape of the built one, in miniature: W-GURU's and W-BIG's four query files and sample.json,
+W-REST's queries and document, and W-SOC's domain of two service files with gold_ops_resolved.jsonl.
 
 Four runs share one temporary embedding cache, in order: the normal run (cold); the projection run,
 whose stub prices the first re-check reply at USD 2.40 and every later one at 0, so the logged total is
@@ -35,7 +37,7 @@ projection without W-BIG is under the cap, and the projection with W-BIG, priced
 its tokens, is over it. The W-BIG part is dropped and reported and the re-check goes on (card, Addendum
 1 D; implementer ruling "within the cap is strictly under it"). The run's confirmation runs W-BIG per
 specification and under the W-BIG union. Embedding the W-BIG document locally with bge-small took
-952 s (ticket #37), and no assertion here reads what those vectors rank. So before the W-BIG run, the
+952 s on the real document (ticket #37), and no assertion here reads what those vectors rank. So before the W-BIG run, the
 shared cache gets a seeded unit vector under the local embedder's real key for every text the run
 embeds locally. Those are the document-mode texts the confirmation cuts from that document, for each
 build of the normal run's confirmation cells with a dense or hybrid cell, at the normal run's window,
@@ -68,6 +70,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import yaml
+from hub_offline import take_hub_offline
 
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
@@ -78,6 +81,9 @@ from jsonrag_eval.runs import RunRefused
 from p1_retrieval.decision import COMPARATOR, CONTROL
 from p1_retrieval.indexes import Build, Piece
 from p1_retrieval.run import run_card
+
+# The runs chain, so one worker builds each run once (#78).
+pytestmark = pytest.mark.xdist_group("p1-scratch-run")
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 QUERIES_PER_DOCUMENT = 3
@@ -175,14 +181,100 @@ def parse_document(directory, name):
     return yaml.load((directory / name).read_text(encoding="utf-8"), Loader=yaml.CSafeLoader)
 
 
+def build_operation(tag, number):
+    return {
+        "operationId": f"{tag}{number}",
+        "summary": f"{tag} operation {number}",
+        "description": f"Reads the {tag} record number {number}.",
+        "responses": {"200": {"description": "ok"}},
+    }
+
+
+def build_document(tag, operations):
+    """An OpenAPI document of `operations` GET operations, /<tag>/item0 and on."""
+    paths = {f"/{tag}/item{number}": {"get": build_operation(tag, number)} for number in range(operations)}
+    return {"openapi": "3.0.3", "info": {"title": tag, "version": "1.0.0"}, "paths": paths}
+
+
+def write_jsonl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def write_workload(root, workload, documents, style, *, meta=False, equiv=False):
+    """A workload of the documents given, each as (name, operations): the document's file and three queries on its first
+    three operations, ids <workload>-0001 and on, with the metadata and equivalents files the loader reads for it."""
+    directory = root / workload
+    rows = []
+    for name, operations in documents:
+        tag = name.removesuffix(".json")
+        (directory / name).parent.mkdir(parents=True, exist_ok=True)
+        (directory / name).write_text(json.dumps(build_document(tag, operations)), encoding="utf-8")
+        rows += [
+            {
+                "id": f"{workload}-{len(rows) + number + 1:04d}",
+                "workload": workload,
+                "doc": name,
+                "style": style[number % len(style)],
+                "query": f"read the {tag} record number {number}",
+                "gold_ops": [["GET", f"/{tag}/item{number}"]],
+                "gold_pointer": None,
+            }
+            for number in range(QUERIES_PER_DOCUMENT)
+        ]
+    write_jsonl(directory / "queries.jsonl", rows)
+    if meta:
+        write_jsonl(directory / "query_meta.jsonl", [{"id": row["id"], "kind": "op", "persona": None} for row in rows])
+    if equiv:
+        write_jsonl(directory / "gold_equiv.jsonl", [{"id": row["id"], "equiv": [[]]} for row in rows])
+    return rows
+
+
+@pytest.fixture(scope="module", autouse=True)
+def hand_corpus(tmp_path_factory):
+    """The hand-written corpus (module docstring), which p1_retrieval.run reads for the whole module."""
+    root = tmp_path_factory.mktemp("hand-corpus")
+    guru = [(f"guru-{letter}.json", operations) for letter, operations in zip("abcd", (14, 13, 12, 11), strict=True)]
+    write_workload(root, "w-guru", guru, ("llm", "llm", "human"), meta=True, equiv=True)
+    sample = {"docs": [{"doc": name, "quartile": 1 + index} for index, (name, _) in enumerate(guru)]}
+    (root / "w-guru" / "sample.json").write_text(json.dumps({**sample, "expansion_2026_11_11": {"docs": []}}))
+    write_workload(root, "w-rest", [("rest-a.json", 3)], ("benchmark",))
+    write_workload(root, "w-big", [("big-a.json", 5)], ("llm",), meta=True, equiv=True)
+    for service, operations in (("svc1", 3), ("svc2", 2)):
+        path = root / "w-soc" / "domain-a" / service / "openapi.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(build_document(f"soc-{service}", operations)), encoding="utf-8")
+    soc_rows = [
+        {
+            "id": f"w-soc-{number + 1:04d}",
+            "workload": "w-soc",
+            "doc": "domain-a",
+            "style": "benchmark",
+            "query": f"read the soc-svc1 record number {number}",
+            "gold_ops": [["GET", f"/soc-svc1/item{number}"]],
+            "gold_pointer": None,
+        }
+        for number in range(QUERIES_PER_DOCUMENT)
+    ]
+    write_jsonl(root / "w-soc" / "queries.jsonl", soc_rows)
+    resolved = [
+        {"id": row["id"], "gold": [{"op": row["gold_ops"][0], "service_files": ["domain-a/svc1/openapi.json"]}]}
+        for row in soc_rows
+    ]
+    write_jsonl(root / "w-soc" / "gold_ops_resolved.jsonl", resolved)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("p1_retrieval.run.CORPUS", str(root))
+        yield root
+
+
 @pytest.fixture(scope="module")
-def corpus_slice(corpus_root):
+def corpus_slice(hand_corpus):
     """The scratch slice's documents by workload, and the operations each counts (module docstring)."""
-    guru = workload_directory(corpus_root, "w-guru")
+    guru = workload_directory(hand_corpus, "w-guru")
     guru_operations = {name: count_operations(parse_document(guru, name)) for name in documents_of(guru)}
-    rest = workload_directory(corpus_root, "w-rest")
+    rest = workload_directory(hand_corpus, "w-rest")
     rest_operations = {name: count_operations(parse_document(rest, name)) for name in documents_of(rest)}
-    soc = workload_directory(corpus_root, "w-soc")
+    soc = workload_directory(hand_corpus, "w-soc")
     soc_files = {name: sorted((soc / name).rglob("openapi.json")) for name in documents_of(soc)}
     soc_operations = {
         name: sum(count_operations(json.loads(path.read_text(encoding="utf-8"))) for path in files)
@@ -298,7 +390,7 @@ def guard(patch, off_machine):
     patch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
     patch.setattr(builtins, "input", ask_person)
     patch.setattr("sys.stdin", io.StringIO(""))
-    patch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(patch)
 
 
 def price_replies(stub, costs):
@@ -375,6 +467,10 @@ def scratch_run(
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
+            # huggingface_hub fetches its agent registry from the Hub on a process's first call once the cached copy
+            # is a day old, so each run meets an unfetched one: otherwise the guard is tested about once a day (#95).
+            patch.setattr("huggingface_hub.constants.AGENT_HARNESSES_PATH", str(workspace / "agent-harnesses.json"))
+            patch.setattr("huggingface_hub.utils._detect_agent._registry", None)
             patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_LIMIT_STEP_SECONDS))
             if arrange_run is not None:
                 arrange_run(patch)
@@ -410,9 +506,7 @@ def projection_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding
 
 @pytest.fixture(scope="module")
 def failing_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, normal_run):
-    return scratch_run(
-        tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, "failing", fail_first_batch
-    )
+    return scratch_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache, "failing", fail_first_batch)
 
 
 @pytest.fixture(scope="module")
@@ -430,19 +524,19 @@ def cap_run(tmp_path_factory, make_provider_stub, corpus_slice, embedding_cache,
 
 
 @pytest.fixture(scope="module")
-def w_big_document(corpus_root):
+def w_big_document(hand_corpus):
     """The W-BIG document with the fewest operations."""
-    big = workload_directory(corpus_root, "w-big")
+    big = workload_directory(hand_corpus, "w-big")
     return min((count_operations(load(big, name).document), name) for name in documents_of(big))[1]
 
 
 @pytest.fixture(scope="module")
-def w_big_cached(corpus_root, build_loaded, bge_small, embedding_cache, normal_run, w_big_document):
+def w_big_cached(hand_corpus, build_loaded, bge_small, embedding_cache, normal_run, w_big_document):
     """The shared cache, also holding a seeded unit vector under bge-small's key for every text the
     W-BIG run embeds locally: the document-mode texts of each confirmation build with a dense or hybrid
     cell, cut from the W-BIG document, and the query-mode text of each of that document's W-BIG queries
     (Bundle, round 2, a to e). Only keys the cache lacks are put (module docstring)."""
-    root = corpus_root / "w-big"
+    root = hand_corpus / "w-big"
     graph = build_loaded(root, w_big_document, OpenApiAdapter(root=root)).graph
     window = normal_run.outcome.measured["window"]
     embedding = {
@@ -451,11 +545,9 @@ def w_big_cached(corpus_root, build_loaded, bge_small, embedding_cache, normal_r
         if summary.cell.retriever in REMOTE_RETRIEVERS
     }
     builds = sorted(embedding, key=lambda build: build.id)
-    documents = dict.fromkeys(
-        text for build in builds for entry in Piece(build, graph, window).texts for text in entry
-    )
+    documents = dict.fromkeys(text for build in builds for entry in Piece(build, graph, window).texts for text in entry)
     queries = dict.fromkeys(
-        query.text for query in load_queries("w-big", root=corpus_root) if query.doc == w_big_document
+        query.text for query in load_queries("w-big", root=hand_corpus) if query.doc == w_big_document
     )
     cache = FileEmbeddingCache(embedding_cache)
     keys = [
@@ -652,9 +744,7 @@ def test_pool_of_one_answers_each_w_guru_query_as_its_own_scope_does(cell, norma
     [pytest.param("w-guru", "grid", id="w-guru"), pytest.param("w-rest", "confirmation", id="w-rest")],
 )
 def test_single_document_row_counts_the_operations_of_its_own_document(workload, stage, normal_run, corpus_slice):
-    counted = {
-        (row.document, row.doc_ops) for row in normal_run.outcome.rows[stage] if row.workload == workload
-    }
+    counted = {(row.document, row.doc_ops) for row in normal_run.outcome.rows[stage] if row.workload == workload}
     assert counted == set(corpus_slice.operations[workload].items())
 
 

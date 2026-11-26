@@ -76,22 +76,11 @@ ZERO_CANDIDATE_SCOPES = [
 
 
 @pytest.mark.parametrize(("pointer_sets", "query", "every", "extracted"), ZERO_CANDIDATE_SCOPES)
-def test_filter_leaving_zero_candidates_reruns_the_query_over_every_candidate(
-    pets_filter, pointer_sets, query, every, extracted
-):
-    assert sorted(pets_filter(pointer_sets).select(query).candidates) == every
-
-
-@pytest.mark.parametrize(("pointer_sets", "query", "every", "extracted"), ZERO_CANDIDATE_SCOPES)
-def test_filter_leaving_zero_candidates_flags_the_rerun(pets_filter, pointer_sets, query, every, extracted):
-    assert pets_filter(pointer_sets).select(query).is_rerun is True
-
-
-@pytest.mark.parametrize(("pointer_sets", "query", "every", "extracted"), ZERO_CANDIDATE_SCOPES)
-def test_rerun_record_still_says_what_was_extracted(
+def test_filter_leaving_zero_candidates_reruns_over_every_candidate_and_still_says_what_it_extracted(
     pets_filter, extracted_values, pointer_sets, query, every, extracted
 ):
-    assert extracted_values(pets_filter(pointer_sets).select(query)) == extracted
+    selection = pets_filter(pointer_sets).select(query)
+    assert (sorted(selection.candidates), selection.is_rerun, extracted_values(selection)) == (every, True, extracted)
 
 
 @pytest.mark.parametrize(

@@ -19,9 +19,10 @@ analysis_pairs.tsv, analysis_simple_effects.tsv, analysis_models.tsv).
 import subprocess
 
 import pytest
-from pydantic import ValidationError
+from hub_offline import take_hub_offline
+from run_files import list_verdict_files, parse_manifest
 
-from jsonrag_eval.contracts import FailedCell, RunManifest
+from jsonrag_eval.contracts import FailedCell
 from jsonrag_eval.runs import RunEnd, RunPermit
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.decision import COMPARATOR
@@ -52,13 +53,6 @@ def read_head(repo):
     ).stdout.strip()
 
 
-def parse_manifest(content):
-    try:
-        return RunManifest.model_validate_json(content)
-    except ValidationError:
-        return None
-
-
 def read_manifest_statuses(directory):
     """The status of every manifest written under the directory."""
     manifests = [
@@ -69,10 +63,6 @@ def read_manifest_statuses(directory):
     return [manifest.status for manifest in manifests if manifest is not None]
 
 
-def list_verdict_files(directory):
-    return sorted(path.name for path in directory.rglob("*") if path.is_file() and "verdict" in path.name.lower())
-
-
 def list_analysis_outputs(directory):
     return sorted(path.name for path in directory.rglob("analysis_*") if path.is_file())
 
@@ -80,7 +70,7 @@ def list_analysis_outputs(directory):
 @pytest.fixture
 def end_run(tmp_path, run_directory, provider_stub, run_end_fields, monkeypatch):
     """Record one ending of a card run into run_directory and return what record returned."""
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
     keys = tmp_path / "keys.env"
     keys.write_text("RECHECK_API_KEY=sk-stub-recheck\n", encoding="utf-8")
     config = Config(
@@ -115,29 +105,13 @@ def end_run(tmp_path, run_directory, provider_stub, run_end_fields, monkeypatch)
 
 
 @pytest.mark.parametrize(("status", "changes", "failed", "manifest_status"), ENDINGS)
-def test_recorded_run_that_did_not_complete_keeps_its_status(status, changes, failed, manifest_status, end_run):
-    assert end_run(status, changes, failed).status == manifest_status
-
-
-@pytest.mark.parametrize(("status", "changes", "failed", "manifest_status"), ENDINGS)
-def test_recorded_run_that_did_not_complete_writes_a_manifest_with_its_status(
+def test_recorded_run_that_did_not_complete_keeps_its_status_and_writes_no_verdict_or_analysis(
     status, changes, failed, manifest_status, end_run, run_directory
 ):
-    end_run(status, changes, failed)
-    assert read_manifest_statuses(run_directory) == [manifest_status]
-
-
-@pytest.mark.parametrize(("status", "changes", "failed", "manifest_status"), ENDINGS)
-def test_recorded_run_that_did_not_complete_writes_no_verdict(
-    status, changes, failed, manifest_status, end_run, run_directory
-):
-    end_run(status, changes, failed)
-    assert list_verdict_files(run_directory) == []
-
-
-@pytest.mark.parametrize(("status", "changes", "failed", "manifest_status"), ENDINGS)
-def test_recorded_run_that_did_not_complete_runs_no_analysis(
-    status, changes, failed, manifest_status, end_run, run_directory
-):
-    end_run(status, changes, failed)
-    assert list_analysis_outputs(run_directory) == []
+    manifest = end_run(status, changes, failed)
+    assert (
+        manifest.status,
+        read_manifest_statuses(run_directory),
+        list_verdict_files(run_directory),
+        list_analysis_outputs(run_directory),
+    ) == (manifest_status, [manifest_status], [], [])

@@ -51,6 +51,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from pairing import paired
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
 from jsonrag.protocols import CacheKey
@@ -115,7 +116,7 @@ TEXT_SETS = [
         id="cjk-right-to-left-and-both-normal-forms-of-an-accent",
     ),
     pytest.param(
-        ["family \U0001f468‍\U0001f469‍\U0001f467", "zero​width"],
+        ["family \U0001f468‍\U0001f469‍\U0001f467", "zero\u200bwidth"],
         id="emoji-with-joiners-and-zero-width-space",
     ),
     pytest.param(
@@ -307,8 +308,7 @@ def cpu_rows(bge_small_at_pinned_revision):
     return embed
 
 
-@pytest.mark.parametrize("mode", INPUT_MODES)
-@pytest.mark.parametrize("workload", RESTRICTED_WORKLOADS)
+@pytest.mark.parametrize(("workload", "mode"), paired(RESTRICTED_WORKLOADS, INPUT_MODES))
 def test_filler_upload_of_restricted_content_raises_before_anything_is_sent(
     build_filler, kaggle, no_hosted_endpoint, workload, mode
 ):
@@ -452,6 +452,8 @@ def test_filler_download_of_a_repeated_text_caches_its_kernel_vector(
     assert as_lists(FileEmbeddingCache(cache_root).get(keys)) == approximately(rows)
 
 
+# Embeds a 200-text sample on the real model: over 20 CPU seconds, so it runs on request, with --realdata.
+@pytest.mark.realdata
 def test_filler_download_caches_every_text_of_a_fill_larger_than_the_sample(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):
@@ -516,6 +518,8 @@ def test_filler_download_refuses_kernel_vectors_that_disagree_with_the_cpu(
     assert holds_kernel_rows(cache_root, THREE_TEXT_KEYS, rows) == [False, False, False]
 
 
+# Embeds a 200-text sample on the real model: over 20 CPU seconds, so it runs on request, with --realdata.
+@pytest.mark.realdata
 def test_filler_download_compares_every_text_of_a_200_text_fill(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):

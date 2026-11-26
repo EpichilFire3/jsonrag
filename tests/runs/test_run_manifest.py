@@ -159,11 +159,13 @@ def test_recorded_run_manifest_holds_the_start_commit(toy_repo, run_directory, r
 
 
 def test_recorded_run_manifest_holds_the_schema_version_of_each_data_contract(
-    toy_repo, run_directory, run_end_fields, read_version, data_contract
+    toy_repo, run_directory, run_end_fields, read_version, data_contracts
 ):
     permit = RunPermit(commit=toy_repo.head())
     manifest = finish_run(toy_repo.path, run_directory, RunEnd(**run_end_fields()), permit=permit)
-    assert manifest.schema_versions.get(data_contract.__name__) == read_version(data_contract)
+    assert {contract.__name__: manifest.schema_versions.get(contract.__name__) for contract in data_contracts} == {
+        contract.__name__: read_version(contract) for contract in data_contracts
+    }
 
 
 @pytest.mark.parametrize(

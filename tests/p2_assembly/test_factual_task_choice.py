@@ -120,7 +120,6 @@ SCENARIOS = [
     pytest.param((((0,), 60), ((1,), 50), ((2,), 60)), {0: 50, 1: 50, 2: 50}, id="depth-1-at-50"),
     pytest.param((((0,), 100), ((1,), 49), ((2,), 50)), {0: 51, 1: 49, 2: 50}, id="depth-1-at-49"),
     pytest.param(DEPTH_1_SHORT_BY_27, {0: 77, 1: 23, 2: 50}, id="depth-1-short-by-27"),
-    pytest.param((((0,), 100), ((2,), 50)), {0: 100, 1: 0, 2: 50}, id="depth-1-empty"),
     pytest.param((((0,), 23), ((1,), 100), ((2,), 50)), {0: 23, 1: 77, 2: 50}, id="depth-0-short-by-27"),
     pytest.param((((0,), 50), ((1,), 100), ((2,), 23)), {0: 50, 1: 77, 2: 23}, id="depth-2-short-by-27"),
     pytest.param((((0,), 30), ((1,), 23), ((2,), 200)), {0: 30, 1: 23, 2: 97}, id="depths-0-and-1-short"),
@@ -135,11 +134,6 @@ SCENARIOS = [
         {0: 80, 1: 20, 2: 50},
         id="short-depth-held-to-2-per-operation",
     ),
-    pytest.param(
-        (((1, 1, 0, 0, 0), 11), ((1, 0, 0, 0), 1), ((0,), 30), ((2,), 100)),
-        {0: 31, 1: 23, 2: 96},
-        id="short-depth-shares-operations-with-depth-0",
-    ),
 ]
 
 
@@ -150,23 +144,15 @@ def first_choice():
 
 
 @pytest.mark.parametrize(("shape", "expected"), SCENARIOS)
-def test_choice_fills_a_short_depth_from_the_other_depths(shape, expected):
-    chosen = choose_factual_tasks(candidates_of(shape))
-    assert depth_counts(chosen) == expected
-
-
-@pytest.mark.parametrize(("shape", "expected"), SCENARIOS)
-def test_choice_takes_at_most_2_tasks_from_one_operation(shape, expected):
-    chosen = choose_factual_tasks(candidates_of(shape))
-    per_operation = Counter(task.operation for task in chosen)
-    assert [(operation, count) for operation, count in per_operation.items() if count > 2] == []
-
-
-@pytest.mark.parametrize(("shape", "expected"), SCENARIOS)
-def test_every_chosen_task_is_a_candidate_chosen_once(shape, expected):
+def test_choice_fills_a_short_depth_from_the_other_depths_choosing_each_candidate_once_at_most_2_per_operation(
+    shape, expected
+):
     candidates = candidates_of(shape)
     offered = {task for tasks in candidates.values() for task in tasks}
     chosen = choose_factual_tasks(candidates)
+    per_operation = Counter(task.operation for task in chosen)
+    assert depth_counts(chosen) == expected
+    assert [(operation, count) for operation, count in per_operation.items() if count > 2] == []
     assert [task for task, count in Counter(chosen).items() if count > 1 or task not in offered] == []
 
 

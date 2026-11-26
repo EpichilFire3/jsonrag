@@ -17,83 +17,51 @@ flat-paths passes, the one value it is asserted to pass on.
 """
 
 import pytest
+from pairing import paired
 
 from p2_assembly.serialisations import SERIALISATIONS, is_round_trip, write
 
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 LOSSLESS = ["pretty", "minified", "unquoted"]
+JSON_SERIALISATIONS = ["pretty", "minified"]
 
 DOG = {"name": "Biscuit the beagle", "breed": "whippet-longcoat", "tags": ["gentle", "small"]}
 
 VALUES = [
-    # Collections and nested empties.
+    # One row per class of the edge-case checklist, with its boundary where it has one; unquoted is written by hand.
     pytest.param({"edge": {}}, id="empty-object"),
-    pytest.param({"edge": []}, id="empty-array"),
     pytest.param({"edge": [{}, [], {"inner": []}]}, id="nested-empties"),
-    pytest.param({"edge": ["same", "same"]}, id="duplicate-items"),
     pytest.param({"edge": [1, "1", None, "null", True, "true", 1.5, "1.5"]}, id="scalars-beside-their-look-alikes"),
     pytest.param({"a": {"b": {"c": [[["deep"]]]}}}, id="deep-nesting"),
-    # Absence and nullness: present values, not absence.
-    pytest.param({"edge": None}, id="null"),
-    pytest.param({"edge": True}, id="true"),
-    pytest.param({"edge": False}, id="false"),
     pytest.param({"edge": ""}, id="empty-string"),
-    # Numbers.
-    pytest.param({"edge": 0}, id="zero"),
-    pytest.param({"edge": -1}, id="minus-one"),
-    pytest.param({"edge": 1.5}, id="decimal"),
-    pytest.param({"edge": 0.1}, id="point-one"),
     pytest.param({"edge": 1e-07}, id="small-exponent"),
     pytest.param({"edge": 9007199254740993}, id="above-2-53"),
-    pytest.param({"edge": -9007199254740993}, id="below-minus-2-53"),
-    # Strings: blanks and look-alikes.
-    pytest.param({"edge": " "}, id="one-space"),
-    pytest.param({"edge": " \t "}, id="whitespace-only"),
     pytest.param({"edge": " padded "}, id="leading-and-trailing-blanks"),
-    pytest.param({"edge": "null"}, id="string-null"),
-    pytest.param({"edge": "true"}, id="string-true"),
-    pytest.param({"edge": "false"}, id="string-false"),
-    pytest.param({"edge": "None"}, id="string-none"),
-    pytest.param({"edge": "0"}, id="string-zero"),
-    pytest.param({"edge": "-1.5"}, id="numeric-string"),
-    pytest.param({"edge": "1e3"}, id="exponent-string"),
-    # Strings: unicode.
-    pytest.param({"edge": "café"}, id="accented-nfc"),
     pytest.param({"edge": "café"}, id="accented-nfd-combining"),
-    pytest.param({"edge": "東京"}, id="cjk"),
-    pytest.param({"edge": "مرحبا"}, id="right-to-left"),
     pytest.param({"edge": "\U0001f469‍\U0001f469‍\U0001f467"}, id="emoji-with-joiners"),
-    pytest.param({"edge": "a\N{ZERO WIDTH SPACE}b"}, id="zero-width-space"),
-    # Strings: control characters, quotes and escapes.
     pytest.param({"edge": "line\nbreak"}, id="newline"),
-    pytest.param({"edge": "carriage\rreturn"}, id="carriage-return"),
-    pytest.param({"edge": "tab\there"}, id="tab"),
+    pytest.param({"edge": 'say "hi" back\\slash'}, id="quotes-and-backslash"),
     pytest.param({"edge": "nul\x00byte"}, id="null-byte"),
-    pytest.param({"edge": 'say "hi"'}, id="double-quotes"),
-    pytest.param({"edge": "it's"}, id="apostrophe"),
-    pytest.param({"edge": "back\\slash"}, id="backslash"),
-    # Strings: structural characters of the notations, and interpolation payloads stored as data.
-    pytest.param({"edge": "{brace}"}, id="braces"),
-    pytest.param({"edge": "[bracket]"}, id="brackets"),
-    pytest.param({"edge": "a,b"}, id="comma"),
-    pytest.param({"edge": "a:b"}, id="colon"),
-    pytest.param({"edge": "#/components/schemas/Dog"}, id="reference-pointer"),
     pytest.param({"edge": "<b>bold</b> %s {0}; DROP TABLE dogs;--"}, id="interpolation-payloads"),
-    pytest.param({"edge": "x" * 5000}, id="five-thousand-characters"),
-    # Keys.
-    pytest.param({"": "empty key"}, id="empty-key"),
-    pytest.param({" spaced key ": "v"}, id="key-with-blanks"),
-    pytest.param({"a,b": "v"}, id="key-with-comma"),
-    pytest.param({"a:b": "v"}, id="key-with-colon"),
-    pytest.param({"{brace}": "v"}, id="key-with-braces"),
-    pytest.param({"[0]": "v"}, id="key-with-brackets"),
-    pytest.param({"0": "digit key"}, id="digit-key"),
-    pytest.param({"null": "v"}, id="keyword-key"),
-    pytest.param({"line\nbreak": "v"}, id="key-with-newline"),
-    pytest.param({'quote"d': "v"}, id="key-with-double-quote"),
-    pytest.param({"x-café 東京": "v"}, id="unicode-x-key"),
-    pytest.param({"$ref": "#/components/schemas/Dog"}, id="ref-key"),
-    pytest.param({"x-rate-limit-tier": "gold-plan", "example": {"name": "Rex"}}, id="x-key-and-example"),
+    pytest.param(
+        {"edge": ["a,b", "a:b", "[bracket]", "{brace}", "#/components/schemas/Dog"]}, id="structural-characters"
+    ),
+    pytest.param(
+        {
+            "": 1,
+            " spaced ": 2,
+            "a,b": 3,
+            "a:b": 4,
+            "{brace}": 5,
+            "[0]": 6,
+            "0": 7,
+            "null": 8,
+            "line\nbreak": 9,
+            'quote"d': 10,
+            "$ref": 11,
+        },
+        id="keys-the-notation-must-escape",
+    ),
 ]
 
 # Pairs a lossless notation must tell apart: text written for the first must not read back as the second.
@@ -133,21 +101,30 @@ def test_serialisations_are_the_six_the_card_names():
 
 
 @pytest.mark.parametrize("value", VALUES)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
-def test_lossless_serialisation_reads_back_to_the_value(serialisation, value):
-    text = write(value, serialisation)
-    assert is_round_trip(text, value, serialisation) is True
+def test_unquoted_reads_back_to_the_value(value):
+    # Pretty and minified are json.dumps and json.loads, so one value stands for the value factor there; unquoted is
+    # written by hand, so it carries the whole edge-case checklist.
+    assert is_round_trip(write(value, "unquoted"), value, "unquoted") is True
+
+
+@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+def test_json_serialisation_reads_back_to_the_value(serialisation):
+    value = {"edge": [1, "1", None, "null", True, "true", 1.5, "1.5"]}
+    assert is_round_trip(write(value, serialisation), value, serialisation) is True
 
 
 @pytest.mark.parametrize(("value", "look_alike"), LOOK_ALIKES)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
-def test_lossless_serialisation_keeps_look_alike_values_apart(serialisation, value, look_alike):
-    text = write(value, serialisation)
-    assert is_round_trip(text, look_alike, serialisation) is False
+def test_unquoted_keeps_look_alike_values_apart(value, look_alike):
+    assert is_round_trip(write(value, "unquoted"), look_alike, "unquoted") is False
 
 
-@pytest.mark.parametrize("other", OTHER_DOGS)
-@pytest.mark.parametrize("serialisation", SIX)
+@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+def test_json_serialisation_keeps_a_look_alike_value_apart(serialisation):
+    text = write({"edge": "0"}, serialisation)
+    assert is_round_trip(text, {"edge": 0}, serialisation) is False
+
+
+@pytest.mark.parametrize(("other", "serialisation"), paired(OTHER_DOGS, SIX))
 def test_round_trip_check_fails_for_a_different_value(serialisation, other):
     text = write(DOG, serialisation)
     assert is_round_trip(text, other, serialisation) is False
@@ -164,8 +141,7 @@ def test_round_trip_check_fails_for_empty_text(serialisation):
     assert is_round_trip("", DOG, serialisation) is False
 
 
-@pytest.mark.parametrize(("value", "other"), SAME_PAIRS)
-@pytest.mark.parametrize("serialisation", LOSSLESS)
+@pytest.mark.parametrize(("value", "other", "serialisation"), paired(SAME_PAIRS, LOSSLESS))
 def test_lossless_round_trip_fails_for_another_shape_with_the_same_pointer_value_pairs(serialisation, value, other):
     text = write(value, serialisation)
     assert is_round_trip(text, other, serialisation) is False

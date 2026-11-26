@@ -7,6 +7,7 @@ ruling R14: reference levels, pairwise inertness, simple effects)."""
 
 import pytest
 
+
 FIT_STEPS = {"1", "2", "3", "4"}
 
 

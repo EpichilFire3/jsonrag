@@ -22,9 +22,9 @@ class OperationRow(NamedTuple):
     operation: str  # the unit id, as the 2b tasks name it
     policy: Policy
     serialisation: Serialisation
-    tokens: int | None  # o200k_base; None for a render with no text
+    tokens: int | None  # o200k_base; None for a render with no text and for one over the line left unwritten
     is_round_trip: bool | None  # None for a render with no text
-    flag: Literal["over the node cap", "library failure"] | None
+    flag: Literal["over the node cap", "library failure", "over the line"] | None
 
 
 class SixthCheck(NamedTuple):
@@ -68,7 +68,7 @@ def make_rows(
     rows = []
     for serialisation, render in renders:
         outcome = render.outcome
-        flag = None if outcome == "rendered" else outcome
+        flag = "over the line" if render.is_over_the_line else None if outcome == "rendered" else outcome
         rows.append(OperationRow(document, operation, policy, serialisation, render.tokens, render.is_round_trip, flag))
     return rows
 

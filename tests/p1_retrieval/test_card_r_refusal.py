@@ -19,6 +19,7 @@ import re
 import shutil
 
 import pytest
+from hub_offline import take_hub_offline
 
 from jsonrag_eval.runs import RunRefused
 from p1_retrieval.run import run_card
@@ -87,7 +88,7 @@ def recorded_start(tmp_path, toy_repo, provider_stub, r_library_without, monkeyp
         encoding="utf-8",
     )
     monkeypatch.setattr("p1_retrieval.run.REPO", toy_repo.path)
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
 
     def start(hide):
         hide(r_library_without, monkeypatch, tmp_path)
@@ -101,26 +102,13 @@ def recorded_start(tmp_path, toy_repo, provider_stub, r_library_without, monkeyp
 
 
 @pytest.mark.parametrize(("hide", "missing"), MISSING)
-def test_recorded_run_on_a_machine_without_r_refuses_naming_the_missing_one(hide, missing, recorded_start):
-    refusal = recorded_start(hide)
-    assert missing in re.findall(r"\w+", str(refusal.value))
-
-
-@pytest.mark.parametrize(("hide", "missing"), MISSING)
-def test_recorded_run_refused_for_missing_r_sends_nothing_to_the_recheck_endpoint(
+def test_recorded_run_on_a_machine_without_r_refuses_naming_the_missing_one_and_does_nothing_first(
     hide, missing, recorded_start, provider_stub
 ):
-    recorded_start(hide)
-    assert provider_stub.received == []
-
-
-@pytest.mark.parametrize(("hide", "missing"), MISSING)
-def test_recorded_run_refused_for_missing_r_embeds_nothing(hide, missing, recorded_start):
-    recorded_start(hide)
-    assert sorted(path for path in recorded_start.cache.rglob("*") if path.is_file()) == []
-
-
-@pytest.mark.parametrize(("hide", "missing"), MISSING)
-def test_recorded_run_refused_for_missing_r_writes_nothing_in_the_card_directory(hide, missing, recorded_start):
-    recorded_start(hide)
-    assert sorted(recorded_start.card_directory.rglob("*")) == []
+    refusal = recorded_start(hide)
+    assert (
+        missing in re.findall(r"\w+", str(refusal.value)),
+        provider_stub.received,
+        sorted(path for path in recorded_start.cache.rglob("*") if path.is_file()),
+        sorted(recorded_start.card_directory.rglob("*")),
+    ) == (True, [], [], [])

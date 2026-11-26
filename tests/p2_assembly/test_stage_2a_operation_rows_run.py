@@ -11,26 +11,29 @@ checked") and how many of the plan's task operations were measured. When the nam
 cost and stage 2b, so before any W-BIG operation is measured, and reports both names. The tables and rows measured so
 far are kept. A run over the whole corpus needs the plan.
 
-The corpus is read-only data, read for real through the shared corpus_root fixture; the run counts tokens under the
-real model tokenizers, so it needs the network or a populated Hugging Face cache. The small W-GURU document,
-sheetlabs.com__vedic-society__1.2__swagger.yaml, has one gold operation, and every one of its renders has text. The
-plans given here name that operation as their task operation; its id is read from a run without a plan, because the
-bundle does not carry it, and the plans name the sixth cell that run's rows name, or another candidate. The planned
-runs that may go on are given kubernetes_swagger.json, a W-BIG document, as well, behind the shared
-LateAfterWBigClock, so a run that went on into W-BIG stops within its first W-BIG renders instead of measuring a large
-document whole. The whole-corpus run's clock is past its budget at every reading, so a run that did not refuse would
-stop at once. Each run is made once for the module.
+The corpus is hand-written under a temporary root by the shared stage 2a machinery (hand_stage_2a): W-GURU holds the clean
+pets document, whose one gold operation has text in every render, and W-BIG holds a second copy, named as W-BIG's. The
+run counts tokens under the shared fixed model counter and embeds with the shared hash embedder, so it loads no model. The plans
+given here name the pets operation as their task operation; its id is read from a run without a plan, and the plans name
+the sixth cell that run's rows name, or another candidate. The planned runs that may go on are given the W-BIG document
+as well, behind the shared LateAfterWBigClock, so a run that went on into W-BIG stops within its first W-BIG renders. The
+whole-corpus run's clock is past its budget at every reading, so a run that did not refuse would stop at once. Each run is
+made once for the module. The one W-GURU query names a gold field pointer, so the progress lines of both steps show.
 """
+
+import json
 
 import pytest
 
+from p2_assembly import stage_2a
 from p2_assembly.operation_rows import SixthCheck, name_sixth
 from p2_assembly.plan_2b import PlanNames
 from p2_assembly.stage_2a import run_stage_2a
 from p2_assembly.stage_limits import StageLimits
 
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
-W_BIG_DOCUMENT = "kubernetes_swagger.json"
+SMALL_W_GURU = "guru-pets.json"
+W_BIG_DOCUMENT = "big-pets.json"
+GOLD_FIELD = "/paths/~1pets/get/responses/200/description"
 ABSENT_TASK_OPERATION = ("w-guru-absent.yaml", "getNothing")
 ROW_POLICIES = ["budgeted-1k", "inline-stub", "pointers"]
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
@@ -66,7 +69,23 @@ def w_big_steps(steps):
 
 
 @pytest.fixture(scope="module")
-def run_documents(corpus_root, late_after_w_big_clock):
+def hand_corpus(tmp_path_factory, hand_stage_2a, pets_document):
+    """The hand corpus: the pets document in W-GURU, whose one query names a gold field, and in W-BIG."""
+    root = hand_stage_2a.build_corpus(
+        tmp_path_factory.mktemp("operation-rows-corpus"),
+        [(SMALL_W_GURU, pets_document, "GET", "/pets", "list the pets")],
+        [(W_BIG_DOCUMENT, pets_document, "GET", "/pets", "list the pets")],
+    )
+    queries = root / "w-guru" / "queries.jsonl"
+    rows = [
+        {**json.loads(line), "gold_pointer": GOLD_FIELD} for line in queries.read_text(encoding="utf-8").splitlines()
+    ]
+    hand_stage_2a.write_rows(queries, rows)
+    return root
+
+
+@pytest.fixture(scope="module")
+def run_documents(hand_corpus, late_after_w_big_clock):
     """Run stage 2a over the documents under the plan given, with a clock that ends any W-BIG work at once; the result
     and the steps its limits held, in the order first seen."""
 
@@ -75,7 +94,7 @@ def run_documents(corpus_root, late_after_w_big_clock):
         limits = StageLimits(budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=clock, poll_seconds=RARE_POLL)
         clock.limits = limits
         reported = []
-        result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=corpus_root, plan=plan)
+        result = run_stage_2a(documents=documents, limits=limits, report=reported.append, root=hand_corpus, plan=plan)
         return result, clock.steps
 
     return run
@@ -217,10 +236,25 @@ def test_run_that_did_not_measure_every_task_operation_of_the_plan_does_not_stop
     assert partly_measured_run.stop == ""
 
 
-def test_whole_corpus_run_without_a_plan_is_refused(corpus_root):
+def test_whole_corpus_run_without_a_plan_is_refused(tmp_path):
     limits = StageLimits(
         budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=AlwaysLateClock(), poll_seconds=RARE_POLL
     )
     reported = []
     with pytest.raises(ValueError, match=r"(?i)plan"):
-        run_stage_2a(documents=None, limits=limits, report=reported.append, root=corpus_root, plan=None)
+        run_stage_2a(documents=None, limits=limits, report=reported.append, root=tmp_path, plan=None)
+
+
+def test_a_progress_line_names_the_operations_measured_and_the_gold_fields_judged_every_so_many(
+    hand_corpus, monkeypatch
+):
+    monkeypatch.setattr(stage_2a, "PROGRESS_EVERY", 1)
+    limits = StageLimits(
+        budget_seconds=3600.0, stall_seconds=1_000_000_000.0, clock=lambda: 0.0, poll_seconds=RARE_POLL
+    )
+    reported = []
+    run_stage_2a(documents=[SMALL_W_GURU], limits=limits, report=reported.append, root=hand_corpus)
+    assert [line for line in reported if line.startswith("2a 1 ")] == [
+        "2a 1 operations measured",
+        "2a 1 gold fields judged",
+    ]

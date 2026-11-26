@@ -41,13 +41,9 @@ pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 ROWS = 42
 
 
-def test_stage_2b_writes_seven_rows_per_task_and_model(run_stage, tmp_path):
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    assert sorted(Counter((row.task, row.model) for row in rows).values()) == [7, 7, 7, 7, 7, 7]
-
-
-def test_stage_2b_rows_cover_every_cell_and_the_anchor_repeat(run_stage, build_stage_inputs, tmp_path):
+def test_stage_2b_writes_seven_rows_per_task_and_model_naming_what_served_and_what_it_answered(
+    run_stage, build_stage_inputs, tmp_path
+):
     plan = build_stage_inputs(0).plan
     expected = sorted([*((cell.label, False) for cell in plan.cells), (ANCHOR.label, True)])
     tasks = {derive_task_id(task) for task in [*plan.request_tasks, *plan.factual_tasks]}
@@ -57,106 +53,68 @@ def test_stage_2b_rows_cover_every_cell_and_the_anchor_repeat(run_stage, build_s
         key: sorted((row.cell, row.is_repeat) for row in rows if (row.task, row.model) == key)
         for key in {(row.task, row.model) for row in rows}
     }
+    assert sorted(Counter((row.task, row.model) for row in rows).values()) == [7, 7, 7, 7, 7, 7]
     assert written == {(task, model): expected for task in tasks for model in REPLY_PROVIDER}
-
-
-def test_stage_2b_rows_name_the_model_and_provider_that_served_them(run_stage, tmp_path):
-    run_stage()
-    rows = read_rows(tmp_path / "run")
     assert {(row.model, row.served_model, row.provider) for row in rows} == {
         (DEEPSEEK, DEEPSEEK, "DeepInfra"),
         (GEMMA, GEMMA, "Novita"),
         (GPT_OSS, GPT_OSS, "Groq"),
     }
+    assert [(row.content, row.finish_reason, row.usage) for row in rows] == [
+        ("not json", "stop", STANDING_USAGE)
+    ] * ROWS
 
 
-def test_stage_2b_rows_keep_the_reply_and_its_usage(run_stage, tmp_path):
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    replies = [(row.content, row.finish_reason, row.usage) for row in rows]
-    assert replies == [("not json", "stop", STANDING_USAGE)] * ROWS
-
-
-def test_stage_2b_sends_each_text_once_and_the_anchor_twice_per_task(run_stage, openrouter_stub):
-    run_stage()
-    assert count_repeated_bodies(openrouter_stub, REPLY_PROVIDER) == {DEEPSEEK: [2, 2], GEMMA: [2, 2], GPT_OSS: [2, 2]}
-
-
-def test_stage_2b_rows_name_one_call_per_request_sent(run_stage, openrouter_stub, tmp_path):
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    calls = {model: len({row.call for row in rows if row.model == model}) for model in REPLY_PROVIDER}
-    assert calls == Counter(body["model"] for body in openrouter_stub.read_chat_requests())
-
-
-def test_stage_2b_repeat_row_is_served_by_a_call_of_its_own(run_stage, tmp_path):
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    anchors = {(row.task, row.model): row.call for row in rows if row.cell == ANCHOR.label and not row.is_repeat}
-    repeats = {(row.task, row.model): row.call for row in rows if row.is_repeat}
-    assert {key: repeats[key] != call for key, call in anchors.items()} == {key: True for key in anchors}
-
-
-def test_stage_2b_rows_name_calls_the_stage_lists(run_stage, build_stage_inputs, tmp_path):
+def test_stage_2b_sends_each_text_once_and_the_anchor_twice_per_task_each_row_naming_its_own_call(
+    run_stage, build_stage_inputs, openrouter_stub, tmp_path
+):
     inputs = build_stage_inputs(0)
     listed = {call.id for call in list_calls(inputs.plan, inputs.inventory)}
     run_stage()
     rows = read_rows(tmp_path / "run")
+    anchors = {(row.task, row.model): row.call for row in rows if row.cell == ANCHOR.label and not row.is_repeat}
+    repeats = {(row.task, row.model): row.call for row in rows if row.is_repeat}
+    calls = {model: len({row.call for row in rows if row.model == model}) for model in REPLY_PROVIDER}
+    assert count_repeated_bodies(openrouter_stub, REPLY_PROVIDER) == {DEEPSEEK: [2, 2], GEMMA: [2, 2], GPT_OSS: [2, 2]}
+    assert calls == Counter(body["model"] for body in openrouter_stub.read_chat_requests())
+    assert {key: repeats[key] != call for key, call in anchors.items()} == {key: True for key in anchors}
     assert sorted({row.call for row in rows} - listed) == []
 
 
-def test_stage_2b_ends_complete(run_stage):
-    status = run_stage()
-    assert status.state == "complete"
-
-
-def test_stage_2b_writes_the_status_it_returns(run_stage, tmp_path):
+def test_stage_2b_ends_complete_writing_the_status_it_returns_with_the_plan_hash_and_a_one_minute_ceiling(
+    run_stage, build_stage_inputs, tmp_path
+):
     status = run_stage()
     assert read_status(tmp_path / "run") == status
+    assert (status.state, status.plan_hash, status.ceiling_minutes) == (
+        "complete",
+        hash_plan(build_stage_inputs(0).plan),
+        1,
+    )
 
 
-def test_stage_2b_records_the_plan_hash(run_stage, build_stage_inputs):
-    status = run_stage()
-    assert status.plan_hash == hash_plan(build_stage_inputs(0).plan)
-
-
-def test_stage_2b_records_a_one_minute_ceiling_on_loopback(run_stage):
-    status = run_stage()
-    assert status.ceiling_minutes == 1
-
-
-def test_rerun_of_a_complete_stage_sends_no_request(run_stage, openrouter_stub):
+def test_rerun_of_a_complete_stage_is_refused_sending_nothing_and_leaving_the_status_as_it_was(
+    run_stage, openrouter_stub, tmp_path
+):
     run_stage()
     sent = len(openrouter_stub.read_chat_requests())
+    written = (tmp_path / "run" / STATUS_FILE).read_bytes()
     with pytest.raises(RunRefused) as refused:
         run_stage()
     assert (refused.value.state, len(openrouter_stub.read_chat_requests())) == ("complete", sent)
-
-
-def test_refused_rerun_leaves_the_run_status_unchanged(run_stage, tmp_path):
-    run_stage()
-    written = (tmp_path / "run" / STATUS_FILE).read_bytes()
-    with pytest.raises(RunRefused):
-        run_stage()
     assert (tmp_path / "run" / STATUS_FILE).read_bytes() == written
 
 
-def test_rerun_after_the_rows_are_lost_sends_no_request(run_stage, openrouter_stub, tmp_path):
+def test_rerun_after_the_rows_are_lost_sends_no_request_and_marks_every_row_from_cache(
+    run_stage, openrouter_stub, tmp_path
+):
     run_stage()
     sent = len(openrouter_stub.read_chat_requests())
     (tmp_path / "run" / ROWS_FILE).unlink()
     (tmp_path / "run" / STATUS_FILE).unlink()
     run_stage()
     assert len(openrouter_stub.read_chat_requests()) == sent
-
-
-def test_rerun_after_the_rows_are_lost_marks_rows_from_cache(run_stage, tmp_path):
-    run_stage()
-    (tmp_path / "run" / ROWS_FILE).unlink()
-    (tmp_path / "run" / STATUS_FILE).unlink()
-    run_stage()
-    rows = read_rows(tmp_path / "run")
-    assert [row.from_cache for row in rows] == [True] * ROWS
+    assert [row.from_cache for row in read_rows(tmp_path / "run")] == [True] * ROWS
 
 
 def test_rerun_under_another_plan_is_refused(run_stage, openrouter_stub, build_stage_inputs):

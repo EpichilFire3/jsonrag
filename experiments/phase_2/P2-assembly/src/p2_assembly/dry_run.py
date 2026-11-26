@@ -1,7 +1,7 @@
 """The dry run (the P2-assembly spec, requirement 36 with Addendum 8's requirement 72): five tasks per model sent through
 OpenRouter, to confirm that the routing is accepted and that each reply comes from the pinned provider, and a projection
 of the whole run's cost. The run stops, and the user decides, when a request is refused under the routing or a reply
-names another provider than the pin, and stops when the projection and the cost already logged pass the USD 3.00 cap
+names another provider than the pin, and stops when the projection and the cost already logged pass the USD 4.00 cap
 (requirement 38).
 
 Each model gets the task and cell whose prompt is largest in that model's tokens, in that cell, and four tasks drawn
@@ -10,8 +10,8 @@ none serves a measured row.
 
 The projection prices, per model, the input tokens of every distinct text the run may send: the six cells (identical
 texts of one task are one call), the A/A repeats, the bridge check (gpt-oss-20b only) and the one convergence cell
-whose render would cost the most. Output is priced at the larger of phase 0's p95 for the model and the dry run's
-largest reply, for each of those calls. Input tokens count the messages' text in the model's own tokenizer; the chat
+whose render would cost the most. Output is priced at phase 0's p95 for the model, for each of those
+calls (Addendum 13, requirement 93); the dry run's own replies do not set it. Input tokens count the messages' text in the model's own tokenizer; the chat
 template's few tokens per message are not counted."""
 
 import random
@@ -35,7 +35,7 @@ from p2_assembly.serialisations import Serialisation
 from p2_assembly.stage_2a import TokenCounter
 from p2_assembly.tasks import SEED
 
-SPEND_CAP_USD = 3.00
+SPEND_CAP_USD = 4.00  # requirement 92 (Addendum 13)
 REPEAT_TAG = "A/A repeat"
 DRAWN_PER_KIND = 2
 COUNTER_NAMES = {  # each pinned model's name among the counter's tokenizers
@@ -289,9 +289,7 @@ def run_dry_run(
                     )
                 )
         for model in PINS:
-            largest = max((call.output_tokens or 0 for call in calls if call.model == model), default=0)
-            output = max(output_p95[model], largest)
-            projections.append(project_model(model, plan, inventory, tokens, prices[model], output))
+            projections.append(project_model(model, plan, inventory, tokens, prices[model], output_p95[model]))
     except GateStopped as caught:
         stopped = caught
     projected = cost_log.total + sum(p.input_usd + p.output_usd for p in projections)

@@ -7,17 +7,21 @@ criteria 3 and 4).
 The corpus is read-only data, read for real through the shared corpus_root fixture, each W-GURU document loaded
 and built as tests/partitions/test_w_guru_partitions.py builds it. The operations are P1's operation segments,
 one per method and path, so P1's hit for each is at hand; the method and path line is the operation unit's
-display name. Every operation is rendered once, for the module, and a test reports, per document name, only
-the documents with something wrong.
+display name. Every operation is rendered once, for the session (across the xdist workers), and a test reports, per
+document name, only the documents with something wrong.
 """
 
 from types import SimpleNamespace
 
 import pytest
+from build_once import build_once
 
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.partitions import OperationPartition, project_hits
 from p2_assembly.operation import render_operation
+
+# Renders every operation of every real W-GURU document, so it runs in the real-data tier only (--realdata).
+pytestmark = pytest.mark.realdata
 
 SIX = ["flat-paths", "minified", "pretty", "ts-like", "unquoted", "yaml"]
 LOSSLESS = ["pretty", "minified", "unquoted"]
@@ -31,20 +35,30 @@ def render_document(graph):
         SimpleNamespace(
             id=segment.units[0],
             p1_text=f"{display_names[segment.units[0]]}\n{hit.text}",
-            renders=render_operation(graph, segment.units[0]),
+            renders={
+                serialisation: SimpleNamespace(text=render.text, is_round_trip=render.is_round_trip)
+                for serialisation, render in render_operation(graph, segment.units[0]).items()
+            },
         )
         for segment, hit in zip(segments, project_hits(graph, segments), strict=True)
     ]
 
 
 @pytest.fixture(scope="module")
-def w_guru_renders(corpus_root, build_loaded):
-    """Every W-GURU document, by name, with every operation it declares rendered."""
+def w_guru_renders(corpus_root, build_loaded, tmp_path_factory):
+    """Every W-GURU document, by name, with every operation it declares rendered, each render reduced to the text and
+    the round-trip flag the tests read so that it pickles; made once across the xdist workers."""
     workload = corpus_root / "w-guru"
     names = sorted(path.name for path in workload.glob("*.yaml"))
     if not names:
         pytest.fail(f"no W-GURU document under {workload}; these tests read them and fail without them")
-    return {name: render_document(build_loaded(workload, name, OpenApiAdapter(root=workload)).graph) for name in names}
+    return build_once(
+        tmp_path_factory,
+        "p2-w-guru-renders",
+        lambda: {
+            name: render_document(build_loaded(workload, name, OpenApiAdapter(root=workload)).graph) for name in names
+        },
+    )
 
 
 def violations(documents, check):

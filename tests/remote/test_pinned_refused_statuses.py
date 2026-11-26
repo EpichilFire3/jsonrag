@@ -36,20 +36,16 @@ BLOCKED_PAGE = "<html><body><h1>403 Forbidden</h1><p>Request blocked.</p></body>
 
 REFUSED_STATUSES = [
     pytest.param(400, '{"error": {"message": "Invalid request: max_tokens", "code": 400}}', JSON, id="400-bad-request"),
-    pytest.param(401, '{"error": {"message": "No auth credentials found", "code": 401}}', JSON, id="401-unauthorized"),
-    pytest.param(402, '{"error": {"message": "Insufficient credits", "code": 402}}', JSON, id="402-payment-required"),
     pytest.param(403, BLOCKED_PAGE, HTML, id="403-forbidden-html-page"),
     pytest.param(404, NOT_FOUND_BODY, JSON, id="404-not-found"),
     pytest.param(407, '{"error": {"message": "Proxy authentication required", "code": 407}}', JSON, id="407-below-408"),
     pytest.param(410, '{"error": {"message": "Model is no longer available", "code": 410}}', JSON, id="410-above-409"),
-    pytest.param(422, '{"error": {"message": "Unprocessable request", "code": 422}}', JSON, id="422-unprocessable"),
     pytest.param(424, '{"error": {"message": "Failed dependency", "code": 424}}', JSON, id="424-below-425"),
     pytest.param(426, '{"error": {"message": "Upgrade required", "code": 426}}', JSON, id="426-above-425"),
     pytest.param(428, '{"error": {"message": "Precondition required", "code": 428}}', JSON, id="428-below-429"),
     pytest.param(
         431, '{"error": {"message": "Request header fields too large", "code": 431}}', JSON, id="431-above-429"
     ),
-    pytest.param(451, '{"error": {"message": "Unavailable for legal reasons", "code": 451}}', JSON, id="451-legal"),
     pytest.param(499, '{"error": {"message": "Client closed request", "code": 499}}', JSON, id="499-below-5xx"),
 ]
 
@@ -93,43 +89,21 @@ def recorded_waits(monkeypatch):
 
 
 @pytest.mark.parametrize(("status", "body", "content_type"), REFUSED_STATUSES)
-def test_pinned_call_refused_with_a_non_transient_status_raises_its_status_and_body(
-    status, body, content_type, tmp_path, provider_stub
-):
-    provider_stub.answer("chat/completions", status, body, content_type=content_type)
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
-    chat = pinned_client(tmp_path, provider_stub.base_url)
-    with pytest.raises(ProviderError) as raised:
-        chat.complete(QUESTION)
-    assert (raised.value.status, raised.value.body, isinstance(raised.value, RetriesExhausted)) == (
-        status,
-        body,
-        False,
-    )
-
-
-@pytest.mark.parametrize(("status", "body", "content_type"), REFUSED_STATUSES)
-def test_pinned_call_refused_with_a_non_transient_status_sends_no_second_request(
-    status, body, content_type, tmp_path, provider_stub
-):
-    provider_stub.answer("chat/completions", status, body, content_type=content_type)
-    provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
-    chat = pinned_client(tmp_path, provider_stub.base_url)
-    with pytest.raises(ProviderError):
-        chat.complete(QUESTION)
-    assert len(provider_stub.received) == 1
-
-
-@pytest.mark.parametrize(("status", "body", "content_type"), REFUSED_STATUSES)
-def test_pinned_call_refused_with_a_non_transient_status_does_not_wait(
+def test_pinned_call_refused_with_a_non_transient_status_fails_at_once_with_its_status_and_body(
     status, body, content_type, recorded_waits, tmp_path, provider_stub
 ):
     provider_stub.answer("chat/completions", status, body, content_type=content_type)
     provider_stub.answer("chat/completions", 200, completion_body("GET /pets"))
     chat = pinned_client(tmp_path, provider_stub.base_url, backoff=15.0)
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderError) as raised:
         chat.complete(QUESTION)
-    assert recorded_waits == []
+    assert (
+        raised.value.status,
+        raised.value.body,
+        isinstance(raised.value, RetriesExhausted),
+        len(provider_stub.received),
+        recorded_waits,
+    ) == (status, body, False, 1, [])
 
 
 def test_pinned_call_stops_at_a_404_that_follows_a_transient_failure(tmp_path, provider_stub):

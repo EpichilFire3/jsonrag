@@ -18,6 +18,7 @@ import re
 from operator import methodcaller
 
 import pytest
+from pairing import paired
 
 from jsonrag_eval.runs import RunRefused, check_recordable
 from p1_retrieval import contracts as member_contracts
@@ -57,18 +58,18 @@ def test_member_contract_is_frozen_at_version_1_0(contract, read_version):
     assert read_version(contract) == FROZEN
 
 
-@pytest.mark.parametrize("contract", MEMBER_CONTRACTS)
-def test_permit_carries_the_member_contract_version_for_the_manifest(contract, toy_repo):
+def test_permit_carries_the_member_contract_versions_for_the_manifest(toy_repo):
     permit = check_recordable(toy_repo.path, member_contracts.CONTRACTS)
-    assert permit.schema_versions[contract.__name__] == FROZEN
+    assert {
+        contract.__name__: permit.schema_versions[contract.__name__] for contract in member_contracts.CONTRACTS
+    } == {contract.__name__: FROZEN for contract in member_contracts.CONTRACTS}
 
 
 def test_recorded_run_with_member_contracts_at_1_0_gets_a_permit_for_head(toy_repo):
     assert check_recordable(toy_repo.path, member_contracts.CONTRACTS).commit == toy_repo.head()
 
 
-@pytest.mark.parametrize("contract", MEMBER_CONTRACTS)
-@pytest.mark.parametrize("version", DRAFT_VERSIONS)
+@pytest.mark.parametrize(("contract", "version"), paired(MEMBER_CONTRACTS, DRAFT_VERSIONS))
 def test_recorded_run_refuses_a_member_contract_still_at_0x_naming_it(contract, version, toy_repo):
     draft = declare_at(contract, version)
     with pytest.raises(RunRefused) as refusal:
@@ -91,8 +92,7 @@ def test_card_gate_refuses_naming_the_failed_condition(arrange, condition, toy_r
     assert condition in str(refusal.value).lower()
 
 
-@pytest.mark.parametrize("contract", MEMBER_CONTRACTS)
-def test_recorded_run_accepts_a_member_contract_at_a_later_1_x_version(contract, toy_repo):
-    later = declare_at(contract, "1.1.0")
+def test_recorded_run_accepts_a_member_contract_at_a_later_1_x_version(toy_repo):
+    later = declare_at(PerQueryRow, "1.1.0")
     permit = check_recordable(toy_repo.path, [later])
     assert permit.schema_versions[later.__name__] == "1.1.0"

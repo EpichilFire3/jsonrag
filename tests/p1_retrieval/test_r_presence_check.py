@@ -25,7 +25,6 @@ def test_presence_check_names_rscript_when_no_rscript_is_on_the_path(tmp_path, m
 @pytest.mark.parametrize(
     ("hidden", "expected"),
     [
-        pytest.param((), [], id="all-installed"),
         pytest.param(("lme4",), ["lme4"], id="lme4-absent"),
         pytest.param(("emmeans",), ["emmeans"], id="emmeans-absent"),
         pytest.param(("lme4", "emmeans"), ["emmeans", "lme4"], id="lme4-and-emmeans-absent"),

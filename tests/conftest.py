@@ -72,10 +72,14 @@ test process opens. A directory switches it on for all of its tests (tests/retri
 takes it by name (the GPU cache filler's upload tests). `refuse_off_loopback` is the same
 guard with this machine's loopback let through, for tests served by the provider stub, and a fixture
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
-addresses it refused.
+addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
+
+The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
 """
 
 import csv
+import ctypes
+import gc
 import hashlib
 import ipaddress
 import json
@@ -88,6 +92,7 @@ import threading
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -102,6 +107,8 @@ from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.protocols import Embedder
 from jsonrag_eval import contracts as evaluation_contracts
+
+pytest_plugins = ["tiers", "suite_checks"]
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
@@ -132,6 +139,34 @@ def find_corpus_directory():
 
 
 CORPUS = find_corpus_directory()
+
+
+try:
+    MALLOC_TRIM = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):
+    MALLOC_TRIM = None
+TRIM_ABOVE_PAGES = (1 << 30) // 4096
+
+
+def resident_pages():
+    """This process's resident set in pages, from /proc; 0 where /proc is absent."""
+    try:
+        return int(Path("/proc/self/statm").read_text().split()[1])
+    except (OSError, IndexError, ValueError):
+        return 0
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Between test modules, once the process holds more than 1 GiB, collect and hand freed memory back to the OS.
+
+    glibc keeps freed pages resident, so a worker that ran several heavy modules held them all and xdist workers ran
+    the machine out of memory. Runs after the module's fixtures are torn down (trylast)."""
+    if MALLOC_TRIM is None or getattr(nextitem, "module", None) is getattr(item, "module", None):
+        return
+    if resident_pages() > TRIM_ABOVE_PAGES:
+        gc.collect()
+        MALLOC_TRIM(0)
 
 
 def pytest_addoption(parser):
@@ -268,6 +303,13 @@ def refuse_off_loopback(monkeypatch):
     return HostedEndpointCalled
 
 
+@pytest.fixture(name="refuse_off_loopback_with", scope="session")
+def off_loopback_refusal_fixture():
+    """refuse_off_loopback, for a fixture of another scope than one test: call it with a MonkeyPatch it holds for as
+    long as the guard should stand, and read the refused addresses from the list it returns."""
+    return partial(refuse_connections, allows=is_on_loopback)
+
+
 _PREFIXES = {"document": "passage: ", "query": "query: "}
 
 
@@ -302,6 +344,12 @@ class _HashEmbedder(Embedder):
 def hash_embedder():
     """An embedder for any text."""
     return _HashEmbedder()
+
+
+@pytest.fixture(name="make_hash_embedder", scope="session")
+def make_hash_embedder_fixture():
+    """The class of hash_embedder, for a fixture of another scope than one test: call it for an embedder."""
+    return _HashEmbedder
 
 
 @pytest.fixture(scope="session")
@@ -642,7 +690,7 @@ class ProviderStub:
         self._balance: str | None = None
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _handler_for(self))
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(target=lambda: self._server.serve_forever(poll_interval=0.01), daemon=True)
         self.base_url = f"http://127.0.0.1:{self._server.server_address[1]}{API_ROOT}"
 
     def start(self) -> None:

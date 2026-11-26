@@ -1,0 +1,12 @@
+{
+ "state": "complete",
+ "reason": "",
+ "stage": "six-cell stage",
+ "call": "openai/gpt-oss-20b guru-90-10 inline-stub + minified A/A repeat",
+ "cost_usd": 1.0350769740000012,
+ "commit": "43e994b985ce4599b013cee6cc53e3ad5838e2e2",
+ "plan_hash": "2f1a8081fa8e1db91eff90d5c5a777088d071fb2e11192070b77f3581ae7234d",
+ "ceiling_minutes": 230,
+ "estimate_seconds": 11497.037094743167,
+ "elapsed_seconds": 9562.795693789987
+}

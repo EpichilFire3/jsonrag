@@ -7,9 +7,11 @@ The worst case of a document is its operation that reaches the most schema weigh
 first) and the gold field of the heaviest such operation. On the largest document that has decision queries, the list
 index and the list cost run, the list cost over all of that document's queries. The record gives every step's time; no
 step has a bound, and only the stall rule stops one that makes no progress, failing the preflight naming the step and
-the input. Hugging Face is offline during the run: a download is refused. Stage 2b's steps run on the whole task set,
-which is small: its renders, its token counts in the three models' tokenizers, the dry run's choice of tasks, phase 0's
-bridge prompts and phase 0's grader on every request task's document.
+the input. The stage 2a estimator runs under the stall rule too, printing a line per unit, and fails the preflight when
+its lower bound, or its ceiling, is above stage 2a's maximum (requirements 81 to 82a). Hugging Face is offline during
+the run: a download is refused. Stage 2b's steps run on the whole task set, which is small: its renders, its token
+counts in the three models' tokenizers, the dry run's choice of tasks, phase 0's bridge prompts and phase 0's grader on
+every request task's document.
 
     python -m p2_assembly.preflight <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]
 """
@@ -37,7 +39,10 @@ from p2_assembly.ceiling import (
     LIST_COST_STEP,
     LIST_INDEX_STEP,
     TABLES_STEP,
+    CeilingRecord,
+    EstimatorStopped,
     current_commit,
+    describe_projection,
     write_record,
 )
 from p2_assembly.dry_run import Tokens, build_inventory, choose_dry_run, list_convergence_candidates
@@ -45,7 +50,7 @@ from p2_assembly.gates import GateRecord, write_gate_record
 from p2_assembly.list_cost import ListCost, choose_cells
 from p2_assembly.operation import measure_references
 from p2_assembly.phase_0 import Phase0, check_input_tokens, grader_task, hash_harness, load_phase_0
-from p2_assembly.plan_2b import Cell, Plan2b, read_plan
+from p2_assembly.plan_2b import Cell, HarnessBugError, Plan2b, read_plan
 from p2_assembly.prompts import TaskPrompts, hash_factual_prompt, render_task_texts
 from p2_assembly.stage_2a import (
     Document,
@@ -55,15 +60,15 @@ from p2_assembly.stage_2a import (
     estimate_stage_2a,
     find_stage_units,
 )
-from p2_assembly.stage_limits import StageLimits, StageStopped
+from p2_assembly.stage_limits import STAGE_2A_MAXIMUM_MINUTES, StageLimits, StageStopped
 from p2_assembly.tasks import SEED
 
 PREFLIGHT = "preflight.json"
 
 
 class PreflightFailed(Exception):
-    """A step stalled, or phase 0's harness no longer reads as it was recorded; the message names the step and the
-    input."""
+    """A step stalled, phase 0's harness no longer reads as it was recorded, or stage 2a's estimate is above its
+    maximum; the message names the step and the input, or the projection."""
 
 
 class OffMachineRequest(BaseException):
@@ -126,11 +131,18 @@ class StepTime(Frozen):
     seconds: float
 
 
-def run_bounded(stage: str, step: str, label: str, work: Callable[[Callable[[str], None]], None]) -> StepTime:
-    """Runs one step on one input under the stall rule alone (no budget); `work` is given the limits' progress call."""
+def run_bounded(
+    stage: str,
+    step: str,
+    label: str,
+    work: Callable[[Callable[[str], None]], None],
+    clock: Callable[[], float] = time.monotonic,
+) -> StepTime:
+    """Runs one step on one input under the stall rule alone (no budget); `work` is given the limits' progress call.
+    `clock` is the one the stall rule reads."""
     started = time.perf_counter()
     try:
-        with StageLimits(math.inf) as limits:
+        with StageLimits(math.inf, clock=clock) as limits:
             work(limits.progress)
     except StageStopped as stopped:
         raise PreflightFailed(f"{stage} step {step} stalled on {label}: {stopped}") from stopped
@@ -157,6 +169,10 @@ def run_stage_2a_worst_case(
             weights[key] = is_over_cap, sum(references.weights.values())
         return weights[key]
 
+    def check_ratios() -> None:
+        if measurements.ratio_defects:
+            raise PreflightFailed("2a render ratio under its bound: " + "; ".join(measurements.ratio_defects))
+
     def time_operations(workload: Workload, document: Document) -> None:
         label = f"{workload}/{document.name}"
         if document.operations:
@@ -164,11 +180,13 @@ def run_stage_2a_worst_case(
 
             def tables(progress: Callable[[str], None]) -> None:
                 measurements.measure(workload, document.name, document.graph, worst, progress, True)
+                check_ratios()
 
             times.append(run_bounded("2a", TABLES_STEP, f"{label} {worst}", tables))
         if document.fields:
             target = max(document.fields, key=lambda target: weigh(document, target.operation))
             measurements.measure(workload, document.name, document.graph, target.operation, lambda _: None, True)
+            check_ratios()
 
             def fields(progress: Callable[[str], None]) -> None:
                 measurements.judge_field(workload, document, target, progress)
@@ -181,6 +199,8 @@ def run_stage_2a_worst_case(
         def measure(progress: Callable[[str], None]) -> None:
             for query in document.queries:
                 lists.measure(workload, document, query, progress)
+                if lists.ratio_defects:
+                    raise PreflightFailed("2a list cost ratio under its bound: " + "; ".join(lists.ratio_defects))
 
         times.append(run_bounded("2a", LIST_INDEX_STEP, label, lambda _: lists.prepare(document)))
         times.append(run_bounded("2a", LIST_COST_STEP, f"{label} all {len(document.queries)} queries", measure))
@@ -214,7 +234,10 @@ def run_stage_2b_worst_case(
     texts: dict[tuple[str, str], dict[Cell, str]] = {}
 
     def render(_: Callable[[str], None]) -> None:
-        texts.update(render_task_texts(corpus, tasks, cells))
+        try:
+            texts.update(render_task_texts(corpus, tasks, cells))
+        except HarnessBugError as bug:
+            raise PreflightFailed(f"2b render: {bug}") from bug
 
     def tokenise(progress: Callable[[str], None]) -> None:
         inventory = build_inventory(plan, TaskPrompts(corpus, phase_0), texts, phase_0)
@@ -266,6 +289,20 @@ class PreflightRecord(GateRecord):
     grader_fallbacks: tuple[str, ...] = ()
 
 
+def unmeasured_ceiling() -> CeilingRecord:
+    """A ceiling record for a run that skipped the estimator: stage 2a's maximum as its ceiling, an estimate of 0
+    and an empty sample, which is how the verdict tells it from a measured one."""
+    return CeilingRecord(
+        estimate_seconds=0.0,
+        ceiling_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        steps=(TABLES_STEP, FIELDS_STEP, LIST_INDEX_STEP, LIST_COST_STEP),
+        sample={},
+        commit=current_commit(),
+        maximum_minutes=STAGE_2A_MAXIMUM_MINUTES,
+        step_seconds={},
+    )
+
+
 def run_preflight(
     plan_path: Path,
     directory: Path,
@@ -273,10 +310,13 @@ def run_preflight(
     corpus: Path | None = None,
     documents: Collection[str] | None = None,
     report: Callable[[str], None] = print,
+    clock: Callable[[], float] = time.perf_counter,
+    is_estimating: bool = True,
 ) -> list[StepTime]:
     """Runs the preflight, writes the ceiling record at `ceiling` and the preflight's own record in `directory` and
     returns the step times. When a step fails, the record is written and the failure itself is raised after it:
-    PreflightFailed, or OffMachineRequest unchanged."""
+    PreflightFailed, or OffMachineRequest unchanged. `clock` is the one the stage 2a estimator times its units on and
+    its stall rule reads."""
     corpus = corpus or find_main_checkout() / CORPUS
     plan = read_plan(plan_path)
     times: list[StepTime] = []
@@ -292,9 +332,31 @@ def run_preflight(
                 )
             times += run_stage_2a_worst_case(corpus, documents, report)
             times += run_stage_2b_worst_case(corpus, plan, phase_0, TokenizerCounter(), fallbacks)
-            record = estimate_stage_2a(documents, report=report, root=corpus)
+            records: list[CeilingRecord] = []
+
+            def estimate(progress: Callable[[str], None]) -> None:
+                def report_and_progress(line: str) -> None:
+                    report(line)
+                    progress(line)
+
+                try:
+                    records.append(estimate_stage_2a(documents, report=report_and_progress, root=corpus, clock=clock))
+                except EstimatorStopped as stopped:
+                    raise PreflightFailed(str(stopped)) from stopped
+
+            if is_estimating:
+                run_bounded("2a", "estimator", "the sampled units", estimate, clock)
+                record = records[0]
+            else:
+                record = unmeasured_ceiling()
+                report(f"estimator skipped: stage 2a runs under its {record.ceiling_minutes}-minute maximum, unmeasured")
             write_record(record, ceiling)
             estimate_minutes = record.ceiling_minutes
+            if record.ceiling_minutes > record.maximum_minutes:
+                raise PreflightFailed(
+                    "stage 2a's ceiling is above its maximum\n"
+                    + describe_projection(record.step_seconds, record.ceiling_minutes, record.maximum_minutes)
+                )
     except (PreflightFailed, OffMachineRequest) as caught:
         failed = caught
     write_gate_record(

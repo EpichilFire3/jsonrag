@@ -58,6 +58,16 @@ commit reachable from `development`, and its manifest names that commit.
 
 **Scratch run.** A run that may start from any tree and writes no results or verdict.
 
+**Data fact.** A claim about the corpus or about a recorded run's artifacts (a task count, a split, a median, a frozen
+seed), as opposed to a claim about what the code does. A data fact is held by the committed artifact and the commit its
+recorded run names, never asserted by a test.
+
+**Real-data tier.** The tests marked `realdata`: the only tests that read the real corpus. They run only when called
+explicitly (`-m realdata`), never in the merge gate or in main's full suite.
+
+**Equivalence partition.** A set of inputs the spec says the code treats alike. A test table carries one case per
+partition plus the boundary values at its edges, and crosses factors only in combinations the spec names.
+
 **Data class.** A workload's routing label: `restricted` (may go only to local models, Groq, or
 OpenRouter with data collection denied) or `open` (may go to any endpoint).
 
@@ -110,6 +120,10 @@ gives p below 0.05.
 **Unresolved.** A cell that is not clearly worse, clearly better or equivalent: the data cannot separate it from the anchor.
 
 **Field reachability.** Whether a gold field's content is visible in the render of its gold operation under a given reference
-policy and budget.
+policy and budget. It has three outcomes: visible, not visible, and over the line, when the render is not a sendable render.
 
 **Token budget.** The largest number of tokens of specification text that assembly may put in a prompt. It limits size, not money.
+
+**Sendable render.** A rendered operation whose o200k_base token count is at most 131,072, the smallest context window among the
+carried LLMs, so every carried model could receive it. A render above that is over the line: its size is recorded and nothing
+else is measured on it. Not the same as over the cap, which is a render past 2,000,000 nodes that has no text at all.

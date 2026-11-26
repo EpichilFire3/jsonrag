@@ -32,6 +32,7 @@ import json
 
 import pytest
 import tiktoken
+from pairing import paired
 
 from jsonrag.openapi import OpenApiAdapter
 from p1_retrieval.chunkers import count_o200k_tokens
@@ -259,8 +260,7 @@ def test_budgeted_1k_keeps_the_deepest_pass_under_the_budget(serialisation, adop
     assert rendered_object(text) == FILE_ADOPTION_CUT
 
 
-@pytest.mark.parametrize("policy", ["budgeted-4k", "budgeted-16k"])
-@pytest.mark.parametrize("serialisation", JSON_SERIALISATIONS)
+@pytest.mark.parametrize(("policy", "serialisation"), paired(["budgeted-4k", "budgeted-16k"], JSON_SERIALISATIONS))
 def test_budgeted_render_expands_every_level_when_the_whole_operation_fits(serialisation, policy, adoptions_graph):
     text = render_operation(adoptions_graph, FILE_ADOPTION, policy)[serialisation].text
     assert rendered_object(text) == FILE_ADOPTION_WHOLE
@@ -340,14 +340,16 @@ def test_budgeted_render_of_an_operation_without_references_is_the_operation(ser
 
 
 @pytest.mark.parametrize(
-    "operation",
-    [
-        pytest.param(FILE_ADOPTION, id="file-adoption-cut-under-1k"),
-        pytest.param(ANNUAL_REPORT, id="annual-report-over-1k-before-expansion"),
-    ],
+    ("operation", "policy", "serialisation"),
+    paired(
+        [
+            pytest.param(FILE_ADOPTION, id="file-adoption-cut-under-1k"),
+            pytest.param(ANNUAL_REPORT, id="annual-report-over-1k-before-expansion"),
+        ],
+        BUDGETED,
+        SIX,
+    ),
 )
-@pytest.mark.parametrize("policy", BUDGETED)
-@pytest.mark.parametrize("serialisation", SIX)
 def test_budgeted_render_token_count_is_the_o200k_base_count_of_its_text(
     serialisation, policy, operation, adoptions_graph
 ):

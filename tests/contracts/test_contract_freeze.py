@@ -46,10 +46,9 @@ def test_provisional_contract_is_not_given_a_frozen_version(contract):
     assert contract not in read_contract_versions()
 
 
-def test_the_breaking_change_rule_is_written_in_the_contracts_module():
-    assert states_the_breaking_change_rule(contracts.__doc__ or "") is True
-
-
-def test_the_breaking_change_rule_is_written_in_the_architecture_document():
-    text = (REPOSITORY / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
-    assert states_the_breaking_change_rule(text) is True
+def test_the_breaking_change_rule_is_written_where_contract_changes_are_made():
+    architecture = (REPOSITORY / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert (
+        states_the_breaking_change_rule(contracts.__doc__ or ""),
+        states_the_breaking_change_rule(architecture),
+    ) == (True, True)

@@ -75,7 +75,6 @@ def test_margin_takes_a_cell_exactly_3_points_below_the_best(candidate_recall, e
         pytest.param(0.0299, True, id="just-under-3-points"),
         pytest.param(0.03, True, id="exactly-3-points"),
         pytest.param(0.0301, False, id="just-over-3-points"),
-        pytest.param(0.05, False, id="5-points"),
     ],
 )
 def test_margin_rule_takes_exactly_3_points_as_within(difference, expected):

@@ -1,0 +1,3 @@
+workload	operations	extension_share_over_cap	extension_token_share	once_per_operation_equals_cycles_only_share
+w-guru	723	0	0.0754	0.5851
+w-big	3056	0	0.0859	0.3521

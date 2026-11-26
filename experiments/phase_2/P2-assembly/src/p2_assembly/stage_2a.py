@@ -7,6 +7,7 @@ W-GURU gold operation with no LLM call (the P2-assembly spec, requirements 6 to 
 
 import argparse
 import json
+import time
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
@@ -47,6 +48,7 @@ from p2_assembly.operation import (
     find_operation,
     is_field_visible,
     measure_references,
+    ratio_defects,
     render_operation,
 )
 from p2_assembly.operation_rows import OPERATION_ROWS, ROW_POLICIES, OperationRow, SixthCheck, check_sixth, make_rows
@@ -82,7 +84,8 @@ DOCUMENT_POLICIES: tuple[Policy, ...] = ("deref-control", "inline-stub")
 
 class Cell(NamedTuple):
     """One operation rendered in one cell. `tokens` is None for a render with no text (over the node cap, or a
-    library failure), which fits no budget and joins no token statistic."""
+    library failure) or left unwritten as over the line, which fits no budget and joins no token statistic. A render
+    over the line that was written has its o200k_base count alone (requirement 79)."""
 
     workload: Workload
     policy: Policy
@@ -90,15 +93,17 @@ class Cell(NamedTuple):
     tokens: Mapping[str, int] | None
     is_round_trip: bool | None
     coverage: float | None  # None when the operation's parameters, body and 2xx responses reach no component
+    is_over_the_line: bool = False
 
 
 class DocumentRender(NamedTuple):
-    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document p95."""
+    """One W-BIG operation's pretty render under a policy of DOCUMENT_POLICIES, kept for the per-document size report."""
 
     document: str
     policy: Policy
     tokens: int | None  # o200k_base; None for a render with no text
-    outcome: Literal["rendered", "over the node cap", "library failure"]
+    outcome: Literal["rendered", "over the node cap", "library failure", "over the line"]
+    is_over_the_line: bool
 
 
 class FieldResult(NamedTuple):
@@ -110,7 +115,7 @@ class FieldResult(NamedTuple):
     pointer: str
     policy: Policy
     serialisation: Serialisation
-    render: Literal["rendered", "over the node cap", "library failure"]
+    render: Literal["rendered", "over the node cap", "library failure", "over the line"]
     is_visible: bool
 
 
@@ -256,6 +261,7 @@ class Measurements:
         self.operation_rows: list[OperationRow] = []
         self.document_renders: list[DocumentRender] = []  # W-BIG's pretty renders under DOCUMENT_POLICIES
         self.failures: list[str] = []  # requirement 32: pretty, minified or unquoted renders that failed round-trip
+        self.ratio_defects: list[str] = []  # requirement 80: renders whose tokens over minified's are under the bound
         self.fields: list[FieldResult] = []
         self.field_renders: dict[tuple[str, str, str], dict[tuple[Policy, Serialisation], Render]] = {}
         self.fields_judged = 0
@@ -287,20 +293,27 @@ class Measurements:
                 (operation_id, policy, serialisation, render.tokens, render.is_round_trip)
                 for serialisation, render in renders.items()
             )
+            self.ratio_defects += ratio_defects(operation_id, policy, renders)
             if workload == "w-big" and policy in DOCUMENT_POLICIES:
                 pretty = renders["pretty"]
-                self.document_renders.append(DocumentRender(document, policy, pretty.tokens, pretty.outcome))
+                self.document_renders.append(
+                    DocumentRender(document, policy, pretty.tokens, pretty.outcome, pretty.is_over_the_line)
+                )
             for serialisation, render in renders.items():
                 if kept is not None:
                     kept[policy, serialisation] = replace(render, text="", tree=None)
                 if render.tokens is None:
-                    self.cells.append(Cell(workload, policy, serialisation, None, None, None))
+                    self.cells.append(Cell(workload, policy, serialisation, None, None, None, render.is_over_the_line))
+                    continue
+                if render.is_over_the_line:
+                    tokens = {"o200k_base": render.tokens}
+                    self.cells.append(Cell(workload, policy, serialisation, tokens, None, None, True))
                     continue
                 coverage = _coverage(render, references)
                 tokens = {"o200k_base": render.tokens, **self.counter.count_others(render.text)}
                 self.cells.append(Cell(workload, policy, serialisation, tokens, render.is_round_trip, coverage))
             first = next(iter(renders.values()))
-            if (outcome := first.outcome) != "rendered":
+            if (outcome := first.outcome) not in ("rendered", "over the line"):
                 self.excluded.append(Excluded(workload, document, name, policy, outcome, first.library_failure or ""))
             if policy == "inline-stub":
                 stub = renders["minified"]
@@ -321,8 +334,12 @@ class Measurements:
         progress(f"2a {workload}/{document.name} {target.query} field")
         renders = self.field_renders[workload, document.name, target.operation]
         for (policy, serialisation), render in renders.items():
-            kind = render.outcome
-            visible = is_field_visible(document.graph, target.operation, render, target.pointer)
+            # Requirement 83: a written render over the line has a count, so `outcome` reads rendered; the field is
+            # still left out of the share.
+            kind = "over the line" if render.is_over_the_line else render.outcome
+            visible = not render.is_over_the_line and is_field_visible(
+                document.graph, target.operation, render, target.pointer
+            )
             self.fields.append(
                 FieldResult(workload, document.name, target.query, target.pointer, policy, serialisation, kind, visible)
             )
@@ -336,21 +353,39 @@ class Measurements:
         header += [f"{stat}_{name}" for name in COUNTED for stat in ("median", "p95", "max")]
         header += [f"fit_{budget // 1000}k" for budget in BUDGETS.values()]
         header += ["round_trip_share", "coverage_mean", "coverage_operations"]
+        header += ["over_the_line", "unwritten", "sendable", "fit_operations"]
         rows = []
         for (workload, policy, serialisation), cells in sorted(groups.items()):
-            measured = [cell for cell in cells if cell.tokens is not None]
-            row: list[object] = [workload, policy, serialisation, len(cells), len(cells) - len(measured)]
+            # Requirement 84a: o200k_base statistics run over every render with a count, the other three tokenizers,
+            # fit, round-trip and coverage over the sendable renders alone. Fit keeps the renders with no text in its
+            # denominator, as a render that fits no budget; `fit_operations` and `sendable` are the denominators.
+            counted = [cell for cell in cells if cell.tokens is not None]
+            sendable = [cell for cell in counted if not cell.is_over_the_line]
+            over_the_line = sum(cell.is_over_the_line for cell in cells)
+            unwritten = over_the_line - (len(counted) - len(sendable))
+            row: list[object] = [
+                workload,
+                policy,
+                serialisation,
+                len(cells),
+                len(cells) - len(counted) - unwritten,
+            ]
             for name in COUNTED:
-                counts = [cell.tokens[name] for cell in measured if cell.tokens]
+                counts = [cell.tokens[name] for cell in (counted if name == "o200k_base" else sendable) if cell.tokens]
                 row += [f"{stat:.0f}" if stat is not None else "" for stat in _summary(counts)]
-            o200k = [cell.tokens["o200k_base"] for cell in measured if cell.tokens]
-            row += [f"{sum(count <= budget for count in o200k) / len(cells):.4f}" for budget in BUDGETS.values()]
+            o200k = [cell.tokens["o200k_base"] for cell in sendable if cell.tokens]
+            fit_operations = len(cells) - over_the_line
+            row += [
+                f"{sum(count <= budget for count in o200k) / fit_operations:.4f}" if fit_operations else ""
+                for budget in BUDGETS.values()
+            ]
             row.append(
-                f"{sum(cell.is_round_trip is True for cell in measured) / len(measured):.4f}" if measured else ""
+                f"{sum(cell.is_round_trip is True for cell in sendable) / len(sendable):.4f}" if sendable else ""
             )
-            coverages = [cell.coverage for cell in measured if cell.coverage is not None]
+            coverages = [cell.coverage for cell in sendable if cell.coverage is not None]
             row.append(f"{sum(coverages) / len(coverages):.4f}" if coverages else "")
             row.append(len(coverages))
+            row += [over_the_line, unwritten, len(sendable), fit_operations]
             rows.append(row)
         return format_tsv(header, rows)
 
@@ -379,13 +414,24 @@ class Measurements:
     def field_table(self) -> str:
         return format_tsv(
             ["workload", "document", "query", "pointer", "policy", "serialisation", "render", "visibility"],
-            [(*result[:7], "visible" if result.is_visible else "not-visible") for result in self.fields],
+            [
+                (
+                    *result[:7],
+                    "over the line"
+                    if result.render == "over the line"
+                    else "visible"
+                    if result.is_visible
+                    else "not-visible",
+                )
+                for result in self.fields
+            ],
         )
 
     def reachability_table(self) -> str:
         """The share of gold field pointers visible, per workload and policy, judged on the minified render
         (requirement 69). A pointer whose render has no text is left out of `pointers` and the share, and counted in
-        `no_text`; its rows in the field table say which."""
+        `no_text`; one whose render is over the line (requirement 83) is left out the same way and counted in
+        `over_the_line`. Its rows in the field table say which."""
         groups: dict[tuple[Workload, Policy], list[FieldResult]] = defaultdict(list)
         for result in self.fields:
             if result.serialisation == "minified":
@@ -394,18 +440,22 @@ class Measurements:
         for (workload, policy), results in sorted(groups.items()):
             judged = [result.is_visible for result in results if result.render == "rendered"]
             share = f"{sum(judged) / len(judged):.4f}" if judged else ""
-            rows.append([workload, policy, len(judged), sum(judged), share, len(results) - len(judged)])
-        return format_tsv(["workload", "policy", "pointers", "visible", "visible_share", "no_text"], rows)
+            over_the_line = sum(result.render == "over the line" for result in results)
+            no_text = len(results) - len(judged) - over_the_line
+            rows.append([workload, policy, len(judged), sum(judged), share, no_text, over_the_line])
+        return format_tsv(
+            ["workload", "policy", "pointers", "visible", "visible_share", "no_text", "over_the_line"], rows
+        )
 
     def document_rows(self) -> list[DocumentP95]:
-        """Per W-BIG document and policy, in document order, the p95 of the pretty renders with text and the
-        renders with no text counted apart."""
+        """Per W-BIG document and policy, in document order, the size report of the pretty renders (requirement 84)."""
         groups: dict[tuple[str, Policy], list[DocumentRender]] = defaultdict(list)
         for render in self.document_renders:
             groups[render.document, render.policy].append(render)
         rows = []
         for (document, policy), renders in sorted(groups.items()):
-            _, p95, _ = _summary([render.tokens for render in renders if render.tokens is not None])
+            sizes = [render.tokens for render in renders if render.tokens is not None]
+            median, p95, largest = _summary(sizes)
             rows.append(
                 DocumentP95(
                     document,
@@ -414,6 +464,10 @@ class Measurements:
                     sum(render.outcome == "library failure" for render in renders),
                     sum(render.outcome == "over the node cap" for render in renders),
                     p95,
+                    median,
+                    largest,
+                    sum(render.tokens is not None and not render.is_over_the_line for render in renders) / len(renders),
+                    sum(render.is_over_the_line for render in renders) / len(renders),
                 )
             )
         return rows
@@ -422,7 +476,11 @@ class Measurements:
         return format_tsv(
             DocumentP95._fields,
             [
-                (*row[:5], "None" if row.p95_o200k_base is None else f"{row.p95_o200k_base:.1f}")
+                (
+                    *row[:5],
+                    *(f"{value:.1f}" if value is not None else "None" for value in row[5:8]),
+                    *(f"{share:.4f}" for share in row[8:]),
+                )
                 for row in self.document_rows()
             ],
         )
@@ -450,6 +508,7 @@ def estimate_stage_2a(
     documents: Collection[str] | None = None,
     report: Callable[[str], None] = print,
     root: Path | None = None,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> CeilingRecord:
     """Time the steps stage 2a runs on a sample of their units (requirement 56). Free: no LLM call."""
     root = root or find_main_checkout() / CORPUS
@@ -473,6 +532,7 @@ def estimate_stage_2a(
         for query in draw_sample([target.query for target in document.fields]):
             operation = next(target.operation for target in document.fields if target.query == query)
             if (workload, document.name, operation) not in judged.field_renders:
+                report(f"ceiling: rendering {document.name} {operation} for the field step")
                 judged.measure(workload, document.name, document.graph, operation, lambda _: None, True)
 
     def run_fields(label: str, query: str) -> None:
@@ -506,7 +566,7 @@ def estimate_stage_2a(
         {label: [query.id for query in found.queries] for label, (_, found) in by_label.items()},
         run_lists,
     )
-    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), report=report)
+    return estimate_ceiling([tables, fields, list_index, list_cost], current_commit(), clock=clock, report=report)
 
 
 def run_stage_2a(
@@ -521,7 +581,8 @@ def run_stage_2a(
     CeilingError when there is none, or it did not time every step run here); `limits` replaces it. The stage stops
     when its ceiling runs out or it stalls, and then its tables hold what was measured and its result names the step
     that was running. A pretty, minified or unquoted render that fails round-trip under any policy stops the run
-    when its operation is measured, W-BIG's included. Given the frozen plan's names, a sixth cell the rows name
+    when its operation is measured, W-BIG's included, as does a render whose ratio to minified is under its serialisation's
+    bound (requirement 80). Given the frozen plan's names, a sixth cell the rows name
     differently from the plan's stops it when W-GURU is complete, before any W-BIG operation is measured. Either is
     the result's `stop`, and the tables and rows measured so far are kept. A run over the whole corpus (no
     `documents`) needs the plan; a subset may omit it. The sixth cell is compared only when every task operation of
@@ -559,6 +620,10 @@ def run_stage_2a(
                             raise HarnessBugError(
                                 "failed round-trip, a harness bug: " + "; ".join(measurements.failures)
                             )
+                        if measurements.ratio_defects:
+                            raise HarnessBugError(
+                                "ratio under its bound, a harness defect: " + "; ".join(measurements.ratio_defects)
+                            )
                         if measurements.operations % PROGRESS_EVERY == 0:
                             report(f"2a {measurements.operations} operations measured")
                     report(f"2a {workload}/{document.name}: {len(document.fields)} gold fields")
@@ -581,6 +646,10 @@ def run_stage_2a(
                     lists.prepare(document)
                     for query in document.queries:
                         lists.measure(workload, document, query, limits.progress)
+                        if lists.ratio_defects:
+                            raise HarnessBugError(
+                                "ratio under its bound, a harness defect: " + "; ".join(lists.ratio_defects)
+                            )
                     lists.release(document)
     except HarnessBugError as bug:
         stop = str(bug)
@@ -616,6 +685,15 @@ def _sixth_table(result: Stage2aResult) -> str:
     return format_tsv(header, [[*row, result.stop]])
 
 
+def write_result(result: Stage2aResult, directory: Path) -> None:
+    """The result's tables, its per-operation rows and the sixth-cell record, in `directory`."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, table in result.tables.items():
+        (directory / f"{name}.tsv").write_text(table)
+    (directory / OPERATION_ROWS).write_text(format_tsv(OperationRow._fields, result.operation_rows))
+    (directory / SIXTH_CELL).write_text(_sixth_table(result))
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m p2_assembly.stage_2a", description="Run stage 2a of the P2 card.")
     parser.add_argument("--documents", nargs="+", help="measure only these documents (a scratch subset)")
@@ -640,12 +718,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     sixth_table = _sixth_table(result)
     print(sixth_table, end="")
     if arguments.output is not None:
-        arguments.output.mkdir(parents=True, exist_ok=True)
-        for name, table in result.tables.items():
-            (arguments.output / f"{name}.tsv").write_text(table)
-        rows = format_tsv(OperationRow._fields, result.operation_rows)
-        (arguments.output / OPERATION_ROWS).write_text(rows)
-        (arguments.output / SIXTH_CELL).write_text(sixth_table)
+        write_result(result, arguments.output)
     if result.stop:
         raise SystemExit(f"stage 2a stops before list cost and stage 2b: {result.stop}")
 

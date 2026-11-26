@@ -49,17 +49,13 @@ REPORTS = {
 }
 
 IDENTIFIER_KEYS = [
-    pytest.param("operationId", r"^[ \t]*operationId[ \t]*:", id="camel-case"),
     pytest.param("_links", r"^[ \t]*_links[ \t]*:", id="leading-underscore"),
     pytest.param("schema2", r"^[ \t]*schema2[ \t]*:", id="trailing-digit"),
-    pytest.param("x", r"^[ \t]*x[ \t]*:", id="one-letter"),
 ]
 
 NON_IDENTIFIER_KEYS = [
     pytest.param("x-rate-limit", r"""^[ \t]*(["'])x-rate-limit\1[ \t]*:""", id="hyphen"),
-    pytest.param("200", r"""^[ \t]*(["'])200\1[ \t]*:""", id="digits-only"),
     pytest.param("2xx", r"""^[ \t]*(["'])2xx\1[ \t]*:""", id="digit-first"),
-    pytest.param("application/json", r"""^[ \t]*(["'])application/json\1[ \t]*:""", id="slash"),
     pytest.param("a b", r"""^[ \t]*(["'])a b\1[ \t]*:""", id="space"),
     pytest.param("", r"""^[ \t]*(["'])\1[ \t]*:""", id="empty"),
 ]
@@ -67,9 +63,7 @@ NON_IDENTIFIER_KEYS = [
 # Each member as a whole line: the bare key, the value as JSON writes it, an optional trailing comma.
 JSON_SCALARS = [
     pytest.param({"flag": True}, r"^[ \t]*flag[ \t]*:[ \t]*true[ \t]*,?[ \t]*$", id="true"),
-    pytest.param({"flag": False}, r"^[ \t]*flag[ \t]*:[ \t]*false[ \t]*,?[ \t]*$", id="false"),
     pytest.param({"owner": None}, r"^[ \t]*owner[ \t]*:[ \t]*null[ \t]*,?[ \t]*$", id="null"),
-    pytest.param({"count": 0}, r"^[ \t]*count[ \t]*:[ \t]*0[ \t]*,?[ \t]*$", id="zero"),
     pytest.param({"offset": -1.5}, r"^[ \t]*offset[ \t]*:[ \t]*-1\.5[ \t]*,?[ \t]*$", id="negative-decimal"),
     pytest.param({"big": 9007199254740993}, r"^[ \t]*big[ \t]*:[ \t]*9007199254740993[ \t]*,?[ \t]*$", id="above-2-53"),
     pytest.param({"name": "Rex"}, r'^[ \t]*name[ \t]*:[ \t]*"Rex"[ \t]*,?[ \t]*$', id="plain-string"),
@@ -78,36 +72,30 @@ JSON_SCALARS = [
         r'^[ \t]*note[ \t]*:[ \t]*"say \\"hi\\"\\nbye"[ \t]*,?[ \t]*$',
         id="string-with-quotes-and-newline",
     ),
-    pytest.param({"note": ""}, r'^[ \t]*note[ \t]*:[ \t]*""[ \t]*,?[ \t]*$', id="empty-string"),
-    pytest.param({"code": "0"}, r'^[ \t]*code[ \t]*:[ \t]*"0"[ \t]*,?[ \t]*$', id="numeric-string"),
-    pytest.param({"word": "null"}, r'^[ \t]*word[ \t]*:[ \t]*"null"[ \t]*,?[ \t]*$', id="keyword-string"),
 ]
 
 NESTED = {"operationId": "listDogs", "responses": {"200": {"description": "OK", "x-cache": False}}, "tags": ["dogs"]}
 
 # Every member of NESTED, each starting a line of its own; scalar members fill their line.
 NESTED_MEMBERS = [
-    pytest.param(r'^[ \t]*operationId[ \t]*:[ \t]*"listDogs"[ \t]*,?[ \t]*$', id="operation-id"),
-    pytest.param(r"^[ \t]*responses[ \t]*:", id="responses"),
-    pytest.param(r"""^[ \t]*(["'])200\1[ \t]*:""", id="status-code"),
-    pytest.param(r'^[ \t]*description[ \t]*:[ \t]*"OK"[ \t]*,?[ \t]*$', id="description"),
-    pytest.param(r"""^[ \t]*(["'])x-cache\1[ \t]*:[ \t]*false[ \t]*,?[ \t]*$""", id="x-key"),
-    pytest.param(r"^[ \t]*tags[ \t]*:", id="tags"),
+    r'^[ \t]*operationId[ \t]*:[ \t]*"listDogs"[ \t]*,?[ \t]*$',
+    r"^[ \t]*responses[ \t]*:",
+    r"""^[ \t]*(["'])200\1[ \t]*:""",
+    r'^[ \t]*description[ \t]*:[ \t]*"OK"[ \t]*,?[ \t]*$',
+    r"""^[ \t]*(["'])x-cache\1[ \t]*:[ \t]*false[ \t]*,?[ \t]*$""",
+    r"^[ \t]*tags[ \t]*:",
 ]
 
 UNSORTED_MEMBERS = [
     pytest.param({"zeta": 1, "alpha": 2, "mid": 3}, id="top-level"),
-    pytest.param({"outer": {"zeta": 1, "alpha": 2, "mid": 3}}, id="nested-object"),
     pytest.param({"items": [{"zeta": 1, "alpha": 2, "mid": 3}]}, id="object-in-a-list"),
 ]
 
 LONG_201 = "dog " * 50 + "x"
-LONG_1003 = "word " * 200 + "end"
 LONG_NEEDING_QUOTES = "Usage: " + "dog #tag " * 27 + "end"
 
 LONG_STRINGS = [
     pytest.param({"description": LONG_201}, LONG_201, id="201-characters-plain"),
-    pytest.param({"parameters": [{"description": LONG_1003}]}, LONG_1003, id="1003-characters-nested-in-a-list"),
     pytest.param({"description": LONG_NEEDING_QUOTES}, LONG_NEEDING_QUOTES, id="253-characters-needing-quotes"),
 ]
 
@@ -140,22 +128,15 @@ def test_ts_like_writes_scalars_and_strings_as_json(value, pattern):
     assert len(re.findall(pattern, text, re.MULTILINE)) == 1
 
 
-@pytest.mark.parametrize("pattern", NESTED_MEMBERS)
-def test_ts_like_writes_each_member_on_its_own_line(pattern):
+def test_ts_like_writes_each_member_on_its_own_line():
     text = write(NESTED, "ts-like")
-    assert len(re.findall(pattern, text, re.MULTILINE)) == 1
+    assert [pattern for pattern in NESTED_MEMBERS if len(re.findall(pattern, text, re.MULTILINE)) != 1] == []
 
 
-@pytest.mark.parametrize(
-    "pattern",
-    [
-        pytest.param(r"^[ \t]*operationId[ \t]*:", id="operation-id-bare"),
-        pytest.param(r"""^[ \t]*(["'])x-rate-limit\1[ \t]*:""", id="x-rate-limit-quoted"),
-    ],
-)
-def test_ts_like_render_writes_identifier_keys_bare_and_other_keys_quoted(pattern, reports_graph):
+def test_ts_like_render_writes_identifier_keys_bare_and_other_keys_quoted(reports_graph):
     text = render_operation(reports_graph, GET_REPORT)["ts-like"].text
-    assert len(re.findall(pattern, text, re.MULTILINE)) == 1
+    bare, quoted = r"^[ \t]*operationId[ \t]*:", r"""^[ \t]*(["'])x-rate-limit\1[ \t]*:"""
+    assert [len(re.findall(pattern, text, re.MULTILINE)) for pattern in (bare, quoted)] == [1, 1]
 
 
 @pytest.mark.parametrize("value", UNSORTED_MEMBERS)

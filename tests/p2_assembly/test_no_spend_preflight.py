@@ -14,14 +14,15 @@ The preflight runs with Hugging Face offline (HF_HUB_OFFLINE and TRANSFORMERS_OF
 restored after), so the tokenizers' own downloader cannot reach the network. Its phase 0 grader step seeds Python's
 global random for phase 0's selftest and restores the state after.
 
-The preflight runs once for the module, on the committed experiments/phase_2/P2-assembly/plan_2b.json and the built
-corpus, read-only data read for real, with stage 2a restricted to one small W-GURU document,
-sheetlabs.com__vedic-society__1.2__swagger.yaml: W-BIG's documents are too large to run whole in a test. It counts
-tokens under the real model tokenizers, which, offline, load from a populated Hugging Face cache, as the stage 2a
-ceiling tests need. Every IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared
-guard (refuse_connections, tests/conftest.py), loopback included, so a paid call, a price read or a credit read fails
-the run and shows in the notes. Both Hugging Face variables are unset before it runs, and Python's global random is
-seeded with a probe value, so what the preflight leaves behind can be compared with what it found.
+The preflight runs once for the module, on the hand plan of tests/p2_assembly/conftest.py (hand_plan, written as JSON)
+over the pets corpus, with stage 2a restricted to the pets document and phase 0's own harness read over that corpus:
+what the real corpus's worst-case inputs cost is for the recorded run to show. The one check it skips is phase 0's own
+prompts counting as phase 0 recorded them (check_input_tokens), which reads the 40 real tasks' documents. It counts tokens
+under the harness's model_counter (cheap_preflight), which counts every text as a fixed number under each model's
+tokenizer, so no model is loaded and no count is read. Every IPv4 and IPv6 connection Python opens during the preflight is refused and noted by the shared guard
+(refuse_connections, tests/conftest.py), loopback included, so a paid call, a price read or a credit read fails the run
+and shows in the notes. Both Hugging Face variables are unset before it runs, and Python's global random is seeded with a
+probe value, so what the preflight leaves behind can be compared with what it found.
 
 Ruling D7: the preflight fails any request that leaves the machine. refuse_off_machine is that guard; its refusal is
 checked against documentation addresses (192.0.2.1, 2001:db8::1), so a guard that let the connection through would
@@ -29,30 +30,36 @@ send one packet to an address no host answers, never to OpenRouter or Groq, and 
 timeout. A step that meets the guard raises its OffMachineRequest unchanged, not as a PreflightFailed.
 """
 
+import json
 import os
 import random
+import re
 import socket
 import subprocess
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, read_ceiling
+from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, EstimatorStopped, read_ceiling
 from p2_assembly.gates import read_gate_record
 from p2_assembly.preflight import (
     OffMachineRequest,
+    PreflightFailed,
     PreflightRecord,
     refuse_hub_downloads,
     refuse_off_machine,
     run_bounded,
     run_preflight,
+    run_stage_2b_worst_case,
+    unmeasured_ceiling,
 )
+from p2_assembly.plan_2b import HarnessBugError
 from p2_assembly.prompts import hash_factual_prompt
 
 CHECKOUT = Path(__file__).resolve().parents[2]
-COMMITTED_PLAN = CHECKOUT / "experiments" / "phase_2" / "P2-assembly" / "plan_2b.json"
-SMALL_W_GURU = "sheetlabs.com__vedic-society__1.2__swagger.yaml"
+SMALL_W_GURU = "guru-pets.json"
 STAGE_2A_STEPS = {"tables", "field-reachability", LIST_INDEX_STEP, LIST_COST_STEP}
 STAGE_2B_STEPS = {"render", "prompts and tokens", "phase 0 grader"}
 HUB_OFFLINE = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
@@ -84,16 +91,15 @@ HUB_SETTINGS_RESTORED = [
 ]
 
 
-@pytest.fixture(scope="module")
-def preflight(corpus_root, tmp_path_factory, refuse_connections):
-    """The preflight run once over the committed plan and the small W-GURU document with every connection refused,
-    both Hugging Face variables unset and Python's global random seeded with RANDOM_PROBE: the step times it returns,
-    the connections it attempted, its directory and the path of the ceiling record it wrote, and the Hugging Face
-    variables and global random state before and after it ran."""
+def run_guarded_preflight(corpus, plan, tmp_path_factory, refuse_connections):
+    """The preflight run over the hand plan and the pets document with every connection refused, both Hugging Face
+    variables unset and Python's global random seeded with RANDOM_PROBE."""
     root = tmp_path_factory.mktemp("preflight")
     directory = root / "preflight"
     directory.mkdir()
     ceiling = root / "ceiling.json"
+    plan_path = root / "plan_2b.json"
+    plan_path.write_text(json.dumps(asdict(plan)), encoding="utf-8")
     reported = []
     original_random = random.getstate()
     try:
@@ -104,10 +110,10 @@ def preflight(corpus_root, tmp_path_factory, refuse_connections):
             random.seed(RANDOM_PROBE)
             random_before = random.getstate()
             times = run_preflight(
-                COMMITTED_PLAN,
+                plan_path,
                 directory,
                 ceiling,
-                corpus=corpus_root,
+                corpus=corpus,
                 documents=[SMALL_W_GURU],
                 report=reported.append,
             )
@@ -124,6 +130,16 @@ def preflight(corpus_root, tmp_path_factory, refuse_connections):
         random_after=random_after,
         hub_after=hub_after,
     )
+
+
+@pytest.fixture(scope="module")
+def preflight(pets_corpus, hand_plan, cheap_preflight, tmp_path_factory, refuse_connections):
+    """The preflight run once over the hand plan and the pets document with every connection refused, both Hugging Face
+    variables unset and Python's global random seeded with RANDOM_PROBE: the step times it returns, the connections it
+    attempted, its directory and the path of the ceiling record it wrote, and the Hugging Face variables and global
+    random state before and after it ran. cheap_preflight loads no tokenizer and no model: no count and no ranking is
+    read here."""
+    return run_guarded_preflight(pets_corpus, hand_plan, tmp_path_factory, refuse_connections)
 
 
 @pytest.fixture(scope="module")
@@ -229,3 +245,59 @@ def test_preflight_step_that_leaves_the_machine_raises_off_machine_request_uncha
 
     with refuse_off_machine(), pytest.raises(OffMachineRequest):
         run_bounded("2b", "render", "a step that calls out", leave_the_machine)
+
+
+def test_the_2b_render_step_fails_naming_a_render_harness_bug(
+    pets_corpus, hand_plan, hand_phase_0, model_counter, monkeypatch
+):
+    def refuse(*_):
+        raise HarnessBugError("a render the harness cannot make")
+
+    monkeypatch.setattr("p2_assembly.preflight.render_task_texts", refuse)
+    with pytest.raises(PreflightFailed, match="2b render: a render the harness cannot make"):
+        run_stage_2b_worst_case(pets_corpus, hand_plan, hand_phase_0, model_counter)
+
+
+def test_the_grader_step_grades_a_task_on_a_minimal_request_when_its_pattern_cannot_be_drawn(
+    pets_corpus, hand_plan, hand_phase_0, model_counter, monkeypatch
+):
+    def reject(_gold):
+        raise re.error("bad escape \\p at position 0")
+
+    monkeypatch.setattr(hand_phase_0, "build_gold_request", reject)
+    fallbacks = []
+    run_stage_2b_worst_case(pets_corpus, hand_plan, hand_phase_0, model_counter, fallbacks)
+    assert fallbacks == [task.query_id for task in hand_plan.request_tasks]
+
+
+def run_preflight_over_no_steps(corpus, plan, tmp_path, monkeypatch, estimate):
+    """run_preflight over the hand plan with both stages' worst-case steps replaced by none and stage 2a's estimator
+    by `estimate`: the preflight's own checks of what the estimator returned or raised."""
+    monkeypatch.setattr("p2_assembly.preflight.run_stage_2a_worst_case", lambda *_, **__: [])
+    monkeypatch.setattr("p2_assembly.preflight.run_stage_2b_worst_case", lambda *_, **__: [])
+    monkeypatch.setattr("p2_assembly.preflight.estimate_stage_2a", estimate)
+    plan_path = tmp_path / "plan_2b.json"
+    plan_path.write_text(json.dumps(asdict(plan)), encoding="utf-8")
+    (tmp_path / "preflight").mkdir()
+    return run_preflight(
+        plan_path, tmp_path / "preflight", tmp_path / "ceiling.json", corpus=corpus, documents=[SMALL_W_GURU]
+    )
+
+
+@pytest.mark.usefixtures("cheap_preflight")
+def test_preflight_fails_when_the_stage_2a_estimator_stops(pets_corpus, hand_plan, tmp_path, monkeypatch):
+    def stop(*_, **__):
+        raise EstimatorStopped("the estimator stopped on a lower bound over its limit")
+
+    with pytest.raises(PreflightFailed, match="the estimator stopped on a lower bound over its limit"):
+        run_preflight_over_no_steps(pets_corpus, hand_plan, tmp_path, monkeypatch, stop)
+
+
+@pytest.mark.usefixtures("cheap_preflight")
+def test_preflight_fails_when_stage_2a_ceiling_is_above_its_maximum(pets_corpus, hand_plan, tmp_path, monkeypatch):
+    def over(*_, **__):
+        record = unmeasured_ceiling()
+        return replace(record, ceiling_minutes=record.maximum_minutes + 1)
+
+    with pytest.raises(PreflightFailed, match="stage 2a's ceiling is above its maximum"):
+        run_preflight_over_no_steps(pets_corpus, hand_plan, tmp_path, monkeypatch, over)

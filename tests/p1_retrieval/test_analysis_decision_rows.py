@@ -4,8 +4,10 @@ bge-small-en-v1.5 whose document has more than 10 operations; and for model B on
 operation+component cells."""
 
 import random
+from pathlib import Path
 
 import pytest
+from build_once import build_once
 
 from p1_retrieval.analysis import run_analysis
 
@@ -30,10 +32,14 @@ def exclusion_run(
         *describe_queries("rest", "rest-doc-40-ops", 40, range(1, 4), workload="w-rest"),
         *describe_queries("guru", "guru-doc-10-ops", 10, range(17, 21)),
     ]
-    directory = tmp_path_factory.mktemp("exclusions")
-    write_per_query_table(directory, "per_query.tsv", drawn_rows(random.Random(2907), queries, table_version))
-    run_analysis(directory)
-    return read_analysis_outputs(directory)
+
+    def build():
+        directory = tmp_path_factory.mktemp("exclusions")
+        write_per_query_table(directory, "per_query.tsv", drawn_rows(random.Random(2907), queries, table_version))
+        run_analysis(directory)
+        return str(directory)
+
+    return read_analysis_outputs(Path(build_once(tmp_path_factory, "p1-exclusion-run", build)))
 
 
 @pytest.mark.parametrize(("model", "rows"), [pytest.param("A", 640, id="A"), pytest.param("B", 512, id="B")])

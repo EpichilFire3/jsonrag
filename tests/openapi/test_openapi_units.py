@@ -94,36 +94,6 @@ def sorted_inherited(record):
     return sorted(record["inherited"], key=lambda value: value["path"])
 
 
-def test_3_0_document_yields_a_unit_per_operation_path_item_component_and_one_spec_card(golden_document):
-    graph = build(golden_document("petstore-3.0.json"), U3)
-    assert {record.id: record.type for record in graph.units} == {
-        U3 + "#": "spec_card",
-        U3 + "#/paths/~1pets": "path_item",
-        U3 + "#/paths/~1pets/get": "operation",
-        U3 + "#/paths/~1pets/post": "operation",
-        PET_ID_3: "path_item",
-        SHOW_3: "operation",
-        U3 + "#/components/schemas/Pet": "schema",
-        U3 + "#/components/parameters/Limit": "parameter",
-        U3 + "#/components/responses/NotFound": "response",
-    }
-
-
-def test_2_0_units_keep_pointers_into_the_original_2_0_document(golden_document):
-    graph = build(golden_document("petstore-2.0.json"), U2)
-    assert {record.id: record.type for record in graph.units} == {
-        U2 + "#": "spec_card",
-        U2 + "#/paths/~1pets": "path_item",
-        U2 + "#/paths/~1pets/get": "operation",
-        U2 + "#/paths/~1pets/post": "operation",
-        U2 + "#/paths/~1pets~1{petId}": "path_item",
-        U2 + "#/paths/~1pets~1{petId}/get": "operation",
-        U2 + "#/definitions/Pet": "schema",
-        U2 + "#/parameters/Limit": "parameter",
-        U2 + "#/responses/NotFound": "response",
-    }
-
-
 def test_operation_and_schema_display_names_stay_apart_from_their_ids(golden_document):
     graph = build(golden_document("petstore-3.0.json"), U3)
     named = {record.id: record.display_name for record in graph.units if record.type in {"operation", "schema"}}
@@ -263,6 +233,44 @@ def test_operation_redeclaring_a_parameter_under_another_in_still_inherits_it():
 def test_operation_declaring_servers_even_none_inherits_no_path_level_server():
     record = records_by_id(build(OVERRIDE_DOCUMENT, OVERRIDE_URI))[OVERRIDE_PATH_ITEM + "/put"]
     assert sorted_inherited(record) == PET_ID_PARAMETER + VERBOSE_PARAMETER
+
+
+# A parameter with no name and in to read (a reference that dangles or cycles, or one that names neither) overrides
+# nothing, so an operation that declares only such parameters still inherits the path-level one.
+
+KEYLESS_URI = "keyless.json"
+KEYLESS_PATH_ITEM = KEYLESS_URI + "#/paths/~1pets"
+KEYLESS_PARAMETERS = {
+    "Loop": {"$ref": "#/components/parameters/Loop"},
+    "Nameless": {"in": "query"},
+}
+
+
+@pytest.mark.parametrize(
+    "declared",
+    [
+        pytest.param({"$ref": "#/components/parameters/Missing"}, id="dangling-reference"),
+        pytest.param({"$ref": "#/components/parameters/Loop"}, id="cyclic-reference"),
+        pytest.param({"$ref": "#/components/parameters/Nameless"}, id="reference-to-a-nameless-parameter"),
+    ],
+)
+def test_operation_declaring_a_parameter_with_no_key_still_inherits_the_path_level_one(declared):
+    document = {
+        "openapi": "3.0.3",
+        "info": INFO,
+        "paths": {
+            "/pets": {
+                "parameters": [{"name": "verbose", "in": "query"}],
+                "get": {"parameters": [declared], "responses": {"200": {"description": "Pets"}}},
+            }
+        },
+        "components": {"parameters": KEYLESS_PARAMETERS},
+    }
+    record = records_by_id(build(document, KEYLESS_URI))[KEYLESS_PATH_ITEM + "/get"]
+    assert [(value["path"], value["value"]) for value in sorted_inherited(record)] == [
+        ("/parameters/0/in", "query"),
+        ("/parameters/0/name", "verbose"),
+    ]
 
 
 REFERENCED_URI = "override-ref.json"

@@ -118,7 +118,11 @@ Modules are listed at module level, not file level.
   copied in, `x-` keys and examples kept) under a reference policy
   (deref-control, pointers, inline-stub, budgeted-1k, 4k, 16k) in each
   serialisation, with its o200k_base token count and its over-budget and
-  over-cap flags; `serialisations` writes the six serialisations (pretty,
+  over-cap flags. A budgeted policy writes only the passes whose minified count
+  could fit its budget in that serialisation (requirement 80's ratio bound) and
+  round-trip checks only the pass it keeps; every written text whose ratio to
+  minified is under its serialisation's bound is a ratio defect
+  (`operation.ratio_defects`). `serialisations` writes the six serialisations (pretty,
   minified, yaml, ts-like, flat-paths, unquoted) and checks each round-trip.
   `stage_2a` measures all 36 cells with no LLM call, W-GURU's gold operations
   first, then every W-BIG operation (`python -m p2_assembly.stage_2a
@@ -126,21 +130,33 @@ Modules are listed at module level, not file level.
   tokens under o200k_base and the three models' tokenizers, budget fit,
   field-count-weighted inlined coverage, round-trip, the `x-` token share on
   inline-stub + minified and the once-per-operation versus cycles-only
-  comparison, with over-cap and library-failure renders tabled apart, and
+  comparison, with over-cap and library-failure renders tabled apart. A render
+  over 131,072 o200k_base tokens (`operation.LINE`) is over the line: it keeps
+  its o200k_base count and nothing else, is never round-trip checked, and is
+  left out of the other tokenizers, fit, round-trip and coverage, which the cells
+  table reports over sendable renders with their denominators; minified and
+  pretty are always written, the other serialisations only when the minified
+  count is at most 131,072 over their ratio bound (unwritten ones are counted
+  apart). The stage also tables
   whether each gold field pointer is visible in its operation's render under
   every policy (`operation.is_field_visible`), tabled per pointer and as a
-  share per workload and policy.
-  It also tables, in `stage_2a_document_p95.tsv`, the p95 o200k_base tokens per
-  W-BIG document of the deref-control and inline-stub pretty renders, with each
-  document's library-failure and over-cap counts (renders with no text, in no p95)
-  beside it, read from the same renders (`DocumentP95`, read back and validated by
+  share per workload and policy; a pointer whose render is over the line reads
+  over the line, a third outcome, and is left out of the share and counted
+  apart beside the renders with no text.
+  It also tables, in `stage_2a_document_p95.tsv`, the per-document size report of
+  W-BIG's deref-control and inline-stub pretty renders: each document's operation
+  count, the shares of its operations whose render is sendable and over the line
+  (over every operation, renders with no text included), its library-failure and
+  over-cap counts, and the median, p95 and maximum o200k_base tokens over the
+  renders that have a size (over the line included; renders with no text in none),
+  read from the same renders (`DocumentP95`, read back and validated by
   `read_document_p95`); `verdict` judges hypothesis 1 (Stripe, `stripe_spec3.json`)
   from it.
   `operation_rows` holds its per-operation rows (W-GURU gold operation x inline-stub,
   pointers, budgeted-1k x the six serialisations, read from those renders,
   written to `stage_2a_operation_rows.tsv`), names the sixth cell from the rows of
   the 2b task operations, and stops the run on a pretty, minified or unquoted
-  round-trip failure under any policy, or when `--plan plan_2b.json` names another
+  round-trip failure under any policy, on a ratio defect, or when `--plan plan_2b.json` names another
   sixth cell (a whole-corpus run requires the plan; the rows' name, the plan's and
   any stop go to `stage_2a_sixth_cell.tsv`); it also reads any cell's p95 tokens
   over those operations (`p95_tokens`). The naming rule lives in `plan_2b.check_rows`.
@@ -149,12 +165,22 @@ Modules are listed at module level, not file level.
   operation.multi-view.none.dense.off, on bge-small vectors from the embedding
   cache) and sums the rendered o200k_base tokens of the top 5, 10 and 20 under each
   2b cell (the five fixed cells and the sixth), into `stage_2a_list_cost.tsv`: mean,
-  p95, the share above 4,000 and 8,000 tokens, the short and over-cap lists counted
-  apart and the statistics repeated over full-length lists; it runs after each
+  p95, the share above 4,000 and 8,000 tokens, the short, over-cap and unwritten
+  lists counted apart and the statistics repeated over full-length lists; it runs after each
   workload's other steps.
   `ceiling` estimates the stage from a seeded sample of each step's units and
-  writes the record whose ceiling (120% of the estimate) the stage requires;
+  writes the record whose ceiling (120% of the estimate) the stage requires,
+  with the maximum (`STAGE_2A_MAXIMUM_MINUTES`, 300, in `stage_limits`) beside it;
+  it prints a line per unit and stops early (`EstimatorStopped`) once 120% of the
+  units timed so far is above the maximum. Stage 2a refuses a record whose ceiling
+  is above the maximum, which changes only by an addendum to the card.
   `stage_limits` enforces that ceiling and the 10-minute stall stop.
+  `render_time` pins, per W-BIG document, the operation of the estimator's sample with the most inline-stub minified
+  tokens, and reads its reduced copy (`load_copy`): the operation and only the components it reaches, gzipped in
+  the gitignored `eval/corpus/data/render_time/` (third-party data, never committed), built from the corpus by
+  `python -m p2_assembly.render_time <corpus>`, which `ensure_copies` runs when a copy is missing and the corpus is
+  present, and reports False, for the check to skip naming `BUILD_COMMAND`, when neither is. The render-time check
+  renders it under the 36 cells without the full corpus.
   `tasks` selects the request-construction tasks from W-GURU (the spec's
   requirement 13 filters, in the seed's order) and records their query ids in
   `request_tasks.json`: `python -m p2_assembly.tasks <corpus> <output.json>`.
@@ -166,7 +192,7 @@ Modules are listed at module level, not file level.
   `plan_2b` freezes stage 2b before any LLM call: it reads both task records, renders
   every task operation under each 2b policy (round-trip checked per cell), names the sixth cell (the cheapest of
   ts-like, yaml and flat-paths by p95 o200k_base tokens among those that round-trip;
-  a failing pretty, minified or unquoted is a harness-bug stop) and records the
+  a failing pretty, minified or unquoted, or a ratio defect, is a harness-bug stop) and records the
   tasks and the cell list in `plan_2b.json`:
   `python -m p2_assembly.plan_2b <corpus> <request_tasks.json> <factual_tasks.json> <output.json>`.
   `phase_0` imports phase 0's own harness by path, unchanged (its cycles-only stub-minified
@@ -178,11 +204,13 @@ Modules are listed at module level, not file level.
   another provider than the pin), the record each writes when it ends, and `require_gates`, which
   a measured run calls first. `dry_run` sends five tasks per model through OpenRouter, in a reply
   cache of its own, and projects the run's cost from the distinct texts it may send, each model's
-  own tokenizer and the listed prices, stopping above USD 3.00 with the cost already logged.
+  own tokenizer and the listed prices, stopping above USD 4.00 with the cost already logged.
   `bridge_check` sends phase 0's 40 tasks on its own render to gpt-oss-20b through OpenRouter and
   stops when validity is more than 3 points from phase 0's first sample. `preflight` runs every
   per-operation step of both stages on the corpus's worst-case inputs with every request off
-  the machine refused, and writes the stage 2a ceiling record (`python -m p2_assembly.preflight
+  the machine refused, runs the estimator under the stall rule, and writes the stage 2a ceiling
+  record, failing before any paid call when the estimator stops early or the ceiling is above the
+  maximum (`python -m p2_assembly.preflight
   <plan_2b.json> <output directory> <ceiling record> [--documents NAME ...]`). Neither gate
   runs outside the recorded run.
   `stage_2b` is the measured run loop: `run_stage_2b` requires both gates' records, then sends each
@@ -190,7 +218,8 @@ Modules are listed at module level, not file level.
   (the A/A repeat, tagged in the response cache and never sent), 7 rows per task and model, with
   cells of identical text sharing one call. A seeded 10% of the tasks run first and set the
   stage's ceiling (120% of the mean call duration times every call the stage may send, to the whole
-  minute); `stage_limits` enforces it and the stall rule. Rows (`MeasuredRow`, naming the model
+  minute); `stage_limits` enforces it and the stall rule. A ceiling above `MAXIMUM_MINUTES` (300) pauses the
+  run, once the sample sets it and again on every resume, and changes only by an addendum to the card. Rows (`MeasuredRow`, naming the model
   and provider that served each) go to `measured_rows.jsonl` as they are made, and the state
   (`RunStatus`: running, paused, stopped or complete, with reason, stage, call, cost, commit, plan
   hash and ceiling) to `run_status.json`, which a rerun reads to resume. It grades nothing.
@@ -218,8 +247,24 @@ Modules are listed at module level, not file level.
   uncorrected contrast over a task subset.
   `operation_rows.read_operation_rows` reads that rows file with `csv.DictReader`, validating each line into
   the typed row and raising `OperationRowsError` naming the path and line.
+  `recorded_run` is the one command that runs the card as a recorded run (`python -m p2_assembly.recorded_run
+  [--stop-after-2a | --verify | --rehearse <loopback URL> --scratch <dir> [--documents NAME ...]]`): it refuses a tree
+  that is dirty or not reachable from `development` (`jsonrag_eval.runs.check_recordable`), reads the OpenRouter key into
+  the process only and the balance (under USD 4.00 refuses), then runs the preflight, stage 2a, the dry run, the bridge
+  check, stage 2b, `decision_run.decide_run` and the verdict into `experiments/phase_2/P2-assembly/results/`, under one
+  cost log (`costs.tsv`) and the USD 4.00 cap. `recorded_run.json` names the stages finished, so a rerun after a pause, a
+  crash or `--stop-after-2a` continues at the first unfinished stage; `--reuse-stage-2a` starts a new run at the dry
+  run on the stage 2a records already committed in `results/` (Addendum 13). A stop or pause is written to `manifest.json` as
+  it happens, with the stage and reason and a non-zero exit, and the same command refuses to rerun a stop. A run that
+  made paid calls then waits for billing to settle (10 minutes, then a read every 2 until two agree, at most 60) and
+  rewrites it with the closing balance and its gap to the logged cost; a pause, or a close that cannot be read, keeps
+  the opening balance less the logged cost, flagged estimated. `contracts` holds that manifest (`Manifest`, the run
+  manifest contract with the run's state, complete, paused or stopped, its reachability, stage, closing balance and
+  served-by counts and both stages' maximums beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
+  `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
+  loopback stub with every off-machine connection refused and no key read.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
-  packages and the P1 member.
+  packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
@@ -296,6 +341,32 @@ Terms are defined once, in `docs/CONTEXT.md`.
   then `verify.py`.
 - Workspace: `uv sync` installs both packages and the dev group; `uv run
   pytest` runs the suite from the repo root (`tests/`).
+- Running the suite: it runs in parallel under pytest-xdist, through the
+  machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
+  -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
+  finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
+  carry `p1` and run in the full suite, not the wide run. Tests that read the
+  real corpus or load the real embedding model carry `realdata` and are deselected in every run unless it
+  passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
+  markers come from the plugin `tests/tiers.py`. Three checks in the plugin
+  `tests/suite_checks.py` keep the suite from regrowing: a test that requests
+  the real corpus without `realdata` fails at setup (`real-data-in-gate`), a
+  test function over 16 cases fails collection unless a `spec_combinations`
+  marker names each added combination's spec item (`cartesian-params`), and a
+  setup or call phase outside the `realdata` and `p1` tiers over 30 CPU
+  seconds, a shared fixture's build included, fails (`heavy-setup`); the
+  entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so the
+  limit is off while pytest-cov measures coverage; the merge gate's wide
+  run never does. A fixture whose value
+  pickles and is only read builds once across workers with `build_once`
+  (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
+  A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
+  conftest hands it back to the OS between test modules once a worker passes
+  1 GiB. The root pytest config sets `--dist=loadgroup` (so `xdist_group` pins
+  a module to one worker), `--maxprocesses=2`, which caps `-n auto` at two
+  workers on this 12 GB machine (six ran it out of memory), and
+  `--max-worker-restart=0`, so a crashed worker fails the run instead of
+  stalling the scheduler; the cap, not the slot count, bounds the workers.
 - After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
 - No CI pipeline yet.
