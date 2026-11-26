@@ -19,6 +19,7 @@ import re
 import shutil
 
 import pytest
+from hub_offline import take_hub_offline
 
 from jsonrag_eval.runs import RunRefused
 from p1_retrieval.run import run_card
@@ -87,7 +88,7 @@ def recorded_start(tmp_path, toy_repo, provider_stub, r_library_without, monkeyp
         encoding="utf-8",
     )
     monkeypatch.setattr("p1_retrieval.run.REPO", toy_repo.path)
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
 
     def start(hide):
         hide(r_library_without, monkeypatch, tmp_path)

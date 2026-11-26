@@ -18,6 +18,7 @@ from contextlib import contextmanager
 
 import pytest
 import tiktoken
+from hub_offline import take_hub_offline
 
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.run import CardRun, Config, RecheckConfig
@@ -60,7 +61,7 @@ def enforce_deadline(seconds):
 
 @pytest.fixture
 def recheck_run(tmp_path, run_directory, provider_stub, monkeypatch):
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
     keys = tmp_path / "keys.env"
     keys.write_text("RECHECK_API_KEY=sk-stub-recheck\n", encoding="utf-8")
     config = Config(
