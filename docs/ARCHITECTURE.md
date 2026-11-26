@@ -353,11 +353,11 @@ Terms are defined once, in `docs/CONTEXT.md`.
   the real corpus without `realdata` fails at setup (`real-data-in-gate`), a
   test function over 16 cases fails collection unless a `spec_combinations`
   marker names each added combination's spec item (`cartesian-params`), and a
-  setup or call phase outside the `realdata` and `p1` tiers over 10 CPU
+  setup or call phase outside the `realdata` and `p1` tiers over 30 CPU
   seconds, a shared fixture's build included, fails (`heavy-setup`); the
-  entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so a
-  coverage run patches the module constant `CPU_LIMIT_SECONDS` of
-  `tests/suite_checks.py` from outside the repo. A fixture whose value
+  entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so the
+  limit is off while pytest-cov measures coverage; the merge gate's wide
+  run never does. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
   A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
