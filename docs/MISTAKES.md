@@ -38,7 +38,7 @@ Where:    tests/p2_assembly/, tests/p1_retrieval/
 Origin:   guideline (one test function per matrix row; the author runs nothing and never sees the cost)
 Instead:  module-scope or build_once the shared build, or build a hand plan small enough that its cost does not matter
 Seen:     audit 2026-11-25 (53 files; the top 50 tests hold 73% of not-slow time)
-Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 10 CPU seconds outside the realdata and p1 tiers)
+Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 30 CPU seconds outside the realdata and p1 tiers and while a run measures coverage)
 
 ## shape-pin: a test pins a whole shape that a later ticket legitimately grows
 

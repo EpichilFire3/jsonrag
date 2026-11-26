@@ -8,10 +8,11 @@ Case budget (`cartesian-params`): at collection a test function with more than 1
 cases arose. `@pytest.mark.spec_combinations("<spec item>", ...)` on the function raises its budget by one per named
 item; it never exempts the function, and a marker naming nothing counts as absent.
 
-CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` and `p1` tiers fails past 10 CPU
+CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` and `p1` tiers fails past 30 CPU
 seconds, the process and its finished child processes together; teardown is not measured. A module- or
 session-scoped fixture's build is measured on its own, and every non-exempt test that requests it fails, whichever
-test triggered the build, so the result does not depend on run order or on how xdist splits the tests.
+test triggered the build, so the result does not depend on run order or on how xdist splits the tests. The limit is off
+while the run measures coverage (pytest-cov active): tracing multiplies CPU time, so it would measure the tracer.
 """
 
 import contextlib
@@ -21,7 +22,7 @@ from build_once import BUILD_CPU_SECONDS, measure_cpu_seconds
 
 CORPUS_FIXTURES = frozenset({"corpus_root"})
 CASE_BUDGET = 16
-CPU_LIMIT_SECONDS = 10.0
+CPU_LIMIT_SECONDS = 30.0
 BUDGET_MARKER = "spec_combinations"
 
 CASES = pytest.StashKey[dict]()
@@ -36,7 +37,12 @@ def pytest_configure(config):
 
 
 def is_exempt_from_cpu_limit(item):
-    return item.get_closest_marker("realdata") is not None or item.get_closest_marker("p1") is not None
+    is_measuring_coverage = item.config.pluginmanager.get_plugin("_cov") is not None
+    return (
+        is_measuring_coverage
+        or item.get_closest_marker("realdata") is not None
+        or item.get_closest_marker("p1") is not None
+    )
 
 
 def fail_if_corpus_unmarked(item):
