@@ -19,6 +19,7 @@ analysis_pairs.tsv, analysis_simple_effects.tsv, analysis_models.tsv).
 import subprocess
 
 import pytest
+from hub_offline import take_hub_offline
 from run_files import list_verdict_files, parse_manifest
 
 from jsonrag_eval.contracts import FailedCell
@@ -69,7 +70,7 @@ def list_analysis_outputs(directory):
 @pytest.fixture
 def end_run(tmp_path, run_directory, provider_stub, run_end_fields, monkeypatch):
     """Record one ending of a card run into run_directory and return what record returned."""
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(monkeypatch)
     keys = tmp_path / "keys.env"
     keys.write_text("RECHECK_API_KEY=sk-stub-recheck\n", encoding="utf-8")
     config = Config(

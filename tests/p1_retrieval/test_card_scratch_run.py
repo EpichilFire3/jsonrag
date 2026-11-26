@@ -70,6 +70,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import yaml
+from hub_offline import take_hub_offline
 
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.loader import load
@@ -389,7 +390,7 @@ def guard(patch, off_machine):
     patch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
     patch.setattr(builtins, "input", ask_person)
     patch.setattr("sys.stdin", io.StringIO(""))
-    patch.setenv("HF_HUB_OFFLINE", "1")
+    take_hub_offline(patch)
 
 
 def price_replies(stub, costs):
@@ -466,6 +467,10 @@ def scratch_run(
     try:
         with pytest.MonkeyPatch.context() as patch:
             guard(patch, off_machine)
+            # huggingface_hub fetches its agent registry from the Hub on a process's first call once the cached copy
+            # is a day old, so each run meets an unfetched one: otherwise the guard is tested about once a day (#95).
+            patch.setattr("huggingface_hub.constants.AGENT_HARNESSES_PATH", str(workspace / "agent-harnesses.json"))
+            patch.setattr("huggingface_hub.utils._detect_agent._registry", None)
             patch.setattr("p1_retrieval.retrievers.time", SteppedClock(UNDER_LIMIT_STEP_SECONDS))
             if arrange_run is not None:
                 arrange_run(patch)

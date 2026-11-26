@@ -84,3 +84,12 @@ Origin:   guideline (test-author invariant 1, "A bound in the spec is a literal 
 Instead:  observe the bound through behaviour: the input at the bound passes and one over it stops
 Seen:     audit 2026-11-25 (27 files)
 Status:   recurring
+
+## import-frozen-env: a test sets an environment variable a library read at import
+
+Pattern:  a guard takes a library offline (or reconfigures it) by setting an environment variable, but the library froze that variable into a module constant when it was first imported, so the setting changes nothing
+Where:    tests/, experiments/
+Origin:   implementation (huggingface_hub reads HF_HUB_OFFLINE once, at import; p2's preflight already patched the constant, the p1 guards did not)
+Instead:  set the variable and patch the frozen constant together, through one helper (tests/hub_offline.py for Hugging Face)
+Seen:     #95
+Status:   candidate
