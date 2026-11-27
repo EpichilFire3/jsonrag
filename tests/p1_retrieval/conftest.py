@@ -504,7 +504,7 @@ def regular_run(tmp_path_factory, table_version):
     def build():
         rng = random.Random(2906)
         directory = tmp_path_factory.mktemp("regular")
-        halves = {"per_query_a.tsv": range(0, 5), "per_query_b.tsv": range(5, 10)}
+        halves = {"per_query_a.tsv": range(5), "per_query_b.tsv": range(5, 10)}
         for name, documents in halves.items():
             queries = [
                 query

@@ -40,6 +40,8 @@ _BATCH_TOKENS = 100_000
 # A local model pads a call to its longest text: one call of 32 texts at bge-small's 512 tokens peaked 1.1 GB over its
 # base, 16 x 512 peaked 0.5 GB (measured, CPU arena off); the vectors do not change.
 LOCAL_CALL_TOKENS = 16 * 512
+
+
 class Build(NamedTuple):
     """One of the card's index builds; the cells sharing one differ only in retriever and filter."""
 

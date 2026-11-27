@@ -42,9 +42,7 @@ REACHING_MODULES = HTTP_CLIENT_MODULES + PROVIDER_SDKS
 
 
 def is_scanned_directory(directory: Path) -> bool:
-    return not (
-        directory.name.startswith(".") or directory.name in NOT_EXPERIMENT_CODE or directory == FROZEN_RECORD
-    )
+    return not (directory.name.startswith(".") or directory.name in NOT_EXPERIMENT_CODE or directory == FROZEN_RECORD)
 
 
 def is_scanned_file(name: str) -> bool:

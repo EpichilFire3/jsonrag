@@ -10,6 +10,7 @@ bump of that contract, the schema re-exported, and a note in the commit that mak
 change with a default is a minor bump. The provisional contracts (provisional.py) carry no version
 until the P1 verdict freezes them.
 """
+
 import json
 from collections.abc import Iterable
 from pathlib import Path
@@ -42,9 +43,7 @@ InputMode = Literal["document", "query"]
 
 class Frozen(BaseModel):
     # Serialisation writes every field, defaults included, so the exported schema requires them all.
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", json_schema_serialization_defaults_required=True
-    )
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_serialization_defaults_required=True)
 
 
 class Contract(Frozen):
@@ -131,9 +130,7 @@ class UnitRecord(Contract):
     inherited: tuple[InheritedValue, ...] = ()
     edges: tuple[Edge, ...] = ()
     size: int = Field(ge=0, description="Tokens in o200k_base.")
-    position: Position | None = Field(
-        description="Of the unit root; null for JSON, whose parser records none."
-    )
+    position: Position | None = Field(description="Of the unit root; null for JSON, whose parser records none.")
 
 
 class _Attached:

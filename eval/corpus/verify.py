@@ -11,6 +11,7 @@ every w-guru and w-big query on a doc with more than 10 operations has exactly o
 query has one, and each row parallels its gold ops and lists only other ops of its doc;
 auth_fixtures.json equals the fixtures recomputed by the documented rule; every w-guru doc has a licence record.
 """
+
 import glob
 import json
 import os
@@ -20,9 +21,26 @@ from dataclasses import asdict, dataclass, fields
 import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import (DATA, EQUIV_MIN_OPS, EQUIV_WORKLOADS, SUMS, WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
-                       GoldEquiv, Query, derive_gold_key, detect_spec_version, hash_file, list_data_files, list_operations,
-                       load_doc, resolve_auth, walk)
+from corpuslib import (
+    DATA,
+    EQUIV_MIN_OPS,
+    EQUIV_WORKLOADS,
+    SUMS,
+    WORKLOADS,
+    GoldEquiv,
+    Query,
+    derive_gold_key,
+    detect_spec_version,
+    dump_json,
+    hash_file,
+    list_data_files,
+    list_operations,
+    load_doc,
+    load_json,
+    read_lines,
+    resolve_auth,
+    walk,
+)
 
 failures = []
 report = {}
@@ -35,6 +53,7 @@ def fail(w, msg):
 @dataclass(frozen=True)
 class SumsReport:
     """data/ against SHA256SUMS; field order is the key order in VALIDATION.json."""
+
     listed: int
     present: int
     matched: int
@@ -45,7 +64,7 @@ class SumsReport:
 
 def check_sums() -> SumsReport:
     expected = {}
-    for line in open(SUMS):
+    for line in read_lines(SUMS):
         h, p = line.rstrip("\n").split("  ", 1)
         expected[p] = h
     actual = set(list_data_files())
@@ -61,8 +80,9 @@ def check_sums() -> SumsReport:
     for k, paths in (("missing", missing), ("extra", extra), ("changed", changed)):
         for p in paths:
             fail("SHA256SUMS", f"{k}: {p}")
-    return SumsReport(listed=len(expected), present=len(actual), matched=matched, missing=missing, extra=extra,
-                      changed=changed)
+    return SumsReport(
+        listed=len(expected), present=len(actual), matched=matched, missing=missing, extra=extra, changed=changed
+    )
 
 
 def list_docs(w, wd):
@@ -70,25 +90,40 @@ def list_docs(w, wd):
         return sorted(glob.glob(os.path.join(wd, "*.postman_collection.json")))
     if w == "w-soc":
         return sorted(glob.glob(os.path.join(wd, "socbenchd_*", "*", "*", "openapi.json")))
-    skip = ("queries_upstream.json", "stats.json", "sample.json", "gold_corrections.json", "sources.json",
-            "auth_fixtures.json", "licences.json")
-    return sorted(f for f in glob.glob(os.path.join(wd, "*")) if f.endswith((".yaml", ".json"))
-                  and not os.path.basename(f).endswith(skip))
+    skip = (
+        "queries_upstream.json",
+        "stats.json",
+        "sample.json",
+        "gold_corrections.json",
+        "sources.json",
+        "auth_fixtures.json",
+        "licences.json",
+    )
+    return sorted(
+        f
+        for f in glob.glob(os.path.join(wd, "*"))
+        if f.endswith((".yaml", ".json")) and not os.path.basename(f).endswith(skip)
+    )
 
 
 def check_equiv(w, wd, gold_of, ops_of, rep):
     ef = os.path.join(wd, "gold_equiv.jsonl")
-    need = {i for i, (doc, _) in gold_of.items() if len(ops_of[doc]) >= EQUIV_MIN_OPS} if w in EQUIV_WORKLOADS else set()
+    need = (
+        {i for i, (doc, _) in gold_of.items() if len(ops_of[doc]) >= EQUIV_MIN_OPS} if w in EQUIV_WORKLOADS else set()
+    )
     keys = [f.name for f in fields(GoldEquiv)]
     seen = set()
-    for n, line in enumerate(open(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
+    for n, line in enumerate(read_lines(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
         e = json.loads(line)
         if list(e) != keys or e["id"] not in gold_of or e["id"] in seen:
             fail(w, f"gold_equiv line {n}: bad keys, unknown or repeated id")
             continue
         seen.add(e["id"])
         if e["id"] not in need:
-            fail(w, f"{e['id']}: gold_equiv row for a query outside the equivalence rule (doc with at most 10 operations)")
+            fail(
+                w,
+                f"{e['id']}: gold_equiv row for a query outside the equivalence rule (doc with at most 10 operations)",
+            )
         doc, gold = gold_of[e["id"]]
         if len(e["equiv"]) != len(gold):
             fail(w, f"{e['id']}: gold_equiv has {len(e['equiv'])} lists for {len(gold)} gold ops")
@@ -112,15 +147,26 @@ def main():
     pm_docs = {}
     for w in WORKLOADS:
         wd = os.path.join(DATA, w)
-        rep = {"docs_parsed": 0, "docs_failed": 0, "operations": 0, "queries": 0, "by_style": {},
-               "gold_ops_checked": 0, "gold_ops_missing": 0, "gold_pointers_checked": 0,
-               "gold_pointers_unresolved": 0, "multi_op_queries": 0, "equiv_rows": 0, "equiv_ops": 0}
+        rep = {
+            "docs_parsed": 0,
+            "docs_failed": 0,
+            "operations": 0,
+            "queries": 0,
+            "by_style": {},
+            "gold_ops_checked": 0,
+            "gold_ops_missing": 0,
+            "gold_pointers_checked": 0,
+            "gold_pointers_unresolved": 0,
+            "multi_op_queries": 0,
+            "equiv_rows": 0,
+            "equiv_ops": 0,
+        }
         docs, ops_of, gold_of = {}, {}, {}
         for f in list_docs(w, wd):
             rel = os.path.relpath(f, wd)
             try:
                 if w == "w-pm":
-                    d = json.load(open(f, encoding="utf-8-sig"))
+                    d = load_json(f, encoding="utf-8-sig")
                     schema = (d.get("info") or {}).get("schema") if isinstance(d, dict) else None
                     if "v2.1" not in (schema or ""):
                         raise ValueError("not a Postman v2.1 collection")
@@ -128,7 +174,7 @@ def main():
                     d = load_doc(f)
                     if not detect_spec_version(d):
                         raise ValueError("not OpenAPI 3.x / Swagger 2.0")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001  any parse failure is recorded as a validation failure
                 rep["docs_failed"] += 1
                 fail(w, f"doc {rel} does not parse: {e}")
                 continue
@@ -146,7 +192,7 @@ def main():
         qf = os.path.join(wd, "queries.jsonl")
         if os.path.exists(qf):
             ids = set()
-            for n, line in enumerate(open(qf, encoding="utf-8"), 1):
+            for n, line in enumerate(read_lines(qf, encoding="utf-8"), 1):
                 q = json.loads(line)
                 if list(q) != query_keys:
                     fail(w, f"line {n}: keys {list(q)}")
@@ -180,7 +226,7 @@ def main():
         check_equiv(w, wd, gold_of, ops_of, rep)
         report[w] = rep
 
-    fx = json.load(open(os.path.join(DATA, "w-pm", "auth_fixtures.json")))
+    fx = load_json(os.path.join(DATA, "w-pm", "auth_fixtures.json"))
     n = 0
     for doc, rows in fx["collections"].items():
         c = pm_docs[doc]
@@ -197,7 +243,7 @@ def main():
     report["w-pm"]["auth_fixture_collections"] = len(fx["collections"])
     report["w-pm"]["auth_fixture_requests"] = n
 
-    lic = json.load(open(os.path.join(DATA, "w-guru", "licences.json")))
+    lic = load_json(os.path.join(DATA, "w-guru", "licences.json"))
     guru_docs = {os.path.basename(f) for f in list_docs("w-guru", os.path.join(DATA, "w-guru"))}
     if set(lic) != guru_docs:
         fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
@@ -205,14 +251,18 @@ def main():
     report["w-guru"]["licence_unverified"] = sorted(k for k, v in lic.items() if not v["verified"])
 
     report["failures"] = failures
-    json.dump(report, open(os.path.join(DATA, "VALIDATION.json"), "w"), indent=1)
-    print(f"SHA256SUMS: {sums.matched}/{sums.listed} matched, {len(sums.missing)} missing, "
-          f"{len(sums.extra)} extra, {len(sums.changed)} changed")
+    dump_json(report, os.path.join(DATA, "VALIDATION.json"))
+    print(
+        f"SHA256SUMS: {sums.matched}/{sums.listed} matched, {len(sums.missing)} missing, "
+        f"{len(sums.extra)} extra, {len(sums.changed)} changed"
+    )
     for w in WORKLOADS:
         r = report[w]
-        print(f"{w}: {r['docs_parsed']} docs ({r['docs_failed']} failed), {r['queries']} queries, "
-              f"{r['gold_ops_checked']} gold ops ({r['gold_ops_missing']} missing), "
-              f"{r['gold_pointers_checked']} pointers ({r['gold_pointers_unresolved']} unresolved)")
+        print(
+            f"{w}: {r['docs_parsed']} docs ({r['docs_failed']} failed), {r['queries']} queries, "
+            f"{r['gold_ops_checked']} gold ops ({r['gold_ops_missing']} missing), "
+            f"{r['gold_pointers_checked']} pointers ({r['gold_pointers_unresolved']} unresolved)"
+        )
     print(f"{len(failures)} failures" + ("" if not failures else ":\n  " + "\n  ".join(failures[:50])))
     sys.exit(1 if failures else 0)
 

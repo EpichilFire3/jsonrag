@@ -1,5 +1,6 @@
 """The run's cost log and its hard cap. The credit balance is read in clients.ClientFactory.credit.
 Spec requirements 23 and 40."""
+
 import threading
 import time
 from pathlib import Path

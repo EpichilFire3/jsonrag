@@ -87,9 +87,7 @@ INVENTORY = {
         ),
     ],
 )
-def test_window_over_the_end_of_one_operation_and_the_start_of_the_next_covers_pointers_into_both(
-    document, straddling
-):
+def test_window_over_the_end_of_one_operation_and_the_start_of_the_next_covers_pointers_into_both(document, straddling):
     hits = cut_windows("alerts.json", document, WINDOW)
     assert sorted(straddling) in [sorted(hit.pointers) for hit in hits]
 

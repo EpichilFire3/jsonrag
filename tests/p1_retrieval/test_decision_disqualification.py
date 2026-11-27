@@ -71,7 +71,9 @@ def test_disqualified_cell_is_neither_ranked_nor_carried(build_summary, cell_of)
         pytest.param(0.0201, True, id="just-over-2-percent"),
     ],
 )
-def test_filter_false_negative_rate_above_2_percent_disqualifies_the_cell(rate, is_disqualified, build_summary, cell_of):
+def test_filter_false_negative_rate_above_2_percent_disqualifies_the_cell(
+    rate, is_disqualified, build_summary, cell_of
+):
     decision = decide(grid_rows(build_summary, {FILTERED: {"false_negative": rate}}))
     assert (cell_of(FILTERED) in reasons_by_cell(decision)) is is_disqualified
 

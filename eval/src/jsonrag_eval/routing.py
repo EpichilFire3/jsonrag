@@ -1,5 +1,6 @@
 """The routing guard: restricted content goes only to a local model, Groq, or OpenRouter with
 data_collection "deny". Spec requirements 22 and 39."""
+
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -33,9 +34,7 @@ def is_loopback(url: str) -> bool:
     return urlparse(url).hostname in LOOPBACK_HOSTS
 
 
-def check_route(
-    data_class: DataClass, provider: Provider, base_url: str, routing: ProviderPreferences
-) -> None:
+def check_route(data_class: DataClass, provider: Provider, base_url: str, routing: ProviderPreferences) -> None:
     """A declared provider is not taken on trust for restricted content: a local model is a listener
     on a loopback address, and a hosted provider must sit at its own address."""
     if data_class == "open":

@@ -160,9 +160,7 @@ def test_cache_accepts_a_directory_outside_version_control(root_fixture, request
     assert [np.asarray(row).tolist() for row in rows] == [[0.5, 0.25, 0.125]]
 
 
-def test_local_embedder_vectors_land_in_the_cache_under_their_content_address(
-    bge_small_at_pinned_revision, cache_root
-):
+def test_local_embedder_vectors_land_in_the_cache_under_their_content_address(bge_small_at_pinned_revision, cache_root):
     embed_cached(bge_small_at_pinned_revision, FileEmbeddingCache(cache_root), ["hello world"], "document")
     addresses = [
         (line["model"], line["revision"], line["input_mode"], line["sha256"])

@@ -1,4 +1,5 @@
 """Data contracts of the P1-retrieval experiment, versioned on the product's terms."""
+
 from pathlib import Path
 from typing import Literal
 
@@ -73,9 +74,7 @@ class CellSummary(Contract):
     schema_version: str = "1.0.0"
     cell: Cell
     embedding_model: str = Field(description="As configured, such as BAAI/bge-small-en-v1.5.")
-    stage: Stage = Field(
-        description="The conditional short-breadcrumb cells belong to the grid."
-    )
+    stage: Stage = Field(description="The conditional short-breadcrumb cells belong to the grid.")
     workload: Workload
     condition: str = Field(description='"own" for the queries\' own scopes, else the pooled set searched.')
     is_decisive: bool = Field(

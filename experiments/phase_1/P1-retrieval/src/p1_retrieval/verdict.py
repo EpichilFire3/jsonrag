@@ -124,13 +124,20 @@ def _report_grid(decision: GridDecision, grid: list[CellSummary]) -> list[str]:
     lines = [
         f"## Decision rule on the grid (W-GURU decision set, {len(grid)} cells)",
         "",
-        "Carried: " + (", ".join(f"{_name(c)} (rank {i})" for i, c in enumerate(decision.carried, 1)) or "none, no "
-                       "cell is eligible") + ".",
+        "Carried: "
+        + (
+            ", ".join(f"{_name(c)} (rank {i})" for i, c in enumerate(decision.carried, 1))
+            or "none, no cell is eligible"
+        )
+        + ".",
         f"Best cell with E = full (dense retrieval, F = {carried_f}): {_name(decision.best_full)}.",
         f"Best cell with H = long (dense retrieval, F = {carried_f}): {_name(decision.best_long)}.",
         "Short-breadcrumb conditional: "
-        + (f"fires for {', '.join(_name(c) for c in decision.conditional)}." if decision.conditional
-           else "does not fire; H none and H long are within the margin for every P, E, R and F."),
+        + (
+            f"fires for {', '.join(_name(c) for c in decision.conditional)}."
+            if decision.conditional
+            else "does not fire; H none and H long are within the margin for every P, E, R and F."
+        ),
         "",
         "### Eligible cells within the margin of the best recall@10, in the rule's order",
         "",
@@ -139,8 +146,14 @@ def _report_grid(decision: GridDecision, grid: list[CellSummary]) -> list[str]:
     lines += _table(
         ["rank", "cell", "recall@10", "recall@10 per 1k tokens", "human recall@5", "indexes"],
         (
-            (i, _name(c), _number(by_cell[c].overall.recall[10]), _number(by_cell[c].per_1k),
-             _number(by_cell[c].human_recall_at_5), by_cell[c].indexes)
+            (
+                i,
+                _name(c),
+                _number(by_cell[c].overall.recall[10]),
+                _number(by_cell[c].per_1k),
+                _number(by_cell[c].human_recall_at_5),
+                by_cell[c].indexes,
+            )
             for i, c in enumerate(decision.ranked, 1)
         ),
     )
@@ -149,14 +162,35 @@ def _report_grid(decision: GridDecision, grid: list[CellSummary]) -> list[str]:
     status = {cell: f"carried ({i})" for i, cell in enumerate(decision.carried, 1)}
     lines += ["", "### Every grid cell on the decision set", ""]
     lines += _table(
-        ["cell", "queries", "recall@5", "recall@10", "recall@20", "MRR", "injected tokens", "per 1k", "human recall@5",
-         "p50 ms", "p95 ms", "status"],
+        [
+            "cell",
+            "queries",
+            "recall@5",
+            "recall@10",
+            "recall@20",
+            "MRR",
+            "injected tokens",
+            "per 1k",
+            "human recall@5",
+            "p50 ms",
+            "p95 ms",
+            "status",
+        ],
         (
-            (_name(row.cell), row.overall.queries, *(_number(row.overall.recall.get(k)) for k in (5, 10, 20)),
-             _number(row.overall.mrr), f"{row.injected_tokens:.0f}", _number(row.per_1k),
-             _number(row.human_recall_at_5), f"{row.latency_p50 * 1000:.1f}", f"{row.latency_p95 * 1000:.1f}",
-             "disqualified" if row.cell in reasons
-             else status.get(row.cell, "eligible" if row.cell in decision.ranked else "outside the margin"))
+            (
+                _name(row.cell),
+                row.overall.queries,
+                *(_number(row.overall.recall.get(k)) for k in (5, 10, 20)),
+                _number(row.overall.mrr),
+                f"{row.injected_tokens:.0f}",
+                _number(row.per_1k),
+                _number(row.human_recall_at_5),
+                f"{row.latency_p50 * 1000:.1f}",
+                f"{row.latency_p95 * 1000:.1f}",
+                "disqualified"
+                if row.cell in reasons
+                else status.get(row.cell, "eligible" if row.cell in decision.ranked else "outside the margin"),
+            )
             for row in sorted(grid, key=lambda row: row.cell.id)
         ),
     )
@@ -166,8 +200,10 @@ def _report_grid(decision: GridDecision, grid: list[CellSummary]) -> list[str]:
 def _compared(comparisons: Iterable[Comparison], label: str) -> list[str]:
     return _table(
         ["workload", label, "versus", "recall@10", "versus recall@10", "outcome"],
-        ((c.workload, _name(c.cell), _name(c.versus), _number(c.recall), _number(c.versus_recall), c.outcome)
-         for c in comparisons),
+        (
+            (c.workload, _name(c.cell), _name(c.versus), _number(c.recall), _number(c.versus_recall), c.outcome)
+            for c in comparisons
+        ),
     )
 
 
@@ -185,22 +221,30 @@ def _report_confirmation(decision: GridDecision, summaries: list[CellSummary]) -
         *_compared(confirmation.comparisons, "carried"),
         "",
     ]
-    lines += [f"- {_name(c.cell)} loses to {_name(c.versus)} beyond the margin on {c.workload}; it stays carried and "
-              "Gate 2 decides." for c in losses] or ["- Every carried configuration beats or ties both comparators."]
+    lines += [
+        f"- {_name(c.cell)} loses to {_name(c.versus)} beyond the margin on {c.workload}; it stays carried and "
+        "Gate 2 decides."
+        for c in losses
+    ] or ["- Every carried configuration beats or ties both comparators."]
     if len(decision.carried) < 2:
         lines.append("- One configuration is carried, so there is no order to flip.")
     elif confirmation.flips:
-        lines.append(f"- The order of the carried configurations flips on {', '.join(confirmation.flips)}; both are "
-                     "carried.")
+        lines.append(
+            f"- The order of the carried configurations flips on {', '.join(confirmation.flips)}; both are carried."
+        )
     else:
         lines.append("- The order of the carried configurations holds on both workloads.")
     lines += ["", "### Breadcrumb fallback", "", *_compared(confirmation.breadcrumb, "H level"), ""]
-    lines += [f"- {_name(c)}: no H level beats or ties none, so the dense text takes H none and the breadcrumb is kept "
-              "only in the BM25 text." for c in confirmation.fallback]
+    lines += [
+        f"- {_name(c)}: no H level beats or ties none, so the dense text takes H none and the breadcrumb is kept "
+        "only in the BM25 text."
+        for c in confirmation.fallback
+    ]
     lines += [f"- {_name(c)}: not judged, the confirmation ran no H = none sibling." for c in confirmation.unjudged]
     if not confirmation.fallback and not confirmation.unjudged:
-        lines.append("- The fallback does not apply: every carried configuration has H none, or an H level beats or "
-                     "ties none.")
+        lines.append(
+            "- The fallback does not apply: every carried configuration has H none, or an H level beats or ties none."
+        )
     return lines
 
 
@@ -220,8 +264,10 @@ def _report_recheck(decision: GridDecision, summaries: list[CellSummary]) -> lis
     ]
     lines += _table(
         ["workload", "factor", "carried", "alternative", "recall@10", "alternative recall@10", "outcome"],
-        ((c.workload, factor, _name(c.cell), _name(c.versus), _number(c.recall), _number(c.versus_recall), c.outcome)
-         for factor, c in rows),
+        (
+            (c.workload, factor, _name(c.cell), _name(c.versus), _number(c.recall), _number(c.versus_recall), c.outcome)
+            for factor, c in rows
+        ),
     )
     lines.append("")
     lines += [
@@ -258,8 +304,10 @@ def _report_analysis(analysis: Analysis) -> list[str]:
     ]
     lines += _table(
         ["model", "step reached", "step 1", "step 2", "step 3", "step 4", "rows", "queries", "interactions"],
-        ((f.model, f.fit_step, f.step_1, f.step_2, f.step_3, f.step_4, f.rows, f.queries, f.interaction)
-         for f in analysis.fits),
+        (
+            (f.model, f.fit_step, f.step_1, f.step_2, f.step_3, f.step_4, f.rows, f.queries, f.interaction)
+            for f in analysis.fits
+        ),
     )
     dropped = "; ".join(f"model {f.model}: {f.dropped_columns or 'none'}" for f in analysis.fits)
     lines += [
@@ -283,38 +331,90 @@ def _report_analysis(analysis: Analysis) -> list[str]:
     lines += ["", "### Level effects against the reference (recall scale, 95 percent interval)", ""]
     lines += _table(
         ["model", "factor", "level", "versus", "effect", "interval", "rows", "inert", "fit step"],
-        ((e.model, e.factor, e.level, e.reference, _number(e.effect, 4), _interval(e), e.rows,
-          "yes" if e.inert else "no", e.fit_step) for e in analysis.effects),
+        (
+            (
+                e.model,
+                e.factor,
+                e.level,
+                e.reference,
+                _number(e.effect, 4),
+                _interval(e),
+                e.rows,
+                "yes" if e.inert else "no",
+                e.fit_step,
+            )
+            for e in analysis.effects
+        ),
     )
     lines += ["", "### Every pairwise contrast", ""]
     lines += _table(
         ["model", "factor", "level", "versus", "support", "effect", "interval", "rows", "inert", "fit step"],
-        ((p.model, p.factor, p.level, p.reference, p.support, _number(p.effect, 4), _interval(p), p.rows,
-          "yes" if p.inert else "no", p.fit_step) for p in analysis.pairs),
+        (
+            (
+                p.model,
+                p.factor,
+                p.level,
+                p.reference,
+                p.support,
+                _number(p.effect, 4),
+                _interval(p),
+                p.rows,
+                "yes" if p.inert else "no",
+                p.fit_step,
+            )
+            for p in analysis.pairs
+        ),
     )
     lines += ["", "### Two-way interactions as simple effects", ""]
     lines += [f"Model {f.model} reached step 4: no interaction is claimed." for f in analysis.fits if f.fit_step == "4"]
     lines += _table(
         ["model", "factor", "level", "versus", "within", "at", "effect", "interval", "rows", "fit step"],
-        ((s.model, s.factor, s.level, s.reference, s.within, s.at, _number(s.effect, 4), _interval(s), s.rows,
-          s.fit_step) for s in analysis.simple),
+        (
+            (
+                s.model,
+                s.factor,
+                s.level,
+                s.reference,
+                s.within,
+                s.at,
+                _number(s.effect, 4),
+                _interval(s),
+                s.rows,
+                s.fit_step,
+            )
+            for s in analysis.simple
+        ),
     )
     return lines
 
 
 def _report_breakdowns(reported: list[CellSummary]) -> list[str]:
-    lines = ["## Results per query style and per overlap bin", "",
-             "The carried configurations, the control cell and operation + full + dense on the grid decision set.", ""]
+    lines = [
+        "## Results per query style and per overlap bin",
+        "",
+        "The carried configurations, the control cell and operation + full + dense on the grid decision set.",
+        "",
+    ]
     lines += _table(
         ["cell", "breakdown", "group", "queries", "recall@10", "MRR"],
-        ((_name(row.cell), b.by, b.group, b.queries, _number(b.recall.get(10)), _number(b.mrr))
-         for row in reported for b in row.breakdowns if b.by in ("style", "overlap")),
+        (
+            (_name(row.cell), b.by, b.group, b.queries, _number(b.recall.get(10)), _number(b.mrr))
+            for row in reported
+            for b in row.breakdowns
+            if b.by in ("style", "overlap")
+        ),
     )
     lines += ["", "## Full-set measure and pointer recall", ""]
     lines += _table(
         ["cell", "full set@10 (multi-operation queries)", "pointer recall@10 (field-level queries)"],
-        ((_name(row.cell), _number((row.overall.full_set or {}).get(10)),
-          _number((row.overall.pointer_recall or {}).get(10))) for row in reported),
+        (
+            (
+                _name(row.cell),
+                _number((row.overall.full_set or {}).get(10)),
+                _number((row.overall.pointer_recall or {}).get(10)),
+            )
+            for row in reported
+        ),
     )
     lines += [
         "",
@@ -343,9 +443,16 @@ def _report_filter(decision: GridDecision, grid: list[CellSummary]) -> list[str]
     ]
     lines += _table(
         ["cell", "rate under R23", "literal reading", "queries rerun without the filter", "disqualified under R23"],
-        ((_name(row.cell), f"{row.filter_false_negative_rate:.1%}", "0.0%", row.reruns,
-          "yes" if row.cell.id in failed else "no")
-         for row in sorted(filtered, key=lambda row: row.cell.id)),
+        (
+            (
+                _name(row.cell),
+                f"{row.filter_false_negative_rate:.1%}",
+                "0.0%",
+                row.reruns,
+                "yes" if row.cell.id in failed else "no",
+            )
+            for row in sorted(filtered, key=lambda row: row.cell.id)
+        ),
     )
     return lines
 
@@ -353,7 +460,8 @@ def _report_filter(decision: GridDecision, grid: list[CellSummary]) -> list[str]
 def _report_sizes(grid: list[CellSummary]) -> list[str]:
     truncation = {
         (row.cell.partition, row.cell.embedded_text or "n/a", row.cell.breadcrumb): row.truncated_share
-        for row in grid if row.truncated_share is not None
+        for row in grid
+        if row.truncated_share is not None
     }
     lines = [
         "## Truncation and chunk sizes",
@@ -364,34 +472,69 @@ def _report_sizes(grid: list[CellSummary]) -> list[str]:
         ),
         "",
     ]
-    lines += _table(["partition", "embedded text", "breadcrumb", "truncated"],
-                    ((*key, f"{share:.1%}") for key, share in sorted(truncation.items())))
+    lines += _table(
+        ["partition", "embedded text", "breadcrumb", "truncated"],
+        ((*key, f"{share:.1%}") for key, share in sorted(truncation.items())),
+    )
     chunked = {(row.cell.partition, row.window, row.oversized, row.segments) for row in grid if row.window is not None}
     lines += [""] + [
         f"- {partition}: W = {window} o200k_base tokens"
-        + (f"; {oversized} of {segments} chunks over W ({oversized / segments:.1%}), counted and not cut (ruling "
-           "R18)" if oversized is not None and segments else "") + "."
+        + (
+            f"; {oversized} of {segments} chunks over W ({oversized / segments:.1%}), counted and not cut (ruling R18)"
+            if oversized is not None and segments
+            else ""
+        )
+        + "."
         for partition, window, oversized, segments in sorted(chunked, key=str)
     ]
     return lines
 
 
 def _report_not_decisive(summaries: list[CellSummary]) -> list[str]:
-    rows = sorted((row for row in summaries if not row.is_decisive),
-                  key=lambda row: (row.stage, row.workload, row.condition, row.cell.id, row.embedding_model))
-    lines = ["## Not decisive", "",
-             "Small W-GURU documents, W-BIG and the pooled scope change no decision; they are reported here.", ""]
+    rows = sorted(
+        (row for row in summaries if not row.is_decisive),
+        key=lambda row: (row.stage, row.workload, row.condition, row.cell.id, row.embedding_model),
+    )
+    lines = [
+        "## Not decisive",
+        "",
+        "Small W-GURU documents, W-BIG and the pooled scope change no decision; they are reported here.",
+        "",
+    ]
     lines += _table(
         ["stage", "workload", "condition", "cell", "embedding model", "queries", "recall@10", "per 1k"],
-        ((row.stage, row.workload, row.condition, _name(row.cell), row.embedding_model, row.overall.queries,
-          _number(row.overall.recall.get(10)), _number(row.per_1k)) for row in rows),
+        (
+            (
+                row.stage,
+                row.workload,
+                row.condition,
+                _name(row.cell),
+                row.embedding_model,
+                row.overall.queries,
+                _number(row.overall.recall.get(10)),
+                _number(row.per_1k),
+            )
+            for row in rows
+        ),
     )
     lines += ["", "### W-BIG per specification", ""]
     lines += _table(
         ["stage", "condition", "cell", "embedding model", "specification", "queries", "recall@10"],
-        ((row.stage, row.condition, _name(row.cell), row.embedding_model, b.group, b.queries,
-          _number(b.recall.get(10))) for row in rows if row.workload == "w-big"
-         for b in row.breakdowns if b.by == "specification"),
+        (
+            (
+                row.stage,
+                row.condition,
+                _name(row.cell),
+                row.embedding_model,
+                b.group,
+                b.queries,
+                _number(b.recall.get(10)),
+            )
+            for row in rows
+            if row.workload == "w-big"
+            for b in row.breakdowns
+            if b.by == "specification"
+        ),
     )
     return lines
 

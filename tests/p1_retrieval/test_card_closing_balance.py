@@ -117,9 +117,7 @@ class RecordedRunHarness:
             def run(self):
                 harness.runs_started += 1
                 for cost in costs:
-                    self.cost_log.append(
-                        cost, estimated=False, model="openai/text-embedding-3-large", provider="local"
-                    )
+                    self.cost_log.append(cost, estimated=False, model="openai/text-embedding-3-large", provider="local")
                 return Outcome(status=status, summaries=[], rows={}, failed=[], measured={})
 
         def keep_record(run, outcome, end, permit, directory, timeout):
@@ -133,7 +131,8 @@ class RecordedRunHarness:
         patch.setattr("p1_retrieval.run.check_recordable", grant_permit)
         patch.setattr("p1_retrieval.run.find_missing_r", list)
         patch.setattr(
-            "p1_retrieval.run.read_r_versions", lambda: {"R": "R version 4.4.1", "lme4": "1.1.35.5", "emmeans": "1.10.5"}
+            "p1_retrieval.run.read_r_versions",
+            lambda: {"R": "R version 4.4.1", "lme4": "1.1.35.5", "emmeans": "1.10.5"},
         )
         patch.setattr("p1_retrieval.run.CardRun", StandInRun)
         patch.setattr("p1_retrieval.run.record", keep_record)

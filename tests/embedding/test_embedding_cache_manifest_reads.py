@@ -223,9 +223,7 @@ def test_entry_put_after_the_manifest_was_read_is_a_manifest_line_carrying_the_e
         pytest.param(HELLO_WORLD_QUERY, id="other-input-mode"),
     ],
 )
-def test_cache_misses_the_same_text_under_another_revision_or_input_mode_after_reading_the_manifest(
-    cache_root, asked
-):
+def test_cache_misses_the_same_text_under_another_revision_or_input_mode_after_reading_the_manifest(cache_root, asked):
     put_rows(cache_root, [HELLO_WORLD], [ROW_HELLO_WORLD])
     cache = FileEmbeddingCache(cache_root)
     cache.get([HELLO_WORLD])
@@ -316,9 +314,7 @@ def test_cache_refuses_again_on_the_lookup_after_it_refused_a_manifest(cache_roo
     assert ("2.0.0" in messages, "1.0.0" in messages) == (True, True)
 
 
-def test_cache_refuses_a_second_revisions_mismatched_manifest_read_after_the_first(
-    cache_root, read_refusal_messages
-):
+def test_cache_refuses_a_second_revisions_mismatched_manifest_read_after_the_first(cache_root, read_refusal_messages):
     write_revision(cache_root, REVISION_A, [entry(SHA256_HELLO_WORLD, 0)], [ROW_HELLO_WORLD])
     write_revision(
         cache_root,
@@ -414,9 +410,7 @@ def test_cache_serves_a_manifest_entry_on_a_last_line_with_no_newline(cache_root
     assert as_lists(rows) == [ROW_ABC]
 
 
-def test_cache_refuses_a_mismatched_manifest_entry_on_a_last_line_with_no_newline(
-    cache_root, read_refusal_messages
-):
+def test_cache_refuses_a_mismatched_manifest_entry_on_a_last_line_with_no_newline(cache_root, read_refusal_messages):
     write_revision(
         cache_root,
         REVISION_A,

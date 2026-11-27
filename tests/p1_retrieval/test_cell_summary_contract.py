@@ -15,7 +15,13 @@ from p1_retrieval.contracts import Cell
     ("levels", "expected"),
     [
         pytest.param(
-            {"partition": "operation", "embedded_text": "full", "breadcrumb": "none", "retriever": "dense", "filter": "off"},
+            {
+                "partition": "operation",
+                "embedded_text": "full",
+                "breadcrumb": "none",
+                "retriever": "dense",
+                "filter": "off",
+            },
             "operation.full.none.dense.off",
             id="operation-cell",
         ),
@@ -31,7 +37,13 @@ from p1_retrieval.contracts import Cell
             id="operation-component-cell",
         ),
         pytest.param(
-            {"partition": "recursive-json", "embedded_text": None, "breadcrumb": "none", "retriever": "dense", "filter": "off"},
+            {
+                "partition": "recursive-json",
+                "embedded_text": None,
+                "breadcrumb": "none",
+                "retriever": "dense",
+                "filter": "off",
+            },
             "recursive-json.none.dense.off",
             id="null-embedded-text-left-out",
         ),

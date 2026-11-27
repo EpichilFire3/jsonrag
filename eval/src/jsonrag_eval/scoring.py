@@ -1,5 +1,6 @@
 """The operation scorer: the operations a hit counts for, each query's measures over its ranked hits, and the
 breakdowns the measures are reported in."""
+
 import re
 from collections.abc import Mapping, Sequence
 from math import inf
@@ -16,9 +17,39 @@ from jsonrag_eval.queries import Operation, Query, Style, Workload
 # because the evaluation package does not depend on bm25s.
 _STOPWORDS = frozenset(
     {
-        "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it", "no", "not",
-        "of", "on", "or", "such", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was",
-        "will", "with",
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "but",
+        "by",
+        "for",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "such",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "will",
+        "with",
     }
 )
 OverlapBin = Literal["0 to 0.2", "0.2 to 0.5", "above 0.5"]

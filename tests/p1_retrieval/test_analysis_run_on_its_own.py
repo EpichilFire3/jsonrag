@@ -15,7 +15,6 @@ from build_once import build_once
 from p1_retrieval.analysis import DEFAULT_SEED, run_analysis
 from p1_retrieval.contracts import PerQueryRow
 
-
 OUTPUTS = (
     "analysis_effects.tsv",
     "analysis_pairs.tsv",
@@ -31,8 +30,7 @@ TOO_SHORT_SECONDS = 0.01
 
 # R code printing, one per line, the R version string and the installed lme4 and emmeans versions.
 INSTALLED_VERSIONS = (
-    'cat(R.version.string, as.character(packageVersion("lme4")), '
-    'as.character(packageVersion("emmeans")), sep = "\\n")'
+    'cat(R.version.string, as.character(packageVersion("lme4")), as.character(packageVersion("emmeans")), sep = "\\n")'
 )
 
 

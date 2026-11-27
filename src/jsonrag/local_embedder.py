@@ -1,6 +1,7 @@
 """The local embedder: a model's ONNX files run directly through onnxruntime at a pinned Hugging Face
 revision. fastembed is not used because it does not pin revisions and would be a second code path
 on the GPU."""
+
 import json
 import re
 from collections.abc import Sequence
@@ -21,6 +22,7 @@ _BATCH = 32
 
 BGE_SMALL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+
 
 class LocalEmbedder(Embedder):
     """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with. The model reads

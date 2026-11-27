@@ -43,6 +43,7 @@ JSON_BODY_ERROR = (
     '{"error": {"message": "input contains a token the model cannot read: \\"\\u0000\\"", "code": 400}}'
 )
 
+
 def count_pairs(counts):
     """Diagnostic counts as {frozenset({document, code}): count}, whichever of the two the manifest
     nests first, leaving out zero counts."""
