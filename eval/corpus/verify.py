@@ -31,10 +31,13 @@ from corpuslib import (
     Query,
     derive_gold_key,
     detect_spec_version,
+    dump_json,
     hash_file,
     list_data_files,
     list_operations,
     load_doc,
+    load_json,
+    read_lines,
     resolve_auth,
     walk,
 )
@@ -61,7 +64,7 @@ class SumsReport:
 
 def check_sums() -> SumsReport:
     expected = {}
-    for line in open(SUMS):
+    for line in read_lines(SUMS):
         h, p = line.rstrip("\n").split("  ", 1)
         expected[p] = h
     actual = set(list_data_files())
@@ -110,7 +113,7 @@ def check_equiv(w, wd, gold_of, ops_of, rep):
     )
     keys = [f.name for f in fields(GoldEquiv)]
     seen = set()
-    for n, line in enumerate(open(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
+    for n, line in enumerate(read_lines(ef, encoding="utf-8") if os.path.exists(ef) else [], 1):
         e = json.loads(line)
         if list(e) != keys or e["id"] not in gold_of or e["id"] in seen:
             fail(w, f"gold_equiv line {n}: bad keys, unknown or repeated id")
@@ -163,7 +166,7 @@ def main():
             rel = os.path.relpath(f, wd)
             try:
                 if w == "w-pm":
-                    d = json.load(open(f, encoding="utf-8-sig"))
+                    d = load_json(f, encoding="utf-8-sig")
                     schema = (d.get("info") or {}).get("schema") if isinstance(d, dict) else None
                     if "v2.1" not in (schema or ""):
                         raise ValueError("not a Postman v2.1 collection")
@@ -171,7 +174,7 @@ def main():
                     d = load_doc(f)
                     if not detect_spec_version(d):
                         raise ValueError("not OpenAPI 3.x / Swagger 2.0")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001  any parse failure is recorded as a validation failure
                 rep["docs_failed"] += 1
                 fail(w, f"doc {rel} does not parse: {e}")
                 continue
@@ -189,7 +192,7 @@ def main():
         qf = os.path.join(wd, "queries.jsonl")
         if os.path.exists(qf):
             ids = set()
-            for n, line in enumerate(open(qf, encoding="utf-8"), 1):
+            for n, line in enumerate(read_lines(qf, encoding="utf-8"), 1):
                 q = json.loads(line)
                 if list(q) != query_keys:
                     fail(w, f"line {n}: keys {list(q)}")
@@ -223,7 +226,7 @@ def main():
         check_equiv(w, wd, gold_of, ops_of, rep)
         report[w] = rep
 
-    fx = json.load(open(os.path.join(DATA, "w-pm", "auth_fixtures.json")))
+    fx = load_json(os.path.join(DATA, "w-pm", "auth_fixtures.json"))
     n = 0
     for doc, rows in fx["collections"].items():
         c = pm_docs[doc]
@@ -240,7 +243,7 @@ def main():
     report["w-pm"]["auth_fixture_collections"] = len(fx["collections"])
     report["w-pm"]["auth_fixture_requests"] = n
 
-    lic = json.load(open(os.path.join(DATA, "w-guru", "licences.json")))
+    lic = load_json(os.path.join(DATA, "w-guru", "licences.json"))
     guru_docs = {os.path.basename(f) for f in list_docs("w-guru", os.path.join(DATA, "w-guru"))}
     if set(lic) != guru_docs:
         fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
@@ -248,7 +251,7 @@ def main():
     report["w-guru"]["licence_unverified"] = sorted(k for k, v in lic.items() if not v["verified"])
 
     report["failures"] = failures
-    json.dump(report, open(os.path.join(DATA, "VALIDATION.json"), "w"), indent=1)
+    dump_json(report, os.path.join(DATA, "VALIDATION.json"))
     print(
         f"SHA256SUMS: {sums.matched}/{sums.listed} matched, {len(sums.missing)} missing, "
         f"{len(sums.extra)} extra, {len(sums.changed)} changed"

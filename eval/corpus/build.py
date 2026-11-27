@@ -31,11 +31,13 @@ from corpuslib import (
     count_cyclic_schemas,
     derive_gold_key,
     detect_spec_version,
+    dump_json,
     find_schemas,
     hash_file,
     list_data_files,
     list_operations,
     load_doc,
+    load_json,
     measure_collection,
     walk,
     write_jsonl,
@@ -45,13 +47,13 @@ from corpuslib import (
 def build_rest():
     out = os.path.join(DATA, "w-rest")
     typo = {}
-    for c in json.load(open(os.path.join(out, "gold_corrections.json"))):
+    for c in load_json(os.path.join(out, "gold_corrections.json")):
         if "kind" not in c:
             typo[(c["id"].split("-")[1], " ".join(c["upstream"].split()))] = c["corrected"]
     rows = []
     for api in ("spotify", "tmdb"):
         ops = set(list_operations(load_doc(os.path.join(out, f"{api}_oas.json"))))
-        qs = json.load(open(os.path.join(out, f"{api}_queries_upstream.json"), encoding="utf-8"))
+        qs = load_json(os.path.join(out, f"{api}_queries_upstream.json"), encoding="utf-8")
         for i, q in enumerate(qs, 1):
             gold = []
             for s in q["solution"]:
@@ -98,7 +100,7 @@ def build_soc():
             for op in ops:
                 by_op.setdefault(op, []).append(os.path.relpath(spec, out))
         run, dom = dom_dir.split("/")
-        for i, q in enumerate(json.load(open(qf, encoding="utf-8"))["queries"], 1):
+        for i, q in enumerate(load_json(qf, encoding="utf-8")["queries"], 1):
             qid = f"soc-{run.split('_')[1]}-{dom.split('-')[0]}-{i:02d}"
             gold, res = [], []
             for e in q["endpoints"]:
@@ -126,7 +128,7 @@ def build_soc():
     write_jsonl(os.path.join(out, "queries.jsonl"), rows)
     with open(os.path.join(out, "gold_ops_resolved.jsonl"), "w") as f:
         f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in resolved)
-    json.dump(stats, open(os.path.join(out, "stats.json"), "w"), indent=1)
+    dump_json(stats, os.path.join(out, "stats.json"))
 
 
 def build_big(lock: list[LockEntry]):
@@ -150,13 +152,13 @@ def build_big(lock: list[LockEntry]):
             "schemas_on_ref_cycles": count_cyclic_schemas(doc),
             "bytes": os.path.getsize(path),
         }
-    json.dump(stats, open(os.path.join(DATA, "w-big", "stats.json"), "w"), indent=1)
+    dump_json(stats, os.path.join(DATA, "w-big", "stats.json"))
 
 
 def build_pm(lock: list[LockEntry]):
     sources = []
     for e in (e for e in lock if e.workload == "w-pm"):
-        c = json.load(open(os.path.join(DATA, e.target), encoding="utf-8-sig"))
+        c = load_json(os.path.join(DATA, e.target), encoding="utf-8-sig")
         keys = [derive_gold_key(it, path) for it, path, _ in walk(c.get("item"))]
         dup = {k for k in keys if keys.count(k) > 1}
         repo = e.repo.split("github.com/")[1]
@@ -175,11 +177,11 @@ def build_pm(lock: list[LockEntry]):
                 **asdict(measure_collection(c)),
             }
         )
-    json.dump(sources, open(os.path.join(DATA, "w-pm", "sources.json"), "w"), indent=1)
+    dump_json(sources, os.path.join(DATA, "w-pm", "sources.json"))
 
 
 def main():
-    lock = [LockEntry(**e) for e in json.load(open(LOCK, encoding="utf-8"))["entries"]]
+    lock = [LockEntry(**e) for e in load_json(LOCK, encoding="utf-8")["entries"]]
     missing = [e.target for e in lock if not os.path.exists(os.path.join(CACHE, e.sha256))]
     if missing:
         sys.exit(f"{len(missing)} cache files missing (run fetch.py first), e.g. {missing[:3]}")

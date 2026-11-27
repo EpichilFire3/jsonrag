@@ -98,6 +98,21 @@ def list_data_files():
     return sorted(out)
 
 
+def load_json(path, **open_kwargs):
+    with open(path, **open_kwargs) as f:
+        return json.load(f)
+
+
+def dump_json(obj, path):
+    with open(path, "w") as f:
+        json.dump(obj, f, indent=1)
+
+
+def read_lines(path, **open_kwargs):
+    with open(path, **open_kwargs) as f:
+        return list(f)
+
+
 def load_doc(path):
     with open(path, "rb") as f:
         raw = f.read()

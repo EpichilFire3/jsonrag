@@ -9,14 +9,13 @@ Exits non-zero, listing every failure, if any download fails or its sha256 diffe
 """
 
 import hashlib
-import json
 import os
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import CACHE, LOCK, LockEntry, hash_file
+from corpuslib import CACHE, LOCK, LockEntry, hash_file, load_json
 
 
 def fetch(e: LockEntry):
@@ -26,7 +25,7 @@ def fetch(e: LockEntry):
     try:
         with urllib.request.urlopen(e.raw_url, timeout=120) as r:
             body = r.read()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001  any download failure becomes a status string; main() reports it
         return f"download failed: {exc}", e
     got = hashlib.sha256(body).hexdigest()
     if got != e.sha256:
@@ -40,7 +39,7 @@ def fetch(e: LockEntry):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
-    entries = [LockEntry(**e) for e in json.load(open(LOCK, encoding="utf-8"))["entries"]]
+    entries = [LockEntry(**e) for e in load_json(LOCK, encoding="utf-8")["entries"]]
     counts, bad = {}, []
     with ThreadPoolExecutor(8) as pool:
         for status, e in pool.map(fetch, entries):
