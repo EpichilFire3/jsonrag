@@ -8,13 +8,15 @@ cached vector is at least 0.9999 and the dimension is unchanged. A failed drift 
 Every vector is a literal. A cached row is a unit axis; a re-embedded row is the same axis turned by a hand-chosen
 angle, written as (cosine, sine), so its cosine to the cached row is the cosine literal: 0.9998 (sine 0.019999, the
 shared `moved_drift` arrangement in conftest.py) is under the threshold, 0.99995 (sine 0.0099999) is over it. A cosine of exactly 0.9999 is not tested: it is not exact
-in float32. The sample's workloads are three lists of 30 texts named by workload, so where each drawn text came from
+in float32. The sample is drawn by seed only from texts that have a cached 3-large vector, fewer than 50 such texts
+fails the check naming the shortfall (49 against 50 is the boundary), and nothing is dropped silently: a sampled text
+with no cached vector fails the drift check rather than passing on the rest. The sample's workloads are three lists of 30 texts named by workload, so where each drawn text came from
 is read off its name.
 """
 
 import pytest
 
-from jsonrag.run_start import check_drift, draw_drift_texts
+from jsonrag.run_start import RunStartFailed, check_drift, draw_drift_texts
 from jsonrag.stage_limits import RunPaused
 
 HELD = "GET /owners"
@@ -95,3 +97,44 @@ def test_drift_sample_draws_only_the_texts_given():
     drawn = draw_drift_texts(WORKLOADS, seed=7)
     given = {text for texts in WORKLOADS.values() for text in texts}
     assert sorted(set(drawn) - given) == []
+
+
+def cached_texts(count):
+    """`count` of the workloads' texts as the cached ones, taken in turn across the three workloads."""
+    return {
+        text
+        for position, texts in enumerate(WORKLOADS.values())
+        for index, text in enumerate(texts)
+        if index * 3 + position < count
+    }
+
+
+def test_drift_sample_draws_only_texts_that_have_a_cached_vector():
+    cached = cached_texts(60)
+    drawn = draw_drift_texts(WORKLOADS, seed=7, is_cached=cached.__contains__)
+    assert (len(drawn), sorted(set(drawn) - cached)) == (50, [])
+
+
+def test_drift_sample_of_exactly_50_cached_texts_draws_all_of_them():
+    cached = cached_texts(50)
+    drawn = draw_drift_texts(WORKLOADS, seed=7, is_cached=cached.__contains__)
+    assert set(drawn) == cached
+
+
+def test_drift_sample_fails_with_49_cached_texts():
+    cached = cached_texts(49)
+    with pytest.raises(RunStartFailed):
+        draw_drift_texts(WORKLOADS, seed=7, is_cached=cached.__contains__)
+
+
+def test_drift_sample_failure_names_the_shortfall():
+    # 37 cached texts of the 50 needed: the shortfall is 13, and the message names it (13) or the count found (37).
+    cached = cached_texts(37)
+    with pytest.raises(RunStartFailed, match="13|37"):
+        draw_drift_texts(WORKLOADS, seed=7, is_cached=cached.__contains__)
+
+
+def test_drift_check_fails_for_a_sampled_text_with_no_cached_vector(drift_arrangement):
+    arranged = drift_arrangement({HELD: [1.0, 0.0, 0.0]}, {HELD: [1.0, 0.0, 0.0], MOVED: [0.0, 1.0, 0.0]})
+    with pytest.raises(RunStartFailed):
+        check_drift(arranged.embedder, arranged.cache, [HELD, MOVED], "document")
