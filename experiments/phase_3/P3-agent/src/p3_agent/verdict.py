@@ -468,7 +468,10 @@ def render_verdict(rows: Sequence[GradedRow], status: RunStatus) -> str:
             f"Run {status.state}{f' in {status.stage}' if status.stage else ''} at commit `{status.commit or 'unrecorded'}`. "
             "The user's Gate 2 decides P3; this verdict reports what the rules chose. Both query styles decide and every "
             "table is split by style. P3 measured the cells in its own tool-call loop, not through LangChain. "
-            "Eight tool calls is an analysis limit; the run stops an agent at 15."
+            "Eight tool calls is an analysis limit; the run stops an agent at 15. "
+            "P3 has no W-REST confirmation: the eligibility rule (requirement 15) leaves only 2 eligible W-REST queries, "
+            "too few to draw a confirmation set, so the paper's claims about the chosen configuration rest on W-GURU "
+            "and W-BIG only."
         ),
     ]
     return "\n\n".join(["\n".join(head), *(f"## {title}\n\n" + "\n".join(body) for title, body in sections)]) + "\n"

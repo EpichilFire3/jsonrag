@@ -54,7 +54,7 @@ class GradedRow(Frozen):
     cell: str
     serialisation: Literal["unquoted", "minified"]
     model: str
-    workload: Literal["w-guru", "w-big", "w-rest"]
+    workload: Literal["w-guru", "w-big"]
     style: Literal["llm", "human"]
     gold: int  # gold operations of the task
     is_repeat: bool  # the A/A repeat of the anchor
