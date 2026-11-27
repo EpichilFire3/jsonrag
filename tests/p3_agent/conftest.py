@@ -175,8 +175,7 @@ def read_earlier_phase_ids():
 def fillers(prefix, count, gold):
     """count eligible queries of kind op on the one gold operation given, alternating llm and human styles."""
     return [
-        (f"{prefix}-{number:04d}", "llm" if number % 2 else "human", "op", [gold])
-        for number in range(1, count + 1)
+        (f"{prefix}-{number:04d}", "llm" if number % 2 else "human", "op", [gold]) for number in range(1, count + 1)
     ]
 
 

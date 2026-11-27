@@ -139,5 +139,5 @@ def test_drawing_twice_from_the_recorded_seed_gives_the_same_ids_in_the_same_set
 )
 def test_draw_from_a_workload_one_short_of_its_sets_is_an_error(guru_fillers, big_fillers, build_task_corpus, tmp_path):
     corpus = build_task_corpus(tmp_path, guru_fillers, big_fillers, named=False)
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):
         draw(corpus.root)
