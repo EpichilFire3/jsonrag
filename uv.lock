@@ -8,6 +8,7 @@ members = [
     "jsonrag-eval",
     "p1-retrieval",
     "p2-assembly",
+    "p3-agent",
 ]
 
 [[package]]
@@ -345,6 +346,7 @@ dev = [
     { name = "jsonrag-eval" },
     { name = "p1-retrieval" },
     { name = "p2-assembly" },
+    { name = "p3-agent" },
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "pyyaml" },
@@ -368,6 +370,7 @@ dev = [
     { name = "jsonrag-eval", editable = "eval" },
     { name = "p1-retrieval", editable = "experiments/phase_1/P1-retrieval" },
     { name = "p2-assembly", editable = "experiments/phase_2/P2-assembly" },
+    { name = "p3-agent", editable = "experiments/phase_3/P3-agent" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-xdist", specifier = "==3.8.0" },
     { name = "pyyaml", specifier = ">=6.0.2" },
@@ -587,6 +590,35 @@ requires-dist = [
     { name = "p1-retrieval", editable = "experiments/phase_1/P1-retrieval" },
     { name = "referencing", specifier = "==0.37.0" },
     { name = "ruamel-yaml", specifier = ">=0.19.1" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
+]
+
+[[package]]
+name = "p3-agent"
+version = "0.1.0"
+source = { editable = "experiments/phase_3/P3-agent" }
+dependencies = [
+    { name = "bm25s" },
+    { name = "jsonrag" },
+    { name = "jsonrag-eval" },
+    { name = "numpy" },
+    { name = "p1-retrieval" },
+    { name = "p2-assembly" },
+    { name = "pydantic" },
+    { name = "tiktoken" },
+    { name = "tokenizers" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bm25s", specifier = ">=0.3.16" },
+    { name = "jsonrag", editable = "." },
+    { name = "jsonrag-eval", editable = "eval" },
+    { name = "numpy", specifier = ">=2.5" },
+    { name = "p1-retrieval", editable = "experiments/phase_1/P1-retrieval" },
+    { name = "p2-assembly", editable = "experiments/phase_2/P2-assembly" },
+    { name = "pydantic", specifier = ">=2.14" },
+    { name = "tiktoken", specifier = ">=0.14.0" },
     { name = "tokenizers", specifier = ">=0.23.3" },
 ]
 
