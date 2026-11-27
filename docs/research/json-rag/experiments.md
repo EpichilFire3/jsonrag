@@ -268,9 +268,9 @@ Notes that bear on validity:
   116 gold operations share a method and path across services of the same domain.
 - No collection in W-PM uses folder-level variables (none found in about 640 candidates).
 - Eight W-GURU documents have a single operation, so their queries share one gold operation.
-- Task sets for P0-llm-screen, P2-assembly and P3-agent (request construction and factual
+- Task sets for P0-llm-screen and P2-assembly, and for P3-agent (request construction and factual
   questions) are derived from W-GURU queries whose gold operation has required parameters or a
-  request body. The 200 enum queries of P4-enum-guard are built from spec enum sets before that run.
+  request body; P3-agent's redesigned card draws its tasks from W-GURU and W-BIG, including about 80 new W-BIG tasks. The 200 enum queries of P4-enum-guard are built from spec enum sets before that run.
 
 ---
 
@@ -1554,11 +1554,14 @@ over the anchor. The minified cell replaces unquoted only when it is clearly bet
 default serialisation stands (req. 29). Ties break by tokens (differences under 2 percent tie), then LLM calls per task, then
 complexity (lines of code). The next-ranked candidate is the next under the same ranking.
 
-W-BIG veto (req. 30, 69). On the 100 W-BIG converge tasks, each candidate other than the chosen configuration is compared with
-it per model, Holm-corrected within one model. When the chosen configuration is clearly worse on W-BIG, on DeepSeek or Gemma,
-than the next-ranked candidate, the next-ranked candidate is chosen. The veto never chooses the minified cell (the serialisation
-default changes only when minified is clearly better on both DeepSeek and Gemma). When there is no eligible candidate, the
-chosen configuration stands and the verdict reports the veto as triggered with no eligible candidate. The veto does not apply to
+W-BIG veto (req. 30, 69, 72). On the 100 W-BIG converge tasks, each candidate other than the chosen configuration is compared with
+it per model, Holm-corrected within one model. The veto's target is the next-ranked eligible candidate. Eligible means a converge
+candidate other than the chosen configuration and the minified cell (req. 29 stands everywhere: the serialisation default changes
+only when minified is clearly better on both DeepSeek and Gemma, so the veto never chooses the minified cell), ranked by the
+W-GURU ranking of req. 30. When the chosen configuration is clearly worse on W-BIG, on DeepSeek or Gemma, than that candidate,
+that candidate is chosen. When no eligible candidate exists, the chosen configuration stands and the verdict reports the veto as
+triggered with no eligible candidate. Req. 72 replaces "the runner-up" in req. 69 and "the next-ranked candidate" in req. 30;
+the rest of both stands. The veto does not apply to
 the second configuration for small models.
 
 Small-model configuration rule (req. 31). When, on the 100 W-GURU converge tasks, the chosen configuration is clearly worse on
