@@ -18,9 +18,6 @@ import pytest
 
 from jsonrag.preflight import PreflightFailed, PreflightStep, is_loopback, run_preflight
 
-# Long enough that only the watchdog ends it early, at its default poll: an unbroken step of pure-Python work.
-LONG_STEP = 300_000_000
-
 
 def take(clock, seconds, stage):
     """The work of a step that takes `seconds` on the clock and then reports progress."""
@@ -32,14 +29,12 @@ def take(clock, seconds, stage):
     return work
 
 
-def take_a_long_step(clock, seconds):
-    """The work of a step that moves the clock by `seconds` and then takes one long step, reporting nothing."""
+def take_silently(clock, seconds, long_step):
+    """The work of a step that moves the clock by `seconds` and then takes the long step, reporting nothing."""
 
     def work(progress):
         clock.now += seconds
-        total = 0
-        for step in range(LONG_STEP):
-            total += step
+        long_step()
 
     return work
 
@@ -81,8 +76,8 @@ def test_preflight_step_over_its_bound_fails_naming_the_step(clock, seconds, bou
         run_preflight([step], clock=clock)
 
 
-def test_preflight_step_that_makes_no_progress_call_fails_over_its_bound(clock):
-    step = PreflightStep(name="largest list build", work=take_a_long_step(clock, 61.0))
+def test_preflight_step_that_makes_no_progress_call_fails_over_its_bound(clock, take_a_long_step):
+    step = PreflightStep(name="largest list build", work=take_silently(clock, 61.0, take_a_long_step))
     with pytest.raises(PreflightFailed, match=re.escape("largest list build")):
         run_preflight([step], clock=clock)
 

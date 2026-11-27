@@ -8,7 +8,7 @@ The limit here is wall_clock_limit of an 800-second projection, so 1,000 seconds
 pauses and 999 does not. Progress is reported every 500 seconds where only the limit should decide, under the
 600-second stall time. Elapsed time exactly at a limit is not tested: "exceeds" and "10 minutes pass" do not say
 whether equality pauses. A stage inside one long step reports nothing, so the watchdog pauses it; the long step is a
-bounded pure-Python loop, which the watchdog's interrupt reaches.
+bounded pure-Python loop (the shared `take_a_long_step`, conftest.py), which the watchdog's interrupt reaches.
 """
 
 import pytest
@@ -16,8 +16,6 @@ import pytest
 from jsonrag.stage_limits import RunPaused, StageLimits, wall_clock_limit
 
 PROJECTION = 800.0
-# Long enough that only the watchdog ends it early: an unbroken step of pure-Python work.
-LONG_STEP = 100_000_000
 # The watchdog checks this often in the long-step tests; elsewhere it checks rarely, so the progress call decides.
 WATCHDOG_POLL = 0.01
 PROGRESS_POLL = 0.5
@@ -31,22 +29,15 @@ def hold_a_stage(limits, clock, reports):
             limits.progress(stage)
 
 
-def take_a_long_step():
-    """One long step of local work that reports no progress."""
-    total = 0
-    for step in range(LONG_STEP):
-        total += step
-    return total
-
-
-def hold_a_stage_through_a_long_step(limits, clock, reports, now):
-    """Hold the limits around a stage that reports at each time in turn, then sets the clock to now and takes a long step."""
+def hold_through_a_long_step(limits, clock, reports, now, long_step):
+    """Hold the limits around a stage that reports at each time in turn, then sets the clock to now and takes the long
+    step."""
     with limits:
         for report in reports:
             clock.now = report
             limits.progress("stage 3a")
         clock.now = now
-        take_a_long_step()
+        long_step()
 
 
 def test_stage_over_its_wall_clock_limit_pauses_with_reason_wall_clock_and_the_stage(clock):
@@ -104,8 +95,8 @@ def test_first_slice_without_a_limit_runs_under_the_stall_rule_only(clock):
         pytest.param(float("inf"), [0.0], 601.0, "stall", id="stall-mid-step"),
     ],
 )
-def test_stage_inside_a_long_step_pauses(clock, limit_seconds, reports, now, reason):
+def test_stage_inside_a_long_step_pauses(clock, take_a_long_step, limit_seconds, reports, now, reason):
     limits = StageLimits(limit_seconds=limit_seconds, clock=clock, poll_seconds=WATCHDOG_POLL)
     with pytest.raises(RunPaused) as paused:
-        hold_a_stage_through_a_long_step(limits, clock, reports, now)
+        hold_through_a_long_step(limits, clock, reports, now, take_a_long_step)
     assert (paused.value.reason, paused.value.stage) == (reason, "stage 3a")
