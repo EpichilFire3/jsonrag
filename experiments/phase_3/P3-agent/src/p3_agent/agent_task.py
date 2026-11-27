@@ -3,18 +3,15 @@ returns a plan, or until its last turn after the 15th tool call ends. Every repl
 row appended as it arrives."""
 
 import time
-from collections.abc import Sequence
-from functools import cache
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Protocol
-
-import tiktoken
 
 from jsonrag.contracts import Frozen
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
 from p3_agent.cells import CELLS, AgentCell
-from p3_agent.tools import ToolBackend, answer_call, describe_tool
+from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
 WHOLE_SPEC_LIMIT_TOKENS = 30_000
@@ -52,13 +49,8 @@ class AgentRow(Frozen):
     seconds: float
 
 
-@cache
-def _count_tokens(text: str) -> int:
-    return len(tiktoken.get_encoding("o200k_base").encode(text, disallowed_special=()))
-
-
-def _prompt(cell: AgentCell, query: str, card: str, listing: str, spec: str) -> list[ChatMessage]:
-    system = f"{cell.system}\n\n{spec}" if cell.has_spec else cell.system
+def _prompt(cell: AgentCell, query: str, index: OperationIndex, card: str, listing: str) -> list[ChatMessage]:
+    system = f"{cell.system}\n\n{index.whole_text}" if cell.has_spec else cell.system
     parts = [*([card] if cell.has_card else []), *([listing] if cell.has_list else []), f"Task: {query}"]
     return [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
 
@@ -75,18 +67,19 @@ def run_agent_task(
     cell_name: str,
     task: str,
     query: str,
-    backend: ToolBackend,
     *,
-    card: str = "",
-    listing: str = "",
-    spec: str = "",
+    index: OperationIndex,
+    card: str,
+    build_list: Callable[[str], str],
     tag: str = "",
 ) -> AgentRow:
-    """The task's row. A pinned client's RunPaused and OffPinProvider propagate with no row, so a resume sends the
-    request again."""
+    """The task's row. card is the specification's spec card; build_list gives the budgeted list for a query, which
+    implicit and hybrid inject for the task's query and retriever-tool returns for the model's. A pinned client's
+    RunPaused and OffPinProvider propagate with no row, so a resume sends the request again and answers every call
+    already made from the response cache."""
     cell = CELLS[cell_name]
     started = time.monotonic()
-    if cell.has_spec and _count_tokens(spec) > WHOLE_SPEC_LIMIT_TOKENS:
+    if cell.has_spec and index.whole_tokens > WHOLE_SPEC_LIMIT_TOKENS:
         return AgentRow(
             task=task,
             cell=cell_name,
@@ -102,7 +95,7 @@ def run_agent_task(
             providers=(),
             seconds=0.0,
         )
-    messages = _prompt(cell, query, card, listing, spec)
+    messages = _prompt(cell, query, index, card, build_list(query) if cell.has_list else "")
     tools = [describe_tool(name) for name in cell.tools]
     calls: list[CallRecord] = []
     refused = prompt_tokens = output_tokens = llm_calls = 0
@@ -129,7 +122,7 @@ def run_agent_task(
                 refused += 1
                 messages.append(ChatMessage(role="tool", content=LIMIT_MESSAGE, tool_call_id=call.id))
                 continue
-            text, is_error = answer_call(call, cell.tools, backend, is_pointers=cell.is_pointers)
+            text, is_error = answer_call(call, cell.tools, index, build_list, is_pointers=cell.is_pointers)
             calls.append(CallRecord(name=call.name, arguments=call.arguments, is_error=is_error))
             messages.append(ChatMessage(role="tool", content=text, tool_call_id=call.id))
         if len(calls) == TOOL_CALL_LIMIT:
