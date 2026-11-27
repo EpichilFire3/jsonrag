@@ -1,0 +1,94 @@
+"""A ranked list of operations assembled under a list budget by one division rule (the P3-agent spec, requirements
+4, 5 and 61), every render P2's own, so a list is byte-identical to what P2 measured."""
+
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from typing import Literal, NamedTuple, cast
+
+from jsonrag.contracts import UnitGraph
+from p2_assembly.operation import BUDGETS, Policy, Render, find_operation, render_operation
+
+PER_RESULT = BUDGETS["budgeted-4k"]
+LIST_BUDGETS = (4_000, 8_000, 16_000)
+K = 10  # P1's operating point, where P2 measured list costs
+Rule = Literal["rank-greedy", "equal-split"]
+RULES: tuple[Rule, ...] = ("rank-greedy", "equal-split")
+SERIALISATION = "unquoted"
+
+
+class Entry(NamedTuple):
+    """One list result: a render, or a one-line stub when `render` is None. `is_flagged` marks an operation over its
+    budget before any expansion, sent unexpanded."""
+
+    operation: str
+    text: str
+    render: Render | None
+    is_flagged: bool = False
+
+
+def stub_line(graph: UnitGraph, operation_id: str) -> str:
+    """Method, path and summary on one line."""
+    unit = find_operation(graph, operation_id)
+    node = graph.resolve(unit.id.partition("#")[2])
+    summary = node.get("summary") if isinstance(node, dict) else None
+    return f"{unit.display_name} {summary}" if isinstance(summary, str) and summary else unit.display_name
+
+
+@contextmanager
+def _share_policy(budget: int) -> Iterator[Policy]:
+    """P2's renderer reads its budgets from a fixed table, and an equal share is none of them. A temporary entry makes
+    it write the deepest pass under the share, which is the render requirement 61 names; the table is restored."""
+    name = "budgeted-share"
+    BUDGETS[name] = budget
+    try:
+        yield cast(Policy, name)
+    finally:
+        del BUDGETS[name]
+
+
+def render_default(graph: UnitGraph, operation_id: str) -> Render:
+    """Requirement 4: inline-stub, or budgeted-4k when inline-stub is over the per-result budget. A budgeted render
+    over its budget is the operation unexpanded, flagged by `is_over_budget`."""
+    stub = render_operation(graph, operation_id, "inline-stub")[SERIALISATION]
+    if stub.fits(PER_RESULT) or stub.tokens is None:
+        return stub
+    return render_operation(graph, operation_id, "budgeted-4k")[SERIALISATION]
+
+
+def render_share(graph: UnitGraph, operation_id: str, share: int) -> Render:
+    with _share_policy(share) as policy:
+        return render_operation(graph, operation_id, policy)[SERIALISATION]
+
+
+def _entry(graph: UnitGraph, operation_id: str, render: Render) -> Entry:
+    if render.tokens is None:
+        return Entry(operation_id, stub_line(graph, operation_id), None)
+    return Entry(operation_id, render.text, render, render.is_over_budget)
+
+
+def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule, k: int = K) -> list[Entry]:
+    """The top k of the ranking as entries, in rank order. Rank-greedy renders each result up to the per-result budget
+    while it fits what is left of the list budget; that result and every later one is a stub. Equal split gives each
+    result budget // k; a result whose unexpanded render exceeds its share is a stub. An operation with no render
+    (over the line or the node cap) is a stub and, under rank-greedy, does not end the run of renders: it uses none
+    of the budget. Stubs are not counted against the budget."""
+    top = ranking[:k]
+    if rule == "equal-split":
+        share = budget // k
+        shares = [render_share(graph, op, share) for op in top]
+        return [
+            _entry(graph, op, render)
+            if render.tokens is not None and not render.is_over_budget
+            else Entry(op, stub_line(graph, op), None)
+            for op, render in zip(top, shares, strict=True)
+        ]
+    entries: list[Entry] = []
+    left = budget
+    for position, op in enumerate(top):
+        render = render_default(graph, op)
+        if render.tokens is not None and render.tokens > left:
+            entries += [Entry(rest, stub_line(graph, rest), None) for rest in top[position:]]
+            break
+        left -= render.tokens or 0
+        entries.append(_entry(graph, op, render))
+    return entries
