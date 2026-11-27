@@ -1,0 +1,362 @@
+{
+ "bge-small.w-guru": {
+  "operation.terse.long": [
+   0,
+   3693
+  ],
+  "operation.terse.none": [
+   0,
+   3689
+  ],
+  "operation.descriptive.none": [
+   71,
+   3693
+  ],
+  "operation.full.none": [
+   1309,
+   3693
+  ],
+  "operation.full.long": [
+   1393,
+   3693
+  ],
+  "operation.multi-view.none": [
+   1380,
+   11075
+  ],
+  "all": [
+   2773,
+   18461
+  ]
+ },
+ "nomic.w-guru": {
+  "operation.terse.long": [
+   0,
+   3693
+  ],
+  "operation.terse.none": [
+   0,
+   3689
+  ],
+  "operation.descriptive.none": [
+   0,
+   3693
+  ],
+  "operation.full.none": [
+   17,
+   3693
+  ],
+  "operation.full.long": [
+   17,
+   3693
+  ],
+  "operation.multi-view.none": [
+   17,
+   11075
+  ],
+  "all": [
+   34,
+   18461
+  ]
+ },
+ "3-large.w-guru": {
+  "operation.terse.long": [
+   0,
+   3693
+  ],
+  "operation.terse.none": [
+   0,
+   3689
+  ],
+  "operation.descriptive.none": [
+   0,
+   3693
+  ],
+  "operation.full.none": [
+   7,
+   3693
+  ],
+  "operation.full.long": [
+   7,
+   3693
+  ],
+  "operation.multi-view.none": [
+   7,
+   11075
+  ],
+  "all": [
+   14,
+   18461
+  ]
+ },
+ "bge-small.w-soc": {
+  "operation.terse.long": [
+   0,
+   2750
+  ],
+  "operation.terse.none": [
+   0,
+   2690
+  ],
+  "operation.descriptive.none": [
+   0,
+   2750
+  ],
+  "operation.full.none": [
+   2,
+   2750
+  ],
+  "operation.full.long": [
+   2,
+   2750
+  ],
+  "operation.multi-view.none": [
+   2,
+   8190
+  ],
+  "all": [
+   4,
+   13690
+  ]
+ },
+ "nomic.w-soc": {
+  "operation.terse.long": [
+   0,
+   2750
+  ],
+  "operation.terse.none": [
+   0,
+   2690
+  ],
+  "operation.descriptive.none": [
+   0,
+   2750
+  ],
+  "operation.full.none": [
+   0,
+   2750
+  ],
+  "operation.full.long": [
+   0,
+   2750
+  ],
+  "operation.multi-view.none": [
+   0,
+   8190
+  ],
+  "all": [
+   0,
+   13690
+  ]
+ },
+ "3-large.w-soc": {
+  "operation.terse.long": [
+   0,
+   2750
+  ],
+  "operation.terse.none": [
+   0,
+   2690
+  ],
+  "operation.descriptive.none": [
+   0,
+   2750
+  ],
+  "operation.full.none": [
+   0,
+   2750
+  ],
+  "operation.full.long": [
+   0,
+   2750
+  ],
+  "operation.multi-view.none": [
+   0,
+   8190
+  ],
+  "all": [
+   0,
+   13690
+  ]
+ },
+ "bge-small.w-big": {
+  "operation.terse.long": [
+   0,
+   3056
+  ],
+  "operation.terse.none": [
+   0,
+   3056
+  ],
+  "operation.descriptive.none": [
+   29,
+   3056
+  ],
+  "operation.full.none": [
+   1507,
+   3056
+  ],
+  "operation.full.long": [
+   1723,
+   3056
+  ],
+  "operation.multi-view.none": [
+   1536,
+   9168
+  ],
+  "all": [
+   3259,
+   15280
+  ]
+ },
+ "nomic.w-big": {
+  "operation.terse.long": [
+   0,
+   3056
+  ],
+  "operation.terse.none": [
+   0,
+   3056
+  ],
+  "operation.descriptive.none": [
+   0,
+   3056
+  ],
+  "operation.full.none": [
+   7,
+   3056
+  ],
+  "operation.full.long": [
+   7,
+   3056
+  ],
+  "operation.multi-view.none": [
+   7,
+   9168
+  ],
+  "all": [
+   14,
+   15280
+  ]
+ },
+ "3-large.w-big": {
+  "operation.terse.long": [
+   0,
+   3056
+  ],
+  "operation.terse.none": [
+   0,
+   3056
+  ],
+  "operation.descriptive.none": [
+   0,
+   3056
+  ],
+  "operation.full.none": [
+   7,
+   3056
+  ],
+  "operation.full.long": [
+   7,
+   3056
+  ],
+  "operation.multi-view.none": [
+   7,
+   9168
+  ],
+  "all": [
+   14,
+   15280
+  ]
+ },
+ "bge-small.w-rest": {
+  "operation.terse.long": [
+   0,
+   94
+  ],
+  "operation.terse.none": [
+   0,
+   94
+  ],
+  "operation.descriptive.none": [
+   1,
+   94
+  ],
+  "operation.full.none": [
+   36,
+   94
+  ],
+  "operation.full.long": [
+   37,
+   94
+  ],
+  "operation.multi-view.none": [
+   37,
+   282
+  ],
+  "all": [
+   74,
+   470
+  ]
+ },
+ "nomic.w-rest": {
+  "operation.terse.long": [
+   0,
+   94
+  ],
+  "operation.terse.none": [
+   0,
+   94
+  ],
+  "operation.descriptive.none": [
+   0,
+   94
+  ],
+  "operation.full.none": [
+   0,
+   94
+  ],
+  "operation.full.long": [
+   0,
+   94
+  ],
+  "operation.multi-view.none": [
+   0,
+   282
+  ],
+  "all": [
+   0,
+   470
+  ]
+ },
+ "3-large.w-rest": {
+  "operation.terse.long": [
+   0,
+   94
+  ],
+  "operation.terse.none": [
+   0,
+   94
+  ],
+  "operation.descriptive.none": [
+   0,
+   94
+  ],
+  "operation.full.none": [
+   0,
+   94
+  ],
+  "operation.full.long": [
+   0,
+   94
+  ],
+  "operation.multi-view.none": [
+   0,
+   282
+  ],
+  "all": [
+   0,
+   470
+  ]
+ }
+}

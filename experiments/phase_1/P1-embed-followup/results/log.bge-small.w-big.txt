@@ -1,0 +1,8 @@
+bge-small w-big   c1     n=300 recall@10=0.5800 mrr@10=0.3816 (103s)
+bge-small w-big   c2     n=300 recall@10=0.5917 mrr@10=0.3937 (85s)
+bge-small w-big   c3     n=300 recall@10=0.5917 mrr@10=0.3972 (37s)
+bge-small w-big   c4     n=300 recall@10=0.6700 mrr@10=0.4815 (38s)
+bge-small w-big   c5     n=300 recall@10=0.6400 mrr@10=0.4449 (46s)
+bge-small w-big   c6     n=300 recall@10=0.6650 mrr@10=0.4276 (44s)
+bge-small w-big   c7     n=300 recall@10=0.6517 mrr@10=0.4918 (30s)
+bge-small w-big   naive  n=300 recall@10=0.4233 mrr@10=0.2622 (2s)

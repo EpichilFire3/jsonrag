@@ -1,0 +1,12 @@
+w-guru queries 600 files 40 operations 3693 load 55s
+  bge-small w-guru  document unique  18461 missing      0
+  bge-small w-guru  query    unique    600 missing      0
+  nomic     w-guru  document unique  18461 missing  18461
+  nomic     w-guru  query    unique    600 missing    600
+  3-large   w-guru  document unique  14768 missing      0
+  3-large   w-guru  query    unique    600 missing      0
+w-soc queries 550 files 275 operations 2750 load 2s
+  bge-small w-soc   document unique  13690 missing      0
+  bge-small w-soc   query    unique    550 missing      0
+  nomic     w-soc   document unique  13690 missing  13690
+  nomic     w-soc   query    unique    550 missing    550

@@ -1,0 +1,2 @@
+# results/analyze.out is an exact copy of the run's output, which ends in a blank line.
+results/analyze.out -whitespace

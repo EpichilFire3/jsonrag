@@ -1,0 +1,8 @@
+bge-small w-soc   c1     n=550 recall@10=0.7773 mrr@10=0.8919 (21s)
+bge-small w-soc   c2     n=550 recall@10=0.7923 mrr@10=0.8869 (22s)
+bge-small w-soc   c3     n=550 recall@10=0.7880 mrr@10=0.8767 (73s)
+bge-small w-soc   c4     n=550 recall@10=0.6881 mrr@10=0.8629 (17s)
+bge-small w-soc   c5     n=550 recall@10=0.6849 mrr@10=0.8471 (59s)
+bge-small w-soc   c6     n=550 recall@10=0.6863 mrr@10=0.8535 (26s)
+bge-small w-soc   c7     n=550 recall@10=0.6910 mrr@10=0.8638 (32s)
+bge-small w-soc   naive  n=550 recall@10=0.8309 mrr@10=0.8991 (1s)

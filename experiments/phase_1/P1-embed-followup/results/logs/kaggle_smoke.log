@@ -1,0 +1,10 @@
+[{"stream_name":"stdout","time":8.567657746,"data":"SMOKE {\"torch\": \"2.11.0+cu130\", \"cuda_available\": true, \"device\": \"Tesla T4\", \"torch_cuda\": \"13.0\", \"hf_model_card_bytes\": 94783}\n"}
+,{"stream_name":"stderr","time":18.60470327,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":22.192320246,"data":"SMOKE2 {\"torch\": \"2.11.0+cu130\", \"cuda_available\": true, \"device\": \"Tesla T4\", \"torch_cuda\": \"13.0\", \"hf_model_card_bytes\": 94783, \"pip_rc\": 0, \"pip_tail\": \"\", \"ort\": \"1.31.1\", \"ort_available_providers\": [\"TensorrtExecutionProvider\", \"CUDAExecutionProvider\", \"CPUExecutionProvider\"], \"session_providers\": [\"CUDAExecutionProvider\", \"CPUExecutionProvider\"], \"bge_q_64x502_s_per_batch\": 0.132611083984375, \"out_shape\": [64, 502, 384], \"ort_probe_s\": 13.624610185623169}\n"}
+,{"stream_name":"stderr","time":27.013466376,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":27.013495005,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":27.277238447,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":27.277283983,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":28.052648286,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":29.031608172,"data":"[NbConvertApp] Writing 286495 bytes to __results__.html\n"}
+]

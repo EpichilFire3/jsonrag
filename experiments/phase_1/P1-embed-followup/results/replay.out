@@ -1,0 +1,22 @@
+3-large   w-big   c1     n=300 recall@10=0.6167 mrr@10=0.4239 (9s)
+3-large   w-big   c2     n=300 recall@10=0.6233 mrr@10=0.4203 (8s)
+3-large   w-big   c3     n=300 recall@10=0.6250 mrr@10=0.4316 (10s)
+3-large   w-big   c4     n=300 recall@10=0.8200 mrr@10=0.6253 (8s)
+3-large   w-big   c5     n=300 recall@10=0.8067 mrr@10=0.6023 (8s)
+3-large   w-big   c6     n=300 recall@10=0.8383 mrr@10=0.6157 (9s)
+3-large   w-big   c7     n=300 recall@10=0.8133 mrr@10=0.5934 (12s)
+3-large   w-guru  c1     n=600 recall@10=0.9167 mrr@10=0.6960 (2s)
+3-large   w-guru  c7     n=600 recall@10=0.9650 mrr@10=0.8253 (4s)
+bge-small w-big   c1     n=300 recall@10=0.5800 mrr@10=0.3816 (29s)
+bge-small w-big   c2     n=300 recall@10=0.5917 mrr@10=0.3937 (35s)
+bge-small w-big   c3     n=300 recall@10=0.5917 mrr@10=0.3972 (20s)
+bge-small w-big   c4     n=300 recall@10=0.6700 mrr@10=0.4815 (18s)
+bge-small w-big   c5     n=300 recall@10=0.6400 mrr@10=0.4449 (18s)
+bge-small w-big   c6     n=300 recall@10=0.6650 mrr@10=0.4276 (20s)
+bge-small w-big   c7     n=300 recall@10=0.6517 mrr@10=0.4918 (21s)
+bge-small w-guru  c1     n=600 recall@10=0.8775 mrr@10=0.6285 (19s)
+bge-small w-guru  c7     n=600 recall@10=0.9042 mrr@10=0.7224 (20s)
+
+real	3m15.999s
+user	15m12.917s
+sys	0m40.773s

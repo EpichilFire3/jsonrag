@@ -34,10 +34,10 @@ build-backend = "uv_build"
 [tool.ruff]
 # One root for every workspace member, so import order resolves the same from any directory.
 line-length = 120
-# Phase 0 is a finished recorded experiment whose files are pinned by sha256 in each PROVENANCE.md
-# (harness code, as run). Reformatting or fixing them would break those hashes, and re-hashing would
-# falsify the record, so ruff does not touch them.
-extend-exclude = ["experiments/phase_0"]
+# Phase 0 and the P1-embed-followup archive are finished recorded experiments whose files are pinned by
+# sha256 in each PROVENANCE.md (harness code, as run). Reformatting or fixing them would break those
+# hashes, and re-hashing would falsify the record, so ruff does not touch them.
+extend-exclude = ["experiments/phase_0", "experiments/phase_1/P1-embed-followup"]
 src = ["src", "eval/src", "experiments/phase_1/P1-retrieval/src", "experiments/phase_2/P2-assembly/src"]
 
 [tool.ruff.lint]

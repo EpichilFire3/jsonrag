@@ -1,0 +1,8 @@
+bge-small w-guru  c1     n=600 recall@10=0.8775 mrr@10=0.6285 (26s)
+bge-small w-guru  c2     n=600 recall@10=0.8717 mrr@10=0.6267 (27s)
+bge-small w-guru  c3     n=600 recall@10=0.8683 mrr@10=0.6316 (24s)
+bge-small w-guru  c4     n=600 recall@10=0.8908 mrr@10=0.7040 (79s)
+bge-small w-guru  c5     n=600 recall@10=0.8875 mrr@10=0.6848 (82s)
+bge-small w-guru  c6     n=600 recall@10=0.8875 mrr@10=0.6747 (25s)
+bge-small w-guru  c7     n=600 recall@10=0.9042 mrr@10=0.7224 (52s)
+bge-small w-guru  naive  n=600 recall@10=0.6450 mrr@10=0.4225 (2s)

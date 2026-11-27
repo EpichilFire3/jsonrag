@@ -1,0 +1,17 @@
+[{"stream_name":"stdout","time":12.253487908,"data":"pip rc 0 \n"}
+,{"stream_name":"stdout","time":20.086865022,"data":"RUN {\"ort\": \"1.31.1\", \"providers\": [\"TensorrtExecutionProvider\", \"CUDAExecutionProvider\", \"CPUExecutionProvider\"], \"pip_s\": 14.041802644729614, \"items\": [], \"device\": \"Tesla T4\", \"cuda_available\": true}\n"}
+,{"stream_name":"stderr","time":22.277976412,"data":"Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n"}
+,{"stream_name":"stdout","time":494.737943372,"data":"ITEM {\"job\": \"nomic.w-big.document\", \"n\": 15280, \"dim\": 768, \"seconds\": 465.1384382247925, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":496.619729859,"data":"ITEM {\"job\": \"nomic.w-big.query\", \"n\": 300, \"dim\": 768, \"seconds\": 1.3452041149139404, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":1109.222817332,"data":"ITEM {\"job\": \"nomic.w-guru.document\", \"n\": 18461, \"dim\": 768, \"seconds\": 611.4798305034637, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":1112.07710058,"data":"ITEM {\"job\": \"nomic.w-guru.query\", \"n\": 600, \"dim\": 768, \"seconds\": 2.186530351638794, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":1218.250853689,"data":"ITEM {\"job\": \"nomic.w-soc.document\", \"n\": 13690, \"dim\": 768, \"seconds\": 105.42865324020386, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":1222.857171408,"data":"ITEM {\"job\": \"nomic.w-soc.query\", \"n\": 550, \"dim\": 768, \"seconds\": 4.222705364227295, \"revision\": \"e9b6763023c676ca8431644204f50c2b100d9aab\", \"tok_budget\": 16384}\n"}
+,{"stream_name":"stdout","time":1222.857872394,"data":"DONE {\"total_s\": 1221.244568347931}\n"}
+,{"stream_name":"stderr","time":1228.764496449,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1228.764536227,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1229.072903277,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1229.072956505,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1229.945456815,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1231.089943839,"data":"[NbConvertApp] Writing 323486 bytes to __results__.html\n"}
+]
