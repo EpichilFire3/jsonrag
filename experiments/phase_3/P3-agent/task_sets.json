@@ -2,14 +2,7 @@
  "seed": 20261109,
  "eligible": {
   "w-guru": 316,
-  "w-big": 225,
-  "w-rest": 2
- },
- "shortfall": {
-  "w-rest": {
-   "eligible": 2,
-   "needed": 40
-  }
+  "w-big": 225
  },
  "sets": {
   "screen": [
@@ -2113,20 +2106,6 @@
     "id": "big-k8s-010",
     "workload": "w-big",
     "style": "llm",
-    "operations": 1
-   }
-  ],
-  "confirmation": [
-   {
-    "id": "rest-tmdb-079",
-    "workload": "w-rest",
-    "style": "benchmark",
-    "operations": 1
-   },
-   {
-    "id": "rest-tmdb-078",
-    "workload": "w-rest",
-    "style": "benchmark",
     "operations": 1
    }
   ]

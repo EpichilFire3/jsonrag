@@ -1,8 +1,8 @@
-"""The three frozen agent task sets of the P3-agent card (spec requirements 15 and 16): the queries eligible as agent
-tasks, drawn by the recorded seed into the screen, converge and W-REST confirmation sets before any LLM call.
+"""The two frozen agent task sets of the P3-agent card (spec requirements 15 and 16, Addendum 4): the queries eligible
+as agent tasks, drawn by the recorded seed into the screen and converge sets before any LLM call.
 
-    python draw_task_sets.py draw <corpus directory> <task_sets.json>
-    python draw_task_sets.py counts <task_sets.json>
+    python -m p3_agent.task_sets draw <corpus directory> <task_sets.json>
+    python -m p3_agent.task_sets counts <task_sets.json>
 """
 
 import json
@@ -20,17 +20,16 @@ from jsonrag_eval.queries import Query, Workload, load_queries
 from jsonrag_eval.scoring import operation_root
 from p1_retrieval.partitions import copy_inherited
 from p2_assembly.operation import LINE, JsonObject, render_operation
-from p2_assembly.tasks import _is_required_input
+from p2_assembly.tasks import _is_required_input  # P2 has no public form of this rule and its harness is not edited
 
 SEED = 20261109
-HERE = Path(__file__).parent
-PHASE_0_TASKS = HERE.parents[1] / "phase_0" / "P0-llm-screen" / "harness" / "tasks.json"
-P2_REQUEST_TASKS = HERE.parents[1] / "phase_2" / "P2-assembly" / "request_tasks.json"
-# set name -> (workload -> task count), requirement 16
+EXPERIMENTS = Path(__file__).parents[4]
+PHASE_0_TASKS = EXPERIMENTS / "phase_0" / "P0-llm-screen" / "harness" / "tasks.json"
+P2_REQUEST_TASKS = EXPERIMENTS / "phase_2" / "P2-assembly" / "request_tasks.json"
+# set name -> (workload -> task count), requirement 16; no W-REST set (Addendum 4)
 SETS: dict[str, dict[Workload, int]] = {
     "screen": {"w-guru": 75, "w-big": 75},
     "converge": {"w-guru": 100, "w-big": 100},
-    "confirmation": {"w-rest": 40},
 }
 
 
@@ -71,8 +70,8 @@ def _is_eligible(corpus: Path, queries: list[Query]) -> list[Query]:
 
 
 def draw(corpus: Path) -> dict[str, object]:
-    """Every eligible task of each workload in the seed's order, cut into the three sets, which share no id. A
-    workload with fewer eligible tasks than its sets need gives them all it has and is recorded in `shortfall`."""
+    """Every eligible task of each workload in the seed's order, cut into the two sets, which share no id. A workload
+    with fewer eligible tasks than its sets need is an error: the sets are not drawn short."""
     used = _used_ids()
     needed: dict[Workload, int] = {}
     for counts in SETS.values():
@@ -80,13 +79,12 @@ def draw(corpus: Path) -> dict[str, object]:
             needed[workload] = needed.get(workload, 0) + count
     sets: dict[str, list[dict[str, object]]] = {name: [] for name in SETS}
     pool: dict[str, int] = {}
-    shortfall: dict[str, dict[str, int]] = {}
     for workload, count in needed.items():
         queries = [q for q in load_queries(workload, corpus) if q.id not in used and q.kind != "field"]
         eligible = sorted(_is_eligible(corpus, queries), key=lambda q: q.id)
         pool[workload] = len(eligible)
         if len(eligible) < count:
-            shortfall[workload] = {"eligible": len(eligible), "needed": count}
+            raise ValueError(f"{workload} has {len(eligible)} eligible tasks, the sets need {count}")
         random.Random(f"{SEED}:{workload}").shuffle(eligible)
         taken = 0
         for name, counts in SETS.items():
@@ -96,7 +94,19 @@ def draw(corpus: Path) -> dict[str, object]:
                         {"id": query.id, "workload": workload, "style": query.style, "operations": len(query.gold)}
                     )
                 taken += counts[workload]
-    return {"seed": SEED, "eligible": pool, "shortfall": shortfall, "sets": sets}
+    return {"seed": SEED, "eligible": pool, "sets": sets}
+
+
+def load_set(task_sets: dict[str, object], name: str, corpus: Path) -> list[Query]:
+    """The queries of one drawn set, in the set's order, as `Query` rows with their gold operations and
+    `GoldOp.equivalents`, which the plan grader reads."""
+    sets = cast(dict[str, list[dict[str, str]]], task_sets["sets"])
+    by_id = {
+        q.id: q
+        for workload in {t["workload"] for t in sets[name]}
+        for q in load_queries(cast(Workload, workload), corpus)
+    }
+    return [by_id[task["id"]] for task in sets[name]]
 
 
 def report(task_sets: dict[str, object]) -> str:
@@ -107,7 +117,6 @@ def report(task_sets: dict[str, object]) -> str:
         lines.append(
             f"{name}: {len(tasks)} tasks; by workload {by['workload']}; style {by['style']}; operations {by['operations']}"
         )
-    lines.append(f"shortfall: {task_sets['shortfall']}")
     return "\n".join(lines)
 
 
