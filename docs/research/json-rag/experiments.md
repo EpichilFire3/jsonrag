@@ -1405,7 +1405,8 @@ A spec card holds the specification's title, version, servers, auth schemes, ope
 counts, at most 800 o200k_base tokens; beyond that, tags with the fewest operations are cut first (req. 7).
 
 Stages:
-1. Preflight and run start (no spend, below).
+1. Preflight (offline, no spend), then run start (the drift check and the missing 3-large embeddings are paid, inside the
+   cap; see Spend below).
 2. Stage 3a (no LLM): list budget and division rule per size class.
 3. Screen: the seven cells on 150 screen tasks (75 W-GURU, 75 W-BIG), on DeepSeek and gpt-oss-20b. The first slice, 10 tasks
    per cell per model (5 W-GURU, 5 W-BIG), is the dry run.
@@ -1495,10 +1496,8 @@ Latency: wall-clock p50 and p95 are reported and decide nothing, because on host
 Complexity: lines of code.
 Feel, judged, tiebreak only: debuggability of traces.
 Stage 3a reports (req. 13, 14, 57): the visibility rates at 4k, 8k and 16k under both division rules; W-SOC recall@10 for the
-retrieval core and for multi-view.none.hybrid, retrieval only (embedded under 3-large; stated in the paper as the W-SOC limit:
-cell 7 scored about 8.6 points below the old lead on W-SOC, 0.691 against 0.777 under bge-small, and bm25-default alone scored
-0.831 there; the retrieval core is not changed by the result); and the core's recall@10 on the P3 tasks, including the new W-BIG
-tasks. None informs an earlier decision.
+retrieval core and for multi-view.none.hybrid, retrieval only (embedded under 3-large; these numbers are stated in the paper as the W-SOC limit; the retrieval core is not changed by the result); and the
+core's recall@10 on the P3 tasks, including the new W-BIG tasks. None informs an earlier decision.
 
 ## Correctness
 
