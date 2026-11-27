@@ -12,6 +12,7 @@ from pydantic import JsonValue
 
 from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderPreferences
+from jsonrag.stage_limits import RunPaused as PausedRun
 
 ATTEMPTS = 8
 # Statuses retried beyond the shared 429 and 5xx; any other error status fails the call at once.
@@ -56,12 +57,14 @@ PINS: dict[str, Pin] = {
 }
 
 
-class RunPaused(Exception):
+class RunPaused(PausedRun):
     """A pinned provider is down, or a call used all its attempts. The run writes the rows it has and
     stops cleanly; rerunning it resumes from the response cache. The provider is never switched."""
 
     def __init__(self, model: str, provider: str, cause: Exception):
-        super().__init__(f"{model} on {provider} did not answer after {ATTEMPTS} attempts: {cause}")
+        Exception.__init__(self, f"{model} on {provider} did not answer after {ATTEMPTS} attempts: {cause}")
+        self.reason = "provider"
+        self.stage = model
         self.model = model
         self.provider = provider
 
