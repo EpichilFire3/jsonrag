@@ -26,19 +26,17 @@ class RunStartFailed(Exception):
         self.check = check
 
 
-def draw_drift_texts(texts_by_workload: Mapping[str, Sequence[str]], seed: int, count: int = DRIFT_SAMPLE) -> list[str]:
-    """`count` texts drawn by seed across the workloads, taking turns so every workload is in the sample."""
+def draw_drift_texts(texts_by_workload: Mapping[str, Sequence[str]], seed: int) -> list[str]:
+    """DRIFT_SAMPLE texts drawn by seed across the workloads, taking turns so every workload is in the sample."""
     rng = random.Random(seed)
     pools = [rng.sample(texts, len(texts)) for _, texts in sorted(texts_by_workload.items())]
     drawn: list[str] = []
     for position in range(max(map(len, pools), default=0)):
         drawn += [pool[position] for pool in pools if position < len(pool)]
-    return drawn[:count]
+    return drawn[:DRIFT_SAMPLE]
 
 
-def check_drift(
-    embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode, stage: str = "drift check"
-) -> None:
+def check_drift(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> None:
     """Re-embeds the cached `texts` and pauses the run, naming the texts that moved and by how much, when a cosine to
     its cached vector is under DRIFT_COSINE or the dimension changed. The cache key names the endpoint, not an
     immutable revision, so only a re-embedding can show the vectors changed."""
@@ -54,7 +52,7 @@ def check_drift(
         if cosine < DRIFT_COSINE:
             moved.append(f"{text[:40]!r}: cosine {cosine:.6f}")
     if moved:
-        raise RunPaused("drift", stage, "; ".join(moved))
+        raise RunPaused("drift", "drift check", "; ".join(moved))
 
 
 def check_run_start(
