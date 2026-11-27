@@ -26,13 +26,26 @@ class RunStartFailed(Exception):
         self.check = check
 
 
-def draw_drift_texts(texts_by_workload: Mapping[str, Sequence[str]], seed: int) -> list[str]:
-    """DRIFT_SAMPLE texts drawn by seed across the workloads, taking turns so every workload is in the sample."""
+def draw_drift_texts(
+    texts_by_workload: Mapping[str, Sequence[str]], seed: int, is_cached: Callable[[str], bool] = lambda _: True
+) -> list[str]:
+    """DRIFT_SAMPLE texts drawn by seed across the workloads, taking turns so every workload is in the sample. Only
+    texts for which `is_cached` holds are drawn; fewer than DRIFT_SAMPLE of them fails the check, naming the
+    shortfall, and nothing is dropped silently."""
     rng = random.Random(seed)
-    pools = [rng.sample(texts, len(texts)) for _, texts in sorted(texts_by_workload.items())]
+    pools = [
+        rng.sample(cached, len(cached))
+        for _, texts in sorted(texts_by_workload.items())
+        for cached in [[text for text in texts if is_cached(text)]]
+    ]
     drawn: list[str] = []
     for position in range(max(map(len, pools), default=0)):
         drawn += [pool[position] for pool in pools if position < len(pool)]
+    if len(drawn) < DRIFT_SAMPLE:
+        raise RunStartFailed(
+            "drift sample",
+            f"{len(drawn)} texts have a cached vector, {DRIFT_SAMPLE - len(drawn)} short of {DRIFT_SAMPLE}",
+        )
     return drawn[:DRIFT_SAMPLE]
 
 
@@ -41,7 +54,11 @@ def check_drift(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str],
     its cached vector is under DRIFT_COSINE or the dimension changed. The cache key names the endpoint, not an
     immutable revision, so only a re-embedding can show the vectors changed."""
     cached = cache.get([make_cache_key(embedder, mode, text) for text in texts])
-    pairs = [(text, vector) for text, vector in zip(texts, cached, strict=True) if vector is not None]
+    if missing := [text for text, vector in zip(texts, cached, strict=True) if vector is None]:
+        raise RunStartFailed(
+            "drift sample", f"{len(missing)} sampled texts have no cached vector, first {missing[0][:40]!r}"
+        )
+    pairs = list(zip(texts, cached, strict=True))
     fresh = embedder.embed([text for text, _ in pairs], mode)
     moved: list[str] = []
     for (text, old), new in zip(pairs, fresh, strict=True):
@@ -76,16 +93,16 @@ def check_run_start(
 
 class PauseRecord(Frozen):
     """What a paused run keeps: why and where it paused, and the progress of the stage so far (rows done of rows
-    total, against the stage's whole-stage projection in seconds)."""
+    total, with the seconds the stage had run)."""
 
     reason: PauseReason
     stage: str
     rows_done: int
     rows_total: int
-    projection_seconds: float
+    elapsed_seconds: float
 
 
-def record_pause(path: Path, paused: RunPaused, rows_done: int, rows_total: int, projection_seconds: float) -> None:
+def record_pause(path: Path, paused: RunPaused, rows_done: int, rows_total: int, elapsed_seconds: float) -> None:
     """Writes the pause record atomically, so a crash never leaves half a record. The rows themselves are the
     caller's and are untouched here."""
     record = PauseRecord(
@@ -93,7 +110,7 @@ def record_pause(path: Path, paused: RunPaused, rows_done: int, rows_total: int,
         stage=paused.stage,
         rows_done=rows_done,
         rows_total=rows_total,
-        projection_seconds=projection_seconds,
+        elapsed_seconds=elapsed_seconds,
     )
     scratch = path.with_suffix(path.suffix + ".tmp")
     scratch.write_text(record.model_dump_json())
@@ -107,17 +124,20 @@ def resume_run(
     remaining_cap: float,
     run_drift_check: Callable[[], None],
 ) -> StageLimits:
-    """The only way back from a pause: runs the free run-start checks first, so a failed check (a drift pause
-    included) raises and leaves the record in place with nothing continued. On success returns the limits of the
-    stage that paused, its wall-clock limit recomputed as the projection of the rows still to do times 1.25 (a stall
-    or drift pause restarts under the same recomputed limit; an unprojected stage keeps only the stall rule), and
-    removes the record."""
+    """The only way back from a pause: a drift pause is terminal, so a record whose reason is drift is refused with
+    nothing continued and the record and rows left in place (only ending the run is open). Otherwise runs the free
+    run-start checks first, so a failed check raises and leaves the record in place. On success returns the limits of
+    the stage that paused, its wall-clock limit re-projected from the pace of its rows so far: rows left x seconds
+    per row so far x 1.25 (a stage with no rows done has no pace and keeps only the stall rule), and removes the
+    record."""
     record = PauseRecord.model_validate_json(path.read_text())
+    if record.reason == "drift":
+        raise RunStartFailed("resume", "a drift pause is terminal; the run can only be ended, keeping its rows")
     check_run_start(verify_corpus, read_balance, remaining_cap, run_drift_check)
     limits = StageLimits()
-    if record.rows_total > 0 and record.projection_seconds > 0:
-        remaining = record.projection_seconds * (record.rows_total - record.rows_done) / record.rows_total
-        limits = StageLimits(wall_clock_limit(remaining))
+    if record.rows_done > 0 and record.elapsed_seconds > 0:
+        pace = record.elapsed_seconds / record.rows_done
+        limits = StageLimits(wall_clock_limit(pace * (record.rows_total - record.rows_done)))
     limits.stage = record.stage
     path.unlink()
     return limits
