@@ -11,10 +11,10 @@ from typing import Literal, Protocol
 import tiktoken
 
 from jsonrag.contracts import Frozen
-from jsonrag_eval.agent_cells import CELLS, AgentCell
-from jsonrag_eval.agent_tools import ToolBackend, answer_call, describe_tool
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
+from p3_agent.cells import CELLS, AgentCell
+from p3_agent.tools import ToolBackend, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
 WHOLE_SPEC_LIMIT_TOKENS = 30_000
