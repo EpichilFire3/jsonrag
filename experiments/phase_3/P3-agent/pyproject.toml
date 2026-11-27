@@ -1,0 +1,26 @@
+[project]
+name = "p3-agent"
+version = "0.1.0"
+description = "The P3-agent experiment's variant code: injection cells, explicit tools, plan grading and the run. Promoted into jsonrag only after Gate 2."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "bm25s>=0.3.16",
+    "jsonrag",
+    "jsonrag-eval",
+    "numpy>=2.5",
+    "p1-retrieval",
+    "p2-assembly",
+    "pydantic>=2.14",
+    "tiktoken>=0.14.0",
+    "tokenizers>=0.23.3",
+]
+
+[tool.uv.sources]
+jsonrag = { workspace = true }
+jsonrag-eval = { workspace = true }
+p1-retrieval = { workspace = true }
+p2-assembly = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"

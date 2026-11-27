@@ -37,7 +37,9 @@ Modules are listed at module level, not file level.
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
-  imports it); `conformance` one suite per behaviour contract, runnable
+  imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`), `preflight` the
+  offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
+  generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
