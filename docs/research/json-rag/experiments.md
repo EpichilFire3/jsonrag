@@ -932,6 +932,52 @@ Why: the full-size timing of 36 min 45 s used a table with no short-breadcrumb c
 analysis time is unknown, and a recorded run should not lose its verdict to a cap chosen from that timing. The
 user's decision of 2026-11-18.
 
+## Addendum (2026-11-27, P1 follow-up for #51 and #52)
+
+The two follow-ups approved at Gate 2 (2026-11-19) ran as one card, P1-embed-followup, with nomic-embed-text-v1.5
+as the second embedding model and text-embedding-3-large as a candidate for #52. The user decided it on
+2026-11-27 and took the recommendation on both. Everything below is quoted from the record
+(experiments/phase_1/P1-embed-followup/RECORD.md); the archive holds the card, verdict, decision, harness, arms,
+per-query results and PROVENANCE.md. Measured against main repo b3c0a45; the reproduction gate matched 30 of 30
+recorded P1 rows exactly.
+
+### A. #51 (PRB-18): the lead
+
+What: `operation.multi-view.none.dense.off` takes the lead from `operation.terse.long.hybrid.off`, as the
+pre-registered rule says.
+Why: under nomic on W-GURU the best E = full cell (cell 5, 0.891) beats the lead (0.847) by 4.4 points of
+recall@10; the rule fires above 3 points on W-GURU or W-REST. On W-REST the gap is 1.8. The 95 percent interval on
+the W-GURU gap is [+1.7, +7.2]: the rule acts on the point estimate, and the interval includes 3. The same gap was
+1.0 (W-GURU) and 2.4 (W-REST) under bge-small, 5.3 and 2.5 under 3-large.
+Interaction: no E level's E x M interaction holds on both W-GURU and W-REST under nomic (a ruling in the record:
+"holds" needs both workloads). Terse holds on W-GURU only.
+Fallback form: the breadcrumb-fallback form of the lead is no worse than the recorded form on any of six rows
+(W-GURU, W-REST, W-SOC under bge-small and nomic).
+Recall@10 of the new lead (cell 7), bge-small / nomic / 3-large: W-GURU 0.904 / 0.904 / 0.965; W-REST 0.643 /
+0.615 / 0.713; W-BIG 0.652 / 0.638 / 0.813.
+
+### B. #52 (PRB-19): the embedding model for P3
+
+What: P3 uses openai/text-embedding-3-large through OpenRouter (revision name "openrouter-api", data_collection
+"deny"); bge-small stays the offline fallback.
+Why: on the lead cell 3-large passes all three conditions of the rule: +16.2 points over bge-small on W-BIG pooled
+(paired 95 percent interval [+11.5, +21.0]), ahead on 3 of 3 specifications, +6.1 on the W-GURU decision set
+([+4.0, +8.3]). Nomic fails: -1.3 pooled, ahead on 1 of 3, level on W-GURU; 3-large beats nomic by 17.5 points.
+One model for every specification, no routing by size.
+Spend: USD 0.1634 (3,056 W-BIG texts, 1,257,055 tokens; cap USD 3.00).
+
+### C. Limit
+
+The lead change is not free on W-SOC: cell 7 scores 0.691 against the old lead's 0.777 under bge-small (-8.6
+points, interval [-10.2, -7.1]), and bm25-default alone scores 0.831. The rule reads W-GURU and W-REST only, so it
+did not see this. 3-large has no W-SOC rows (the card's matrix excluded them). Not decided here;
+multi-view.none.hybrid is the unmeasured candidate if W-SOC matters later.
+
+### D. Archive
+
+experiments/phase_1/P1-embed-followup/ (RECORD.md, card.md, verdict.md, DECISION.md, PROVENANCE.md). Subrepo
+final commit 87de284.
+
 ---
 
 # Experiment: Which reference policy and serialisation should assembly use?
@@ -1371,6 +1417,21 @@ above about 30k tokens; retriever-tool is worst on multi-hop tasks.
 ## Out of bounds
 
 Default (section 3).
+
+## Inputs settled 2026-11-27
+
+From the P1-embed-followup decision (experiments/phase_1/P1-embed-followup/DECISION.md, issues #51 and #52).
+This card is not otherwise changed; it is redesigned in a later brainstorm.
+
+- Retrieval core: operation.multi-view.none.dense.off on 3-large vectors (openai/text-embedding-3-large through
+  OpenRouter, data_collection "deny"); one model for every specification, no size routing.
+- A drift check at the start of each run: re-embed a small sample of cached 3-large texts and compare, because the
+  cache key carries the name "openrouter-api", not an immutable revision.
+- Limit to state: cell 7 scores about 8.6 points below the old lead on W-SOC (0.691 against 0.777 under bge-small),
+  and bm25-default alone scores 0.831 there. Not decided here; multi-view.none.hybrid is the unmeasured candidate if
+  W-SOC matters later.
+- Whether the product ships an API embedding model by default is a product decision for the promotion brainstorm;
+  bge-small stays the offline fallback.
 
 ---
 
