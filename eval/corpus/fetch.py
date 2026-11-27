@@ -7,6 +7,7 @@
 Downloads are untrusted data: they are only hashed and stored, never executed or imported.
 Exits non-zero, listing every failure, if any download fails or its sha256 differs from the lock.
 """
+
 import hashlib
 import json
 import os

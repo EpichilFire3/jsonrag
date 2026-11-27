@@ -1,5 +1,6 @@
 """The embedding cache: numpy shards plus one JSONL manifest per model revision, the one format the
 local embedder, the HTTP embedder and the GPU cache filler all write."""
+
 import re
 import subprocess
 import uuid
@@ -26,10 +27,15 @@ def _is_untracked_location(path: Path) -> bool:
     existing = next(parent for parent in (path, *path.parents) if parent.exists())
 
     def run_git(*args: str) -> int:
-        return subprocess.run(["git", "-C", str(existing), *args], capture_output=True, timeout=30, check=False).returncode
+        return subprocess.run(
+            ["git", "-C", str(existing), *args], capture_output=True, timeout=30, check=False
+        ).returncode
 
     try:
-        return run_git("rev-parse", "--is-inside-work-tree") != 0 or run_git("check-ignore", "-q", str(path / MANIFEST)) == 0
+        return (
+            run_git("rev-parse", "--is-inside-work-tree") != 0
+            or run_git("check-ignore", "-q", str(path / MANIFEST)) == 0
+        )
     except FileNotFoundError:
         # No git executable means no checkout that could track the root.
         return True
@@ -52,7 +58,9 @@ class FileEmbeddingCache(EmbeddingCache):
         # Per directory: bytes consumed (complete lines only), the entries parsed from them, the last
         # bytes consumed, and the file's (inode, size, mtime) when read. An unchanged stat means nothing
         # was written; otherwise the last bytes show whether the file is still the one that was read.
-        self._indexes: dict[Path, tuple[int, dict[tuple[InputMode, str], EmbeddingCacheEntry], bytes, tuple[int, int, int]]] = {}
+        self._indexes: dict[
+            Path, tuple[int, dict[tuple[InputMode, str], EmbeddingCacheEntry], bytes, tuple[int, int, int]]
+        ] = {}
 
     def _locate_revision_dir(self, key: CacheKey) -> Path:
         return self._root / _sanitise_name(key.model) / _sanitise_name(key.revision)
@@ -129,8 +137,12 @@ class FileEmbeddingCache(EmbeddingCache):
             np.save(directory / shard, np.asarray(vectors, dtype=np.float32)[positions])
             lines = [
                 EmbeddingCacheEntry(
-                    model=keys[p].model, revision=keys[p].revision, input_mode=keys[p].input_mode,
-                    sha256=keys[p].sha256, shard=shard, row=row,
+                    model=keys[p].model,
+                    revision=keys[p].revision,
+                    input_mode=keys[p].input_mode,
+                    sha256=keys[p].sha256,
+                    shard=shard,
+                    row=row,
                 ).model_dump_json()
                 for row, p in enumerate(positions)
             ]

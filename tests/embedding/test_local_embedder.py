@@ -118,9 +118,7 @@ def test_local_embedder_returns_one_vector_for_a_text_over_the_input_limit(bge_s
 
 
 def test_local_embedder_reads_only_the_first_input_limit_tokens_of_a_longer_text(bge_small_at_pinned_revision):
-    head_only, with_other_tail = bge_small_at_pinned_revision.embed(
-        [OVER_THE_LIMIT, SAME_HEAD_OTHER_TAIL], "document"
-    )
+    head_only, with_other_tail = bge_small_at_pinned_revision.embed([OVER_THE_LIMIT, SAME_HEAD_OTHER_TAIL], "document")
     assert cosine(head_only, with_other_tail) >= SAME_VECTOR_COSINE
 
 
@@ -141,7 +139,5 @@ def test_truncation_is_reported_by_the_model_tokenizer_count_against_the_input_l
 
 
 def test_truncation_is_reported_for_each_text_in_the_order_given(bge_small_at_pinned_revision):
-    flags = flag_truncated(
-        bge_small_at_pinned_revision, ["hello world", OVER_THE_LIMIT, "hello " * 510], "document"
-    )
+    flags = flag_truncated(bge_small_at_pinned_revision, ["hello world", OVER_THE_LIMIT, "hello " * 510], "document")
     assert flags == [False, True, False]

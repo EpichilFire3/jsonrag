@@ -92,7 +92,9 @@ def pytest_generate_tests(metafunc):
         # Largest first, so under xdist the one document that takes tens of seconds to parse starts
         # at once instead of last, and the run does not end waiting on it.
         documents = sorted(
-            list_openapi_documents(corpus), key=lambda entry: (corpus / entry[0] / entry[1]).stat().st_size, reverse=True
+            list_openapi_documents(corpus),
+            key=lambda entry: (corpus / entry[0] / entry[1]).stat().st_size,
+            reverse=True,
         )
         metafunc.parametrize(
             "corpus_document",

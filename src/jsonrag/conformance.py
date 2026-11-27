@@ -1,5 +1,6 @@
 """Conformance suites, one per behaviour contract, runnable against any implementation, experiment
 variants included. Each check_ function raises ConformanceError naming the property that failed."""
+
 import asyncio
 import hashlib
 import secrets
@@ -89,8 +90,11 @@ def check_embedder(embedder: Embedder, texts: Sequence[str]) -> None:
     for mode in get_args(InputMode):
         vectors = embedder.embed(texts, mode)
         _require(
-            vectors.dtype == np.float32 and vectors.ndim == 2 and vectors.shape[0] == len(texts)
-            and vectors.shape[1] > 0 and bool(np.isfinite(vectors).all()),
+            vectors.dtype == np.float32
+            and vectors.ndim == 2
+            and vectors.shape[0] == len(texts)
+            and vectors.shape[1] > 0
+            and bool(np.isfinite(vectors).all()),
             f"{mode}: not one finite float32 row per text",
         )
         _require(_agree(embedder.embed(texts, mode), vectors), f"{mode}: a second embed differs")
@@ -167,7 +171,8 @@ def check_retriever(retriever: Retriever, entries: Sequence[Entry], queries: Seq
                 positions = [result.position for result in ranked]
                 scores = [result.score for result in ranked]
                 _require(
-                    len(ranked) == min(k, len(candidates)) and len(set(positions)) == len(positions)
+                    len(ranked) == min(k, len(candidates))
+                    and len(set(positions)) == len(positions)
                     and set(positions) <= set(candidates),
                     f"{query!r}, k={k}: not min(k, candidates) distinct candidates",
                 )

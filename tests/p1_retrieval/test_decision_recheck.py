@@ -51,7 +51,9 @@ def grid_rows(build_summary, grid=GRID):
 
 def recheck_rows(build_summary, recalls, **fields):
     return [
-        build_summary(cell, stage="recheck", model=RECHECK_MODEL, workload=workload, recall=recall, tokens=400.0, **fields)
+        build_summary(
+            cell, stage="recheck", model=RECHECK_MODEL, workload=workload, recall=recall, tokens=400.0, **fields
+        )
         for (workload, cell), recall in recalls.items()
     ]
 

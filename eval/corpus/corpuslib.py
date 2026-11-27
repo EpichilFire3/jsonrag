@@ -1,4 +1,5 @@
 """Shared helpers for fetch.py, build.py and verify.py. Reads fetched files as data; never executes them."""
+
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "tra
 @dataclass(frozen=True)
 class LockEntry:
     """One sources.lock.json entry. Every key is a field, so LockEntry(**entry) rejects an unknown key."""
+
     workload: str
     target: str
     raw_url: str
@@ -39,6 +41,7 @@ class LockEntry:
 @dataclass(frozen=True)
 class Query:
     """One queries.jsonl row; field order is the key order written and checked."""
+
     id: str
     workload: str
     doc: str
@@ -51,6 +54,7 @@ class Query:
 @dataclass(frozen=True)
 class GoldEquiv:
     """One gold_equiv.jsonl row: per gold op, the other ops of the same doc that answer the query equally well."""
+
     id: str
     equiv: list[list[list[str]]]
 
@@ -63,6 +67,7 @@ EQUIV_MIN_OPS = 11
 @dataclass(frozen=True)
 class CollectionStats:
     """Shape of one Postman collection; field order is the key order in w-pm/sources.json."""
+
     requests: int
     folders: int
     depth: int
@@ -99,6 +104,7 @@ def load_doc(path):
     if path.endswith(".json"):
         return json.loads(raw)
     from ruamel.yaml import YAML
+
     return YAML(typ="safe").load(raw)
 
 
@@ -133,7 +139,7 @@ def _collect_refs(node, prefix, acc):
     if isinstance(node, dict):
         r = node.get("$ref")
         if isinstance(r, str) and r.startswith(prefix):
-            acc.add(r[len(prefix):].split("/")[0])
+            acc.add(r[len(prefix) :].split("/")[0])
         for v in node.values():
             _collect_refs(v, prefix, acc)
     elif isinstance(node, list):
@@ -226,7 +232,7 @@ def resolve_auth(it, chain, coll):
     for depth in range(len(chain) - 1, -1, -1):
         fa = chain[depth].get("auth")
         if isinstance(fa, dict) and fa.get("type") and fa["type"] != "inherit":
-            return fa["type"], f"folder:{'/'.join(f.get('name', '') for f in chain[:depth + 1])}"
+            return fa["type"], f"folder:{'/'.join(f.get('name', '') for f in chain[: depth + 1])}"
     ca = coll.get("auth")
     if isinstance(ca, dict) and ca.get("type") and ca["type"] != "inherit":
         return ca["type"], "collection"
@@ -243,11 +249,15 @@ def derive_gold_key(it, path):
 def measure_collection(c) -> CollectionStats:
     reqs = list(walk(c.get("item")))
     fl = list(_iter_folders(c.get("item")))
-    inherit = sum(1 for it, _, _ in reqs
-                  if get_request_auth(it) is None or (get_request_auth(it) or {}).get("type") == "inherit")
+    inherit = sum(
+        1 for it, _, _ in reqs if get_request_auth(it) is None or (get_request_auth(it) or {}).get("type") == "inherit"
+    )
     return CollectionStats(
-        requests=len(reqs), folders=len(fl), depth=_measure_depth(c.get("item")),
-        coll_vars=len(c.get("variable") or []), folder_vars=sum(len(f.get("variable") or []) for f in fl),
+        requests=len(reqs),
+        folders=len(fl),
+        depth=_measure_depth(c.get("item")),
+        coll_vars=len(c.get("variable") or []),
+        folder_vars=sum(len(f.get("variable") or []) for f in fl),
         coll_auth=(c.get("auth") or {}).get("type"),
         folder_auth=sum(1 for f in fl if (f.get("auth") or {}).get("type")),
         req_inherit_or_absent=inherit,

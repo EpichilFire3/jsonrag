@@ -90,11 +90,7 @@ def repeated_step_4_outputs(tmp_path_factory, bootstrap_rows, write_per_query_ta
     level at step 3. Step 4 resamples 8 queries whose contrasts differ for every factor but the
     retriever, so its intervals depend on which queries each resample draws. Run twice in one
     directory with one seed; each run's outputs read as bytes, and the first run read back."""
-    rows = [
-        {**row, "style": "llm", "author": "Claude"}
-        for row in bootstrap_rows
-        if row["document"] == "guru-doc-1"
-    ]
+    rows = [{**row, "style": "llm", "author": "Claude"} for row in bootstrap_rows if row["document"] == "guru-doc-1"]
 
     def build():
         directory = tmp_path_factory.mktemp("repeated-step-4")

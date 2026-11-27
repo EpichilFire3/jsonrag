@@ -349,7 +349,9 @@ def run_preflight(
                 record = records[0]
             else:
                 record = unmeasured_ceiling()
-                report(f"estimator skipped: stage 2a runs under its {record.ceiling_minutes}-minute maximum, unmeasured")
+                report(
+                    f"estimator skipped: stage 2a runs under its {record.ceiling_minutes}-minute maximum, unmeasured"
+                )
             write_record(record, ceiling)
             estimate_minutes = record.ceiling_minutes
             if record.ceiling_minutes > record.maximum_minutes:

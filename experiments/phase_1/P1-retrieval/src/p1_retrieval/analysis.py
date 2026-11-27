@@ -4,6 +4,7 @@ R reads the written tables only and is never imported; this module checks that R
 table contract's version and columns, and calls Rscript. Run on its own:
     python -m p1_retrieval.analysis <tables dir> [seed] [timeout in seconds]
 """
+
 import os
 import shutil
 import signal

@@ -218,9 +218,7 @@ def test_operation_outside_the_candidate_set_does_not_enter(build_graph):
     graph = build_graph(SCOPE, "scope.json")
     segments = OperationComponentPartition().partition(graph)
     candidates = every_position(segments) - {positions(segments)["scope.json#/paths/~1outside/get"]}
-    ranked = ranked_by(
-        segments, [("scope.json#/components/schemas/Pet", 0.9), ("scope.json#/paths/~1inside/get", 0.3)]
-    )
+    ranked = ranked_by(segments, [("scope.json#/components/schemas/Pet", 0.9), ("scope.json#/paths/~1inside/get", 0.3)])
     listed = expand_components(ranked, segments, find_referrers(graph), candidates=candidates, k=10)
     assert listed_units(segments, listed) == [("scope.json#/paths/~1inside/get",)]
 
@@ -228,9 +226,7 @@ def test_operation_outside_the_candidate_set_does_not_enter(build_graph):
 def test_operations_without_a_score_follow_in_document_order(build_graph):
     graph = build_graph(DOCUMENT_ORDER, "order.json")
     segments = OperationComponentPartition().partition(graph)
-    ranked = ranked_by(
-        segments, [("order.json#/components/schemas/Pet", 0.9), ("order.json#/paths/~1kiwis/get", 0.2)]
-    )
+    ranked = ranked_by(segments, [("order.json#/components/schemas/Pet", 0.9), ("order.json#/paths/~1kiwis/get", 0.2)])
     listed = expand_components(ranked, segments, find_referrers(graph), candidates=every_position(segments), k=10)
     assert listed_units(segments, listed) == [
         ("order.json#/paths/~1kiwis/get",),

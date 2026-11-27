@@ -82,16 +82,11 @@ def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Hit]
     Those are counted, not cut. A scalar or null document has no keys to split at and raises ValueError."""
     if not isinstance(document, dict | list):
         # The document's shape is the value in error, which the contract (ValueError) refuses.
-        raise ValueError(
-            f"{name} is not a JSON object or array, so recursive-json has no keys to split at"
-        )
+        raise ValueError(f"{name} is not a JSON object or array, so recursive-json has no keys to split at")
     # split_json annotates a dict but converts a top-level list to one first when convert_lists is on.
     splitter_input = cast(dict[str, JsonValue], document)
     chunks = _CHUNKS.validate_python(_TokenSplitter(max_chunk_size=size).split_json(splitter_input, convert_lists=True))
-    return [
-        Hit(document=name, pointers=locate_chunk(chunk, document), text=_render(chunk))
-        for chunk in chunks
-    ]
+    return [Hit(document=name, pointers=locate_chunk(chunk, document), text=_render(chunk)) for chunk in chunks]
 
 
 def count_oversized(hits: Sequence[Hit], size: int) -> int:

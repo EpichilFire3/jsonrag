@@ -41,13 +41,18 @@ WITHIN_MARGIN = {
 def test_rule_orders_cells_within_the_margin_by_recall_per_1k_injected_tokens(build_summary, cell_of):
     decision = decide(rows_of(build_summary, WITHIN_MARGIN))
     assert decision.ranked == cells(
-        cell_of, "operation+component.full.none.dense.off", "operation.terse.none.dense.off", "operation.full.none.dense.off"
+        cell_of,
+        "operation+component.full.none.dense.off",
+        "operation.terse.none.dense.off",
+        "operation.full.none.dense.off",
     )
 
 
 def test_rule_carries_the_top_two_cells(build_summary, cell_of):
     decision = decide(rows_of(build_summary, WITHIN_MARGIN))
-    assert decision.carried == cells(cell_of, "operation+component.full.none.dense.off", "operation.terse.none.dense.off")
+    assert decision.carried == cells(
+        cell_of, "operation+component.full.none.dense.off", "operation.terse.none.dense.off"
+    )
 
 
 @pytest.mark.parametrize(
@@ -118,7 +123,10 @@ EXACT_TIE = {
 def test_exact_tie_is_broken_by_cell_id(build_summary, cell_of):
     decision = decide(rows_of(build_summary, EXACT_TIE))
     assert decision.ranked == cells(
-        cell_of, "operation.full.none.dense.off", "operation.terse.none.dense.off", "operation+component.terse.none.dense.off"
+        cell_of,
+        "operation.full.none.dense.off",
+        "operation.terse.none.dense.off",
+        "operation+component.terse.none.dense.off",
     )
 
 
@@ -171,7 +179,9 @@ BEST_OF_GROUP = {
 
 def test_best_of_group_scenario_carries_the_filtered_bm25_cell_first(build_summary, cell_of):
     decision = decide(rows_of(build_summary, BEST_OF_GROUP))
-    assert decision.carried == cells(cell_of, "operation.terse.none.bm25-ident.on", "operation.terse.none.bm25-ident.off")
+    assert decision.carried == cells(
+        cell_of, "operation.terse.none.bm25-ident.on", "operation.terse.none.bm25-ident.off"
+    )
 
 
 def test_best_full_cell_is_the_best_dense_cell_with_the_carried_filter(build_summary, cell_of):
@@ -199,7 +209,10 @@ CONDITIONAL = {
 
 def test_conditional_names_the_short_cells_where_none_and_long_differ_outside_the_margin(build_summary, cell_of):
     decision = decide(rows_of(build_summary, CONDITIONAL))
-    assert set(decision.conditional) == {cell_of("operation.full.short.dense.off"), cell_of("operation.terse.short.dense.off")}
+    assert set(decision.conditional) == {
+        cell_of("operation.full.short.dense.off"),
+        cell_of("operation.terse.short.dense.off"),
+    }
 
 
 @pytest.mark.parametrize(

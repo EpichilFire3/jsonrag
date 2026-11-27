@@ -1,6 +1,7 @@
 """Behaviour contracts of the provisional tier: public and typed, and free to change until the P1
 verdict freezes them. They are the seams P1 measures, so freezing them first would fix an unmeasured
 answer."""
+
 from collections.abc import Collection, Mapping, Sequence
 from typing import Literal, NamedTuple, Protocol
 

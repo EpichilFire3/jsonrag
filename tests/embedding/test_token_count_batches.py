@@ -32,7 +32,7 @@ MIXED_TEXTS = [
     "na\N{LATIN SMALL LETTER I WITH DIAERESIS}ve caf\N{LATIN SMALL LETTER E WITH ACUTE}",
     "e\N{COMBINING ACUTE ACCENT}te\N{COMBINING ACUTE ACCENT} combining accents",
     "日本語のテキストを数える",
-    "family \U0001F468\N{ZERO WIDTH JOINER}\U0001F469\N{ZERO WIDTH JOINER}\U0001F467 emoji with joiners",
+    "family \U0001f468\N{ZERO WIDTH JOINER}\U0001f469\N{ZERO WIDTH JOINER}\U0001f467 emoji with joiners",
     "zero\N{ZERO WIDTH SPACE}width",
     "tab\tand\nnewline\r\n",
     "SELECT * FROM leaves; -- not a query",

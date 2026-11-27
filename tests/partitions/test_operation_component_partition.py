@@ -190,7 +190,9 @@ def test_component_schemas_are_linked_to_the_operations_that_reference_them(
                         },
                     },
                 },
-                parameters={"Limit": {"name": "limit", "in": "query", "schema": {"$ref": "#/components/schemas/Count"}}},
+                parameters={
+                    "Limit": {"name": "limit", "in": "query", "schema": {"$ref": "#/components/schemas/Count"}}
+                },
                 schemas={"Count": {"type": "integer", "minimum": 1}},
             ),
             "/components/schemas/Count",
@@ -270,7 +272,9 @@ def test_component_schemas_are_linked_to_the_operations_that_reference_them(
             id="through-an-inherited-inline-path-level-parameter-schema",
         ),
         pytest.param(CYCLE, "/components/schemas/Node", ["/paths/~1nodes/get"], id="cycle-entered-at-this-component"),
-        pytest.param(CYCLE, "/components/schemas/Link", ["/paths/~1nodes/get"], id="cycle-entered-at-the-other-component"),
+        pytest.param(
+            CYCLE, "/components/schemas/Link", ["/paths/~1nodes/get"], id="cycle-entered-at-the-other-component"
+        ),
         pytest.param(
             openapi(
                 {
@@ -335,7 +339,9 @@ def test_component_schemas_are_linked_to_the_operations_that_reference_them(
             id="dangling-and-remote-references-beside-a-resolved-one",
         ),
         pytest.param(
-            openapi({"/pets": {"get": returning(PET, "listPets")}}, schemas={"Pet": OBJECT, "Orphan": {"type": "string"}}),
+            openapi(
+                {"/pets": {"get": returning(PET, "listPets")}}, schemas={"Pet": OBJECT, "Orphan": {"type": "string"}}
+            ),
             "/components/schemas/Orphan",
             [],
             id="component-no-one-references",

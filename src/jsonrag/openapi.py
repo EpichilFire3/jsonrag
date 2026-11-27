@@ -3,6 +3,7 @@
 It reads 2.0, 3.0 and 3.1 natively and converts nothing: 2.0 definitions and root parameters and
 responses take the roles of their 3.x components, so every unit id points into the document as given.
 """
+
 import json
 import re
 from bisect import bisect_left
@@ -30,10 +31,22 @@ from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, NonJsonText,
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.protocols import Adapter
 
-_FILTERABLE_KEYS = frozenset({
-    "in", "type", "format", "style", "required", "deprecated", "operationId", "tags", "enum", "const",
-    "readOnly", "writeOnly",
-})
+_FILTERABLE_KEYS = frozenset(
+    {
+        "in",
+        "type",
+        "format",
+        "style",
+        "required",
+        "deprecated",
+        "operationId",
+        "tags",
+        "enum",
+        "const",
+        "readOnly",
+        "writeOnly",
+    }
+)
 _EMBEDDABLE_KEYS = frozenset({"summary", "description", "title", "x-llm-description"})
 _EMBEDDABLE_PRECEDENCE = ("x-speakeasy-mcp.description", "x-mcp.description", "description", "summary")
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})

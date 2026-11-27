@@ -47,7 +47,9 @@ def body_for(client, messages: tuple[ChatMessage, ...]) -> dict:
 
 
 def main() -> None:
-    rows = [MeasuredRow.model_validate_json(line) for line in (RESULTS / "measured_rows.jsonl").read_text().splitlines()]
+    rows = [
+        MeasuredRow.model_validate_json(line) for line in (RESULTS / "measured_rows.jsonl").read_text().splitlines()
+    ]
     truncated = [row for row in rows if row.finish_reason == "length"]
     corpus = find_main_checkout() / CORPUS
     plan = read_plan(PLAN)
@@ -61,7 +63,9 @@ def main() -> None:
 
     out = Path(tempfile.mkdtemp()) if "--check" in sys.argv else OUT
     out.mkdir(exist_ok=True)
-    endpoint = Endpoint(ClientFactory("w-guru", CostLog(out / "costs.tsv", CAP_USD)), read_key(KEYS.expanduser(), KEY_NAME))
+    endpoint = Endpoint(
+        ClientFactory("w-guru", CostLog(out / "costs.tsv", CAP_USD)), read_key(KEYS.expanduser(), KEY_NAME)
+    )
     clients = {model: endpoint.make_client(model, out / "response_cache") for model in {r.model for r in truncated}}
     with gzip.open(RESULTS / "response_cache.jsonl.gz", "rt", encoding="utf-8") as pack:
         run_replies = {line["id"]: line["reply"] for line in map(json.loads, pack)}
@@ -72,8 +76,12 @@ def main() -> None:
         task = tasks[row.task]
         messages = prompts.build_messages(task, texts[task.doc, task.operation][cells[row.cell]])
         tag = REPEAT_TAG if row.is_repeat else ""
-        original = run_replies.get(keys._path(clients[row.model]._url, body_for(clients[row.model], messages), tag).stem)
-        assert original is not None and original["content"] == row.content, f"not the run's request: {row.call} {row.model}"
+        original = run_replies.get(
+            keys._path(clients[row.model]._url, body_for(clients[row.model], messages), tag).stem
+        )
+        assert original is not None and original["content"] == row.content, (
+            f"not the run's request: {row.call} {row.model}"
+        )
         planned.append((row, messages, tag))
     print(f"{len(planned)} truncated rows; every rebuilt request matches the run's cached one", flush=True)
     if "--check" in sys.argv:

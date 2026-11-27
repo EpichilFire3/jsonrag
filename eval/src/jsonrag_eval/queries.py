@@ -1,5 +1,6 @@
 """Queries and gold labels from the built corpus (eval/corpus/README.md), every file named by its path relative
 to the workload directory, as the corpus annotations name them."""
+
 import json
 from collections.abc import Iterable
 from pathlib import Path
