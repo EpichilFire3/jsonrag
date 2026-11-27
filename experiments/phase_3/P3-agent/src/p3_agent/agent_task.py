@@ -10,12 +10,12 @@ from typing import Literal, Protocol
 from jsonrag.contracts import Frozen
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
-from p3_agent.cells import CELLS, AgentCell
+from p3_agent.cells import CELLS, PLAN_FORM, AgentCell
 from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
 WHOLE_SPEC_LIMIT_TOKENS = 30_000
-LIMIT_MESSAGE = "No more tool calls will be answered. Your next reply must be your plan."
+LIMIT_MESSAGE = f"No more tool calls will be answered. Your next reply must be your plan: only a JSON object of the form {PLAN_FORM}."
 
 
 class AgentModel(Protocol):

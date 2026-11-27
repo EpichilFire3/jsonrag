@@ -3,9 +3,13 @@ prompt neither explains the serialisation nor states a tool-call limit, which wo
 
 from jsonrag.contracts import Frozen
 
+PLAN_FORM = (
+    '{"requests": [{"method": ..., "path": ..., "params": {"path_params": {...}, "query": {...}, "headers": {...}, '
+    '"cookies": {...}}, "body": {...}}, ...]}'
+)
 PLAN_SHAPE = (
     "You turn a task about an API into the HTTP requests that carry it out. When you are done, reply with only a "
-    'JSON object of the form {"requests": [{"method": ..., "path": ..., "params": {...}, "body": {...}}, ...]}, '
+    f"JSON object of the form {PLAN_FORM}, "
     "one request for each operation the task needs, with every parameter and body field the task gives a value for."
 )
 EXPLICIT_TOOLS = ("find_operations", "get_operation", "expand_ref", "search_text")
