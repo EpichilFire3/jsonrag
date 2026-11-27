@@ -22,9 +22,9 @@ key order (ruling T13).
 """
 
 import pytest
+from operation_parts import returning
 
 from jsonrag.provisional import Ranked
-from operation_parts import returning
 from p1_retrieval.partitions import OperationComponentPartition, expand_components, find_referrers, project_hits
 
 INFO = {"title": "Expansion", "version": "1.0.0"}

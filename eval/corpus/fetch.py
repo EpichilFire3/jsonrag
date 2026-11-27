@@ -16,7 +16,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from corpuslib import CACHE, LOCK, LockEntry, hash_file  # noqa: E402  (needs the sys.path insert above)
+from corpuslib import CACHE, LOCK, LockEntry, hash_file
 
 
 def fetch(e: LockEntry):

@@ -44,6 +44,7 @@ import pytest
 
 from p2_assembly.ceiling import LIST_COST_STEP, LIST_INDEX_STEP, EstimatorStopped, read_ceiling
 from p2_assembly.gates import read_gate_record
+from p2_assembly.plan_2b import HarnessBugError
 from p2_assembly.preflight import (
     OffMachineRequest,
     PreflightFailed,
@@ -55,7 +56,6 @@ from p2_assembly.preflight import (
     run_stage_2b_worst_case,
     unmeasured_ceiling,
 )
-from p2_assembly.plan_2b import HarnessBugError
 from p2_assembly.prompts import hash_factual_prompt
 
 CHECKOUT = Path(__file__).resolve().parents[2]

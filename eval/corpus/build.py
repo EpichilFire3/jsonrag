@@ -24,7 +24,7 @@ from corpuslib import (
     CACHE,
     DATA,
     LOCK,
-    SUMS,  # noqa: E402  (needs the sys.path insert above)
+    SUMS,
     WORKLOADS,
     LockEntry,
     Query,
@@ -125,8 +125,7 @@ def build_soc():
             stats["queries"] += 1
     write_jsonl(os.path.join(out, "queries.jsonl"), rows)
     with open(os.path.join(out, "gold_ops_resolved.jsonl"), "w") as f:
-        for r in resolved:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in resolved)
     json.dump(stats, open(os.path.join(out, "stats.json"), "w"), indent=1)
 
 

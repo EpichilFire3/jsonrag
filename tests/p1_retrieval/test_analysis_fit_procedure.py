@@ -14,7 +14,6 @@ from build_once import build_once
 
 from p1_retrieval.analysis import run_analysis
 
-
 MODELS = [pytest.param("A", id="A"), pytest.param("B", id="B")]
 BOOTSTRAP_SEED = 31
 STEP_4_QUERY = "guru-q000"

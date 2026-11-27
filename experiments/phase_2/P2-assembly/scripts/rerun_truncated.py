@@ -12,8 +12,8 @@ Usage: uv run --frozen python experiments/phase_2/P2-assembly/scripts/rerun_trun
 """
 
 import gzip
-import sys
 import json
+import sys
 import tempfile
 from pathlib import Path
 

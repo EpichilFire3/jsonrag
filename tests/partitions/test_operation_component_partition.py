@@ -15,8 +15,8 @@ in test_component_expansion.py. Component segments attribute to no operation (or
 """
 
 import pytest
-
 from operation_parts import answering, returning
+
 from p1_retrieval.partitions import OperationComponentPartition, find_owners, find_referrers
 
 INFO = {"title": "References", "version": "1.0.0"}

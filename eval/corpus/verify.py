@@ -26,7 +26,7 @@ from corpuslib import (
     EQUIV_MIN_OPS,
     EQUIV_WORKLOADS,
     SUMS,
-    WORKLOADS,  # noqa: E402  (needs the sys.path insert above)
+    WORKLOADS,
     GoldEquiv,
     Query,
     derive_gold_key,

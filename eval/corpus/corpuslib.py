@@ -269,5 +269,4 @@ def measure_collection(c) -> CollectionStats:
 
 def write_jsonl(path, rows: list[Query]):
     with open(path, "w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(asdict(r), ensure_ascii=False) + "\n")
+        f.writelines(json.dumps(asdict(r), ensure_ascii=False) + "\n" for r in rows)

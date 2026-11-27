@@ -15,7 +15,6 @@ from build_once import build_once
 from p1_retrieval.analysis import DEFAULT_SEED, run_analysis
 from p1_retrieval.contracts import PerQueryRow
 
-
 OUTPUTS = (
     "analysis_effects.tsv",
     "analysis_pairs.tsv",
