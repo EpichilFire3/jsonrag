@@ -92,8 +92,10 @@ def screen_workload(index):
 
 
 def gold_of(workload, index):
-    """One gold operation, except two on the second half of each W-BIG set (multi-operation tasks)."""
-    return 2 if workload == "w-big" and index % 100 >= 50 else 1
+    """One gold operation, except two on the second half of each W-BIG set (multi-operation tasks): screen tasks 125 to
+    149 of the 100 to 149 W-BIG tasks, and converge tasks 50 to 99 of the 0 to 99 W-BIG tasks."""
+    screen_half = SCREEN_GURU_TASKS + (SCREEN_TASKS - SCREEN_GURU_TASKS) // 2
+    return 2 if workload == "w-big" and (index >= screen_half or 50 <= index < CONVERGE_TASKS) else 1
 
 
 def first_human(count, after=0):
