@@ -1204,6 +1204,14 @@ ref-render; illustrative 4,000 tokens for implicit injection and 8,000 for a too
 5. Provenance. Every unit carries document URI, pointer, source line and spec version, so answers can
    cite exact locations.
 
+What P2 measured departs from items 1 and 3 and from the list budget. Its renders keep `x-` keys and
+examples instead of stripping vendor extensions, so that the content matches phase 0's; on the anchor
+render (`inline-stub + minified`) the `x-` keys are 0.0754 of the tokens on W-GURU and 0.0859 on
+W-BIG (unweighted per-operation means). They carry no separate breadcrumb line, because method, path
+and operationId are already in the render of the whole operation. And P2 measured budgets per result,
+one operation at a time: it sets no list limit and no rule for dividing B across a ranked list, which
+P3-agent sets. Gate 2 kept 4k as a per-result size limit, with its accuracy untested.
+
 ### 11.6 Implicit and explicit injection modes
 
 The same core serves both modes.
