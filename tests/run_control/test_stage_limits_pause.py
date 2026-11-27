@@ -39,6 +39,16 @@ def take_a_long_step():
     return total
 
 
+def hold_a_stage_through_a_long_step(limits, clock, reports, now):
+    """Hold the limits around a stage that reports at each time in turn, then sets the clock to now and takes a long step."""
+    with limits:
+        for report in reports:
+            clock.now = report
+            limits.progress("stage 3a")
+        clock.now = now
+        take_a_long_step()
+
+
 def test_stage_over_its_wall_clock_limit_pauses_with_reason_wall_clock_and_the_stage(clock):
     limits = StageLimits(limit_seconds=wall_clock_limit(PROJECTION), clock=clock, poll_seconds=PROGRESS_POLL)
     with pytest.raises(RunPaused) as paused:
@@ -97,10 +107,5 @@ def test_first_slice_without_a_limit_runs_under_the_stall_rule_only(clock):
 def test_stage_inside_a_long_step_pauses(clock, limit_seconds, reports, now, reason):
     limits = StageLimits(limit_seconds=limit_seconds, clock=clock, poll_seconds=WATCHDOG_POLL)
     with pytest.raises(RunPaused) as paused:
-        with limits:
-            for report in reports:
-                clock.now = report
-                limits.progress("stage 3a")
-            clock.now = now
-            take_a_long_step()
+        hold_a_stage_through_a_long_step(limits, clock, reports, now)
     assert (paused.value.reason, paused.value.stage) == (reason, "stage 3a")
