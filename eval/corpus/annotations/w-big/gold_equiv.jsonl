@@ -307,7 +307,7 @@
 {"id": "big-stripe-107", "equiv": [[], []]}
 {"id": "big-stripe-108", "equiv": [[], []]}
 {"id": "big-stripe-109", "equiv": [[], []]}
-{"id": "big-stripe-110", "equiv": [[], []]}
+{"id": "big-stripe-110", "equiv": [[], [["GET", "/v1/balance/history"]]]}
 {"id": "big-stripe-111", "equiv": [[], []]}
 {"id": "big-stripe-112", "equiv": [[], []]}
 {"id": "big-stripe-113", "equiv": [[], []]}
@@ -316,7 +316,7 @@
 {"id": "big-stripe-116", "equiv": [[], [], []]}
 {"id": "big-stripe-117", "equiv": [[], [], []]}
 {"id": "big-stripe-118", "equiv": [[], [], []]}
-{"id": "big-stripe-119", "equiv": [[], [], []]}
+{"id": "big-stripe-119", "equiv": [[], [["POST", "/v1/customers/{customer}/bank_accounts/{id}/verify"]], []]}
 {"id": "big-stripe-120", "equiv": [[], [], []]}
 {"id": "big-stripe-121", "equiv": [[], [], []]}
 {"id": "big-stripe-122", "equiv": [[], [], []]}
