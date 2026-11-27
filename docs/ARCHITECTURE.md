@@ -38,7 +38,7 @@ Modules are listed at module level, not file level.
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
   imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`), `preflight` the
-  offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift),
+  offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
   generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `schemas/` the exported JSON Schema of each
   data contract.
