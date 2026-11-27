@@ -7,9 +7,11 @@ gpt-oss-20b; converge runs the lead as the anchor, the lead minified, the runner
 repeated on 50 w-guru and 50 w-big converge tasks under its own cache tag, on all three models. No stage follows
 converge (Addendum 4). Every paid call goes to the run's cost log; the balance is read before the run and after
 billing settles, and both are in the state when the verdict is written. A stage's wall-clock limit is its projected
-seconds x 1.25, and a projection at most the remaining cap passes. Each stage writes its results when it ends, to
-stages/<stage name, spaces as underscores>.json: the first slice's 7 x 2 x 10 = 140 rows at USD 0.98 under no
-wall-clock limit, converge's 900 rows at USD 6.3, each on disk before the decision that reads its rows.
+seconds x 1.25, and a projection at most the remaining cap passes. Each slot stage (first slice, screen, converge)
+writes its results when it ends, to stages/<stage name, spaces as underscores>.json: the first slice's 7 x 2 x 10 =
+140 rows at USD 0.98 under no wall-clock limit, converge's 900 rows at USD 6.3, each on disk before the decision that
+reads its rows. The two decisions leave their choices in the run directory under SCREEN_CHOICE and CONVERGE_CHOICE
+(Bundle, round 3).
 
 The complete run is built once for the module and only read: 12 screen tasks (6 w-guru, 6 w-big) and 100 converge
 tasks (50 each), every task one model call at USD 0.007, a lead of implicit with no runner-up, and a second
@@ -49,6 +51,7 @@ from p3_run_fixtures import (
 )
 
 from jsonrag.stage_limits import RunPaused
+from p3_agent.run import CONVERGE_CHOICE, SCREEN_CHOICE, ConvergeChoice, ScreenChoice
 
 CONVERGE_ARMS = ("anchor", "minified", "repeat")
 STAGES_BEFORE_THE_VERDICT = {
@@ -149,18 +152,23 @@ def test_complete_run_records_that_billing_settled(complete_run):
 @pytest.mark.parametrize(
     "stage",
     [
-        pytest.param("preflight", id="preflight"),
-        pytest.param("stage 3a", id="stage-3a"),
         pytest.param("first slice", id="first-slice"),
         pytest.param("screen", id="screen"),
-        pytest.param("screen decision", id="screen-decision"),
         pytest.param("converge", id="converge"),
-        pytest.param("converge decision", id="converge-decision"),
-        pytest.param("verdict", id="verdict"),
     ],
 )
 def test_complete_run_leaves_each_stage_s_results_file_naming_its_stage(complete_run, stage):
     assert read_stage_result(complete_run.directory, stage).stage == stage
+
+
+def test_screen_decision_leaves_its_choice_in_the_run_directory(complete_run):
+    text = (complete_run.directory / SCREEN_CHOICE).read_text(encoding="utf-8")
+    assert ScreenChoice.model_validate_json(text) == NO_RUNNER_UP
+
+
+def test_converge_decision_leaves_its_choice_in_the_run_directory(complete_run):
+    text = (complete_run.directory / CONVERGE_CHOICE).read_text(encoding="utf-8")
+    assert ConvergeChoice.model_validate_json(text) == WITH_SMALL_MODELS
 
 
 def test_first_slice_and_screen_results_are_written_before_the_screen_decision(complete_run):
