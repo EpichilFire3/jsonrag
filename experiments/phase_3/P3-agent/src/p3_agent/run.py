@@ -73,7 +73,7 @@ class TaskSets(Frozen):
 
 
 class Arm(Frozen):
-    """One configuration a stage runs: a cell in a serialisation, its replies cached under its tag. `label` names it in
+    """One configuration a stage runs: a cell in a serialisation, its replies cached under its tag (empty: the label and model, so no two arms share a reply). `label` names it in
     the rows: the cell in the screen; anchor, minified, runner-up or repeat in converge."""
 
     label: str
@@ -351,7 +351,7 @@ class P3Run:
                         index=inputs.index,
                         card=inputs.card,
                         build_list=inputs.build_list,
-                        tag=slot.arm.tag,
+                        tag=slot.arm.tag or f"{slot.arm.label}:{slot.model}",
                     ),
                 )
                 with (self.directory / ROWS).open("a", encoding="utf-8") as rows:
