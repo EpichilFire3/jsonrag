@@ -9,7 +9,7 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Literal, Self
 
-PauseReason = Literal["wall clock", "stall", "drift", "provider"]
+PauseReason = Literal["wall clock", "stall", "drift", "provider", "cap", "projection over cap"]
 
 # A stage's limit is its projection times this; a resume recomputes it from the projection of what remains.
 WALL_CLOCK_FACTOR = 1.25
