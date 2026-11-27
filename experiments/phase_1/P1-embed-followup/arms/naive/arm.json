@@ -1,0 +1,2 @@
+{"name": "naive", "model": null, "cell": "operation.terse.long.bm25-default.off", "source": "P1's bm25-default retriever alone on the terse.long texts; no embedding model",
+ "select": "harness/score.py bge-small <workload> naive (model-free; the bge-small argument only names the cache identity the scorer builds, no vector is read)"}

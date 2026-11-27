@@ -1,0 +1,140 @@
+{
+ "bge-small.w-rest.document": {
+  "unique": 470,
+  "missing": 94
+ },
+ "bge-small.w-rest.query": {
+  "unique": 157,
+  "missing": 0
+ },
+ "nomic.w-rest.document": {
+  "unique": 470,
+  "missing": 470
+ },
+ "nomic.w-rest.query": {
+  "unique": 157,
+  "missing": 157
+ },
+ "3-large.w-rest.document": {
+  "unique": 470,
+  "missing": 0
+ },
+ "3-large.w-rest.query": {
+  "unique": 157,
+  "missing": 0
+ },
+ "builds": {
+  "w-guru.operation.terse.long": {
+   "texts": 3693,
+   "unique": 3693
+  },
+  "w-guru.operation.terse.none": {
+   "texts": 3693,
+   "unique": 3689
+  },
+  "w-guru.operation.descriptive.none": {
+   "texts": 3693,
+   "unique": 3693
+  },
+  "w-guru.operation.full.none": {
+   "texts": 3693,
+   "unique": 3693
+  },
+  "w-guru.operation.full.long": {
+   "texts": 3693,
+   "unique": 3693
+  },
+  "w-guru.operation.multi-view.none": {
+   "texts": 11079,
+   "unique": 11075
+  },
+  "w-soc.operation.terse.long": {
+   "texts": 2750,
+   "unique": 2750
+  },
+  "w-soc.operation.terse.none": {
+   "texts": 2750,
+   "unique": 2690
+  },
+  "w-soc.operation.descriptive.none": {
+   "texts": 2750,
+   "unique": 2750
+  },
+  "w-soc.operation.full.none": {
+   "texts": 2750,
+   "unique": 2750
+  },
+  "w-soc.operation.full.long": {
+   "texts": 2750,
+   "unique": 2750
+  },
+  "w-soc.operation.multi-view.none": {
+   "texts": 8250,
+   "unique": 8190
+  }
+ },
+ "bge-small.w-big.document": {
+  "unique": 15280,
+  "missing": 0
+ },
+ "bge-small.w-big.query": {
+  "unique": 300,
+  "missing": 0
+ },
+ "nomic.w-big.document": {
+  "unique": 15280,
+  "missing": 15280
+ },
+ "nomic.w-big.query": {
+  "unique": 300,
+  "missing": 300
+ },
+ "3-large.w-big.document": {
+  "unique": 15280,
+  "missing": 3056
+ },
+ "3-large.w-big.query": {
+  "unique": 300,
+  "missing": 0
+ },
+ "bge-small.w-guru.document": {
+  "unique": 18461,
+  "missing": 0
+ },
+ "bge-small.w-guru.query": {
+  "unique": 600,
+  "missing": 0
+ },
+ "nomic.w-guru.document": {
+  "unique": 18461,
+  "missing": 18461
+ },
+ "nomic.w-guru.query": {
+  "unique": 600,
+  "missing": 600
+ },
+ "3-large.w-guru.document": {
+  "unique": 14768,
+  "missing": 0
+ },
+ "3-large.w-guru.query": {
+  "unique": 600,
+  "missing": 0
+ },
+ "bge-small.w-soc.document": {
+  "unique": 13690,
+  "missing": 0
+ },
+ "bge-small.w-soc.query": {
+  "unique": 550,
+  "missing": 0
+ },
+ "nomic.w-soc.document": {
+  "unique": 13690,
+  "missing": 13690
+ },
+ "nomic.w-soc.query": {
+  "unique": 550,
+  "missing": 550
+ }
+}

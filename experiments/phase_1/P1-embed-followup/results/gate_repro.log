@@ -1,0 +1,31 @@
+OK   3-large   w-big   operation.multi-view.none.dense.off      recheck      got 0.81333333333333335 P1 0.81333333333333335 n 300/300
+OK   3-large   w-big   operation.terse.long.hybrid.off          recheck      got 0.6166666666666667 P1 0.6166666666666667 n 300/300
+OK   3-large   w-guru  operation.full.long.dense.off            recheck      got 0.96999999999999997 P1 0.96999999999999997 n 600/600 card 0.97
+OK   3-large   w-guru  operation.full.none.dense.off            recheck      got 0.96166666666666667 P1 0.96166666666666667 n 600/600 card 0.962
+OK   3-large   w-guru  operation.multi-view.none.dense.off      recheck      got 0.96499999999999997 P1 0.96499999999999997 n 600/600 card 0.965
+OK   3-large   w-guru  operation.terse.long.hybrid.off          recheck      got 0.91666666666666663 P1 0.91666666666666663 n 600/600 card 0.917
+OK   3-large   w-rest  operation.full.long.dense.off            recheck      got 0.72823779193205951 P1 0.7282377919320594 n 157/157 card 0.728
+OK   3-large   w-rest  operation.full.none.dense.off            recheck      got 0.73354564755838647 P1 0.73354564755838647 n 157/157 card 0.734
+OK   3-large   w-rest  operation.multi-view.none.dense.off      recheck      got 0.7133757961783439 P1 0.7133757961783439 n 157/157 card 0.713
+OK   3-large   w-rest  operation.terse.long.hybrid.off          recheck      got 0.70859872611464969 P1 0.70859872611464969 n 157/157 card 0.709
+OK   bge-small w-big   operation.full.none.dense.off            confirmation got 0.64000000000000001 P1 0.64000000000000001 n 300/300
+OK   bge-small w-big   operation.multi-view.none.dense.off      confirmation got 0.65166666666666662 P1 0.65166666666666662 n 300/300
+OK   bge-small w-big   operation.terse.long.hybrid.off          confirmation got 0.57999999999999996 P1 0.57999999999999996 n 300/300
+OK   bge-small w-big   operation.terse.none.hybrid.off          confirmation got 0.59166666666666667 P1 0.59166666666666667 n 300/300
+OK   bge-small w-guru  operation.descriptive.none.dense.off     grid         got 0.89083333333333337 P1 0.89083333333333337 n 600/600
+OK   bge-small w-guru  operation.full.long.dense.off            grid         got 0.88749999999999996 P1 0.88749999999999996 n 600/600
+OK   bge-small w-guru  operation.full.none.dense.off            grid         got 0.88749999999999996 P1 0.88749999999999996 n 600/600
+OK   bge-small w-guru  operation.multi-view.none.dense.off      grid         got 0.90416666666666667 P1 0.90416666666666667 n 600/600
+OK   bge-small w-guru  operation.terse.long.hybrid.off          grid         got 0.87749999999999995 P1 0.87749999999999995 n 600/600 card 0.877
+OK   bge-small w-guru  operation.terse.none.hybrid.off          grid         got 0.86833333333333329 P1 0.86833333333333329 n 600/600
+OK   fallback composition with identical members equals P1 cell 1 on w-guru (600 queries)
+OK   bge-small w-rest  operation.full.none.dense.off            confirmation got 0.61889596602972408 P1 0.61889596602972408 n 157/157
+OK   bge-small w-rest  operation.multi-view.none.dense.off      confirmation got 0.64331210191082799 P1 0.64331210191082799 n 157/157
+OK   bge-small w-rest  operation.terse.long.hybrid.off          confirmation got 0.59447983014861994 P1 0.59447983014861994 n 157/157 card 0.594
+OK   bge-small w-rest  operation.terse.none.hybrid.off          confirmation got 0.66135881104033967 P1 0.66135881104033967 n 157/157 card 0.661
+OK   bge-small w-soc   operation.full.none.dense.off            confirmation got 0.68493670470943202 P1 0.68493670470943202 n 550/550
+OK   bge-small w-soc   operation.multi-view.none.dense.off      confirmation got 0.6910162665617211 P1 0.6910162665617211 n 550/550
+OK   bge-small w-soc   operation.terse.long.hybrid.off          confirmation got 0.77727476059294232 P1 0.77727476059294243 n 550/550 card 0.777
+OK   bge-small w-soc   operation.terse.none.hybrid.off          confirmation got 0.78800498491407578 P1 0.78800498491407578 n 550/550 card 0.788
+OK   fallback composition with identical members equals P1 cell 1 on w-soc (550 queries)
+checked 30 rows, 0 mismatches

@@ -1,0 +1,7 @@
+nomic     w-guru  c1     n=600 recall@10=0.8467 mrr@10=0.5918 (3s)
+nomic     w-guru  c2     n=600 recall@10=0.8517 mrr@10=0.5937 (6s)
+nomic     w-guru  c3     n=600 recall@10=0.8467 mrr@10=0.5999 (4s)
+nomic     w-guru  c4     n=600 recall@10=0.8908 mrr@10=0.6731 (4s)
+nomic     w-guru  c5     n=600 recall@10=0.8908 mrr@10=0.6594 (2s)
+nomic     w-guru  c6     n=600 recall@10=0.8850 mrr@10=0.6621 (3s)
+nomic     w-guru  c7     n=600 recall@10=0.9042 mrr@10=0.6901 (5s)

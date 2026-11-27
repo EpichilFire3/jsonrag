@@ -1,0 +1,8 @@
+bge-small w-rest  c1     n=157 recall@10=0.5945 mrr@10=0.6618 (22s)
+bge-small w-rest  c2     n=157 recall@10=0.6635 mrr@10=0.6897 (16s)
+bge-small w-rest  c3     n=157 recall@10=0.6614 mrr@10=0.6682 (13s)
+bge-small w-rest  c4     n=157 recall@10=0.6630 mrr@10=0.6532 (13s)
+bge-small w-rest  c5     n=157 recall@10=0.6189 mrr@10=0.6235 (12s)
+bge-small w-rest  c6     n=157 recall@10=0.5993 mrr@10=0.6292 (13s)
+bge-small w-rest  c7     n=157 recall@10=0.6433 mrr@10=0.6101 (12s)
+bge-small w-rest  naive  n=157 recall@10=0.5637 mrr@10=0.6292 (0s)

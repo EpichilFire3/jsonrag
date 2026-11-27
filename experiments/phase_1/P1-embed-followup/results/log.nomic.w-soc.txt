@@ -1,0 +1,7 @@
+nomic     w-soc   c1     n=550 recall@10=0.7641 mrr@10=0.8878 (2s)
+nomic     w-soc   c2     n=550 recall@10=0.7816 mrr@10=0.8584 (2s)
+nomic     w-soc   c3     n=550 recall@10=0.7821 mrr@10=0.8504 (2s)
+nomic     w-soc   c4     n=550 recall@10=0.6619 mrr@10=0.8424 (1s)
+nomic     w-soc   c5     n=550 recall@10=0.6780 mrr@10=0.8444 (2s)
+nomic     w-soc   c6     n=550 recall@10=0.6592 mrr@10=0.8475 (1s)
+nomic     w-soc   c7     n=550 recall@10=0.6775 mrr@10=0.8539 (2s)
