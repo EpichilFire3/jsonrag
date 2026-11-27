@@ -201,3 +201,15 @@
 {"id": "big-github-018", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of big-github-089 with a different gold in the final check of refills and rewrites; kept"}
 {"id": "big-github-089", "workload": "w-big", "source": "neardup-final", "disposition": "keep", "reason": "near-duplicate (cosine 0.86) of big-github-018 with a different gold in the final check of refills and rewrites; kept"}
 {"id": "big-github-095", "workload": "w-big", "source": "neardup", "disposition": "rewrite", "reason": "same-gold near-duplicate; rewritten in the session"}
+{"id": "big-k8s-107", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.6 with big-k8s-111 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-111", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.6 with big-k8s-107 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-115", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.74 with big-k8s-118 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-118", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.74 with big-k8s-115 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-118", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.61 with big-k8s-122 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-122", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.61 with big-k8s-118 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-118", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.64 with big-k8s-127 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-127", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.64 with big-k8s-118 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-123", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.65 with big-k8s-125 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-k8s-125", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.65 with big-k8s-123 (shared Kubernetes phrasing), different gold; kept"}
+{"id": "big-stripe-117", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.5 with big-stripe-118, different gold; kept"}
+{"id": "big-stripe-118", "workload": "w-big", "source": "neardup-pag03", "disposition": "keep", "reason": "token Jaccard 0.5 with big-stripe-117, different gold; kept"}
