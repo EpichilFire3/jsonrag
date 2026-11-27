@@ -131,7 +131,7 @@ def test_resume_of_a_drift_pause_with_vectors_still_moved_pauses_again_with_reas
     with pytest.raises(RunPaused) as paused:
         resume_run(
             path,
-            verify_corpus=lambda: [],
+            verify_corpus=list,
             read_balance=lambda: 10.0,
             remaining_cap=REMAINING_CAP,
             run_drift_check=run_drift_check,

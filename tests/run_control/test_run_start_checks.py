@@ -93,6 +93,9 @@ def test_run_start_checks_pause_on_drift_with_reason_drift(drift_arrangement):
 
     with pytest.raises(RunPaused) as paused:
         check_run_start(
-            verify_corpus=lambda: [], read_balance=lambda: 10.0, remaining_cap=REMAINING_CAP, run_drift_check=run_drift_check
+            verify_corpus=list,
+            read_balance=lambda: 10.0,
+            remaining_cap=REMAINING_CAP,
+            run_drift_check=run_drift_check,
         )
     assert paused.value.reason == "drift"
