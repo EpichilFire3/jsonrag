@@ -10,7 +10,7 @@ import random
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import cast
+from typing import TypedDict, cast
 
 from pydantic import JsonValue
 
@@ -20,11 +20,10 @@ from jsonrag_eval.queries import Query, Workload, load_queries
 from jsonrag_eval.scoring import operation_root
 from p1_retrieval.partitions import copy_inherited
 from p2_assembly.operation import LINE, JsonObject, render_operation
-from p2_assembly.tasks import _is_required_input  # P2 has no public form of this rule and its harness is not edited
+from p2_assembly.tasks import PHASE_0_TASKS, RequestTask, _is_required_input  # P2 has no public form of this rule
 
 SEED = 20261109
 EXPERIMENTS = Path(__file__).parents[4]
-PHASE_0_TASKS = EXPERIMENTS / "phase_0" / "P0-llm-screen" / "harness" / "tasks.json"
 P2_REQUEST_TASKS = EXPERIMENTS / "phase_2" / "P2-assembly" / "request_tasks.json"
 # set name -> (workload -> task count), requirement 16; no W-REST set (Addendum 4)
 SETS: dict[str, dict[Workload, int]] = {
@@ -33,13 +32,28 @@ SETS: dict[str, dict[Workload, int]] = {
 }
 
 
-def _used_ids() -> set[str]:
+class TaskRow(TypedDict):
+    id: str
+    workload: Workload
+    style: str
+    operations: int
+
+
+class TaskSets(TypedDict):
+    """The shape of task_sets.json."""
+
+    seed: int
+    eligible: dict[str, int]
+    sets: dict[str, list[TaskRow]]
+
+
+def _list_used_ids() -> set[str]:
     phase_0 = {task["id"] for task in json.loads(PHASE_0_TASKS.read_text(encoding="utf-8"))["tasks"]}
-    p2 = {task["query_id"] for task in json.loads(P2_REQUEST_TASKS.read_text(encoding="utf-8"))["tasks"]}
+    p2 = {RequestTask(**row).query_id for row in json.loads(P2_REQUEST_TASKS.read_text(encoding="utf-8"))["tasks"]}
     return phase_0 | p2
 
 
-def _is_eligible(corpus: Path, queries: list[Query]) -> list[Query]:
+def _list_eligible(corpus: Path, queries: list[Query]) -> list[Query]:
     """The queries of one workload that are not field questions and whose every gold operation takes a required
     non-path parameter or a request body and has a sendable render (its unexpanded render is not over the line)."""
     workload = corpus / queries[0].workload
@@ -53,15 +67,12 @@ def _is_eligible(corpus: Path, queries: list[Query]) -> list[Query]:
             is_ok = True
             for operation in operations:
                 node = cast(JsonObject, copy_inherited(units[operation], graph))
-                request = [
-                    *cast(list[JsonValue], node.get("parameters", [])),
-                    *([node["requestBody"]] if "requestBody" in node else []),
-                ]
-                if "requestBody" not in node and not any(_is_required_input(graph, item) for item in request):
+                parameters = cast(list[JsonValue], node.get("parameters", []))
+                if "requestBody" not in node and not any(_is_required_input(graph, item) for item in parameters):
                     is_ok = False
                     break
                 render = render_operation(graph, operation, "pointers")["minified"]
-                if render.outcome != "rendered" or cast(int, render.tokens) > LINE:
+                if not render.fits(LINE):
                     is_ok = False
                     break
             if is_ok:
@@ -69,19 +80,19 @@ def _is_eligible(corpus: Path, queries: list[Query]) -> list[Query]:
     return eligible
 
 
-def draw(corpus: Path) -> dict[str, object]:
+def draw(corpus: Path) -> TaskSets:
     """Every eligible task of each workload in the seed's order, cut into the two sets, which share no id. A workload
     with fewer eligible tasks than its sets need is an error: the sets are not drawn short."""
-    used = _used_ids()
+    used = _list_used_ids()
     needed: dict[Workload, int] = {}
     for counts in SETS.values():
         for workload, count in counts.items():
             needed[workload] = needed.get(workload, 0) + count
-    sets: dict[str, list[dict[str, object]]] = {name: [] for name in SETS}
+    sets: dict[str, list[TaskRow]] = {name: [] for name in SETS}
     pool: dict[str, int] = {}
     for workload, count in needed.items():
         queries = [q for q in load_queries(workload, corpus) if q.id not in used and q.kind != "field"]
-        eligible = sorted(_is_eligible(corpus, queries), key=lambda q: q.id)
+        eligible = sorted(_list_eligible(corpus, queries), key=lambda q: q.id)
         pool[workload] = len(eligible)
         if len(eligible) < count:
             raise ValueError(f"{workload} has {len(eligible)} eligible tasks, the sets need {count}")
@@ -97,26 +108,21 @@ def draw(corpus: Path) -> dict[str, object]:
     return {"seed": SEED, "eligible": pool, "sets": sets}
 
 
-def load_set(task_sets: dict[str, object], name: str, corpus: Path) -> list[Query]:
+def load_set(task_sets: TaskSets, name: str, corpus: Path) -> list[Query]:
     """The queries of one drawn set, in the set's order, as `Query` rows with their gold operations and
     `GoldOp.equivalents`, which the plan grader reads."""
-    sets = cast(dict[str, list[dict[str, str]]], task_sets["sets"])
-    by_id = {
-        q.id: q
-        for workload in {t["workload"] for t in sets[name]}
-        for q in load_queries(cast(Workload, workload), corpus)
-    }
-    return [by_id[task["id"]] for task in sets[name]]
+    tasks = task_sets["sets"][name]
+    by_id = {q.id: q for workload in {t["workload"] for t in tasks} for q in load_queries(workload, corpus)}
+    return [by_id[task["id"]] for task in tasks]
 
 
-def report(task_sets: dict[str, object]) -> str:
-    sets = cast(dict[str, list[dict[str, object]]], task_sets["sets"])
+def report(task_sets: TaskSets) -> str:
     lines = []
-    for name, tasks in sets.items():
-        by = {key: dict(Counter(str(task[key]) for task in tasks)) for key in ("workload", "style", "operations")}
-        lines.append(
-            f"{name}: {len(tasks)} tasks; by workload {by['workload']}; style {by['style']}; operations {by['operations']}"
-        )
+    for name, tasks in task_sets["sets"].items():
+        workloads = dict(Counter(task["workload"] for task in tasks))
+        styles = dict(Counter(task["style"] for task in tasks))
+        operations = dict(Counter(task["operations"] for task in tasks))
+        lines.append(f"{name}: {len(tasks)} tasks; by workload {workloads}; style {styles}; operations {operations}")
     return "\n".join(lines)
 
 
@@ -126,4 +132,4 @@ if __name__ == "__main__":
         Path(sys.argv[3]).write_text(json.dumps(drawn, indent=1) + "\n", encoding="utf-8")
         print(report(drawn))
     else:
-        print(report(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))))
+        print(report(cast(TaskSets, json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))))
