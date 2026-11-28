@@ -296,9 +296,16 @@ Modules are listed at module level, not file level.
   its `--verify` mode checks with no call that the rows reproduce it.
   `run` drives the P3 run end to end over injected pieces: the preflight and the free run-start checks,
   stage 3a, the screen with its first slice as the dry run, the screen decision, converge and its decision,
-  then the verdict, each stage writing its results when it ends and every arm's replies cached under its
-  own tag; every stop (the USD 8.00 cap, a projection over the remaining cap, a stage limit, a stall, the
-  provider) is a resumable pause through `run_start`.
+  then the 16k posterity stage (the default configuration on 50 W-BIG converge tasks on DeepSeek with 16k
+  rank-greedy lists, recorded not applicable when the default builds no list and skipped, never paused, when
+  over the remaining cap), then the verdict, each stage writing its results when it ends and every arm's
+  replies cached under its own tag; every stop (the USD 8.00 cap, a projection over the remaining cap, a
+  stage limit, a stall, the provider, a failed drift check) is a pause through `run_start`, resumable under
+  the cap in force except a drift pause, which the user can only end (rows kept, nothing chosen). A resume
+  keeps the cap the manifest records when none is given and is refused on another commit. `worst_case`
+  builds the preflight's steps on the corpus's worst-case inputs. `recorded_run` is the one command that
+  starts, resumes or ends the recorded run (`python -m p3_agent.recorded_run [--cap USD] [--end]`), over the
+  corpus, the pinned clients and those preflight steps.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
