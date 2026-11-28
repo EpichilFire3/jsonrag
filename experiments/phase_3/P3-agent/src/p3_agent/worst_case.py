@@ -92,29 +92,61 @@ def spec_step(name: str, graph: UnitGraph) -> PreflightStep:
     return PreflightStep(name=f"{name}: {graph.document}", work=work)
 
 
-def worst_case_steps(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[PreflightStep]:
-    """The steps for the specifications of each workload, in workload order, then the largest 16k list: on the
-    specification with the most operations of all, its K operations whose inline-stub renders are largest."""
-    steps: list[PreflightStep] = []
+class Pick(NamedTuple):
+    """One worst-case input: `kind` is the step's name after its workload, `operation` the unit id it names (None for a
+    specification-wide pick), `workload` None for the 16k list's, which is taken across all workloads."""
+
+    workload: str | None
+    kind: str
+    graph: UnitGraph
+    operation: str | None
+
+
+RENDER_POLICIES: dict[str, Policy] = {
+    "largest unexpanded render": "pointers",
+    "deepest reference chain": "budgeted-4k",
+    "largest inline-stub render": "inline-stub",
+}
+MOST_OPERATIONS = "most operations"
+LARGEST_LIST = "largest 16k list"
+
+
+def worst_case_picks(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[Pick]:
+    """The input each worst-case step takes, in step order: per workload, sorted, the operation with the largest
+    unexpanded render, the deepest reference chain and the largest inline-stub render, and the specification with the
+    most operations; then the specification with the most operations of all, for the largest 16k list."""
+    picks: list[Pick] = []
     for workload, documents in sorted(graphs.items()):
         found = [Found(graph, operation) for graph in documents for operation in operations(graph)]
-        steps += [
-            render_step(
-                f"{workload} largest unexpanded render", max(found, key=lambda f: size_of(f, "pointers")), "pointers"
-            ),
-            render_step(f"{workload} deepest reference chain", max(found, key=chain_depth), "budgeted-4k"),
-            render_step(
-                f"{workload} largest inline-stub render",
-                max(found, key=lambda f: size_of(f, "inline-stub")),
-                "inline-stub",
-            ),
-            spec_step(f"{workload} most operations", max(documents, key=lambda graph: len(operations(graph)))),
+        largest = max(found, key=lambda f: size_of(f, "pointers"))
+        deepest = max(found, key=chain_depth)
+        stubbed = max(found, key=lambda f: size_of(f, "inline-stub"))
+        widest = max(documents, key=lambda graph: len(operations(graph)))
+        picks += [
+            Pick(workload, "largest unexpanded render", largest.graph, largest.operation),
+            Pick(workload, "deepest reference chain", deepest.graph, deepest.operation),
+            Pick(workload, "largest inline-stub render", stubbed.graph, stubbed.operation),
+            Pick(workload, MOST_OPERATIONS, widest, None),
         ]
     widest = max((graph for documents in graphs.values() for graph in documents), key=lambda g: len(operations(g)))
-    heaviest = sorted(
-        (Found(widest, operation) for operation in operations(widest)),
-        key=lambda f: size_of(f, "inline-stub"),
-        reverse=True,
-    )
-    steps.append(list_step("largest 16k list", widest, [found.operation for found in heaviest[:K]]))
+    return [*picks, Pick(None, LARGEST_LIST, widest, None)]
+
+
+def worst_case_steps(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[PreflightStep]:
+    """The steps for the picks of `worst_case_picks`; the largest 16k list is on the specification with the most
+    operations of all, its K operations whose inline-stub renders are largest."""
+    steps: list[PreflightStep] = []
+    for pick in worst_case_picks(graphs):
+        name = f"{pick.workload} {pick.kind}" if pick.workload is not None else pick.kind
+        if pick.kind in RENDER_POLICIES and pick.operation is not None:
+            steps.append(render_step(name, Found(pick.graph, pick.operation), RENDER_POLICIES[pick.kind]))
+        elif pick.kind == MOST_OPERATIONS:
+            steps.append(spec_step(name, pick.graph))
+        else:
+            heaviest = sorted(
+                (Found(pick.graph, operation) for operation in operations(pick.graph)),
+                key=lambda f: size_of(f, "inline-stub"),
+                reverse=True,
+            )
+            steps.append(list_step(name, pick.graph, [found.operation for found in heaviest[:K]]))
     return steps
