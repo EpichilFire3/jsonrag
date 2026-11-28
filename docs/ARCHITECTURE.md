@@ -37,7 +37,7 @@ Modules are listed at module level, not file level.
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
-  imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`), `preflight` the
+  imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`, its reasons including the spend cap and a projection over it), `preflight` the
   offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
   generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `schemas/` the exported JSON Schema of each
@@ -294,6 +294,11 @@ Modules are listed at module level, not file level.
   what the run recorded beside it) and chooses nothing for a run that is not
   complete; `verdict` writes VERDICT.md from the rows and the run status, and
   its `--verify` mode checks with no call that the rows reproduce it.
+  `run` drives the P3 run end to end over injected pieces: the preflight and the free run-start checks,
+  stage 3a, the screen with its first slice as the dry run, the screen decision, converge and its decision,
+  then the verdict, each stage writing its results when it ends and every arm's replies cached under its
+  own tag; every stop (the USD 8.00 cap, a projection over the remaining cap, a stage limit, a stall, the
+  provider) is a resumable pause through `run_start`.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
