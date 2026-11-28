@@ -15,16 +15,21 @@ workload, so a pick that searched one specification, or took a smallest render, 
 operations, names another input:
 
 - W-GURU: guru-desk.json has three operations, among them POST /kennels, whose request body reaches Kennel, Run and Gate,
-  a chain of three references (every other operation has none); guru-notes.json has two, among them GET /notes, described
-  by 600 words, the largest render under any policy (no other operation holds more than 5 words or a few small schemas).
-- W-BIG: big-carts.json has four operations, among them POST /carts, described by 300 words, the largest render, and
-  PUT /carts-current, whose request body reaches Cart and Line, a chain of two; big-ledger.json has one.
+  a chain of three references (every other operation has fewer); guru-notes.json has two: GET /notes, described
+  by 600 words, the largest render before any expansion, and POST /notes, whose request body is a reference to
+  Note, a component described by 1,200 words. Unexpanded, POST /notes is its reference alone and GET /notes is
+  the largest; the inline-stub render inlines the component an operation references, so POST /notes is the
+  largest there. The two picks name different operations.
+- W-BIG: big-carts.json has four operations: POST /carts described by 300 words, the largest render under every
+  policy, GET /carts by 160, DELETE /carts-current by 80, and PUT /carts-current, with no description, whose
+  request body reaches Cart and Line, a chain of two; big-ledger.json has one.
 
-Per workload the picks come in step order: the largest unexpanded render, the deepest reference chain, the largest
-inline-stub render, the specification with the most operations. Here one operation is the largest render under every
-policy, so the unexpanded and inline-stub picks are the same operation. The 16k list is on big-carts.json, the
-specification with the most operations of all (four, against guru-desk.json's three). An operation is named by its unit
-id, the document's name and the operation's JSON Pointer.
+Each render pick is read by its kind, in step order per workload: the largest unexpanded render, the deepest reference
+chain, the largest inline-stub render, then the specification with the most operations. The 16k list is on
+big-carts.json, the specification with the most operations of all (four, against guru-desk.json's three), and its
+ranking is the K operations whose inline-stub renders are largest, in descending order: POST /carts, GET /carts,
+DELETE /carts-current, PUT /carts-current (the 80 words of DELETE outweigh the inline-stub render of Cart with Line a
+stub). An operation is named by its unit id, the document's name and the operation's JSON Pointer.
 """
 
 import copy
@@ -34,7 +39,7 @@ import tiktoken
 
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.preflight import run_preflight
-from p3_agent.worst_case import LARGEST_LIST, MOST_OPERATIONS, worst_case_picks, worst_case_steps
+from p3_agent.worst_case import K, ListPick, RenderPick, SpecPick, worst_case_picks, worst_case_steps
 
 # Loaded before any step runs offline, the way the recorded run has it loaded before its preflight.
 O200K_BASE = tiktoken.get_encoding("o200k_base")
@@ -174,7 +179,12 @@ NOTES_DOCUMENT = {
     "paths": {
         "/notes": {
             "get": answered("listNotes", description=described(600)),
-            "post": answered("addNote"),
+            "post": answered("addNote", requestBody=body_of("Note")),
+        }
+    },
+    "components": {
+        "schemas": {
+            "Note": {"type": "object", "description": described(1200), "properties": {"text": {"type": "string"}}}
         }
     },
 }
@@ -185,11 +195,11 @@ CARTS_DOCUMENT = {
     "paths": {
         "/carts": {
             "post": answered("createCart", description=described(300)),
-            "get": answered("listCarts"),
+            "get": answered("listCarts", description=described(160)),
         },
         "/carts-current": {
             "put": answered("replaceCart", requestBody=body_of("Cart")),
-            "delete": answered("dropCart"),
+            "delete": answered("dropCart", description=described(80)),
         },
     },
     "components": {"schemas": {"Cart": refers_to("Line"), "Line": {"type": "string"}}},
@@ -208,14 +218,28 @@ PICK_SHAS = {
     "big-ledger.json": "6f7a8b9c0d1e2f3a6f7a8b9c0d1e2f3a6f7a8b9c0d1e2f3a6f7a8b9c0d1e2f3a",
 }
 
-# Per workload: the largest render (unexpanded and inline-stub) and the deepest reference chain, as unit ids.
-LARGEST_RENDER = {"w-guru": "guru-notes.json#/paths/~1notes/get", "w-big": "big-carts.json#/paths/~1carts/post"}
+# The render kinds, as RenderPick.kind names them.
+UNEXPANDED = "largest unexpanded render"
+CHAIN = "deepest reference chain"
+INLINE_STUB = "largest inline-stub render"
+
+# Per workload: the largest unexpanded render, the largest inline-stub render and the deepest reference chain, as unit
+# ids. In W-GURU the first two are different operations.
+LARGEST_UNEXPANDED = {"w-guru": "guru-notes.json#/paths/~1notes/get", "w-big": "big-carts.json#/paths/~1carts/post"}
+LARGEST_INLINE_STUB = {"w-guru": "guru-notes.json#/paths/~1notes/post", "w-big": "big-carts.json#/paths/~1carts/post"}
 DEEPEST_CHAIN = {
     "w-guru": "guru-desk.json#/paths/~1kennels/post",
     "w-big": "big-carts.json#/paths/~1carts-current/put",
 }
 # Per workload: the specification with the most operations.
 MOST_OPERATIONS_OF = {"w-guru": "guru-desk.json", "w-big": "big-carts.json"}
+# big-carts.json's operations by inline-stub render, largest first.
+CARTS_BY_INLINE_STUB_SIZE = (
+    "big-carts.json#/paths/~1carts/post",
+    "big-carts.json#/paths/~1carts/get",
+    "big-carts.json#/paths/~1carts-current/delete",
+    "big-carts.json#/paths/~1carts-current/put",
+)
 
 
 @pytest.fixture(scope="module")
@@ -228,9 +252,7 @@ def pick_graphs():
         "big-carts.json": CARTS_DOCUMENT,
         "big-ledger.json": LEDGER_DOCUMENT,
     }
-    return {
-        name: adapter.build(copy.deepcopy(document), name, PICK_SHAS[name]) for name, document in documents.items()
-    }
+    return {name: adapter.build(copy.deepcopy(document), name, PICK_SHAS[name]) for name, document in documents.items()}
 
 
 @pytest.fixture(scope="module")
@@ -249,37 +271,52 @@ def picks(by_workload):
 
 
 def picks_of(picks, workload):
-    """The picks of one workload, in step order."""
-    return [pick for pick in picks if pick.workload == workload]
+    """The picks of one workload, in step order: its render picks and its specification pick."""
+    return [pick for pick in picks if isinstance(pick, (RenderPick, SpecPick)) and pick.workload == workload]
+
+
+def render_pick_at(picks, position):
+    """Per workload, the kind and the operation of its pick at position in step order; None when that is no render
+    pick."""
+    found = {}
+    for workload in MOST_OPERATIONS_OF:
+        pick = picks_of(picks, workload)[position]
+        found[workload] = (pick.kind, pick.found.operation) if isinstance(pick, RenderPick) else None
+    return found
 
 
 def test_largest_unexpanded_render_pick_is_each_workload_s_largest_operation(picks):
-    found = {workload: picks_of(picks, workload)[0].operation for workload in LARGEST_RENDER}
-    assert found == LARGEST_RENDER
+    expected = {workload: (UNEXPANDED, operation) for workload, operation in LARGEST_UNEXPANDED.items()}
+    assert render_pick_at(picks, 0) == expected
 
 
 def test_deepest_reference_chain_pick_is_each_workload_s_deepest_operation(picks):
-    found = {workload: picks_of(picks, workload)[1].operation for workload in DEEPEST_CHAIN}
-    assert found == DEEPEST_CHAIN
+    expected = {workload: (CHAIN, operation) for workload, operation in DEEPEST_CHAIN.items()}
+    assert render_pick_at(picks, 1) == expected
 
 
 def test_largest_inline_stub_render_pick_is_each_workload_s_largest_operation(picks):
-    found = {workload: picks_of(picks, workload)[2].operation for workload in LARGEST_RENDER}
-    assert found == LARGEST_RENDER
+    expected = {workload: (INLINE_STUB, operation) for workload, operation in LARGEST_INLINE_STUB.items()}
+    assert render_pick_at(picks, 2) == expected
 
 
 def test_most_operations_pick_is_each_workload_s_specification_with_the_most_operations(picks, pick_graphs):
     found = {workload: picks_of(picks, workload)[3] for workload in MOST_OPERATIONS_OF}
     shown = {
-        workload: (pick.kind, pick.graph == pick_graphs[MOST_OPERATIONS_OF[workload]], pick.operation)
+        workload: (isinstance(pick, SpecPick), pick.graph == pick_graphs[MOST_OPERATIONS_OF[workload]])
         for workload, pick in found.items()
     }
-    assert shown == {"w-guru": (MOST_OPERATIONS, True, None), "w-big": (MOST_OPERATIONS, True, None)}
+    assert shown == {"w-guru": (True, True), "w-big": (True, True)}
 
 
 def test_largest_16k_list_pick_is_on_the_specification_with_the_most_operations_of_all(picks, pick_graphs):
-    lists = [pick for pick in picks if pick.workload is None]
-    assert [(pick.kind, pick.graph == pick_graphs["big-carts.json"]) for pick in lists] == [(LARGEST_LIST, True)]
+    lists = [pick for pick in picks if isinstance(pick, ListPick)]
+    assert [pick.graph == pick_graphs["big-carts.json"] for pick in lists] == [True]
+
+
+def test_largest_16k_list_ranks_the_k_largest_inline_stub_renders_in_descending_order(picks):
+    rankings = [tuple(pick.ranking) for pick in picks if isinstance(pick, ListPick)]
+    assert rankings == [CARTS_BY_INLINE_STUB_SIZE[:K]]
 
 
 def test_worst_case_steps_take_one_step_a_pick(by_workload, picks):

@@ -48,13 +48,26 @@ Priced per turn: a run under USD 19.644 in which hybrid leads alone. On a screen
 prompt holds the list and that offers tools, answers its first turn with one find_operations call and its second, after
 the tool's reply, with the plan; on a converge task it answers at once. Every other cell misses every task. The screen
 pays 168 + 24 calls (hybrid's 24 rows two turns each) and converge 900, USD 7.644 at 0.007, leaving USD 12.00 after
-converge. The 16k list is 16,000 prompt tokens at DeepSeek's listed USD 1e-05 a token, USD 0.16 a turn. Implicit's screen
-rows made one call and cost 0.007 a task: 50 x (0.007 + 1 x 0.16) = USD 8.35. Hybrid's made two calls and cost 0.014:
-50 x (0.014 + 2 x 0.16) = USD 16.70, over the 12.00 left, so posterity is skipped; priced once a task it would be
-50 x (0.014 + 0.16) = 8.70 and would run.
+converge. The 16k list is 16,000 prompt tokens at DeepSeek's listed USD 1e-05 a token, USD 0.16 a turn. A task's turns
+are the LLM calls its screen rows recorded (AgentRow.llm_calls), each call charged 0.007. Implicit's screen rows made
+one call: 50 x (0.007 + 1 x 0.16) = USD 8.35. Hybrid's made two: 50 x (0.014 + 2 x 0.16) = USD 16.70, over the 12.00
+left, so posterity is skipped; priced once a task it would be 50 x (0.014 + 0.16) = 8.70 and would run.
+
+At the tool-call limit: a run under USD 5.00 in which hybrid answers every turn of a screen task with a find_operations
+call, so each of its screen tasks runs to the tool-call limit, 16 LLM calls (the agent_task contract); implicit
+succeeds. Its first slice pays 120 + 20 x 16 = 440 calls, USD 3.08, and converge alone (900 tasks at no less than
+0.007, 6.30) is over the 1.92 left, so the run pauses at the first slice's projection and the screen rows are the first
+slice's. Hybrid's posterity projection is 50 x (16 x 0.007 + 16 x 0.16) = USD 133.60.
+
+An outage inside posterity: the implicit-led run under USD 30.00 whose 11th posterity call finds the pinned provider
+down (p3_run_fixtures.provider_down_at, nothing paid). The run pauses in the posterity stage on the provider, keeping
+the 10 posterity rows before it, and is not cut short; resumed under the cap in force, the response cache answers the
+1,078 calls already paid and the stage sends its 40 calls left: 50 posterity rows, 1,118 paid calls, recorded as run.
+The resume runs over a copy of the paused directory, so the paused one stays as the pause left it.
 """
 
 import copy
+import shutil
 from collections import Counter
 from dataclasses import replace
 from types import SimpleNamespace
@@ -82,6 +95,7 @@ from p3_run_fixtures import (
     flat,
     moving_clock,
     new_observed,
+    provider_down_at,
     read_cost_rows,
     read_rows,
 )
@@ -118,9 +132,18 @@ HOUR_SECONDS = 3600.0
 HYBRID = "hybrid"
 # USD 7.644 before posterity and 12.00 left.
 TURNS_CAP = 19.644
-# 50 x (0.007 + 1 x 0.16) and 50 x (0.014 + 2 x 0.16): the 16k list priced on every turn.
-IMPLICIT_POSTERITY_PROJECTION = 8.35
-HYBRID_POSTERITY_PROJECTION = 16.70
+# The 16k list: 16,000 prompt tokens at DeepSeek's listed USD 1e-05 a token, on every turn it is sent.
+LIST_TURN_COST = 0.16
+# The LLM calls of a task at the tool-call limit; the run under USD 5.00 pauses at the first slice's projection.
+LIMIT_TURNS = 16
+LIMIT_TURNS_CAP = 5.0
+
+# The 11th posterity call finds the pinned provider down; the 10 rows before it are kept.
+OUTAGE_CAP = 30.0
+OUTAGE_CALL = CALLS_BEFORE_POSTERITY + 11
+ROWS_BEFORE_THE_OUTAGE = 10
+# 1,068 calls before posterity and 50 posterity calls, none paid twice.
+CALLS_WITH_POSTERITY = CALLS_BEFORE_POSTERITY + POSTERITY_TASKS
 
 LIST_DOCUMENT_NAME = "kennel-posterity-list.json"
 LIST_DOCUMENT_SHA = "8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d"
@@ -223,6 +246,20 @@ def hybrid_leads_in_two_turns(plan):
     return rule
 
 
+def hybrid_runs_to_the_tool_call_limit(plan):
+    """The list in the prompt: with no tool offered implicit succeeds; with tools offered hybrid answers every turn of
+    a screen task with a tool call, so each of its screen tasks runs to the tool-call limit."""
+
+    def rule(prompt, has_tools, has_tool_reply):
+        if "LIST-" not in prompt:
+            return MISSED_PLAN
+        if not has_tools:
+            return plan
+        return TOOL_TURN if "screen-" in prompt else MISSED_PLAN
+
+    return rule
+
+
 def dear_posterity(cost):
     """A tariff charging TASK_COST for every call before posterity and cost for every posterity call."""
 
@@ -319,6 +356,30 @@ def two_turn_run(tmp_path_factory, kennels_index, harness):
     directory = tmp_path_factory.mktemp("posterity-two-turns")
     rule = hybrid_leads_in_two_turns(harness.plan)
     return run_with_lead(directory, kennels_index, harness, rule, TURNS_CAP, client=TwoTurnModel)
+
+
+@pytest.fixture(scope="module")
+def limit_turn_run(tmp_path_factory, kennels_index, harness):
+    """A run under USD 5.00 whose hybrid screen tasks each run to the tool-call limit, paused at the first slice."""
+    directory = tmp_path_factory.mktemp("posterity-tool-call-limit")
+    rule = hybrid_runs_to_the_tool_call_limit(harness.plan)
+    return run_with_lead(directory, kennels_index, harness, rule, LIMIT_TURNS_CAP, client=TwoTurnModel)
+
+
+@pytest.fixture(scope="module")
+def outage_run(tmp_path_factory, kennels_index, harness):
+    """A run under USD 30.00 led by implicit whose 11th posterity call finds the pinned provider down."""
+    directory = tmp_path_factory.mktemp("posterity-provider-down")
+    charge = provider_down_at(OUTAGE_CALL)
+    return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), OUTAGE_CAP, charge=charge)
+
+
+@pytest.fixture(scope="module")
+def resumed_outage_run(tmp_path_factory, kennels_index, harness, outage_run):
+    """The outage run resumed under the cap in force, over a copy of its paused directory, the provider back."""
+    directory = tmp_path_factory.mktemp("posterity-provider-back") / "run"
+    shutil.copytree(outage_run.directory, directory)
+    return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), None)
 
 
 class OnceRenderedList(SizeClassList):
@@ -557,14 +618,70 @@ def test_posterity_at_a_stage_limit_keeps_converge_s_choice(limit_cut_run):
     assert converge_default(limit_cut_run) == IMPLICIT
 
 
+def turns_of(run, cell):
+    """The LLM calls the cell's screen rows recorded, on average: the turns a task of the cell sends the list."""
+    rows = run.screen_rows([cell])
+    return sum(row.llm_calls for row in rows) / len(rows)
+
+
+def per_turn_projection(turns):
+    """50 posterity tasks, each the screen's measured cost (TASK_COST a call) plus the 16k list on every turn."""
+    return POSTERITY_TASKS * turns * (TASK_COST + LIST_TURN_COST)
+
+
+def posterity_cost(run, cell):
+    """The projected cost of the posterity stage with cell as its default."""
+    return run.project_posterity(run.posterity_slots(cell)).cost
+
+
 def test_posterity_projection_prices_the_16k_list_on_every_turn_a_task_sends_it(two_turn_run):
     run = two_turn_run.run
-    projected = (
-        run.project_posterity(run.posterity_slots(IMPLICIT)).cost,
-        run.project_posterity(run.posterity_slots(HYBRID)).cost,
-    )
-    assert projected == pytest.approx((IMPLICIT_POSTERITY_PROJECTION, HYBRID_POSTERITY_PROJECTION), abs=1e-6)
+    turns = (turns_of(run, IMPLICIT), turns_of(run, HYBRID))
+    projected = (posterity_cost(run, IMPLICIT), posterity_cost(run, HYBRID))
+    expected = tuple(per_turn_projection(made) for made in turns)
+    assert (turns, projected) == ((1, 2), pytest.approx(expected, abs=1e-6))
+
+
+def test_posterity_projection_prices_a_task_at_the_tool_call_limit_at_16_turns(limit_turn_run):
+    run = limit_turn_run.run
+    turns = turns_of(run, HYBRID)
+    projected = posterity_cost(run, HYBRID)
+    assert (turns, projected) == (LIMIT_TURNS, pytest.approx(per_turn_projection(LIMIT_TURNS), abs=1e-6))
 
 
 def test_posterity_priced_per_turn_over_the_remaining_cap_is_skipped(two_turn_run):
     assert recorded_state(two_turn_run.directory) == "skipped"
+
+
+def test_provider_outage_inside_posterity_pauses_the_run_in_the_posterity_stage(outage_run):
+    outcome = outage_run.outcome
+    assert (outcome.state, outcome.stage, outcome.reason) == ("paused", "posterity", "provider")
+
+
+def test_provider_outage_inside_posterity_records_a_pause(outage_run):
+    assert (outage_run.directory / PAUSE).exists() is True
+
+
+def test_provider_outage_inside_posterity_keeps_the_rows_before_it(outage_run):
+    assert len(posterity_rows(outage_run.directory)) == ROWS_BEFORE_THE_OUTAGE
+
+
+def test_provider_outage_inside_posterity_is_not_recorded_as_cut_short(outage_run):
+    assert recorded_state(outage_run.directory) != "cut short"
+
+
+def test_posterity_paused_on_the_provider_resumed_ends_the_run_complete(resumed_outage_run):
+    assert resumed_outage_run.outcome.state == "complete"
+
+
+def test_posterity_paused_on_the_provider_resumed_runs_all_50_rows(resumed_outage_run):
+    rows = posterity_rows(resumed_outage_run.directory)
+    assert (len(rows), {row.agent.task for row in rows}) == (POSTERITY_TASKS, CONVERGE_BIG_IDS)
+
+
+def test_posterity_paused_on_the_provider_resumed_pays_no_call_twice(resumed_outage_run):
+    assert len(read_cost_rows(resumed_outage_run.directory)) == CALLS_WITH_POSTERITY
+
+
+def test_posterity_paused_on_the_provider_resumed_is_recorded_as_run(resumed_outage_run):
+    assert recorded_state(resumed_outage_run.directory) == "run"
