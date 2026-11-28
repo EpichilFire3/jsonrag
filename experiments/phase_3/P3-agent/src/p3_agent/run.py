@@ -25,7 +25,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Literal, NamedTuple, cast, get_args
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from jsonrag.contracts import Frozen
 from jsonrag.preflight import PreflightStep, run_preflight
@@ -78,18 +78,10 @@ def load_rows(path: Path) -> list[decision.GradedRow]:
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    rows = [decision.GradedRow.model_validate_json(line) for line in lines[:-1]]
-    if lines:
-        try:
-            rows.append(decision.GradedRow.model_validate_json(lines[-1]))
-        except ValidationError:
-            lines.pop()
-            path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        else:
-            if not text.endswith("\n"):
-                path.write_text(text + "\n", encoding="utf-8")
-    return rows
+    complete, _, cut = text.rpartition("\n")
+    if cut:
+        path.write_text(f"{complete}\n" if complete else "", encoding="utf-8")
+    return [decision.GradedRow.model_validate_json(line) for line in complete.split("\n") if line]
 
 
 Step = Literal[
@@ -353,25 +345,25 @@ class P3Run:
         """The user's other choice at a pause: the run is marked stopped, keeps every row and chooses nothing (requirements
         48, 67 and 70). A drift pause can only end here; nothing is embedded or sent."""
         record = PauseRecord.model_validate_json((self.directory / PAUSE).read_text())
-        manifest = Manifest.model_validate_json((self.directory / MANIFEST).read_text())
-        (self.directory / MANIFEST).write_text(
-            manifest.model_copy(update={"cost_usd": self.cost_log.total, "status": "partial"}).model_dump_json(indent=2)
-            + "\n"
-        )
+        self.manifest = Manifest.model_validate_json((self.directory / MANIFEST).read_text())
+        self.save_manifest("partial")
         (self.directory / ROWS).touch()
-        status = decision.RunStatus(state="stopped", reason=record.reason, stage=record.stage, commit=manifest.commit)
+        status = decision.RunStatus(
+            state="stopped", reason=record.reason, stage=record.stage, commit=self.manifest.commit
+        )
         (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
         self.pieces.write_verdict(self.directory)
         return status
 
     def project_left(self) -> float:
-        """The spend of what is left from the step that paused: its own slots, and from the screen on, converge priced as
-        the screen's projection prices it (requirement 68)."""
+        """The spend of what is left from the step that paused, as the stage gates project it (requirement 68)."""
+        if self.step == "posterity":
+            return self.project_posterity(self.slots("posterity")).cost
         cost = self.project(self.slots(self.step)).cost
         if self.step == "first slice":
-            cost += self.project(self.screen_slots()).cost
-        if self.step in ("first slice", "screen"):
-            cost += self.project(self.converge_slots(LEADING_CELLS[0], None), priced_as=LEADING_CELLS).cost
+            cost += self.project(self.screen_slots()).cost + self.converge_cost()
+        elif self.step == "screen":
+            cost += self.converge_cost()
         return cost
 
     def run_preflight(self) -> None:
@@ -523,11 +515,22 @@ class P3Run:
         cost += fmean(row.output_tokens for row in rows) * listed.completion
         return Projection(cost, fmean(row.seconds for row in rows))
 
-    def project(self, slots: Sequence[Slot], priced_as: Collection[str] = ()) -> Projection:
-        """The slots not yet run, each priced as its cell or, with `priced_as`, as the mean of those cells."""
+    def project(self, slots: Sequence[Slot], priced_as: Collection[str] = (), surcharge: float = 0.0) -> Projection:
+        """The slots not yet run, each priced as its cell or, with `priced_as`, as the mean of those cells, plus
+        `surcharge` a slot."""
         done = {key_of(row) for row in self.rows}
         prices = [self.price(priced_as or {slot.arm.cell}, slot.model) for slot in slots if slot.key not in done]
-        return Projection(sum(p.cost for p in prices), sum(p.seconds for p in prices))
+        return Projection(sum(p.cost + surcharge for p in prices), sum(p.seconds for p in prices))
+
+    def project_posterity(self, slots: Sequence[Slot]) -> Projection:
+        """The screen's price of the cell plus the 16k list's prompt tokens at DeepSeek's listed price, which the
+        screen's smaller lists do not carry (requirement 62)."""
+        return self.project(slots, surcharge=max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt)
+
+    def converge_cost(self) -> float:
+        """Converge without the runner-up, which may never run, the lead not yet known: every slot is priced as the mean
+        of the cells that can lead."""
+        return self.project(self.converge_slots(LEADING_CELLS[0], None), priced_as=LEADING_CELLS).cost
 
     def gate(self, spend: float, step_seconds: float) -> StageLimits:
         """Pauses when the projected spend is over the remaining cap; otherwise the step's limits: the resumed step's
@@ -548,8 +551,7 @@ class P3Run:
         """The screen past its first slice. Its projection adds converge without the runner-up, which may never run, the
         lead not yet known: every converge slot is priced as the mean of the cells that can lead (requirement 68)."""
         rest = self.project(self.screen_slots())
-        converge = self.project(self.converge_slots(LEADING_CELLS[0], None), priced_as=LEADING_CELLS)
-        self.run_slots(self.screen_slots(), self.gate(rest.cost + converge.cost, rest.seconds))
+        self.run_slots(self.screen_slots(), self.gate(rest.cost + self.converge_cost(), rest.seconds))
 
     def decide_screen(self) -> None:
         chosen = decision.decide_screen(self.rows)
@@ -568,9 +570,8 @@ class P3Run:
         )
 
     def run_posterity(self) -> None:
-        """Requirements 62, 63 and 65. The projection is the screen's price of the cell plus the 16k list's prompt tokens at
-        DeepSeek's listed price, which the screen's smaller lists do not carry. Over the remaining cap the stage is skipped
-        and the run finishes without it: it never pauses."""
+        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped and the run finishes without it: it
+        never pauses."""
         default = self.read_converge_decision().default
         path = self.directory / POSTERITY
 
@@ -581,9 +582,8 @@ class P3Run:
             record("not applicable", f"{default} builds no list")
             return
         slots = self.slots("posterity")
-        projected = self.project(slots)
-        left = len([slot for slot in slots if slot.key not in {key_of(row) for row in self.rows}])
-        cost = projected.cost + left * max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt
+        projected = self.project_posterity(slots)
+        cost = projected.cost
         if cost > self.remaining_cap:
             record("skipped", f"USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
             self.report(f"posterity skipped: USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
