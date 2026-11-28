@@ -98,6 +98,12 @@ def list_step(name: str, graph: UnitGraph, ranking: Sequence[str]) -> PreflightS
     return PreflightStep(name=f"{name}: {graph.document}", work=work)
 
 
+# The card's bound for a most-operations step (requirement 79, Addendum 6): rendering every operation of
+# github_api.github.com.json took 138 s on the development machine (2026-11-29), over the 60-second default, and failed
+# the recorded run's preflight. 300 s is about twice that; every other step keeps the default.
+MOST_OPERATIONS_BOUND_SECONDS = 300.0
+
+
 def spec_step(name: str, graph: UnitGraph) -> PreflightStep:
     """Every operation of the specification as its list result is rendered, as the index of its tools is."""
 
@@ -106,7 +112,7 @@ def spec_step(name: str, graph: UnitGraph) -> PreflightStep:
             render_default(graph, operation)
             progress(operation)
 
-    return PreflightStep(name=f"{name}: {graph.document}", work=work)
+    return PreflightStep(name=f"{name}: {graph.document}", work=work, bound_seconds=MOST_OPERATIONS_BOUND_SECONDS)
 
 
 RenderKind = Literal["largest unexpanded render", "deepest reference chain", "largest inline-stub render"]

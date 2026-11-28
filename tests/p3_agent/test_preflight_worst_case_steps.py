@@ -58,7 +58,16 @@ import tiktoken
 
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.preflight import run_preflight
-from p3_agent.worst_case import K, ListPick, RenderPick, SpecPick, worst_case_picks, worst_case_steps
+from p3_agent.worst_case import (
+    MOST_OPERATIONS,
+    MOST_OPERATIONS_BOUND_SECONDS,
+    K,
+    ListPick,
+    RenderPick,
+    SpecPick,
+    worst_case_picks,
+    worst_case_steps,
+)
 
 # Loaded before any step runs offline, the way the recorded run has it loaded before its preflight.
 O200K_BASE = tiktoken.get_encoding("o200k_base")
@@ -139,8 +148,9 @@ def test_worst_case_steps_hold_four_inputs_per_workload_and_the_largest_16k_list
     assert len(worst_case_steps(graphs)) == WORST_CASE_STEPS
 
 
-def test_worst_case_steps_each_run_under_the_card_s_60_second_bound(graphs):
-    assert {step.bound_seconds for step in worst_case_steps(graphs)} == {CARD_BOUND_SECONDS}
+def test_worst_case_steps_run_under_the_card_s_bounds(graphs):
+    bounds = {MOST_OPERATIONS in step.name: step.bound_seconds for step in worst_case_steps(graphs)}
+    assert bounds == {True: MOST_OPERATIONS_BOUND_SECONDS, False: CARD_BOUND_SECONDS}
 
 
 def test_worst_case_steps_have_distinct_names(graphs):
