@@ -72,7 +72,10 @@ OUTPUT_TOKENS = 100
 LISTED = ListedPrices(prompt=1e-05, completion=1e-05)
 TASK_COST = 0.007
 OVER_CAP_TASK_COST = 0.05
-# 2^-4: the 128th call brings the log to exactly USD 8.00.
+# The cap first_start_cap gives a fixture run started with no cap, so a first start's arithmetic does not rest on the
+# run's own default (CAP_USD); a test that resumes with no cap given reads the manifest's cap, not this one.
+FIXTURE_CAP = 8.0
+# 2^-4: the 128th call brings the log to exactly the fixture cap, USD 8.00.
 CAP_TASK_COST = 0.0625
 CALL_SECONDS = 0.25
 
@@ -431,7 +434,16 @@ def build_pieces(directory, index, harness, task_sets, observed, *, charge, repl
     )
 
 
+def first_start_cap(directory, cap):
+    """The keyword arguments with the fixture cap added on a first start with no cap given; a resume with none keeps
+    the manifest's, as the run's own default does."""
+    if "cap" in cap or (directory / MANIFEST).exists():
+        return cap
+    return {**cap, "cap": FIXTURE_CAP}
+
+
 def build_run(directory, pieces, clock, task_sets, **cap):
-    """A P3Run in directory over pieces, its clock and sleep the test's; the default cap unless `cap` is given."""
+    """A P3Run in directory over pieces, its clock and sleep the test's; the fixture cap unless `cap` is given."""
     reports = []
+    cap = first_start_cap(directory, cap)
     return P3Run(directory, task_sets, pieces, clock=clock, sleep=clock.wait_out, report=reports.append, **cap)

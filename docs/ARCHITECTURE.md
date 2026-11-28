@@ -299,7 +299,7 @@ Modules are listed at module level, not file level.
   then the 16k posterity stage (the default configuration on 50 W-BIG converge tasks on DeepSeek with 16k
   rank-greedy lists, recorded not applicable when the default builds no list and skipped, never paused, when
   over the remaining cap), then the verdict, each stage writing its results when it ends and every arm's
-  replies cached under its own tag; every stop (the USD 8.00 cap, a projection over the remaining cap, a
+  replies cached under its own tag; every stop (the cap, USD 8.50 by default, a projection over the remaining cap, a
   stage limit, a stall, the provider, a failed drift check) is a pause through `run_start`, resumable under
   the cap in force except a drift pause, which the user can only end (rows kept, nothing chosen). A resume
   keeps the cap the manifest records when none is given and is refused on another commit. `worst_case`
