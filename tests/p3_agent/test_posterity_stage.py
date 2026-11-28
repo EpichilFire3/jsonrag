@@ -32,7 +32,8 @@ each (tests/p3_agent/test_size_class_cell_lists.py): a render of 9,000 tokens an
 it does not fit 8k (or 4k), so every list at the chosen pair shows it as a one-line stub, its path and no marker; under
 16k equal split it exceeds its 1,600 share (16,000 / 10) and is a stub too; under 16k rank-greedy it fits and is sent
 unexpanded, marker and all. Its path holds "LIST-", so the reply rule finds the list in either form and implicit leads.
-The 168 screen and 900 converge calls are sent first, the 50 posterity calls after them.
+The 168 screen and 900 converge calls are sent first, the 50 posterity calls after them. Every query ranks that one
+result, so each list the test builds renders it once per ranking and answers every later query from that render.
 """
 
 import copy
@@ -62,7 +63,7 @@ from p3_run_fixtures import (
 )
 
 from jsonrag.openapi import OpenApiAdapter
-from p3_agent.agent_task import size_class_list
+from p3_agent.agent_task import SizeClassList
 from p3_agent.stage_3a import Choice
 from p3_agent.verdict import read_posterity
 
@@ -179,6 +180,29 @@ def tight_run(tmp_path_factory, kennels_index, harness):
     return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), TIGHT_CAP)
 
 
+class OnceRenderedList(SizeClassList):
+    """A SizeClassList that builds its entries and its text once per ranking and answers every query ranked the same
+    from them, so the 9,000-token result is not rendered again on each of the run's calls."""
+
+    def __init__(self, graph, choices, rank, serialisation="unquoted"):
+        super().__init__(graph, choices, rank, serialisation=serialisation)
+        self._once_rank = rank
+        self._once_entries = {}
+        self._once_texts = {}
+
+    def entries(self, query):
+        ranking = tuple(self._once_rank(query))
+        if ranking not in self._once_entries:
+            self._once_entries[ranking] = super().entries(query)
+        return list(self._once_entries[ranking])
+
+    def __call__(self, query):
+        ranking = tuple(self._once_rank(query))
+        if ranking not in self._once_texts:
+            self._once_texts[ranking] = super().__call__(query)
+        return self._once_texts[ranking]
+
+
 def with_size_class_lists(prepare, graph):
     """prepare with every task's list a size-class list over graph at CHOSEN_PAIRS, in the task's serialisation."""
     ranking = [f"{LIST_DOCUMENT_NAME}#/paths/~1LIST-kennels/get"]
@@ -189,7 +213,7 @@ def with_size_class_lists(prepare, graph):
 
     def prepare_with_list(task, serialisation):
         if serialisation not in lists:
-            lists[serialisation] = size_class_list(graph, CHOSEN_PAIRS, rank, serialisation=serialisation)
+            lists[serialisation] = OnceRenderedList(graph, CHOSEN_PAIRS, rank, serialisation=serialisation)
         return prepare(task, serialisation)._replace(build_list=lists[serialisation])
 
     return prepare_with_list
