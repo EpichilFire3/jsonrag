@@ -23,8 +23,19 @@ converge's (6.3) the 6.324 left; after converge USD 0.024 is left, under any pro
 no less than the screen's USD 0.007 a task (0.35). Under a cap of USD 100 posterity fits whatever its list adds.
 
 The slot test builds a run over 104 converge tasks (52 each), so the 50 W-BIG tasks are a draw.
+
+The list test runs the implicit-led run under USD 100 with every task's list built as the recorded run's are, a
+size-class list (p3_agent.agent_task.size_class_list) whose class pair is 8k rank-greedy for both classes, the largest
+selectable pair (requirement 57). Its specification is a hand document through the real adapter with one ranked result,
+GET /LIST-kennels, whose description opens with a marker word and holds 9,000 words of "hello", one o200k_base token
+each (tests/p3_agent/test_size_class_cell_lists.py): a render of 9,000 tokens and a little more. Under requirement 61
+it does not fit 8k (or 4k), so every list at the chosen pair shows it as a one-line stub, its path and no marker; under
+16k equal split it exceeds its 1,600 share (16,000 / 10) and is a stub too; under 16k rank-greedy it fits and is sent
+unexpanded, marker and all. Its path holds "LIST-", so the reply rule finds the list in either form and implicit leads.
+The 168 screen and 900 converge calls are sent first, the 50 posterity calls after them.
 """
 
+import copy
 from collections import Counter
 from dataclasses import replace
 from types import SimpleNamespace
@@ -50,6 +61,9 @@ from p3_run_fixtures import (
     read_rows,
 )
 
+from jsonrag.openapi import OpenApiAdapter
+from p3_agent.agent_task import size_class_list
+from p3_agent.stage_3a import Choice
 from p3_agent.verdict import read_posterity
 
 pytestmark = pytest.mark.usefixtures("no_hosted_endpoint")
@@ -58,10 +72,35 @@ IMPLICIT = "implicit"
 CARD_TOOLS = "card+tools"
 POSTERITY_TASKS = 50
 CONVERGE_BIG_IDS = frozenset(f"converge-big-{number:03d}" for number in range(50))
+SCREEN_CALLS = 168
 # 168 screen + 900 converge calls: the run before posterity.
 CALLS_BEFORE_POSTERITY = 1068
 TIGHT_CAP = 7.5
 WIDE_CAP = 100.0
+
+LIST_DOCUMENT_NAME = "kennel-posterity-list.json"
+LIST_DOCUMENT_SHA = "8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d"
+LIST_MARKER = "Fernhollow"
+LIST_RESULT_WORDS = 9000
+LIST_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Kennel Posterity List", "version": "1.0.0"},
+    "paths": {
+        "/LIST-kennels": {
+            "get": {
+                "operationId": "listPosterityKennels",
+                "summary": "List the kennels on record",
+                "description": f"{LIST_MARKER} " + " ".join(["hello"] * LIST_RESULT_WORDS),
+                "responses": {"200": {"description": "ok"}},
+            }
+        }
+    },
+}
+# 8k rank-greedy for both size classes: the chosen pair of every list outside the posterity stage.
+CHOSEN_PAIRS = (
+    Choice(size_class="small", budget=8_000, rule="rank-greedy", is_fallback=False),
+    Choice(size_class="large", budget=8_000, rule="rank-greedy", is_fallback=False),
+)
 
 
 class ToolAwareModel(RunModel):
@@ -140,6 +179,47 @@ def tight_run(tmp_path_factory, kennels_index, harness):
     return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), TIGHT_CAP)
 
 
+def with_size_class_lists(prepare, graph):
+    """prepare with every task's list a size-class list over graph at CHOSEN_PAIRS, in the task's serialisation."""
+    ranking = [f"{LIST_DOCUMENT_NAME}#/paths/~1LIST-kennels/get"]
+    lists = {}
+
+    def rank(query):
+        return ranking
+
+    def prepare_with_list(task, serialisation):
+        if serialisation not in lists:
+            lists[serialisation] = size_class_list(graph, CHOSEN_PAIRS, rank, serialisation=serialisation)
+        return prepare(task, serialisation)._replace(build_list=lists[serialisation])
+
+    return prepare_with_list
+
+
+@pytest.fixture(scope="module")
+def size_class_list_prompts(tmp_path_factory, kennels_index, harness):
+    """Every prompt sent, in order, by an implicit-led run under USD 100 whose lists are size-class lists."""
+    directory = tmp_path_factory.mktemp("posterity-size-class-lists")
+    graph = OpenApiAdapter().build(copy.deepcopy(LIST_DOCUMENT), LIST_DOCUMENT_NAME, LIST_DOCUMENT_SHA)
+    task_sets = build_task_sets()
+    sent = SentCalls()
+    prompts = []
+
+    def charge(number, model, prompt):
+        prompts.append(prompt)
+        return TASK_COST
+
+    pieces = build_pieces(directory, kennels_index, harness, task_sets, new_observed(), charge=charge)
+    rule = implicit_leads(harness.plan)
+
+    def connect(model, cost_log, cache):
+        return ToolAwareModel(model, cost_log, cache, charge, rule, sent)
+
+    prepare = with_size_class_lists(pieces.prepare, graph)
+    run = build_run(directory, replace(pieces, connect=connect, prepare=prepare), RunClock(), task_sets, cap=WIDE_CAP)
+    run.run()
+    return prompts
+
+
 def posterity_rows(directory):
     """The run's rows of the posterity stage."""
     return [row for row in read_rows(directory) if row.stage == "posterity"]
@@ -185,6 +265,12 @@ def test_posterity_rows_run_the_default_in_its_own_serialisation(implicit_run):
 def test_posterity_rows_are_the_w_big_converge_tasks(implicit_run):
     rows = posterity_rows(implicit_run.directory)
     assert {row.agent.task for row in rows} == CONVERGE_BIG_IDS
+
+
+def test_posterity_rows_are_sent_with_the_16k_rank_greedy_list_not_the_chosen_pair_s(size_class_list_prompts):
+    converge = {LIST_MARKER in prompt for prompt in size_class_list_prompts[SCREEN_CALLS:CALLS_BEFORE_POSTERITY]}
+    posterity = [LIST_MARKER in prompt for prompt in size_class_list_prompts[CALLS_BEFORE_POSTERITY:]]
+    assert (converge, posterity) == ({False}, [True] * POSTERITY_TASKS)
 
 
 def test_posterity_stage_pays_one_call_per_posterity_task(implicit_run):

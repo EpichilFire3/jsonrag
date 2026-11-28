@@ -1,6 +1,6 @@
 """The one start command of the recorded P3 run, through its fake-injectable seam p3_agent.recorded_run.run_recorded
-(ticket #107 scope addition, the user's ruling of 2026-11-28; .epf3/spec/p3-agent-card.md, Addendum 1 requirements 67 and
-70, requirement 47).
+(.epf3/spec/p3-agent-card.md, Addendum 1 requirements 67 and 70 and its Verification line, requirement 47; ticket #107
+criteria 3 and 5 and its start command).
 
 run_recorded starts the run in a directory under a cap, resumes it when it paused, or with is_ending ends the pause it is
 at. A cap pause resumes only under a raised cap, a drift pause never resumes, and ending marks the run stopped. Its pieces
@@ -9,6 +9,15 @@ sets are the fixture sets; no call leaves the machine and nothing is paid. At US
 128th call brings the log to exactly USD 8.00 and the run pauses at the cap with 128 calls paid; under a raised cap of USD
 8.50 it pauses again at its 136th call, still in the first slice of 140. Only paused outcomes are reached: run_recorded
 builds the run on the process's own clock, and a run that finishes waits for billing to settle.
+
+A cap the user raised stands when the command runs again with no cap given: from the cap pause, the command under USD
+8.50 whose 4th sent call finds the pinned provider down pays 3 calls (131 logged) and pauses for the provider; run
+again with no cap, it runs under USD 8.50 and pauses at the cap at the 136th call (under USD 8.00 it would stop at its
+first call, 131 logged).
+
+A resume on a commit other than the one the run began at is refused before any paid call. The run's commit is the
+manifest's (Pieces.build_manifest); the fixture pieces give "a" x 40, and the resume's pieces give "c" x 40. The resume
+is under a raised cap, so the cap pause alone would let it run on.
 """
 
 from types import SimpleNamespace
@@ -126,17 +135,6 @@ def test_start_command_ending_a_drift_pause_marks_the_run_stopped(drift_paused):
     )
     assert ended.outcome.state == "stopped"
 
-
-# Resume paths (the user's second scope addition, part of this ticket; requirement 67, Verification).
-#
-# A cap the user raised stands when the command runs again with no cap given: from the cap pause, the command under USD
-# 8.50 whose 4th sent call finds the pinned provider down pays 3 calls (131 logged) and pauses for the provider; run
-# again with no cap, it runs under USD 8.50 and pauses at the cap at the 136th call (under USD 8.00 it would stop at
-# its first call, 131 logged).
-#
-# A resume on a commit other than the one the run began at is refused before any paid call. The run's commit is the
-# manifest's (Pieces.build_manifest); the fixture pieces give "a" x 40, and the resume's pieces give "c" x 40. The
-# resume is under a raised cap, so the cap pause alone would let it run on.
 
 CHANGED_COMMIT = "c" * 40
 PIECES_FIELDS = (

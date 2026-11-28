@@ -1,6 +1,6 @@
 """The P3 run's pause at the cap and its pause on a failed drift check, and the user's two choices at each
-(.epf3/spec/p3-agent-card.md, Addendum 1 requirements 64, 67 and 70 and its Verification line, requirements 46 to 48;
-ticket #107 criteria 3, 5 and 8).
+(.epf3/spec/p3-agent-card.md, Addendum 1 requirements 64, 67, 68 and 70 and its Verification line, requirements 46 to
+48; ticket #107 criteria 3, 5 and 8).
 
 Requirement 67: at the cap the run reports the spend so far, the projection for what is left and the stage it paused in;
 the user raises the cap and the run resumes, or ends the run, which keeps its rows, is marked stopped and chooses nothing.
@@ -13,6 +13,22 @@ Each run is the fixture run of p3_run_fixtures.py (12 screen tasks, 100 converge
 and the next one stops: 128 rows. Resumed under USD 8.50, the 136th call reaches the raised cap, still in the first slice
 of 140 calls. The pinned provider down at the 150th call pauses the screen after 149 rows. The report callable each run
 is given keeps what the run reports.
+
+The projection for what is left at that cap pause is priced as the stage gates price it (requirement 68, ledger ruling
+R11): the first slice's 12 slots left, the screen's 28 past the slice, and converge without the runner-up, 600 tasks
+on DeepSeek and GPT-OSS at the leading cells' measured USD 0.0625 and 300 on Gemma, which the screen does not run, at
+its listed prices for the rows' 600 prompt and 100 output tokens (700 x 1e-05 = 0.007). That is 40 x 0.0625 + 600 x
+0.0625 + 300 x 0.007 = USD 42.10. The posterity stage is not in it (ledger ruling R6).
+
+A rows file whose final line was cut short, as an interrupt mid-append leaves it, still resumes and pays no call twice:
+the cut row's call was paid and its reply cached, so the resume rebuilds it at no cost. From the cap pause (128 calls,
+USD 8.00) with the 128th row cut, a resume under USD 8.50 pays calls 129 to 136, the 136th reaching the raised cap: 136
+calls logged and 136 rows, one a slot. Had the cut row's call been paid again, the cap would be reached with 135.
+
+A cap the user raised stands at a later resume with no cap given. From the cap pause, a resume under USD 8.50 whose
+4th sent call finds the pinned provider down pays 3 calls (131 logged, USD 8.1875) and pauses for the provider; a
+resume with no cap then runs under USD 8.50 and pauses at the cap at the 136th call. Under USD 8.00 it would stop at
+its first call, 131 logged.
 """
 
 import re
@@ -45,6 +61,10 @@ MOVED_TEXT = "w-guru text 0007"
 MOVED_COSINE = "0.99812"
 # USD 8.00 written with any number of decimal zeros, and not part of a longer number.
 SPENT_AT_THE_CAP = re.compile(r"(?<![\d.])8\.0+(?!\d)")
+# 40 screen slots and 600 converge slots at USD 0.0625, 300 Gemma converge slots at USD 0.007.
+LEFT_AT_THE_CAP = 42.1
+# Any decimal number in a report.
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
 def build_reporting_run(directory, index, harness, charge, observed, reports, check_drift=lambda: None, **cap):
@@ -114,9 +134,6 @@ def joined(reports):
     return "\n".join(reports)
 
 
-# Cap pause: what it reports (requirement 67).
-
-
 def test_cap_pause_reports_the_stage_it_paused_in(cap_paused):
     assert "first slice" in joined(cap_paused.reports)
 
@@ -125,7 +142,9 @@ def test_cap_pause_reports_the_spend_so_far(cap_paused):
     assert SPENT_AT_THE_CAP.search(joined(cap_paused.reports)) is not None
 
 
-# Cap pause: the cap the user raised is the cap in force (Verification, requirement 67).
+def test_cap_pause_reports_the_projection_for_what_is_left(cap_paused):
+    numbers = [float(number) for number in NUMBER.findall(joined(cap_paused.reports))]
+    assert any(number == pytest.approx(LEFT_AT_THE_CAP, abs=0.005) for number in numbers)
 
 
 def test_cap_pause_resumed_under_a_raised_cap_pauses_again_at_the_raised_cap(cap_paused):
@@ -136,9 +155,6 @@ def test_cap_pause_resumed_under_a_raised_cap_pauses_again_at_the_raised_cap(cap
 def test_cap_pause_resumed_under_a_raised_cap_records_the_raised_cap_in_the_manifest(cap_paused):
     reopen(cap_paused, flat(CAP_TASK_COST), cap=70.0).run()
     assert read_manifest(cap_paused.directory).cap_usd == pytest.approx(70.0)
-
-
-# Cap pause: the user ends the run (requirements 48 and 67).
 
 
 def test_cap_pause_ended_marks_the_run_stopped(cap_paused):
@@ -159,9 +175,6 @@ def test_cap_pause_ended_leaves_no_decision(cap_paused):
     reopen(cap_paused, flat(CAP_TASK_COST)).end()
     decisions = [(cap_paused.directory / name).exists() for name in (SCREEN_DECISION, CONVERGE_DECISION)]
     assert decisions == [False, False]
-
-
-# Drift pause (requirement 70).
 
 
 def test_drift_pause_reports_the_text_that_moved(drift_paused):
@@ -219,18 +232,6 @@ def test_drift_pause_ended_leaves_no_decision(drift_paused_mid_screen):
     directory = drift_paused_mid_screen.directory
     assert [(directory / name).exists() for name in (SCREEN_DECISION, CONVERGE_DECISION)] == [False, False]
 
-
-# Resume paths (the user's second scope addition, part of this ticket; requirement 67, Verification).
-#
-# A rows file whose final line was cut short, as an interrupt mid-append leaves it, still resumes and pays no call twice:
-# the cut row's call was paid and its reply cached, so the resume rebuilds it at no cost. From the cap pause (128 calls,
-# USD 8.00) with the 128th row cut, a resume under USD 8.50 pays calls 129 to 136, the 136th reaching the raised cap:
-# 136 calls logged and 136 rows, one a slot. Had the cut row's call been paid again, the cap would be reached with 135.
-#
-# A cap the user raised stands at a later resume with no cap given. From the cap pause, a resume under USD 8.50 whose
-# 4th sent call finds the pinned provider down pays 3 calls (131 logged, USD 8.1875) and pauses for the provider; a
-# resume with no cap then runs under USD 8.50 and pauses at the cap at the 136th call. Under USD 8.00 it would stop at
-# its first call, 131 logged.
 
 RAISED_CAP = 8.5
 # Above the first cap (USD 8.00) and not above the raised one in force (USD 8.50).

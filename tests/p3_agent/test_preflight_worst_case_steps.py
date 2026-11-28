@@ -44,9 +44,7 @@ GURU_DOCUMENT = {
             },
             "post": {
                 "operationId": "addKennel",
-                "requestBody": {
-                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Kennel"}}}
-                },
+                "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Kennel"}}}},
                 "responses": {"201": {"description": "created"}},
             },
         },
