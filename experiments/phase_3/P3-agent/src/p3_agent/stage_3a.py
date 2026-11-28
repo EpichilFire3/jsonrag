@@ -25,6 +25,7 @@ from p1_retrieval.measures import Answer, answer
 from p2_assembly.operation import is_field_visible
 from p2_assembly.tsv import format_tsv
 from p3_agent.lists import LIST_BUDGETS, RULES, Entry, K, Rule, build_list
+from p3_agent.spec_card import is_cut_past_tags
 
 CORE = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none", retriever="dense", filter="off")
 HYBRID = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none", retriever="hybrid", filter="off")
@@ -62,6 +63,7 @@ class Stage3a(Frozen):
     visibility: tuple[Visibility, ...]
     choice: Choice
     recalls: tuple[Recall, ...]
+    cards_cut_past_tags: int = 0  # spec cards that needed a cut beyond their tags (criterion 4)
 
 
 def count_visible_gold(graph: UnitGraph, query: Query, entries: Sequence[Entry]) -> tuple[int, bool | None]:
@@ -216,7 +218,13 @@ def run_stage_3a(
         by_workload[query.workload].append(query)
     recalls = [core.recall_at_10(workload, queries) for workload, queries in sorted(by_workload.items())]
     recalls += [core.recall_at_10("w-soc", soc_queries), hybrid.recall_at_10("w-soc", soc_queries)]
-    result = Stage3a(visibility=tuple(visibility), choice=choose(visibility), recalls=tuple(recalls))
+    docs = {query.doc for query in tasks}
+    result = Stage3a(
+        visibility=tuple(visibility),
+        choice=choose(visibility),
+        recalls=tuple(recalls),
+        cards_cut_past_tags=len({doc for doc in docs if is_cut_past_tags(graph_for(doc))}),
+    )
     out.mkdir(parents=True, exist_ok=True)
     (out / "stage_3a.json").write_text(json.dumps(result.model_dump(), indent=2) + "\n")
     header = ["workload", "budget", "rule", "tasks", "field_tasks", "gold_operations_rendered", "gold_fields_visible"]

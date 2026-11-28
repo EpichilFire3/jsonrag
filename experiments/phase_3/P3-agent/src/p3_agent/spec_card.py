@@ -35,25 +35,48 @@ def _tag_counts(graph: UnitGraph) -> Counter[str]:
     return counts
 
 
-def build_spec_card(graph: UnitGraph) -> str:
-    """Title, version, servers, auth schemes, operation count and tags with their operation counts. Over MAX_TOKENS
-    o200k_base tokens, the tag with the fewest operations goes first (ties: the name last in order); the tag-free card
-    is returned when even that is over, since only tags are cut."""
+TRUNCATION_MARKER = "[truncated]"
+
+
+def _truncate(text: str) -> str:
+    """The text cut to MAX_TOKENS o200k_base tokens counting the marker, by dropping trailing characters."""
+    cut = len(text)
+    while cut > 0 and count_o200k_tokens(text[:cut] + TRUNCATION_MARKER) > MAX_TOKENS:
+        cut = min(cut - 1, cut * MAX_TOKENS // max(count_o200k_tokens(text[:cut]), 1))
+    return text[:cut] + TRUNCATION_MARKER
+
+
+def is_cut_past_tags(graph: UnitGraph) -> bool:
+    """Whether the card needs a cut beyond its tags (more than MAX_TOKENS with every tag removed)."""
+    return count_o200k_tokens(_render(graph, [], None)) > MAX_TOKENS
+
+
+def _render(graph: UnitGraph, tags: list[tuple[str, int]], server_limit: int | None) -> str:
     document = graph.resolve("")
     assert isinstance(document, dict)
     info = document.get("info")
     info = info if isinstance(info, dict) else {}
     operations = sum(unit.type == "operation" for unit in graph.units)
+    servers = _servers(document)[:server_limit]
     head = [
         f"Title: {info.get('title', '')}",
         f"Version: {info.get('version', '')}",
-        f"Servers: {', '.join(_servers(document))}",
+        f"Servers: {', '.join(servers)}",
         f"Auth: {', '.join(_auth(document))}",
         f"Operations: {operations}",
     ]
+    return "\n".join([*head, "Tags:", *(f"- {name}: {count}" for name, count in tags)])
+
+
+def build_spec_card(graph: UnitGraph) -> str:
+    """Title, version, servers, auth schemes, operation count and tags with their operation counts, at most MAX_TOKENS
+    o200k_base tokens. Over it, the tag with the fewest operations goes first (ties: the name last in order); with
+    every tag gone, the servers beyond the first are cut; and if the card is still over, it is truncated with a marker."""
     tags = sorted(_tag_counts(graph).items(), key=lambda item: (-item[1], item[0]))
-    while True:
-        text = "\n".join([*head, "Tags:", *(f"- {name}: {count}" for name, count in tags)])
-        if not tags or count_o200k_tokens(text) <= MAX_TOKENS:
-            return text
+    while tags and count_o200k_tokens(_render(graph, tags, None)) > MAX_TOKENS:
         tags.pop()
+    text = _render(graph, tags, None)
+    if count_o200k_tokens(text) <= MAX_TOKENS:
+        return text
+    text = _render(graph, [], 1)
+    return text if count_o200k_tokens(text) <= MAX_TOKENS else _truncate(text)

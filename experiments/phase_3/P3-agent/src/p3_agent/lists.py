@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import Literal, NamedTuple, cast
 
 from jsonrag.contracts import UnitGraph
+from p1_retrieval.chunkers import count_o200k_tokens
 from p2_assembly.operation import BUDGETS, Policy, Render, find_operation, render_operation
 
 PER_RESULT = BUDGETS["budgeted-4k"]
@@ -71,8 +72,7 @@ def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule
     """The top K of the ranking as entries, in rank order. Rank-greedy renders each result up to the per-result budget
     while it fits what is left of the list budget; that result and every later one is a stub. Equal split gives each
     result budget // K; a result whose unexpanded render exceeds its share is a stub. An operation with no render
-    (over the line or the node cap) is a stub and, under rank-greedy, does not end the run of renders: it uses none
-    of the budget. Stubs are not counted against the budget."""
+    (over the line or the node cap) is a stub and costs its line. Stubs count against the budget, and the list never exceeds it."""
     top = ranking[:K]
     if rule == "equal-split":
         share = budget // K
@@ -85,11 +85,14 @@ def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule
     left = budget
     for position, op in enumerate(top):
         entry = _entry(graph, op, render_default(graph, op))
-        if entry.render is not None:
-            spent = cast(int, entry.render.tokens)
-            if spent > left:
-                entries += [Entry(rest, format_stub(graph, rest), None) for rest in top[position:]]
-                break
-            left -= spent
+        cost = cast(int, entry.render.tokens) if entry.render is not None else count_o200k_tokens(entry.text)
+        if cost > left:
+            # This result and every later one is a stub; the stubs count against the budget, which the list never exceeds.
+            for rest in top[position:]:
+                stub = format_stub(graph, rest)
+                left -= count_o200k_tokens(stub)
+                entries.append(Entry(rest, stub, None))
+            break
+        left -= cost
         entries.append(entry)
     return entries

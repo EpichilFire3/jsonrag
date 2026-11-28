@@ -1569,7 +1569,8 @@ gpt-oss-20b than another candidate while it is not clearly worse than that candi
 configuration for small models is carried: the candidate that ranks best on gpt-oss-20b under the same ranking. Never more than
 two configurations.
 
-Stage 3a selection rule: the list budget rule above, per size class, with 100 operations as the fixed threshold.
+Stage 3a selection rule: the list budget rule above, per size class, with 100 operations as the fixed threshold. The best pair is the
+one with the highest sum of the two rates; a tie in the sum goes to the smaller budget, then to rank-greedy.
 
 A paused run chooses nothing until it finishes (req. 48). The verdict reports what the rule chose; Gate 2, the user's ruling on
 the verdict, decides P3.
