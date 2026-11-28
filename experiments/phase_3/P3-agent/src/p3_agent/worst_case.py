@@ -31,7 +31,7 @@ def size_of(found: Found, policy: Policy) -> tuple[bool, int]:
     return tokens is None, tokens or 0
 
 
-def reference_sites(node: JsonValue) -> Iterator[str]:
+def find_references(node: JsonValue) -> Iterator[str]:
     """The pointers of node's own `#` references, none of them followed. Which sites are references is the adapter's
     rule, as in p2_assembly.tasks._measure_chain_depth: an x- value is opaque and a key of a name-map mapping is a
     name."""
@@ -61,7 +61,7 @@ def measure_chain(graph: UnitGraph, node: JsonValue) -> int:
     seen: set[str] = set()
     level, depth = [node], 0
     while level:
-        pointers = [pointer for item in level for pointer in reference_sites(item)]
+        pointers = [pointer for item in level for pointer in find_references(item)]
         if not pointers:
             break
         depth += 1
