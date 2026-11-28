@@ -38,7 +38,7 @@ from p2_assembly.dry_run import REPEAT_TAG
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
 from p2_assembly.serialisations import Serialisation
 from p3_agent import decision
-from p3_agent.agent_task import TOOL_CALL_LIMIT, AgentModel, SizeClassList, run_agent_task
+from p3_agent.agent_task import TOOL_CALL_LIMIT, AgentModel, AgentRow, SizeClassList, run_agent_task
 from p3_agent.cells import CELLS
 from p3_agent.lists import LIST_BUDGETS, SIZE_CLASSES
 from p3_agent.plan_grading import AgentOutcome, PlanGrader
@@ -500,11 +500,14 @@ class P3Run:
         steps.mkdir(exist_ok=True)
         (steps / f"{self.step.replace(' ', '_')}.json").write_text(result.model_dump_json(indent=1) + "\n")
 
+    def screen_rows(self, cells: Collection[str]) -> list[AgentRow]:
+        return [row.agent for row in self.rows if row.stage == "screen" and row.agent.cell in cells]
+
     def price(self, cells: Collection[str], model: str) -> Projection:
         """One task's cost and seconds, from the measured screen rows of `cells` on `model`. A model the screen did not
         run is priced by the rows' mean tokens at its listed prices, its seconds the rows' mean on the screen models. A
         cell with no measured row (it cannot run on any specification) costs nothing."""
-        rows = [row.agent for row in self.rows if row.stage == "screen" and row.agent.cell in cells]
+        rows = self.screen_rows(cells)
         if not rows:
             return Projection(0.0, 0.0)
         own = [row for row in rows if row.model == model]
@@ -524,12 +527,13 @@ class P3Run:
 
     def project_posterity(self, slots: Sequence[Slot]) -> Projection:
         """The screen's price of the cell plus the 16k list's prompt tokens at DeepSeek's listed price on every turn the
-        list is sent: each call of the agent loop, as many as the cell's measured screen rows made, at most the
-        tool-call limit's and the closing reply (requirement 62). A cell with no measured row is priced at the limit."""
+        list is sent: each LLM call of the agent loop, as many as the cell's measured screen rows made on average, at
+        most the tool-call limit's turns and the closing reply (requirement 62). A cell with no measured row is priced at
+        that most."""
         per_turn = max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt
-        cells = {slot.arm.cell for slot in slots}
-        calls = [len(r.agent.calls) for r in self.rows if r.stage == "screen" and r.agent.cell in cells]
-        turns = min(TOOL_CALL_LIMIT, fmean(calls) + 1) if calls else TOOL_CALL_LIMIT
+        rows = self.screen_rows({slot.arm.cell for slot in slots})
+        most = TOOL_CALL_LIMIT + 1
+        turns = min(most, fmean(row.llm_calls for row in rows)) if rows else most
         return self.project(slots, surcharge=per_turn * turns)
 
     def converge_cost(self) -> float:
