@@ -524,10 +524,13 @@ class P3Run:
 
     def project_posterity(self, slots: Sequence[Slot]) -> Projection:
         """The screen's price of the cell plus the 16k list's prompt tokens at DeepSeek's listed price on every turn the
-        list is sent (each call of the agent loop, up to the tool-call limit), which the screen's smaller lists do not
-        carry (requirement 62)."""
+        list is sent: each call of the agent loop, as many as the cell's measured screen rows made, at most the
+        tool-call limit's and the closing reply (requirement 62). A cell with no measured row is priced at the limit."""
         per_turn = max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt
-        return self.project(slots, surcharge=per_turn * TOOL_CALL_LIMIT)
+        cells = {slot.arm.cell for slot in slots}
+        calls = [len(r.agent.calls) for r in self.rows if r.stage == "screen" and r.agent.cell in cells]
+        turns = min(TOOL_CALL_LIMIT, fmean(calls) + 1) if calls else TOOL_CALL_LIMIT
+        return self.project(slots, surcharge=per_turn * turns)
 
     def converge_cost(self) -> float:
         """Converge without the runner-up, which may never run, the lead not yet known: every slot is priced as the mean
