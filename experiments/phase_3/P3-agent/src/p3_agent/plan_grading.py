@@ -7,11 +7,12 @@ import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from jsonrag_eval.queries import GoldOp, Query
-from p2_assembly.phase_0 import Phase0, Phase0Task
+from jsonrag_eval.queries import Query, Workload
+from p2_assembly.phase_0 import Phase0, Phase0Task, load_phase_0
 
 PRIMARY_LIMIT = 8
 SECONDARY_LIMIT = 15
@@ -70,10 +71,6 @@ def parse_plan(phase_0: Phase0, reply: str | None) -> Plan | None:
         return None
 
 
-def targets(gold: GoldOp) -> set[tuple[str, str]]:
-    return {(method.upper(), path) for method, path in ((gold.method, gold.path), *gold.equivalents)}
-
-
 def count_matches(edges: list[set[int]]) -> int:
     """The most requests that each cover a different gold operation, `edges` listing the gold operations each can."""
     owner: dict[int, int] = {}
@@ -89,22 +86,35 @@ def count_matches(edges: list[set[int]]) -> int:
     return sum(assign(request, set()) for request in range(len(edges)))
 
 
+def load_harnesses(corpus: Path) -> dict[Workload, Phase0]:
+    """Phase 0's harness for each workload the task sets draw on. Its loader pins the corpus to `corpus/w-guru`, so the
+    W-BIG harness is loaded the same way and then pointed at `corpus/w-big`, where its documents live."""
+    big = load_phase_0(corpus)
+    vars(big.common)["GURU"] = str(corpus / "w-big")
+    return {"w-guru": load_phase_0(corpus), "w-big": big}
+
+
 class PlanGrader:
-    def __init__(self, phase_0: Phase0, queries: Mapping[str, Query]) -> None:
+    def __init__(
+        self, phase_0: Phase0, queries: Mapping[str, Query], harnesses: Mapping[Workload, Phase0] | None = None
+    ) -> None:
+        """`phase_0` is the harness over W-GURU; `harnesses` holds those of the other workloads (`load_harnesses`)."""
         self.phase_0 = phase_0
         self.queries = queries
+        self.harnesses: Mapping[Workload, Phase0] = {"w-guru": phase_0, **(harnesses or {})}
 
     def is_valid(self, query: Query, request: PlanRequest) -> bool:
         """Phase 0's grader reads the parameter groups (path_params, query, headers, cookies) as keys of the request;
         the plan's `params` object holds them."""
         reply = json.dumps({**request.params, "method": request.method, "path": request.path, "body": request.body})
-        return self.phase_0.is_valid(Phase0Task(query.id, query.doc, (request.method, request.path), ""), reply)
+        harness = self.harnesses[query.workload]
+        return harness.is_valid(Phase0Task(query.id, query.doc, (request.method, request.path), ""), reply)
 
     def grade(self, outcome: AgentOutcome) -> PlanGrade:
         query = self.queries[outcome.task]
         plan = parse_plan(self.phase_0, outcome.plan)
         requests = plan.requests if plan else []
-        golds = [targets(gold) for gold in query.gold]
+        golds = [{(op.method, op.path) for op in gold.operations} for gold in query.gold]
         aimed = [{i for i, ops in enumerate(golds) if (r.method.upper(), r.path) in ops} for r in requests]
         valid = [{i for i in hits if self.is_valid(query, r)} for r, hits in zip(requests, aimed, strict=True)]
         selected = count_matches(aimed)
