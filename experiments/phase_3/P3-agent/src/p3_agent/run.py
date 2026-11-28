@@ -25,7 +25,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Literal, NamedTuple, cast, get_args
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from jsonrag.contracts import Frozen
 from jsonrag.preflight import PreflightStep, run_preflight
@@ -61,6 +61,36 @@ POSTERITY_CHOICES = tuple(
     Choice(size_class=klass, budget=max(LIST_BUDGETS), rule="rank-greedy") for klass in SIZE_CLASSES
 )
 CAP_REASONS = ("cap", "projection over cap")
+
+
+def cap_in_force(directory: Path, cap: float | None) -> float:
+    """The cap a run in `directory` is under: the one given; with none given, the manifest's (a cap the user raised at an
+    earlier pause stays raised, requirement 67), and on a first start CAP_USD."""
+    if cap is not None:
+        return cap
+    manifest = directory / MANIFEST
+    return Manifest.model_validate_json(manifest.read_text()).cap_usd if manifest.exists() else CAP_USD
+
+
+def load_rows(path: Path) -> list[decision.GradedRow]:
+    """The rows appended so far. A final line cut short by the watchdog mid-append is dropped, and the file is rewritten
+    without it, so the next append starts a line of its own; the response cache rebuilds that row's reply at no cost."""
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    rows = [decision.GradedRow.model_validate_json(line) for line in lines[:-1]]
+    if lines:
+        try:
+            rows.append(decision.GradedRow.model_validate_json(lines[-1]))
+        except ValidationError:
+            lines.pop()
+            path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        else:
+            if not text.endswith("\n"):
+                path.write_text(text + "\n", encoding="utf-8")
+    return rows
+
 
 Step = Literal[
     "preflight",
@@ -180,15 +210,17 @@ class P3Run:
         directory: Path,
         task_sets: TaskSets,
         pieces: Pieces,
-        cap: float = CAP_USD,
+        cap: float | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         report: Callable[[str], None] = print,
         cost_log: CostLog | None = None,
     ) -> None:
-        """`cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then the
-        directory's cost log under `cap`."""
+        """`cap` is the cap in force: with none given, the manifest's cap in a directory that holds one, else CAP_USD
+        (`cap_in_force`). `cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then
+        the directory's cost log under that cap."""
         directory.mkdir(parents=True, exist_ok=True)
+        cap = cap_in_force(directory, cap)
         self.directory = directory
         self.tasks = task_sets
         self.pieces = pieces
@@ -201,12 +233,7 @@ class P3Run:
             raise ValueError(f"the run's cost log is {directory / COST_LOG} under USD {cap:.2f}")
         cache = ResponseCache(directory / "responses")
         self.models = {model: pieces.connect(model, self.cost_log, cache) for model in CONVERGE_MODELS}
-        rows = directory / ROWS
-        self.rows = (
-            [decision.GradedRow.model_validate_json(line) for line in rows.read_text().splitlines()]
-            if rows.exists()
-            else []
-        )
+        self.rows = load_rows(directory / ROWS)
         self.resumed: StageLimits | None = None
         self.is_checked = False
         self.step: Step = STEPS[0]
@@ -267,6 +294,9 @@ class P3Run:
             return
         self.manifest = Manifest.model_validate_json(manifest_path.read_text())
         self.progress = Progress.model_validate_json(progress_path.read_text())
+        began, now = self.manifest.commit, self.pieces.build_manifest().commit
+        if began != now:
+            raise RunStartFailed("commit", f"the run in {self.directory} began at {began}, HEAD is {now}")
         if pause_path.exists():
             record = PauseRecord.model_validate_json(pause_path.read_text())
             if record.reason in CAP_REASONS and self.cap <= self.manifest.cap_usd:

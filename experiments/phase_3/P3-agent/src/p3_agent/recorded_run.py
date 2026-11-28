@@ -10,7 +10,8 @@ caller is `main`, the one command that starts the recorded run and resumes it:
     python -m p3_agent.recorded_run [--cap USD]
     python -m p3_agent.recorded_run --end
 
-The run is written in `results/`, under USD 8.00 unless `--cap` raises it. The key is read into this process only. The
+The run is written in `results/`, under USD 8.00 unless `--cap` raises it; a resume with no `--cap` keeps the cap in
+force (the manifest's). A resume on a commit other than the one the run began at is refused. The key is read into this process only. The
 same command after a pause resumes: a cap pause resumes only under a cap raised with `--cap`, and a drift pause never
 resumes. `--end` is the user's other choice at any pause: the run is marked stopped, keeps its rows and chooses
 nothing. A stopped or complete run is refused a rerun."""
@@ -40,7 +41,7 @@ from p2_assembly.serialisations import Serialisation
 from p3_agent.agent_task import AgentModel, size_class_list
 from p3_agent.decision import RunStatus
 from p3_agent.plan_grading import PlanGrader, load_harnesses
-from p3_agent.run import CAP_USD, CONVERGE_MODELS, PAUSE, P3Run, Pieces, TaskInputs
+from p3_agent.run import CONVERGE_MODELS, PAUSE, P3Run, Pieces, TaskInputs, cap_in_force
 from p3_agent.spec_card import build_spec_card
 from p3_agent.stage_3a import CLIP_ENCODING, CORE, HYBRID, Retrieval, fill_after_drift_check, run_stage_3a
 from p3_agent.task_sets import EXPERIMENTS, TaskSets, load_set, read_task_sets
@@ -205,13 +206,13 @@ def verify_corpus_script(root: Path) -> list[str]:
 
 def run_recorded(
     directory: Path,
-    cap: float,
+    cap: float | None,
     is_ending: bool,
     make_pieces: Callable[[TaskSets, CostLog], Pieces],
     read_sets: Callable[[], TaskSets] = read_task_sets,
     report: Callable[[str], None] = print,
 ) -> RunStatus:
-    """Starts the recorded run in `directory` under `cap`, resumes it when it paused, or with `is_ending` ends the pause
+    """Starts the recorded run in `directory` under `cap` (none: the cap in force, `cap_in_force`), resumes it when it paused, or with `is_ending` ends the pause
     it is at. `make_pieces` builds the run's pieces over the frozen task sets and the run's cost log. A run that is
     stopped or complete is refused, and so is ending a run that is not paused. A drift pause, or a cap pause under a
     cap that was not raised, is refused by the run before any paid call (`RunStartFailed`, from `P3Run.run`)."""
@@ -222,6 +223,7 @@ def run_recorded(
         raise RunStartFailed("end", f"the run in {directory} is not paused")
     task_sets = read_sets()
     directory.mkdir(parents=True, exist_ok=True)
+    cap = cap_in_force(directory, cap)
     cost_log = CostLog(directory / COST_LOG, cap)
     run = P3Run(directory, task_sets, make_pieces(task_sets, cost_log), cap, report=report, cost_log=cost_log)
     return run.end() if is_ending else run.run()
@@ -230,7 +232,10 @@ def run_recorded(
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m p3_agent.recorded_run", description="The recorded P3 run.")
     parser.add_argument(
-        "--cap", type=float, default=CAP_USD, help="the cap in force; a cap pause resumes under a raise"
+        "--cap",
+        type=float,
+        default=None,
+        help="the cap in force (default: the run's own, USD 8.00 at a start); a cap pause resumes under a raise",
     )
     parser.add_argument("--end", action="store_true", help="end the paused run, keeping its rows")
     arguments = parser.parse_args(argv)
