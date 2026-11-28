@@ -1528,7 +1528,8 @@ Fixed before any run. Judging the hypotheses is the verdict's job, not a decisio
 Stage 3a, list budget (req. 12, 57 to 60, 66; the threshold and the selectable budgets are fixed here, before stage 3a's
 numbers exist). Stage 3a measures, per size class, list budget {4k, 8k, 16k} x division rule {rank-greedy, equal split} on two
 rates over the P3 tasks of that class, with lists of k = 10: the share of gold operations rendered in full within the list, and
-the share of gold fields visible within it. All three budgets are reported; only 4k and 8k are selectable. The size class is
+the share of gold fields visible within it. "Rendered in full" counts any non-stub render of the operation in the list: a full
+render, an inline stub, a budgeted 4k render with $omitted markers, or an equal-split share render. All three budgets are reported; only 4k and 8k are selectable. The size class is
 set by operation count: a specification with at most 100 operations is small, one with more is large. Within each class the
 chosen pair is the smallest selectable list budget whose two rates are both within 3 points of the best selectable pair's rates
 in that class; when both division rules qualify at that budget, rank-greedy is chosen. The best selectable pair always
