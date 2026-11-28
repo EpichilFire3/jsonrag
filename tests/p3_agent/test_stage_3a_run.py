@@ -19,7 +19,8 @@ The embedder is the shared deterministic hash embedder (tests/conftest.py), the 
 and the cache a file cache in a temporary directory. The run start fills the missing vectors before stage 3a (Data flow,
 Run start 4), so the fixture calls prepare on every query first (ledger ruling R9). The whole fill and stage run under
 the shared connection guard, which refuses every network connection. The results files are read as the Stage3a contract
-in JSON and as a table of one header row and one row per visibility record (ledger ruling R7).
+in JSON and as a table of one header row and one row per visibility record, per size class and per workload (ledger
+rulings R7 and R24).
 """
 
 import copy
@@ -151,11 +152,11 @@ def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
     assert written == stage.result
 
 
-def test_stage_3a_writes_one_visibility_row_per_size_class_budget_and_rule(stage):
-    # One size class with tasks (both documents are small) x three list budgets x two division rules, under one header
-    # row.
+def test_stage_3a_writes_one_visibility_row_per_size_class_and_per_workload_budget_and_rule(stage):
+    # Three list budgets x two division rules for the one size class with tasks (both documents are small) and for each
+    # of the two workloads (W-GURU and W-BIG, kept for the record), under one header row: 1 + 6 + 2 x 6.
     lines = (stage.out / "visibility.tsv").read_text(encoding="utf-8").removesuffix("\n").split("\n")
-    assert len(lines) == 7
+    assert len(lines) == 19
 
 
 def test_stage_3a_opens_no_network_connection(stage):

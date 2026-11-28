@@ -13,6 +13,13 @@ small (two). Each P3 task names one GET of its own document. Two runs:
 - both classes: the W-BIG task's document is large, so each class has one task.
 - small only: the W-BIG task's document is small, so the large class has no task.
 
+Beside the size-class rows, the report keeps the same two rates per (workload, budget, rule) for the record
+(requirement 12, Behaviour 57; ledger Round 4, ruling SPEC 3): Stage3a.workload_visibility in stage_3a.json, and rows in
+visibility.tsv that name their workload as its literal value (w-guru, w-big) in a cell of their own (ledger ruling R24).
+Only the size-class rows decide: in the small-only run W-BIG has rows of its own, and the large class still falls back.
+Each workload holds one task, which has a gold field, so a workload row counts 1 task and 1 field task; the small-only
+run's small class pools the two.
+
 The embedder is the shared deterministic hash embedder (tests/conftest.py), the external boundary Retrieval declares,
 and the cache a file cache in a temporary directory; every query is prepared before the stage and both run under the
 shared connection guard (ledger ruling R9).
@@ -190,3 +197,54 @@ def small_only_choices(small_only):
 
 def test_stage_3a_report_records_the_8k_rank_greedy_fallback_for_a_size_class_with_no_task(small_only_choices):
     assert small_only_choices["large"] == (8_000, "rank-greedy", True)
+
+
+WORKLOAD_KEYS = [
+    ("w-big", 4_000, "equal-split"),
+    ("w-big", 4_000, "rank-greedy"),
+    ("w-big", 8_000, "equal-split"),
+    ("w-big", 8_000, "rank-greedy"),
+    ("w-big", 16_000, "equal-split"),
+    ("w-big", 16_000, "rank-greedy"),
+    ("w-guru", 4_000, "equal-split"),
+    ("w-guru", 4_000, "rank-greedy"),
+    ("w-guru", 8_000, "equal-split"),
+    ("w-guru", 8_000, "rank-greedy"),
+    ("w-guru", 16_000, "equal-split"),
+    ("w-guru", 16_000, "rank-greedy"),
+]
+
+# (tasks, field tasks) of every workload row: one task each, with a gold field.
+ONE_TASK_EACH = dict.fromkeys(WORKLOAD_KEYS, (1, 1))
+
+
+def test_stage_3a_report_records_visibility_per_workload_at_4k_8k_and_16k_for_both_rules(both_classes):
+    records = both_classes.written.workload_visibility
+    assert sorted((record.workload, record.budget, record.rule) for record in records) == WORKLOAD_KEYS
+
+
+def count_named_cells(table, names):
+    """How many cells below the header row of the tab-separated table are each of the names."""
+    rows = table.read_text(encoding="utf-8").removesuffix("\n").split("\n")[1:]
+    return dict(Counter(cell for row in rows for cell in row.split("\t") if cell in names))
+
+
+def test_stage_3a_visibility_table_holds_six_rows_per_workload_beside_the_size_class_rows(both_classes):
+    # Three list budgets x two division rules per workload and per size class, under the header row.
+    groups = count_named_cells(both_classes.out / "visibility.tsv", ("small", "large", "w-guru", "w-big"))
+    assert groups == {"small": 6, "large": 6, "w-guru": 6, "w-big": 6}
+
+
+def test_stage_3a_workload_rows_count_each_workloads_own_tasks_not_the_size_class_pool(small_only):
+    # Both tasks are on small specifications: the small class pools 2, each workload row counts its own 1.
+    counts = {
+        (record.workload, record.budget, record.rule): (record.tasks, record.field_tasks)
+        for record in small_only.written.workload_visibility
+    }
+    assert counts == ONE_TASK_EACH
+
+
+def test_stage_3a_choice_reads_the_size_class_rows_only(small_only, small_only_choices):
+    # W-BIG is measured on its own rows, yet the large class has no row and falls back.
+    workloads = sorted({record.workload for record in small_only.written.workload_visibility})
+    assert (workloads, small_only_choices["large"]) == (["w-big", "w-guru"], (8_000, "rank-greedy", True))

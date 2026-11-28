@@ -29,6 +29,17 @@ rule each gives a list that shows.
 annualReport (small document only) holds 4,500 words in its own description and references Report, small: over 4k
 before any expansion. The rank callable returns ids as lists.build_list takes them, <document>#<pointer> (ledger ruling
 R20); get_operation takes the operation's JSON Pointer (agent_fixtures.py).
+
+The minified cell's list is size_class_list(..., serialisation="minified") (ledger Round 4, ruling SPEC 1; requirement
+27: every rendered operation the model sees is minified). A minified render is P2's: its method and path on the first
+line, then the operation object as JSON on one line (tests/p2_assembly/test_operation_render.py); the unquoted default
+is not JSON and the other serialisations span lines.
+
+An operation sent unexpanded and flagged is flagged in its row, never by a mark in the text sent (ledger Round 4,
+ruling SPEC 2): AgentRow.flagged names it, whether it came in a list or from get_operation. Ranked annualReport then
+big1 under 8k rank-greedy, annualReport (about 4,500 tokens unexpanded) fits the 8,000 alone and is sent unexpanded and
+flagged, and big1 (about 1,400) fits what is left, rendered and not flagged. A flagged id is matched by its pointer
+ending, so the row may name it in the list's form or in get_operation's (ledger ruling R23).
 """
 
 import copy
@@ -174,6 +185,35 @@ def specs(tmp_path_factory, make_hash_embedder):
     }
 
 
+BIG1_POINTER = "/paths/~1big1/get"
+
+# The small class chosen 8k rank-greedy: annualReport, over 4k before any expansion, fits the list budget alone.
+SMALL_8K_RANK_GREEDY = (
+    CHOICES[0],
+    Choice(size_class="small", budget=8_000, rule="rank-greedy", is_fallback=False),
+)
+
+
+def report_first(query):
+    """annualReport then big1, in the form lists.build_list takes (ledger ruling R20)."""
+    return [f"{SMALL_NAME}#{REPORT_POINTER}", f"{SMALL_NAME}#{BIG1_POINTER}"]
+
+
+def is_minified(text):
+    """Whether a render is P2's minified text: method and path, then the operation object as JSON on one line."""
+    _, _, body = text.partition("\n")
+    try:
+        operation = json.loads(body)
+    except json.JSONDecodeError:
+        return False
+    return "\n" not in body and isinstance(operation, dict)
+
+
+def names_report(flagged):
+    """For each flagged id, whether it names annualReport (ledger ruling R23)."""
+    return tuple(flag.endswith(REPORT_POINTER) for flag in flagged)
+
+
 def run_cell(model, cell, spec, choices):
     """The kennel task run by model in cell over spec, its list built under the pair choices give spec's class."""
     build_list = size_class_list(spec.graph, choices, spec.rank)
@@ -236,3 +276,61 @@ def test_get_operation_returns_an_operation_over_4k_unexpanded_whatever_its_clas
     call = ToolCall(id="call-1", name="get_operation", arguments=json.dumps({"id": REPORT_POINTER}))
     text, is_error = answer_call(call, CELLS["explicit"].tools, small.index, build_list)
     assert (is_error, HELLO_4500 in text, REPORT_WORD in text) == (False, True, False)
+
+
+def rendered_texts(entries):
+    """The render text of each entry that is not a stub, in rank order."""
+    return [entry.render.text for entry in entries if entry.render is not None]
+
+
+@pytest.mark.parametrize(
+    ("spec_class", "expected"),
+    [
+        pytest.param("small", SMALL_LIST, id="small-4k-rank-greedy"),
+        pytest.param("large", LARGE_LIST, id="large-8k-equal-split"),
+    ],
+)
+def test_minified_list_is_built_in_minified_under_its_specifications_size_class_pair(spec_class, expected, specs):
+    # The pair shows in which results are rendered; every render is minified, and each is in the text sent.
+    spec = specs[spec_class]
+    minified_list = size_class_list(spec.graph, CHOICES, spec.rank, serialisation="minified")
+    entries = minified_list.entries(MODEL_QUERY)
+    sent = minified_list(MODEL_QUERY)
+    rendered = rendered_texts(entries)
+    assert (
+        tuple(entry.render is not None for entry in entries),
+        all(is_minified(text) for text in rendered),
+        all(text in sent for text in rendered),
+    ) == (expected, True, True)
+
+
+def test_rank_greedy_list_records_an_operation_over_4k_sent_unexpanded_as_flagged_in_its_row_with_no_mark_sent(specs):
+    # annualReport is sent unexpanded and flagged in the injected list, big1 rendered and not flagged: the row names
+    # annualReport alone, and the prompt holds annualReport's render as built, with no flag in the text.
+    small = specs["small"]
+    build_list = size_class_list(small.graph, SMALL_8K_RANK_GREEDY, report_first)
+    report_render = build_list.entries(QUERY)[0].render.text
+    model = ScriptedModel(PLAN)
+    row = run_agent_task(model, DEEPSEEK, "implicit", TASK, QUERY, index=small.index, card=CARD, build_list=build_list)
+    prompt = prompt_text(model.received[0].messages)
+    assert (
+        names_report(row.flagged),
+        report_render in prompt,
+        HELLO_4500 in prompt,
+        "flag" in prompt.lower(),
+    ) == ((True,), True, True, False)
+
+
+def test_get_operation_records_an_operation_over_4k_as_flagged_in_its_row_with_no_mark_sent(specs):
+    # Two get_operation calls: annualReport, sent unexpanded and flagged, and big1, under 4k and not flagged. The row
+    # names annualReport alone; its answer is the 4,500 words whole, with no flag in the text.
+    small = specs["small"]
+    build_list = size_class_list(small.graph, CHOICES, small.rank)
+    calls = [
+        ("get_operation", json.dumps({"id": REPORT_POINTER})),
+        ("get_operation", json.dumps({"id": BIG1_POINTER})),
+    ]
+    model = ScriptedModel(calls, PLAN)
+    row = run_agent_task(model, DEEPSEEK, "explicit", TASK, QUERY, index=small.index, card=CARD, build_list=build_list)
+    [answer] = tool_contents(model.received[1].messages, "call-1")
+    assert (names_report(row.flagged), HELLO_4500 in answer, "flag" in answer.lower()) == ((True,), True, False)
