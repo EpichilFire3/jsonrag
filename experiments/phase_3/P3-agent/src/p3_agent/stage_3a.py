@@ -1,5 +1,5 @@
-"""Stage 3a, no LLM (the P3-agent spec, requirements 12 to 14): the visibility of gold operations and gold fields in
-lists under each list budget and division rule, the choice of one pair, and the retrieval core's and
+"""Stage 3a, no LLM (the P3-agent spec, requirements 12 to 14 and 57 to 61, 66): the visibility of gold operations and
+gold fields in lists under each list budget and division rule, per size class, the choice of one pair per class, and the retrieval core's and
 multi-view.none.hybrid's recall@10 (W-SOC, and the core on the P3 tasks).
 
 Ranking is injected, so the stage runs on a fixture index with no embedding call. The missing 3-large vectors are
@@ -24,7 +24,18 @@ from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import Answer, answer
 from p2_assembly.operation import is_field_visible
 from p2_assembly.tsv import format_tsv
-from p3_agent.lists import LIST_BUDGETS, RULES, Entry, K, Rule, build_list
+from p3_agent.lists import (
+    LIST_BUDGETS,
+    RULES,
+    SELECTABLE_BUDGETS,
+    SIZE_CLASSES,
+    Entry,
+    K,
+    Rule,
+    SizeClass,
+    build_list,
+    size_class,
+)
 from p3_agent.spec_card import is_cut_past_tags
 
 CORE = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none", retriever="dense", filter="off")
@@ -37,8 +48,12 @@ Ranker = Callable[[Query], Sequence[str]]
 GraphFor = Callable[[str], UnitGraph]
 
 
+FALLBACK_BUDGET = 8_000  # a size class with no P3 task (requirement 66)
+FALLBACK_RULE: Rule = "rank-greedy"
+
+
 class Visibility(Frozen):
-    workload: Workload
+    size_class: SizeClass
     budget: int
     rule: Rule
     operations: float
@@ -48,8 +63,10 @@ class Visibility(Frozen):
 
 
 class Choice(Frozen):
+    size_class: SizeClass
     budget: int
     rule: Rule
+    is_fallback: bool = False  # the class had no P3 task, so nothing was measured for it
 
 
 class Recall(Frozen):
@@ -61,7 +78,7 @@ class Recall(Frozen):
 
 class Stage3a(Frozen):
     visibility: tuple[Visibility, ...]
-    choice: Choice
+    choices: tuple[Choice, ...]  # one per size class
     recalls: tuple[Recall, ...]
     cards_cut_past_tags: int = 0  # spec cards that needed a cut beyond their tags (criterion 4)
 
@@ -81,15 +98,18 @@ def count_visible_gold(graph: UnitGraph, query: Query, entries: Sequence[Entry])
 
 
 def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker) -> list[Visibility]:
-    """Per workload, budget and rule: gold operations rendered over all gold operations, gold fields visible over the
-    queries that have one."""
-    totals: dict[tuple[Workload, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
+    """Per size class of the task's specification, budget and rule: gold operations rendered over all gold operations,
+    gold fields visible over the queries that have one. W-REST decides nothing, so its tasks are left out."""
+    totals: dict[tuple[SizeClass, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
     for query in tasks:
+        if query.workload not in DECIDING:
+            continue
         graph, ranking = graph_for(query.doc), rank(query)
+        klass = size_class(graph)
         for budget in LIST_BUDGETS:
             for rule in RULES:
                 shown, field = count_visible_gold(graph, query, build_list(graph, ranking, budget, rule))
-                total = totals[query.workload, budget, rule]
+                total = totals[klass, budget, rule]
                 total[:] = [
                     total[0] + shown,
                     total[1] + len(query.gold),
@@ -99,7 +119,7 @@ def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker
                 ]
     return [
         Visibility(
-            workload=workload,
+            size_class=klass,
             budget=budget,
             rule=rule,
             operations=shown / golds,
@@ -107,37 +127,35 @@ def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker
             tasks=n,
             field_tasks=field_tasks,
         )
-        for (workload, budget, rule), (shown, golds, fields, field_tasks, n) in sorted(totals.items())
+        for (klass, budget, rule), (shown, golds, fields, field_tasks, n) in sorted(totals.items())
     ]
 
 
-def choose(visibility: Sequence[Visibility]) -> Choice:
-    """The smallest list budget that qualifies on both W-GURU and W-BIG, rank-greedy when both rules do. A pair
-    qualifies on a workload when both its rates are within MARGIN of the best pair's there; the best pair is the one
-    with the highest sum of the two rates, the smaller budget and rank-greedy first on a tie."""
-    best: dict[Workload, Visibility] = {}
-    for row in sorted(visibility, key=lambda r: (r.budget, r.rule != "rank-greedy")):
-        if row.workload in DECIDING and (
-            row.workload not in best
-            or row.operations + row.fields > best[row.workload].operations + best[row.workload].fields
-        ):
-            best[row.workload] = row
-    if set(best) != set(DECIDING):
-        raise ValueError(f"stage 3a needs tasks on {DECIDING}; it has them on {sorted(best)}")
+def choose(visibility: Sequence[Visibility]) -> tuple[Choice, ...]:
+    """One choice per size class: the smallest selectable list budget whose two rates are both within MARGIN of the
+    best selectable pair's in that class, rank-greedy when both rules qualify at it. The best pair is the one with the
+    highest sum of the two rates, the smaller budget and rank-greedy first on a tie, so it always qualifies. A class
+    with no measured row falls back to 8k rank-greedy."""
+    choices: list[Choice] = []
+    for klass in SIZE_CLASSES:
+        rows = sorted(
+            (r for r in visibility if r.size_class == klass and r.budget in SELECTABLE_BUDGETS),
+            key=lambda r: (r.budget, r.rule != "rank-greedy"),
+        )
+        if not rows:
+            choices.append(Choice(size_class=klass, budget=FALLBACK_BUDGET, rule=FALLBACK_RULE, is_fallback=True))
+            continue
+        best = max(rows, key=lambda r: r.operations + r.fields)  # max keeps the first of equals
+        qualified = [r for r in rows if r.operations >= best.operations - MARGIN and r.fields >= best.fields - MARGIN]
+        pick = qualified[0]  # smallest budget, rank-greedy first
+        choices.append(Choice(size_class=klass, budget=pick.budget, rule=pick.rule))
+    return tuple(choices)
 
-    def qualifies(row: Visibility) -> bool:
-        top = best[row.workload]
-        return row.operations >= top.operations - MARGIN and row.fields >= top.fields - MARGIN
 
-    pairs: dict[tuple[int, Rule], int] = defaultdict(int)
-    for row in visibility:
-        if row.workload in DECIDING and qualifies(row):
-            pairs[row.budget, row.rule] += 1
-    for budget in sorted({budget for budget, _ in pairs}):
-        held = [rule for rule in RULES if pairs.get((budget, rule)) == len(DECIDING)]
-        if held:
-            return Choice(budget=budget, rule=held[0])
-    raise ValueError("no list budget qualifies")  # unreachable while the best pair qualifies on its own workload
+def choice_for(choices: Sequence[Choice], graph: UnitGraph) -> Choice:
+    """The pair every later list of this specification reads (requirement 60)."""
+    klass = size_class(graph)
+    return next(choice for choice in choices if choice.size_class == klass)
 
 
 class Retrieval:
@@ -221,15 +239,15 @@ def run_stage_3a(
     docs = {query.doc for query in tasks}
     result = Stage3a(
         visibility=tuple(visibility),
-        choice=choose(visibility),
+        choices=choose(visibility),
         recalls=tuple(recalls),
         cards_cut_past_tags=len({doc for doc in docs if is_cut_past_tags(graph_for(doc))}),
     )
     out.mkdir(parents=True, exist_ok=True)
     (out / "stage_3a.json").write_text(json.dumps(result.model_dump(), indent=2) + "\n")
-    header = ["workload", "budget", "rule", "tasks", "field_tasks", "gold_operations_rendered", "gold_fields_visible"]
+    header = ["size_class", "budget", "rule", "tasks", "field_tasks", "gold_operations_rendered", "gold_fields_visible"]
     rows = [
-        [v.workload, v.budget, v.rule, v.tasks, v.field_tasks, f"{v.operations:.4f}", f"{v.fields:.4f}"]
+        [v.size_class, v.budget, v.rule, v.tasks, v.field_tasks, f"{v.operations:.4f}", f"{v.fields:.4f}"]
         for v in visibility
     ]
     (out / "visibility.tsv").write_text(format_tsv(header, rows))

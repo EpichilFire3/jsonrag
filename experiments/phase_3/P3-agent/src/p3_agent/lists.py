@@ -11,6 +11,10 @@ from p2_assembly.operation import BUDGETS, Policy, Render, find_operation, rende
 
 PER_RESULT = BUDGETS["budgeted-4k"]
 LIST_BUDGETS = (4_000, 8_000, 16_000)
+SELECTABLE_BUDGETS = (4_000, 8_000)  # 16k is measured and reported, never chosen (requirement 57)
+SizeClass = Literal["small", "large"]
+SIZE_CLASSES: tuple[SizeClass, ...] = ("small", "large")
+SMALL_MAX_OPERATIONS = 100  # fixed in the card before the run (requirement 58)
 K = 10  # P1's operating point, where P2 measured list costs
 Rule = Literal["rank-greedy", "equal-split"]
 RULES: tuple[Rule, ...] = ("rank-greedy", "equal-split")
@@ -25,6 +29,11 @@ class Entry(NamedTuple):
     text: str
     render: Render | None
     is_flagged: bool = False
+
+
+def size_class(graph: UnitGraph) -> SizeClass:
+    operations = sum(unit.type == "operation" for unit in graph.units)
+    return "small" if operations <= SMALL_MAX_OPERATIONS else "large"
 
 
 def format_stub(graph: UnitGraph, operation_id: str) -> str:
