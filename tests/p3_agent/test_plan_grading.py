@@ -312,7 +312,9 @@ def test_plan_for_a_w_big_task_whose_document_sits_only_in_the_w_big_directory_s
     state = random.getstate()
     random.seed(SEED)
     try:
-        built = harnesses["w-big"].build_gold_request(Phase0Task(BIG_TASK, BIG_DOC, ("GET", "/widgets"), "list the widgets"))
+        built = harnesses["w-big"].build_gold_request(
+            Phase0Task(BIG_TASK, BIG_DOC, ("GET", "/widgets"), "list the widgets")
+        )
     finally:
         random.setstate(state)
     request = {
