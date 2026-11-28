@@ -1,7 +1,11 @@
 """The P3 run (the P3-agent spec, requirements 23, 27, 34 to 39, 46, 47 and 73): the preflight and the free run-start
 checks, stage 3a, the screen (its first slice's rows are screen rows, requirement 35), converge, the decisions between
 them and the verdict, each step writing its results when it ends. Every row is graded and the run writes the directory
-`p3_agent.verdict.read_run` reads. There is no W-REST stage (Addendum 4); the posterity stage is PAG-10's.
+`p3_agent.verdict.read_run` reads. There is no W-REST stage (Addendum 4); the run goes from converge to posterity.
+
+After converge's decision the posterity stage (requirements 62, 63 and 65) runs the default configuration on 50 W-BIG
+converge tasks on DeepSeek with 16k rank-greedy lists, only when it builds a list; it is recorded as not applicable or,
+when its projection is over the remaining cap, as skipped, and never pauses the run for that.
 
 Every stop is a pause that keeps every row: the cap, a projection over the remaining cap, a stage over its wall-clock
 limit, a stall, the pinned provider down or off its pin, a call that used all its attempts, a failed drift check. A
@@ -34,12 +38,14 @@ from p2_assembly.dry_run import REPEAT_TAG
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
 from p2_assembly.serialisations import Serialisation
 from p3_agent import decision
-from p3_agent.agent_task import AgentModel, run_agent_task
+from p3_agent.agent_task import AgentModel, SizeClassList, run_agent_task
 from p3_agent.cells import CELLS
+from p3_agent.lists import LIST_BUDGETS, SIZE_CLASSES
 from p3_agent.plan_grading import AgentOutcome, PlanGrader
+from p3_agent.stage_3a import Choice
 from p3_agent.task_sets import TaskRow, TaskSets
 from p3_agent.tools import OperationIndex
-from p3_agent.verdict import COST_LOG, MANIFEST, ROWS, STAGE_3A, STATUS, Manifest
+from p3_agent.verdict import COST_LOG, MANIFEST, POSTERITY, ROWS, STAGE_3A, STATUS, Manifest, Posterity
 
 CAP_USD = 8.00  # requirement 34, approved at Gate 1
 CONVERGE_MODELS = tuple(PINS)
@@ -48,13 +54,27 @@ CONVERGE_MODELS = tuple(PINS)
 LEADING_CELLS = tuple(cell for cell in CELLS if cell not in (decision.WHOLE_SPEC, decision.POINTERS))
 SLICE_PER_WORKLOAD = 5  # requirement 35: 10 tasks per cell per model, 5 W-GURU and 5 W-BIG
 REPEAT_PER_WORKLOAD = 50  # requirement 27: the A/A repeat on 100 converge tasks
+POSTERITY_TASKS = 50  # requirement 62: W-BIG converge tasks, drawn by the recorded seed
+POSTERITY_CELLS = ("implicit", "hybrid", "retriever-tool")  # the cells that build a list (requirement 63)
+# Requirement 62: the 16k budget, rank-greedy, for every size class (16k is never selectable, requirement 57).
+POSTERITY_CHOICES = tuple(
+    Choice(size_class=klass, budget=max(LIST_BUDGETS), rule="rank-greedy") for klass in SIZE_CLASSES
+)
 CAP_REASONS = ("cap", "projection over cap")
 
 Step = Literal[
-    "preflight", "stage 3a", "first slice", "screen", "screen decision", "converge", "converge decision", "verdict"
+    "preflight",
+    "stage 3a",
+    "first slice",
+    "screen",
+    "screen decision",
+    "converge",
+    "converge decision",
+    "posterity",
+    "verdict",
 ]
 STEPS: tuple[Step, ...] = get_args(Step)
-PAID_STEPS: tuple[Step, ...] = ("stage 3a", "first slice", "screen", "converge")
+PAID_STEPS: tuple[Step, ...] = ("stage 3a", "first slice", "screen", "converge", "posterity")
 
 PROGRESS = "progress.json"
 PAUSE = "pause.json"
@@ -209,6 +229,7 @@ class P3Run:
             "screen decision": self.decide_screen,
             "converge": self.run_converge,
             "converge decision": self.decide_converge,
+            "posterity": self.run_posterity,
             "verdict": self.write_verdict,
         }
         try:
@@ -281,7 +302,8 @@ class P3Run:
             paused = stop if stop.stage == self.step else RunPaused(stop.reason, self.step, str(stop))
         else:
             paused = RunPaused("cap", self.step, str(stop))
-        slots = self.slots(self.step) if self.step in ("first slice", "screen", "converge") else []
+        is_slotted = self.step in ("first slice", "screen", "converge", "posterity")
+        slots = self.slots(self.step) if is_slotted else []
         keys = {slot.key for slot in slots}
         done = [row for row in self.rows if key_of(row) in keys]
         record_pause(self.directory / PAUSE, paused, len(done), len(slots), sum(row.agent.seconds for row in done))
@@ -289,7 +311,36 @@ class P3Run:
         self.save_manifest("partial")
         (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
         self.report(f"{paused}; logged spend USD {self.cost_log.total:.4f} of the USD {self.cap:.2f} cap")
+        if is_slotted and paused.reason == "cap":
+            self.report(
+                f"projected USD {self.project_left():.4f} for what is left; raise the cap to resume, or end the run"
+            )
         return status
+
+    def end(self) -> decision.RunStatus:
+        """The user's other choice at a pause: the run is marked stopped, keeps every row and chooses nothing (requirements
+        48, 67 and 70). A drift pause can only end here; nothing is embedded or sent."""
+        record = PauseRecord.model_validate_json((self.directory / PAUSE).read_text())
+        manifest = Manifest.model_validate_json((self.directory / MANIFEST).read_text())
+        (self.directory / MANIFEST).write_text(
+            manifest.model_copy(update={"cost_usd": self.cost_log.total, "status": "partial"}).model_dump_json(indent=2)
+            + "\n"
+        )
+        (self.directory / ROWS).touch()
+        status = decision.RunStatus(state="stopped", reason=record.reason, stage=record.stage, commit=manifest.commit)
+        (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
+        self.pieces.write_verdict(self.directory)
+        return status
+
+    def project_left(self) -> float:
+        """The spend of what is left from the step that paused: its own slots, and from the screen on, converge priced as
+        the screen's projection prices it (requirement 68)."""
+        cost = self.project(self.slots(self.step)).cost
+        if self.step == "first slice":
+            cost += self.project(self.screen_slots()).cost
+        if self.step in ("first slice", "screen"):
+            cost += self.project(self.converge_slots(LEADING_CELLS[0], None), priced_as=LEADING_CELLS).cost
+        return cost
 
     def run_preflight(self) -> None:
         times = run_preflight(self.pieces.preflight)
@@ -346,8 +397,27 @@ class P3Run:
             return self.slice_slots()
         if step == "screen":
             return self.screen_slots()
+        if step == "posterity":
+            return self.posterity_slots(self.read_converge_decision().default)
         screen = self.read_screen_decision()
         return self.converge_slots(screen.lead, screen.runner_up)
+
+    def posterity_slots(self, default: str) -> list[Slot]:
+        """The default configuration, in its own serialisation, on DeepSeek alone, on 50 W-BIG converge tasks drawn by the
+        recorded seed (requirement 62)."""
+        is_minified = default.endswith(decision.MINIFIED_SUFFIX)
+        arm = Arm(
+            stage="posterity",
+            name="posterity",
+            cell=default.removesuffix(decision.MINIFIED_SUFFIX),
+            serialisation="minified" if is_minified else "unquoted",
+        )
+        pool = [task for task in self.tasks["sets"]["converge"] if task["workload"] == "w-big"]
+        draw = random.Random(f"{self.tasks['seed']}:posterity")
+        return self.cross([arm], [decision.DEEPSEEK], draw.sample(pool, min(POSTERITY_TASKS, len(pool))))
+
+    def read_converge_decision(self) -> decision.ConvergeDecision:
+        return TypeAdapter(decision.ConvergeDecision).validate_json((self.directory / CONVERGE_DECISION).read_text())
 
     def read_screen_decision(self) -> decision.ScreenDecision:
         return TypeAdapter(decision.ScreenDecision).validate_json((self.directory / SCREEN_DECISION).read_text())
@@ -362,6 +432,11 @@ class P3Run:
                     continue
                 self.cost_log.check()
                 inputs = self.pieces.prepare(slot.task["id"], slot.arm.serialisation)
+                build_list = inputs.build_list
+                if slot.arm.stage == "posterity" and isinstance(build_list, SizeClassList):
+                    build_list = SizeClassList(
+                        build_list.graph, POSTERITY_CHOICES, build_list.rank, build_list.serialisation
+                    )
                 agent = run_agent_task(
                     self.models[slot.model],
                     slot.model,
@@ -370,7 +445,7 @@ class P3Run:
                     inputs.query,
                     index=inputs.index,
                     card=inputs.card,
-                    build_list=inputs.build_list,
+                    build_list=build_list,
                     tag=slot.arm.tag or f"{slot.arm.name}:{slot.model}",
                 )
                 if agent.outcome != "n/a":
@@ -459,6 +534,30 @@ class P3Run:
         (self.directory / CONVERGE_DECISION).write_bytes(
             TypeAdapter(decision.ConvergeDecision).dump_json(chosen, indent=1)
         )
+
+    def run_posterity(self) -> None:
+        """Requirements 62, 63 and 65. The projection is the screen's price of the cell plus the 16k list's prompt tokens at
+        DeepSeek's listed price, which the screen's smaller lists do not carry. Over the remaining cap the stage is skipped
+        and the run finishes without it: it never pauses."""
+        default = self.read_converge_decision().default
+        path = self.directory / POSTERITY
+
+        def record(state: Literal["run", "not applicable", "skipped"], detail: str = "") -> None:
+            path.write_text(Posterity(state=state, label=default, detail=detail).model_dump_json(indent=1) + "\n")
+
+        if default.removesuffix(decision.MINIFIED_SUFFIX) not in POSTERITY_CELLS:
+            record("not applicable", f"{default} builds no list")
+            return
+        slots = self.slots("posterity")
+        projected = self.project(slots)
+        left = len([slot for slot in slots if slot.key not in {key_of(row) for row in self.rows}])
+        cost = projected.cost + left * max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt
+        if cost > self.remaining_cap:
+            record("skipped", f"USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
+            self.report(f"posterity skipped: USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
+            return
+        record("run")
+        self.run_slots(slots, self.gate(cost, projected.seconds))
 
     def write_verdict(self) -> None:
         """The balance after billing settles goes into the manifest beside the one read before the run, with the run

@@ -16,6 +16,7 @@ import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 
@@ -50,6 +51,7 @@ ROWS = "graded_rows.jsonl"
 STATUS = "status.json"
 MANIFEST = "manifest.json"
 COST_LOG = "cost_log.tsv"
+POSTERITY = "posterity.json"
 STAGE_3A = "stage_3a"  # the directory stage 3a writes stage_3a.json in
 TOOL_CELLS = ("explicit", "card+tools", "hybrid", "retriever-tool", POINTERS)
 STYLES: tuple[tuple[str, Callable[[GradedRow], bool]], ...] = (
@@ -63,6 +65,14 @@ class Manifest(RunManifest):
     """The P3 run's manifest: the contract's, with the spend cap in force (as p2_assembly's Manifest has)."""
 
     cap_usd: float
+
+
+class Posterity(Frozen):
+    """What became of the posterity stage (requirements 62, 63 and 65): `label` is converge's default configuration."""
+
+    state: Literal["run", "not applicable", "skipped"]
+    label: str
+    detail: str = ""
 
 
 class Spend(Frozen):
@@ -314,6 +324,37 @@ def _report_stage(rows: Sequence[GradedRow], stage: str) -> list[str]:
     ]
 
 
+def _report_posterity(rows: Sequence[GradedRow], posterity: Posterity | None) -> list[str]:
+    """The stage's state, and when it ran the 16k rows beside the same tasks at the chosen budget (requirement 62). It
+    decides nothing."""
+    if posterity is None:
+        return ["The posterity stage did not run."]
+    if posterity.state != "run":
+        return [f"The posterity stage was {posterity.state}: {posterity.detail}."]
+    own = [r for r in rows if r.stage == "posterity"]
+    tasks = {r.grade.task for r in own}
+    base = [r for r in rows if r.stage == "converge" and not r.is_repeat and r.label == posterity.label]
+    base = [r for r in base if r.grade.model in {x.grade.model for x in own} and r.grade.task in tasks]
+    return [
+        f"`{posterity.label}` on the same W-BIG converge tasks, DeepSeek only: 16k rank-greedy lists, then the chosen budget.",
+        "",
+        *_table(
+            ("lists", "tasks", "success at limit 8", "prompt tokens", "cost, USD"),
+            (
+                [
+                    name,
+                    len(g),
+                    _rate(g),
+                    f"{sum(r.agent.prompt_tokens for r in g) / len(g):.0f}",
+                    f"{sum(r.agent.cost for r in g):.4f}",
+                ]
+                for name, g in (("16k rank-greedy", own), ("chosen budget", base))
+                if g
+            ),
+        ),
+    ]
+
+
 def _report_providers_spend(rows: Sequence[GradedRow], spend: Spend) -> list[str]:
     providers = _group(rows, lambda r: (r.grade.model,))
     stages = _group(rows, lambda r: (r.stage,))
@@ -535,15 +576,23 @@ def _report_list_budgets(choices: Sequence[Choice]) -> list[str]:
     )
 
 
-def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend, choices: Sequence[Choice] = ()) -> str:
+def render_verdict(
+    rows: Sequence[GradedRow],
+    status: RunStatus,
+    spend: Spend,
+    choices: Sequence[Choice] = (),
+    posterity: Posterity | None = None,
+) -> str:
     decision = decide(rows, status)
     sections: list[tuple[str, list[str]]] = [
         ("Decision", _report_decision(decision, rows)),
         ("List budgets", _report_list_budgets(choices)),
     ]
     for stage in STAGES:
-        sections.append((f"Results: {stage}", _report_stage(rows, stage)))
+        if stage != "posterity":
+            sections.append((f"Results: {stage}", _report_stage(rows, stage)))
     sections += [
+        ("Posterity (16k lists)", _report_posterity(rows, posterity)),
         ("Providers served and spend", _report_providers_spend(rows, spend)),
         ("Pre-registered hypotheses", _report_hypotheses(rows)),
     ]
@@ -569,6 +618,11 @@ def read_choices(run: Path) -> tuple[Choice, ...]:
     return Stage3a.model_validate_json(path.read_text(encoding="utf-8")).choices if path.exists() else ()
 
 
+def read_posterity(run: Path) -> Posterity | None:
+    path = run / POSTERITY
+    return Posterity.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
 def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend, tuple[Choice, ...]]:
     lines = (run / ROWS).read_text(encoding="utf-8").splitlines()
     manifest = Manifest.model_validate_json((run / MANIFEST).read_text(encoding="utf-8"))
@@ -589,7 +643,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("run", type=Path, help="the run directory")
     parser.add_argument("--verify", action="store_true", help="check that VERDICT.md is what the recorded rows give")
     arguments = parser.parse_args(argv)
-    text = render_verdict(*read_run(arguments.run))
+    text = render_verdict(*read_run(arguments.run), posterity=read_posterity(arguments.run))
     if not arguments.verify:
         (arguments.run / VERDICT).write_text(text, encoding="utf-8")
         return
