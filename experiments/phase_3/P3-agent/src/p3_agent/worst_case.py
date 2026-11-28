@@ -7,7 +7,10 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import NamedTuple
 from urllib.parse import unquote
 
+from pydantic import JsonValue
+
 from jsonrag.contracts import UnitGraph
+from jsonrag.openapi import NAME_MAPS
 from jsonrag.preflight import PreflightStep
 from p2_assembly.operation import Policy, render_operation
 from p3_agent.lists import LIST_BUDGETS, RULES, K, build_list, render_default
@@ -28,27 +31,37 @@ def size_of(found: Found, policy: Policy) -> tuple[bool, int]:
     return tokens is None, tokens or 0
 
 
+def measure_chain(
+    graph: UnitGraph, node: JsonValue, path: frozenset[str] = frozenset(), is_name_map: bool = False
+) -> int:
+    """The most `$ref`s one chain of them passes through in node; a reference back onto the chain counts as one and is
+    not followed. Which sites are references is the adapter's rule: an x- value is opaque and a key of a name-map
+    mapping is a name. Follows p2_assembly.tasks._measure_chain_depth, which is private."""
+    if isinstance(node, list):
+        return max((measure_chain(graph, item, path) for item in node), default=0)
+    if not isinstance(node, dict):
+        return 0
+    depth = max(
+        (
+            measure_chain(graph, value, path, key in NAME_MAPS and not is_name_map)
+            for key, value in node.items()
+            if (key != "$ref" or is_name_map) and not (key.startswith("x-") and not is_name_map)
+        ),
+        default=0,
+    )
+    ref = node.get("$ref")
+    if is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
+        return depth
+    pointer = unquote(ref[1:])
+    try:
+        target = graph.resolve(pointer)
+    except LookupError:
+        return max(depth, 1)
+    return max(depth, 1 + (0 if pointer in path else measure_chain(graph, target, path | {pointer})))
+
+
 def chain_depth(found: Found) -> int:
-    """The levels of references reached from the operation, breadth first with a visited set so a cycle ends it. The
-    longest simple path would be exponential on a shared component graph."""
-    graph = found.graph
-    seen: set[str] = set()
-    level = {found.operation.partition("#")[2]}
-    depth = -1
-    while level:
-        depth += 1
-        seen |= level
-        pending, level = [graph.resolve(pointer) for pointer in level], set()
-        while pending:
-            node = pending.pop()
-            if isinstance(node, dict):
-                ref = node.get("$ref")
-                if isinstance(ref, str) and ref.startswith("#") and unquote(ref[1:]) not in seen:
-                    level.add(unquote(ref[1:]))
-                pending.extend(node.values())
-            elif isinstance(node, list):
-                pending.extend(node)
-    return depth
+    return measure_chain(found.graph, found.graph.resolve(found.operation.partition("#")[2]))
 
 
 def render_step(name: str, found: Found, policy: Policy) -> PreflightStep:
