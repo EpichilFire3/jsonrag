@@ -93,7 +93,6 @@ def spec_step(name: str, graph: UnitGraph) -> PreflightStep:
 
 
 RenderKind = Literal["largest unexpanded render", "deepest reference chain", "largest inline-stub render"]
-# Each render kind's policy is stated here and nowhere else.
 RENDER_POLICIES: dict[RenderKind, Policy] = {
     "largest unexpanded render": "pointers",
     "deepest reference chain": "budgeted-4k",
@@ -142,19 +141,20 @@ def worst_case_picks(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[Pick]:
     """The input each worst-case step takes, in step order: per workload, sorted, the operation with the largest
     unexpanded render, the deepest reference chain and the largest inline-stub render, and the specification with the
     most operations; then the specification with the most operations of all, for the largest 16k list."""
+    unexpanded, stub = RENDER_POLICIES["largest unexpanded render"], RENDER_POLICIES["largest inline-stub render"]
     picks: list[Pick] = []
     for workload, documents in sorted(graphs.items()):
         found = [Found(graph, operation) for graph in documents for operation in operations(graph)]
         picks += [
-            RenderPick(workload, "largest unexpanded render", max(found, key=lambda f: size_of(f, "pointers"))),
+            RenderPick(workload, "largest unexpanded render", max(found, key=lambda f: size_of(f, unexpanded))),
             RenderPick(workload, "deepest reference chain", max(found, key=chain_depth)),
-            RenderPick(workload, "largest inline-stub render", max(found, key=lambda f: size_of(f, "inline-stub"))),
+            RenderPick(workload, "largest inline-stub render", max(found, key=lambda f: size_of(f, stub))),
             SpecPick(workload, max(documents, key=lambda graph: len(operations(graph)))),
         ]
     widest = max((graph for documents in graphs.values() for graph in documents), key=lambda g: len(operations(g)))
     heaviest = sorted(
         (Found(widest, operation) for operation in operations(widest)),
-        key=lambda f: size_of(f, "inline-stub"),
+        key=lambda f: size_of(f, stub),
         reverse=True,
     )
     return [*picks, ListPick(widest, tuple(found.operation for found in heaviest[:K]))]
