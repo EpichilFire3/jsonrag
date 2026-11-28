@@ -81,17 +81,16 @@ def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule
             Entry(op, format_stub(graph, op), None) if render.is_over_budget else _entry(graph, op, render)
             for op, render in zip(top, shares, strict=True)
         ]
+    stubs = [format_stub(graph, op) for op in top]
+    stub_costs = [count_o200k_tokens(stub) for stub in stubs]
     entries: list[Entry] = []
     left = budget
     for position, op in enumerate(top):
         entry = _entry(graph, op, render_default(graph, op))
         cost = cast(int, entry.render.tokens) if entry.render is not None else count_o200k_tokens(entry.text)
-        if cost > left:
-            # This result and every later one is a stub; the stubs count against the budget, which the list never exceeds.
-            for rest in top[position:]:
-                stub = format_stub(graph, rest)
-                left -= count_o200k_tokens(stub)
-                entries.append(Entry(rest, stub, None))
+        # A render must leave room for the stubs of every result after it, so the list never exceeds its budget.
+        if cost + sum(stub_costs[position + 1 :]) > left:
+            entries.extend(Entry(rest, stubs[i], None) for i, rest in enumerate(top[position:], position))
             break
         left -= cost
         entries.append(entry)

@@ -42,7 +42,7 @@ def _truncate(text: str) -> str:
     """The text cut to MAX_TOKENS o200k_base tokens counting the marker, by dropping trailing characters."""
     cut = len(text)
     while cut > 0 and count_o200k_tokens(text[:cut] + TRUNCATION_MARKER) > MAX_TOKENS:
-        cut = min(cut - 1, cut * MAX_TOKENS // max(count_o200k_tokens(text[:cut]), 1))
+        cut = min(cut - 1, cut * MAX_TOKENS // count_o200k_tokens(text[:cut]))
     return text[:cut] + TRUNCATION_MARKER
 
 
