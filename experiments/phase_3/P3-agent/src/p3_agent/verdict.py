@@ -475,10 +475,11 @@ def _report_hypotheses(rows: Sequence[GradedRow]) -> list[str]:
         return "unresolved" if outcome == "unresolved" else "supported"
 
     def h5(m: str) -> str:
-        rates = {
-            c: mean_of(index, c, [m], lambda r: float(r.is_primary), multi) for c in ("retriever-tool", *TOOL_CELLS)
-        }
-        others = [c for c in TOOL_CELLS if c != "retriever-tool" and not math.isinf(rates[c])]
+        """Against the tool cells but explicit-pointers, a variant of explicit judged by its own contrast (hypothesis
+        4; the user's Gate 1 ruling, 2026-11-28)."""
+        rivals = [c for c in TOOL_CELLS if c not in ("retriever-tool", POINTERS)]
+        rates = {c: mean_of(index, c, [m], lambda r: float(r.is_primary), multi) for c in ("retriever-tool", *rivals)}
+        others = [c for c in rivals if not math.isinf(rates[c])]
         if math.isinf(rates["retriever-tool"]) or not others:
             return "unresolved"
         if min(rates[c] for c in others) < rates["retriever-tool"]:
