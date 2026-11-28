@@ -47,7 +47,7 @@ from p3_agent.task_sets import TaskRow, TaskSets
 from p3_agent.tools import OperationIndex
 from p3_agent.verdict import COST_LOG, MANIFEST, POSTERITY, ROWS, STAGE_3A, STATUS, Manifest, Posterity
 
-CAP_USD = 8.00  # requirement 34, approved at Gate 1
+CAP_USD = 8.50  # requirement 34, approved at Gate 1 (2026-11-28)
 CONVERGE_MODELS = tuple(PINS)
 # The cells that can lead (requirement 24), as decide_screen derives them; the first slice prices converge at their mean
 # per-task cost (requirement 68).

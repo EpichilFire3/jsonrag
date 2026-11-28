@@ -1,5 +1,5 @@
 """The P3-agent card's spend line (.epf3/spec/p3-agent-card.md, Addendum 1 requirement 64; ticket #107 criterion 8):
-expected spend about USD 7.5 to 8, the hard cap USD 8.00, and one pause for the cap likely.
+expected spend about USD 7.5 to 8, the hard cap USD 8.50 (raised from 8.00 at Gate 1), and a pause for the cap.
 
 The card is the P3-agent section of docs/research/json-rag/experiments.md, read by its path in the checkout. The section
 is the "Experiment:" heading whose section holds the line "Slug: P3-agent", up to the next heading of the same or a
@@ -50,7 +50,7 @@ def read_card_section():
     "fact",
     [
         pytest.param(r"7\.5\s*(?:to|-)\s*8\b", id="expected-spend-about-usd-7-5-to-8"),
-        pytest.param(r"8\.00", id="hard-cap-usd-8-00"),
+        pytest.param(r"8\.50", id="hard-cap-usd-8-50"),
         pytest.param(r"\bpause", id="likely-pause-at-the-cap"),
     ],
 )

@@ -10,7 +10,7 @@ caller is `main`, the one command that starts the recorded run and resumes it:
     python -m p3_agent.recorded_run [--cap USD]
     python -m p3_agent.recorded_run --end
 
-The run is written in `results/`, under USD 8.00 unless `--cap` raises it; a resume with no `--cap` keeps the cap in
+The run is written in `results/`, under USD 8.50 unless `--cap` raises it; a resume with no `--cap` keeps the cap in
 force (the manifest's). A resume on a commit other than the one the run began at is refused. The key is read into this process only. The
 same command after a pause resumes: a cap pause resumes only under a cap raised with `--cap`, and a drift pause never
 resumes. `--end` is the user's other choice at any pause: the run is marked stopped, keeps its rows and chooses
@@ -235,7 +235,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--cap",
         type=float,
         default=None,
-        help="the cap in force (default: the run's own, USD 8.00 at a start); a cap pause resumes under a raise",
+        help="the cap in force (default: the run's own, USD 8.50 at a start); a cap pause resumes under a raise",
     )
     parser.add_argument("--end", action="store_true", help="end the paused run, keeping its rows")
     arguments = parser.parse_args(argv)

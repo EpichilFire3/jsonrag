@@ -1582,10 +1582,11 @@ the verdict, decides P3.
 
 ## Spend
 
-Hard cap USD 8.00 of logged cost, approved at Gate 1 before the run (req. 34). Expected spend is about USD 7.5 to 8 (about 4.5
-low, about 14 unconstrained worst case), so one pause for the cap is likely; the posterity stage adds about USD 0.10 to 0.35.
+Hard cap USD 8.50 of logged cost, approved at Gate 1 before the run (req. 34; raised from 8.00 at Gate 1, 2026-11-28).
+Expected spend is about USD 7.5 to 8 (about 4.5 low, about 14 unconstrained worst case), so a pause for the cap is possible
+but no longer likely; the posterity stage adds about USD 0.10 to 0.35.
 Expected wall clock is about 5 to 6 hours, at most about 11, posterity adding about 15 minutes (req. 64). The cap in force is
-USD 8.00 unless the user raised it at a pause. The run never raises its own cap (req. 67). Every paid call's cost is logged with
+USD 8.50 unless the user raised it at a pause. The run never raises its own cap (req. 67). Every paid call's cost is logged with
 model and provider; the OpenRouter balance is read before the run and after billing settles and both numbers go in the verdict
 (req. 39).
 
@@ -1666,7 +1667,7 @@ decision from the recorded rows with no calls. Gate 2: the user rules on VERDICT
 
 ## Budget
 
-USD 8.00 hard cap (Spend); about 5 to 6 hours wall clock expected, at most about 11; the machine stays usable during the run.
+USD 8.50 hard cap (Spend); about 5 to 6 hours wall clock expected, at most about 11; the machine stays usable during the run.
 
 ## Out of bounds
 

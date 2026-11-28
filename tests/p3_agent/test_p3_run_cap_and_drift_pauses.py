@@ -288,6 +288,11 @@ def test_raised_cap_stands_when_a_later_pause_is_resumed_with_no_cap_given(raise
     assert (outcome.state, outcome.reason, len(read_cost_rows(paused.directory))) == ("paused", "cap", 136)
 
 
+def test_first_start_with_no_cap_runs_under_the_gate_1_cap(tmp_path):
+    # Gate 1 (spec Addendum 5, requirement 75): the hard cap is USD 8.50.
+    assert cap_in_force(tmp_path, None) == pytest.approx(8.50)
+
+
 def test_raised_cap_is_the_cap_in_force_after_a_later_pause(raised_then_provider_paused):
     assert cap_in_force(raised_then_provider_paused.directory, None) == pytest.approx(RAISED_CAP)
 
