@@ -19,6 +19,7 @@ from jsonrag.remote import (
     SpendMeter,
     _send_json,
 )
+from jsonrag.stage_limits import paid_call
 from jsonrag_eval import pinned
 from jsonrag_eval.pinned import PINS, Completion, OffPinProvider, Pin, ResponseCache, RunPaused, ToolCall, Usage
 from jsonrag_eval.routing import (
@@ -176,6 +177,11 @@ class ChatClient:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
         if self._cache and (cached := self._cache.get(self._url, body, tag)) is not None:
             return cached.model_copy(update={"from_cache": True})
+        with paid_call():  # a stage limit never interrupts between the provider billing the request and the cache
+            return self._send(body, tag)
+
+    def _send(self, body: dict[str, JsonValue], tag: str) -> Completion:
+        """Sends the request and caches the reply (the second half of `call`)."""
         sent_at = datetime.now(UTC).isoformat(timespec="seconds")
         started = time.monotonic()
         attempts = 0

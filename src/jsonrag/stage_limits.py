@@ -5,7 +5,8 @@ import _thread
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from types import TracebackType
 from typing import Literal, Self
 
@@ -25,6 +26,32 @@ class RunPaused(Exception):
         self.stage = stage
 
 
+class _PaidCalls:
+    """The paid calls in flight, and whether a watchdog's interrupt waits for them."""
+
+    lock = threading.Lock()
+    in_flight = 0
+    is_interrupt_held = False
+
+
+@contextmanager
+def paid_call() -> Iterator[None]:
+    """Held by a client from the moment a paid request is sent until its reply is cached. A watchdog's interrupt that
+    falls due inside it waits for the call to end, so a pause lands between calls or after the reply is cached and a
+    resume never sends, and pays for, the same request again (spec requirement 47)."""
+    with _PaidCalls.lock:
+        _PaidCalls.in_flight += 1
+    try:
+        yield
+    finally:
+        with _PaidCalls.lock:
+            _PaidCalls.in_flight -= 1
+            is_due = _PaidCalls.in_flight == 0 and _PaidCalls.is_interrupt_held
+            _PaidCalls.is_interrupt_held = False
+        if is_due:
+            _thread.interrupt_main()
+
+
 def wall_clock_limit(projection_seconds: float) -> float:
     """The limit of a stage from its projection; on a resume the projection is of the work still to do."""
     return projection_seconds * WALL_CLOCK_FACTOR
@@ -32,7 +59,8 @@ def wall_clock_limit(projection_seconds: float) -> float:
 
 class StageLimits:
     """Held around a stage. The stage calls `progress` as it works; a call past the limit or the stall time raises
-    RunPaused. A stage inside one long step makes no calls, so a watchdog thread interrupts the main thread for it. With
+    RunPaused. A stage inside one long step makes no calls, so a watchdog thread interrupts the main thread for it, never
+    inside a `paid_call`: it waits for the reply to be cached. With
     no limit (the first slice, before any projection exists) only the stall rule applies."""
 
     def __init__(
@@ -55,6 +83,7 @@ class StageLimits:
 
     def __enter__(self) -> Self:
         self.started = self.last_progress = self.clock()
+        _PaidCalls.is_interrupt_held = False
         self.watchdog.start()
         return self
 
@@ -83,5 +112,9 @@ class StageLimits:
         while not self.done.wait(self.poll_seconds):
             if reason := self.find_overrun():
                 self.reason = reason
-                _thread.interrupt_main()
+                with _PaidCalls.lock:
+                    if _PaidCalls.in_flight:
+                        _PaidCalls.is_interrupt_held = True  # `paid_call` interrupts when its call ends
+                    else:
+                        _thread.interrupt_main()
                 return
