@@ -36,7 +36,8 @@ from p3_run_fixtures import (
 
 from jsonrag.run_start import RunStartFailed
 from jsonrag.stage_limits import RunPaused
-from p3_agent.run import CONVERGE_DECISION, SCREEN_DECISION, P3Run
+from p3_agent.run import CONVERGE_DECISION, SCREEN_DECISION, P3Run, cap_in_force, load_rows
+from p3_agent.verdict import ROWS
 
 pytestmark = pytest.mark.usefixtures("no_hosted_endpoint")
 
@@ -217,3 +218,77 @@ def test_drift_pause_ended_leaves_no_decision(drift_paused_mid_screen):
     reopen(drift_paused_mid_screen, flat(TASK_COST)).end()
     directory = drift_paused_mid_screen.directory
     assert [(directory / name).exists() for name in (SCREEN_DECISION, CONVERGE_DECISION)] == [False, False]
+
+
+# Resume paths (the user's second scope addition, part of this ticket; requirement 67, Verification).
+#
+# A rows file whose final line was cut short, as an interrupt mid-append leaves it, still resumes and pays no call twice:
+# the cut row's call was paid and its reply cached, so the resume rebuilds it at no cost. From the cap pause (128 calls,
+# USD 8.00) with the 128th row cut, a resume under USD 8.50 pays calls 129 to 136, the 136th reaching the raised cap:
+# 136 calls logged and 136 rows, one a slot. Had the cut row's call been paid again, the cap would be reached with 135.
+#
+# A cap the user raised stands at a later resume with no cap given. From the cap pause, a resume under USD 8.50 whose
+# 4th sent call finds the pinned provider down pays 3 calls (131 logged, USD 8.1875) and pauses for the provider; a
+# resume with no cap then runs under USD 8.50 and pauses at the cap at the 136th call. Under USD 8.00 it would stop at
+# its first call, 131 logged.
+
+RAISED_CAP = 8.5
+# Above the first cap (USD 8.00) and not above the raised one in force (USD 8.50).
+BETWEEN_THE_CAPS = 8.25
+
+
+def cut_final_row_short(directory):
+    """The rows file as an interrupt mid-append leaves it: its final line cut halfway, with no line end."""
+    path = directory / ROWS
+    lines = path.read_text(encoding="utf-8").splitlines()
+    last = lines[-1]
+    path.write_text("\n".join(lines[:-1]) + "\n" + last[: len(last) // 2], encoding="utf-8")
+    return path
+
+
+def slot_keys(rows):
+    """Each row's cell, model and task."""
+    return {(row.agent.cell, row.agent.model, row.agent.task) for row in rows}
+
+
+@pytest.fixture
+def raised_then_provider_paused(cap_paused):
+    """The cap pause resumed under USD 8.50, paused again by the pinned provider down at its 4th sent call."""
+    cap_paused.second = reopen(cap_paused, provider_down_at(4, CAP_TASK_COST), cap=RAISED_CAP).run()
+    return cap_paused
+
+
+def test_load_rows_drops_a_final_line_cut_short(cap_paused):
+    rows = load_rows(cut_final_row_short(cap_paused.directory))
+    assert len(rows) == 127
+
+
+def test_load_rows_rewrites_the_file_without_the_cut_line(cap_paused):
+    path = cut_final_row_short(cap_paused.directory)
+    load_rows(path)
+    assert (len(read_rows(cap_paused.directory)), path.read_text(encoding="utf-8").endswith("\n")) == (127, True)
+
+
+def test_resume_after_a_row_cut_short_reaches_the_raised_cap_with_no_call_paid_twice(cap_paused):
+    cut_final_row_short(cap_paused.directory)
+    outcome = reopen(cap_paused, flat(CAP_TASK_COST), cap=RAISED_CAP).run()
+    rows = read_rows(cap_paused.directory)
+    observed = (outcome.state, outcome.reason, len(read_cost_rows(cap_paused.directory)), len(rows))
+    assert (observed, len(slot_keys(rows))) == (("paused", "cap", 136, 136), 136)
+
+
+def test_raised_cap_stands_when_a_later_pause_is_resumed_with_no_cap_given(raised_then_provider_paused):
+    paused = raised_then_provider_paused
+    outcome = reopen(paused, flat(CAP_TASK_COST)).run()
+    assert (outcome.state, outcome.reason, len(read_cost_rows(paused.directory))) == ("paused", "cap", 136)
+
+
+def test_raised_cap_is_the_cap_in_force_after_a_later_pause(raised_then_provider_paused):
+    assert cap_in_force(raised_then_provider_paused.directory, None) == pytest.approx(RAISED_CAP)
+
+
+def test_explicit_cap_not_above_the_raised_cap_in_force_is_refused_at_a_cap_pause(cap_paused):
+    reopen(cap_paused, flat(CAP_TASK_COST), cap=RAISED_CAP).run()
+    with pytest.raises(RunStartFailed):
+        reopen(cap_paused, flat(CAP_TASK_COST), cap=BETWEEN_THE_CAPS).run()
+    assert len(read_cost_rows(cap_paused.directory)) == 136
