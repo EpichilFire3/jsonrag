@@ -218,9 +218,8 @@ class P3Run:
         return self.cap - self.cost_log.total
 
     def run(self) -> decision.RunStatus:
-        """RunStartFailed (a failed check, or a cap pause resumed under the same cap) and PreflightFailed propagate
-        before any paid call."""
-        self.start()
+        """RunStartFailed (a check that refuses, or a cap pause resumed under the same cap) and PreflightFailed propagate
+        before any paid call; a failed free check, at a resume as at a start, is a pause."""
         steps: dict[Step, Callable[[], None]] = {
             "preflight": self.run_preflight,
             "stage 3a": lambda: self.pieces.run_stage_3a(self.directory / STAGE_3A),
@@ -233,6 +232,7 @@ class P3Run:
             "verdict": self.write_verdict,
         }
         try:
+            self.start()
             for step in STEPS:
                 if step in self.progress.finished:
                     continue
@@ -274,6 +274,8 @@ class P3Run:
                     "cap",
                     f"the run paused ({record.reason}) under USD {self.manifest.cap_usd:.2f}; it resumes under a raised cap",
                 )
+            # a check that fails inside the resume pauses the run again, in the stage it was paused in
+            self.step = cast(Step, record.stage)
             self.resumed = resume_run(
                 pause_path,
                 self.pieces.verify_corpus,
