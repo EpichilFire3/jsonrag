@@ -156,7 +156,9 @@ def test_resumed_task_answers_calls_already_made_from_the_cache(
 
 
 @pytest.mark.usefixtures("paused_mid_loop")
-def test_resumed_task_pays_no_call_twice(tmp_path, provider_stub, build_completion_body, kennels_index, read_logged_costs):
+def test_resumed_task_pays_no_call_twice(
+    tmp_path, provider_stub, build_completion_body, kennels_index, read_logged_costs
+):
     answer_plan(provider_stub, build_completion_body)
     run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
     assert read_logged_costs(tmp_path / "costs.tsv") == pytest.approx([0.25, 0.5])

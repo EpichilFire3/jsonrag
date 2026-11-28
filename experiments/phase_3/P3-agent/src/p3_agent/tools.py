@@ -4,23 +4,28 @@ P2 measured. Every refusal is an error message naming the problem, handed back t
 
 from collections.abc import Callable, Sequence
 from functools import cached_property
+from typing import NamedTuple
+from urllib.parse import unquote
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from jsonrag.contracts import UnitGraph, UnitRecord
-from jsonrag.provisional import Ranked
 from jsonrag_eval.clients import ToolSpec
 from jsonrag_eval.pinned import ToolCall
 from p1_retrieval.chunkers import count_o200k_tokens
-from p1_retrieval.contracts import Cell
-from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
-from p1_retrieval.retrievers import RetrieverLevel
-from p2_assembly.operation import BUDGETS, LINE, _Passes, render_operation
+from p1_retrieval.indexes import Embeddings
+from p2_assembly.operation import LINE, _Passes, render_operation
 from p2_assembly.serialisations import Serialisation, write
+from p3_agent.lists import PER_RESULT, SERIALISATION, format_stub, render_default
+from p3_agent.stage_3a import CORE, Retrieval
 
-CORE = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none", retriever="dense", filter="off")
 LINES = 10
-PER_RESULT = BUDGETS["budgeted-4k"]
+NO_OPERATIONS = "No operations found."
+
+
+class ToolAnswer(NamedTuple):
+    text: str
+    is_error: bool
 
 
 class ToolError(Exception):
@@ -35,19 +40,12 @@ class OperationIndex:
     def __init__(self, graph: UnitGraph, vectors: Embeddings, serialisation: Serialisation = "unquoted") -> None:
         self.graph = graph
         self.serialisation = serialisation
-        self._vectors = vectors
-        self._piece = Piece(Build.of(CORE), graph, 0)
-        self._scope = Scope([self._piece])
+        self._retrieval = Retrieval(CORE, vectors.embedder, vectors.cache, lambda _: graph)
+        self._scope = self._retrieval.scope_of((graph.document,))
         units = {unit.id: unit for unit in graph.units}
         self._operations = [units[segment.units[0]] for segment in self._scope.segments]
         self._pointers = [unit.id.partition("#")[2] for unit in self._operations]
         self._by_pointer = dict(zip(self._pointers, self._operations, strict=True))
-
-    def _stub(self, unit: UnitRecord) -> str:
-        """Method, path and summary: all a list or a tool shows of an operation with no sendable render."""
-        node = self.graph.resolve(unit.id.partition("#")[2])
-        summary = node.get("summary") if isinstance(node, dict) else None
-        return f"{unit.display_name} {summary}" if isinstance(summary, str) and summary else unit.display_name
 
     def _is_admitted(self, unit: UnitRecord, method: str | None, tag: str | None) -> bool:
         if method and unit.display_name.partition(" ")[0].casefold() != method.casefold():
@@ -58,26 +56,21 @@ class OperationIndex:
         tags = node.get("tags") if isinstance(node, dict) else None
         return isinstance(tags, list) and any(isinstance(t, str) and t.casefold() == tag.casefold() for t in tags)
 
-    def _rank(self, level: RetrieverLevel, query: str, candidates: Sequence[int]) -> list[Ranked]:
-        if level == "dense":
-            self._vectors.fill([text for entry in self._piece.texts for text in entry], "document")
-            self._vectors.fill([query], "query")
-        return self._scope.search(level, self._vectors.view(None)).retrieve(
-            query, LINES, candidates=candidates, explicit=(), extracted=()
-        )
-
     def find(self, query: str, method: str | None, tag: str | None) -> list[str]:
         """Up to 10 operations ranked by the retrieval core, among those with the method and the tag when given."""
         candidates = [i for i, unit in enumerate(self._operations) if self._is_admitted(unit, method, tag)]
-        ranked = self._rank("dense", query, candidates) if candidates else []
-        return [f"{self._pointers[hit.position]} {self._stub(self._operations[hit.position])}" for hit in ranked]
+        ranked = self._retrieval.rank_text(self._scope, "dense", query, LINES, candidates) if candidates else []
+        return [
+            f"{self._pointers[hit.position]} {format_stub(self.graph, self._operations[hit.position].id)}"
+            for hit in ranked
+        ]
 
     def search(self, query: str) -> list[str]:
         """Up to 10 operations ranked by bm25-ident over the same operation texts. bm25 ranks every candidate, one
         that matches nothing last at score 0, and a lexical search does not list those."""
-        ranked = self._rank("bm25-ident", query, range(len(self._operations)))
+        ranked = self._retrieval.rank_text(self._scope, "bm25-ident", query, LINES, range(len(self._operations)))
         return [
-            f"{self._pointers[hit.position]} {self._stub(self._operations[hit.position])}"
+            f"{self._pointers[hit.position]} {format_stub(self.graph, self._operations[hit.position].id)}"
             for hit in ranked
             if hit.score > 0
         ]
@@ -89,19 +82,43 @@ class OperationIndex:
         unit = self._by_pointer.get(operation_id.removeprefix("#"))
         if unit is None:
             raise ToolError(f"there is no operation with id {operation_id}")
-        render = render_operation(self.graph, unit.id, "pointers" if is_pointers else "budgeted-4k")
-        written = render[self.serialisation]
-        return self._stub(unit) if written.tokens is None or written.is_over_the_line else written.text
+        if is_pointers or self.serialisation != SERIALISATION:
+            render = render_operation(self.graph, unit.id, "pointers" if is_pointers else "budgeted-4k")
+            written = render[self.serialisation]
+        else:
+            written = render_default(self.graph, unit.id)
+        if written.tokens is None or written.is_over_the_line:
+            return format_stub(self.graph, unit.id)
+        return written.text
+
+    @cached_property
+    def _components(self) -> frozenset[str]:
+        """The pointers the document's references point at, which is what a $ref or an $omitted marker names."""
+        found: set[str] = set()
+        pending = [self.graph.resolve("")]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, dict):
+                ref = node.get("$ref")
+                if isinstance(ref, str) and ref.startswith("#"):
+                    found.add(unquote(ref[1:]))
+                pending.extend(node.values())
+            elif isinstance(node, list):
+                pending.extend(node)
+        return frozenset(found)
 
     def expand(self, pointer: str) -> str:
         """One component as P2 expands an operation: the deepest pass under 4k, or the component unexpanded when even
-        that is over; only its pointer when it is over the line. P2 renders operations only, so its passes and writer
-        are used directly."""
+        that is over; only its pointer when it is over the line. Only what a reference points at is answered: any other
+        pointer would hand back the whole specification or an operation's own render. P2 renders operations only, so
+        its passes and writer are used directly."""
         at = pointer.removeprefix("#")
+        if at not in self._components:
+            raise ToolError(f"the pointer {pointer} is not a component an operation refers to")
         try:
             node = self.graph.resolve(at)
-        except LookupError:
-            raise ToolError(f"the pointer {pointer} does not resolve") from None
+        except LookupError as missing:
+            raise ToolError(f"the pointer {pointer} does not resolve") from missing
         passes = iter(_Passes(self.graph, node))
         kept = f"#{at}\n{write(next(passes).tree, self.serialisation)}"
         tokens = count_o200k_tokens(kept)
@@ -169,20 +186,16 @@ def describe_tool(name: str) -> ToolSpec:
     return ToolSpec(name=name, description=description, parameters=schema)
 
 
-def _format(lines: Sequence[str]) -> str:
-    return "\n".join(lines) if lines else "No operations found."
-
-
 def _run(arguments: _Arguments, index: OperationIndex, build_list: Callable[[str], str], is_pointers: bool) -> str:
     match arguments:
         case FindArguments(query=query, method=method, tag=tag):
-            return _format(index.find(query, method, tag))
+            return "\n".join(index.find(query, method, tag)) or NO_OPERATIONS
         case GetArguments(id=operation_id):
             return index.render(operation_id, is_pointers)
         case ExpandArguments(pointer=pointer):
             return index.expand(pointer)
         case SearchArguments(query=query):
-            return _format(index.search(query))
+            return "\n".join(index.search(query)) or NO_OPERATIONS
         case RetrieveArguments(query=query):
             return build_list(query)
     raise AssertionError(f"no tool runs {arguments!r}")
@@ -195,18 +208,18 @@ def answer_call(
     build_list: Callable[[str], str],
     *,
     is_pointers: bool = False,
-) -> tuple[str, bool]:
+) -> ToolAnswer:
     """The text that goes back to the model for one call, and whether it is an error. A call to a tool the cell lacks
     is an error like any other. build_list is the budgeted list implicit injects, which retriever-tool returns."""
     if call.name not in tools:
-        return f"Error: there is no tool named {call.name}.", True
+        return ToolAnswer(f"Error: there is no tool named {call.name}.", True)
     arguments_model, _ = TOOLS[call.name]
     try:
         arguments = arguments_model.model_validate_json(call.arguments)
     except ValidationError as invalid:
         problems = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}" for e in invalid.errors())
-        return f"Error: the arguments of {call.name} are not valid: {problems}", True
+        return ToolAnswer(f"Error: the arguments of {call.name} are not valid: {problems}", True)
     try:
-        return _run(arguments, index, build_list, is_pointers), False
+        return ToolAnswer(_run(arguments, index, build_list, is_pointers), False)
     except ToolError as missing:
-        return f"Error: {missing}", True
+        return ToolAnswer(f"Error: {missing}", True)
