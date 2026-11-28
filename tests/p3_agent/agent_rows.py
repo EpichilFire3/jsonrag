@@ -25,6 +25,7 @@ Every row costs USD 0.0005; each model is served by a provider of its own (PROVI
 """
 
 from p3_agent.decision import DEEPSEEK, GEMMA, GPT_OSS, GradedRow, RunStatus
+from p3_agent.plan_grading import PlanGrade
 
 LEAD = "hybrid"
 IMPLICIT = "implicit"
@@ -111,20 +112,24 @@ def as_tasks(missed):
 def build_row(stage, task, cell, model, workload, style, is_success, **fields):
     """One graded row: finished, 2 tool calls, 1 selected, the base tokens and calls unless fields give others."""
     prompt, output = fields.pop("tokens", BASE_TOKENS)
-    return GradedRow(
-        stage=stage,
-        task=task,
+    grade = PlanGrade(
         cell=cell,
-        serialisation=fields.pop("serialisation", "unquoted"),
         model=model,
+        task=task,
+        tool_calls=2,
+        is_finished=True,
+        gold=fields.pop("gold", 1),
+        selected=1,
+        extras=0,
+        is_success=is_success,
+    )
+    return GradedRow(
+        grade=grade,
+        stage=stage,
+        serialisation=fields.pop("serialisation", "unquoted"),
         workload=workload,
         style=style,
-        gold=fields.pop("gold", 1),
         is_repeat=fields.pop("is_repeat", False),
-        is_finished=True,
-        is_success=is_success,
-        selected=1,
-        tool_calls=2,
         llm_calls=fields.pop("llm_calls", BASE_CALLS),
         prompt_tokens=prompt,
         output_tokens=output,
