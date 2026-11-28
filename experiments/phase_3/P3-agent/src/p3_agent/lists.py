@@ -8,13 +8,18 @@ from typing import Literal, NamedTuple, cast
 from jsonrag.contracts import UnitGraph
 from p1_retrieval.chunkers import count_o200k_tokens
 from p2_assembly.operation import BUDGETS, Policy, Render, find_operation, render_operation
+from p2_assembly.serialisations import Serialisation
 
 PER_RESULT = BUDGETS["budgeted-4k"]
 LIST_BUDGETS = (4_000, 8_000, 16_000)
+SELECTABLE_BUDGETS = (4_000, 8_000)  # 16k is measured and reported, never chosen (requirement 57)
+SizeClass = Literal["small", "large"]
+SIZE_CLASSES: tuple[SizeClass, ...] = ("small", "large")
+SMALL_MAX_OPERATIONS = 100  # fixed in the card before the run (requirement 58)
 K = 10  # P1's operating point, where P2 measured list costs
 Rule = Literal["rank-greedy", "equal-split"]
 RULES: tuple[Rule, ...] = ("rank-greedy", "equal-split")
-SERIALISATION = "unquoted"
+SERIALISATION: Serialisation = "unquoted"
 
 
 class Entry(NamedTuple):
@@ -25,6 +30,11 @@ class Entry(NamedTuple):
     text: str
     render: Render | None
     is_flagged: bool = False
+
+
+def size_class(graph: UnitGraph) -> SizeClass:
+    operations = sum(unit.type == "operation" for unit in graph.units)
+    return "small" if operations <= SMALL_MAX_OPERATIONS else "large"
 
 
 def format_stub(graph: UnitGraph, operation_id: str) -> str:
@@ -47,18 +57,20 @@ def _share_policy(budget: int) -> Iterator[Policy]:
         del BUDGETS[name]
 
 
-def render_default(graph: UnitGraph, operation_id: str) -> Render:
+def render_default(graph: UnitGraph, operation_id: str, serialisation: Serialisation = SERIALISATION) -> Render:
     """Requirement 4: inline-stub, or budgeted-4k when inline-stub is over the per-result budget. A budgeted render
     over its budget is the operation unexpanded, flagged by `is_over_budget`."""
-    stub = render_operation(graph, operation_id, "inline-stub")[SERIALISATION]
+    stub = render_operation(graph, operation_id, "inline-stub")[serialisation]
     if stub.fits(PER_RESULT) or stub.tokens is None:
         return stub
-    return render_operation(graph, operation_id, "budgeted-4k")[SERIALISATION]
+    return render_operation(graph, operation_id, "budgeted-4k")[serialisation]
 
 
-def render_share(graph: UnitGraph, operation_id: str, share: int) -> Render:
+def render_share(
+    graph: UnitGraph, operation_id: str, share: int, serialisation: Serialisation = SERIALISATION
+) -> Render:
     with _share_policy(share) as policy:
-        return render_operation(graph, operation_id, policy)[SERIALISATION]
+        return render_operation(graph, operation_id, policy)[serialisation]
 
 
 def _entry(graph: UnitGraph, operation_id: str, render: Render) -> Entry:
@@ -68,15 +80,22 @@ def _entry(graph: UnitGraph, operation_id: str, render: Render) -> Entry:
     return Entry(operation_id, render.text, render, render.is_over_budget)
 
 
-def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule) -> list[Entry]:
+def build_list(
+    graph: UnitGraph,
+    ranking: Sequence[str],
+    budget: int,
+    rule: Rule,
+    serialisation: Serialisation = SERIALISATION,
+) -> list[Entry]:
     """The top K of the ranking as entries, in rank order. Rank-greedy renders each result up to the per-result budget
     while it fits what is left of the list budget; that result and every later one is a stub. Equal split gives each
     result budget // K; a result whose unexpanded render exceeds its share is a stub. An operation with no render
-    (over the line or the node cap) is a stub and costs its line. Stubs count against the budget, and the list never exceeds it."""
+    (over the line or the node cap) is a stub and costs its line. Stubs count against the budget, and the list never exceeds it.
+    The renders are in `serialisation`: unquoted by default, minified for the minified cell (requirement 27)."""
     top = ranking[:K]
     if rule == "equal-split":
         share = budget // K
-        shares = [render_share(graph, op, share) for op in top]
+        shares = [render_share(graph, op, share, serialisation) for op in top]
         return [
             Entry(op, format_stub(graph, op), None) if render.is_over_budget else _entry(graph, op, render)
             for op, render in zip(top, shares, strict=True)
@@ -86,7 +105,7 @@ def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule
     entries: list[Entry] = []
     left = budget
     for position, op in enumerate(top):
-        entry = _entry(graph, op, render_default(graph, op))
+        entry = _entry(graph, op, render_default(graph, op, serialisation))
         cost = cast(int, entry.render.tokens) if entry.render is not None else count_o200k_tokens(entry.text)
         # A render must leave room for the stubs of every result after it, so the list never exceeds its budget.
         if cost + sum(stub_costs[position + 1 :]) > left:

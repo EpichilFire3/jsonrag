@@ -79,6 +79,15 @@ class OperationIndex:
         """The operation's default render: P2's budgeted-4k, whose deepest pass under 4k is the inline-stub render
         whenever that fits and which is the operation unexpanded when even that is over. With is_pointers, the
         pointers render. An operation with no text or over the line is its stub."""
+        text, _ = self._render(operation_id, is_pointers)
+        return text
+
+    def is_flagged(self, operation_id: str, is_pointers: bool = False) -> bool:
+        """Whether render() sends the operation unexpanded because it is over the per-result budget before any
+        expansion (requirement 4): the one the row records as flagged."""
+        return self._render(operation_id, is_pointers)[1]
+
+    def _render(self, operation_id: str, is_pointers: bool) -> tuple[str, bool]:
         unit = self._by_pointer.get(operation_id.removeprefix("#"))
         if unit is None:
             raise ToolError(f"there is no operation with id {operation_id}")
@@ -88,8 +97,8 @@ class OperationIndex:
         else:
             written = render_default(self.graph, unit.id)
         if written.tokens is None or written.is_over_the_line:
-            return format_stub(self.graph, unit.id)
-        return written.text
+            return format_stub(self.graph, unit.id), False
+        return written.text, written.is_over_budget
 
     @cached_property
     def _components(self) -> frozenset[str]:
