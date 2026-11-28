@@ -52,28 +52,28 @@ def find_references(node: JsonValue) -> Iterator[str]:
 
 
 def measure_chain(graph: UnitGraph, node: JsonValue) -> int:
-    """The most reference hops from node to a reference site, breadth first: the sites in node are hop 1, the sites in
-    what they point at hop 2, and so on. Each pointer is followed once, at the first hop it is met, so a reference back
-    to a component already reached (a cycle) or one that does not resolve counts as its hop and is not followed. This is
-    not P2's measure (p2_assembly.tasks._measure_chain_depth), which takes the longest simple chain: that search is
-    exponential on a shared, cyclic component graph, and on stripe_spec3.json, where one operation reaches about 900
-    components, it never ends. Here each pointer is resolved and read once."""
+    """The deepest reference chain from node (P3-agent spec, requirement 71), as breadth-first reference levels: the
+    number of levels that reach a component not yet seen, the components node refers to being level 1, those they refer
+    to level 2, and so on. One visited set serves the whole document, so a reference back to a component already reached
+    (a cycle) or one that does not resolve adds no level and is not followed. This is not P2's measure
+    (p2_assembly.tasks._measure_chain_depth), the longest simple chain: that search is exponential on a shared, cyclic
+    component graph, and on stripe_spec3.json, where one operation reaches about 900 components, it never ends. Here
+    each pointer is resolved and read once."""
     seen: set[str] = set()
     level, depth = [node], 0
     while level:
-        pointers = [pointer for item in level for pointer in find_references(item)]
-        if not pointers:
-            break
-        depth += 1
-        level = []
-        for pointer in pointers:
+        reached = []
+        for pointer in (pointer for item in level for pointer in find_references(item)):
             if pointer in seen:
                 continue
             seen.add(pointer)
             try:
-                level.append(graph.resolve(pointer))
+                reached.append(graph.resolve(pointer))
             except LookupError:
                 continue
+        if reached:
+            depth += 1
+        level = reached
     return depth
 
 
