@@ -44,6 +44,7 @@ from p3_run_fixtures import (
     build_harness,
     build_pieces,
     build_task_sets,
+    first_start_cap,
     flat,
     new_observed,
     provider_down_at,
@@ -74,6 +75,7 @@ def build_reporting_run(directory, index, harness, charge, observed, reports, ch
     task_sets = build_task_sets()
     pieces = build_pieces(directory, index, harness, task_sets, observed, charge=charge, check_drift=check_drift)
     clock = RunClock()
+    cap = first_start_cap(directory, cap)
     return P3Run(directory, task_sets, pieces, clock=clock, sleep=clock.wait_out, report=reports.append, **cap)
 
 
