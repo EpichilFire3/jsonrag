@@ -268,11 +268,14 @@ Modules are listed at module level, not file level.
 - `experiments/phase_3/P3-agent/`: the P3-agent card's research code, a
   uv workspace member (distribution `p3-agent`, package `p3_agent`) that
   imports the evaluation package's queries, P1's partitions and P2's
-  operation renders and request-input rule, and is never imported by the
-  product. `task_sets` draws the agent task sets by a recorded seed from
+  operation renders, request-input rule and phase 0 grader wrapper, and is
+  never imported by the product. `task_sets` draws the agent task sets by a recorded seed from
   the queries eligible as agent tasks (screen and converge, W-GURU and
   W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
-  queries with their gold operations and equivalents. `lists` builds a
+  queries with their gold operations and equivalents. `plan_grading`
+  grades an agent's final plan against a task's gold operations with
+  phase 0's grader, at tool-call limits 8 and 15, and builds the success
+  curve over limits 1 to 15 per cell and model. `lists` builds a
   ranked list under a list budget by one division rule (rank-greedy or
   equal split, k = 10) from P2's own renders; `spec_card` builds the
   spec card; `stage_3a` measures gold-operation and gold-field
