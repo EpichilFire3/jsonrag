@@ -359,7 +359,6 @@ def test_verdict_reports_hypothesis_4_as_unresolved_when_its_contrast_cannot_sep
     assert (bool(lines), any("unresolved" in line for line in lines)) == (True, True)
 
 
-# Hypotheses 5 and 6 are reported with a judgement: supported, not supported or unresolved.
 @pytest.mark.parametrize(
     "phrase",
     [
@@ -377,7 +376,7 @@ TEN_MULTI_OPERATION = frozenset(range(125, 135))
 
 
 @pytest.fixture(scope="module")
-def retriever_level_with_pointers_verdict():
+def pointers_level_verdict():
     """The verdict of a run in which retriever-tool misses ten multi-operation tasks on both screen models that
     explicit, card+tools and hybrid all succeed on (clearly worse against each), and explicit-pointers misses the same
     ten (level with retriever-tool)."""
@@ -385,12 +384,10 @@ def retriever_level_with_pointers_verdict():
     return render_verdict(build_run_rows(screen_misses=misses), VERDICT_STATUS, SPEND)
 
 
-def test_verdict_judges_hypothesis_5_against_the_tool_cells_but_explicit_pointers(
-    retriever_level_with_pointers_verdict,
-):
+def test_verdict_judges_hypothesis_5_against_the_tool_cells_but_explicit_pointers(pointers_level_verdict):
     # Gate 1 (2026-11-28): explicit-pointers is a variant of explicit, judged by hypothesis 4 alone, so retriever-tool
     # level with it is still the weakest tool cell.
-    lines = hypothesis_lines(retriever_level_with_pointers_verdict, "retriever-tool is the weakest")
+    lines = hypothesis_lines(pointers_level_verdict, "retriever-tool is the weakest")
     assert (bool(lines), any("not supported" in line or "unresolved" in line for line in lines)) == (True, False)
 
 

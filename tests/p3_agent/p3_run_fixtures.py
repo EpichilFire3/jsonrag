@@ -72,7 +72,8 @@ OUTPUT_TOKENS = 100
 LISTED = ListedPrices(prompt=1e-05, completion=1e-05)
 TASK_COST = 0.007
 OVER_CAP_TASK_COST = 0.05
-# The fixture runs' cap, apart from the experiment's own (CAP_USD), so their arithmetic stands whatever Gate 1 approves.
+# The cap first_start_cap gives a fixture run started with no cap, so a first start's arithmetic does not rest on the
+# run's own default (CAP_USD); a test that resumes with no cap given reads the manifest's cap, not this one.
 FIXTURE_CAP = 8.0
 # 2^-4: the 128th call brings the log to exactly the fixture cap, USD 8.00.
 CAP_TASK_COST = 0.0625

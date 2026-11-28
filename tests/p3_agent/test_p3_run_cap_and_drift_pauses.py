@@ -4,14 +4,16 @@
 
 Requirement 67: at the cap the run reports the spend so far, the projection for what is left and the stage it paused in;
 the user raises the cap and the run resumes, or ends the run, which keeps its rows, is marked stopped and chooses nothing.
-Verification: spend is checked against the cap in force, USD 8.00 unless the user raised it at a pause. Requirement 70: a
+Verification: spend is checked against the cap in force, the cap the run started under unless the user raised it at a
+pause; a first start with no cap given runs under USD 8.50 (Addendum 5, requirement 75), and the fixture runs here start
+under the fixture cap, USD 8.00, so a raised cap is told apart from both. Requirement 70: a
 drift pause reports which texts moved and by how much, cannot be resumed past, and the user ends the run; the run never
 re-embeds on its own.
 
 Each run is the fixture run of p3_run_fixtures.py (12 screen tasks, 100 converge tasks, one model call a task). At USD
 0.0625 a call (2^-4) the first slice's 128th call brings the log to exactly USD 8.00, the call that reaches the cap returns
-and the next one stops: 128 rows. Resumed under USD 8.50, the 136th call reaches the raised cap, still in the first slice
-of 140 calls. The pinned provider down at the 150th call pauses the screen after 149 rows. The report callable each run
+and the next one stops: 128 rows. A cap of USD c is reached at call 16c, so resumed under USD 8.50 the 136th call
+reaches the raised cap, and under RAISED_CAP, USD 8.25, the 132nd, both still in the first slice of 140 calls. The pinned provider down at the 150th call pauses the screen after 149 rows. The report callable each run
 is given keeps what the run reports.
 
 The projection for what is left at that cap pause is priced as the stage gates price it (requirement 67, "the
@@ -24,13 +26,14 @@ run finishes without it when it does not fit.
 
 A rows file whose final line was cut short, as an interrupt mid-append leaves it, still resumes and pays no call twice:
 the cut row's call was paid and its reply cached, so the resume rebuilds it at no cost. From the cap pause (128 calls,
-USD 8.00) with the 128th row cut, a resume under USD 8.50 pays calls 129 to 136, the 136th reaching the raised cap: 136
-calls logged and 136 rows, one a slot. Had the cut row's call been paid again, the cap would be reached with 135.
+USD 8.00) with the 128th row cut, a resume under USD 8.25 pays calls 129 to 132, the 132nd reaching the raised cap: 132
+calls logged and 132 rows, one a slot. Had the cut row's call been paid again, the cap would be reached with 131.
 
-A cap the user raised stands at a later resume with no cap given. From the cap pause, a resume under USD 8.50 whose
+A cap the user raised stands at a later resume with no cap given. From the cap pause, a resume under USD 8.25 whose
 4th sent call finds the pinned provider down pays 3 calls (131 logged, USD 8.1875) and pauses for the provider; a
-resume with no cap then runs under USD 8.50 and pauses at the cap at the 136th call. Under USD 8.00 it would stop at
-its first call, 131 logged.
+resume with no cap then runs under USD 8.25 and pauses at the cap at the 132nd call. Under the fixture cap, USD 8.00,
+it would stop at its first call, 131 logged; under the run's default at a first start, USD 8.50, it would run on to
+the 136th.
 """
 
 import re
@@ -237,9 +240,10 @@ def test_drift_pause_ended_leaves_no_decision(drift_paused_mid_screen):
     assert [(directory / name).exists() for name in (SCREEN_DECISION, CONVERGE_DECISION)] == [False, False]
 
 
-RAISED_CAP = 8.5
-# Above the first cap (USD 8.00) and not above the raised one in force (USD 8.50).
-BETWEEN_THE_CAPS = 8.25
+# Above the fixture cap (USD 8.00) and apart from the run's default at a first start (USD 8.50); reached at call 132.
+RAISED_CAP = 8.25
+# Above the first cap (USD 8.00) and not above the raised one in force (USD 8.25).
+BETWEEN_THE_CAPS = 8.125
 
 
 def cut_final_row_short(directory):
@@ -258,7 +262,7 @@ def slot_keys(rows):
 
 @pytest.fixture
 def raised_then_provider_paused(cap_paused):
-    """The cap pause resumed under USD 8.50, paused again by the pinned provider down at its 4th sent call."""
+    """The cap pause resumed under USD 8.25, paused again by the pinned provider down at its 4th sent call."""
     cap_paused.second = reopen(cap_paused, provider_down_at(4, CAP_TASK_COST), cap=RAISED_CAP).run()
     return cap_paused
 
@@ -279,13 +283,13 @@ def test_resume_after_a_row_cut_short_reaches_the_raised_cap_with_no_call_paid_t
     outcome = reopen(cap_paused, flat(CAP_TASK_COST), cap=RAISED_CAP).run()
     rows = read_rows(cap_paused.directory)
     observed = (outcome.state, outcome.reason, len(read_cost_rows(cap_paused.directory)), len(rows))
-    assert (observed, len(slot_keys(rows))) == (("paused", "cap", 136, 136), 136)
+    assert (observed, len(slot_keys(rows))) == (("paused", "cap", 132, 132), 132)
 
 
 def test_raised_cap_stands_when_a_later_pause_is_resumed_with_no_cap_given(raised_then_provider_paused):
     paused = raised_then_provider_paused
     outcome = reopen(paused, flat(CAP_TASK_COST)).run()
-    assert (outcome.state, outcome.reason, len(read_cost_rows(paused.directory))) == ("paused", "cap", 136)
+    assert (outcome.state, outcome.reason, len(read_cost_rows(paused.directory))) == ("paused", "cap", 132)
 
 
 def test_first_start_with_no_cap_runs_under_the_gate_1_cap(tmp_path):
@@ -301,4 +305,4 @@ def test_explicit_cap_not_above_the_raised_cap_in_force_is_refused_at_a_cap_paus
     reopen(cap_paused, flat(CAP_TASK_COST), cap=RAISED_CAP).run()
     with pytest.raises(RunStartFailed):
         reopen(cap_paused, flat(CAP_TASK_COST), cap=BETWEEN_THE_CAPS).run()
-    assert len(read_cost_rows(cap_paused.directory)) == 136
+    assert len(read_cost_rows(cap_paused.directory)) == 132

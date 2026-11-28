@@ -6,14 +6,16 @@ run_recorded starts the run in a directory under a cap, resumes it when it pause
 at. A cap pause resumes only under a raised cap, a drift pause never resumes, and ending marks the run stopped. Its pieces
 are the fixture pieces of p3_run_fixtures.py over 12 screen and 100 converge tasks, one model call a task, and the frozen
 sets are the fixture sets; no call leaves the machine and nothing is paid. At USD 0.0625 a call (2^-4) the first slice's
-128th call brings the log to exactly USD 8.00 and the run pauses at the cap with 128 calls paid; under a raised cap of USD
-8.50 it pauses again at its 136th call, still in the first slice of 140. Only paused outcomes are reached: run_recorded
-builds the run on the process's own clock, and a run that finishes waits for billing to settle.
+128th call brings the log to exactly USD 8.00 and the run pauses at the cap with 128 calls paid (the run is started
+under RUN_CAP, USD 8.00, not the run's default at a first start, USD 8.50). A cap of USD c is reached at call 16c, so
+under the raised cap RAISED_CAP, USD 8.25, it pauses again at its 132nd call, still in the first slice of 140. Only
+paused outcomes are reached: run_recorded builds the run on the process's own clock, and a run that finishes waits for
+billing to settle.
 
 A cap the user raised stands when the command runs again with no cap given: from the cap pause, the command under USD
-8.50 whose 4th sent call finds the pinned provider down pays 3 calls (131 logged) and pauses for the provider; run
-again with no cap, it runs under USD 8.50 and pauses at the cap at the 136th call (under USD 8.00 it would stop at its
-first call, 131 logged).
+8.25 whose 4th sent call finds the pinned provider down pays 3 calls (131 logged, USD 8.1875) and pauses for the
+provider; run again with no cap, it runs under USD 8.25 and pauses at the cap at the 132nd call (under USD 8.00 it would
+stop at its first call, 131 logged; under the default USD 8.50 it would run on to the 136th).
 
 A resume on a commit other than the one the run began at is refused before any paid call. The run's commit is the
 manifest's (Pieces.build_manifest); the fixture pieces give "a" x 40, and the resume's pieces give "c" x 40. The resume
@@ -44,7 +46,8 @@ from p3_agent.run import Pieces
 pytestmark = pytest.mark.usefixtures("no_hosted_endpoint")
 
 RUN_CAP = 8.0
-RAISED_CAP = 8.5
+# Above RUN_CAP and apart from the run's default at a first start (USD 8.50); reached at call 132.
+RAISED_CAP = 8.25
 
 
 def fail_on_drift():
@@ -97,14 +100,14 @@ def test_start_command_again_under_the_same_cap_is_refused(cap_paused):
 def test_start_command_again_under_a_raised_cap_resumes_the_run(cap_paused):
     again = command(cap_paused.directory, cap_paused.index, cap_paused.harness, flat(CAP_TASK_COST), RAISED_CAP)
     outcome = again.outcome
-    assert (outcome.state, outcome.reason, len(read_cost_rows(cap_paused.directory))) == ("paused", "cap", 136)
+    assert (outcome.state, outcome.reason, len(read_cost_rows(cap_paused.directory))) == ("paused", "cap", 132)
 
 
 def test_start_command_resumed_pays_no_call_twice(cap_paused):
     command(cap_paused.directory, cap_paused.index, cap_paused.harness, flat(CAP_TASK_COST), RAISED_CAP)
     rows = read_rows(cap_paused.directory)
     distinct = {(row.agent.cell, row.agent.model, row.agent.task) for row in rows}
-    assert (len(rows), len(distinct)) == (136, 136)
+    assert (len(rows), len(distinct)) == (132, 132)
 
 
 def test_start_command_ending_a_cap_pause_marks_the_run_stopped(cap_paused):
@@ -178,7 +181,7 @@ def test_start_command_with_no_cap_keeps_the_cap_raised_at_an_earlier_pause(cap_
     directory, index, harness = cap_paused.directory, cap_paused.index, cap_paused.harness
     command(directory, index, harness, provider_down_at(4, CAP_TASK_COST), RAISED_CAP)
     outcome = command(directory, index, harness, flat(CAP_TASK_COST), None).outcome
-    assert (outcome.state, outcome.reason, len(read_cost_rows(directory))) == ("paused", "cap", 136)
+    assert (outcome.state, outcome.reason, len(read_cost_rows(directory))) == ("paused", "cap", 132)
 
 
 def test_start_command_resumed_on_a_changed_commit_is_refused(cap_paused):

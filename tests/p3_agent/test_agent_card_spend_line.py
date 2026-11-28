@@ -51,8 +51,8 @@ def read_card_section():
     [
         pytest.param(r"7\.5\s*(?:to|-)\s*8\b", id="expected-spend-about-usd-7-5-to-8"),
         pytest.param(r"8\.50", id="hard-cap-usd-8-50"),
-        pytest.param(r"\bpause", id="likely-pause-at-the-cap"),
+        pytest.param(r"\bpause", id="pause-for-the-cap"),
     ],
 )
-def test_agent_card_spend_line_states_the_expected_spend_the_cap_and_the_likely_pause(fact):
+def test_agent_card_spend_line_states_the_expected_spend_the_cap_and_a_pause_for_the_cap(fact):
     assert re.search(fact, read_card_section(), re.IGNORECASE) is not None
