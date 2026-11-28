@@ -177,6 +177,17 @@ def unseparated_hypotheses_verdict():
     return render_verdict(rows, VERDICT_STATUS, SPEND)
 
 
+@pytest.fixture(scope="module")
+def unseparated_pointers_verdict():
+    """The verdict of a run in which explicit-pointers uses fewer tokens than explicit but misses 4 tasks more on both
+    screen models (explicit misses 6 and 2, pointers 10 and 6): inside the margin and not equivalent, so its contrast
+    cannot separate it from explicit and only the success half of hypothesis 4 is in doubt."""
+    misses = {**SCREEN_MISSES, POINTERS: (10, 6)}
+    return render_verdict(
+        build_run_rows(screen_misses=misses, screen_tokens={POINTERS: CHEAPER_10_PERCENT}), VERDICT_STATUS, SPEND
+    )
+
+
 def with_slow_tail(row):
     """The row taking 120 seconds when its task index ends in 9, 12 seconds otherwise: a tenth of every task set, of
     every style and of every workload is slow, so the 50th percentile is 12 and the 95th 120 on any grouping."""
@@ -339,6 +350,27 @@ def test_verdict_reports_each_hypothesis_the_screen_contrasts_cannot_separate_as
 ):
     lines = hypothesis_lines(unseparated_hypotheses_verdict, phrase)
     assert (bool(lines), any("unresolved" in line for line in lines)) == (True, True)
+
+
+def test_verdict_reports_hypothesis_4_as_unresolved_when_its_contrast_cannot_separate_the_cells(
+    unseparated_pointers_verdict,
+):
+    lines = hypothesis_lines(unseparated_pointers_verdict, "explicit-pointers is not clearly worse")
+    assert (bool(lines), any("unresolved" in line for line in lines)) == (True, True)
+
+
+# Hypotheses 5 and 6 are reported with a judgement. The contrasts that judge them are the screen card's open criterion
+# (left to Gate 1), so no case defines them: only that each is reported as supported, not supported or unresolved.
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        pytest.param("retriever-tool is the weakest", id="5-retriever-tool-weakest-tool-cell-on-multi-operation"),
+        pytest.param("gpt-oss-20b gains less from tools", id="6-gpt-oss-gains-less-from-tools-than-deepseek"),
+    ],
+)
+def test_verdict_reports_hypotheses_5_and_6_with_a_judgement(phrase, verdict):
+    lines = hypothesis_lines(verdict, phrase)
+    assert (bool(lines), any("supported" in line or "unresolved" in line for line in lines)) == (True, True)
 
 
 def test_verdict_judges_success_at_limit_8_against_limit_15_when_every_task_finishes_within_both(verdict):
