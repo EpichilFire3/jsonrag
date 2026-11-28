@@ -25,6 +25,7 @@ from agent_rows import (
     EXPLICIT,
     LEAD,
     build_run_rows,
+    converge_of,
 )
 
 from p3_agent.decision import DEEPSEEK, GEMMA, GPT_OSS, decide
@@ -142,35 +143,35 @@ def test_minified_cell_replaces_unquoted_only_when_clearly_better_on_deepseek_an
     effects, runner_up, tokens, serialisation
 ):
     decision = decide(build_run_rows(effects, runner_up=runner_up, tokens=tokens), COMPLETE)
-    assert decision.converge.serialisation == serialisation
+    assert converge_of(decision).serialisation == serialisation
 
 
 @pytest.mark.parametrize(("effects", "tokens", "calls", "seconds", "default"), RANKING)
 def test_converge_choice_follows_the_ranking_of_requirement_30(effects, tokens, calls, seconds, default):
     decision = decide(build_run_rows(effects, tokens=tokens, calls=calls, seconds=seconds), COMPLETE)
-    assert decision.converge.default == default
+    assert converge_of(decision).default == default
 
 
 def test_aa_repeat_rows_do_not_enter_the_minified_contrast():
     # The repeat hits every task the anchor's first run misses; the minified cell is level with the first run.
     decision = decide(build_run_rows(runner_up=False, repeat=(0, 10)), COMPLETE)
-    converge = decision.converge
-    outcomes = {each.outcome for each in converge.contrasts if (each.model, each.subject) == (DEEPSEEK, converge.minified)}
-    assert outcomes == {EQUIVALENT}
+    converge = converge_of(decision)
+    minified = [each for each in converge.contrasts if (each.model, each.subject) == (DEEPSEEK, converge.minified)]
+    assert {each.outcome for each in minified} == {EQUIVALENT}
 
 
 def test_aa_repeat_is_never_compared_with_the_anchor_as_a_candidate():
     decision = decide(build_run_rows(UNRESOLVED_RUNNER_UP, repeat=(0, 10)), COMPLETE)
-    converge = decision.converge
+    converge = converge_of(decision)
     assert converge.anchor not in {each.subject for each in converge.contrasts}
 
 
 def test_aa_floor_counts_the_repeat_flips_on_its_tasks():
     decision = decide(build_run_rows(UNRESOLVED_RUNNER_UP), COMPLETE)
-    floor = find_floor(decision.converge, DEEPSEEK)
+    floor = find_floor(converge_of(decision), DEEPSEEK)
     assert (floor.tasks, floor.flips) == (100, 6)
 
 
 def test_aa_floor_delta_is_the_repeat_against_the_first_run():
     decision = decide(build_run_rows(UNRESOLVED_RUNNER_UP), COMPLETE)
-    assert find_floor(decision.converge, GEMMA).delta == pytest.approx(2.0)
+    assert find_floor(converge_of(decision), GEMMA).delta == pytest.approx(2.0)

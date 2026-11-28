@@ -24,8 +24,10 @@ percent more unless a case gives its own; each arm makes 4 LLM calls per task un
 Every row costs USD 0.0005; each model is served by a provider of its own (PROVIDERS).
 """
 
-from p3_agent.decision import DEEPSEEK, GEMMA, GPT_OSS, GradedRow, RunStatus
+from p3_agent.agent_task import AgentRow, CallRecord
+from p3_agent.decision import DEEPSEEK, GEMMA, GPT_OSS, ConvergeDecision, Decision, GradedRow, RunStatus
 from p3_agent.plan_grading import PlanGrade
+from p3_agent.verdict import Spend
 
 LEAD = "hybrid"
 IMPLICIT = "implicit"
@@ -78,8 +80,13 @@ CHEAPER_10_PERCENT = (9_000, 900)
 REPEAT_EFFECT = (2, 4)
 
 COMPLETE = RunStatus(state="complete", stage="converge")
-VERDICT_STATUS = RunStatus(state="complete", stage="converge", balance_before=9.13, balance_after=7.08)
+VERDICT_STATUS = COMPLETE
 PAUSED_REASON = "the converge stage passed its wall-clock limit"
+
+# 4100 rows at ROW_COST log USD 2.05; the balance is USD 9.13 before the run and 7.08 after, under a cap of USD 8.
+SPEND = Spend(cap_usd=8.0, logged_usd=2.05, credit_before=9.13, credit_after=7.08)
+PLAN = "[]"
+TOOL_CALL = CallRecord(name="find_operations", arguments="{}", is_error=False)
 
 
 def style_of(index):
@@ -123,19 +130,29 @@ def build_row(stage, task, cell, model, workload, style, is_success, **fields):
         extras=0,
         is_success=is_success,
     )
-    return GradedRow(
-        grade=grade,
-        stage=stage,
-        serialisation=fields.pop("serialisation", "unquoted"),
-        workload=workload,
-        style=style,
-        is_repeat=fields.pop("is_repeat", False),
+    agent = AgentRow(
+        task=task,
+        cell=cell,
+        model=model,
+        outcome="plan",
+        plan=PLAN,
+        calls=(TOOL_CALL, TOOL_CALL),
+        refused_calls=0,
         llm_calls=fields.pop("llm_calls", BASE_CALLS),
         prompt_tokens=prompt,
         output_tokens=output,
         cost=ROW_COST,
         providers=PROVIDERS[model],
         seconds=fields.pop("seconds", ROW_SECONDS),
+    )
+    return GradedRow(
+        agent=agent,
+        grade=grade,
+        stage=stage,
+        serialisation=fields.pop("serialisation", "unquoted"),
+        workload=workload,
+        style=style,
+        is_repeat=fields.pop("is_repeat", False),
     )
 
 
@@ -230,3 +247,10 @@ def build_run_rows(effects=None, *, runner_up=True, screen_misses=None, **conver
 def unfinished_status(state):
     """A run status of the state given, at the converge stage, for a run that did not finish."""
     return RunStatus(state=state, reason=PAUSED_REASON, stage="converge")
+
+
+def converge_of(decision: Decision) -> ConvergeDecision:
+    """The decision's converge part, which a complete run with converge rows has: asserted, so it is narrowed."""
+    converge = decision.converge
+    assert converge is not None
+    return converge

@@ -16,7 +16,7 @@ unresolved. A runner-up 2 percent cheaper and unresolved is chosen on W-GURU; on
 """
 
 import pytest
-from agent_rows import CHEAPER_2_PERCENT, COMPLETE, EXPLICIT, LEAD, build_run_rows
+from agent_rows import CHEAPER_2_PERCENT, COMPLETE, EXPLICIT, LEAD, build_run_rows, converge_of
 
 from p3_agent.decision import DEEPSEEK, GEMMA, GPT_OSS, decide
 
@@ -51,9 +51,21 @@ VETOES = [
         EXPLICIT,
         id="anchor-clearly-worse-than-dearer-runner-up-on-deepseek",
     ),
-    pytest.param(RUNNER_UP_WORSE_ON_GEMMA, True, CHEAPER_RUNNER_UP, LEAD, id="cheaper-runner-up-clearly-worse-on-gemma"),
+    pytest.param(
+        RUNNER_UP_WORSE_ON_GEMMA,
+        True,
+        CHEAPER_RUNNER_UP,
+        LEAD,
+        id="cheaper-runner-up-clearly-worse-on-gemma",
+    ),
     pytest.param(WORSE_ON_GPT_OSS_ALONE, True, CHEAPER_RUNNER_UP, EXPLICIT, id="clearly-worse-on-gpt-oss-alone"),
-    pytest.param(FOUR_LOSSES_ON_DEEPSEEK, True, CHEAPER_RUNNER_UP, EXPLICIT, id="four-losses-on-deepseek-are-unresolved"),
+    pytest.param(
+        FOUR_LOSSES_ON_DEEPSEEK,
+        True,
+        CHEAPER_RUNNER_UP,
+        EXPLICIT,
+        id="four-losses-on-deepseek-are-unresolved",
+    ),
     pytest.param(
         {**UNRESOLVED_RUNNER_UP, (DEEPSEEK, MINIFIED, BIG): (0, 10)},
         True,
@@ -97,28 +109,28 @@ SMALL_MODEL = [
 @pytest.mark.parametrize(("effects", "runner_up", "tokens", "default"), VETOES)
 def test_w_big_veto_chooses_the_next_ranked_eligible_candidate(effects, runner_up, tokens, default):
     decision = decide(build_run_rows(effects, runner_up=runner_up, tokens=tokens), COMPLETE)
-    assert decision.converge.default == default
+    assert converge_of(decision).default == default
 
 
 def test_veto_with_no_eligible_candidate_is_triggered_with_no_target():
     decision = decide(build_run_rows(ANCHOR_WORSE_THAN_MINIFIED, runner_up=False), COMPLETE)
-    veto = decision.converge.veto
+    veto = converge_of(decision).veto
     assert (veto.is_triggered, veto.target) == (True, None)
 
 
 def test_veto_that_moves_the_choice_names_its_target():
     decision = decide(build_run_rows(RUNNER_UP_WORSE_ON_GEMMA, tokens=CHEAPER_RUNNER_UP), COMPLETE)
-    veto = decision.converge.veto
+    veto = converge_of(decision).veto
     assert (veto.is_triggered, veto.target) == (True, LEAD)
 
 
 @pytest.mark.parametrize("effects", NOT_TRIGGERED)
 def test_veto_is_not_triggered_without_a_clearly_worse_w_big_contrast(effects):
     decision = decide(build_run_rows(effects, tokens=CHEAPER_RUNNER_UP), COMPLETE)
-    assert decision.converge.veto.is_triggered is False
+    assert converge_of(decision).veto.is_triggered is False
 
 
 @pytest.mark.parametrize(("effects", "tokens", "small"), SMALL_MODEL)
 def test_small_model_configuration_follows_requirement_31(effects, tokens, small):
     decision = decide(build_run_rows(effects, tokens=tokens), COMPLETE)
-    assert decision.converge.small == small
+    assert converge_of(decision).small == small
