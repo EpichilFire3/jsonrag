@@ -575,8 +575,9 @@ class P3Run:
         )
 
     def run_posterity(self) -> None:
-        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped; at the cap or a stage limit it stops
-        and keeps its rows, recorded as cut short. It never pauses: the run finishes with converge's choice."""
+        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped; at the cap or a stage limit (wall
+        clock or stall) it stops and keeps its rows, recorded as cut short and the run finishes with converge's choice.
+        A provider outage or an off-pin reply pauses the run as in every stage, resumable from the response cache."""
         default = self.read_converge_decision().default
         path = self.directory / POSTERITY
 
@@ -597,6 +598,8 @@ class P3Run:
         try:
             self.run_slots(slots, self.gate(cost, projected.seconds))
         except (RunPaused, SpendCapReached) as stop:
+            if isinstance(stop, RunPaused) and stop.reason not in ("wall clock", "stall"):
+                raise
             keys = {slot.key for slot in slots}
             kept = sum(key_of(row) in keys for row in self.rows)
             record("cut short", f"{kept} of {len(slots)} rows kept; {stop}")
