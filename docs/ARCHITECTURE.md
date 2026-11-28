@@ -268,11 +268,14 @@ Modules are listed at module level, not file level.
 - `experiments/phase_3/P3-agent/`: the P3-agent card's research code, a
   uv workspace member (distribution `p3-agent`, package `p3_agent`) that
   imports the evaluation package's queries, P1's partitions and P2's
-  operation renders and request-input rule, and is never imported by the
-  product. `task_sets` draws the agent task sets by a recorded seed from
+  operation renders, request-input rule and phase 0 grader wrapper, and is
+  never imported by the product. `task_sets` draws the agent task sets by a recorded seed from
   the queries eligible as agent tasks (screen and converge, W-GURU and
   W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
-  queries with their gold operations and equivalents.
+  queries with their gold operations and equivalents. `plan_grading`
+  grades an agent's final plan against a task's gold operations with
+  phase 0's grader, at tool-call limits 8 and 15, and builds the success
+  curve over limits 1 to 15 per cell and model.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
