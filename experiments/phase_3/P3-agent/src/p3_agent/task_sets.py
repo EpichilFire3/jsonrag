@@ -24,6 +24,7 @@ from p2_assembly.tasks import PHASE_0_TASKS, RequestTask, _is_required_input  # 
 
 SEED = 20261109
 EXPERIMENTS = Path(__file__).parents[4]
+FROZEN_SETS = Path(__file__).parents[2] / "task_sets.json"
 P2_REQUEST_TASKS = EXPERIMENTS / "phase_2" / "P2-assembly" / "request_tasks.json"
 # set name -> (workload -> task count), requirement 16; no W-REST set (Addendum 4)
 SETS: dict[str, dict[Workload, int]] = {
@@ -116,6 +117,11 @@ def load_set(task_sets: TaskSets, name: str, corpus: Path) -> list[Query]:
     return [by_id[task["id"]] for task in tasks]
 
 
+def read_task_sets(path: Path = FROZEN_SETS) -> TaskSets:
+    """The frozen task sets file as drawn (`draw`), the one the recorded run reads."""
+    return cast(TaskSets, json.loads(path.read_text(encoding="utf-8")))
+
+
 def report(task_sets: TaskSets) -> str:
     lines = []
     for name, tasks in task_sets["sets"].items():
@@ -132,4 +138,4 @@ if __name__ == "__main__":
         Path(sys.argv[3]).write_text(json.dumps(drawn, indent=1) + "\n", encoding="utf-8")
         print(report(drawn))
     else:
-        print(report(cast(TaskSets, json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))))
+        print(report(read_task_sets(Path(sys.argv[2]))))

@@ -1,0 +1,473 @@
+"""The P3 run (the P3-agent spec, requirements 23, 27, 34 to 39, 46, 47 and 73): the preflight and the free run-start
+checks, stage 3a, the screen (its first slice's rows are screen rows, requirement 35), converge, the decisions between
+them and the verdict, each step writing its results when it ends. Every row is graded and the run writes the directory
+`p3_agent.verdict.read_run` reads. There is no W-REST stage (Addendum 4); the posterity stage is PAG-10's.
+
+Every stop is a pause that keeps every row: the cap, a projection over the remaining cap, a stage over its wall-clock
+limit, a stall, the pinned provider down or off its pin, a call that used all its attempts, a failed drift check. A
+resume re-runs the free run-start checks before any paid call, skips every finished step and every appended row, and
+the response cache answers what was already sent, so no call is paid for twice. A run paused at the cap or on a
+projection resumes only under a cap the user raised; the run never raises its own.
+
+The run calls its pieces (`Pieces`): the recorded run's are `p3_agent.recorded_run.build_pieces`, over the corpus and
+the pinned clients; a test's are fixtures and a scripted model."""
+
+import json
+import random
+import time
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from statistics import fmean
+from typing import Literal, NamedTuple, cast, get_args
+
+from pydantic import TypeAdapter
+
+from jsonrag.contracts import Frozen
+from jsonrag.preflight import PreflightStep, run_preflight
+from jsonrag.run_start import PauseRecord, RunStartFailed, check_run_start, record_pause, resume_run
+from jsonrag.stage_limits import RunPaused, StageLimits, wall_clock_limit
+from jsonrag_eval.clients import ListedPrices
+from jsonrag_eval.pinned import PINS, ResponseCache
+from jsonrag_eval.spend import CostLog, SpendCapReached
+from p2_assembly.dry_run import REPEAT_TAG
+from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
+from p2_assembly.serialisations import Serialisation
+from p3_agent import decision
+from p3_agent.agent_task import AgentModel, run_agent_task
+from p3_agent.cells import CELLS
+from p3_agent.plan_grading import AgentOutcome, PlanGrader
+from p3_agent.task_sets import TaskRow, TaskSets
+from p3_agent.tools import OperationIndex
+from p3_agent.verdict import COST_LOG, MANIFEST, ROWS, STAGE_3A, STATUS, Manifest
+
+CAP_USD = 8.00  # requirement 34, approved at Gate 1
+CONVERGE_MODELS = tuple(PINS)
+# The cells that can lead (requirement 24), as decide_screen derives them; the first slice prices converge at their mean
+# per-task cost (requirement 68).
+LEADING_CELLS = tuple(cell for cell in CELLS if cell not in (decision.WHOLE_SPEC, decision.POINTERS))
+SLICE_PER_WORKLOAD = 5  # requirement 35: 10 tasks per cell per model, 5 W-GURU and 5 W-BIG
+REPEAT_PER_WORKLOAD = 50  # requirement 27: the A/A repeat on 100 converge tasks
+CAP_REASONS = ("cap", "projection over cap")
+
+Step = Literal[
+    "preflight", "stage 3a", "first slice", "screen", "screen decision", "converge", "converge decision", "verdict"
+]
+STEPS: tuple[Step, ...] = get_args(Step)
+PAID_STEPS: tuple[Step, ...] = ("stage 3a", "first slice", "screen", "converge")
+
+PROGRESS = "progress.json"
+PAUSE = "pause.json"
+SCREEN_DECISION = "screen_decision.json"
+CONVERGE_DECISION = "converge_decision.json"
+WORKLOADS: tuple[Literal["w-guru", "w-big"], ...] = ("w-guru", "w-big")
+
+
+class Arm(Frozen):
+    """One configuration a stage runs: a cell in a serialisation, its replies cached under its tag (empty: the name and
+    model, so no two arms share a reply). `name` names it in the cache tag: the cell in the screen; anchor, minified,
+    runner-up or repeat in converge."""
+
+    stage: decision.Stage
+    name: str
+    cell: str
+    serialisation: Literal["unquoted", "minified"] = "unquoted"
+    tag: str = ""
+    is_repeat: bool = False
+
+
+class RowKey(NamedTuple):
+    """What identifies a graded row in its stage, so a resume skips the rows already appended."""
+
+    stage: decision.Stage
+    label: str
+    model: str
+    task: str
+    is_repeat: bool
+
+
+class Slot(NamedTuple):
+    arm: Arm
+    model: str
+    task: TaskRow
+
+    @property
+    def key(self) -> RowKey:
+        label = self.arm.cell + (decision.MINIFIED_SUFFIX if self.arm.serialisation == "minified" else "")
+        return RowKey(self.arm.stage, label, self.model, self.task["id"], self.arm.is_repeat)
+
+
+def key_of(row: decision.GradedRow) -> RowKey:
+    return RowKey(row.stage, row.label, row.grade.model, row.grade.task, row.is_repeat)
+
+
+class TaskInputs(NamedTuple):
+    """What one task sends in one serialisation: the query, its specification's index, spec card and list builder."""
+
+    query: str
+    index: OperationIndex
+    card: str
+    build_list: Callable[[str], str]
+
+
+class Progress(Frozen):
+    """The steps a resume skips."""
+
+    finished: tuple[Step, ...] = ()
+
+
+class StepResult(Frozen):
+    step: Step
+    rows: int
+    cost_usd: float
+    seconds: float
+    limit_seconds: float | None  # None: the stall rule only
+
+
+class Projection(NamedTuple):
+    cost: float
+    seconds: float
+
+
+@dataclass(frozen=True)
+class Pieces:
+    """What the run calls. `connect` builds a model's client over the run's cost log and response cache, so every paid
+    call is logged with its model and provider; `check_drift` is the run-start drift check with the fill of the missing
+    3-large vectors after it; `prices` are the listed prices that price a model the screen did not run; `grader` grades
+    every plan; `build_manifest` is the manifest's facts the run does not own (the run sets its cap, cost and balances);
+    the decision rules are `p3_agent.decision`'s, called by the run."""
+
+    preflight: Sequence[PreflightStep]
+    verify_corpus: Callable[[], Sequence[str]]
+    read_balance: Callable[[], float]
+    check_drift: Callable[[], None]
+    run_stage_3a: Callable[[Path], None]
+    connect: Callable[[str, CostLog, ResponseCache], AgentModel]
+    prepare: Callable[[str, Serialisation], TaskInputs]
+    prices: Mapping[str, ListedPrices]
+    grader: PlanGrader
+    build_manifest: Callable[[], Manifest]
+    write_verdict: Callable[[Path], None]
+
+
+class P3Run:
+    """One run in `directory`, under the cap in force `cap`; `run` goes as far as it can and says where it ended. The
+    directory is the one `p3_agent.verdict.read_run` reads: graded_rows.jsonl, status.json, manifest.json and
+    cost_log.tsv, with the run's own progress.json, pause.json, decisions and per-step results beside them."""
+
+    def __init__(
+        self,
+        directory: Path,
+        task_sets: TaskSets,
+        pieces: Pieces,
+        cap: float = CAP_USD,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        report: Callable[[str], None] = print,
+        cost_log: CostLog | None = None,
+    ) -> None:
+        """`cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then the
+        directory's cost log under `cap`."""
+        directory.mkdir(parents=True, exist_ok=True)
+        self.directory = directory
+        self.tasks = task_sets
+        self.pieces = pieces
+        self.cap = cap
+        self.clock = clock
+        self.sleep = sleep
+        self.report = report
+        self.cost_log = cost_log or CostLog(directory / COST_LOG, cap)
+        if (self.cost_log.path, self.cost_log.hard_cap) != (directory / COST_LOG, cap):
+            raise ValueError(f"the run's cost log is {directory / COST_LOG} under USD {cap:.2f}")
+        cache = ResponseCache(directory / "responses")
+        self.models = {model: pieces.connect(model, self.cost_log, cache) for model in CONVERGE_MODELS}
+        rows = directory / ROWS
+        self.rows = (
+            [decision.GradedRow.model_validate_json(line) for line in rows.read_text().splitlines()]
+            if rows.exists()
+            else []
+        )
+        self.resumed: StageLimits | None = None
+        self.is_checked = False
+        self.step: Step = STEPS[0]
+        self.progress = Progress()
+        self.manifest: Manifest
+
+    @property
+    def remaining_cap(self) -> float:
+        return self.cap - self.cost_log.total
+
+    def run(self) -> decision.RunStatus:
+        """RunStartFailed (a failed check, or a cap pause resumed under the same cap) and PreflightFailed propagate
+        before any paid call."""
+        self.start()
+        steps: dict[Step, Callable[[], None]] = {
+            "preflight": self.run_preflight,
+            "stage 3a": lambda: self.pieces.run_stage_3a(self.directory / STAGE_3A),
+            "first slice": lambda: self.run_slots(self.slice_slots(), StageLimits(clock=self.clock)),
+            "screen": self.run_screen,
+            "screen decision": self.decide_screen,
+            "converge": self.run_converge,
+            "converge decision": self.decide_converge,
+            "verdict": self.write_verdict,
+        }
+        try:
+            for step in STEPS:
+                if step in self.progress.finished:
+                    continue
+                self.step = step
+                if step in PAID_STEPS and not self.is_checked:
+                    check_run_start(
+                        self.pieces.verify_corpus,
+                        self.pieces.read_balance,
+                        self.remaining_cap,
+                        self.pieces.check_drift,
+                    )
+                    self.is_checked = True
+                steps[step]()
+                self.save_progress(Progress(finished=(*self.progress.finished, step)))
+        except (RunPaused, SpendCapReached) as stop:
+            return self.pause(stop)
+        return decision.RunStatus(state="complete", commit=self.manifest.commit)
+
+    def start(self) -> None:
+        manifest_path, progress_path, pause_path = (
+            self.directory / MANIFEST,
+            self.directory / PROGRESS,
+            self.directory / PAUSE,
+        )
+        if not manifest_path.exists():
+            balance = self.pieces.read_balance()
+            self.manifest = self.pieces.build_manifest().model_copy(
+                update={"credit_before": balance, "credit_after": balance, "cap_usd": self.cap}
+            )
+            self.save_progress(self.progress)
+            self.save_manifest("partial")
+            return
+        self.manifest = Manifest.model_validate_json(manifest_path.read_text())
+        self.progress = Progress.model_validate_json(progress_path.read_text())
+        if pause_path.exists():
+            record = PauseRecord.model_validate_json(pause_path.read_text())
+            if record.reason in CAP_REASONS and self.cap <= self.manifest.cap_usd:
+                raise RunStartFailed(
+                    "cap",
+                    f"the run paused ({record.reason}) under USD {self.manifest.cap_usd:.2f}; it resumes under a raised cap",
+                )
+            self.resumed = resume_run(
+                pause_path,
+                self.pieces.verify_corpus,
+                self.pieces.read_balance,
+                self.remaining_cap,
+                self.pieces.check_drift,
+            )
+            self.is_checked = True
+        self.save_manifest("partial")
+
+    def save_progress(self, progress: Progress) -> None:
+        self.progress = progress
+        (self.directory / PROGRESS).write_text(progress.model_dump_json(indent=1) + "\n")
+
+    def save_manifest(self, status: Literal["complete", "partial"]) -> None:
+        """The manifest as the verdict reads it: the cap in force, the logged spend and the balances either side."""
+        self.manifest = self.manifest.model_copy(
+            update={"cap_usd": self.cap, "cost_usd": self.cost_log.total, "status": status}
+        )
+        (self.directory / MANIFEST).write_text(self.manifest.model_dump_json(indent=2) + "\n")
+
+    def pause(self, stop: RunPaused | SpendCapReached) -> decision.RunStatus:
+        """Records the pause under the step that was running, whatever raised it, with the step's rows so far."""
+        if isinstance(stop, RunPaused):
+            # a pinned client's pause names its model as the stage; the run's own names the step
+            paused = stop if stop.stage == self.step else RunPaused(stop.reason, self.step, str(stop))
+        else:
+            paused = RunPaused("cap", self.step, str(stop))
+        slots = self.slots(self.step) if self.step in ("first slice", "screen", "converge") else []
+        keys = {slot.key for slot in slots}
+        done = [row for row in self.rows if key_of(row) in keys]
+        record_pause(self.directory / PAUSE, paused, len(done), len(slots), sum(row.agent.seconds for row in done))
+        status = decision.RunStatus(state="paused", reason=paused.reason, stage=self.step, commit=self.manifest.commit)
+        self.save_manifest("partial")
+        (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
+        self.report(f"{paused}; logged spend USD {self.cost_log.total:.4f} of the USD {self.cap:.2f} cap")
+        return status
+
+    def run_preflight(self) -> None:
+        times = run_preflight(self.pieces.preflight)
+        (self.directory / "preflight.json").write_text(json.dumps([t.model_dump() for t in times], indent=1) + "\n")
+
+    def pick_slice_tasks(self) -> list[TaskRow]:
+        screen = self.tasks["sets"]["screen"]
+        return [
+            task
+            for workload in WORKLOADS
+            for task in [task for task in screen if task["workload"] == workload][:SLICE_PER_WORKLOAD]
+        ]
+
+    def slice_slots(self) -> list[Slot]:
+        """The screen's first slice; its rows are screen rows (requirement 35: there is no separate dry-run stage)."""
+        return self.cross(self.screen_arms(), decision.SCREEN_MODELS, self.pick_slice_tasks())
+
+    def screen_slots(self) -> list[Slot]:
+        """The screen past its first slice, whose rows stay the screen's."""
+        first = {task["id"] for task in self.pick_slice_tasks()}
+        rest = [task for task in self.tasks["sets"]["screen"] if task["id"] not in first]
+        return self.cross(self.screen_arms(), decision.SCREEN_MODELS, rest)
+
+    @staticmethod
+    def screen_arms() -> list[Arm]:
+        return [Arm(stage="screen", name=cell, cell=cell) for cell in CELLS]
+
+    def converge_slots(self, lead: str, runner_up: str | None) -> list[Slot]:
+        """The anchor, the lead minified, the runner-up when carried, and the anchor repeated under its own cache tag on
+        50 W-GURU and 50 W-BIG converge tasks drawn by the recorded seed, so a resumed repeat reads its own replies."""
+        arms = [
+            Arm(stage="converge", name="anchor", cell=lead),
+            Arm(stage="converge", name="minified", cell=lead, serialisation="minified"),
+            *([Arm(stage="converge", name="runner-up", cell=runner_up)] if runner_up else []),
+        ]
+        converge = self.tasks["sets"]["converge"]
+        draw = random.Random(f"{self.tasks['seed']}:repeat")
+        repeat = [
+            task
+            for workload in WORKLOADS
+            for pool in [[task for task in converge if task["workload"] == workload]]
+            for task in draw.sample(pool, min(REPEAT_PER_WORKLOAD, len(pool)))
+        ]
+        repeat_arm = Arm(stage="converge", name="repeat", cell=lead, tag=REPEAT_TAG, is_repeat=True)
+        return [*self.cross(arms, CONVERGE_MODELS, converge), *self.cross([repeat_arm], CONVERGE_MODELS, repeat)]
+
+    @staticmethod
+    def cross(arms: Sequence[Arm], models: Sequence[str], tasks: Sequence[TaskRow]) -> list[Slot]:
+        """Task by task, so a pause mid-step leaves every arm and model with about the same share of rows."""
+        return [Slot(arm, model, task) for task in tasks for model in models for arm in arms]
+
+    def slots(self, step: Step) -> list[Slot]:
+        if step == "first slice":
+            return self.slice_slots()
+        if step == "screen":
+            return self.screen_slots()
+        screen = self.read_screen_decision()
+        return self.converge_slots(screen.lead, screen.runner_up)
+
+    def read_screen_decision(self) -> decision.ScreenDecision:
+        return TypeAdapter(decision.ScreenDecision).validate_json((self.directory / SCREEN_DECISION).read_text())
+
+    def run_slots(self, slots: Sequence[Slot], limits: StageLimits) -> None:
+        """Runs every slot not yet in the rows, grading each plan and appending the row as it arrives; the step's results
+        when it ends. A cell that cannot run on a specification made no call and has no row."""
+        done = {key_of(row) for row in self.rows}
+        with limits:
+            for slot in slots:
+                if slot.key in done:
+                    continue
+                self.cost_log.check()
+                inputs = self.pieces.prepare(slot.task["id"], slot.arm.serialisation)
+                agent = run_agent_task(
+                    self.models[slot.model],
+                    slot.model,
+                    slot.arm.cell,
+                    slot.task["id"],
+                    inputs.query,
+                    index=inputs.index,
+                    card=inputs.card,
+                    build_list=inputs.build_list,
+                    tag=slot.arm.tag or f"{slot.arm.name}:{slot.model}",
+                )
+                if agent.outcome != "n/a":
+                    outcome = AgentOutcome(agent.cell, agent.model, agent.task, len(agent.calls), agent.plan)
+                    row = decision.GradedRow(
+                        agent=agent,
+                        grade=self.pieces.grader.grade(outcome),
+                        stage=slot.arm.stage,
+                        serialisation=slot.arm.serialisation,
+                        workload=cast(Literal["w-guru", "w-big"], slot.task["workload"]),
+                        style=cast(Literal["llm", "human"], slot.task["style"]),
+                        is_repeat=slot.arm.is_repeat,
+                    )
+                    with (self.directory / ROWS).open("a", encoding="utf-8") as rows:
+                        rows.write(row.model_dump_json() + "\n")
+                    self.rows.append(row)
+                limits.progress(self.step)
+        keys = {slot.key for slot in slots}
+        written = [row for row in self.rows if key_of(row) in keys]
+        result = StepResult(
+            step=self.step,
+            rows=len(written),
+            cost_usd=sum(row.agent.cost for row in written),
+            seconds=sum(row.agent.seconds for row in written),
+            limit_seconds=None if limits.limit_seconds == float("inf") else limits.limit_seconds,
+        )
+        steps = self.directory / "stages"
+        steps.mkdir(exist_ok=True)
+        (steps / f"{self.step.replace(' ', '_')}.json").write_text(result.model_dump_json(indent=1) + "\n")
+
+    def price(self, cells: Collection[str], model: str) -> Projection:
+        """One task's cost and seconds, from the measured screen rows of `cells` on `model`. A model the screen did not
+        run is priced by the rows' mean tokens at its listed prices, its seconds the rows' mean on the screen models. A
+        cell with no measured row (it cannot run on any specification) costs nothing."""
+        rows = [row.agent for row in self.rows if row.stage == "screen" and row.agent.cell in cells]
+        if not rows:
+            return Projection(0.0, 0.0)
+        own = [row for row in rows if row.model == model]
+        if own:
+            return Projection(fmean(row.cost for row in own), fmean(row.seconds for row in own))
+        listed = self.pieces.prices[model]
+        cost = fmean(row.prompt_tokens for row in rows) * listed.prompt
+        cost += fmean(row.output_tokens for row in rows) * listed.completion
+        return Projection(cost, fmean(row.seconds for row in rows))
+
+    def project(self, slots: Sequence[Slot], priced_as: Collection[str] = ()) -> Projection:
+        """The slots not yet run, each priced as its cell or, with `priced_as`, as the mean of those cells."""
+        done = {key_of(row) for row in self.rows}
+        prices = [self.price(priced_as or {slot.arm.cell}, slot.model) for slot in slots if slot.key not in done]
+        return Projection(sum(p.cost for p in prices), sum(p.seconds for p in prices))
+
+    def gate(self, spend: float, step_seconds: float) -> StageLimits:
+        """Pauses when the projected spend is over the remaining cap; otherwise the step's limits: the resumed step's
+        own when its pause re-projected them from its pace, else its projected seconds x 1.25 (requirements 35 to 37)."""
+        self.report(
+            f"{self.step}: projected USD {spend:.4f} for what remains, {step_seconds:.0f} s for this step; "
+            f"remaining cap USD {self.remaining_cap:.4f}"
+        )
+        if spend > self.remaining_cap:
+            detail = f"USD {spend:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains"
+            raise RunPaused("projection over cap", self.step, detail)
+        resumed = self.resumed
+        if resumed is not None and resumed.stage == self.step and resumed.limit_seconds != float("inf"):
+            return StageLimits(resumed.limit_seconds, clock=self.clock)
+        return StageLimits(wall_clock_limit(step_seconds), clock=self.clock)
+
+    def run_screen(self) -> None:
+        """The screen past its first slice. Its projection adds converge without the runner-up, which may never run, the
+        lead not yet known: every converge slot is priced as the mean of the cells that can lead (requirement 68)."""
+        rest = self.project(self.screen_slots())
+        converge = self.project(self.converge_slots(LEADING_CELLS[0], None), priced_as=LEADING_CELLS)
+        self.run_slots(self.screen_slots(), self.gate(rest.cost + converge.cost, rest.seconds))
+
+    def decide_screen(self) -> None:
+        chosen = decision.decide_screen(self.rows)
+        (self.directory / SCREEN_DECISION).write_bytes(TypeAdapter(decision.ScreenDecision).dump_json(chosen, indent=1))
+
+    def run_converge(self) -> None:
+        """Re-projected from the screen's rows at the actual lead, the runner-up included when carried."""
+        slots = self.slots("converge")
+        projected = self.project(slots)
+        self.run_slots(slots, self.gate(projected.cost, projected.seconds))
+
+    def decide_converge(self) -> None:
+        chosen = decision.decide_converge(self.rows, self.read_screen_decision())
+        (self.directory / CONVERGE_DECISION).write_bytes(
+            TypeAdapter(decision.ConvergeDecision).dump_json(chosen, indent=1)
+        )
+
+    def write_verdict(self) -> None:
+        """The balance after billing settles goes into the manifest beside the one read before the run, with the run
+        complete, for the verdict."""
+        settled = wait_for_settlement(self.pieces.read_balance, read_last_paid_at(self.cost_log.path), sleep=self.sleep)
+        if not settled.has_settled:
+            self.report(f"the balance had not settled when read: USD {settled.balance:.4f}")
+        self.manifest = self.manifest.model_copy(update={"credit_after": settled.balance})
+        self.save_manifest("complete")
+        status = decision.RunStatus(state="complete", commit=self.manifest.commit)
+        (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
+        self.pieces.write_verdict(self.directory)
