@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 from jsonrag.contracts import Frozen
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
-from p3_agent.cells import CELLS, PLAN_FORM, AgentCell
+from p3_agent.cells import CELLS, PLAN_FORM
 from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
@@ -49,12 +49,6 @@ class AgentRow(Frozen):
     seconds: float
 
 
-def _prompt(cell: AgentCell, query: str, index: OperationIndex, card: str, listing: str) -> list[ChatMessage]:
-    system = f"{cell.system}\n\n{index.whole_text}" if cell.has_spec else cell.system
-    parts = [*([card] if cell.has_card else []), *([listing] if cell.has_list else []), f"Task: {query}"]
-    return [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
-
-
 def append_row(path: Path, row: AgentRow) -> None:
     """One line, written and flushed as the row arrives, so a crash loses at most the task in flight."""
     with path.open("a", encoding="utf-8") as rows:
@@ -75,7 +69,7 @@ def run_agent_task(
 ) -> AgentRow:
     """The task's row. card is the specification's spec card; build_list gives the budgeted list for a query, which
     implicit and hybrid inject for the task's query and retriever-tool returns for the model's. A pinned client's
-    RunPaused and OffPinProvider propagate with no row, so a resume sends the request again and answers every call
+    RunPaused (OffPinProvider is one) propagates with no row, so a resume sends the request again and answers every call
     already made from the response cache."""
     cell = CELLS[cell_name]
     started = time.monotonic()
@@ -95,7 +89,9 @@ def run_agent_task(
             providers=(),
             seconds=0.0,
         )
-    messages = _prompt(cell, query, index, card, build_list(query) if cell.has_list else "")
+    system = f"{cell.system}\n\n{index.whole_text}" if cell.has_spec else cell.system
+    parts = [*([card] if cell.has_card else []), *([build_list(query)] if cell.has_list else []), f"Task: {query}"]
+    messages = [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
     tools = [describe_tool(name) for name in cell.tools]
     calls: list[CallRecord] = []
     refused = prompt_tokens = output_tokens = llm_calls = 0
@@ -122,9 +118,9 @@ def run_agent_task(
                 refused += 1
                 messages.append(ChatMessage(role="tool", content=LIMIT_MESSAGE, tool_call_id=call.id))
                 continue
-            text, is_error = answer_call(call, cell.tools, index, build_list, is_pointers=cell.is_pointers)
-            calls.append(CallRecord(name=call.name, arguments=call.arguments, is_error=is_error))
-            messages.append(ChatMessage(role="tool", content=text, tool_call_id=call.id))
+            answer = answer_call(call, cell.tools, index, build_list, is_pointers=cell.is_pointers)
+            calls.append(CallRecord(name=call.name, arguments=call.arguments, is_error=answer.is_error))
+            messages.append(ChatMessage(role="tool", content=answer.text, tool_call_id=call.id))
         if len(calls) == TOOL_CALL_LIMIT:
             is_last_turn = True
             if not refused:
