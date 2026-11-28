@@ -268,9 +268,9 @@ Notes that bear on validity:
   116 gold operations share a method and path across services of the same domain.
 - No collection in W-PM uses folder-level variables (none found in about 640 candidates).
 - Eight W-GURU documents have a single operation, so their queries share one gold operation.
-- Task sets for P0-llm-screen, P2-assembly and P3-agent (request construction and factual
+- Task sets for P0-llm-screen and P2-assembly, and for P3-agent (request construction and factual
   questions) are derived from W-GURU queries whose gold operation has required parameters or a
-  request body. The 200 enum queries of P4-enum-guard are built from spec enum sets before that run.
+  request body; P3-agent's redesigned card draws its tasks from W-GURU and W-BIG, including about 80 new W-BIG tasks. The 200 enum queries of P4-enum-guard are built from spec enum sets before that run.
 
 ---
 
@@ -1356,82 +1356,318 @@ Slug: P3-agent
 Mode: implementation
 Caller: research, paper.md section 9; answers injection-mode (and the pointer+tool variant of
 ref-render)
-Drafted: 2026-11-07; amended 2026-11-09
+Drafted: 2026-11-07; amended 2026-11-09; redesigned 2026-11-27 on the settled P1 retrieval core and P2 assembly default
+(spec `.epf3/spec/p3-agent-card.md`, requirement numbers below are that spec's)
 
 ## Question
 
-Decide the LangChain surface. No study compares automatic pre-model injection with agent-invoked
-retrieval for a single known schema (paper section 9). Pesl's Discovery Agent cut tokens up to 88
-percent but lost recall [21].
+Decide the LangChain surface: does pushing specification text into an agent's prompt, letting the agent pull it through
+tools, or both, give the best plan for a single known specification, at the scale of Stripe, GitHub and Kubernetes as well
+as small documents? No study compares automatic pre-model injection with agent-invoked retrieval for a single known schema
+(paper section 9). Pesl's Discovery Agent cut tokens up to 88 percent but lost recall [21]. The earlier draft of this card
+ran on small W-GURU documents only, assumed free tiers that cannot carry the load, had no list-level token budget, and its
+"hybrid" differed from explicit only by a short summary.
 
 ## What varies
 
-Design factor I (section 2.1), around the retrieval and assembly configurations carried from
-phases 1 and 2.
+Design factor I (section 2.1) as two factors, what is injected {none, spec card, spec card + list} and whether tools exist
+{none, explicit tools}, plus two practitioner baselines (retriever-tool, whole-spec) and one render contrast
+(explicit-pointers). The retrieval and assembly configurations are fixed, not varied (Held fixed).
 
 ## Arms
 
-- control: retriever-tool (create_agent with one create_retriever_tool, single free-text query).
-- naive: whole-spec in the system prompt, specs up to about 30k tokens only.
-- implicit: before_model middleware injects a compact spec card plus top-k retrieved operations for
-  the last user message; no retrieval tools.
-- explicit: typed tools find_operations (Literal filters), get_operation, expand_ref, search_text;
-  no injection. Renders use the pointers policy at depth 1 with expand_ref available (the
-  pointer+tool variant).
-- hybrid: spec card injected implicitly plus the explicit tools.
+Seven cells run in the screen (req. 8). Each cell has one fixed system prompt; no prompt explains the serialisation and no
+prompt states a tool-call limit, because a stated limit changes how the model plans and would bias the count the run
+observes (req. 10). The model answers with a plan `{"requests": [{"method", "path", "params", "body"}, ...]}` (req. 11).
 
-Cells: 5 arms x 1-2 retrieval configurations x 1-2 LLMs x 100 tasks (500 to 2,000 tasks).
+- implicit: spec card + list injected before the model runs; no tools.
+- explicit: no injection; the explicit tools.
+- card+tools: spec card injected; the explicit tools.
+- hybrid: spec card + list injected; the explicit tools.
+- retriever-tool: one tool taking one free-text query and returning the same budgeted list implicit injects.
+- whole-spec: the whole specification in the default serialisation in the system prompt; no tools. It runs only on
+  specifications of at most 30,000 o200k_base tokens and is reported as n/a elsewhere, never truncated or scored as a fail
+  (req. 54).
+- explicit-pointers: explicit, except that get_operation returns the pointers render.
+
+implicit, explicit, card+tools and hybrid are the live cells of injection {none, spec card, card + list} x tools {none,
+explicit tools}; the corner with neither has nothing to answer from, so results are reported as nested contrasts (hybrid -
+implicit: tools given injection; hybrid - card+tools: list given tools; card+tools - explicit: card given tools), with no
+interaction term.
+
+The explicit tools are the same in explicit, card+tools and hybrid (req. 9):
+- find_operations(query, method?, tag?): up to 10 lines of id, method, path and summary, ranked by the retrieval core.
+- get_operation(id): the operation's default render under the 4k per-result budget.
+- expand_ref(pointer): one component rendered under 4k; it opens what a budget cut or a pointer left out.
+- search_text(query): up to 10 lines from bm25-ident over operation text, the only lexical route.
+
+A spec card holds the specification's title, version, servers, auth schemes, operation count, and tags with their operation
+counts, at most 800 o200k_base tokens; beyond that, tags with the fewest operations are cut first (req. 7).
+
+Stages:
+1. Preflight (offline, no spend), then run start (the drift check and the missing 3-large embeddings are paid, inside the
+   cap; see Spend below).
+2. Stage 3a (no LLM): list budget and division rule per size class.
+3. Screen: the seven cells on 150 screen tasks (75 W-GURU, 75 W-BIG), on DeepSeek and gpt-oss-20b. The first slice, 10 tasks
+   per cell per model (5 W-GURU, 5 W-BIG), is the dry run.
+4. Converge: the lead in the default serialisation (the anchor), the lead in inline-stub + minified, the runner-up when
+   carried, and a repeat of the anchor on 100 of the converge tasks (50 W-GURU, 50 W-BIG, drawn by the recorded seed; the A/A
+   floor), on 200 converge tasks (100 W-GURU, 100 W-BIG), on all three models: DeepSeek, Gemma and gpt-oss-20b. In the minified
+   cell every rendered operation the model sees is minified: the injected list when the lead has one, and what get_operation
+   and expand_ref return when it has tools. The repeat's replies are cached under their own key, never the anchor's. The
+   repeat is the noise floor and is never a candidate (req. 27).
+5. W-REST confirmation: the final configuration on 40 W-REST tasks on all three models; when a second configuration for small
+   models is carried, only the default configuration runs. Rows are reported and decide nothing (req. 33).
+6. Posterity: after W-REST, the default configuration chosen by converge (never the small-model configuration), in its own
+   serialisation, with a 16k list budget and rank-greedy division, on 50 W-BIG converge tasks drawn by the recorded seed, on
+   DeepSeek only. It decides nothing; the verdict reports it beside the same tasks at the chosen budget. It runs only when
+   the default configuration builds a list (implicit, hybrid or retriever-tool); otherwise it is recorded as not applicable.
+   When its projected spend exceeds the remaining cap it is skipped and recorded as skipped; it never pauses the run (req.
+   62, 63, 65).
 
 ## Held fixed
 
-Temperature 0; tool-call limit 8; 100 W-GURU tasks needing 1-3 operations, graded by a schema
-validator on the final planned request(s); no HTTP calls to the real APIs (planning only).
+Retrieval (req. 1): `operation.multi-view.none.dense.off` on openai/text-embedding-3-large vectors via OpenRouter with
+`data_collection: "deny"`, one embedding model for every specification, no size routing. Nothing in this card changes it.
+Retrieval is exact cosine on this machine.
+
+Render (req. 2, 4): the default reference policy and serialisation, inline-stub + unquoted, under a 4k per-result token
+budget; the comparison serialisation is inline-stub + minified. An operation whose inline-stub render exceeds 4k renders as
+budgeted-4k: the deepest reference pass under 4k, `$omitted` markers for cut subtrees. An operation over 4k before any
+reference is expanded is sent unexpanded and flagged, never truncated. An operation whose unexpanded render is over the line
+(above 131,072 o200k_base tokens, not a sendable render) is never sent: as a gold operation it makes its task ineligible, and
+in a list or a tool return it appears only as its one-line stub.
+
+Models (req. 3): deepseek/deepseek-v4.1-flash, google/gemma-4-31b-it and openai/gpt-oss-20b, each on the endpoint and request
+settings P2 pinned: temperature 0, seed 20261109, `require_parameters`, `data_collection: "deny"`, no provider fallbacks,
+provider order of one. max_tokens is 4,096 (P2's 1,024 cut off 41 replies). No frontier model is called.
+
+Lists (req. 5, 57 to 61, 66): a list holds k = 10 results (P1's operating point). Rank-greedy: results in rank order, each
+rendered up to the per-result budget; a result whose render does not fit what is left of the list budget, and every result
+after it, appears as a one-line stub (method, path, summary), so a list never exceeds its budget. Equal split: each of k
+results renders as budgeted to an equal share of the list budget; a result whose unexpanded render already exceeds its share
+is a one-line stub. Inside lists an operation over 4k before any expansion is sent unexpanded and flagged only when it fits
+what is left under rank-greedy; get_operation still returns it unexpanded and flagged.
+
+Agent run (req. 17, 18, 56): the run stops an agent at 15 tool calls; each tool invocation counts once, including several in
+one turn; LLM calls are counted separately. The 15th call's result goes back to the model, which gets one last turn to return a
+plan with no further tool calls answered. When one turn issues calls that cross 15, the calls up to the 15th are answered, the
+rest are refused with a message saying no more tool calls will be answered, and the agent gets the same last turn; when the
+15th lands exactly, the same message follows its result. That message is sent only after the 15th call. If the agent issues
+tool calls in its last turn, they are not answered, the loop ends and the task has no final plan. A tool call with an unknown
+operation id, a pointer that does not resolve, arguments that do not parse, or a tool the cell does not have is answered with an
+error message naming the problem and counts toward the limits. Every call's reply is cached and every row is appended as it
+arrives, with tool calls, LLM calls, prompt and output tokens, cost, provider served and wall-clock time.
+
+Tasks (req. 15, 16): only query ids that phase 0 (40) and P2 (116) did not use, plus about 80 new W-BIG tasks (40 needing two
+operations, 40 needing three) written by the corpus method by Claude subagents with no API spend, passing the near-duplicate
+and answerability checks in one subagent review pass and entering the corpus with gold labels the corpus verification accepts.
+No earlier phase is re-run on them. A query is eligible when every one of its gold operations has a required non-path parameter
+or a request body, and its kind is not field; there is no token size limit on the gold operation, the one exclusion being an
+operation over the line. Tasks are drawn by a recorded seed into three disjoint sets before any LLM call: 150 screen tasks, 200
+converge tasks and 40 W-REST confirmation tasks. Screen and converge never share a task. The sets are written with their ids
+and are read-only from then on. W-GURU decides and W-BIG can veto; W-REST is confirmation only.
+
+Query style (req. 24, 44): every screen and converge comparison is computed on llm-style and human-persona tasks together, and
+every result is also reported per style.
+
+Tokens: o200k_base for budgets and injected tokens, plus each model's reported counts.
+
+Statistics: paired by task; sign-flip tests, Holm-corrected where a family is named; 95 percent paired bootstrap intervals with
+10,000 resamples; margin 3 points of success, 2 percent of tokens. Clearly better, clearly worse, equivalent and unresolved mean
+what the glossary says.
+
+Data class: all LLM and embedding calls go to OpenRouter under `data_collection: "deny"`. W-REST goes only to OpenRouter under
+"deny", never to a free endpoint or Kaggle (req. 55).
 
 ## Measured
 
-Performance: task success rate; LLM calls per task; input tokens per task; p50 and p95 wall-clock
-latency.
-Support: none.
+Performance: task success, graded as below; operation selection (the right operations, ignoring validity) beside it; tool
+calls per task; LLM calls per task; prompt and output tokens; cost; provider served.
+Grading (req. 19 to 22, 52, 53): a plan request is valid when phase 0's grader accepts it against the gold operation it targets
+(method and path match, then parameters and body). A task succeeds when every gold operation, equivalents allowed, is covered by
+one valid request; extra requests are allowed and counted. Primary grade, success at limit 8: the agent finished within 8 tool
+calls and its final plan succeeds; a task that finished after 8 calls, or reached 15 without finishing, fails it. Secondary
+grade, success at limit 15: the same final plan without the 8-call condition. No partial plan is graded. An agent that reaches
+15 tool calls without a final plan fails both grades; a plan that does not parse as the plan shape fails both. No cell is
+disqualified for tool-call counts: the verdict reports, per cell and model, success at every limit from 1 to 15 and the
+distribution of tool calls per finished task.
+Latency: wall-clock p50 and p95 are reported and decide nothing, because on hosted endpoints they mostly measure provider queues.
 Complexity: lines of code.
 Feel, judged, tiebreak only: debuggability of traces.
+Stage 3a reports (req. 13, 14, 57): the visibility rates at 4k, 8k and 16k under both division rules; W-SOC recall@10 for the
+retrieval core and for multi-view.none.hybrid, retrieval only (embedded under 3-large; these numbers are stated in the paper as the W-SOC limit; the retrieval core is not changed by the result); and the
+core's recall@10 on the P3 tasks, including the new W-BIG tasks. None informs an earlier decision.
 
 ## Correctness
 
-Every arm uses the same retrieval core; graders are deterministic schema validators.
+Every arm uses the same retrieval core and the same renders as P1 and P2 measured: the harness reuses P2's renders and grader
+wrapper and P1's cell 7 and bm25-ident unchanged as read-only dependencies, so renders and rankings are byte-identical. Graders
+are deterministic. The decision follows from rules fixed here before the run, and the verify mode reproduces it from the
+recorded rows with no calls. After the run, 20 rows drawn by seed are graded by eye against the grader. Transport errors, error
+statuses and error payloads are retried with backoff up to 8 attempts and never scored as misses; a reply that arrives is never
+retried, even when empty or malformed (req. 49).
 
 ## Hypothesis
 
-hybrid wins success; implicit wins latency on single-operation tasks; whole-spec fails on specs
-above about 30k tokens; retriever-tool is worst on multi-hop tasks.
+Pre-registered (req. 45), each judged by the contrast it names and reported as unresolved when the data cannot separate the
+cells:
+1. hybrid beats implicit on multi-operation W-BIG tasks.
+2. On single-operation tasks implicit is within the margin of hybrid at fewer tokens and calls.
+3. card+tools trails hybrid on W-BIG but not on W-GURU.
+4. explicit-pointers is not clearly worse than explicit and uses fewer tokens.
+5. retriever-tool is the weakest tool cell on multi-operation tasks.
+6. gpt-oss-20b gains less from tools than DeepSeek.
+7. Success at limit 8 is within 3 points of success at limit 15 for every cell.
+8. whole-spec scores at least as well as implicit on specifications under 30k tokens.
 
 ## Decision rule
 
-- Disqualified: arms that exceed the tool-call limit on more than 10 percent of tasks.
-- Success differences count above the margin.
-- Priority: success, then p95 latency, then tokens, then complexity.
+Fixed before any run. Judging the hypotheses is the verdict's job, not a decision.
+
+Stage 3a, list budget (req. 12, 57 to 60, 66; the threshold and the selectable budgets are fixed here, before stage 3a's
+numbers exist). Stage 3a measures, per size class, list budget {4k, 8k, 16k} x division rule {rank-greedy, equal split} on two
+rates over the P3 tasks of that class, with lists of k = 10: the share of gold operations rendered in full within the list, and
+the share of gold fields visible within it. All three budgets are reported; only 4k and 8k are selectable. The size class is
+set by operation count: a specification with at most 100 operations is small, one with more is large. Within each class the
+chosen pair is the smallest selectable list budget whose two rates are both within 3 points of the best selectable pair's rates
+in that class; when both division rules qualify at that budget, rank-greedy is chosen. The best selectable pair always
+qualifies. Every list built after stage 3a (implicit, hybrid, retriever-tool, the minified cell) uses the pair chosen for its
+specification's class. A class with no P3 task falls back to 8k with rank-greedy, recorded as a fallback in the verdict.
+
+Screen rule (req. 23 to 26). The screen runs the seven cells on the 150 screen tasks on DeepSeek and gpt-oss-20b. The lead is
+the cell with the highest primary success pooled over both screen models (300 task-model results). whole-spec cannot be the lead
+or the runner-up, because it cannot run on W-BIG and the W-BIG veto could never apply to it. Every other cell except
+explicit-pointers (implicit, explicit, card+tools, hybrid, retriever-tool and whole-spec, less the lead) is compared with the
+lead per model, paired by task, Holm-corrected within one model; whole-spec is compared on the tasks where it runs. A cell
+clearly worse on both screen models is eliminated. The best surviving cell, ranked as the lead is, is the runner-up; it goes to
+converge only when it is unresolved against the lead on either model. explicit-pointers is compared with explicit per screen
+model on primary success and tokens; the outcome is reported and decides nothing about the arms.
+
+Converge rule (req. 28 to 30, 32). The minified cell and the runner-up are each compared with the anchor per model on primary
+success, paired by task, Holm-corrected within one model and metric, on the 100 W-GURU converge tasks. Clearly better counts
+only when it holds on both DeepSeek and Gemma. The candidates are the converge cells other than the repeat: the anchor, the
+minified cell and the runner-up when carried. A candidate clearly worse than the anchor on DeepSeek or Gemma is out. Among the
+rest on W-GURU: a candidate clearly better on both DeepSeek and Gemma ranks first (when several are, the one with the fewest
+tokens); otherwise the tie-break order ranks them, so an unresolved runner-up that is cheaper by 2 percent or more can be chosen
+over the anchor. The minified cell replaces unquoted only when it is clearly better on both DeepSeek and Gemma; otherwise the
+default serialisation stands (req. 29). Ties break by tokens (differences under 2 percent tie), then LLM calls per task, then
+complexity (lines of code). The next-ranked candidate is the next under the same ranking.
+
+W-BIG veto (req. 30, 69, 72). On the 100 W-BIG converge tasks, each candidate other than the chosen configuration is compared with
+it per model, Holm-corrected within one model. The veto's target is the next-ranked eligible candidate. Eligible means a converge
+candidate other than the chosen configuration and the minified cell (req. 29 stands everywhere: the serialisation default changes
+only when minified is clearly better on both DeepSeek and Gemma, so the veto never chooses the minified cell), ranked by the
+W-GURU ranking of req. 30. When the chosen configuration is clearly worse on W-BIG, on DeepSeek or Gemma, than that candidate,
+that candidate is chosen. When no eligible candidate exists, the chosen configuration stands and the verdict reports the veto as
+triggered with no eligible candidate. Req. 72 replaces "the runner-up" in req. 69 and "the next-ranked candidate" in req. 30;
+the rest of both stands. The veto does not apply to
+the second configuration for small models.
+
+Small-model configuration rule (req. 31). When, on the 100 W-GURU converge tasks, the chosen configuration is clearly worse on
+gpt-oss-20b than another candidate while it is not clearly worse than that candidate on DeepSeek or Gemma, a second
+configuration for small models is carried: the candidate that ranks best on gpt-oss-20b under the same ranking. Never more than
+two configurations.
+
+Stage 3a selection rule: the list budget rule above, per size class, with 100 operations as the fixed threshold.
+
+A paused run chooses nothing until it finishes (req. 48). The verdict reports what the rule chose; Gate 2, the user's ruling on
+the verdict, decides P3.
+
+## Spend
+
+Hard cap USD 8.00 of logged cost, approved at Gate 1 before the run (req. 34). Expected spend is about USD 7.5 to 8 (about 4.5
+low, about 14 unconstrained worst case), so one pause for the cap is likely; the posterity stage adds about USD 0.10 to 0.35.
+Expected wall clock is about 5 to 6 hours, at most about 11, posterity adding about 15 minutes (req. 64). The cap in force is
+USD 8.00 unless the user raised it at a pause. The run never raises its own cap (req. 67). Every paid call's cost is logged with
+model and provider; the OpenRouter balance is read before the run and after billing settles and both numbers go in the verdict
+(req. 39).
+
+Run control (req. 35 to 38, 46, 47, 67 to 70). Every stop condition is a pause, never a stop: the cap reached; a projection over
+the remaining cap (after the first slice or before converge); a stage over its wall-clock limit; a stall (10 minutes without
+progress); the pinned provider down; a call that used all 8 attempts; a failed drift check. A paused run records its reason and
+stage and keeps every row; it resumes from the last appended row and answers already-sent requests from the response cache, so no
+call is paid for twice and no finished stage is redone. The posterity stage's skip is the one exception (it never pauses).
+- First slice (the dry run): when it ends the runner projects the spend and wall clock of the remaining stages from its rows,
+  pricing converge at the mean per-task cost of the cells that can lead (implicit, explicit, card+tools, hybrid,
+  retriever-tool), and continues on its own when the projected remaining spend is at most the remaining cap. This leaves out
+  the runner-up. Its rows are kept. There is no separate dry-run stage, bridge check or ceiling estimator.
+- Before converge: the runner re-projects at the actual lead, the runner-up included when carried, and continues on its own
+  when at most the remaining cap.
+- Each LLM stage's wall-clock limit is its projection x 1.25; the first slice, before any projection, runs under the stall rule
+  only. Each stage writes its results when it ends.
+- A pause at the cap, or at a projection over the remaining cap, resumes only after the user raises the cap, within the
+  experiments' remaining credit; the run reports the spend so far, the projection for what is left and the stage it paused in. The
+  user may instead end the run, which keeps its rows, is marked stopped and chooses nothing. A pause at a stage's wall-clock
+  limit resumes with that limit recomputed from its rows so far (remaining projection x 1.25). A pause on a stall, a provider
+  down or a call that used all 8 attempts resumes by sending the unanswered request again.
+- A request served by any provider other than the pinned one pauses the run; the run never switches provider. That reply is
+  logged with its cost but its row and cached response are discarded, so resume sends the request again (req. 50).
+- A failed drift check pauses the run, reports which texts moved and by how much, and cannot be resumed past: re-embedding
+  mid-run would compare cells across two retrieval states. The user ends the run (rows kept, marked stopped, chooses nothing); a
+  new run on new vectors is a new decision outside this card. The run never re-embeds on its own.
+- Every resume re-runs the free run-start checks (balance at least the remaining cap, the drift check) before any paid call.
+
+Run start and preflight (req. 40, 41, 42, 51, 71). Before any paid call, an offline preflight runs every per-operation step on
+the corpus's worst-case inputs with network refused and no spend. Worst-case inputs, per workload: the operation with the largest
+unexpanded render, the operation with the deepest reference chain, the operation whose inline-stub render is largest, and the
+specification with the most operations; plus the largest list stage 3a can build (16k). Each step below has a fixed bound; a step
+over its bound fails the preflight by name and prevents the first paid call. The whole preflight takes a few minutes.
+
+| Preflight step | Bound |
+| --- | --- |
+| unexpanded render of an operation (o200k_base count and over-the-line flag) | 60 s |
+| inline-stub + unquoted render of an operation | 60 s |
+| budgeted-4k render of an operation | 60 s |
+| inline-stub + minified render of an operation | 60 s |
+| pointers render of an operation (explicit-pointers) | 60 s |
+| list assembly, rank-greedy, at 4k, 8k and 16k | 60 s each |
+| list assembly, equal split, at 4k, 8k and 16k | 60 s each |
+| spec card build | 60 s |
+| whole-spec render (specifications of at most 30,000 tokens) | 60 s |
+| find_operations, get_operation, expand_ref and search_text answers | 60 s each |
+| grading of a plan against the gold operations | 60 s |
+
+After the preflight: corpus verification passes; the OpenRouter balance is at least the cap; and the drift check re-embeds 50
+cached 3-large texts drawn by seed across workloads and passes when every cosine to its cached vector is at least 0.9999 and the
+dimension is unchanged (cost under USD 0.01, a few seconds). The check exists because the cache key carries the name
+"openrouter-api", not an immutable revision. Then the 3-large vectors still missing (W-GURU documents outside P1's decision set,
+W-SOC, the new tasks) are embedded, inside the cap.
+
+## Execution
+
+Gate 1: the user approves this card, which carries every rule above. The build goes through the ticket pipeline (/to-tickets,
+/implement, /ship) as research code in experiments/phase_3/P3-agent/. The harness reuses P2's renders and grader wrapper and P1's
+cell 7 and bm25-ident unchanged, read-only, and the product package's embedding cache and remote client as they are. The stage
+limits and the no-spend preflight are lifted into the product package as generic safeguards with a bound per preflight step; P2's
+copies stay untouched. The rest of the harness lives with the experiment and adds the agent framework (LangChain v1 agent
+creation and middleware, its graph runtime and OpenAI-compatible client pointed at OpenRouter, provider routing passed through the
+request body) as the experiment's own dependencies, never the product package's. Tests use fixtures and a scripted fake model
+only; none makes a network or paid call. A recorded run starts from a clean tree at a commit reachable from development and writes
+its results and VERDICT.md there. The verdict reports, in P2's shape: the decision table per model and contrast, the A/A floor,
+results per workload and per query style (both decide; the per-style split is always shown), success-at-limit curves, tool-call
+distributions, tokens, providers served, spend against the balance and the outcome of each hypothesis; a verify mode reproduces the
+decision from the recorded rows with no calls. Gate 2: the user rules on VERDICT.md.
+
+## Departures the card and the paper state
+
+1. 8 tool calls is an analysis limit; the run stops at 15.
+2. No frontier model ran in an agent loop (this reverses P2's Gate 2 follow-up, by the user's decision).
+3. Converge resolves about 7.5 points overall and about 11 on the W-BIG veto.
+4. The list budget comes from stage 3a's measurement, per size class.
+5. Both query styles decide, departing from P2's Gate 1 ruling that only llm-style tasks decide (by the user's decision, because
+   llm-style tasks alone cannot fill the task sets).
 
 ## Budget
 
-180 minutes wall clock (LLM calls dominate); free tiers only.
+USD 8.00 hard cap (Spend); about 5 to 6 hours wall clock expected, at most about 11; the machine stays usable during the run.
 
 ## Out of bounds
 
-Default (section 3).
-
-## Inputs settled 2026-11-27
-
-From the P1-embed-followup decision (experiments/phase_1/P1-embed-followup/DECISION.md, issues #51 and #52).
-This card is not otherwise changed; it is redesigned in a later brainstorm.
-
-- Retrieval core: operation.multi-view.none.dense.off on 3-large vectors (openai/text-embedding-3-large through
-  OpenRouter, data_collection "deny"); one model for every specification, no size routing.
-- A drift check at the start of each run: re-embed a small sample of cached 3-large texts and compare, because the
-  cache key carries the name "openrouter-api", not an immutable revision.
-- Limit to state: cell 7 scores about 8.6 points below the old lead on W-SOC (0.691 against 0.777 under bge-small),
-  and bm25-default alone scores 0.831 there. Not decided here; multi-view.none.hybrid is the unmeasured candidate if
-  W-SOC matters later.
-- Whether the product ships an API embedding model by default is a product decision for the promotion brainstorm;
-  bge-small stays the offline fallback.
+Default (section 3). No frontier model, no free endpoint, no Kaggle. Not decided here: the enum guard, Postman normalisation
+and the store choice (phase 4); whether the product ships an API embedding model by default (the promotion brainstorm; bge-small
+stays the offline fallback); promoting the P2 default into the product package; reopening the retrieval core, the assembly
+default or the carried LLMs.
 
 ---
 

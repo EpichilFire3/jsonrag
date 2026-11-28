@@ -37,7 +37,9 @@ Modules are listed at module level, not file level.
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
-  imports it); `conformance` one suite per behaviour contract, runnable
+  imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`), `preflight` the
+  offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
+  generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
@@ -263,6 +265,14 @@ Modules are listed at module level, not file level.
   served-by counts and both stages' maximums beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
+- `experiments/phase_3/P3-agent/`: the P3-agent card's research code, a
+  uv workspace member (distribution `p3-agent`, package `p3_agent`) that
+  imports the evaluation package's queries, P1's partitions and P2's
+  operation renders and request-input rule, and is never imported by the
+  product. `task_sets` draws the agent task sets by a recorded seed from
+  the queries eligible as agent tasks (screen and converge, W-GURU and
+  W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
+  queries with their gold operations and equivalents.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
