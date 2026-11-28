@@ -24,7 +24,7 @@ import copy
 import pytest
 
 from jsonrag.openapi import OpenApiAdapter
-from p3_agent.lists import build_list, render_share, stub_line
+from p3_agent.lists import build_list, format_stub, render_share
 
 NAME = "kennel-groups.json"
 SHA = "8d2e4f6a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f3a5b7c9d1e"
@@ -153,7 +153,7 @@ def test_rank_greedy_stub_holds_the_method_path_and_summary_on_one_line(groups_g
 
 
 def test_stub_line_holds_the_method_path_and_summary_on_one_line(groups_graph):
-    line = stub_line(groups_graph, SMALL[7])
+    line = format_stub(groups_graph, SMALL[7])
     assert ("get" in line.lower(), "/small07" in line, "Small group 07" in line, "\n" in line) == (
         True,
         True,

@@ -24,7 +24,7 @@ import pytest
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.queries import GoldOp, Query
 from p3_agent.lists import build_list
-from p3_agent.stage_3a import measure_visibility, visible_gold
+from p3_agent.stage_3a import count_visible_gold, measure_visibility
 
 NAME = "kennel-gold.json"
 SHA = "7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d"
@@ -57,9 +57,7 @@ DOCUMENT = {
             "post": {
                 "operationId": "fileEpsilon",
                 "summary": "File epsilon",
-                "requestBody": {
-                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Epsilon"}}}
-                },
+                "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Epsilon"}}}},
                 "responses": {"201": {"description": "Filed"}},
             }
         },
@@ -158,7 +156,7 @@ def test_visible_gold_counts_gold_operations_rendered_in_the_list(
     golds, gold_pointer, ranking, budget, expected, gold_graph
 ):
     entries = build_list(gold_graph, ranking, budget, "rank-greedy")
-    assert visible_gold(gold_graph, query("guru-0001", "w-guru", golds, gold_pointer), entries) == expected
+    assert count_visible_gold(gold_graph, query("guru-0001", "w-guru", golds, gold_pointer), entries) == expected
 
 
 @pytest.mark.parametrize(
@@ -171,7 +169,7 @@ def test_visible_gold_counts_gold_operations_rendered_in_the_list(
 def test_gold_field_is_visible_only_where_the_render_holds_it(gold_pointer, visible, gold_graph):
     entries = build_list(gold_graph, [EPSILON], 16_000, "rank-greedy")
     task = query("guru-0002", "w-guru", [gold("POST", "/epsilon")], gold_pointer)
-    _, field = visible_gold(gold_graph, task, entries)
+    _, field = count_visible_gold(gold_graph, task, entries)
     assert field is visible
 
 

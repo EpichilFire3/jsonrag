@@ -26,7 +26,7 @@ class Entry(NamedTuple):
     is_flagged: bool = False
 
 
-def stub_line(graph: UnitGraph, operation_id: str) -> str:
+def format_stub(graph: UnitGraph, operation_id: str) -> str:
     """Method, path and summary on one line."""
     unit = find_operation(graph, operation_id)
     node = graph.resolve(unit.id.partition("#")[2])
@@ -61,34 +61,35 @@ def render_share(graph: UnitGraph, operation_id: str, share: int) -> Render:
 
 
 def _entry(graph: UnitGraph, operation_id: str, render: Render) -> Entry:
-    if render.tokens is None:
-        return Entry(operation_id, stub_line(graph, operation_id), None)
+    """A render over the line has text only because P2 counted it; it is listed as its one-line stub (requirement 4)."""
+    if render.tokens is None or render.is_over_the_line:
+        return Entry(operation_id, format_stub(graph, operation_id), None)
     return Entry(operation_id, render.text, render, render.is_over_budget)
 
 
-def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule, k: int = K) -> list[Entry]:
-    """The top k of the ranking as entries, in rank order. Rank-greedy renders each result up to the per-result budget
+def build_list(graph: UnitGraph, ranking: Sequence[str], budget: int, rule: Rule) -> list[Entry]:
+    """The top K of the ranking as entries, in rank order. Rank-greedy renders each result up to the per-result budget
     while it fits what is left of the list budget; that result and every later one is a stub. Equal split gives each
-    result budget // k; a result whose unexpanded render exceeds its share is a stub. An operation with no render
+    result budget // K; a result whose unexpanded render exceeds its share is a stub. An operation with no render
     (over the line or the node cap) is a stub and, under rank-greedy, does not end the run of renders: it uses none
     of the budget. Stubs are not counted against the budget."""
-    top = ranking[:k]
+    top = ranking[:K]
     if rule == "equal-split":
-        share = budget // k
+        share = budget // K
         shares = [render_share(graph, op, share) for op in top]
         return [
-            _entry(graph, op, render)
-            if render.tokens is not None and not render.is_over_budget
-            else Entry(op, stub_line(graph, op), None)
+            Entry(op, format_stub(graph, op), None) if render.is_over_budget else _entry(graph, op, render)
             for op, render in zip(top, shares, strict=True)
         ]
     entries: list[Entry] = []
     left = budget
     for position, op in enumerate(top):
-        render = render_default(graph, op)
-        if render.tokens is not None and render.tokens > left:
-            entries += [Entry(rest, stub_line(graph, rest), None) for rest in top[position:]]
-            break
-        left -= render.tokens or 0
-        entries.append(_entry(graph, op, render))
+        entry = _entry(graph, op, render_default(graph, op))
+        if entry.render is not None:
+            spent = cast(int, entry.render.tokens)
+            if spent > left:
+                entries += [Entry(rest, format_stub(graph, rest), None) for rest in top[position:]]
+                break
+            left -= spent
+        entries.append(entry)
     return entries

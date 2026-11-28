@@ -9,17 +9,18 @@ import json
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
 
 import numpy as np
+import tiktoken
 
 from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag.embedding_cache import EmbeddingCache
 from jsonrag.protocols import Embedder
-from jsonrag_eval.queries import GoldOp, Query, Workload
-from jsonrag_eval.scoring import score
+from jsonrag_eval.queries import Query, Workload
+from jsonrag_eval.scoring import operation_root, score
 from p1_retrieval.contracts import Cell
 from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
+from p1_retrieval.measures import Answer, answer
 from p2_assembly.operation import is_field_visible
 from p2_assembly.tsv import format_tsv
 from p3_agent.lists import LIST_BUDGETS, RULES, Entry, K, Rule, build_list
@@ -28,6 +29,7 @@ CORE = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none"
 HYBRID = Cell(partition="operation", embedded_text="multi-view", breadcrumb="none", retriever="hybrid", filter="off")
 DECIDING: tuple[Workload, ...] = ("w-guru", "w-big")
 MARGIN = 0.03  # 3 points
+CLIP_ENCODING = tiktoken.get_encoding("cl100k_base")
 
 Ranker = Callable[[Query], Sequence[str]]
 GraphFor = Callable[[str], UnitGraph]
@@ -61,44 +63,29 @@ class Stage3a(Frozen):
     recalls: tuple[Recall, ...]
 
 
-class Rates(NamedTuple):
-    operations: float
-    fields: float
-
-
-def _gold_ids(graph: UnitGraph, gold: GoldOp) -> set[str]:
-    names = {f"{method} {path}" for method, path in ((gold.method, gold.path), *gold.equivalents)}
-    return {unit.id for unit in graph.units if unit.type == "operation" and unit.display_name in names}
-
-
-def visible_gold(graph: UnitGraph, query: Query, entries: Sequence[Entry]) -> tuple[int, bool | None]:
+def count_visible_gold(graph: UnitGraph, query: Query, entries: Sequence[Entry]) -> tuple[int, bool | None]:
     """Gold operations rendered in full in the list (a stub is not), and whether the gold field is visible in the render
     of one of the query's gold operations; None when the query has no gold field."""
-    rendered = {entry.operation: entry for entry in entries if entry.render is not None}
-    ids = [_gold_ids(graph, gold) for gold in query.gold]
+    rendered = {entry.operation: entry.render for entry in entries if entry.render is not None}
+    ids = [{f"{op.file}#{operation_root(op)}" for op in gold.operations} for gold in query.gold]
     shown = sum(bool(found & rendered.keys()) for found in ids)
     if query.gold_pointer is None:
         return shown, None
     pointer = query.gold_pointer
     return shown, any(
-        is_field_visible(graph, op, entry.render, pointer)
-        for found in ids
-        for op in found & rendered.keys()
-        if (entry := rendered[op]).render is not None
+        is_field_visible(graph, op, rendered[op], pointer) for found in ids for op in found & rendered.keys()
     )
 
 
-def measure_visibility(
-    tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker, budgets: Sequence[int] = LIST_BUDGETS
-) -> list[Visibility]:
+def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker) -> list[Visibility]:
     """Per workload, budget and rule: gold operations rendered over all gold operations, gold fields visible over the
     queries that have one."""
     totals: dict[tuple[Workload, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
     for query in tasks:
         graph, ranking = graph_for(query.doc), rank(query)
-        for budget in budgets:
+        for budget in LIST_BUDGETS:
             for rule in RULES:
-                shown, field = visible_gold(graph, query, build_list(graph, ranking, budget, rule))
+                shown, field = count_visible_gold(graph, query, build_list(graph, ranking, budget, rule))
                 total = totals[query.workload, budget, rule]
                 total[:] = [
                     total[0] + shown,
@@ -152,43 +139,46 @@ def choose(visibility: Sequence[Visibility]) -> Choice:
 
 class Retrieval:
     """One cell's ranking of a query's own scope under one embedder's vectors, exact cosine (or the cell's hybrid), a
-    scope's index built on first use. Filling the vectors the cache lacks is `prepare`'s one paid step."""
+    scope's index built on first use. `prepare` is the one step that embeds, and the run start calls it after the drift
+    check (requirement 42); ranking a query it did not prepare finds no vector and fails rather than embedding."""
 
     def __init__(self, cell: Cell, embedder: Embedder, cache: EmbeddingCache, graph_for: GraphFor) -> None:
         self.cell = cell
         self.graph_for = graph_for
-        self.vectors = Embeddings(embedder, cache)
+        self.vectors = Embeddings(embedder, cache, clip=self._clip)
+        self._limit = embedder.input_limit
         self._scopes: dict[tuple[str, ...], Scope] = {}
 
-    def scope(self, query: Query) -> Scope:
+    def _clip(self, text: str) -> str:
+        """The text cut to the model's input limit in cl100k_base tokens, as P1's re-check cut it (run.py)."""
+        ids = CLIP_ENCODING.encode(text, disallowed_special=())
+        # A decoded cut can re-encode longer than the cut, so it backs off until the text is within the limit.
+        clipped, cut = text, self._limit
+        while len(CLIP_ENCODING.encode(clipped, disallowed_special=())) > self._limit:
+            clipped, cut = CLIP_ENCODING.decode(ids[:cut]), max(cut - 8, 0)
+        return clipped
+
+    def find_scope(self, query: Query) -> Scope:
         if query.scope not in self._scopes:
             pieces = [Piece(Build.of(self.cell), self.graph_for(file), 0) for file in query.scope]
-            self.vectors.fill([text for piece in pieces for entry in piece.texts for text in entry], "document")
             self._scopes[query.scope] = Scope(pieces)
         return self._scopes[query.scope]
 
     def prepare(self, queries: Sequence[Query]) -> None:
         for query in queries:
-            self.scope(query)
+            pieces = self.find_scope(query).pieces
+            self.vectors.fill([text for piece in pieces for entry in piece.texts for text in entry], "document")
         self.vectors.fill([query.text for query in queries], "query")
 
-    def hits(self, query: Query, depth: int = K) -> tuple[Scope, list[int]]:
-        scope = self.scope(query)
-        self.vectors.fill([query.text], "query")
-        ranked = scope.search(self.cell.retriever, self.vectors.view(None)).retrieve(
-            query.text, depth, candidates=range(len(scope.hits)), explicit=(), extracted=()
-        )
-        return scope, [hit.position for hit in ranked]
+    def find_answer(self, query: Query) -> Answer:
+        return answer(self.cell, self.find_scope(query), [query], self.vectors.view(None))[0]
 
     def rank(self, query: Query) -> list[str]:
-        scope, positions = self.hits(query)
-        return [scope.segments[p].units[0] for p in positions]
+        scope = self.find_scope(query)
+        return [scope.segments[scope.hits.index(hit)].units[0] for hit in self.find_answer(query).hits[:K]]
 
     def recall_at_10(self, workload: Workload, queries: Sequence[Query]) -> Recall:
-        scores = []
-        for query in queries:
-            scope, positions = self.hits(query)
-            scores.append(score(query, [scope.hits[p] for p in positions], (K,)).recall[K])
+        scores = [score(query, self.find_answer(query).hits, (K,)).recall[K] for query in queries]
         return Recall(workload=workload, cell=self.cell.id, queries=len(queries), recall_at_10=float(np.mean(scores)))
 
 
