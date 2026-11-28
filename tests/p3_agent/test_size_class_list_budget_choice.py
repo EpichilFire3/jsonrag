@@ -1,16 +1,14 @@
-"""The choice of list budget and division rule per size class (.epf3/spec/p3-agent-card.md, Addendum 1 Behaviour 57,
-58 and 59, Failure 66).
+"""The choice of list budget and division rule per size class, the cases test_list_budget_choice.py does not pin
+(.epf3/spec/p3-agent-card.md, Addendum 1 Behaviour 57, 58 and 59, Failure 66).
 
-Stage 3a measures both visibility rates at 4k, 8k and 16k under both division rules, but only 4k and 8k can be
-selected. The list budget is chosen per size class (small: at most 100 operations; large: more). Within each class the
-chosen pair is the smallest selectable list budget whose two rates are both within 3 points of the best selectable pair's
-rates in that class; when both division rules qualify at that budget, rank-greedy. A class with no P3 task falls back to
-8k with rank-greedy, recorded as a fallback. Rates are shares, so 3 points is 0.03 (ledger ruling R3). The choices come
-in no stated order and are read by size class (ledger ruling R14).
+test_list_budget_choice.py pins the smallest-selectable-budget rule, the 3-point bound, 16k never winning, each class
+measured against its own best and the order of the records; this file adds the best pair being 8k equal split, 16k ahead
+of the best selectable pair, and the fallback of a class with no P3 task: 8k with rank-greedy, recorded as a fallback.
+Rates are shares, so 3 points is 0.03 (ledger ruling R3). The choices come in no stated order and are read by size class
+(ledger ruling R14).
 
-Each case starts from a grid in which every pair of both classes has both rates at 0.95 and lowers or raises the pairs
-the case names. A lowered rate of 0.80 is 0.15 below the best; 0.925 is 0.025 below (within); 0.915 is 0.035 below
-(beyond).
+Each case starts from a grid in which every pair of the classes has both rates at 0.95 and lowers or raises the pairs the
+case names.
 """
 
 import pytest
@@ -47,52 +45,12 @@ def by_size_class(choices):
     return {choice.size_class: (choice.budget, choice.rule, choice.is_fallback) for choice in choices}
 
 
-SMALL_4K_SHORT_ON_OPERATIONS = {
-    ("small", 4_000, "rank-greedy"): (0.80, 0.95),
-    ("small", 4_000, "equal-split"): (0.80, 0.95),
-}
-
 CASES = [
-    pytest.param(grid({}), 4_000, "rank-greedy", id="every-pair-qualifies-smallest-budget-and-rank-greedy"),
-    pytest.param(grid(SMALL_4K_SHORT_ON_OPERATIONS), 8_000, "rank-greedy", id="4k-short-on-operations-under-both-rules"),
-    pytest.param(
-        grid({("small", 4_000, "rank-greedy"): (0.95, 0.80), ("small", 4_000, "equal-split"): (0.95, 0.80)}),
-        8_000,
-        "rank-greedy",
-        id="4k-short-on-fields-under-both-rules",
-    ),
-    pytest.param(
-        grid({("small", 4_000, "rank-greedy"): (0.80, 0.95)}),
-        4_000,
-        "equal-split",
-        id="only-equal-split-qualifies-at-4k",
-    ),
     pytest.param(
         grid({("small", 8_000, "equal-split"): (0.95, 0.95)}, base={"small": (0.80, 0.80)}),
         8_000,
         "equal-split",
         id="best-pair-is-8k-equal-split-and-only-it-qualifies",
-    ),
-    pytest.param(
-        grid({("small", 4_000, "rank-greedy"): (0.925, 0.95), ("small", 4_000, "equal-split"): (0.95, 0.925)}),
-        4_000,
-        "rank-greedy",
-        id="0.025-below-the-best-is-within-3-points",
-    ),
-    pytest.param(
-        grid({("small", 4_000, "rank-greedy"): (0.915, 0.95), ("small", 4_000, "equal-split"): (0.95, 0.915)}),
-        8_000,
-        "rank-greedy",
-        id="0.035-below-the-best-is-beyond-3-points",
-    ),
-    pytest.param(
-        grid(
-            {("small", 16_000, "rank-greedy"): (1.0, 1.0), ("small", 16_000, "equal-split"): (1.0, 1.0)},
-            base={"small": (0.60, 0.60)},
-        ),
-        4_000,
-        "rank-greedy",
-        id="16k-far-ahead-never-wins",
     ),
     pytest.param(
         grid(
@@ -109,18 +67,6 @@ CASES = [
         "rank-greedy",
         id="16k-ahead-of-the-best-selectable-pair-never-wins",
     ),
-    pytest.param(
-        grid({}, base={"small": (0.60, 0.60)}),
-        4_000,
-        "rank-greedy",
-        id="each-class-measured-against-its-own-best",
-    ),
-    pytest.param(
-        list(reversed(grid(SMALL_4K_SHORT_ON_OPERATIONS))),
-        8_000,
-        "rank-greedy",
-        id="records-in-reverse-order",
-    ),
 ]
 
 
@@ -128,19 +74,6 @@ CASES = [
 def test_choice_is_the_smallest_selectable_budget_within_3_points_of_the_class_best(visibility, budget, rule):
     small = by_size_class(choose(visibility))["small"]
     assert small[:2] == (budget, rule)
-
-
-def test_each_size_class_gets_its_own_list_budget_and_rule():
-    # The large class is short at 4k under both rules; the small class is not.
-    visibility = grid({("large", 4_000, "rank-greedy"): (0.80, 0.95), ("large", 4_000, "equal-split"): (0.80, 0.95)})
-    assert by_size_class(choose(visibility)) == {
-        "small": (4_000, "rank-greedy", False),
-        "large": (8_000, "rank-greedy", False),
-    }
-
-
-def test_choose_gives_one_choice_per_size_class():
-    assert sorted(choice.size_class for choice in choose(grid({}))) == ["large", "small"]
 
 
 @pytest.mark.parametrize(

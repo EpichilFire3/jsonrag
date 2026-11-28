@@ -140,11 +140,10 @@ def test_stage_3a_reports_full_recall_at_10_on_scopes_of_fewer_than_10_pieces(st
 
 
 def test_stage_3a_chooses_the_smallest_budget_when_every_rate_is_full(stage):
-    # Both P3 documents are small, so the small class is measured, every rate 1.0, and the large class has no task.
-    chosen = {
-        choice.size_class: (choice.budget, choice.rule, choice.is_fallback) for choice in stage.result.choices
-    }
-    assert chosen == {"small": (4_000, "rank-greedy", False), "large": (8_000, "rank-greedy", True)}
+    # Both P3 documents are small, so the small class is measured and every rate is 1.0. The large class has no task;
+    # its fallback is pinned in test_stage_3a_size_class_report.py.
+    small = next(choice for choice in stage.result.choices if choice.size_class == "small")
+    assert (small.budget, small.rule, small.is_fallback) == (4_000, "rank-greedy", False)
 
 
 def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
