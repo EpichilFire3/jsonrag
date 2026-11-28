@@ -8,8 +8,8 @@ run directory and checks that the written VERDICT.md is what they give, with no 
     python -m p3_agent.verdict <run directory>            write VERDICT.md
     python -m p3_agent.verdict <run directory> --verify   exit 1 when VERDICT.md is not reproduced
 
-The run directory holds graded_rows.jsonl, status.json (RunStatus), manifest.json (the run's manifest: `Manifest`) and
-the cost log, cost_log.tsv."""
+The run directory holds graded_rows.jsonl, status.json (RunStatus), manifest.json (the run's manifest: `Manifest`), the
+cost log, cost_log.tsv, and stage 3a's results under stage_3a/."""
 
 import argparse
 import math
@@ -43,12 +43,14 @@ from p3_agent.decision import (
     measure_floor,
 )
 from p3_agent.plan_grading import SECONDARY_LIMIT, build_curves
+from p3_agent.stage_3a import Choice, Stage3a
 
 VERDICT = "VERDICT.md"
 ROWS = "graded_rows.jsonl"
 STATUS = "status.json"
 MANIFEST = "manifest.json"
 COST_LOG = "cost_log.tsv"
+STAGE_3A = "stage_3a"  # the directory stage 3a writes stage_3a.json in
 TOOL_CELLS = ("explicit", "card+tools", "hybrid", "retriever-tool", POINTERS)
 STYLES: tuple[tuple[str, Callable[[GradedRow], bool]], ...] = (
     ("all", lambda row: True),
@@ -515,9 +517,30 @@ def _report_hypotheses(rows: Sequence[GradedRow]) -> list[str]:
     ]
 
 
-def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend) -> str:
+def _report_list_budgets(choices: Sequence[Choice]) -> list[str]:
+    """Stage 3a's pair per size class, a class with no P3 task marked as the fallback (requirement 66)."""
+    if not choices:
+        return ["No stage 3a result."]
+    return _table(
+        ("size class", "list budget", "division rule", "chosen by"),
+        (
+            [
+                c.size_class,
+                f"{c.budget // 1000}k",
+                c.rule,
+                "fallback: the class has no P3 task" if c.is_fallback else "visibility rates",
+            ]
+            for c in choices
+        ),
+    )
+
+
+def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend, choices: Sequence[Choice] = ()) -> str:
     decision = decide(rows, status)
-    sections: list[tuple[str, list[str]]] = [("Decision", _report_decision(decision, rows))]
+    sections: list[tuple[str, list[str]]] = [
+        ("Decision", _report_decision(decision, rows)),
+        ("List budgets", _report_list_budgets(choices)),
+    ]
     for stage in STAGES:
         sections.append((f"Results: {stage}", _report_stage(rows, stage)))
     sections += [
@@ -540,7 +563,13 @@ def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend) -
     return "\n\n".join(["\n".join(head), *(f"## {title}\n\n" + "\n".join(body) for title, body in sections)]) + "\n"
 
 
-def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend]:
+def read_choices(run: Path) -> tuple[Choice, ...]:
+    """Stage 3a's choice per size class, none before stage 3a has written its results."""
+    path = run / STAGE_3A / "stage_3a.json"
+    return Stage3a.model_validate_json(path.read_text(encoding="utf-8")).choices if path.exists() else ()
+
+
+def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend, tuple[Choice, ...]]:
     lines = (run / ROWS).read_text(encoding="utf-8").splitlines()
     manifest = Manifest.model_validate_json((run / MANIFEST).read_text(encoding="utf-8"))
     if not (run / COST_LOG).exists():
@@ -552,7 +581,7 @@ def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend]:
         credit_after=manifest.credit_after,
     )
     status = RunStatus.model_validate_json((run / STATUS).read_text(encoding="utf-8"))
-    return [GradedRow.model_validate_json(line) for line in lines if line], status, spend
+    return [GradedRow.model_validate_json(line) for line in lines if line], status, spend, read_choices(run)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
