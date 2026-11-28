@@ -4,9 +4,21 @@ cost log, the 3-large endpoint and embedding cache P1's re-check used, so cached
 wrote, and stage 3a's choice per size class in every later list. The missing vectors are embedded only after the drift
 check passes (requirement 42).
 
-The preflight on the corpus's worst-case inputs (requirement 71) and corpus verification are the caller's."""
+The preflight on the corpus's worst-case inputs (requirement 71) and corpus verification are the caller's, and the
+caller is `main`, the one command that starts the recorded run and resumes it:
 
+    python -m p3_agent.recorded_run [--cap USD]
+    python -m p3_agent.recorded_run --end
+
+The run is written in `results/`, under USD 8.00 unless `--cap` raises it; a resume with no `--cap` keeps the cap in
+force (the manifest's). A resume on a commit other than the one the run began at is refused. The key is read into this process only. The
+same command after a pause resumes: a cap pause resumes only under a cap raised with `--cap`, and a drift pause never
+resumes. `--end` is the user's other choice at any pause: the run is marked stopped, keeps its rows and chooses
+nothing. A stopped or complete run is refused a rerun."""
+
+import argparse
 import json
+import subprocess
 import tomllib
 from collections.abc import Callable, Sequence
 from functools import cache
@@ -18,24 +30,32 @@ from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.preflight import PreflightStep
 from jsonrag.remote import ProviderPreferences
-from jsonrag.run_start import draw_drift_texts
+from jsonrag.run_start import RunStartFailed, draw_drift_texts
 from jsonrag_eval.clients import ClientFactory
 from jsonrag_eval.pinned import PINS, ResponseCache
 from jsonrag_eval.queries import load_queries
 from jsonrag_eval.runs import RunEnd, build_manifest, check_recordable
 from jsonrag_eval.spend import CostLog
-from p1_retrieval.run import CARD, Config
+from p1_retrieval.run import CARD, CORPUS, Config, find_main_checkout, read_key
 from p2_assembly.serialisations import Serialisation
 from p3_agent.agent_task import AgentModel, size_class_list
+from p3_agent.decision import RunStatus
 from p3_agent.plan_grading import PlanGrader, load_harnesses
-from p3_agent.run import CONVERGE_MODELS, Pieces, TaskInputs
+from p3_agent.run import CONVERGE_MODELS, PAUSE, P3Run, Pieces, TaskInputs, cap_in_force
 from p3_agent.spec_card import build_spec_card
 from p3_agent.stage_3a import CLIP_ENCODING, CORE, HYBRID, Retrieval, fill_after_drift_check, run_stage_3a
-from p3_agent.task_sets import EXPERIMENTS, TaskSets, load_set
+from p3_agent.task_sets import EXPERIMENTS, TaskSets, load_set, read_task_sets
 from p3_agent.tools import OperationIndex
-from p3_agent.verdict import Manifest, main, read_choices
+from p3_agent.verdict import COST_LOG, STATUS, Manifest, read_choices
+from p3_agent.verdict import main as write_verdict
+from p3_agent.worst_case import worst_case_steps
 
 REPO = EXPERIMENTS.parent
+RESULTS = Path(__file__).parents[2] / "results"
+KEYS = Path("~/.config/json-rag/keys.env")
+KEY_NAME = "OPENROUTER_API_KEY"
+VERIFY_SCRIPT = Path("eval/corpus/verify.py")
+VERIFY_TIMEOUT_SECONDS = 600
 
 
 def build_pieces(
@@ -148,5 +168,98 @@ def build_pieces(
         prices={model: factory.listed_prices(api_key, model) for model in CONVERGE_MODELS},
         grader=PlanGrader(harnesses["w-guru"], queries, harnesses),
         build_manifest=describe_run,
-        write_verdict=lambda run: main([str(run)]),
+        write_verdict=lambda run: write_verdict([str(run)]),
     )
+
+
+def corpus_graphs(task_sets: TaskSets, corpus: Path) -> dict[str, list[UnitGraph]]:
+    """The specifications the run reads, per workload: every document in the scope of a task or a W-SOC query."""
+    queries = [query for name in task_sets["sets"] for query in load_set(task_sets, name, corpus)]
+    files: dict[str, dict[str, None]] = {}
+    for query in (*queries, *load_queries("w-soc", corpus)):
+        files.setdefault(query.workload, {}).update(dict.fromkeys(query.scope))
+    graphs: dict[str, list[UnitGraph]] = {}
+    for workload, names in files.items():
+        for file in names:
+            source = load(corpus / workload, file)
+            graphs.setdefault(workload, []).append(
+                OpenApiAdapter(corpus / workload).build(source.document, source.uri, source.sha256)
+            )
+    return graphs
+
+
+def verify_corpus_script(root: Path) -> list[str]:
+    """The corpus verification, `eval/corpus/verify.py` run as the uv script it is; its problems, none when it passes."""
+    done = subprocess.run(
+        ["uv", "run", "--script", str(root / VERIFY_SCRIPT)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=VERIFY_TIMEOUT_SECONDS,
+    )
+    if done.returncode == 0:
+        return []
+    return [line for line in (done.stdout + done.stderr).splitlines() if line.strip()] or [
+        f"verify.py exited {done.returncode}"
+    ]
+
+
+def run_recorded(
+    directory: Path,
+    cap: float | None,
+    is_ending: bool,
+    make_pieces: Callable[[TaskSets, CostLog], Pieces],
+    read_sets: Callable[[], TaskSets] = read_task_sets,
+    report: Callable[[str], None] = print,
+) -> RunStatus:
+    """Starts the recorded run in `directory` under `cap` (none: the cap in force, `cap_in_force`), resumes it when it paused, or with `is_ending` ends the pause
+    it is at. `make_pieces` builds the run's pieces over the frozen task sets and the run's cost log. A run that is
+    stopped or complete is refused, and so is ending a run that is not paused. A drift pause, or a cap pause under a
+    cap that was not raised, is refused by the run before any paid call (`RunStartFailed`, from `P3Run.run`)."""
+    status_path = directory / STATUS
+    if status_path.exists() and (state := RunStatus.model_validate_json(status_path.read_text()).state) != "paused":
+        raise RunStartFailed("rerun", f"the run in {directory} is {state}; the user decides, nothing is rerun")
+    if is_ending and not (directory / PAUSE).exists():
+        raise RunStartFailed("end", f"the run in {directory} is not paused")
+    task_sets = read_sets()
+    directory.mkdir(parents=True, exist_ok=True)
+    cap = cap_in_force(directory, cap)
+    cost_log = CostLog(directory / COST_LOG, cap)
+    run = P3Run(directory, task_sets, make_pieces(task_sets, cost_log), cap, report=report, cost_log=cost_log)
+    return run.end() if is_ending else run.run()
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m p3_agent.recorded_run", description="The recorded P3 run.")
+    parser.add_argument(
+        "--cap",
+        type=float,
+        default=None,
+        help="the cap in force (default: the run's own, USD 8.00 at a start); a cap pause resumes under a raise",
+    )
+    parser.add_argument("--end", action="store_true", help="end the paused run, keeping its rows")
+    arguments = parser.parse_args(argv)
+    corpus = find_main_checkout() / CORPUS
+
+    def make_pieces(task_sets: TaskSets, cost_log: CostLog) -> Pieces:
+        return build_pieces(
+            RESULTS,
+            task_sets,
+            corpus,
+            read_key(KEYS.expanduser(), KEY_NAME),
+            cost_log,
+            worst_case_steps(corpus_graphs(task_sets, corpus)),
+            lambda: verify_corpus_script(find_main_checkout()),
+        )
+
+    try:
+        status = run_recorded(RESULTS, arguments.cap, arguments.end, make_pieces)
+    except RunStartFailed as refused:
+        raise SystemExit(str(refused)) from refused
+    if status.state != "complete":
+        raise SystemExit(f"{status.state} at {status.stage}: {status.reason}")
+    print(f"complete; commit {status.commit}")
+
+
+if __name__ == "__main__":
+    main()
