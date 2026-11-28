@@ -1419,14 +1419,16 @@ Stages:
    cell every rendered operation the model sees is minified: the injected list when the lead has one, and what get_operation
    and expand_ref return when it has tools. The repeat's replies are cached under their own key, never the anchor's. The
    repeat is the noise floor and is never a candidate (req. 27).
-5. W-REST confirmation: the final configuration on 40 W-REST tasks on all three models; when a second configuration for small
-   models is carried, only the default configuration runs. Rows are reported and decide nothing (req. 33).
-6. Posterity: after W-REST, the default configuration chosen by converge (never the small-model configuration), in its own
+5. Posterity: after converge's decision, the default configuration chosen by converge (never the small-model configuration), in its own
    serialisation, with a 16k list budget and rank-greedy division, on 50 W-BIG converge tasks drawn by the recorded seed, on
    DeepSeek only. It decides nothing; the verdict reports it beside the same tasks at the chosen budget. It runs only when
    the default configuration builds a list (implicit, hybrid or retriever-tool); otherwise it is recorded as not applicable.
-   When its projected spend exceeds the remaining cap it is skipped and recorded as skipped; it never pauses the run (req.
-   62, 63, 65).
+   When its projected spend exceeds the remaining cap it is skipped and recorded as skipped; at the cap or a stage limit it
+   stops, keeps its rows and is recorded as cut short. It never pauses the run (req. 62, 63, 65).
+
+There is no W-REST confirmation (req. 73, 74): under the eligibility rule of req. 15, which holds for every workload, only 2
+W-REST queries are eligible, so a 40-task confirmation set cannot be drawn. The paper's claims about the chosen configuration
+rest on W-GURU and W-BIG only.
 
 ## Held fixed
 
@@ -1468,8 +1470,8 @@ and answerability checks in one subagent review pass and entering the corpus wit
 No earlier phase is re-run on them. A query is eligible when every one of its gold operations has a required non-path parameter
 or a request body, and its kind is not field; there is no token size limit on the gold operation, the one exclusion being an
 operation over the line. Tasks are drawn by a recorded seed into three disjoint sets before any LLM call: 150 screen tasks, 200
-converge tasks and 40 W-REST confirmation tasks. Screen and converge never share a task. The sets are written with their ids
-and are read-only from then on. W-GURU decides and W-BIG can veto; W-REST is confirmation only.
+converge tasks. Screen and converge never share a task. The sets are written with their ids and are read-only from then on.
+W-GURU decides and W-BIG can veto; no W-REST set is drawn (req. 73).
 
 Query style (req. 24, 44): every screen and converge comparison is computed on llm-style and human-persona tasks together, and
 every result is also reported per style.
@@ -1481,7 +1483,7 @@ Statistics: paired by task; sign-flip tests, Holm-corrected where a family is na
 what the glossary says.
 
 Data class: all LLM and embedding calls go to OpenRouter under `data_collection: "deny"`. W-REST goes only to OpenRouter under
-"deny", never to a free endpoint or Kaggle (req. 55).
+"deny", never to a free endpoint or Kaggle (req. 55); the rule stays as a guard, though no stage now sends W-REST text.
 
 ## Measured
 
@@ -1514,15 +1516,34 @@ retried, even when empty or malformed (req. 49).
 ## Hypothesis
 
 Pre-registered (req. 45), each judged by the contrast it names and reported as unresolved when the data cannot separate the
-cells:
-1. hybrid beats implicit on multi-operation W-BIG tasks.
-2. On single-operation tasks implicit is within the margin of hybrid at fewer tokens and calls.
-3. card+tools trails hybrid on W-BIG but not on W-GURU.
-4. explicit-pointers is not clearly worse than explicit and uses fewer tokens.
-5. retriever-tool is the weakest tool cell on multi-operation tasks.
-6. gpt-oss-20b gains less from tools than DeepSeek.
-7. Success at limit 8 is within 3 points of success at limit 15 for every cell.
-8. whole-spec scores at least as well as implicit on specifications under 30k tokens.
+cells. Every contrast is on the screen rows and on primary success (success at limit 8), paired by task, under the
+Statistics rule below; multi-operation means two or more gold operations. Hypotheses 1 to 5, 7 and 8 are judged on each
+screen model and stand only when both models agree; otherwise they are unresolved.
+1. hybrid beats implicit on multi-operation W-BIG tasks. Contrast: hybrid against implicit on those tasks. Supported when
+   clearly better; not supported when clearly worse or equivalent.
+2. On single-operation tasks implicit is within the margin of hybrid at fewer tokens and calls. Contrast: implicit against
+   hybrid on those tasks, plus mean tokens (fewer by 2 percent or more), LLM calls and tool calls per task. Supported when
+   equivalent or clearly better and fewer on all three; not supported when clearly worse or not fewer.
+3. card+tools trails hybrid on W-BIG but not on W-GURU. Contrast: card+tools against hybrid, on W-BIG and on W-GURU
+   separately. Supported when clearly worse on W-BIG and not clearly worse on W-GURU; not supported when equivalent or
+   clearly better on W-BIG, or clearly worse on W-GURU.
+4. explicit-pointers is not clearly worse than explicit and uses fewer tokens. Contrast: explicit-pointers against explicit,
+   plus mean tokens. Supported when equivalent or clearly better and fewer tokens by 2 percent or more; not supported when
+   clearly worse or not fewer.
+5. retriever-tool is the weakest tool cell on multi-operation tasks. Contrast: retriever-tool against explicit, card+tools
+   and hybrid on those tasks, one Holm family per model. explicit-pointers is left out: it is a variant of explicit and is
+   judged by its own contrast (hypothesis 4; Gate 1, 2026-11-28). Supported when clearly worse than all three; not supported
+   when another of them has the lower success rate, or retriever-tool is equivalent to or clearly better than any.
+6. gpt-oss-20b gains less from tools than DeepSeek. Contrast: the gain from tools is hybrid's success minus implicit's on
+   the same task, the nested contrast "tools given injection"; per task shared by both models, gpt-oss-20b's gain minus
+   DeepSeek's, one judgement over both models. Supported when clearly worse (a smaller gain); not supported when equivalent
+   or clearly better.
+7. Success at limit 8 is within 3 points of success at limit 15 for every cell. Contrast: per cell, success at limit 15
+   minus success at limit 8 per task. Supported when equivalent for every cell; not supported when clearly better (limit 15
+   higher) for any.
+8. whole-spec scores at least as well as implicit on specifications under 30k tokens. Contrast: whole-spec against implicit
+   on the tasks where whole-spec runs. Supported when equivalent or clearly better; not supported when clearly worse. The
+   placement differs between the two cells (Arms, Placement), and the verdict states it beside the result.
 
 ## Decision rule
 
@@ -1594,7 +1615,8 @@ Run control (req. 35 to 38, 46, 47, 67 to 70). Every stop condition is a pause, 
 the remaining cap (after the first slice or before converge); a stage over its wall-clock limit; a stall (10 minutes without
 progress); the pinned provider down; a call that used all 8 attempts; a failed drift check. A paused run records its reason and
 stage and keeps every row; it resumes from the last appended row and answers already-sent requests from the response cache, so no
-call is paid for twice and no finished stage is redone. The posterity stage's skip is the one exception (it never pauses).
+call is paid for twice and no finished stage is redone. The posterity stage is the one exception: it is skipped or cut short,
+never paused.
 - First slice (the dry run): when it ends the runner projects the spend and wall clock of the remaining stages from its rows,
   pricing converge at the mean per-task cost of the cells that can lead (implicit, explicit, card+tools, hybrid,
   retriever-tool), and continues on its own when the projected remaining spend is at most the remaining cap. This leaves out
@@ -1647,9 +1669,12 @@ Gate 1: the user approves this card, which carries every rule above. The build g
 /implement, /ship) as research code in experiments/phase_3/P3-agent/. The harness reuses P2's renders and grader wrapper and P1's
 cell 7 and bm25-ident unchanged, read-only, and the product package's embedding cache and remote client as they are. The stage
 limits and the no-spend preflight are lifted into the product package as generic safeguards with a bound per preflight step; P2's
-copies stay untouched. The rest of the harness lives with the experiment and adds the agent framework (LangChain v1 agent
-creation and middleware, its graph runtime and OpenAI-compatible client pointed at OpenRouter, provider routing passed through the
-request body) as the experiment's own dependencies, never the product package's. Tests use fixtures and a scripted fake model
+copies stay untouched. The rest of the harness lives with the experiment. It runs the agent as its own tool-call loop over the
+client factory's pinned chat client, with no LangChain, langgraph or langchain-openai dependency, so the routing guard,
+`data_collection: "deny"`, the response cache and the off-pin discard apply to every agent turn (spec Addendum 3). implicit
+injects before the model runs, as LangChain's before_model middleware does, and retriever-tool exposes one free-text query tool
+returning the list, as create_retriever_tool does; the verdict states that P3 measured these behaviours in its own loop, not
+through LangChain. The MVP keeps its LangChain integration. Tests use fixtures and a scripted fake model
 only; none makes a network or paid call. A recorded run starts from a clean tree at a commit reachable from development and writes
 its results and VERDICT.md there. The verdict reports, in P2's shape: the decision table per model and contrast, the A/A floor,
 results per workload and per query style (both decide; the per-style split is always shown), success-at-limit curves, tool-call
@@ -1664,6 +1689,25 @@ decision from the recorded rows with no calls. Gate 2: the user rules on VERDICT
 4. The list budget comes from stage 3a's measurement, per size class.
 5. Both query styles decide, departing from P2's Gate 1 ruling that only llm-style tasks decide (by the user's decision, because
    llm-style tasks alone cannot fill the task sets).
+6. No W-REST confirmation: only 2 W-REST queries pass the eligibility rule, so the claims rest on W-GURU and W-BIG only.
+7. The agent loop is the harness's own, not LangChain's; the cells reproduce the practitioner behaviours they stand for.
+
+## Copies of P1 and P2 code
+
+P1 and P2 are finished and stay untouched, so where P3 needs a step they keep private it carries its own copy, and the copies
+are free to drift: that is by design. At P3's build the copies match their originals in logic. What limits comparison with
+P1 and P2 is listed here; a reader comparing P3's numbers with theirs should read it first.
+- Contrast rule: P3 restates P2's contrast classification (margin 3 points, alpha 0.05, the sign-flip test, the paired
+  bootstrap and Holm, imported from P2) for its own cells and metric. The rule is the same; the bootstrap is seeded by P3's
+  own contrast names, so P3's equivalence bounds come from different resamples than P2's would on the same differences.
+- Metric and tasks: P3 decides on primary success of a whole plan (every gold operation covered by a valid request within 8
+  tool calls), on llm-style and human-persona tasks together; P2 decided on request validity of one request on llm-style
+  tasks and on factual accuracy. P3's success rates are not P2's request validity, and the two are not compared directly.
+- Reference-chain depth (the preflight's deepest-chain input): a copy of P2's measure, same logic.
+- Embedding clip: a copy of P1's re-check clip (cl100k_base, the same back-off). Its limit is P1's re-check limit, passed in
+  through the embedder, so texts are cut where P1 cut them and the cached vectors' keys match.
+- Phase 0's grader on W-BIG: P2's loader reads W-GURU only, so P3 loads it a second time and points that copy at the W-BIG
+  documents. The grading rule is P2's, applied to W-BIG documents through that repointed copy.
 
 ## Budget
 
