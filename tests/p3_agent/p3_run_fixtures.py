@@ -52,7 +52,7 @@ from p3_agent.verdict import COST_LOG, MANIFEST, ROWS, Manifest
 DEEPSEEK = "deepseek/deepseek-v4.1-flash"
 GPT_OSS = "openai/gpt-oss-20b"
 GEMMA = "google/gemma-4-31b-it"
-PINNED = {DEEPSEEK: "DeepInfra", GPT_OSS: "Groq", GEMMA: "Novita"}
+PINNED = {DEEPSEEK: "DeepInfra", GPT_OSS: "Groq", GEMMA: "Crusoe"}
 SCREENED = (DEEPSEEK, GPT_OSS)
 CONVERGED = (DEEPSEEK, GPT_OSS, GEMMA)
 SEVEN_CELLS = ("implicit", "explicit", "card+tools", "hybrid", "retriever-tool", "whole-spec", "explicit-pointers")

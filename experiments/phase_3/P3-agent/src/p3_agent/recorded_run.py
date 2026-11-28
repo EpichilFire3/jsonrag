@@ -32,14 +32,14 @@ from jsonrag.preflight import PreflightStep
 from jsonrag.remote import ProviderPreferences
 from jsonrag.run_start import RunStartFailed, draw_drift_texts
 from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.pinned import PINS, ResponseCache
+from jsonrag_eval.pinned import PINS, Pin, ResponseCache
 from jsonrag_eval.queries import load_queries
 from jsonrag_eval.runs import RunEnd, build_manifest, check_recordable
 from jsonrag_eval.spend import CostLog
 from p1_retrieval.run import CARD, CORPUS, Config, find_main_checkout, read_key
 from p2_assembly.serialisations import Serialisation
 from p3_agent.agent_task import AgentModel, size_class_list
-from p3_agent.decision import RunStatus
+from p3_agent.decision import GEMMA, RunStatus
 from p3_agent.plan_grading import PlanGrader, load_harnesses
 from p3_agent.run import CONVERGE_MODELS, PAUSE, P3Run, Pieces, TaskInputs, cap_in_force
 from p3_agent.spec_card import build_spec_card
@@ -56,6 +56,11 @@ KEYS = Path("~/.config/json-rag/keys.env")
 KEY_NAME = "OPENROUTER_API_KEY"
 VERIFY_SCRIPT = Path("eval/corpus/verify.py")
 VERIFY_TIMEOUT_SECONDS = 600
+# Gemma's shared pin, Novita bf16, is no longer supported: OpenRouter stopped listing that endpoint for
+# google/gemma-4-31b-it with no notice from OpenRouter, Novita or Google (found 2026-11-29, PinNotListed at the run's
+# start). P3 pins Gemma to Crusoe bf16, the one other bf16 endpoint, at the same list price (USD 0.14 / 0.40 per
+# million). P2 ran on Novita and keeps that pin, so P3's Gemma rows are not directly comparable with P2's.
+P3_PINS = {**PINS, GEMMA: Pin(provider="Crusoe", quantization="bf16", reasoning=PINS[GEMMA].reasoning)}
 
 
 def build_pieces(
@@ -114,7 +119,9 @@ def build_pieces(
         run_stage_3a(tasks, soc, graph_for, core, hybrid, out)
 
     def connect(model: str, log: CostLog, responses: ResponseCache) -> AgentModel:
-        return ClientFactory("w-guru", log).pinned_llm(api_key=api_key, model=model, cache=responses, is_agent=True)
+        return ClientFactory("w-guru", log).pinned_llm(
+            api_key=api_key, model=model, cache=responses, is_agent=True, pin=P3_PINS[model]
+        )
 
     @cache
     def index_for(file: str, serialisation: Serialisation) -> OperationIndex:
@@ -144,7 +151,7 @@ def build_pieces(
         end = RunEnd(
             config=json.dumps(task_sets),
             model_revisions={
-                **{model: f"{pin.provider} {pin.quantization or 'any quantization'}" for model, pin in PINS.items()},
+                **{model: f"{pin.provider} {pin.quantization or 'any quantization'}" for model, pin in P3_PINS.items()},
                 recheck.model: recheck.revision,
             },
             cost_usd=0.0,
@@ -165,7 +172,7 @@ def build_pieces(
         run_stage_3a=run_stage,
         connect=connect,
         prepare=prepare,
-        prices={model: factory.listed_prices(api_key, model) for model in CONVERGE_MODELS},
+        prices={model: factory.listed_prices(api_key, model, pin=P3_PINS[model]) for model in CONVERGE_MODELS},
         grader=PlanGrader(harnesses["w-guru"], queries, harnesses),
         build_manifest=describe_run,
         write_verdict=lambda run: write_verdict([str(run)]),

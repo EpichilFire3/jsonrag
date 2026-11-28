@@ -378,11 +378,12 @@ class ClientFactory:
         backoff: float = pinned.BACKOFF_SECONDS,
         on_attempt: Callable[[Attempt], None] = lambda event: None,
         is_agent: bool = False,
+        pin: Pin | None = None,
     ) -> ChatClient:
         """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
         attempt of a call starts and ends. An agent client sends max_tokens 4,096 and refuses a reply from any other
-        provider than the pin's."""
-        pin = PINS[model]
+        provider than the pin's. `pin` overrides the model's entry in PINS for a phase that pins it elsewhere."""
+        pin = pin or PINS[model]
         routing = pin.routing()
         return ChatClient(
             base_url=self._route("openrouter", base_url, routing),
@@ -398,10 +399,12 @@ class ClientFactory:
             is_provider_strict=is_agent,
         )
 
-    def listed_prices(self, api_key: str, model: str, base_url: str | None = None) -> ListedPrices:
-        """The input and output price OpenRouter lists for the endpoint the model is pinned to; PinNotListed when it
-        lists none (a different provider, or a different quantization)."""
-        pin = PINS[model]
+    def listed_prices(
+        self, api_key: str, model: str, base_url: str | None = None, pin: Pin | None = None
+    ) -> ListedPrices:
+        """The input and output price OpenRouter lists for the endpoint the model is pinned to (`pin`, else its entry
+        in PINS); PinNotListed when it lists none (a different provider, or a different quantization)."""
+        pin = pin or PINS[model]
         url = f"{(base_url or DEFAULT_URLS['openrouter']).rstrip('/')}/models/{model}/endpoints"
         listed = _EndpointReply.model_validate(_send_json(url, api_key, required="data")).data.endpoints
         for endpoint in listed:
