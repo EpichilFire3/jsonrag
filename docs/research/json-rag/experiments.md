@@ -1556,7 +1556,8 @@ rest on W-GURU: a candidate clearly better on both DeepSeek and Gemma ranks firs
 tokens); otherwise the tie-break order ranks them, so an unresolved runner-up that is cheaper by 2 percent or more can be chosen
 over the anchor. The minified cell replaces unquoted only when it is clearly better on both DeepSeek and Gemma; otherwise the
 default serialisation stands (req. 29). Ties break by tokens (differences under 2 percent tie), then LLM calls per task, then
-complexity (lines of code). The next-ranked candidate is the next under the same ranking.
+complexity (lines of code), read as the fixed cell order implicit, explicit, retriever-tool, card+tools, hybrid, whole-spec,
+explicit-pointers (a minified cell follows its unquoted cell). The next-ranked candidate is the next under the same ranking.
 
 W-BIG veto (req. 30, 69, 72). On the 100 W-BIG converge tasks, each candidate other than the chosen configuration is compared with
 it per model, Holm-corrected within one model. The veto's target is the next-ranked eligible candidate. Eligible means a converge

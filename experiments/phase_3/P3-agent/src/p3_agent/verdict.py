@@ -312,27 +312,6 @@ def _report_stage(rows: Sequence[GradedRow], stage: str) -> list[str]:
     ]
 
 
-def _report_posterity(rows: Sequence[GradedRow]) -> list[str]:
-    """Requirement 62: the 16k rows beside the chosen budget's rows on the same tasks."""
-    posterity = {r.grade.task: r for r in rows if r.stage == "posterity"}
-    if not posterity:
-        return ["Not run, skipped or not applicable."]
-    first = next(iter(posterity.values()))
-    same = [
-        r
-        for r in rows
-        if r.stage == "converge"
-        and not r.is_repeat
-        and r.grade.task in posterity
-        and r.grade.model == first.grade.model
-    ]
-    chosen = [r for r in same if r.grade.cell == first.grade.cell and r.serialisation == first.serialisation]
-    return _table(
-        ("budget", "success at limit 8 (tasks)"),
-        [("16k, rank-greedy", _rate(list(posterity.values()))), ("chosen budget", _rate(chosen))],
-    )
-
-
 def _report_providers_spend(rows: Sequence[GradedRow], spend: Spend) -> list[str]:
     providers = _group(rows, lambda r: (r.grade.model,))
     stages = _group(rows, lambda r: (r.stage,))
@@ -526,7 +505,14 @@ def _report_hypotheses(rows: Sequence[GradedRow]) -> list[str]:
             *_per_model([m for m in models if index.get((WHOLE_SPEC, m))], h8),
         ),
     ]
-    return _table(("#", "hypothesis", "judgement", "per model"), rows_out)
+    return [
+        *_table(("#", "hypothesis", "judgement", "per model"), rows_out),
+        "",
+        (
+            "Hypothesis 8 placement: the spec card and list are injected in the user message ahead of the task; "
+            "whole-spec's specification goes in the system prompt."
+        ),
+    ]
 
 
 def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend) -> str:
@@ -535,7 +521,6 @@ def render_verdict(rows: Sequence[GradedRow], status: RunStatus, spend: Spend) -
     for stage in STAGES:
         sections.append((f"Results: {stage}", _report_stage(rows, stage)))
     sections += [
-        ("Posterity: 16k lists beside the chosen budget", _report_posterity(rows)),
         ("Providers served and spend", _report_providers_spend(rows, spend)),
         ("Pre-registered hypotheses", _report_hypotheses(rows)),
     ]
