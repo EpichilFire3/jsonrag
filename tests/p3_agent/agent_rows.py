@@ -119,11 +119,12 @@ def as_tasks(missed):
 def build_row(stage, task, cell, model, workload, style, is_success, **fields):
     """One graded row: finished, 2 tool calls, 1 selected, the base tokens and calls unless fields give others."""
     prompt, output = fields.pop("tokens", BASE_TOKENS)
+    tool_calls = fields.pop("tool_calls", 2)
     grade = PlanGrade(
         cell=cell,
         model=model,
         task=task,
-        tool_calls=2,
+        tool_calls=tool_calls,
         is_finished=True,
         gold=fields.pop("gold", 1),
         selected=1,
@@ -136,7 +137,7 @@ def build_row(stage, task, cell, model, workload, style, is_success, **fields):
         model=model,
         outcome="plan",
         plan=PLAN,
-        calls=(TOOL_CALL, TOOL_CALL),
+        calls=(TOOL_CALL,) * tool_calls,
         refused_calls=0,
         llm_calls=fields.pop("llm_calls", BASE_CALLS),
         prompt_tokens=prompt,
@@ -156,12 +157,13 @@ def build_row(stage, task, cell, model, workload, style, is_success, **fields):
     )
 
 
-def build_screen_rows(misses=SCREEN_MISSES, tokens=None, calls=None):
+def build_screen_rows(misses=SCREEN_MISSES, tokens=None, calls=None, tool_calls=None):
     """The screen's rows: each cell in misses on each screen model, missing the tasks given for that model; whole-spec
     on the W-GURU tasks only. tokens gives a cell's (prompt, output) per row, BASE_TOKENS otherwise; calls gives a
-    cell's LLM calls per row, BASE_CALLS otherwise."""
+    cell's LLM calls per row, BASE_CALLS otherwise; tool_calls gives a cell's tool calls per row, 2 otherwise."""
     tokens = tokens or {}
     calls = calls or {}
+    tool_calls = tool_calls or {}
     return [
         build_row(
             "screen",
@@ -173,6 +175,7 @@ def build_screen_rows(misses=SCREEN_MISSES, tokens=None, calls=None):
             index not in as_tasks(missed),
             tokens=tokens.get(cell, BASE_TOKENS),
             llm_calls=calls.get(cell, BASE_CALLS),
+            tool_calls=tool_calls.get(cell, 2),
             gold=gold_of(screen_workload(index), index),
         )
         for cell, by_model in misses.items()
@@ -241,13 +244,20 @@ def build_converge_rows(effects=None, *, runner_up=True, tokens=None, calls=None
 
 
 def build_run_rows(
-    effects=None, *, runner_up=True, screen_misses=None, screen_tokens=None, screen_calls=None, **converge
+    effects=None,
+    *,
+    runner_up=True,
+    screen_misses=None,
+    screen_tokens=None,
+    screen_calls=None,
+    screen_tool_calls=None,
+    **converge,
 ):
     """A whole run's rows: the screen (SCREEN_MISSES when a runner-up is carried, NO_RUNNER_UP_MISSES when not, unless
-    screen_misses gives others; screen_tokens and screen_calls give a screen cell's own tokens and LLM calls per row)
-    and then converge's rows as build_converge_rows builds them."""
+    screen_misses gives others; screen_tokens, screen_calls and screen_tool_calls give a screen cell's own tokens, LLM
+    calls and tool calls per row) and then converge's rows as build_converge_rows builds them."""
     misses = screen_misses or (SCREEN_MISSES if runner_up else NO_RUNNER_UP_MISSES)
-    screen = build_screen_rows(misses, screen_tokens, screen_calls)
+    screen = build_screen_rows(misses, screen_tokens, screen_calls, screen_tool_calls)
     return screen + build_converge_rows(effects, runner_up=runner_up, **converge)
 
 

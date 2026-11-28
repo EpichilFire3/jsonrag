@@ -159,14 +159,22 @@ def separated_verdict():
 @pytest.fixture(scope="module")
 def unseparated_hypotheses_verdict():
     """The verdict of a run whose screen contrasts cannot separate implicit from hybrid on single-operation tasks,
-    card+tools from hybrid on W-BIG, or whole-spec from implicit."""
+    card+tools from hybrid on W-BIG, or whole-spec from implicit. Implicit is cheaper than hybrid in tokens, LLM calls
+    and tool calls (the "fewer tokens and calls" half of hypothesis 2 holds), so only its success contrast is in doubt."""
     misses = {
         **NO_RUNNER_UP_MISSES,
         IMPLICIT: (UNSEPARATED_IMPLICIT, UNSEPARATED_IMPLICIT),
         CARD_TOOLS: (UNSEPARATED_CARD_TOOLS, UNSEPARATED_CARD_TOOLS),
         WHOLE_SPEC: (UNSEPARATED_WHOLE_SPEC, UNSEPARATED_WHOLE_SPEC),
     }
-    return render_verdict(build_run_rows(runner_up=False, screen_misses=misses), VERDICT_STATUS, SPEND)
+    rows = build_run_rows(
+        runner_up=False,
+        screen_misses=misses,
+        screen_tokens={IMPLICIT: (6_000, 600)},
+        screen_calls={IMPLICIT: 2},
+        screen_tool_calls={IMPLICIT: 1},
+    )
+    return render_verdict(rows, VERDICT_STATUS, SPEND)
 
 
 def with_slow_tail(row):
