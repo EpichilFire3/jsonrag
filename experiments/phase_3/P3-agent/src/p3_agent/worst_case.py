@@ -4,7 +4,7 @@ the specification with the most operations; plus the largest list stage 3a can b
 `jsonrag.preflight.PreflightStep` under the card's default bound; whoever calls `build_pieces` hands them to the run."""
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from urllib.parse import unquote
 
 from pydantic import JsonValue
@@ -92,23 +92,50 @@ def spec_step(name: str, graph: UnitGraph) -> PreflightStep:
     return PreflightStep(name=f"{name}: {graph.document}", work=work)
 
 
-class Pick(NamedTuple):
-    """One worst-case input: `kind` is the step's name after its workload, `operation` the unit id it names (None for a
-    specification-wide pick), `workload` None for the 16k list's, which is taken across all workloads."""
-
-    workload: str | None
-    kind: str
-    graph: UnitGraph
-    operation: str | None
-
-
-RENDER_POLICIES: dict[str, Policy] = {
+RenderKind = Literal["largest unexpanded render", "deepest reference chain", "largest inline-stub render"]
+# Each render kind's policy is stated here and nowhere else.
+RENDER_POLICIES: dict[RenderKind, Policy] = {
     "largest unexpanded render": "pointers",
     "deepest reference chain": "budgeted-4k",
     "largest inline-stub render": "inline-stub",
 }
 MOST_OPERATIONS = "most operations"
 LARGEST_LIST = "largest 16k list"
+
+
+class RenderPick(NamedTuple):
+    """The operation of one workload that a render step takes, by `kind`."""
+
+    workload: str
+    kind: RenderKind
+    found: Found
+
+    def step(self) -> PreflightStep:
+        return render_step(f"{self.workload} {self.kind}", self.found, RENDER_POLICIES[self.kind])
+
+
+class SpecPick(NamedTuple):
+    """The specification of one workload with the most operations."""
+
+    workload: str
+    graph: UnitGraph
+
+    def step(self) -> PreflightStep:
+        return spec_step(f"{self.workload} {MOST_OPERATIONS}", self.graph)
+
+
+class ListPick(NamedTuple):
+    """The specification with the most operations of all, and the `ranking` its largest 16k list is built from: the K
+    operations whose inline-stub renders are largest, in descending order."""
+
+    graph: UnitGraph
+    ranking: tuple[str, ...]
+
+    def step(self) -> PreflightStep:
+        return list_step(LARGEST_LIST, self.graph, self.ranking)
+
+
+Pick = RenderPick | SpecPick | ListPick
 
 
 def worst_case_picks(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[Pick]:
@@ -118,35 +145,21 @@ def worst_case_picks(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[Pick]:
     picks: list[Pick] = []
     for workload, documents in sorted(graphs.items()):
         found = [Found(graph, operation) for graph in documents for operation in operations(graph)]
-        largest = max(found, key=lambda f: size_of(f, "pointers"))
-        deepest = max(found, key=chain_depth)
-        stubbed = max(found, key=lambda f: size_of(f, "inline-stub"))
-        widest = max(documents, key=lambda graph: len(operations(graph)))
         picks += [
-            Pick(workload, "largest unexpanded render", largest.graph, largest.operation),
-            Pick(workload, "deepest reference chain", deepest.graph, deepest.operation),
-            Pick(workload, "largest inline-stub render", stubbed.graph, stubbed.operation),
-            Pick(workload, MOST_OPERATIONS, widest, None),
+            RenderPick(workload, "largest unexpanded render", max(found, key=lambda f: size_of(f, "pointers"))),
+            RenderPick(workload, "deepest reference chain", max(found, key=chain_depth)),
+            RenderPick(workload, "largest inline-stub render", max(found, key=lambda f: size_of(f, "inline-stub"))),
+            SpecPick(workload, max(documents, key=lambda graph: len(operations(graph)))),
         ]
     widest = max((graph for documents in graphs.values() for graph in documents), key=lambda g: len(operations(g)))
-    return [*picks, Pick(None, LARGEST_LIST, widest, None)]
+    heaviest = sorted(
+        (Found(widest, operation) for operation in operations(widest)),
+        key=lambda f: size_of(f, "inline-stub"),
+        reverse=True,
+    )
+    return [*picks, ListPick(widest, tuple(found.operation for found in heaviest[:K]))]
 
 
 def worst_case_steps(graphs: Mapping[str, Sequence[UnitGraph]]) -> list[PreflightStep]:
-    """The steps for the picks of `worst_case_picks`; the largest 16k list is on the specification with the most
-    operations of all, its K operations whose inline-stub renders are largest."""
-    steps: list[PreflightStep] = []
-    for pick in worst_case_picks(graphs):
-        name = f"{pick.workload} {pick.kind}" if pick.workload is not None else pick.kind
-        if pick.kind in RENDER_POLICIES and pick.operation is not None:
-            steps.append(render_step(name, Found(pick.graph, pick.operation), RENDER_POLICIES[pick.kind]))
-        elif pick.kind == MOST_OPERATIONS:
-            steps.append(spec_step(name, pick.graph))
-        else:
-            heaviest = sorted(
-                (Found(pick.graph, operation) for operation in operations(pick.graph)),
-                key=lambda f: size_of(f, "inline-stub"),
-                reverse=True,
-            )
-            steps.append(list_step(name, pick.graph, [found.operation for found in heaviest[:K]]))
-    return steps
+    """The steps for the picks of `worst_case_picks`, one a pick."""
+    return [pick.step() for pick in worst_case_picks(graphs)]
