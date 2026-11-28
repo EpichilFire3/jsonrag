@@ -10,7 +10,7 @@ complete chooses nothing (requirement 48). The A/A repeat is read only as the no
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, get_args
 
 import numpy as np
 
@@ -23,6 +23,7 @@ from p2_assembly.decision import (
     compute_sign_flip_p,
     correct_holm,
 )
+from p3_agent.agent_task import AgentRow
 from p3_agent.plan_grading import PRIMARY_LIMIT, PlanGrade
 
 DEEPSEEK = "deepseek/deepseek-v4.1-flash"
@@ -33,11 +34,12 @@ LARGE_MODELS = (DEEPSEEK, GEMMA)
 WHOLE_SPEC = "whole-spec"
 POINTERS = "explicit-pointers"
 MINIFIED_SUFFIX = "+minified"
-# Requirement 32's last tie-break, least complex first; stands in for lines of code (ruling in the ticket's ledger).
+# Requirement 32's last tie-break, least complex first; stands in for lines of code.
 COMPLEXITY = ("implicit", "explicit", "retriever-tool", "card+tools", "hybrid", WHOLE_SPEC, POINTERS)
 
 Outcome = Literal["clearly worse", "clearly better", "equivalent", "unresolved"]
-Stage = Literal["screen", "converge", "confirmation", "posterity"]
+Stage = Literal["screen", "converge", "posterity"]
+STAGES: tuple[Stage, ...] = get_args(Stage)
 
 
 class DecisionInputError(Exception):
@@ -45,69 +47,29 @@ class DecisionInputError(Exception):
 
 
 class GradedRow(Frozen):
-    """One graded agent task: `grade` is plan_grading's `PlanGrade` (cell, model, task, tool calls, gold, selected and
-    success), the rest is what the run records beside it. The serialisation is unquoted except in converge's minified
-    cell. A cell that cannot run on a specification (whole-spec over 30,000 tokens) has no row."""
+    """One graded agent task: `agent` is what the run recorded (calls, tokens, cost, providers, seconds) and `grade` is
+    plan_grading's `PlanGrade` of its plan; the rest places the task in the run. The serialisation is unquoted except
+    in converge's minified cell. A cell that cannot run on a specification (whole-spec over 30,000 tokens) has no row."""
 
+    agent: AgentRow
     grade: PlanGrade
     stage: Stage
     serialisation: Literal["unquoted", "minified"]
     workload: Literal["w-guru", "w-big"]
     style: Literal["llm", "human"]
     is_repeat: bool  # the A/A repeat of the anchor
-    llm_calls: int
-    prompt_tokens: int
-    output_tokens: int
-    cost: float
-    providers: tuple[str, ...]
-    seconds: float
-
-    @property
-    def cell(self) -> str:
-        return self.grade.cell
-
-    @property
-    def model(self) -> str:
-        return self.grade.model
-
-    @property
-    def task(self) -> str:
-        return self.grade.task
-
-    @property
-    def gold(self) -> int:
-        return self.grade.gold
-
-    @property
-    def selected(self) -> int:
-        return self.grade.selected
-
-    @property
-    def tool_calls(self) -> int:
-        return self.grade.tool_calls
-
-    @property
-    def is_finished(self) -> bool:
-        return self.grade.is_finished
-
-    @property
-    def is_success(self) -> bool:
-        return self.grade.is_success
 
     @property
     def label(self) -> str:
-        return self.cell + (MINIFIED_SUFFIX if self.serialisation == "minified" else "")
+        return self.grade.cell + (MINIFIED_SUFFIX if self.serialisation == "minified" else "")
 
     @property
     def tokens(self) -> int:
-        return self.prompt_tokens + self.output_tokens
-
-    def succeeds_at(self, limit: int) -> bool:
-        return self.grade.succeeds_at(limit)
+        return self.agent.prompt_tokens + self.agent.output_tokens
 
     @property
     def is_primary(self) -> bool:
-        return self.succeeds_at(PRIMARY_LIMIT)
+        return self.grade.succeeds_at(PRIMARY_LIMIT)
 
 
 class RunStatus(Frozen):
@@ -115,9 +77,6 @@ class RunStatus(Frozen):
     reason: str = ""
     stage: str = ""
     commit: str = ""
-    cap: float = 8.0  # the cap in force
-    balance_before: float | None = None
-    balance_after: float | None = None
 
 
 class Contrast(NamedTuple):
@@ -209,7 +168,7 @@ def index_rows(rows: Sequence[GradedRow], stage: Stage, *, repeat: bool = False)
     index: dict[tuple[str, str], dict[str, GradedRow]] = defaultdict(dict)
     for row in rows:
         if row.stage == stage and row.is_repeat == repeat:
-            index[row.label, row.model][row.task] = row
+            index[row.label, row.grade.model][row.grade.task] = row
     return index
 
 
@@ -268,42 +227,54 @@ def compare_pairs(
     ]
 
 
-def mean_of(index: Index, label: str, models: Sequence[str], value: Callable[[GradedRow], float]) -> float:
-    rows = [row for model in models for row in index.get((label, model), {}).values()]
+def mean_of(
+    index: Index,
+    label: str,
+    models: Sequence[str],
+    value: Callable[[GradedRow], float],
+    keep: Callable[[GradedRow], bool] = lambda _: True,
+) -> float:
+    rows = [row for model in models for row in index.get((label, model), {}).values() if keep(row)]
     return sum(map(value, rows)) / len(rows) if rows else float("inf")
 
 
-def _complexity(label: str) -> tuple[int, bool]:
-    cell = label.removesuffix(MINIFIED_SUFFIX)
-    return COMPLEXITY.index(cell) if cell in COMPLEXITY else len(COMPLEXITY), label.endswith(MINIFIED_SUFFIX)
-
-
-def order_cheapest(labels: Sequence[str], index: Index, models: Sequence[str]) -> list[str]:
-    """Requirement 32: fewest tokens, differences under 2 percent tie, then LLM calls per task, then complexity."""
+def order_cheapest(
+    labels: Sequence[str],
+    index: Index,
+    models: Sequence[str],
+    keep: Callable[[GradedRow], bool] = lambda _: True,
+) -> list[str]:
+    """Requirement 32: fewest tokens, differences under 2 percent tie, then LLM calls per task, then complexity, over
+    the rows `keep` selects."""
     left, ordered = list(labels), []
     while left:
-        tokens = {label: mean_of(index, label, models, lambda row: row.tokens) for label in left}
+        tokens = {label: mean_of(index, label, models, lambda row: row.tokens, keep) for label in left}
         low = min(tokens.values())
         tied = [label for label in left if tokens[label] < low * TIE]
         best = min(
-            tied, key=lambda label: (mean_of(index, label, models, lambda row: row.llm_calls), _complexity(label))
+            tied,
+            key=lambda label: (
+                mean_of(index, label, models, lambda row: row.agent.llm_calls, keep),
+                COMPLEXITY.index(label.removesuffix(MINIFIED_SUFFIX)),
+                label.endswith(MINIFIED_SUFFIX),
+            ),
         )
         ordered.append(best)
         left.remove(best)
     return ordered
 
 
-def _primary_rate(rows: Sequence[GradedRow]) -> float:
-    return sum(row.is_primary for row in rows) / len(rows)
-
-
 def decide_screen(rows: Sequence[GradedRow]) -> ScreenDecision:
-    screen = [row for row in rows if row.stage == "screen" and row.model in SCREEN_MODELS]
+    screen = [row for row in rows if row.stage == "screen" and row.grade.model in SCREEN_MODELS]
     index = index_rows(rows, "screen")
-    candidates = sorted({row.cell for row in screen} - {WHOLE_SPEC, POINTERS})
+    candidates = sorted({row.grade.cell for row in screen} - {WHOLE_SPEC, POINTERS})
     if not candidates:
         raise DecisionInputError("the screen has no row of a cell that can lead")
-    pooled = {cell: _primary_rate([row for row in screen if row.cell == cell]) for cell in candidates}
+    pooled = {
+        cell: sum(row.is_primary for row in screen if row.grade.cell == cell)
+        / sum(row.grade.cell == cell for row in screen)
+        for cell in candidates
+    }
     models = SCREEN_MODELS
 
     def rank(cells: Sequence[str]) -> list[str]:
@@ -337,10 +308,6 @@ def decide_screen(rows: Sequence[GradedRow]) -> ScreenDecision:
     return ScreenDecision(lead, pooled, tuple(contrasts), eliminated, best if is_carried else None, pointers)
 
 
-def _outcomes(contrasts: Sequence[Contrast]) -> dict[tuple[str, str], Outcome]:
-    return {(c.subject, c.model): c.outcome for c in contrasts}
-
-
 def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> ConvergeDecision:
     """Requirements 28 to 31 and 72 over the converge rows. The rows are the anchor (the lead, unquoted), the lead in
     minified, the runner-up when carried and the anchor's repeat."""
@@ -359,7 +326,7 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
         for model in (*LARGE_MODELS, GPT_OSS)
         for c in compare_pairs(index, model, [(label, anchor) for label in challengers], "converge", guru)
     ]
-    seen = _outcomes(contrasts)
+    seen = {(c.subject, c.model): c.outcome for c in contrasts}
     out = tuple(label for label in challengers if any(seen[label, m] == "clearly worse" for m in LARGE_MODELS))
     # Requirement 29: minified stands in the ranking only by being clearly better on both DeepSeek and Gemma.
     is_minified_in = all(seen[minified, m] == "clearly better" for m in LARGE_MODELS)
@@ -368,7 +335,7 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
     def rank(models: Sequence[str], labels: Sequence[str]) -> list[str]:
         better = [c for c in labels if c != anchor and all(seen[c, m] == "clearly better" for m in models)]
         rest = [c for c in labels if c not in better]
-        return [*order_cheapest(better, index, models), *order_cheapest(rest, index, models)]
+        return [*order_cheapest(better, index, models, guru), *order_cheapest(rest, index, models, guru)]
 
     ranking = rank(LARGE_MODELS, pool)
     chosen = ranking[0]
@@ -398,7 +365,7 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
         for model in (*LARGE_MODELS, GPT_OSS)
         for c in compare_pairs(index, model, [(chosen, other) for other in pool if other != chosen], "small", guru)
     ]
-    rivals = _outcomes_by_base(small_contrasts)
+    rivals = {(c.base, c.model): c.outcome for c in small_contrasts}
     gains = [
         label
         for label in pool
@@ -418,15 +385,11 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
         chosen,
         small,
         tuple(small_contrasts),
-        _floor(rows, anchor, index),
+        measure_floor(rows, anchor, index),
     )
 
 
-def _outcomes_by_base(contrasts: Sequence[Contrast]) -> dict[tuple[str, str], Outcome]:
-    return {(c.base, c.model): c.outcome for c in contrasts}
-
-
-def _floor(rows: Sequence[GradedRow], anchor: str, index: Index) -> tuple[Floor, ...]:
+def measure_floor(rows: Sequence[GradedRow], anchor: str, index: Index) -> tuple[Floor, ...]:
     repeat = index_rows(rows, "converge", repeat=True)
     result = []
     for model in (*LARGE_MODELS, GPT_OSS):
