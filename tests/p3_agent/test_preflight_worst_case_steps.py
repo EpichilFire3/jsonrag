@@ -26,10 +26,17 @@ operations, names another input:
 
 Each render pick is read by its kind, in step order per workload: the largest unexpanded render, the deepest reference
 chain, the largest inline-stub render, then the specification with the most operations. The 16k list is on
-big-carts.json, the specification with the most operations of all (four, against guru-desk.json's three), and its
-ranking is the K operations whose inline-stub renders are largest, in descending order: POST /carts, GET /carts,
-DELETE /carts-current, PUT /carts-current (the 80 words of DELETE outweigh the inline-stub render of Cart with Line a
-stub). An operation is named by its unit id, the document's name and the operation's JSON Pointer.
+big-carts.json, the specification with the most operations of all (four, against guru-desk.json's three).
+
+The 16k list's ranking is pinned on one more hand document, big-shelves.json, with twelve operations, more than K (10),
+beside guru-desk.json's three, so it is the specification with the most operations of all. /shelf-NN for NN from 01 to
+12 carries 80 x (13 - NN) words, 960 down to 80, 80 words apart: an odd NN is a POST whose request body is a reference
+to ShelfNN, a component described by those words, and an even NN is a GET described by them. Unexpanded, every POST is
+its reference alone, so the GETs are the six largest renders; the inline-stub render inlines the component an
+operation references, so by inline-stub render the operations rank 01, 02, ..., 12. The paths are written 12 first, so
+document order is the reverse. The K operations whose inline-stub renders are largest, in descending order, are 01 to
+10: a ranking by the unexpanded render starts at 02, one in document order or ascending starts at 12, and one with no
+top-K cut holds 11 and 12. An operation is named by its unit id, the document's name and the operation's JSON Pointer.
 """
 
 import copy
@@ -233,12 +240,53 @@ DEEPEST_CHAIN = {
 }
 # Per workload: the specification with the most operations.
 MOST_OPERATIONS_OF = {"w-guru": "guru-desk.json", "w-big": "big-carts.json"}
-# big-carts.json's operations by inline-stub render, largest first.
-CARTS_BY_INLINE_STUB_SIZE = (
-    "big-carts.json#/paths/~1carts/post",
-    "big-carts.json#/paths/~1carts/get",
-    "big-carts.json#/paths/~1carts-current/delete",
-    "big-carts.json#/paths/~1carts-current/put",
+
+SHELVES_NAME = "big-shelves.json"
+SHELVES_SHA = "7a8b9c0d1e2f3a4b7a8b9c0d1e2f3a4b7a8b9c0d1e2f3a4b7a8b9c0d1e2f3a4b"
+SHELVES = range(1, 13)
+# The shelves whose POST refers to a component: the odd ones.
+REFERRING_SHELVES = range(1, 13, 2)
+
+
+def shelf_words(number):
+    """The words /shelf-NN carries: 960 for 01 down to 80 for 12."""
+    return 80 * (13 - number)
+
+
+def shelf_path(number):
+    """/shelf-NN's one operation: a POST referring to ShelfNN for an odd NN, a GET described for an even one."""
+    if number in REFERRING_SHELVES:
+        return {"post": answered(f"addShelf{number:02d}", requestBody=body_of(f"Shelf{number:02d}"))}
+    return {"get": answered(f"readShelf{number:02d}", description=described(shelf_words(number)))}
+
+
+def shelf_component(number):
+    """ShelfNN, an object described by /shelf-NN's words."""
+    description = described(shelf_words(number))
+    return {"type": "object", "description": description, "properties": {"text": {"type": "string"}}}
+
+
+SHELVES_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Shelf Desk", "version": "1.0.0"},
+    "paths": {f"/shelf-{number:02d}": shelf_path(number) for number in reversed(SHELVES)},
+    "components": {"schemas": {f"Shelf{number:02d}": shelf_component(number) for number in REFERRING_SHELVES}},
+}
+
+# big-shelves.json's twelve operations by inline-stub render, largest first, derived by hand from the words above.
+SHELVES_BY_INLINE_STUB_SIZE = (
+    "big-shelves.json#/paths/~1shelf-01/post",
+    "big-shelves.json#/paths/~1shelf-02/get",
+    "big-shelves.json#/paths/~1shelf-03/post",
+    "big-shelves.json#/paths/~1shelf-04/get",
+    "big-shelves.json#/paths/~1shelf-05/post",
+    "big-shelves.json#/paths/~1shelf-06/get",
+    "big-shelves.json#/paths/~1shelf-07/post",
+    "big-shelves.json#/paths/~1shelf-08/get",
+    "big-shelves.json#/paths/~1shelf-09/post",
+    "big-shelves.json#/paths/~1shelf-10/get",
+    "big-shelves.json#/paths/~1shelf-11/post",
+    "big-shelves.json#/paths/~1shelf-12/get",
 )
 
 
@@ -314,9 +362,17 @@ def test_largest_16k_list_pick_is_on_the_specification_with_the_most_operations_
     assert [pick.graph == pick_graphs["big-carts.json"] for pick in lists] == [True]
 
 
-def test_largest_16k_list_ranks_the_k_largest_inline_stub_renders_in_descending_order(picks):
-    rankings = [tuple(pick.ranking) for pick in picks if isinstance(pick, ListPick)]
-    assert rankings == [CARTS_BY_INLINE_STUB_SIZE[:K]]
+@pytest.fixture(scope="module")
+def shelf_picks(pick_graphs):
+    """worst_case_picks with big-shelves.json, twelve operations, the specification with the most operations of all."""
+    shelves = OpenApiAdapter().build(copy.deepcopy(SHELVES_DOCUMENT), SHELVES_NAME, SHELVES_SHA)
+    return worst_case_picks({"w-guru": [pick_graphs["guru-desk.json"]], "w-big": [shelves]})
+
+
+def test_largest_16k_list_ranks_the_k_largest_inline_stub_renders_in_descending_order(shelf_picks):
+    rankings = [tuple(pick.ranking) for pick in shelf_picks if isinstance(pick, ListPick)]
+    is_cut = len(SHELVES_BY_INLINE_STUB_SIZE) > K
+    assert (is_cut, rankings) == (True, [SHELVES_BY_INLINE_STUB_SIZE[:K]])
 
 
 def test_worst_case_steps_take_one_step_a_pick(by_workload, picks):

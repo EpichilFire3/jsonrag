@@ -64,6 +64,12 @@ down (p3_run_fixtures.provider_down_at, nothing paid). The run pauses in the pos
 the 10 posterity rows before it, and is not cut short; resumed under the cap in force, the response cache answers the
 1,078 calls already paid and the stage sends its 40 calls left: 50 posterity rows, 1,118 paid calls, recorded as run.
 The resume runs over a copy of the paused directory, so the paused one stays as the pause left it.
+
+Resumed when what is left no longer fits: a second copy of the paused outage run resumed under USD 7.60. The 1,078 calls
+paid at 0.007 are USD 7.546, so USD 0.054 is left, under the 40 posterity tasks left at no less than the screen's USD
+0.007 a task (0.28), whatever the 16k list adds. The stage already holds 10 rows, so under requirement 65 and the
+ruling it is not skipped and does not pause: it stops, keeps its 10 rows, is recorded as cut short, sends no call, and
+the run finishes complete with converge's choice.
 """
 
 import copy
@@ -144,6 +150,11 @@ OUTAGE_CALL = CALLS_BEFORE_POSTERITY + 11
 ROWS_BEFORE_THE_OUTAGE = 10
 # 1,068 calls before posterity and 50 posterity calls, none paid twice.
 CALLS_WITH_POSTERITY = CALLS_BEFORE_POSTERITY + POSTERITY_TASKS
+# The outage run resumed under USD 7.60: 1,078 calls paid at 0.007, USD 7.546, leave USD 0.054, under the 40 posterity
+# tasks left at no less than the screen's USD 0.007 a task (0.28).
+UNFITTING_CAP = 7.6
+UNFITTING_LEFT = 0.054
+CALLS_BEFORE_THE_OUTAGE = OUTAGE_CALL - 1
 
 LIST_DOCUMENT_NAME = "kennel-posterity-list.json"
 LIST_DOCUMENT_SHA = "8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d"
@@ -380,6 +391,15 @@ def resumed_outage_run(tmp_path_factory, kennels_index, harness, outage_run):
     directory = tmp_path_factory.mktemp("posterity-provider-back") / "run"
     shutil.copytree(outage_run.directory, directory)
     return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), None)
+
+
+@pytest.fixture(scope="module")
+def unfitting_outage_run(tmp_path_factory, kennels_index, harness, outage_run):
+    """The outage run resumed under USD 7.60, over a copy of its paused directory: USD 0.054 left, which the 40
+    posterity tasks left no longer fit."""
+    directory = tmp_path_factory.mktemp("posterity-provider-back-unfitting") / "run"
+    shutil.copytree(outage_run.directory, directory)
+    return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), UNFITTING_CAP)
 
 
 class OnceRenderedList(SizeClassList):
@@ -685,3 +705,34 @@ def test_posterity_paused_on_the_provider_resumed_pays_no_call_twice(resumed_out
 
 def test_posterity_paused_on_the_provider_resumed_is_recorded_as_run(resumed_outage_run):
     assert recorded_state(resumed_outage_run.directory) == "run"
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_projects_over_the_remaining_cap(unfitting_outage_run):
+    run = unfitting_outage_run.run
+    left = run.remaining_cap
+    projected = run.project_posterity(run.slots("posterity")).cost
+    assert (left, projected > left) == (pytest.approx(UNFITTING_LEFT, abs=1e-6), True)
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_ends_the_run_complete(unfitting_outage_run):
+    assert unfitting_outage_run.outcome.state == "complete"
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_leaves_no_pause(unfitting_outage_run):
+    assert (unfitting_outage_run.directory / PAUSE).exists() is False
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_is_recorded_as_cut_short(unfitting_outage_run):
+    assert recorded_state(unfitting_outage_run.directory) == "cut short"
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_keeps_the_rows_it_holds(unfitting_outage_run):
+    assert len(posterity_rows(unfitting_outage_run.directory)) == ROWS_BEFORE_THE_OUTAGE
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_pays_no_further_call(unfitting_outage_run):
+    assert len(read_cost_rows(unfitting_outage_run.directory)) == CALLS_BEFORE_THE_OUTAGE
+
+
+def test_posterity_resumed_under_a_cap_it_no_longer_fits_keeps_converge_s_choice(unfitting_outage_run):
+    assert converge_default(unfitting_outage_run) == IMPLICIT
