@@ -268,8 +268,8 @@ Modules are listed at module level, not file level.
 - `experiments/phase_3/P3-agent/`: the P3-agent card's research code, a
   uv workspace member (distribution `p3-agent`, package `p3_agent`) that
   imports the evaluation package's queries, P1's partitions and P2's
-  operation renders, request-input rule and phase 0 grader wrapper, and is
-  never imported by the product. `task_sets` draws the agent task sets by a recorded seed from
+  operation renders, request-input rule, phase 0 grader wrapper and decision
+  statistics, and is never imported by the product. `task_sets` draws the agent task sets by a recorded seed from
   the queries eligible as agent tasks (screen and converge, W-GURU and
   W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
   queries with their gold operations and equivalents. `plan_grading`
@@ -289,7 +289,11 @@ Modules are listed at module level, not file level.
   retriever tool; `agent_task` runs one agent task in the harness's own
   tool-call loop over the client factory's pinned chat client (no agent
   framework, spec Addendum 3), stops at 15 tool calls with one last turn,
-  and appends its row.
+  and appends its row. `decision` applies the pre-registered screen and
+  converge rules to the graded rows (a row is `plan_grading`'s grade plus
+  what the run recorded beside it) and chooses nothing for a run that is not
+  complete; `verdict` writes VERDICT.md from the rows and the run status, and
+  its `--verify` mode checks with no call that the rows reproduce it.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
