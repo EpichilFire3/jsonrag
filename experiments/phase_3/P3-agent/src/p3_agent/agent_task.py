@@ -7,10 +7,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Protocol
 
-from jsonrag.contracts import Frozen
+from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
 from p3_agent.cells import CELLS, PLAN_FORM
+from p3_agent.lists import build_list
+from p3_agent.stage_3a import Choice, choice_for
 from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
@@ -53,6 +55,15 @@ def append_row(path: Path, row: AgentRow) -> None:
     """One line, written and flushed as the row arrives, so a crash loses at most the task in flight."""
     with path.open("a", encoding="utf-8") as rows:
         rows.write(row.model_dump_json() + "\n")
+
+
+def size_class_list(
+    graph: UnitGraph, choices: Sequence[Choice], rank: Callable[[str], Sequence[str]]
+) -> Callable[[str], str]:
+    """The `build_list` the list-building cells (implicit, hybrid, retriever-tool) take: the list of the query's ranking
+    under the budget and rule chosen for the specification's size class (requirement 60). get_operation does not use it."""
+    choice = choice_for(choices, graph)
+    return lambda query: "\n".join(entry.text for entry in build_list(graph, rank(query), choice.budget, choice.rule))
 
 
 def run_agent_task(
