@@ -1,10 +1,12 @@
 """Stage 3a over a fixture index (.epf3/spec/p3-agent-card.md, Behaviour 6, 12, 13, 14 and 42; ticket #101 criteria
 5 to 7).
 
-Stage 3a makes no LLM call. It ranks each P3 task's document with the retrieval core, measures visibility per workload
-under list budget {4k, 8k, 16k} x division rule {rank-greedy, equal split}, chooses one pair, and reports recall@10 for
-the retrieval core and multi-view.none.hybrid on W-SOC and for the core on the P3 tasks; its results are written when it
-ends.
+Stage 3a makes no LLM call. It ranks each P3 task's document with the retrieval core, measures visibility per size class
+(Addendum 1 Behaviour 57 and 58: at most 100 operations is small, more is large) under list budget {4k, 8k, 16k} x
+division rule {rank-greedy, equal split}, chooses one pair per class (a class with no P3 task falls back to 8k with
+rank-greedy, Failure 66), and reports recall@10 for the retrieval core and multi-view.none.hybrid on W-SOC and for the
+core on the P3 tasks; its results are written when it ends. Every hand document here is small, so the large class has
+no task.
 
 The index is three hand documents of two small operations each, built through the real OpenAPI adapter: one W-SOC
 document, one W-GURU and one W-BIG. Each query names one gold operation of its own document, so with at most a few
@@ -31,7 +33,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.queries import GoldOp, Query
 from p3_agent.stage_3a import CORE, HYBRID, Retrieval, Stage3a, run_stage_3a
 
-# Loaded before the connection guard stands, as any run has it loaded before stage 3a.
+# Loaded before the connection guard stands, the way every real run has it loaded before stage 3a.
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 
 SOC = "soc-alerts.json"
@@ -138,7 +140,11 @@ def test_stage_3a_reports_full_recall_at_10_on_scopes_of_fewer_than_10_pieces(st
 
 
 def test_stage_3a_chooses_the_smallest_budget_when_every_rate_is_full(stage):
-    assert (stage.result.choice.budget, stage.result.choice.rule) == (4_000, "rank-greedy")
+    # Both P3 documents are small, so the small class is measured, every rate 1.0, and the large class has no task.
+    chosen = {
+        choice.size_class: (choice.budget, choice.rule, choice.is_fallback) for choice in stage.result.choices
+    }
+    assert chosen == {"small": (4_000, "rank-greedy", False), "large": (8_000, "rank-greedy", True)}
 
 
 def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
@@ -146,10 +152,11 @@ def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
     assert written == stage.result
 
 
-def test_stage_3a_writes_one_visibility_row_per_workload_budget_and_rule(stage):
-    # Two workloads x three list budgets x two division rules, under one header row.
+def test_stage_3a_writes_one_visibility_row_per_size_class_budget_and_rule(stage):
+    # One size class with tasks (both documents are small) x three list budgets x two division rules, under one header
+    # row.
     lines = (stage.out / "visibility.tsv").read_text(encoding="utf-8").removesuffix("\n").split("\n")
-    assert len(lines) == 13
+    assert len(lines) == 7
 
 
 def test_stage_3a_opens_no_network_connection(stage):

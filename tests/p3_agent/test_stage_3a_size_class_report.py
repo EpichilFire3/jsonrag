@@ -30,7 +30,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.queries import GoldOp, Query
 from p3_agent.stage_3a import CORE, HYBRID, Retrieval, Stage3a, run_stage_3a
 
-# Loaded before the connection guard stands, as any run has it loaded before stage 3a.
+# Loaded before the connection guard stands, the way every real run has it loaded before stage 3a.
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 
 SOC = "soc-alerts.json"
@@ -180,10 +180,13 @@ def test_stage_3a_report_records_a_measured_choice_for_each_size_class(both_clas
     }
 
 
-def test_stage_3a_report_records_the_8k_rank_greedy_fallback_for_a_size_class_with_no_task(small_only):
-    large = [
-        (choice.budget, choice.rule, choice.is_fallback)
-        for choice in small_only.written.choices
-        if choice.size_class == "large"
-    ]
-    assert large == [(8_000, "rank-greedy", True)]
+@pytest.fixture(scope="module")
+def small_only_choices(small_only):
+    """The written choices of the small-only run, as (budget, rule, is_fallback) by size class."""
+    return {
+        choice.size_class: (choice.budget, choice.rule, choice.is_fallback) for choice in small_only.written.choices
+    }
+
+
+def test_stage_3a_report_records_the_8k_rank_greedy_fallback_for_a_size_class_with_no_task(small_only_choices):
+    assert small_only_choices["large"] == (8_000, "rank-greedy", True)

@@ -1,9 +1,10 @@
-"""Gold-operation and gold-field visibility in lists (.epf3/spec/p3-agent-card.md, Behaviour 12; ticket #101
-criterion 5).
+"""Gold-operation and gold-field visibility in lists (.epf3/spec/p3-agent-card.md, Behaviour 12 as replaced by
+Addendum 1 Behaviour 57 and 58; ticket #101 criterion 5, ticket #106).
 
-Stage 3a measures, per workload, list budget {4k, 8k, 16k} x division rule {rank-greedy, equal split}, two rates over
-the P3 tasks: the share of gold operations rendered in full within the list, and the share of gold fields visible
-within it, with lists of k = 10 results. A stub is not a render. A gold field is a query's gold pointer, a pointer into
+Stage 3a measures, per size class of the task's specification (at most 100 operations is small, more is large), list
+budget {4k, 8k, 16k} x division rule {rank-greedy, equal split}, two rates over the P3 tasks: the share of gold
+operations rendered in full within the list, and the share of gold fields visible within it, with lists of k = 10
+results. A stub is not a render. A gold field is a query's gold pointer, a pointer into
 the document; it is visible when the render of one of the query's gold operations holds it, and a field cut to an
 $omitted marker is not visible ("a list that shows operations but cuts their fields would break request construction").
 
@@ -173,54 +174,95 @@ def test_gold_field_is_visible_only_where_the_render_holds_it(gold_pointer, visi
     assert field is visible
 
 
-# Two W-GURU tasks: gamma ranked third with its description as gold field, and delta ranked first with no gold field.
-# One W-BIG task: delta ranked first with its description as gold field.
-TASKS = [
-    query("guru-0001", "w-guru", [gold("GET", "/gamma")], GAMMA_DESCRIPTION),
-    query("guru-0002", "w-guru", [gold("GET", "/delta")], None),
-    query("big-0001", "w-big", [gold("GET", "/delta")], DELTA_DESCRIPTION),
-]
-RANKINGS = {"guru-0001": [ALPHA, BETA, GAMMA], "guru-0002": [DELTA], "big-0001": [DELTA]}
+def registry(entries):
+    """A document of the given number of tiny GET operations, /entry001 onwards."""
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Kennel Registry", "version": "1.0.0"},
+        "paths": {
+            f"/entry{number:03d}": {
+                "get": listed(f"getEntry{number:03d}", f"Read entry {number:03d}", f"Entry {number:03d} on record")
+            }
+            for number in range(1, entries + 1)
+        },
+    }
+
+
+# 101 operations: one over the small bound (Addendum 1 Behaviour 58), so the registry is a large specification.
+REGISTRY = "kennel-registry.json"
+REGISTRY_SHA = "5d6e7f8091a2b3c45d6e7f8091a2b3c45d6e7f8091a2b3c45d6e7f8091a2b3c4"
+ENTRY = f"{REGISTRY}#/paths/~1entry001/get"
+ENTRY_DESCRIPTION = "/paths/~1entry001/get/description"
 
 
 @pytest.fixture(scope="module")
-def visibility(gold_graph):
-    """The visibility records of the three tasks under the default budgets, by (workload, budget, rule)."""
-    records = measure_visibility(TASKS, lambda _document: gold_graph, lambda task: RANKINGS[task.id])
-    return {(record.workload, record.budget, record.rule): record for record in records}
+def registry_graph():
+    """The unit graph the OpenAPI adapter builds from the 101-operation registry."""
+    return OpenApiAdapter().build(registry(101), REGISTRY, REGISTRY_SHA)
+
+
+# Two tasks on the hand document, a small specification: gamma ranked third with its description as gold field, and
+# delta ranked first with no gold field. One task on the registry, a large specification: entry001 ranked first with its
+# description as gold field. The size class comes from the specification, not from the workload.
+TASKS = [
+    query("guru-0001", "w-guru", [gold("GET", "/gamma")], GAMMA_DESCRIPTION),
+    query("guru-0002", "w-guru", [gold("GET", "/delta")], None),
+    Query(
+        id="big-0001",
+        workload="w-big",
+        doc=REGISTRY,
+        style="llm",
+        text="which call reads entry 001",
+        gold=(GoldOp(method="GET", path="/entry001", files=(REGISTRY,), equivalents=()),),
+        gold_pointer=ENTRY_DESCRIPTION,
+        author="annotator-1",
+        scope=(REGISTRY,),
+        quartile=None,
+    ),
+]
+RANKINGS = {"guru-0001": [ALPHA, BETA, GAMMA], "guru-0002": [DELTA], "big-0001": [ENTRY]}
+
+
+@pytest.fixture(scope="module")
+def visibility(gold_graph, registry_graph):
+    """The visibility records of the three tasks under the default budgets, by (size class, budget, rule)."""
+    graphs = {NAME: gold_graph, REGISTRY: registry_graph}
+    records = measure_visibility(TASKS, lambda document: graphs[document], lambda task: RANKINGS[task.id])
+    return {(record.size_class, record.budget, record.rule): record for record in records}
 
 
 @pytest.mark.parametrize(
     ("key", "operations", "fields"),
     [
-        pytest.param(("w-guru", 4_000, "rank-greedy"), 0.5, 0.0, id="w-guru-4k-rank-greedy-gamma-stubbed"),
-        pytest.param(("w-guru", 8_000, "rank-greedy"), 1.0, 1.0, id="w-guru-8k-rank-greedy-gamma-rendered"),
-        pytest.param(("w-guru", 16_000, "equal-split"), 1.0, 1.0, id="w-guru-16k-equal-split-gamma-in-its-share"),
-        pytest.param(("w-big", 4_000, "rank-greedy"), 1.0, 1.0, id="w-big-4k-rank-greedy-not-pooled-with-w-guru"),
+        pytest.param(("small", 4_000, "rank-greedy"), 0.5, 0.0, id="small-4k-rank-greedy-gamma-stubbed"),
+        pytest.param(("small", 8_000, "rank-greedy"), 1.0, 1.0, id="small-8k-rank-greedy-gamma-rendered"),
+        pytest.param(("small", 16_000, "equal-split"), 1.0, 1.0, id="small-16k-equal-split-gamma-in-its-share"),
+        pytest.param(("large", 4_000, "rank-greedy"), 1.0, 1.0, id="large-4k-rank-greedy-not-pooled-with-small"),
     ],
 )
-def test_visibility_rates_per_workload_budget_and_rule(key, operations, fields, visibility):
+def test_visibility_rates_per_size_class_budget_and_rule(key, operations, fields, visibility):
     record = visibility[key]
     assert (record.operations, record.fields) == pytest.approx((operations, fields))
 
 
-def test_visibility_covers_every_list_budget_and_rule_per_workload(visibility):
+def test_visibility_covers_every_list_budget_and_rule_per_size_class(visibility):
     assert sorted(visibility) == [
-        ("w-big", 4_000, "equal-split"),
-        ("w-big", 4_000, "rank-greedy"),
-        ("w-big", 8_000, "equal-split"),
-        ("w-big", 8_000, "rank-greedy"),
-        ("w-big", 16_000, "equal-split"),
-        ("w-big", 16_000, "rank-greedy"),
-        ("w-guru", 4_000, "equal-split"),
-        ("w-guru", 4_000, "rank-greedy"),
-        ("w-guru", 8_000, "equal-split"),
-        ("w-guru", 8_000, "rank-greedy"),
-        ("w-guru", 16_000, "equal-split"),
-        ("w-guru", 16_000, "rank-greedy"),
+        ("large", 4_000, "equal-split"),
+        ("large", 4_000, "rank-greedy"),
+        ("large", 8_000, "equal-split"),
+        ("large", 8_000, "rank-greedy"),
+        ("large", 16_000, "equal-split"),
+        ("large", 16_000, "rank-greedy"),
+        ("small", 4_000, "equal-split"),
+        ("small", 4_000, "rank-greedy"),
+        ("small", 8_000, "equal-split"),
+        ("small", 8_000, "rank-greedy"),
+        ("small", 16_000, "equal-split"),
+        ("small", 16_000, "rank-greedy"),
     ]
 
 
-def test_visibility_counts_tasks_and_field_tasks(visibility):
-    record = visibility[("w-guru", 4_000, "rank-greedy")]
-    assert (record.tasks, record.field_tasks) == (2, 1)
+def test_visibility_counts_tasks_and_field_tasks_per_size_class(visibility):
+    small = visibility[("small", 4_000, "rank-greedy")]
+    large = visibility[("large", 4_000, "rank-greedy")]
+    assert [(small.tasks, small.field_tasks), (large.tasks, large.field_tasks)] == [(2, 1), (1, 1)]
