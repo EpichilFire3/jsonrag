@@ -70,7 +70,7 @@ class Manifest(RunManifest):
 class Posterity(Frozen):
     """What became of the posterity stage (requirements 62, 63 and 65): `label` is converge's default configuration."""
 
-    state: Literal["run", "not applicable", "skipped"]
+    state: Literal["run", "not applicable", "skipped", "cut short"]
     label: str
     detail: str = ""
 
@@ -329,15 +329,17 @@ def _report_posterity(rows: Sequence[GradedRow], posterity: Posterity | None) ->
     decides nothing."""
     if posterity is None:
         return ["The posterity stage did not run."]
-    if posterity.state != "run":
+    if posterity.state not in ("run", "cut short"):
         return [f"The posterity stage was {posterity.state}: {posterity.detail}."]
     own = [r for r in rows if r.stage == "posterity"]
     tasks = {r.grade.task for r in own}
     base = [r for r in rows if r.stage == "converge" and not r.is_repeat and r.label == posterity.label]
     base = [r for r in base if r.grade.model in {x.grade.model for x in own} and r.grade.task in tasks]
+    cut = [f"The posterity stage was cut short: {posterity.detail}.", ""] if posterity.state == "cut short" else []
     return [
         f"`{posterity.label}` on the same W-BIG converge tasks, DeepSeek only: 16k rank-greedy lists, then the chosen budget.",
         "",
+        *cut,
         *_table(
             ("lists", "tasks", "success at limit 8", "prompt tokens", "cost, USD"),
             (

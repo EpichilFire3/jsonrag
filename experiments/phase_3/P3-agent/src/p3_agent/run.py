@@ -38,7 +38,7 @@ from p2_assembly.dry_run import REPEAT_TAG
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
 from p2_assembly.serialisations import Serialisation
 from p3_agent import decision
-from p3_agent.agent_task import AgentModel, SizeClassList, run_agent_task
+from p3_agent.agent_task import TOOL_CALL_LIMIT, AgentModel, SizeClassList, run_agent_task
 from p3_agent.cells import CELLS
 from p3_agent.lists import LIST_BUDGETS, SIZE_CLASSES
 from p3_agent.plan_grading import AgentOutcome, PlanGrader
@@ -523,9 +523,11 @@ class P3Run:
         return Projection(sum(p.cost + surcharge for p in prices), sum(p.seconds for p in prices))
 
     def project_posterity(self, slots: Sequence[Slot]) -> Projection:
-        """The screen's price of the cell plus the 16k list's prompt tokens at DeepSeek's listed price, which the
-        screen's smaller lists do not carry (requirement 62)."""
-        return self.project(slots, surcharge=max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt)
+        """The screen's price of the cell plus the 16k list's prompt tokens at DeepSeek's listed price on every turn the
+        list is sent (each call of the agent loop, up to the tool-call limit), which the screen's smaller lists do not
+        carry (requirement 62)."""
+        per_turn = max(LIST_BUDGETS) * self.pieces.prices[decision.DEEPSEEK].prompt
+        return self.project(slots, surcharge=per_turn * TOOL_CALL_LIMIT)
 
     def converge_cost(self) -> float:
         """Converge without the runner-up, which may never run, the lead not yet known: every slot is priced as the mean
@@ -570,12 +572,12 @@ class P3Run:
         )
 
     def run_posterity(self) -> None:
-        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped and the run finishes without it: it
-        never pauses."""
+        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped; at the cap or a stage limit it stops
+        and keeps its rows, recorded as cut short. It never pauses: the run finishes with converge's choice."""
         default = self.read_converge_decision().default
         path = self.directory / POSTERITY
 
-        def record(state: Literal["run", "not applicable", "skipped"], detail: str = "") -> None:
+        def record(state: Literal["run", "not applicable", "skipped", "cut short"], detail: str = "") -> None:
             path.write_text(Posterity(state=state, label=default, detail=detail).model_dump_json(indent=1) + "\n")
 
         if default.removesuffix(decision.MINIFIED_SUFFIX) not in POSTERITY_CELLS:
@@ -589,7 +591,13 @@ class P3Run:
             self.report(f"posterity skipped: USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
             return
         record("run")
-        self.run_slots(slots, self.gate(cost, projected.seconds))
+        try:
+            self.run_slots(slots, self.gate(cost, projected.seconds))
+        except (RunPaused, SpendCapReached) as stop:
+            keys = {slot.key for slot in slots}
+            kept = sum(key_of(row) in keys for row in self.rows)
+            record("cut short", f"{kept} of {len(slots)} rows kept; {stop}")
+            self.report(f"posterity cut short at {kept} of {len(slots)} rows: {stop}")
 
     def write_verdict(self) -> None:
         """The balance after billing settles goes into the manifest beside the one read before the run, with the run
