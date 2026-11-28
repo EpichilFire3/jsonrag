@@ -64,6 +64,18 @@ class Visibility(Frozen):
     field_tasks: int
 
 
+class WorkloadVisibility(Frozen):
+    """The same two rates per workload, kept for the record: W-GURU and W-BIG are not pooled here (requirement 57)."""
+
+    workload: Workload
+    budget: int
+    rule: Rule
+    operations: float
+    fields: float
+    tasks: int
+    field_tasks: int
+
+
 class Choice(Frozen):
     size_class: SizeClass
     budget: int
@@ -82,6 +94,7 @@ class Stage3a(Frozen):
     visibility: tuple[Visibility, ...]
     choices: tuple[Choice, ...]  # one per size class
     recalls: tuple[Recall, ...]
+    workload_visibility: tuple[WorkloadVisibility, ...] = ()  # per workload, for the record; the choice reads none
     cards_cut_past_tags: int = 0  # spec cards that needed a cut beyond their tags (criterion 4)
 
 
@@ -99,10 +112,18 @@ def count_visible_gold(graph: UnitGraph, query: Query, entries: Sequence[Entry])
     )
 
 
-def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker) -> list[Visibility]:
-    """Per size class of the task's specification, budget and rule: gold operations rendered over all gold operations,
-    gold fields visible over the queries that have one. W-REST decides nothing, so its tasks are left out."""
-    totals: dict[tuple[SizeClass, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
+def _rates(shown: int, golds: int, fields: int, field_tasks: int) -> tuple[float, float]:
+    return shown / golds, fields / field_tasks if field_tasks else 0.0
+
+
+def measure_both(
+    tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker
+) -> tuple[list[Visibility], list[WorkloadVisibility]]:
+    """Per size class of the task's specification, and per workload, each budget and rule: gold operations rendered over
+    all gold operations, gold fields visible over the queries that have one. The size-class rows are what the choice
+    reads; the workload rows are the record (requirements 12 and 57). W-REST decides nothing, so its tasks are left out."""
+    by_class: dict[tuple[SizeClass, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
+    by_workload: dict[tuple[Workload, int, Rule], list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
     for query in tasks:
         if query.workload not in DECIDING:
             continue
@@ -111,26 +132,44 @@ def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker
         for budget in LIST_BUDGETS:
             for rule in RULES:
                 shown, field = count_visible_gold(graph, query, build_list(graph, ranking, budget, rule))
-                total = totals[klass, budget, rule]
-                total[:] = [
-                    total[0] + shown,
-                    total[1] + len(query.gold),
-                    total[2] + bool(field),
-                    total[3] + (field is not None),
-                    total[4] + 1,
-                ]
-    return [
+                for total in (by_class[klass, budget, rule], by_workload[query.workload, budget, rule]):
+                    total[:] = [
+                        total[0] + shown,
+                        total[1] + len(query.gold),
+                        total[2] + bool(field),
+                        total[3] + (field is not None),
+                        total[4] + 1,
+                    ]
+    classes = [
         Visibility(
             size_class=klass,
             budget=budget,
             rule=rule,
-            operations=shown / golds,
-            fields=fields / field_tasks if field_tasks else 0.0,
+            operations=_rates(shown, golds, fields, field_tasks)[0],
+            fields=_rates(shown, golds, fields, field_tasks)[1],
             tasks=n,
             field_tasks=field_tasks,
         )
-        for (klass, budget, rule), (shown, golds, fields, field_tasks, n) in sorted(totals.items())
+        for (klass, budget, rule), (shown, golds, fields, field_tasks, n) in sorted(by_class.items())
     ]
+    workloads = [
+        WorkloadVisibility(
+            workload=workload,
+            budget=budget,
+            rule=rule,
+            operations=_rates(shown, golds, fields, field_tasks)[0],
+            fields=_rates(shown, golds, fields, field_tasks)[1],
+            tasks=n,
+            field_tasks=field_tasks,
+        )
+        for (workload, budget, rule), (shown, golds, fields, field_tasks, n) in sorted(by_workload.items())
+    ]
+    return classes, workloads
+
+
+def measure_visibility(tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker) -> list[Visibility]:
+    """The size-class rows of `measure_both`, the ones the choice reads."""
+    return measure_both(tasks, graph_for, rank)[0]
 
 
 def choose(visibility: Sequence[Visibility]) -> tuple[Choice, ...]:
@@ -248,7 +287,7 @@ def run_stage_3a(
 ) -> Stage3a:
     """Measures, chooses and writes `stage_3a.json` and `visibility.tsv` under `out` (requirement 38). `core` and
     `hybrid` are the same index built under the retrieval core and multi-view.none.hybrid."""
-    visibility = measure_visibility(tasks, graph_for, core.rank)
+    visibility, workload_visibility = measure_both(tasks, graph_for, core.rank)
     by_workload: Mapping[Workload, list[Query]] = defaultdict(list)
     for query in tasks:
         by_workload[query.workload].append(query)
@@ -258,15 +297,28 @@ def run_stage_3a(
     result = Stage3a(
         visibility=tuple(visibility),
         choices=choose(visibility),
+        workload_visibility=tuple(workload_visibility),
         recalls=tuple(recalls),
         cards_cut_past_tags=len({doc for doc in docs if is_cut_past_tags(graph_for(doc))}),
     )
     out.mkdir(parents=True, exist_ok=True)
     (out / "stage_3a.json").write_text(json.dumps(result.model_dump(), indent=2) + "\n")
-    header = ["size_class", "budget", "rule", "tasks", "field_tasks", "gold_operations_rendered", "gold_fields_visible"]
+    header = [
+        "scope",
+        "group",
+        "budget",
+        "rule",
+        "tasks",
+        "field_tasks",
+        "gold_operations_rendered",
+        "gold_fields_visible",
+    ]
     rows = [
-        [v.size_class, v.budget, v.rule, v.tasks, v.field_tasks, f"{v.operations:.4f}", f"{v.fields:.4f}"]
-        for v in visibility
+        [scope, group, v.budget, v.rule, v.tasks, v.field_tasks, f"{v.operations:.4f}", f"{v.fields:.4f}"]
+        for scope, group, v in [
+            *(("size_class", v.size_class, v) for v in visibility),
+            *(("workload", v.workload, v) for v in workload_visibility),
+        ]
     ]
     (out / "visibility.tsv").write_text(format_tsv(header, rows))
     return result
