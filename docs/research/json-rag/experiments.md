@@ -1424,7 +1424,9 @@ Stages:
    DeepSeek only. It decides nothing; the verdict reports it beside the same tasks at the chosen budget. It runs only when
    the default configuration builds a list (implicit, hybrid or retriever-tool); otherwise it is recorded as not applicable.
    When its projected spend exceeds the remaining cap it is skipped and recorded as skipped; at the cap or a stage limit it
-   stops, keeps its rows and is recorded as cut short. It never pauses the run (req. 62, 63, 65).
+   stops, keeps its rows and is recorded as cut short; a wall-clock limit or a stall cuts it short the same way. Every other stop
+   condition (the pinned provider down, a call that used all 8 attempts, an off-pin reply) pauses the run here as in every
+   stage (req. 46, 62, 63, 65).
 
 There is no W-REST confirmation (req. 73, 74): under the eligibility rule of req. 15, which holds for every workload, only 2
 W-REST queries are eligible, so a 40-task confirmation set cannot be drawn. The paper's claims about the chosen configuration
@@ -1615,8 +1617,9 @@ Run control (req. 35 to 38, 46, 47, 67 to 70). Every stop condition is a pause, 
 the remaining cap (after the first slice or before converge); a stage over its wall-clock limit; a stall (10 minutes without
 progress); the pinned provider down; a call that used all 8 attempts; a failed drift check. A paused run records its reason and
 stage and keeps every row; it resumes from the last appended row and answers already-sent requests from the response cache, so no
-call is paid for twice and no finished stage is redone. The posterity stage is the one exception: it is skipped or cut short,
-never paused.
+call is paid for twice and no finished stage is redone. The posterity stage differs only in three of these: it is skipped when
+its projection is over the remaining cap, and cut short (rows kept) at the cap, a wall-clock limit or a stall; the other stop
+conditions pause it as they pause every stage (req. 65).
 - First slice (the dry run): when it ends the runner projects the spend and wall clock of the remaining stages from its rows,
   pricing converge at the mean per-task cost of the cells that can lead (implicit, explicit, card+tools, hybrid,
   retriever-tool), and continues on its own when the projected remaining spend is at most the remaining cap. This leaves out
