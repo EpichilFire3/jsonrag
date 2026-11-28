@@ -25,7 +25,7 @@ import pytest
 
 from jsonrag_eval.queries import GoldOp, Query
 from p2_assembly.phase_0 import Phase0Task, load_phase_0
-from p3_agent.plan_grading import AgentOutcome, PlanGrader
+from p3_agent.plan_grading import AgentOutcome, PlanGrader, load_harnesses
 
 pytestmark = pytest.mark.usefixtures("refuse_off_loopback")
 
@@ -264,3 +264,71 @@ def test_agent_with_no_final_plan_is_not_finished(grade_reply):
 def test_grade_keeps_the_outcomes_cell_model_task_and_tool_calls(grade_plan):
     grade = grade_plan(("pets", "owners"), tool_calls=11)
     assert (grade.cell, grade.model, grade.task, grade.tool_calls) == (CELL, MODEL, TASK, 11)
+
+
+BIG_DOC = "big-plans.json"
+BIG_TASK = "big-0001"
+BIG_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Hand big plans", "version": "1.0.0"},
+    "paths": {
+        "/widgets": {
+            "get": list_operation(
+                "listWidgets",
+                "List widgets",
+                [
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": True,
+                        "schema": {"type": "integer", "minimum": 1, "maximum": 50},
+                    }
+                ],
+            )
+        },
+        "/gadgets": {"get": list_operation("listGadgets", "List gadgets")},
+    },
+}
+BIG_QUERY = Query(
+    id=BIG_TASK,
+    workload="w-big",
+    doc=BIG_DOC,
+    style="llm",
+    text="list the widgets",
+    gold=(GoldOp(method="GET", path="/widgets", files=(BIG_DOC,), equivalents=()),),
+    gold_pointer=None,
+    author="annotator-1",
+    scope=(BIG_DOC,),
+    quartile=1,
+)
+
+
+def test_plan_for_a_w_big_task_whose_document_sits_only_in_the_w_big_directory_succeeds(tmp_path):
+    (tmp_path / "w-guru").mkdir()
+    (tmp_path / "w-guru" / DOC).write_text(json.dumps(DOCUMENT) + "\n", encoding="utf-8")
+    (tmp_path / "w-big").mkdir()
+    (tmp_path / "w-big" / BIG_DOC).write_text(json.dumps(BIG_DOCUMENT) + "\n", encoding="utf-8")
+    harnesses = load_harnesses(tmp_path)
+    state = random.getstate()
+    random.seed(SEED)
+    try:
+        built = harnesses["w-big"].build_gold_request(Phase0Task(BIG_TASK, BIG_DOC, ("GET", "/widgets"), "list the widgets"))
+    finally:
+        random.setstate(state)
+    request = {
+        "method": built["method"],
+        "path": built["path"],
+        "params": {group: built[group] for group in PARAMETER_GROUPS if group in built},
+        "body": built.get("body"),
+    }
+    grader = PlanGrader(load_phase_0(tmp_path), {BIG_TASK: BIG_QUERY}, harnesses)
+
+    grade = grader.grade(AgentOutcome(CELL, MODEL, BIG_TASK, WITHIN_8, json.dumps({"requests": [request]})))
+
+    assert (grade.is_success, grade.succeeds_at(8), grade.succeeds_at(15), grade.selected, grade.gold) == (
+        True,
+        True,
+        True,
+        1,
+        1,
+    )
