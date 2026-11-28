@@ -14,11 +14,13 @@ and the next one stops: 128 rows. Resumed under USD 8.50, the 136th call reaches
 of 140 calls. The pinned provider down at the 150th call pauses the screen after 149 rows. The report callable each run
 is given keeps what the run reports.
 
-The projection for what is left at that cap pause is priced as the stage gates price it (requirement 68, ledger ruling
-R11): the first slice's 12 slots left, the screen's 28 past the slice, and converge without the runner-up, 600 tasks
-on DeepSeek and GPT-OSS at the leading cells' measured USD 0.0625 and 300 on Gemma, which the screen does not run, at
-its listed prices for the rows' 600 prompt and 100 output tokens (700 x 1e-05 = 0.007). That is 40 x 0.0625 + 600 x
-0.0625 + 300 x 0.007 = USD 42.10. The posterity stage is not in it (ledger ruling R6).
+The projection for what is left at that cap pause is priced as the stage gates price it (requirement 67, "the
+projection for what is left"; requirement 68, converge priced at the mean per-task cost of the cells that can lead):
+the first slice's 12 slots left, the screen's 28 past the slice, and converge without the runner-up, 600 tasks on
+DeepSeek and GPT-OSS at the leading cells' measured USD 0.0625 and 300 on Gemma, which the screen does not run, at its
+listed prices for the rows' 600 prompt and 100 output tokens (700 x 1e-05 = 0.007). That is 40 x 0.0625 + 600 x
+0.0625 + 300 x 0.007 = USD 42.10. The posterity stage is not in it: requirement 65 has it never pause the run, and the
+run finishes without it when it does not fit.
 
 A rows file whose final line was cut short, as an interrupt mid-append leaves it, still resumes and pays no call twice:
 the cut row's call was paid and its reply cached, so the resume rebuilds it at no cost. From the cap pause (128 calls,

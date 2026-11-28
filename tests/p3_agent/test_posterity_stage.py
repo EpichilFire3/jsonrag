@@ -5,7 +5,9 @@ Requirement 62: after converge's decision the default configuration chosen by co
 with a 16k rank-greedy list, on 50 W-BIG converge tasks drawn by the recorded seed, on DeepSeek only. Requirement 63: it
 runs only when the default builds a list (implicit, hybrid or retriever-tool); for explicit or card+tools it is recorded
 as not applicable. Requirement 65: when its projection is over the remaining cap it is skipped, never paused, and the run
-finishes without it.
+finishes without it. The ruling of ticket #107 on requirement 65: at the cap or a stage limit the stage stops, keeps its
+rows and is recorded as cut short, which the verdict shows, and the run finishes with converge's choice; its projection
+prices the 16k list on every turn it is sent.
 
 Every run is the fixture run of p3_run_fixtures.py (12 screen tasks, 100 converge tasks, one model call a task at USD
 0.007) with a reply rule that makes one cell lead alone, every other cell missing every task, so no runner-up is carried
@@ -34,6 +36,22 @@ it does not fit 8k (or 4k), so every list at the chosen pair shows it as a one-l
 unexpanded, marker and all. Its path holds "LIST-", so the reply rule finds the list in either form and implicit leads.
 The 168 screen and 900 converge calls are sent first, the 50 posterity calls after them. Every query ranks that one
 result, so each list the test builds renders it once per ranking and answers every later query from that render.
+
+Cut short at the cap: the implicit-led run under USD 30.00 whose posterity calls cost USD 0.50 each. The projection of
+50 posterity tasks (8.35, below) fits the 22.524 left after converge; the 46th posterity call brings the log to
+7.476 + 46 x 0.5 = 30.476, the first at or over the cap (45 leave it at 29.976), that call returns its reply and the
+next one stops: 46 posterity rows kept. Cut short at a stage limit: the implicit-led run under USD 100 whose 11th
+posterity call moves the clock on an hour, past the stall time and any wall-clock limit of the stage: the 10 rows before
+it are kept, and the stage stops before its 50th.
+
+Priced per turn: a run under USD 19.644 in which hybrid leads alone. On a screen task hybrid, the one cell whose first
+prompt holds the list and that offers tools, answers its first turn with one find_operations call and its second, after
+the tool's reply, with the plan; on a converge task it answers at once. Every other cell misses every task. The screen
+pays 168 + 24 calls (hybrid's 24 rows two turns each) and converge 900, USD 7.644 at 0.007, leaving USD 12.00 after
+converge. The 16k list is 16,000 prompt tokens at DeepSeek's listed USD 1e-05 a token, USD 0.16 a turn. Implicit's screen
+rows made one call and cost 0.007 a task: 50 x (0.007 + 1 x 0.16) = USD 8.35. Hybrid's made two calls and cost 0.014:
+50 x (0.014 + 2 x 0.16) = USD 16.70, over the 12.00 left, so posterity is skipped; priced once a task it would be
+50 x (0.014 + 0.16) = 8.70 and would run.
 """
 
 import copy
@@ -42,11 +60,16 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from agent_fixtures import COMPONENT_WORD
+from agent_fixtures import COMPONENT_WORD, FIND_ARGUMENTS, SENT_AT
 from p3_run_fixtures import (
     BIG,
+    CACHE_URL,
+    CALL_SECONDS,
     DEEPSEEK,
     MISSED_PLAN,
+    OUTPUT_TOKENS,
+    PINNED,
+    PROMPT_TOKENS,
     TASK_COST,
     RunClock,
     RunModel,
@@ -57,15 +80,19 @@ from p3_run_fixtures import (
     build_run,
     build_task_sets,
     flat,
+    moving_clock,
     new_observed,
     read_cost_rows,
     read_rows,
 )
 
 from jsonrag.openapi import OpenApiAdapter
+from jsonrag_eval.pinned import Completion, ToolCall, Usage
 from p3_agent.agent_task import SizeClassList
+from p3_agent.decision import decide
+from p3_agent.run import PAUSE
 from p3_agent.stage_3a import Choice
-from p3_agent.verdict import read_posterity
+from p3_agent.verdict import Posterity, read_posterity, read_run, render_verdict
 
 pytestmark = pytest.mark.usefixtures("no_hosted_endpoint")
 
@@ -78,6 +105,22 @@ SCREEN_CALLS = 168
 CALLS_BEFORE_POSTERITY = 1068
 TIGHT_CAP = 7.5
 WIDE_CAP = 100.0
+
+CUT_CAP = 30.0
+DEAR_POSTERITY_COST = 0.5
+# 7.476 + 46 x 0.5 = 30.476, the first posterity call at or over USD 30.00.
+ROWS_AT_THE_CAP = 46
+# The posterity call that moves the clock on an hour, and the rows before it.
+LIMIT_CALL = CALLS_BEFORE_POSTERITY + 11
+ROWS_BEFORE_THE_LIMIT = 10
+HOUR_SECONDS = 3600.0
+
+HYBRID = "hybrid"
+# USD 7.644 before posterity and 12.00 left.
+TURNS_CAP = 19.644
+# 50 x (0.007 + 1 x 0.16) and 50 x (0.014 + 2 x 0.16): the 16k list priced on every turn.
+IMPLICIT_POSTERITY_PROJECTION = 8.35
+HYBRID_POSTERITY_PROJECTION = 16.70
 
 LIST_DOCUMENT_NAME = "kennel-posterity-list.json"
 LIST_DOCUMENT_SHA = "8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d8c9d0e1f2a3b4c5d"
@@ -118,6 +161,77 @@ class ToolAwareModel(RunModel):
         return super().call(messages, tag, tools)
 
 
+TOOL_TURN = None
+
+
+class TwoTurnModel(RunModel):
+    """RunModel whose reply rule, rule(prompt, has_tools, has_tool_reply), gives the plan or TOOL_TURN, a turn of one
+    find_operations call; each turn is a call sent, charged and logged as RunModel's are."""
+
+    def __init__(self, model, cost_log, cache, charge, rule, sent):
+        super().__init__(model, cost_log, cache, charge, always(MISSED_PLAN), sent)
+        self.rule = rule
+
+    def call(self, messages, tag="", tools=()):
+        tools = tuple(tools)
+        body = {
+            "model": self.model,
+            "messages": [message.to_wire() for message in messages],
+            "tools": [tool.to_wire() for tool in tools],
+        }
+        cached = self.cache.get(CACHE_URL, body, tag)
+        if cached is not None:
+            return cached
+        self.meter.check()
+        self.sent.count += 1
+        prompt = "\n".join(message.content or "" for message in messages)
+        cost = self.charge(self.sent.count, self.model, prompt)
+        answer = self.rule(prompt, bool(tools), any(message.role == "tool" for message in messages))
+        if answer is TOOL_TURN:
+            tool_calls = (ToolCall(id=f"call-{self.sent.count}", name="find_operations", arguments=FIND_ARGUMENTS),)
+        else:
+            tool_calls = ()
+        reply = Completion(
+            content=answer if answer is not TOOL_TURN else "",
+            model=self.model,
+            provider=PINNED[self.model],
+            usage=Usage(prompt_tokens=PROMPT_TOKENS, output_tokens=OUTPUT_TOKENS, reasoning_tokens=None, cost=cost),
+            tool_calls=tool_calls,
+            finish_reason="tool_calls" if tool_calls else "stop",
+            sent_at=SENT_AT,
+            duration_seconds=CALL_SECONDS,
+            attempts=1,
+            from_cache=False,
+        )
+        self.cache.put(CACHE_URL, body, reply, tag)
+        self.meter.record(cost, PROMPT_TOKENS + OUTPUT_TOKENS, model=self.model, provider=PINNED[self.model])
+        return reply
+
+
+def hybrid_leads_in_two_turns(plan):
+    """The list in the first prompt and tools offered: hybrid alone succeeds, on a screen task after one tool turn."""
+
+    def rule(prompt, has_tools, has_tool_reply):
+        if "LIST-" not in prompt:
+            return MISSED_PLAN
+        if has_tool_reply:
+            return plan
+        if not has_tools:
+            return MISSED_PLAN
+        return TOOL_TURN if "screen-" in prompt else plan
+
+    return rule
+
+
+def dear_posterity(cost):
+    """A tariff charging TASK_COST for every call before posterity and cost for every posterity call."""
+
+    def charge(number, model, prompt):
+        return cost if number > CALLS_BEFORE_POSTERITY else TASK_COST
+
+    return charge
+
+
 def implicit_leads(plan):
     """The list in the prompt and no tool offered: implicit alone succeeds."""
 
@@ -144,17 +258,18 @@ def harness(tmp_path_factory):
     return build_harness(tmp_path_factory.mktemp("posterity-corpus"))
 
 
-def run_with_lead(directory, index, harness, rule, cap):
-    """A fixture run in directory under cap whose model answers by rule, at USD 0.007 a call."""
+def run_with_lead(directory, index, harness, rule, cap, charge=None, clock=None, client=ToolAwareModel):
+    """A fixture run in directory under cap whose client answers by rule, at USD 0.007 a call unless charge is given."""
     task_sets = build_task_sets()
     sent = SentCalls()
-    charge = flat(TASK_COST)
+    charge = charge if charge is not None else flat(TASK_COST)
+    clock = clock if clock is not None else RunClock()
     pieces = build_pieces(directory, index, harness, task_sets, new_observed(), charge=charge)
 
     def connect(model, cost_log, cache):
-        return ToolAwareModel(model, cost_log, cache, charge, rule, sent)
+        return client(model, cost_log, cache, charge, rule, sent)
 
-    run = build_run(directory, replace(pieces, connect=connect), RunClock(), task_sets, cap=cap)
+    run = build_run(directory, replace(pieces, connect=connect), clock, task_sets, cap=cap)
     outcome = run.run()
     return SimpleNamespace(directory=directory, outcome=outcome, run=run)
 
@@ -178,6 +293,32 @@ def tight_run(tmp_path_factory, kennels_index, harness):
     """A run under USD 7.50 whose converge default is implicit and whose remaining cap after converge is USD 0.024."""
     directory = tmp_path_factory.mktemp("posterity-tight")
     return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), TIGHT_CAP)
+
+
+@pytest.fixture(scope="module")
+def cap_cut_run(tmp_path_factory, kennels_index, harness):
+    """A run under USD 30.00 whose converge default is implicit and whose posterity calls cost USD 0.50 each."""
+    directory = tmp_path_factory.mktemp("posterity-cut-at-the-cap")
+    charge = dear_posterity(DEAR_POSTERITY_COST)
+    return run_with_lead(directory, kennels_index, harness, implicit_leads(harness.plan), CUT_CAP, charge=charge)
+
+
+@pytest.fixture(scope="module")
+def limit_cut_run(tmp_path_factory, kennels_index, harness):
+    """A run under USD 100 whose converge default is implicit and whose 11th posterity call moves the clock an hour."""
+    directory = tmp_path_factory.mktemp("posterity-cut-at-a-stage-limit")
+    clock = RunClock()
+    charge = moving_clock(clock, HOUR_SECONDS, from_call=LIMIT_CALL)
+    rule = implicit_leads(harness.plan)
+    return run_with_lead(directory, kennels_index, harness, rule, WIDE_CAP, charge=charge, clock=clock)
+
+
+@pytest.fixture(scope="module")
+def two_turn_run(tmp_path_factory, kennels_index, harness):
+    """A run under USD 19.644 whose converge default is hybrid, its screen rows two turns a task."""
+    directory = tmp_path_factory.mktemp("posterity-two-turns")
+    rule = hybrid_leads_in_two_turns(harness.plan)
+    return run_with_lead(directory, kennels_index, harness, rule, TURNS_CAP, client=TwoTurnModel)
 
 
 class OnceRenderedList(SizeClassList):
@@ -347,3 +488,83 @@ def test_posterity_over_the_remaining_cap_never_pauses_the_run(tight_run):
 
 def test_posterity_over_the_remaining_cap_pays_no_posterity_call(tight_run):
     assert len(read_cost_rows(tight_run.directory)) == CALLS_BEFORE_POSTERITY
+
+
+def recorded_state(directory):
+    """The posterity record's state, None when there is no record."""
+    posterity = read_posterity(directory)
+    return posterity.state if posterity is not None else None
+
+
+def converge_default(ended):
+    """Converge's default as the decision rules give it over the run's rows and its status; None when they choose
+    nothing."""
+    decision = decide(read_rows(ended.directory), ended.outcome)
+    return decision.converge.default if decision.converge is not None else None
+
+
+def verdict_text(directory, posterity):
+    """The run's verdict over what its directory records, with posterity as the stage's record, in lower case."""
+    rows, status, spend, choices = read_run(directory)
+    return render_verdict(rows, status, spend, choices, posterity=posterity).lower()
+
+
+def test_posterity_at_the_cap_is_recorded_as_cut_short(cap_cut_run):
+    assert recorded_state(cap_cut_run.directory) == "cut short"
+
+
+def test_posterity_at_the_cap_keeps_its_rows_so_far(cap_cut_run):
+    assert len(posterity_rows(cap_cut_run.directory)) == ROWS_AT_THE_CAP
+
+
+def test_posterity_at_the_cap_ends_the_run_complete(cap_cut_run):
+    assert cap_cut_run.outcome.state == "complete"
+
+
+def test_posterity_at_the_cap_leaves_no_pause(cap_cut_run):
+    assert (cap_cut_run.directory / PAUSE).exists() is False
+
+
+def test_posterity_at_the_cap_keeps_converge_s_choice(cap_cut_run):
+    assert converge_default(cap_cut_run) == IMPLICIT
+
+
+def test_verdict_shows_the_posterity_stage_cut_short(cap_cut_run):
+    directory = cap_cut_run.directory
+    shown = "cut short" in verdict_text(directory, read_posterity(directory))
+    shown_when_run = "cut short" in verdict_text(directory, Posterity(state="run", label=IMPLICIT, detail=""))
+    assert (shown, shown_when_run) == (True, False)
+
+
+def test_posterity_at_a_stage_limit_is_recorded_as_cut_short(limit_cut_run):
+    assert recorded_state(limit_cut_run.directory) == "cut short"
+
+
+def test_posterity_at_a_stage_limit_keeps_its_rows_so_far(limit_cut_run):
+    kept = len(posterity_rows(limit_cut_run.directory))
+    assert (kept >= ROWS_BEFORE_THE_LIMIT, kept < POSTERITY_TASKS) == (True, True)
+
+
+def test_posterity_at_a_stage_limit_ends_the_run_complete(limit_cut_run):
+    assert limit_cut_run.outcome.state == "complete"
+
+
+def test_posterity_at_a_stage_limit_leaves_no_pause(limit_cut_run):
+    assert (limit_cut_run.directory / PAUSE).exists() is False
+
+
+def test_posterity_at_a_stage_limit_keeps_converge_s_choice(limit_cut_run):
+    assert converge_default(limit_cut_run) == IMPLICIT
+
+
+def test_posterity_projection_prices_the_16k_list_on_every_turn_a_task_sends_it(two_turn_run):
+    run = two_turn_run.run
+    projected = (
+        run.project_posterity(run.posterity_slots(IMPLICIT)).cost,
+        run.project_posterity(run.posterity_slots(HYBRID)).cost,
+    )
+    assert projected == pytest.approx((IMPLICIT_POSTERITY_PROJECTION, HYBRID_POSTERITY_PROJECTION), abs=1e-6)
+
+
+def test_posterity_priced_per_turn_over_the_remaining_cap_is_skipped(two_turn_run):
+    assert recorded_state(two_turn_run.directory) == "skipped"
