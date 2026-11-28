@@ -93,3 +93,12 @@ Origin:   implementation (huggingface_hub reads HF_HUB_OFFLINE once, at import; 
 Instead:  set the variable and patch the frozen constant together, through one helper (tests/hub_offline.py for Hugging Face)
 Seen:     #95
 Status:   candidate
+
+## stripe-scale-start-work: start-path work sized on small documents runs unbounded on the largest specs
+
+Pattern:  work on a recorded run's start path (a preflight estimate, a worst-case pick search) runs outside the preflight's step bounds and the stall rule and prints nothing, so a cost that only shows on W-BIG's stripe (large, densely shared, cyclic components) looks like a hang; the costly step differs per sighting (#80 slow finite renders, #109 an exponential walk), the shared cause is the unbounded, silent placement
+Where:    experiments/phase_2/P2-assembly/src/p2_assembly/, experiments/phase_3/P3-agent/src/p3_agent/ (recorded_run, worst_case)
+Origin:   implementation (P2: the stage 2a estimator outside run_bounded; P3: a longest-simple-path $ref search copied from a helper that had only run on W-GURU)
+Instead:  size start-path work against stripe before a paid run; keep graph walks to one visit per node; run anything before the first paid call under a step bound with progress (the mechanism is #110)
+Seen:     #80 2026-11-22; #109 2026-11-29
+Status:   recurring (mechanism pending: #110 bounds the start-path pick search under the stall rule with progress)
