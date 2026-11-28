@@ -272,7 +272,14 @@ Modules are listed at module level, not file level.
   product. `task_sets` draws the agent task sets by a recorded seed from
   the queries eligible as agent tasks (screen and converge, W-GURU and
   W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
-  queries with their gold operations and equivalents.
+  queries with their gold operations and equivalents. `lists` builds a
+  ranked list under a list budget by one division rule (rank-greedy or
+  equal split, k = 10) from P2's own renders; `spec_card` builds the
+  spec card; `stage_3a` measures gold-operation and gold-field
+  visibility per workload, chooses the list budget and division rule,
+  and reports recall@10 for W-SOC and the P3 tasks, making no LLM call
+  (its rankings are injected; embedding missing vectors is the one
+  paid step).
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
