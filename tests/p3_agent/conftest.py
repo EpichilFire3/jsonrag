@@ -1,4 +1,8 @@
-"""Shared by the P3-agent task set tests (.epf3/spec/p3-agent-card.md, requirements 4, 15 and 16, Addendum 4 item 73).
+"""The fixture indexes the P3 agent tests read: each hand document of agent_fixtures.py built once per module through
+the real adapter and OperationIndex, over the hash embedder and an embedding cache in its own temporary directory.
+An index is only read by the tests, never changed.
+
+Shared by the P3-agent task set tests (.epf3/spec/p3-agent-card.md, requirements 4, 15 and 16, Addendum 4 item 73).
 
 The committed files these tests read are named by their path in the checkout (tests/p3_agent/agent_task_files.py): the
 frozen task sets, phase 0's 40 tasks, P2's 116 request tasks and the corpus annotations. They are small committed files,
@@ -28,6 +32,18 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from agent_fixtures import (
+    ARCHIVE,
+    ARCHIVE_NAME,
+    ARCHIVE_SHA,
+    KENNELS,
+    KENNELS_NAME,
+    KENNELS_SHA,
+    ROOMS,
+    ROOMS_NAME,
+    ROOMS_SHA,
+    build_index,
+)
 from agent_task_files import P2_TASK_FILE, PHASE_0_TASK_FILE
 from corpus_files import write_rows
 
@@ -39,6 +55,24 @@ OVER_THE_LINE_WORDS = 140_000
 ARCHIVE_PROPERTIES = 140
 GURU_FILLERS = 169
 BIG_FILLERS = 172
+
+
+@pytest.fixture(scope="module")
+def kennels_index(tmp_path_factory, make_hash_embedder):
+    """The kennels document's index: three operations and the Kennel component."""
+    return build_index(KENNELS, KENNELS_NAME, KENNELS_SHA, tmp_path_factory.mktemp("cache"), make_hash_embedder())
+
+
+@pytest.fixture(scope="module")
+def rooms_index(tmp_path_factory, make_hash_embedder):
+    """The rooms document's index: eleven operations that all match "grooming room"."""
+    return build_index(ROOMS, ROOMS_NAME, ROOMS_SHA, tmp_path_factory.mktemp("cache"), make_hash_embedder())
+
+
+@pytest.fixture(scope="module")
+def archive_index(tmp_path_factory, make_hash_embedder):
+    """The kennels document with a 30,000-token unreferenced component: a specification over 30,000 tokens."""
+    return build_index(ARCHIVE, ARCHIVE_NAME, ARCHIVE_SHA, tmp_path_factory.mktemp("cache"), make_hash_embedder())
 
 
 def hello(words):

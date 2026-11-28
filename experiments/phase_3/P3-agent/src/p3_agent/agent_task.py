@@ -1,0 +1,142 @@
+"""Running one agent task (P3-agent spec, requirements 17 and 18, failures 52, 54 and 56): the model is called until it
+returns a plan, or until its last turn after the 15th tool call ends. Every reply is cached by the client and every
+row appended as it arrives."""
+
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Literal, Protocol
+
+from jsonrag.contracts import Frozen
+from jsonrag_eval.clients import ChatMessage, ToolSpec
+from jsonrag_eval.pinned import Completion
+from p3_agent.cells import CELLS, PLAN_FORM
+from p3_agent.tools import OperationIndex, answer_call, describe_tool
+
+TOOL_CALL_LIMIT = 15
+WHOLE_SPEC_LIMIT_TOKENS = 30_000
+LIMIT_MESSAGE = f"No more tool calls will be answered. Your next reply must be your plan: only a JSON object of the form {PLAN_FORM}."
+
+
+class AgentModel(Protocol):
+    """What the loop needs of a model: a pinned ChatClient, or a scripted fake."""
+
+    def call(self, messages: Sequence[ChatMessage], tag: str = "", tools: Sequence[ToolSpec] = ()) -> Completion: ...
+
+
+class CallRecord(Frozen):
+    name: str
+    arguments: str
+    is_error: bool
+
+
+class AgentRow(Frozen):
+    """One finished task. `plan` is the final reply, None when the last turn asked for tools instead (outcome
+    "no plan"); an outcome "n/a" is a cell that cannot run on this specification and made no call."""
+
+    task: str
+    cell: str
+    model: str
+    outcome: Literal["plan", "no plan", "n/a"]
+    plan: str | None
+    calls: tuple[CallRecord, ...]
+    refused_calls: int
+    llm_calls: int
+    prompt_tokens: int
+    output_tokens: int
+    cost: float
+    providers: tuple[str, ...]
+    seconds: float
+
+
+def append_row(path: Path, row: AgentRow) -> None:
+    """One line, written and flushed as the row arrives, so a crash loses at most the task in flight."""
+    with path.open("a", encoding="utf-8") as rows:
+        rows.write(row.model_dump_json() + "\n")
+
+
+def run_agent_task(
+    model: AgentModel,
+    model_name: str,
+    cell_name: str,
+    task: str,
+    query: str,
+    *,
+    index: OperationIndex,
+    card: str,
+    build_list: Callable[[str], str],
+    tag: str = "",
+) -> AgentRow:
+    """The task's row. card is the specification's spec card; build_list gives the budgeted list for a query, which
+    implicit and hybrid inject for the task's query and retriever-tool returns for the model's. A pinned client's
+    RunPaused (OffPinProvider is one) propagates with no row, so a resume sends the request again and answers every call
+    already made from the response cache."""
+    cell = CELLS[cell_name]
+    started = time.monotonic()
+    if cell.has_spec and index.whole_tokens > WHOLE_SPEC_LIMIT_TOKENS:
+        return AgentRow(
+            task=task,
+            cell=cell_name,
+            model=model_name,
+            outcome="n/a",
+            plan=None,
+            calls=(),
+            refused_calls=0,
+            llm_calls=0,
+            prompt_tokens=0,
+            output_tokens=0,
+            cost=0.0,
+            providers=(),
+            seconds=0.0,
+        )
+    system = f"{cell.system}\n\n{index.whole_text}" if cell.has_spec else cell.system
+    parts = [*([card] if cell.has_card else []), *([build_list(query)] if cell.has_list else []), f"Task: {query}"]
+    messages = [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
+    tools = [describe_tool(name) for name in cell.tools]
+    calls: list[CallRecord] = []
+    refused = prompt_tokens = output_tokens = llm_calls = 0
+    cost = 0.0
+    providers: set[str] = set()
+    plan: str | None = None
+    is_last_turn = False
+    while True:
+        reply = model.call(messages, tag, tools)
+        llm_calls += 1
+        providers.add(reply.provider or "")
+        if reply.usage:
+            prompt_tokens += reply.usage.prompt_tokens or 0
+            output_tokens += reply.usage.output_tokens or 0
+            cost += reply.usage.cost or 0.0
+        if not reply.tool_calls:
+            plan = reply.content
+            break
+        if is_last_turn:
+            break
+        messages.append(ChatMessage(role="assistant", content=reply.content, tool_calls=reply.tool_calls))
+        for call in reply.tool_calls:
+            if len(calls) == TOOL_CALL_LIMIT:
+                refused += 1
+                messages.append(ChatMessage(role="tool", content=LIMIT_MESSAGE, tool_call_id=call.id))
+                continue
+            answer = answer_call(call, cell.tools, index, build_list, is_pointers=cell.is_pointers)
+            calls.append(CallRecord(name=call.name, arguments=call.arguments, is_error=answer.is_error))
+            messages.append(ChatMessage(role="tool", content=answer.text, tool_call_id=call.id))
+        if len(calls) == TOOL_CALL_LIMIT:
+            is_last_turn = True
+            if not refused:
+                messages.append(ChatMessage(role="user", content=LIMIT_MESSAGE))
+    return AgentRow(
+        task=task,
+        cell=cell_name,
+        model=model_name,
+        outcome="plan" if plan is not None else "no plan",
+        plan=plan,
+        calls=tuple(calls),
+        refused_calls=refused,
+        llm_calls=llm_calls,
+        prompt_tokens=prompt_tokens,
+        output_tokens=output_tokens,
+        cost=cost,
+        providers=tuple(sorted(providers)),
+        seconds=time.monotonic() - started,
+    )

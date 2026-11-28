@@ -1390,6 +1390,9 @@ observes (req. 10). The model answers with a plan `{"requests": [{"method", "pat
   (req. 54).
 - explicit-pointers: explicit, except that get_operation returns the pointers render.
 
+Placement: where a cell injects the spec card and the list, they go into the user message ahead of the task; only
+whole-spec's specification goes into the system prompt. The verdict reports this placement beside hypothesis 8.
+
 implicit, explicit, card+tools and hybrid are the live cells of injection {none, spec card, card + list} x tools {none,
 explicit tools}; the corner with neither has nothing to answer from, so results are reported as nested contrasts (hybrid -
 implicit: tools given injection; hybrid - card+tools: list given tools; card+tools - explicit: card given tools), with no
