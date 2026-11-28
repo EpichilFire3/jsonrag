@@ -37,6 +37,18 @@ operation references, so by inline-stub render the operations rank 01, 02, ..., 
 document order is the reverse. The K operations whose inline-stub renders are largest, in descending order, are 01 to
 10: a ranking by the unexpanded render starts at 02, one in document order or ascending starts at 12, and one with no
 top-K cut holds 11 and 12. An operation is named by its unit id, the document's name and the operation's JSON Pointer.
+
+The picks are searched over the whole corpus before the preflight's first step, so the search must end on the corpus
+the run reads. W-BIG's stripe_spec3.json shares its components densely: from one operation about 900 components are
+reachable, through cycles, and a walk that tries every chain of references through them never ends (the recorded run
+of 2026-11-28 sat in it for 74 minutes and printed nothing). big-mesh.json is that shape in small: one operation whose
+request body is a reference to Mesh00, and fourteen components Mesh00 to Mesh13, each an object with a property
+referring to every other, so the chains from Mesh00 number about e x 13!, some 10^10, while the components number
+fourteen and the reference sites 14 x 13 + 1 = 183. The search is observed by the references it resolves
+(UnitGraph.resolve, which every walk and render calls, once a reference site it meets): a search polynomial in the
+document resolves each site a bounded number of times, so it stays within (sites + 1)^2 resolves for the one
+operation, and the walk over every chain passes that bound within its first few levels. The count stops the search
+there, so it fails in milliseconds rather than running on.
 """
 
 import copy
@@ -377,3 +389,51 @@ def test_largest_16k_list_ranks_the_k_largest_inline_stub_renders_in_descending_
 
 def test_worst_case_steps_take_one_step_a_pick(by_workload, picks):
     assert (len(picks), len(worst_case_steps(by_workload))) == (WORST_CASE_STEPS, WORST_CASE_STEPS)
+
+
+MESH_NAME = "big-mesh.json"
+MESH_SHA = "8b9c0d1e2f3a4b5c8b9c0d1e2f3a4b5c8b9c0d1e2f3a4b5c8b9c0d1e2f3a4b5c"
+MESH_COMPONENTS = 14
+
+
+def mesh_component(number):
+    """MeshNN, an object with one property referring to each other component."""
+    others = (other for other in range(MESH_COMPONENTS) if other != number)
+    properties = {f"to{other:02d}": {"$ref": f"#/components/schemas/Mesh{other:02d}"} for other in others}
+    return {"type": "object", "properties": properties}
+
+
+MESH_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Mesh Desk", "version": "1.0.0"},
+    "paths": {"/mesh": {"post": answered("addMesh", requestBody=body_of("Mesh00"))}},
+    "components": {"schemas": {f"Mesh{number:02d}": mesh_component(number) for number in range(MESH_COMPONENTS)}},
+}
+
+# big-mesh.json's reference sites: each component's to every other, and the request body's.
+MESH_REFERENCE_SITES = MESH_COMPONENTS * (MESH_COMPONENTS - 1) + 1
+# A search polynomial in the document resolves within this many references for big-mesh.json's one operation.
+MESH_RESOLVE_BOUND = (MESH_REFERENCE_SITES + 1) ** 2
+
+
+class SearchOutgrewTheDocument(Exception):
+    """The pick search resolved more references than a search polynomial in the document does."""
+
+
+def test_worst_case_picks_on_a_densely_shared_component_graph_resolve_polynomially_many_references(monkeypatch):
+    mesh = OpenApiAdapter().build(copy.deepcopy(MESH_DOCUMENT), MESH_NAME, MESH_SHA)
+    resolve = type(mesh).resolve
+    resolved = [0]
+
+    def counted(graph, pointer):
+        resolved[0] += 1
+        if resolved[0] > MESH_RESOLVE_BOUND:
+            raise SearchOutgrewTheDocument(
+                f"the worst-case pick search resolved over {MESH_RESOLVE_BOUND} references on {MESH_REFERENCE_SITES} sites"
+            )
+        return resolve(graph, pointer)
+
+    monkeypatch.setattr(type(mesh), "resolve", counted)
+    picks = worst_case_picks({"w-big": [mesh]})
+    chain = [pick.found.operation for pick in picks if isinstance(pick, RenderPick) and pick.kind == CHAIN]
+    assert chain == [f"{MESH_NAME}#/paths/~1mesh/post"]

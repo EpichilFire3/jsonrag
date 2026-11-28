@@ -3,7 +3,7 @@ the largest unexpanded render, the one with the deepest reference chain, the one
 the specification with the most operations; plus the largest list stage 3a can build (16k). Each is a
 `jsonrag.preflight.PreflightStep` under the card's default bound; whoever calls `build_pieces` hands them to the run."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Literal, NamedTuple
 from urllib.parse import unquote
 
@@ -31,33 +31,50 @@ def size_of(found: Found, policy: Policy) -> tuple[bool, int]:
     return tokens is None, tokens or 0
 
 
-def measure_chain(
-    graph: UnitGraph, node: JsonValue, path: frozenset[str] = frozenset(), is_name_map: bool = False
-) -> int:
-    """The most `$ref`s one chain of them passes through in node; a reference back onto the chain counts as one and is
-    not followed. Which sites are references is the adapter's rule: an x- value is opaque and a key of a name-map
-    mapping is a name. Follows p2_assembly.tasks._measure_chain_depth, which is private."""
-    if isinstance(node, list):
-        return max((measure_chain(graph, item, path) for item in node), default=0)
-    if not isinstance(node, dict):
-        return 0
-    depth = max(
-        (
-            measure_chain(graph, value, path, key in NAME_MAPS and not is_name_map)
-            for key, value in node.items()
-            if (key != "$ref" or is_name_map) and not (key.startswith("x-") and not is_name_map)
-        ),
-        default=0,
-    )
-    ref = node.get("$ref")
-    if is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
-        return depth
-    pointer = unquote(ref[1:])
-    try:
-        target = graph.resolve(pointer)
-    except LookupError:
-        return max(depth, 1)
-    return max(depth, 1 + (0 if pointer in path else measure_chain(graph, target, path | {pointer})))
+def find_references(node: JsonValue) -> Iterator[str]:
+    """The pointers of node's own `#` references, none of them followed. Which sites are references is the adapter's
+    rule, as in p2_assembly.tasks._measure_chain_depth: an x- value is opaque and a key of a name-map mapping is a
+    name."""
+    pending: list[tuple[JsonValue, bool]] = [(node, False)]
+    while pending:
+        item, is_name_map = pending.pop()
+        if isinstance(item, list):
+            pending.extend((value, False) for value in item)
+        elif isinstance(item, dict):
+            ref = item.get("$ref")
+            if not is_name_map and isinstance(ref, str) and ref.startswith("#"):
+                yield unquote(ref[1:])
+            pending.extend(
+                (value, key in NAME_MAPS and not is_name_map)
+                for key, value in item.items()
+                if (key != "$ref" or is_name_map) and not (key.startswith("x-") and not is_name_map)
+            )
+
+
+def measure_chain(graph: UnitGraph, node: JsonValue) -> int:
+    """The deepest reference chain from node (P3-agent spec, requirement 71), as breadth-first reference levels: the
+    number of levels that reach a component not yet seen, the components node refers to being level 1, those they refer
+    to level 2, and so on. One visited set serves the whole document, so a reference back to a component already reached
+    (a cycle) or one that does not resolve adds no level and is not followed. This is not P2's measure
+    (p2_assembly.tasks._measure_chain_depth), the longest simple chain: that search is exponential on a shared, cyclic
+    component graph, and on stripe_spec3.json, where one operation reaches about 900 components, it never ends. Here
+    each pointer is resolved and read once."""
+    seen: set[str] = set()
+    level, depth = [node], 0
+    while level:
+        reached = []
+        for pointer in (pointer for item in level for pointer in find_references(item)):
+            if pointer in seen:
+                continue
+            seen.add(pointer)
+            try:
+                reached.append(graph.resolve(pointer))
+            except LookupError:
+                continue
+        if reached:
+            depth += 1
+        level = reached
+    return depth
 
 
 def chain_depth(found: Found) -> int:
