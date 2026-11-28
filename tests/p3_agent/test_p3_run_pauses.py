@@ -16,8 +16,9 @@ first slice is 7 cells x 2 models x 10 = 140 calls, the screen 168, converge 900
 - At USD 0.05 a call the slice spends 7.0, leaving 1.0, against a projection of (28 + 900) x 0.05 = 46.4; under a cap
   of 60 the whole run (53.4) fits.
 - At USD 0.007 a call, converge without the runner-up is projected at 6.3 against 6.824 left, with it 8.4. The screen
-  carries a runner-up when whole-spec succeeds on every task and every other cell misses one task on DeepSeek alone
-  (p3_run_fixtures.whole_spec_leads); the test reads the run's screen decision to show one was carried.
+  carries a runner-up when a cell other than whole-spec leads and the best other cell is one task behind it on DeepSeek
+  alone, unresolved against the lead (p3_run_fixtures.card_tools_leads: card+tools leads, implicit and hybrid miss one
+  task on DeepSeek, the rest miss all); the test reads the run's screen decision to show one was carried.
 - At USD 0.0625 a call the slice's 128th call brings the log to USD 8.00; the call that reaches the cap returns and the
   next one stops (ledger ruling 4), so 128 rows and 128 paid calls. Under a cap of 70 the run pays its 1068 calls once
   each, USD 66.75.
@@ -42,6 +43,7 @@ from p3_run_fixtures import (
     build_pieces,
     build_run,
     build_task_sets,
+    card_tools_leads,
     flat,
     moving_clock,
     new_observed,
@@ -49,7 +51,6 @@ from p3_run_fixtures import (
     read_cost_rows,
     read_progress,
     read_rows,
-    whole_spec_leads,
 )
 
 from jsonrag.run_start import RunStartFailed
@@ -104,7 +105,7 @@ def projection_paused(tmp_path, kennels_index, harness):
 @pytest.fixture
 def runner_up_paused(tmp_path, kennels_index, harness):
     """A run at USD 0.007 a call whose screen carries a runner-up into converge."""
-    return run_once(tmp_path, kennels_index, harness, flat(TASK_COST), reply=whole_spec_leads(harness.plan))
+    return run_once(tmp_path, kennels_index, harness, flat(TASK_COST), reply=card_tools_leads(harness.plan))
 
 
 @pytest.fixture

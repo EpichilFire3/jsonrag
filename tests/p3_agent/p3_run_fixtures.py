@@ -86,7 +86,7 @@ GOLD_PATH = "/kennels"
 GOLD_TEXT = "List every kennel"
 PARAMETER_GROUPS = ("path_params", "query", "headers", "cookies")
 MISSED_PLAN = '{"requests": []}'
-# The screen task every cell but whole-spec misses on DeepSeek under whole_spec_leads.
+# The screen task implicit and hybrid miss on DeepSeek under card_tools_leads.
 LOSING_TASK = "screen-guru-000"
 
 
@@ -226,14 +226,24 @@ def always(plan):
     return reply
 
 
-def whole_spec_leads(plan):
-    """A reply rule under which whole-spec succeeds on every screen task and every other cell misses LOSING_TASK on
-    DeepSeek alone. whole-spec alone sends the specification, so its prompt alone holds the Kennel component's word."""
+def card_tools_leads(plan):
+    """A reply rule under which card+tools, the one cell whose prompt holds the card and no list, succeeds on every
+    task and so leads; implicit and hybrid, whose prompts hold the card and the list, miss LOSING_TASK on DeepSeek
+    alone, one task behind the lead on one model, so the best of them is a runner-up unresolved against the lead;
+    explicit, retriever-tool and explicit-pointers, whose prompts hold neither, miss every task. whole-spec, whose
+    prompt alone holds the Kennel component's word, succeeds on every task and still cannot lead or be the runner-up
+    (spec 24)."""
 
     def reply(model, prompt):
-        if model == DEEPSEEK and LOSING_TASK in prompt and COMPONENT_WORD not in prompt:
-            return MISSED_PLAN
-        return plan
+        if COMPONENT_WORD in prompt:
+            return plan
+        has_card = "CARD-" in prompt
+        has_list = "LIST-" in prompt
+        if has_card and not has_list:
+            return plan
+        if has_card and has_list:
+            return MISSED_PLAN if model == DEEPSEEK and LOSING_TASK in prompt else plan
+        return MISSED_PLAN
 
     return reply
 
