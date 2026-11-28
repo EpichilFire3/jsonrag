@@ -9,8 +9,8 @@ resume re-runs the free run-start checks before any paid call, skips every finis
 the response cache answers what was already sent, so no call is paid for twice. A run paused at the cap or on a
 projection resumes only under a cap the user raised; the run never raises its own.
 
-The run calls its pieces (`Pieces`): the recorded run builds them from the corpus and the pinned clients, a test from
-fixtures and a scripted model."""
+The run calls its pieces (`Pieces`): the recorded run's are `p3_agent.recorded_run.build_pieces`, over the corpus and
+the pinned clients; a test's are fixtures and a scripted model."""
 
 import json
 import random
@@ -27,7 +27,7 @@ from jsonrag.contracts import Frozen
 from jsonrag.preflight import PreflightStep, run_preflight
 from jsonrag.run_start import PauseRecord, RunStartFailed, check_run_start, record_pause, resume_run
 from jsonrag.stage_limits import RunPaused, StageLimits, wall_clock_limit
-from jsonrag_eval.clients import ClientFactory, ListedPrices
+from jsonrag_eval.clients import ListedPrices
 from jsonrag_eval.pinned import PINS, ResponseCache
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.dry_run import REPEAT_TAG
@@ -36,10 +36,10 @@ from p2_assembly.serialisations import Serialisation
 from p3_agent import decision
 from p3_agent.agent_task import AgentModel, run_agent_task
 from p3_agent.cells import CELLS
-from p3_agent.plan_grading import AgentOutcome, PlanGrader, load_harnesses
-from p3_agent.task_sets import TaskRow, TaskSets, load_set
+from p3_agent.plan_grading import AgentOutcome, PlanGrader
+from p3_agent.task_sets import TaskRow, TaskSets
 from p3_agent.tools import OperationIndex
-from p3_agent.verdict import COST_LOG, MANIFEST, ROWS, STATUS, Manifest
+from p3_agent.verdict import COST_LOG, MANIFEST, ROWS, STAGE_3A, STATUS, Manifest
 
 CAP_USD = 8.00  # requirement 34, approved at Gate 1
 CONVERGE_MODELS = tuple(PINS)
@@ -131,12 +131,11 @@ class Projection(NamedTuple):
 
 @dataclass(frozen=True)
 class Pieces:
-    """What the run calls. `connect` builds a model's client over the run's cost log and response cache (the recorded
-    run: `connect_pinned`), so every paid call is logged with its model and provider; `check_drift` is the run-start
-    drift check with the fill of the missing 3-large vectors after it (`stage_3a.fill_after_drift_check`, bound to its
-    embedder, caches, texts, retrievals and queries); `prices` are the listed prices that price a model the screen did
-    not run; `grader` grades every plan; `build_manifest` is the manifest's facts the run does not own (the run sets its
-    cap, cost and balances); the decision rules are `p3_agent.decision`'s, called by the run."""
+    """What the run calls. `connect` builds a model's client over the run's cost log and response cache, so every paid
+    call is logged with its model and provider; `check_drift` is the run-start drift check with the fill of the missing
+    3-large vectors after it; `prices` are the listed prices that price a model the screen did not run; `grader` grades
+    every plan; `build_manifest` is the manifest's facts the run does not own (the run sets its cap, cost and balances);
+    the decision rules are `p3_agent.decision`'s, called by the run."""
 
     preflight: Sequence[PreflightStep]
     verify_corpus: Callable[[], Sequence[str]]
@@ -149,29 +148,6 @@ class Pieces:
     grader: PlanGrader
     build_manifest: Callable[[], Manifest]
     write_verdict: Callable[[Path], None]
-
-
-def connect_pinned(api_key: str) -> Callable[[str, CostLog, ResponseCache], AgentModel]:
-    """The recorded run's `connect`: the client factory's pinned agent client, so the routing guard,
-    `data_collection: "deny"`, the response cache and the off-pin discard apply to every agent turn, and the factory's
-    meter logs each paid call with its model and provider (Addendum 3). Both workloads are open data."""
-
-    def connect(model: str, cost_log: CostLog, cache: ResponseCache) -> AgentModel:
-        return ClientFactory("w-guru", cost_log).pinned_llm(api_key=api_key, model=model, cache=cache, is_agent=True)
-
-    return connect
-
-
-def fetch_prices(factory: ClientFactory, api_key: str) -> dict[str, ListedPrices]:
-    """The listed price of every converge model's pinned endpoint, read before the run (requirement 68)."""
-    return {model: factory.listed_prices(api_key, model) for model in CONVERGE_MODELS}
-
-
-def build_grader(task_sets: TaskSets, corpus: Path) -> PlanGrader:
-    """The grader of the frozen sets' tasks, over phase 0's harness for each workload they draw on."""
-    queries = {query.id: query for name in task_sets["sets"] for query in load_set(task_sets, name, corpus)}
-    harnesses = load_harnesses(corpus)
-    return PlanGrader(harnesses["w-guru"], queries, harnesses)
 
 
 class P3Run:
@@ -188,7 +164,10 @@ class P3Run:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         report: Callable[[str], None] = print,
+        cost_log: CostLog | None = None,
     ) -> None:
+        """`cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then the
+        directory's cost log under `cap`."""
         directory.mkdir(parents=True, exist_ok=True)
         self.directory = directory
         self.tasks = task_sets
@@ -197,7 +176,9 @@ class P3Run:
         self.clock = clock
         self.sleep = sleep
         self.report = report
-        self.cost_log = CostLog(directory / COST_LOG, cap)
+        self.cost_log = cost_log or CostLog(directory / COST_LOG, cap)
+        if (self.cost_log.path, self.cost_log.hard_cap) != (directory / COST_LOG, cap):
+            raise ValueError(f"the run's cost log is {directory / COST_LOG} under USD {cap:.2f}")
         cache = ResponseCache(directory / "responses")
         self.models = {model: pieces.connect(model, self.cost_log, cache) for model in CONVERGE_MODELS}
         rows = directory / ROWS
@@ -222,7 +203,7 @@ class P3Run:
         self.start()
         steps: dict[Step, Callable[[], None]] = {
             "preflight": self.run_preflight,
-            "stage 3a": lambda: self.pieces.run_stage_3a(self.directory / "stage_3a"),
+            "stage 3a": lambda: self.pieces.run_stage_3a(self.directory / STAGE_3A),
             "first slice": lambda: self.run_slots(self.slice_slots(), StageLimits(clock=self.clock)),
             "screen": self.run_screen,
             "screen decision": self.decide_screen,
