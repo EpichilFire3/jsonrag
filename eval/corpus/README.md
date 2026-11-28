@@ -54,7 +54,7 @@ eval/corpus/
     w-guru/query_meta.jsonl        slot kind (op / field / two-op), persona and author per query
     w-guru/gold_equiv.jsonl        gold equivalence sets for every query on a document with more than 10 operations
     w-guru/validation.jsonl        validation dispositions (see "Expansion 2026-11-11")
-    w-big/queries.jsonl            300 queries (ours), 100 per specification
+    w-big/queries.jsonl            380 queries (ours), 100 per specification plus 80 agent-task queries
     w-big/query_meta.jsonl, w-big/gold_equiv.jsonl, w-big/validation.jsonl   as for w-guru
     w-guru/sample.json             sampling record: seeds, strata, original draw, replacement draw and its walk log
     w-guru/licences.json           per-doc licence, holder, where the statement was read (URL)
@@ -91,7 +91,7 @@ Style labels:
 |---|---|---|---|---|---|---|
 | w-rest | 2 | 94 | 157 | benchmark 157 | 143 | 0 |
 | w-soc | 55 domain dirs / 275 specs | 2,750 | 550 | benchmark 550 | 537 | 0 |
-| w-big | 3 | 3,056 | 300 | llm 150, human 150 | 30 | 60 (llm 24, human 36) |
+| w-big | 3 | 3,056 | 380 | llm 198, human 182 | 110 | 60 (llm 24, human 36) |
 | w-guru | 70 | 3,823 | 900 | llm 450, human 450 | 82 | 180 (llm 94, human 86) |
 | w-pm | 20 | 1,762 requests | 200 | llm 100, human 100 | 20 | 0 |
 
@@ -139,6 +139,26 @@ service of a domain (recorded, not altered).
 
 Cycle count = schemas in a strongly connected component of size > 1, or with a self-reference, in the local `$ref`
 graph. Stripe 120 / GitHub 0 matches the census cited in experiments.md.
+
+**Agent-task queries (2026-11-27, P3-agent card, requirement 15).** 80 more queries, ids `-101` onward per
+specification (Stripe 26, GitHub 26, Kubernetes 28): 40 two-operation (`kind` two-op) and 40 three-operation
+(`kind` three-op), 48 llm and 32 human-persona. Gold operations were drawn with
+`random.Random(f"20261127:big3:{doc}")` from the operations that take a required non-path parameter or a request
+body and whose unexpanded render is not over the line, excluding every operation already gold in w-big (Kubernetes:
+namespaced, non-watch, non-status operations only, and a query on a non-v1 group says its API version); the rest of
+the pool was shuffled and paired within a tag or path family. Claude wrote the texts, with no API call, before
+checking them. The authoring agent checked them first: a token-Jaccard near-duplicate check (pairs of 0.5 or more
+with different gold kept and logged in `validation.jsonl`) and a read for answerability. Then one independent
+subagent review (Explore) checked all 80: 70 clean, 10 flagged (9 answerability, 1 wording), none a near-duplicate,
+missing operation or count mismatch. Of the 10, 7 were reworded (big-stripe-102, 104, 119, 125; big-k8s-110, 112,
+126), 2 gained an equivalent (big-stripe-110 `GET /v1/balance/history`, big-stripe-119 `POST
+/v1/customers/{customer}/bank_accounts/{id}/verify`; 119 was also reworded), and 2 (big-github-113, 121) kept
+their deprecated gold operations by ruling, since no rule bars deprecated gold and six earlier github gold
+operations are deprecated. Every disposition of that review is in `validation.jsonl` (source
+`review-pag03`). Departures from the corpus method below: the near-duplicate check was token Jaccard 0.5, not
+bge-small-en-v1.5 cosine 0.80; the answerability check was a subagent read of the document's operations, not the
+`mistralai/mistral-small-2603` pick; and the seeded gold draw script is not committed, so the draw above is
+described, not reproducible from the repository. Equivalence sets are empty except those two.
 
 ## w-guru: APIs.guru sample
 
@@ -210,7 +230,7 @@ to 600 queries over 40 documents and gives w-big its first queries, as a large-s
 - **Gold equivalence sets.** For each gold operation, the other operations of the same document that answer the
   query as written equally well: the same action on the same resource, differing only by scope, variant (alias,
   alternative path, watch) or representation; a watch variant counts only when the query asks to follow changes,
-  as applied. Most sets are empty: w-guru 23 equivalents over 600 rows, w-big 83 over 300 (mostly Kubernetes
+  as applied. Most sets are empty: w-guru 23 equivalents over 600 rows, w-big 85 over 380 (mostly Kubernetes
   versions and watch variants). verify requires exactly one row for every w-guru and w-big query on a
   document with more than 10 operations, and none for any other query.
 - **Validation.** Near-duplicates: bge-small-en-v1.5 cosine of 0.80 or more within a document; pairs with the same

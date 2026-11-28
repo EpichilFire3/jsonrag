@@ -298,3 +298,83 @@
 {"id": "big-stripe-098", "kind": "op", "persona": "Billing admin at a team-chat SaaS.", "author": "claude"}
 {"id": "big-stripe-099", "kind": "op", "persona": "Developer at a meal-planning app starting paid plans.", "author": "claude"}
 {"id": "big-stripe-100", "kind": "two-op", "persona": "Compliance lead at a marketplace preparing an audit.", "author": "claude"}
+{"id": "big-stripe-101", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-102", "kind": "two-op", "persona": "Sales ops analyst closing out an enterprise quote.", "author": "claude"}
+{"id": "big-stripe-103", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-104", "kind": "two-op", "persona": "Platform engineer wiring up a marketplace onboarding page.", "author": "claude"}
+{"id": "big-stripe-105", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-106", "kind": "two-op", "persona": "Support engineer tidying a customer's payment record while testing a legacy flow.", "author": "claude"}
+{"id": "big-stripe-107", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-108", "kind": "two-op", "persona": "Bookkeeper reconciling a client's connected bank feeds.", "author": "claude"}
+{"id": "big-stripe-109", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-110", "kind": "two-op", "persona": "Finance manager preparing month-end reports.", "author": "claude"}
+{"id": "big-stripe-111", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-112", "kind": "two-op", "persona": "Product manager auditing trial promotions.", "author": "claude"}
+{"id": "big-stripe-113", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-114", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-115", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-116", "kind": "three-op", "persona": "Catalogue manager cleaning up a SaaS product line.", "author": "claude"}
+{"id": "big-stripe-117", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-118", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-119", "kind": "three-op", "persona": "Operations lead handling three customer problems in one afternoon.", "author": "claude"}
+{"id": "big-stripe-120", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-121", "kind": "three-op", "persona": "Sustainability lead managing the company's carbon purchases.", "author": "claude"}
+{"id": "big-stripe-122", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-123", "kind": "three-op", "persona": "Developer debugging a stuck customer card-saving attempt.", "author": "claude"}
+{"id": "big-stripe-124", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-stripe-125", "kind": "three-op", "persona": "Retail developer launching in-store checkout.", "author": "claude"}
+{"id": "big-stripe-126", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-101", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-102", "kind": "two-op", "persona": "Engineering manager curating shared Copilot context for the company.", "author": "claude"}
+{"id": "big-github-103", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-104", "kind": "two-op", "persona": "Security lead standardising code scanning settings across the enterprise.", "author": "claude"}
+{"id": "big-github-105", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-106", "kind": "two-op", "persona": "Developer experience engineer maintaining repo agents.", "author": "claude"}
+{"id": "big-github-107", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-108", "kind": "two-op", "persona": "Maintainer tightening a public repo's CI settings.", "author": "claude"}
+{"id": "big-github-109", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-110", "kind": "two-op", "persona": "Engineering director reviewing AI assistant adoption.", "author": "claude"}
+{"id": "big-github-111", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-112", "kind": "two-op", "persona": "Busy maintainer cleaning up their notifications.", "author": "claude"}
+{"id": "big-github-113", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-github-114", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-115", "kind": "three-op", "persona": "Product owner organising planning boards.", "author": "claude"}
+{"id": "big-github-116", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-117", "kind": "three-op", "persona": "Hobbyist developer polishing a shared code snippet.", "author": "claude"}
+{"id": "big-github-118", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-119", "kind": "three-op", "persona": "Project coordinator restructuring a tracking issue.", "author": "claude"}
+{"id": "big-github-120", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-121", "kind": "three-op", "persona": "Platform engineer running a repository migration.", "author": "claude"}
+{"id": "big-github-122", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-123", "kind": "three-op", "persona": "DevOps engineer configuring secrets and settings for coding agents.", "author": "claude"}
+{"id": "big-github-124", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-125", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-github-126", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-101", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-102", "kind": "two-op", "persona": "Cluster operator trimming batch scheduling groups.", "author": "claude"}
+{"id": "big-k8s-103", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-104", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-105", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-106", "kind": "two-op", "persona": "Platform engineer cleaning up GPU resource claims in a test namespace.", "author": "claude"}
+{"id": "big-k8s-107", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-108", "kind": "two-op", "persona": "SRE swapping a service and retiring a stateful tier.", "author": "claude"}
+{"id": "big-k8s-109", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-110", "kind": "two-op", "persona": "Operator annotating a namespace during an incident.", "author": "claude"}
+{"id": "big-k8s-111", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-112", "kind": "two-op", "persona": "Backend engineer migrating scheduled jobs.", "author": "claude"}
+{"id": "big-k8s-113", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-114", "kind": "two-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-115", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-116", "kind": "three-op", "persona": "Security engineer rotating workload certificates.", "author": "claude"}
+{"id": "big-k8s-117", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-118", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-119", "kind": "three-op", "persona": "Storage engineer refreshing CSI capacity reports.", "author": "claude"}
+{"id": "big-k8s-120", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-121", "kind": "three-op", "persona": "Platform admin resetting a team's namespace permissions.", "author": "claude"}
+{"id": "big-k8s-122", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-123", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-124", "kind": "three-op", "persona": "Cluster operator reconfiguring pod autoscaling.", "author": "claude"}
+{"id": "big-k8s-125", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-126", "kind": "three-op", "persona": "Operator tightening a shared namespace.", "author": "claude"}
+{"id": "big-k8s-127", "kind": "three-op", "persona": null, "author": "claude"}
+{"id": "big-k8s-128", "kind": "three-op", "persona": null, "author": "claude"}
