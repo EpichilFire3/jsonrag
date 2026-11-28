@@ -1,10 +1,12 @@
 """Stage 3a over a fixture index (.epf3/spec/p3-agent-card.md, Behaviour 6, 12, 13, 14 and 42; ticket #101 criteria
 5 to 7).
 
-Stage 3a makes no LLM call. It ranks each P3 task's document with the retrieval core, measures visibility per workload
-under list budget {4k, 8k, 16k} x division rule {rank-greedy, equal split}, chooses one pair, and reports recall@10 for
-the retrieval core and multi-view.none.hybrid on W-SOC and for the core on the P3 tasks; its results are written when it
-ends.
+Stage 3a makes no LLM call. It ranks each P3 task's document with the retrieval core, measures visibility per size class
+(Addendum 1 Behaviour 57 and 58: at most 100 operations is small, more is large) under list budget {4k, 8k, 16k} x
+division rule {rank-greedy, equal split}, chooses one pair per class (a class with no P3 task falls back to 8k with
+rank-greedy, Failure 66), and reports recall@10 for the retrieval core and multi-view.none.hybrid on W-SOC and for the
+core on the P3 tasks; its results are written when it ends. Every hand document here is small, so the large class has
+no task.
 
 The index is three hand documents of two small operations each, built through the real OpenAPI adapter: one W-SOC
 document, one W-GURU and one W-BIG. Each query names one gold operation of its own document, so with at most a few
@@ -17,7 +19,8 @@ The embedder is the shared deterministic hash embedder (tests/conftest.py), the 
 and the cache a file cache in a temporary directory. The run start fills the missing vectors before stage 3a (Data flow,
 Run start 4), so the fixture calls prepare on every query first (ledger ruling R9). The whole fill and stage run under
 the shared connection guard, which refuses every network connection. The results files are read as the Stage3a contract
-in JSON and as a table of one header row and one row per visibility record (ledger ruling R7).
+in JSON and as a table of one header row and one row per visibility record, per size class and per workload (ledger
+rulings R7 and R24).
 """
 
 import copy
@@ -31,7 +34,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag_eval.queries import GoldOp, Query
 from p3_agent.stage_3a import CORE, HYBRID, Retrieval, Stage3a, run_stage_3a
 
-# Loaded before the connection guard stands, as any run has it loaded before stage 3a.
+# Loaded before the connection guard stands, the way every real run has it loaded before stage 3a.
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 
 SOC = "soc-alerts.json"
@@ -138,7 +141,10 @@ def test_stage_3a_reports_full_recall_at_10_on_scopes_of_fewer_than_10_pieces(st
 
 
 def test_stage_3a_chooses_the_smallest_budget_when_every_rate_is_full(stage):
-    assert (stage.result.choice.budget, stage.result.choice.rule) == (4_000, "rank-greedy")
+    # Both P3 documents are small, so the small class is measured and every rate is 1.0. The large class has no task;
+    # its fallback is pinned in test_stage_3a_size_class_report.py.
+    small = next(choice for choice in stage.result.choices if choice.size_class == "small")
+    assert (small.budget, small.rule, small.is_fallback) == (4_000, "rank-greedy", False)
 
 
 def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
@@ -146,10 +152,11 @@ def test_stage_3a_writes_its_result_to_stage_3a_json(stage):
     assert written == stage.result
 
 
-def test_stage_3a_writes_one_visibility_row_per_workload_budget_and_rule(stage):
-    # Two workloads x three list budgets x two division rules, under one header row.
+def test_stage_3a_writes_one_visibility_row_per_size_class_and_per_workload_budget_and_rule(stage):
+    # Three list budgets x two division rules for the one size class with tasks (both documents are small) and for each
+    # of the two workloads (W-GURU and W-BIG, kept for the record), under one header row: 1 + 6 + 2 x 6.
     lines = (stage.out / "visibility.tsv").read_text(encoding="utf-8").removesuffix("\n").split("\n")
-    assert len(lines) == 13
+    assert len(lines) == 19
 
 
 def test_stage_3a_opens_no_network_connection(stage):

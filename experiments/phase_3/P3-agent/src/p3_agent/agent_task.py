@@ -2,15 +2,19 @@
 returns a plan, or until its last turn after the 15th tool call ends. Every reply is cached by the client and every
 row appended as it arrives."""
 
+import json
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Protocol
 
-from jsonrag.contracts import Frozen
+from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion
+from p2_assembly.serialisations import Serialisation
 from p3_agent.cells import CELLS, PLAN_FORM
+from p3_agent.lists import SERIALISATION, Entry, build_list
+from p3_agent.stage_3a import Choice, choice_for
 from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
 TOOL_CALL_LIMIT = 15
@@ -47,12 +51,49 @@ class AgentRow(Frozen):
     cost: float
     providers: tuple[str, ...]
     seconds: float
+    flagged: tuple[
+        str, ...
+    ] = ()  # operations sent unexpanded and flagged (requirement 4), by pointer, in the order sent
 
 
 def append_row(path: Path, row: AgentRow) -> None:
     """One line, written and flushed as the row arrives, so a crash loses at most the task in flight."""
     with path.open("a", encoding="utf-8") as rows:
         rows.write(row.model_dump_json() + "\n")
+
+
+class SizeClassList:
+    """The `build_list` the list-building cells (implicit, hybrid, retriever-tool) take: the list of the query's ranking
+    under the budget and rule chosen for the specification's size class (requirement 60), in the cell's serialisation.
+    `entries` is the list as results, so a run can record the flagged ones; calling it gives the text sent."""
+
+    def __init__(
+        self,
+        graph: UnitGraph,
+        choices: Sequence[Choice],
+        rank: Callable[[str], Sequence[str]],
+        serialisation: Serialisation = SERIALISATION,
+    ) -> None:
+        self.graph = graph
+        self.choice = choice_for(choices, graph)
+        self.rank = rank
+        self.serialisation: Serialisation = serialisation
+
+    def entries(self, query: str) -> list[Entry]:
+        return build_list(self.graph, self.rank(query), self.choice.budget, self.choice.rule, self.serialisation)
+
+    def __call__(self, query: str) -> str:
+        return "\n".join(entry.text for entry in self.entries(query))
+
+
+def size_class_list(
+    graph: UnitGraph,
+    choices: Sequence[Choice],
+    rank: Callable[[str], Sequence[str]],
+    serialisation: Serialisation = SERIALISATION,
+) -> SizeClassList:
+    """get_operation does not use it. The minified cell passes "minified" (requirement 27)."""
+    return SizeClassList(graph, choices, rank, serialisation)
 
 
 def run_agent_task(
@@ -72,6 +113,15 @@ def run_agent_task(
     RunPaused (OffPinProvider is one) propagates with no row, so a resume sends the request again and answers every call
     already made from the response cache."""
     cell = CELLS[cell_name]
+    flagged: dict[str, None] = {}  # insertion-ordered set of the pointers sent unexpanded and flagged
+
+    def listed(query: str) -> str:
+        if not isinstance(build_list, SizeClassList):
+            return build_list(query)
+        entries = build_list.entries(query)
+        flagged.update((entry.operation.partition("#")[2], None) for entry in entries if entry.is_flagged)
+        return "\n".join(entry.text for entry in entries)
+
     started = time.monotonic()
     if cell.has_spec and index.whole_tokens > WHOLE_SPEC_LIMIT_TOKENS:
         return AgentRow(
@@ -90,7 +140,7 @@ def run_agent_task(
             seconds=0.0,
         )
     system = f"{cell.system}\n\n{index.whole_text}" if cell.has_spec else cell.system
-    parts = [*([card] if cell.has_card else []), *([build_list(query)] if cell.has_list else []), f"Task: {query}"]
+    parts = [*([card] if cell.has_card else []), *([listed(query)] if cell.has_list else []), f"Task: {query}"]
     messages = [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
     tools = [describe_tool(name) for name in cell.tools]
     calls: list[CallRecord] = []
@@ -118,7 +168,11 @@ def run_agent_task(
                 refused += 1
                 messages.append(ChatMessage(role="tool", content=LIMIT_MESSAGE, tool_call_id=call.id))
                 continue
-            answer = answer_call(call, cell.tools, index, build_list, is_pointers=cell.is_pointers)
+            answer = answer_call(call, cell.tools, index, listed, is_pointers=cell.is_pointers)
+            if call.name == "get_operation" and not answer.is_error:
+                operation = json.loads(call.arguments)["id"].removeprefix("#")
+                if index.is_flagged(operation, cell.is_pointers):
+                    flagged[operation] = None
             calls.append(CallRecord(name=call.name, arguments=call.arguments, is_error=answer.is_error))
             messages.append(ChatMessage(role="tool", content=answer.text, tool_call_id=call.id))
         if len(calls) == TOOL_CALL_LIMIT:
@@ -139,4 +193,5 @@ def run_agent_task(
         cost=cost,
         providers=tuple(sorted(providers)),
         seconds=time.monotonic() - started,
+        flagged=tuple(flagged),
     )
