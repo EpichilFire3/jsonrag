@@ -2,8 +2,8 @@
 lists under each list budget and division rule, the choice of one pair, and the retrieval core's and
 multi-view.none.hybrid's recall@10 (W-SOC, and the core on the P3 tasks).
 
-Ranking is injected, so the stage runs on a fixture index with no embedding call. Embedding the missing 3-large vectors
-is the ranker's fill, which the run start performs after the drift check (requirement 42)."""
+Ranking is injected, so the stage runs on a fixture index with no embedding call. The missing 3-large vectors are
+embedded before it by `fill_after_drift_check`, only once the drift check has passed (requirement 42)."""
 
 import json
 from collections import defaultdict
@@ -16,6 +16,7 @@ import tiktoken
 from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag.embedding_cache import EmbeddingCache
 from jsonrag.protocols import Embedder
+from jsonrag.run_start import check_drift
 from jsonrag_eval.queries import Query, Workload
 from jsonrag_eval.scoring import operation_root, score
 from p1_retrieval.contracts import Cell
@@ -139,8 +140,9 @@ def choose(visibility: Sequence[Visibility]) -> Choice:
 
 class Retrieval:
     """One cell's ranking of a query's own scope under one embedder's vectors, exact cosine (or the cell's hybrid), a
-    scope's index built on first use. `prepare` is the one step that embeds, and the run start calls it after the drift
-    check (requirement 42); ranking a query it did not prepare finds no vector and fails rather than embedding."""
+    scope's index built on first use. `prepare` is the one step that embeds, and `fill_after_drift_check` calls it only
+    after the drift check passes (requirement 42); ranking a query it did not prepare finds no vector and fails rather
+    than embedding."""
 
     def __init__(self, cell: Cell, embedder: Embedder, cache: EmbeddingCache, graph_for: GraphFor) -> None:
         self.cell = cell
@@ -180,6 +182,22 @@ class Retrieval:
     def recall_at_10(self, workload: Workload, queries: Sequence[Query]) -> Recall:
         scores = [score(query, self.find_answer(query).hits, (K,)).recall[K] for query in queries]
         return Recall(workload=workload, cell=self.cell.id, queries=len(queries), recall_at_10=float(np.mean(scores)))
+
+
+def fill_after_drift_check(
+    embedder: Embedder,
+    cache: EmbeddingCache,
+    drift_texts: Sequence[str],
+    retrievals: Sequence[Retrieval],
+    queries: Sequence[Query],
+) -> None:
+    """Run start 3 and 4: the drift check re-embeds `drift_texts` (draw_drift_texts' sample, cached as documents), and
+    only when it passes does each retrieval embed what `queries` still lack. The retrievals share `embedder` and
+    `cache`, so one check covers them all; a failed check raises and nothing is embedded into a cache whose model
+    moved."""
+    check_drift(embedder, cache, drift_texts, "document")
+    for retrieval in retrievals:
+        retrieval.prepare(queries)
 
 
 def run_stage_3a(
