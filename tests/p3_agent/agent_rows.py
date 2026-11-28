@@ -156,10 +156,12 @@ def build_row(stage, task, cell, model, workload, style, is_success, **fields):
     )
 
 
-def build_screen_rows(misses=SCREEN_MISSES, tokens=None):
+def build_screen_rows(misses=SCREEN_MISSES, tokens=None, calls=None):
     """The screen's rows: each cell in misses on each screen model, missing the tasks given for that model; whole-spec
-    on the W-GURU tasks only. tokens gives a cell's (prompt, output) per row, BASE_TOKENS otherwise."""
+    on the W-GURU tasks only. tokens gives a cell's (prompt, output) per row, BASE_TOKENS otherwise; calls gives a
+    cell's LLM calls per row, BASE_CALLS otherwise."""
     tokens = tokens or {}
+    calls = calls or {}
     return [
         build_row(
             "screen",
@@ -170,6 +172,7 @@ def build_screen_rows(misses=SCREEN_MISSES, tokens=None):
             style_of(index),
             index not in as_tasks(missed),
             tokens=tokens.get(cell, BASE_TOKENS),
+            llm_calls=calls.get(cell, BASE_CALLS),
             gold=gold_of(screen_workload(index), index),
         )
         for cell, by_model in misses.items()
@@ -237,11 +240,15 @@ def build_converge_rows(effects=None, *, runner_up=True, tokens=None, calls=None
     return rows + repeated
 
 
-def build_run_rows(effects=None, *, runner_up=True, screen_misses=None, **converge):
+def build_run_rows(
+    effects=None, *, runner_up=True, screen_misses=None, screen_tokens=None, screen_calls=None, **converge
+):
     """A whole run's rows: the screen (SCREEN_MISSES when a runner-up is carried, NO_RUNNER_UP_MISSES when not, unless
-    screen_misses gives others) and then converge's rows as build_converge_rows builds them."""
+    screen_misses gives others; screen_tokens and screen_calls give a screen cell's own tokens and LLM calls per row)
+    and then converge's rows as build_converge_rows builds them."""
     misses = screen_misses or (SCREEN_MISSES if runner_up else NO_RUNNER_UP_MISSES)
-    return build_screen_rows(misses) + build_converge_rows(effects, runner_up=runner_up, **converge)
+    screen = build_screen_rows(misses, screen_tokens, screen_calls)
+    return screen + build_converge_rows(effects, runner_up=runner_up, **converge)
 
 
 def unfinished_status(state):

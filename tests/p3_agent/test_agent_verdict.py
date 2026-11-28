@@ -28,9 +28,12 @@ import pytest
 from agent_rows import (
     CARD_TOOLS,
     CHEAPER_2_PERCENT,
+    CHEAPER_10_PERCENT,
     EXPLICIT,
     IMPLICIT,
     LEAD,
+    NO_RUNNER_UP_MISSES,
+    POINTERS,
     RETRIEVER,
     SCREEN_MISSES,
     SPEND,
@@ -75,6 +78,39 @@ SCREEN_OUTCOMES = [
 HYBRID_BEATS_IMPLICIT = frozenset(range(12)) | frozenset(range(125, 135))
 HYBRID_ONE_AHEAD_OF_IMPLICIT = frozenset(range(12)) | {125}
 
+# Hypotheses 2, 3, 4 and 8 (requirement 45), located by the first words of the spec's statement. Tasks 0 to 99 are W-GURU
+# and single-operation, 100 to 124 W-BIG and single-operation, 125 to 149 W-BIG and multi-operation (gold 2); hybrid, the
+# lead, misses tasks 0 and 1 on both screen models. Every cell below misses a set of tasks on both models, so any way of
+# reading the contrast (per model, or pooled over the two) gives the same outcome.
+HYBRID_MISSES = frozenset({0, 1})
+# Implicit equals hybrid on the 125 single-operation tasks and misses 10 of the 25 multi-operation ones more: equivalent
+# on single-operation tasks, clearly worse on multi-operation. card+tools misses 12 of the 25 multi-operation W-BIG tasks
+# more (clearly worse on W-BIG) and equals hybrid on W-GURU. whole-spec misses 10 more of its 100 W-GURU tasks than
+# implicit (clearly worse). explicit-pointers equals explicit on success (6 and 2 misses) and uses 10 percent fewer
+# tokens.
+SETTLED_IMPLICIT = HYBRID_MISSES | frozenset(range(125, 135))
+SETTLED_CARD_TOOLS = HYBRID_MISSES | frozenset(range(125, 137))
+SETTLED_WHOLE_SPEC = HYBRID_MISSES | frozenset(range(10, 20))
+# Implicit misses 3 single-operation W-GURU tasks more than hybrid (3 of 125, 2.4 points, inside the 3 point margin but
+# not equivalent): unresolved. card+tools misses 2 multi-operation W-BIG tasks more (p 0.5 per model, 0.125 pooled):
+# unresolved. whole-spec misses 3 W-GURU tasks more than implicit (3 of 100, inside the margin, not equivalent):
+# unresolved.
+# explicit is 1 task behind hybrid on DeepSeek (equivalent), so no runner-up is carried.
+UNSEPARATED_IMPLICIT = HYBRID_MISSES | frozenset({10, 11, 12})
+UNSEPARATED_CARD_TOOLS = HYBRID_MISSES | frozenset({125, 126})
+UNSEPARATED_WHOLE_SPEC = UNSEPARATED_IMPLICIT | frozenset({20, 21, 22})
+HYPOTHESES = [
+    pytest.param("implicit is within the margin", id="2-implicit-within-the-margin-of-hybrid-on-single-operation"),
+    pytest.param("card+tools trails hybrid", id="3-card-tools-trails-hybrid-on-w-big-not-on-w-guru"),
+    pytest.param("explicit-pointers is not clearly worse", id="4-explicit-pointers-not-clearly-worse-than-explicit"),
+    pytest.param("whole-spec scores at least as well", id="8-whole-spec-as-well-as-implicit"),
+]
+UNSEPARATED_HYPOTHESES = [
+    pytest.param("implicit is within the margin", id="2-implicit-within-the-margin-of-hybrid-on-single-operation"),
+    pytest.param("card+tools trails hybrid", id="3-card-tools-trails-hybrid-on-w-big-not-on-w-guru"),
+    pytest.param("whole-spec scores at least as well", id="8-whole-spec-as-well-as-implicit"),
+]
+
 
 @pytest.fixture(scope="module")
 def verdict():
@@ -102,6 +138,35 @@ def unseparated_verdict():
     """The verdict of a run in which hybrid is 1 of 25 multi-operation W-BIG tasks ahead of implicit."""
     misses = {**SCREEN_MISSES, IMPLICIT: (HYBRID_ONE_AHEAD_OF_IMPLICIT, HYBRID_ONE_AHEAD_OF_IMPLICIT)}
     return render_verdict(build_run_rows(screen_misses=misses), VERDICT_STATUS, SPEND)
+
+
+@pytest.fixture(scope="module")
+def separated_verdict():
+    """The verdict of a run whose screen contrasts settle hypotheses 2, 3, 4 and 8: implicit equal to hybrid on
+    single-operation tasks at fewer tokens and LLM calls, card+tools clearly worse than hybrid on W-BIG and level on
+    W-GURU, explicit-pointers level with explicit at fewer tokens, whole-spec clearly worse than implicit."""
+    misses = {
+        **SCREEN_MISSES,
+        IMPLICIT: (SETTLED_IMPLICIT, SETTLED_IMPLICIT),
+        CARD_TOOLS: (SETTLED_CARD_TOOLS, SETTLED_CARD_TOOLS),
+        WHOLE_SPEC: (SETTLED_WHOLE_SPEC, SETTLED_WHOLE_SPEC),
+    }
+    tokens = {IMPLICIT: (6_000, 600), POINTERS: CHEAPER_10_PERCENT}
+    rows = build_run_rows(screen_misses=misses, screen_tokens=tokens, screen_calls={IMPLICIT: 2})
+    return render_verdict(rows, VERDICT_STATUS, SPEND)
+
+
+@pytest.fixture(scope="module")
+def unseparated_hypotheses_verdict():
+    """The verdict of a run whose screen contrasts cannot separate implicit from hybrid on single-operation tasks,
+    card+tools from hybrid on W-BIG, or whole-spec from implicit."""
+    misses = {
+        **NO_RUNNER_UP_MISSES,
+        IMPLICIT: (UNSEPARATED_IMPLICIT, UNSEPARATED_IMPLICIT),
+        CARD_TOOLS: (UNSEPARATED_CARD_TOOLS, UNSEPARATED_CARD_TOOLS),
+        WHOLE_SPEC: (UNSEPARATED_WHOLE_SPEC, UNSEPARATED_WHOLE_SPEC),
+    }
+    return render_verdict(build_run_rows(runner_up=False, screen_misses=misses), VERDICT_STATUS, SPEND)
 
 
 def with_slow_tail(row):
@@ -133,21 +198,21 @@ def read_tables(text):
         elif current:
             tables.append(current)
             current = []
-    return [
-        (rows[0], [row for row in rows[1:] if not all(re.fullmatch(r":?-+:?", cell) for cell in row)])
-        for rows in tables
-    ]
+    parsed = []
+    for rows in tables:
+        body = [row for row in rows[1:] if not all(re.fullmatch(r":?-+:?", cell) for cell in row)]
+        parsed.append((rows[0], body))
+    return parsed
 
 
 def read_contrast_rows(text):
     """The rows of every table in text headed by the contrast header, each as a mapping from column to cell."""
     header = [name.lower() for name in CONTRAST_HEADER]
-    return [
-        dict(zip(header, row, strict=False))
-        for columns, rows in read_tables(text)
-        if columns == header
-        for row in rows
-    ]
+    found = []
+    for columns, rows in read_tables(text):
+        if columns == header:
+            found.extend(dict(zip(header, row, strict=False)) for row in rows)
+    return found
 
 
 def read_seconds_tables(text):
@@ -172,15 +237,12 @@ def mentions(text, name):
 
 def contrast_outcomes(text, model, cell, style, tasks):
     """The outcomes of the model's contrast rows in the style between the cell and the lead, over that many tasks."""
-    return [
-        row["outcome"]
-        for row in read_contrast_rows(text)
-        if row["style"] == style
-        and model in row["model"]
-        and mentions(row["contrast"], cell)
-        and mentions(row["contrast"], LEAD)
-        and has_number(row["tasks"], tasks, 0)
-    ]
+    outcomes = []
+    for row in read_contrast_rows(text):
+        names_both = mentions(row["contrast"], cell) and mentions(row["contrast"], LEAD)
+        if row["style"] == style and model in row["model"] and names_both and has_number(row["tasks"], tasks, 0):
+            outcomes.append(row["outcome"])
+    return outcomes
 
 
 def hypothesis_lines(text, phrase):
@@ -254,6 +316,20 @@ def test_verdict_judges_a_hypothesis_the_data_settles(settled_verdict):
 
 def test_verdict_reports_a_hypothesis_the_data_cannot_separate_as_unresolved(unseparated_verdict):
     lines = hypothesis_lines(unseparated_verdict, "hybrid beats implicit")
+    assert (bool(lines), any("unresolved" in line for line in lines)) == (True, True)
+
+
+@pytest.mark.parametrize("phrase", HYPOTHESES)
+def test_verdict_judges_each_hypothesis_the_screen_contrasts_settle(phrase, separated_verdict):
+    lines = hypothesis_lines(separated_verdict, phrase)
+    assert (bool(lines), any("unresolved" in line for line in lines)) == (True, False)
+
+
+@pytest.mark.parametrize("phrase", UNSEPARATED_HYPOTHESES)
+def test_verdict_reports_each_hypothesis_the_screen_contrasts_cannot_separate_as_unresolved(
+    phrase, unseparated_hypotheses_verdict
+):
+    lines = hypothesis_lines(unseparated_hypotheses_verdict, phrase)
     assert (bool(lines), any("unresolved" in line for line in lines)) == (True, True)
 
 
