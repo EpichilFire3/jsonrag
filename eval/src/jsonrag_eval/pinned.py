@@ -29,6 +29,8 @@ SETTINGS: dict[str, JsonValue] = {
     "max_tokens": 1024,
     "usage": {"include": True},
 }
+# P2's 1,024 cut off 41 replies, so the agent loop (P3-agent spec, requirement 3) sends 4,096.
+AGENT_SETTINGS: dict[str, JsonValue] = SETTINGS | {"max_tokens": 4096}
 
 
 class Pin(Frozen):
@@ -67,6 +69,17 @@ class RunPaused(PausedRun):
         self.provider = provider
 
 
+class OffPinProvider(PausedRun):
+    """A reply was served by a provider other than the pinned one. The run pauses and never switches provider; the
+    reply is logged with its cost but never cached, so a resume sends the request again."""
+
+    def __init__(self, model: str, pinned: str, served: str | None):
+        super().__init__("provider", model, f"served by {served!r}, but pinned to {pinned}")
+        self.model = model
+        self.pinned = pinned
+        self.served = served
+
+
 class Usage(Frozen):
     """What a reply billed, None for a figure it does not report."""
 
@@ -74,6 +87,14 @@ class Usage(Frozen):
     output_tokens: int | None = None  # reasoning included
     reasoning_tokens: int | None = None
     cost: float | None = None
+
+
+class ToolCall(Frozen):
+    """One tool call of a reply, its arguments the JSON text the model wrote, parsed only when the call is answered."""
+
+    id: str
+    name: str
+    arguments: str
 
 
 class Completion(Frozen):
@@ -87,6 +108,7 @@ class Completion(Frozen):
     model: str | None
     provider: str | None
     usage: Usage | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
     finish_reason: str | None = None
     sent_at: str | None = None
     duration_seconds: float | None = None

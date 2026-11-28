@@ -58,7 +58,7 @@ Modules are listed at module level, not file level.
   embedders and LLM clients, which also holds the chat client and reads the
   credit balance (`ClientFactory.credit`); `pinned` the stage 2b models'
   pinned endpoints and fixed settings, the response cache and the pause
-  (`ClientFactory.pinned_llm`); `filler` the GPU cache filler,
+  (`ClientFactory.pinned_llm`), with the P3 agent settings (max_tokens 4,096), tool calls and the off-pin pause; `filler` the GPU cache filler,
   which passes the routing guard, embeds open content on a Kaggle GPU with
   the local embedder on the CUDA provider, and puts the vectors into the
   shared cache once a 200-text sample agrees with the CPU; `schemas/` the
@@ -282,7 +282,14 @@ Modules are listed at module level, not file level.
   visibility per workload, chooses the list budget and division rule,
   and reports recall@10 for W-SOC and the P3 tasks, making no LLM call
   (its rankings are injected; embedding missing vectors is the one
-  paid step).
+  paid step). `cells` defines the seven agent cells (what each injects, which
+  tools it has, its fixed system prompt); `tools` answers the explicit
+  tools (find_operations over P1's retrieval core, search_text over
+  bm25-ident, get_operation and expand_ref over P2's renders) and the
+  retriever tool; `agent_task` runs one agent task in the harness's own
+  tool-call loop over the client factory's pinned chat client (no agent
+  framework, spec Addendum 3), stops at 15 tool calls with one last turn,
+  and appends its row.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.

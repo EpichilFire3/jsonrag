@@ -16,12 +16,14 @@ import tiktoken
 from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag.embedding_cache import EmbeddingCache
 from jsonrag.protocols import Embedder
+from jsonrag.provisional import Ranked
 from jsonrag.run_start import check_drift
 from jsonrag_eval.queries import Query, Workload
 from jsonrag_eval.scoring import operation_root, score
 from p1_retrieval.contracts import Cell
 from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
 from p1_retrieval.measures import Answer, answer
+from p1_retrieval.retrievers import RetrieverLevel
 from p2_assembly.operation import is_field_visible
 from p2_assembly.tsv import format_tsv
 from p3_agent.lists import (
@@ -181,10 +183,13 @@ class Retrieval:
         return clipped
 
     def find_scope(self, query: Query) -> Scope:
-        if query.scope not in self._scopes:
-            pieces = [Piece(Build.of(self.cell), self.graph_for(file), 0) for file in query.scope]
-            self._scopes[query.scope] = Scope(pieces)
-        return self._scopes[query.scope]
+        return self.scope_of(query.scope)
+
+    def scope_of(self, files: tuple[str, ...]) -> Scope:
+        if files not in self._scopes:
+            pieces = [Piece(Build.of(self.cell), self.graph_for(file), 0) for file in files]
+            self._scopes[files] = Scope(pieces)
+        return self._scopes[files]
 
     def prepare(self, queries: Sequence[Query]) -> None:
         for query in queries:
@@ -198,6 +203,19 @@ class Retrieval:
     def rank(self, query: Query) -> list[str]:
         scope = self.find_scope(query)
         return [scope.segments[scope.hits.index(hit)].units[0] for hit in self.find_answer(query).hits[:K]]
+
+    def rank_text(
+        self, scope: Scope, level: RetrieverLevel, query: str, limit: int, candidates: Sequence[int]
+    ) -> list[Ranked]:
+        """The best `limit` of the candidates for a free-text query the model wrote. Such a query cannot be prepared
+        ahead, so a dense ranking embeds the scope and the query here; the run's drift check has passed before any
+        agent task runs (requirement 42), so this embeds into a checked cache."""
+        if level == "dense":
+            self.vectors.fill([text for piece in scope.pieces for entry in piece.texts for text in entry], "document")
+            self.vectors.fill([query], "query")
+        return scope.search(level, self.vectors.view(None)).retrieve(
+            query, limit, candidates=candidates, explicit=(), extracted=()
+        )
 
     def recall_at_10(self, workload: Workload, queries: Sequence[Query]) -> Recall:
         scores = [score(query, self.find_answer(query).hits, (K,)).recall[K] for query in queries]
