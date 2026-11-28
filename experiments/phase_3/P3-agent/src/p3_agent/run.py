@@ -579,9 +579,10 @@ class P3Run:
         )
 
     def run_posterity(self) -> None:
-        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped; at the cap or a stage limit (wall
-        clock or stall) it stops and keeps its rows, recorded as cut short and the run finishes with converge's choice.
-        A provider outage or an off-pin reply pauses the run as in every stage, resumable from the response cache."""
+        """Requirements 62, 63 and 65. Over the remaining cap the stage is skipped, or cut short when it already holds
+        rows; at the cap or a stage limit (wall clock or stall) it stops and keeps its rows, recorded as cut short, and
+        the run finishes with converge's choice. A provider outage or an off-pin reply pauses the run as in every stage,
+        resumable from the response cache."""
         default = self.read_converge_decision().default
         path = self.directory / POSTERITY
 
@@ -592,11 +593,19 @@ class P3Run:
             record("not applicable", f"{default} builds no list")
             return
         slots = self.slots("posterity")
+        keys = {slot.key for slot in slots}
         projected = self.project_posterity(slots)
         cost = projected.cost
         if cost > self.remaining_cap:
-            record("skipped", f"USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
-            self.report(f"posterity skipped: USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains")
+            over = f"USD {cost:.4f} projected, USD {self.remaining_cap:.4f} of the cap remains"
+            # a resume after an outage inside the stage holds the rows paid before it: the stage ran, and stops here
+            kept = sum(key_of(row) in keys for row in self.rows)
+            if kept:
+                record("cut short", f"{kept} of {len(slots)} rows kept; {over}")
+                self.report(f"posterity cut short at {kept} of {len(slots)} rows: {over}")
+                return
+            record("skipped", over)
+            self.report(f"posterity skipped: {over}")
             return
         record("run")
         try:
@@ -604,7 +613,6 @@ class P3Run:
         except (RunPaused, SpendCapReached) as stop:
             if isinstance(stop, RunPaused) and stop.reason not in ("wall clock", "stall"):
                 raise
-            keys = {slot.key for slot in slots}
             kept = sum(key_of(row) in keys for row in self.rows)
             record("cut short", f"{kept} of {len(slots)} rows kept; {stop}")
             self.report(f"posterity cut short at {kept} of {len(slots)} rows: {stop}")
