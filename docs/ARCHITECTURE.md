@@ -275,7 +275,14 @@ Modules are listed at module level, not file level.
   queries with their gold operations and equivalents. `plan_grading`
   grades an agent's final plan against a task's gold operations with
   phase 0's grader, at tool-call limits 8 and 15, and builds the success
-  curve over limits 1 to 15 per cell and model.
+  curve over limits 1 to 15 per cell and model. `lists` builds a
+  ranked list under a list budget by one division rule (rank-greedy or
+  equal split, k = 10) from P2's own renders; `spec_card` builds the
+  spec card; `stage_3a` measures gold-operation and gold-field
+  visibility per workload, chooses the list budget and division rule,
+  and reports recall@10 for W-SOC and the P3 tasks, making no LLM call
+  (its rankings are injected; embedding missing vectors is the one
+  paid step).
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.
