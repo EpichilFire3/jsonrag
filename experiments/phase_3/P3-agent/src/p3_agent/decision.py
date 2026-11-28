@@ -23,14 +23,13 @@ from p2_assembly.decision import (
     compute_sign_flip_p,
     correct_holm,
 )
+from p3_agent.plan_grading import PRIMARY_LIMIT, PlanGrade
 
 DEEPSEEK = "deepseek/deepseek-v4.1-flash"
 GEMMA = "google/gemma-4-31b-it"
 GPT_OSS = "openai/gpt-oss-20b"
 SCREEN_MODELS = (DEEPSEEK, GPT_OSS)
 LARGE_MODELS = (DEEPSEEK, GEMMA)
-PRIMARY_LIMIT = 8
-SECONDARY_LIMIT = 15
 WHOLE_SPEC = "whole-spec"
 POINTERS = "explicit-pointers"
 MINIFIED_SUFFIX = "+minified"
@@ -46,28 +45,54 @@ class DecisionInputError(Exception):
 
 
 class GradedRow(Frozen):
-    """One graded agent task. `cell` is the arm; the serialisation is unquoted except in converge's minified cell. A
-    cell that cannot run on a specification (whole-spec over 30,000 tokens) has no row."""
+    """One graded agent task: `grade` is plan_grading's `PlanGrade` (cell, model, task, tool calls, gold, selected and
+    success), the rest is what the run records beside it. The serialisation is unquoted except in converge's minified
+    cell. A cell that cannot run on a specification (whole-spec over 30,000 tokens) has no row."""
 
+    grade: PlanGrade
     stage: Stage
-    task: str
-    cell: str
     serialisation: Literal["unquoted", "minified"]
-    model: str
     workload: Literal["w-guru", "w-big"]
     style: Literal["llm", "human"]
-    gold: int  # gold operations of the task
     is_repeat: bool  # the A/A repeat of the anchor
-    is_finished: bool
-    is_success: bool  # the final plan succeeds, whatever the tool calls
-    selected: int  # gold operations some request targets, valid or not
-    tool_calls: int
     llm_calls: int
     prompt_tokens: int
     output_tokens: int
     cost: float
     providers: tuple[str, ...]
     seconds: float
+
+    @property
+    def cell(self) -> str:
+        return self.grade.cell
+
+    @property
+    def model(self) -> str:
+        return self.grade.model
+
+    @property
+    def task(self) -> str:
+        return self.grade.task
+
+    @property
+    def gold(self) -> int:
+        return self.grade.gold
+
+    @property
+    def selected(self) -> int:
+        return self.grade.selected
+
+    @property
+    def tool_calls(self) -> int:
+        return self.grade.tool_calls
+
+    @property
+    def is_finished(self) -> bool:
+        return self.grade.is_finished
+
+    @property
+    def is_success(self) -> bool:
+        return self.grade.is_success
 
     @property
     def label(self) -> str:
@@ -78,7 +103,7 @@ class GradedRow(Frozen):
         return self.prompt_tokens + self.output_tokens
 
     def succeeds_at(self, limit: int) -> bool:
-        return self.is_success and self.tool_calls <= limit
+        return self.grade.succeeds_at(limit)
 
     @property
     def is_primary(self) -> bool:

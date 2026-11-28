@@ -19,9 +19,7 @@ from p2_assembly.decision import TIE, bootstrap_sums, compute_sign_flip_p
 from p3_agent.decision import (
     GPT_OSS,
     POINTERS,
-    PRIMARY_LIMIT,
     SCREEN_MODELS,
-    SECONDARY_LIMIT,
     WHOLE_SPEC,
     Contrast,
     Decision,
@@ -34,6 +32,7 @@ from p3_agent.decision import (
     index_rows,
     mean_of,
 )
+from p3_agent.plan_grading import PRIMARY_LIMIT, SECONDARY_LIMIT
 
 VERDICT = "VERDICT.md"
 ROWS = "graded_rows.jsonl"
