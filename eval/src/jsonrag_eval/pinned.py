@@ -69,12 +69,12 @@ class RunPaused(PausedRun):
         self.provider = provider
 
 
-class OffPinProvider(Exception):
+class OffPinProvider(PausedRun):
     """A reply was served by a provider other than the pinned one. The run pauses and never switches provider; the
     reply is logged with its cost but never cached, so a resume sends the request again."""
 
     def __init__(self, model: str, pinned: str, served: str | None):
-        super().__init__(f"{model} was served by {served!r}, but is pinned to {pinned}")
+        super().__init__("provider", model, f"served by {served!r}, but pinned to {pinned}")
         self.model = model
         self.pinned = pinned
         self.served = served
