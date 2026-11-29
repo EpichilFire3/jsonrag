@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 
 from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.pinned import Completion
+from jsonrag_eval.pinned import Completion, ToolCallRejected
 from p2_assembly.serialisations import Serialisation
 from p3_agent.cells import CELLS, PLAN_FORM
 from p3_agent.lists import SERIALISATION, Entry, build_list
@@ -54,6 +54,7 @@ class AgentRow(Frozen):
     flagged: tuple[
         str, ...
     ] = ()  # operations sent unexpanded and flagged (requirement 4), by pointer, in the order sent
+    is_rejected: bool = False  # the provider refused the model's unparseable tool call; outcome "no plan" (Addendum 8)
 
 
 def append_row(path: Path, row: AgentRow) -> None:
@@ -148,9 +149,13 @@ def run_agent_task(
     cost = 0.0
     providers: set[str] = set()
     plan: str | None = None
-    is_last_turn = False
+    is_last_turn = is_rejected = False
     while True:
-        reply = model.call(messages, tag, tools)
+        try:
+            reply = model.call(messages, tag, tools)
+        except ToolCallRejected:
+            is_rejected = True  # the model's tool call did not parse: the task ends with no plan
+            break
         llm_calls += 1
         providers.add(reply.provider or "")
         if reply.usage:
@@ -194,4 +199,5 @@ def run_agent_task(
         providers=tuple(sorted(providers)),
         seconds=time.monotonic() - started,
         flagged=tuple(flagged),
+        is_rejected=is_rejected,
     )

@@ -21,7 +21,17 @@ from jsonrag.remote import (
 )
 from jsonrag.stage_limits import paid_call
 from jsonrag_eval import pinned
-from jsonrag_eval.pinned import PINS, Completion, OffPinProvider, Pin, ResponseCache, RunPaused, ToolCall, Usage
+from jsonrag_eval.pinned import (
+    PINS,
+    Completion,
+    OffPinProvider,
+    Pin,
+    ResponseCache,
+    RunPaused,
+    ToolCall,
+    ToolCallRejected,
+    Usage,
+)
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -224,6 +234,12 @@ class ChatClient:
                 raise
             if held is not None:
                 raise held from error  # a held stop wins over whatever else ended the call
+            if (
+                self._is_provider_strict
+                and isinstance(error, ProviderError)
+                and any(words in error.body for words in pinned.TOOL_CALL_REJECTIONS)
+            ):
+                raise ToolCallRejected(self._model, self._pin.provider if self._pin else "", error) from error
             if isinstance(error, RetriesExhausted) and self._pin:
                 raise RunPaused(self._model, self._pin.provider, error) from error
             raise

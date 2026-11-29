@@ -6,13 +6,16 @@ Every agent request carries the pinned provider, temperature 0, seed 20261109, r
 with backoff up to 8 attempts and never scored; after 8 the run pauses; a reply that arrives is never retried, even empty
 or malformed. A reply served by another provider than the pin's pauses the run and is logged with its cost, but its row
 and cached reply are discarded, so a resume sends the request again. A resumed task answers the calls already made from
-the response cache and pays none twice.
+the response cache and pays none twice. A call the provider refuses because the model's tool call does not parse, on
+every attempt, ends the task with no plan and a row marked rejected (Addendum 8); any other error status still pauses.
 
 Each test builds an agent client (is_agent) through the client factory for an open workload, bound for the provider
 stub of tests/conftest.py with a zero backoff base, and runs one kennel task through run_agent_task. A rerun is a new
 factory, cost log and response cache over the same paths, as a second process would build them. The stub's replies name
 the requested model and DeepInfra, DeepSeek's pinned provider, unless a case says otherwise.
 """
+
+import json
 
 import pytest
 from agent_fixtures import DEEPSEEK, FIND_ARGUMENTS, PLAN, build_tool_call_body, run_task
@@ -28,6 +31,10 @@ API_KEY = "sk-or-v1-stub"
 OPEN_WORKLOAD = "w-guru"
 RESTRICTED_WORKLOAD = "w-rest"
 FAILURE_BODY = '{"error": {"message": "Provider returned error"}}'
+REJECTED_BODY = (
+    '{"error": {"message": "Upstream error from Groq: Failed to parse tool call arguments as JSON", "code": 502,'
+    ' "metadata": {"provider_name": "Groq"}}}'
+)
 
 FIXED_SETTINGS = {"temperature": 0, "seed": 20261109, "max_tokens": 4096}
 ROUTING_FLAGS = {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"}
@@ -118,6 +125,65 @@ def test_agent_task_sends_no_ninth_attempt(tmp_path, provider_stub, build_comple
     with pytest.raises(RunPaused):
         run_task(agent_client(tmp_path, provider_stub), "implicit", kennels_index)
     assert len(provider_stub.read_chat_requests()) == 8
+
+
+def test_tool_call_rejected_on_every_attempt_ends_the_task_with_no_plan(tmp_path, provider_stub, kennels_index):
+    provider_stub.answer("chat/completions", 502, REJECTED_BODY, times=8)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert (row.outcome, row.plan, row.is_rejected) == ("no plan", None, True)
+
+
+def test_tool_call_rejected_on_every_attempt_uses_all_eight(
+    tmp_path, provider_stub, build_completion_body, kennels_index
+):
+    provider_stub.answer("chat/completions", 502, REJECTED_BODY, times=8)
+    answer_plan(provider_stub, build_completion_body)
+    run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert len(provider_stub.read_chat_requests()) == 8
+
+
+def test_tool_call_rejected_as_a_client_error_ends_the_task_at_once(tmp_path, provider_stub, kennels_index):
+    provider_stub.answer("chat/completions", 400, REJECTED_BODY)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert (row.is_rejected, len(provider_stub.read_chat_requests())) == (True, 1)
+
+
+def test_rejected_task_keeps_the_calls_made_before_it(tmp_path, provider_stub, kennels_index):
+    body = build_tool_call_body([("call-1", "find_operations", FIND_ARGUMENTS)], cost=0.25)
+    provider_stub.answer("chat/completions", 200, body)
+    provider_stub.answer("chat/completions", 502, REJECTED_BODY, times=8)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert ([call.name for call in row.calls], row.cost, row.is_rejected) == (["find_operations"], 0.25, True)
+
+
+def test_rejection_that_clears_on_a_retry_is_graded_as_it_arrived(
+    tmp_path, provider_stub, build_completion_body, kennels_index
+):
+    provider_stub.answer("chat/completions", 502, REJECTED_BODY, times=2)
+    answer_plan(provider_stub, build_completion_body)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert (row.plan, row.is_rejected) == (PLAN, False)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "tool call validation failed: attempted to call tool 'search' which was not in request.tools",
+        "Failed to call a function. Please adjust your prompt. See 'failed_generation' for more details.",
+    ],
+    ids=["validation-failed", "failed-to-call"],
+)
+def test_other_tool_call_rejections_end_the_task_with_no_plan(message, tmp_path, provider_stub, kennels_index):
+    body = json.dumps({"error": {"message": message, "code": "tool_use_failed"}})
+    provider_stub.answer("chat/completions", 400, body)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert (row.outcome, row.is_rejected) == ("no plan", True)
+
+
+def test_other_bad_gateway_still_pauses_after_eight_attempts(tmp_path, provider_stub, kennels_index):
+    provider_stub.answer("chat/completions", 502, FAILURE_BODY, times=8)
+    with pytest.raises(RunPaused):
+        run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
 
 
 @pytest.mark.parametrize("content", ARRIVED_REPLIES)

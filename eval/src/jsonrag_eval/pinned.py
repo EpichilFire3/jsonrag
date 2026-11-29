@@ -69,6 +69,28 @@ class RunPaused(PausedRun):
         self.provider = provider
 
 
+class ToolCallRejected(Exception):
+    """The pinned provider refused to return the model's reply because the tool call it wrote does not parse (P3 card
+    Addendum 8). It is the model's own output, not an outage, so an agent task ends on it with a failed row rather than
+    pausing the run; only a call that failed this way on every attempt is rejected."""
+
+    def __init__(self, model: str, provider: str, cause: Exception):
+        super().__init__(f"{model} on {provider} rejected the model's tool call: {cause}")
+        self.model = model
+        self.provider = provider
+
+
+# The provider's own words for a tool call it refuses to return, as OpenRouter passes them through: arguments that are
+# not JSON (seen from Groq as HTTP 502 "Upstream error from Groq: Failed to parse tool call arguments as JSON",
+# 2026-11-29), and Groq's other server-side tool-call checks (arguments off the schema, a tool not in the request).
+TOOL_CALL_REJECTIONS = (
+    "Failed to parse tool call arguments as JSON",
+    "tool call validation failed",
+    "Failed to call a function",
+    "tool_use_failed",
+)
+
+
 class OffPinProvider(PausedRun):
     """A reply was served by a provider other than the pinned one. The run pauses and never switches provider; the
     reply is logged with its cost but never cached, so a resume sends the request again."""
