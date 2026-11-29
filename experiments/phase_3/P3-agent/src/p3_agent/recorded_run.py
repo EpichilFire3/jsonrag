@@ -40,6 +40,7 @@ from p1_retrieval.run import CARD, CORPUS, Config, find_main_checkout, read_key
 from p2_assembly.serialisations import Serialisation
 from p3_agent.agent_task import AgentModel, size_class_list
 from p3_agent.decision import GEMMA, RunStatus
+from p3_agent.lists import Renders
 from p3_agent.plan_grading import PlanGrader, load_harnesses
 from p3_agent.run import CONVERGE_MODELS, PAUSE, P3Run, Pieces, TaskInputs, cap_in_force
 from p3_agent.spec_card import build_spec_card
@@ -102,6 +103,7 @@ def build_pieces(
         return OpenApiAdapter(roots[file]).build(source.document, source.uri, source.sha256)
 
     core, hybrid = (Retrieval(cell, embedder, vectors, graph_for) for cell in (CORE, HYBRID))
+    renders = Renders()  # stage 3a's renders, reused by every agent list (the preflight renders its own)
 
     def check_drift() -> None:
         """The drift sample is drawn from the document texts of every query's scope that are cached already."""
@@ -116,7 +118,7 @@ def build_pieces(
         fill_after_drift_check(embedder, vectors, drawn, (core, hybrid), (*tasks, *soc))
 
     def run_stage(out: Path) -> None:
-        run_stage_3a(tasks, soc, graph_for, core, hybrid, out)
+        run_stage_3a(tasks, soc, graph_for, core, hybrid, out, renders)
 
     def connect(model: str, log: CostLog, responses: ResponseCache) -> AgentModel:
         return ClientFactory("w-guru", log).pinned_llm(
@@ -142,7 +144,7 @@ def build_pieces(
             query=query.text,
             index=index_for(query.doc, serialisation),
             card=build_spec_card(graph),
-            build_list=size_class_list(graph, read_choices(directory), rank, serialisation),
+            build_list=size_class_list(graph, read_choices(directory), rank, serialisation, renders),
         )
 
     def describe_run() -> Manifest:

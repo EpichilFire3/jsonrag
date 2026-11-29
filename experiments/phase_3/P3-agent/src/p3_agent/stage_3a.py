@@ -33,6 +33,7 @@ from p3_agent.lists import (
     SIZE_CLASSES,
     Entry,
     K,
+    Renders,
     Rule,
     SizeClass,
     build_list,
@@ -117,7 +118,7 @@ def _rates(shown: int, golds: int, fields: int, field_tasks: int) -> tuple[float
 
 
 def measure_both(
-    tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker
+    tasks: Sequence[Query], graph_for: GraphFor, rank: Ranker, renders: Renders | None = None
 ) -> tuple[list[Visibility], list[WorkloadVisibility]]:
     """Per size class of the task's specification, and per workload, each budget and rule: gold operations rendered over
     all gold operations, gold fields visible over the queries that have one. The size-class rows are what the choice
@@ -131,7 +132,9 @@ def measure_both(
         klass = size_class(graph)
         for budget in LIST_BUDGETS:
             for rule in RULES:
-                shown, field = count_visible_gold(graph, query, build_list(graph, ranking, budget, rule))
+                shown, field = count_visible_gold(
+                    graph, query, build_list(graph, ranking, budget, rule, renders=renders)
+                )
                 for total in (by_class[klass, budget, rule], by_workload[query.workload, budget, rule]):
                     total[:] = [
                         total[0] + shown,
@@ -284,10 +287,12 @@ def run_stage_3a(
     core: Retrieval,
     hybrid: Retrieval,
     out: Path,
+    renders: Renders | None = None,
 ) -> Stage3a:
     """Measures, chooses and writes `stage_3a.json` and `visibility.tsv` under `out` (requirement 38). `core` and
-    `hybrid` are the same index built under the retrieval core and multi-view.none.hybrid."""
-    visibility, workload_visibility = measure_both(tasks, graph_for, core.rank)
+    `hybrid` are the same index built under the retrieval core and multi-view.none.hybrid. `renders` is the run's render
+    cache, shared with the agent lists."""
+    visibility, workload_visibility = measure_both(tasks, graph_for, core.rank, renders)
     by_workload: Mapping[Workload, list[Query]] = defaultdict(list)
     for query in tasks:
         by_workload[query.workload].append(query)

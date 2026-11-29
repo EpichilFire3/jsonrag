@@ -13,7 +13,7 @@ from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.pinned import Completion, ToolCallRejected
 from p2_assembly.serialisations import Serialisation
 from p3_agent.cells import CELLS, PLAN_FORM
-from p3_agent.lists import SERIALISATION, Entry, build_list
+from p3_agent.lists import SERIALISATION, Entry, Renders, build_list
 from p3_agent.stage_3a import Choice, choice_for
 from p3_agent.tools import OperationIndex, answer_call, describe_tool
 
@@ -74,14 +74,18 @@ class SizeClassList:
         choices: Sequence[Choice],
         rank: Callable[[str], Sequence[str]],
         serialisation: Serialisation = SERIALISATION,
+        renders: Renders | None = None,
     ) -> None:
         self.graph = graph
         self.choice = choice_for(choices, graph)
         self.rank = rank
         self.serialisation: Serialisation = serialisation
+        self.renders = renders
 
     def entries(self, query: str) -> list[Entry]:
-        return build_list(self.graph, self.rank(query), self.choice.budget, self.choice.rule, self.serialisation)
+        return build_list(
+            self.graph, self.rank(query), self.choice.budget, self.choice.rule, self.serialisation, self.renders
+        )
 
     def __call__(self, query: str) -> str:
         return "\n".join(entry.text for entry in self.entries(query))
@@ -92,9 +96,11 @@ def size_class_list(
     choices: Sequence[Choice],
     rank: Callable[[str], Sequence[str]],
     serialisation: Serialisation = SERIALISATION,
+    renders: Renders | None = None,
 ) -> SizeClassList:
-    """get_operation does not use it. The minified cell passes "minified" (requirement 27)."""
-    return SizeClassList(graph, choices, rank, serialisation)
+    """get_operation does not use it. The minified cell passes "minified" (requirement 27). `renders` is the run's
+    render cache (`lists.Renders`)."""
+    return SizeClassList(graph, choices, rank, serialisation, renders)
 
 
 def run_agent_task(

@@ -459,7 +459,11 @@ class P3Run:
                 build_list = inputs.build_list
                 if slot.arm.stage == "posterity" and isinstance(build_list, SizeClassList):
                     build_list = SizeClassList(
-                        build_list.graph, POSTERITY_CHOICES, build_list.rank, build_list.serialisation
+                        build_list.graph,
+                        POSTERITY_CHOICES,
+                        build_list.rank,
+                        build_list.serialisation,
+                        build_list.renders,
                     )
                 agent = run_agent_task(
                     self.models[slot.model],
