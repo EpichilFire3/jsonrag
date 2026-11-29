@@ -9,7 +9,7 @@ The embedder is the external boundary (jsonrag.protocols.Embedder): it answers e
 gives as the re-embedding and every other text with one fixed unit row, and notes every text it is asked to embed, in
 order. The cache is the product's own FileEmbeddingCache, filled through its public put under make_cache_key with the
 cached rows, as the run-control drift tests fill it. A cached row is a unit axis; a re-embedded row is the same axis
-turned to a cosine of 0.9998 (sine 0.019999), under the 0.9999 threshold, or left unchanged.
+turned to a cosine of 0.998 (sine 0.063214), under the 0.999 floor (Addendum 7), or left unchanged.
 
 The drift texts are the only texts the embedder may be asked for when the check fails. The hand index is one document of
 two small operations built through the real OpenAPI adapter, with one query on it.
@@ -36,7 +36,7 @@ MOVED = "drift sample two"
 DRIFT_TEXTS = [HELD, MOVED]
 CACHED = {HELD: [1.0, 0.0, 0.0], MOVED: [0.0, 1.0, 0.0]}
 UNCHANGED = {HELD: [1.0, 0.0, 0.0], MOVED: [0.0, 1.0, 0.0]}
-MOVED_ROWS = {HELD: [1.0, 0.0, 0.0], MOVED: [0.019999, 0.9998, 0.0]}
+MOVED_ROWS = {HELD: [1.0, 0.0, 0.0], MOVED: [0.063214, 0.998, 0.0]}
 OTHER_ROW = [0.6, 0.8, 0.0]
 
 DOCUMENT = {

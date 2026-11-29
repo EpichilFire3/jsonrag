@@ -88,11 +88,11 @@ def drift_arrangement(tmp_path):
 @pytest.fixture
 def moved_drift(drift_arrangement):
     """A drift check that fails: two cached unit axes, one re-embedded unchanged (`held`) and one turned to a cosine of
-    0.9998 (sine 0.019999) from its cached row (`moved`). `check` runs the real drift check over them."""
+    0.998 (sine 0.063214), under the 0.999 floor, from its cached row (`moved`). `check` runs the real drift check over them."""
     held, moved = "GET /owners", "GET /pets/{petId}"
     arranged = drift_arrangement(
         {held: [1.0, 0.0, 0.0], moved: [0.0, 1.0, 0.0]},
-        {held: [1.0, 0.0, 0.0], moved: [0.019999, 0.9998, 0.0]},
+        {held: [1.0, 0.0, 0.0], moved: [0.063214, 0.998, 0.0]},
     )
 
     def check():

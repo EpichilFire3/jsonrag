@@ -14,7 +14,10 @@ from jsonrag.embedding_cache import make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache
 from jsonrag.stage_limits import PauseReason, RunPaused, StageLimits, wall_clock_limit
 
-DRIFT_COSINE = 0.9999
+# Addendum 7: the 3-large API answers the same text with cosines down to 0.99936 of each other, by batch and by call,
+# so a moved model is read off the sample's median and a single text only fails under the floor.
+DRIFT_MEDIAN = 0.9999
+DRIFT_FLOOR = 0.999
 DRIFT_SAMPLE = 50
 
 
@@ -50,9 +53,10 @@ def draw_drift_texts(
 
 
 def check_drift(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> None:
-    """Re-embeds the cached `texts` and pauses the run, naming the texts that moved and by how much, when a cosine to
-    its cached vector is under DRIFT_COSINE or the dimension changed. The cache key names the endpoint, not an
-    immutable revision, so only a re-embedding can show the vectors changed."""
+    """Re-embeds the cached `texts` and pauses the run, naming the texts that moved and by how much, when the median
+    cosine to the cached vectors is under DRIFT_MEDIAN, a cosine is under DRIFT_FLOOR or the dimension changed
+    (Addendum 7). The cache key names the endpoint, not an immutable revision, so only a re-embedding can show the
+    vectors changed."""
     cached = cache.get([make_cache_key(embedder, mode, text) for text in texts])
     if missing := [text for text, vector in zip(texts, cached, strict=True) if vector is None]:
         raise RunStartFailed(
@@ -61,13 +65,19 @@ def check_drift(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str],
     pairs = list(zip(texts, cached, strict=True))
     fresh = embedder.embed([text for text, _ in pairs], mode)
     moved: list[str] = []
+    cosines: dict[str, float] = {}
     for (text, old), new in zip(pairs, fresh, strict=True):
         if old.shape != new.shape:
             moved.append(f"{text[:40]!r}: dimension {old.shape[-1]} became {new.shape[-1]}")
             continue
-        cosine = float(np.dot(old, new) / (np.linalg.norm(old) * np.linalg.norm(new)))
-        if cosine < DRIFT_COSINE:
-            moved.append(f"{text[:40]!r}: cosine {cosine:.6f}")
+        cosines[text] = float(np.dot(old, new) / (np.linalg.norm(old) * np.linalg.norm(new)))
+    median = float(np.median(list(cosines.values()))) if cosines else 1.0
+    if median < DRIFT_MEDIAN:
+        # every text moved a little: name the median and each text under it
+        moved.append(f"median cosine {median:.6f}, under {DRIFT_MEDIAN}")
+        moved += [f"{text[:40]!r}: cosine {cosine:.6f}" for text, cosine in cosines.items() if cosine < DRIFT_MEDIAN]
+    else:
+        moved += [f"{text[:40]!r}: cosine {cosine:.6f}" for text, cosine in cosines.items() if cosine < DRIFT_FLOOR]
     if moved:
         raise RunPaused("drift", "drift check", "; ".join(moved))
 

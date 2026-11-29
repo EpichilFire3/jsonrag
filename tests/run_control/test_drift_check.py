@@ -1,14 +1,18 @@
 """The 3-large drift check and its sample (.epf3/spec/p3-agent-card.md, requirements 41 and 46; Addendum 1,
-requirement 70; ticket #99 criterion 6).
+requirement 70; Addendum 7, requirement 80; ticket #99 criterion 6).
 
-The drift check re-embeds 50 cached 3-large texts drawn by seed across workloads and passes when every cosine to its
-cached vector is at least 0.9999 and the dimension is unchanged. A failed drift check pauses the run with the reason
-"drift", and the pause reports which texts moved.
+The drift check re-embeds 50 cached 3-large texts drawn by seed across workloads and passes when the median cosine to
+the cached vectors is at least 0.9999, every cosine is at least 0.999 and the dimension is unchanged (Addendum 7: the
+API itself answers one text with cosines down to 0.99936, by batch and by call). A failed drift check pauses the run
+with the reason "drift", and the pause reports which texts moved.
 
 Every vector is a literal. A cached row is a unit axis; a re-embedded row is the same axis turned by a hand-chosen
-angle, written as (cosine, sine), so its cosine to the cached row is the cosine literal: 0.9998 (sine 0.019999, the
-shared `moved_drift` arrangement in conftest.py) is under the threshold, 0.99995 (sine 0.0099999) is over it. A cosine of exactly 0.9999 is not tested: it is not exact
-in float32. The sample is drawn by seed only from texts that have a cached 3-large vector, fewer than 50 such texts
+angle, written as (cosine, sine), so its cosine to the cached row is the cosine literal. One text alone is judged
+against the floor with three held texts beside it, so the median stays 1: 0.9995 and 0.9991 pass, 0.9989 is under the
+floor, and 0.998 (sine 0.063214, the shared `moved_drift` arrangement in conftest.py) is well under it. The median is
+judged on three texts all turned to 0.9995, each over the floor, the median under 0.9999. Cosines of exactly 0.999 or
+0.9999 are not tested: they are not exact in float32. The sample is drawn by seed only from texts that have a cached
+3-large vector, fewer than 50 such texts
 fails the check naming the shortfall (49 against 50 is the boundary), and nothing is dropped silently: a sampled text
 with no cached vector fails the drift check rather than passing on the rest. The sample's workloads are three lists of 30 texts named by workload, so where each drawn text came from
 is read off its name.
@@ -35,6 +39,14 @@ def workload_of(text):
     return text.split(" ")[0]
 
 
+THREE_HELD = {"GET /a": [1.0, 0.0, 0.0], "GET /b": [1.0, 0.0, 0.0], "GET /c": [1.0, 0.0, 0.0]}
+
+
+def turned(cosine):
+    """The cached row [0, 1, 0] turned to `cosine`."""
+    return [(1.0 - cosine**2) ** 0.5, cosine, 0.0]
+
+
 @pytest.mark.parametrize(
     "now",
     [
@@ -47,7 +59,30 @@ def test_drift_check_passes_when_every_cosine_is_at_least_0_9999(drift_arrangeme
     assert check_drift(arranged.embedder, arranged.cache, arranged.texts, "document") is None
 
 
-def test_drift_check_pauses_with_reason_drift_when_one_cosine_is_0_9998(moved_drift):
+@pytest.mark.parametrize("cosine", [0.9995, 0.9991])
+def test_drift_check_passes_one_text_over_the_floor_when_the_median_holds(drift_arrangement, cosine):
+    arranged = drift_arrangement({**THREE_HELD, MOVED: [0.0, 1.0, 0.0]}, {**THREE_HELD, MOVED: turned(cosine)})
+    assert check_drift(arranged.embedder, arranged.cache, arranged.texts, "document") is None
+
+
+def test_drift_check_pauses_on_one_text_under_the_floor_when_the_median_holds(drift_arrangement):
+    arranged = drift_arrangement({**THREE_HELD, MOVED: [0.0, 1.0, 0.0]}, {**THREE_HELD, MOVED: turned(0.9989)})
+    with pytest.raises(RunPaused) as paused:
+        check_drift(arranged.embedder, arranged.cache, arranged.texts, "document")
+    assert (paused.value.reason, MOVED in str(paused.value), "GET /a" in str(paused.value)) == ("drift", True, False)
+
+
+def test_drift_check_pauses_when_the_median_is_under_0_9999_and_every_text_is_over_the_floor(drift_arrangement):
+    cached = {"GET /x": [1.0, 0.0, 0.0], "GET /y": [0.0, 1.0, 0.0], "GET /z": [0.0, 0.0, 1.0]}
+    sine = (1.0 - 0.9995**2) ** 0.5
+    now = {"GET /x": [0.9995, sine, 0.0], "GET /y": [0.0, 0.9995, sine], "GET /z": [sine, 0.0, 0.9995]}
+    arranged = drift_arrangement(cached, now)
+    with pytest.raises(RunPaused) as paused:
+        check_drift(arranged.embedder, arranged.cache, arranged.texts, "document")
+    assert (paused.value.reason, "median" in str(paused.value)) == ("drift", True)
+
+
+def test_drift_check_pauses_with_reason_drift_when_one_cosine_is_0_998(moved_drift):
     with pytest.raises(RunPaused) as paused:
         moved_drift.check()
     assert (paused.value.reason, paused.value.stage) == ("drift", "drift check")
