@@ -404,3 +404,7 @@ def test_verdict_states_there_is_no_w_rest_confirmation(verdict):
 def test_verdict_reports_the_veto_triggered_with_no_eligible_candidate():
     rows = build_run_rows(ANCHOR_WORSE_THAN_MINIFIED, runner_up=False)
     assert re.search(r"no eligible candidate", render_verdict(rows, VERDICT_STATUS, SPEND), re.IGNORECASE) is not None
+
+
+def test_verdict_reports_no_byok_spend_when_no_model_ran_on_the_users_own_key(verdict):
+    assert "BYOK" not in verdict

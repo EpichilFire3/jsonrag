@@ -9,7 +9,8 @@ run directory and checks that the written VERDICT.md is what they give, with no 
     python -m p3_agent.verdict <run directory> --verify   exit 1 when VERDICT.md is not reproduced
 
 The run directory holds graded_rows.jsonl, status.json (RunStatus), manifest.json (the run's manifest: `Manifest`), the
-cost log, cost_log.tsv, and stage 3a's results under stage_3a/."""
+cost log, cost_log.tsv, and stage 3a's results under stage_3a/; and, when a model ran on the user's own provider key,
+byok_costs.json (`ByokSpend`)."""
 
 import argparse
 import math
@@ -52,6 +53,7 @@ STATUS = "status.json"
 MANIFEST = "manifest.json"
 COST_LOG = "cost_log.tsv"
 POSTERITY = "posterity.json"
+BYOK = "byok_costs.json"  # spend billed to the user's own provider key, written after the run (ByokSpend)
 STAGE_3A = "stage_3a"  # the directory stage 3a writes stage_3a.json in
 TOOL_CELLS = ("explicit", "card+tools", "hybrid", "retriever-tool", POINTERS)
 STYLES: tuple[tuple[str, Callable[[GradedRow], bool]], ...] = (
@@ -85,13 +87,37 @@ class Posterity(Frozen):
     detail: str = ""
 
 
+class ByokRow(Frozen):
+    """One graded row's share of the spend billed to the user's own provider key."""
+
+    stage: str
+    label: str
+    task: str
+    is_repeat: bool
+    usd: float
+
+
+class ByokSpend(Frozen):
+    """Spend billed to the user's own key at `provider` through OpenRouter (BYOK), which OpenRouter logs at cost 0, so the
+    cost log and the balance leave it out. `usd` is OpenRouter's own figure for the run (its byok_usage for the key, less
+    any diagnostic call made on it), `rows` its split over `model`'s rows; `source` says how it was read and split."""
+
+    provider: str
+    model: str
+    usd: float
+    source: str
+    rows: tuple[ByokRow, ...]
+
+
 class Spend(Frozen):
-    """What the run spent: the cost log's total, the cap and the OpenRouter balance either side of the run."""
+    """What the run spent: the cost log's total, the cap and the OpenRouter balance either side of the run, and what it
+    billed to a key of the user's own, when it did (`BYOK`, written after the run)."""
 
     cap_usd: float
     logged_usd: float
     credit_before: float
     credit_after: float
+    byok: ByokSpend | None = None
 
 
 def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
@@ -395,6 +421,28 @@ def _report_providers_spend(rows: Sequence[GradedRow], spend: Spend) -> list[str
             f"{spend.credit_after:.4f}: the balance fell by USD {fall:.4f}, USD {fall - spend.logged_usd:+.4f} against "
             "the cost log."
         ),
+        *_report_byok(spend.byok),
+    ]
+
+
+def _report_byok(byok: ByokSpend | None) -> list[str]:
+    if byok is None:
+        return []
+    stages: dict[str, float] = defaultdict(float)
+    for row in byok.rows:
+        stages[row.stage] += row.usd
+    return [
+        "",
+        *_table(
+            ("stage", f"{_short(byok.model)} billed to the user's own {byok.provider} key, USD"),
+            ((s, f"{usd:.4f}") for s, usd in sorted(stages.items())),
+        ),
+        "",
+        (
+            f"{_short(byok.model)} ran on the user's own {byok.provider} key through OpenRouter (BYOK): "
+            f"USD {byok.usd:.4f} billed there, outside the cost log and the balance, which log those calls at USD 0. "
+            f"{byok.source}"
+        ),
     ]
 
 
@@ -646,6 +694,7 @@ def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend, tuple[Choice
         logged_usd=CostLog(run / COST_LOG, manifest.cap_usd).total,
         credit_before=manifest.credit_before,
         credit_after=manifest.credit_after,
+        byok=ByokSpend.model_validate_json((run / BYOK).read_text(encoding="utf-8")) if (run / BYOK).exists() else None,
     )
     status = RunStatus.model_validate_json((run / STATUS).read_text(encoding="utf-8"))
     return [GradedRow.model_validate_json(line) for line in lines if line], status, spend, read_choices(run)

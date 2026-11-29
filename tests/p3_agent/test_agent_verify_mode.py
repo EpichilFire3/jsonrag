@@ -13,7 +13,7 @@ from agent_rows import CHEAPER_2_PERCENT, IMPLICIT, SCREEN_MISSES, SPEND, VERDIC
 
 from jsonrag_eval.spend import CostLog
 from p3_agent.decision import DEEPSEEK, GEMMA
-from p3_agent.verdict import Manifest, main
+from p3_agent.verdict import ByokRow, ByokSpend, Manifest, main
 
 RUNNER_UP_CHOSEN = {(DEEPSEEK, "runner-up", "w-guru"): (2, 0), (GEMMA, "runner-up", "w-guru"): (2, 0)}
 CHEAPER_RUNNER_UP = {"runner-up": CHEAPER_2_PERCENT}
@@ -77,3 +77,20 @@ def test_verify_mode_fails_when_the_rows_give_another_decision(tmp_path):
     with pytest.raises(SystemExit) as failed:
         main([str(tmp_path), "--verify"])
     assert failed.value.code not in (0, None)
+
+
+def test_verdict_reports_the_spend_billed_to_the_users_own_key_from_the_run_directory(tmp_path):
+    """byok_costs.json (a ByokSpend) beside the rows: the verdict reports what the run billed to the user's own key,
+    and the verify mode reproduces it."""
+    write_run(tmp_path, build_run_rows(RUNNER_UP_CHOSEN, tokens=CHEAPER_RUNNER_UP))
+    rows = (
+        ByokRow(stage="converge", label=IMPLICIT, task="t1", is_repeat=False, usd=0.25),
+        ByokRow(stage="converge", label=IMPLICIT, task="t1", is_repeat=True, usd=0.125),
+    )
+    byok = ByokSpend(provider="Nebius", model=GEMMA, usd=0.375, source="Read from the key.", rows=rows)
+    (tmp_path / "byok_costs.json").write_text(byok.model_dump_json(), encoding="utf-8")
+    main([str(tmp_path)])
+    verdict = (tmp_path / "VERDICT.md").read_text(encoding="utf-8")
+    assert "USD 0.3750 billed there" in verdict
+    assert "| converge | 0.3750 |" in verdict
+    assert main([str(tmp_path), "--verify"]) is None
