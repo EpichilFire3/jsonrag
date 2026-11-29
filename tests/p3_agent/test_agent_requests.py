@@ -180,6 +180,36 @@ def test_other_tool_call_rejections_end_the_task_with_no_plan(message, tmp_path,
     assert (row.outcome, row.is_rejected) == ("no plan", True)
 
 
+CARRIED_BACK_BODY = json.dumps(
+    {
+        "error": {
+            "message": "Provider returned error",
+            "code": 400,
+            "metadata": {
+                "raw": json.dumps(
+                    {
+                        "object": "error",
+                        "message": "Assistant tool call function.arguments must be valid JSON.",
+                        "type": "BadRequest",
+                        "param": None,
+                        "code": 400,
+                    }
+                ),
+                "provider_name": "Crusoe",
+                "provider_code": "BadRequest",
+            },
+        }
+    }
+)
+
+
+def test_unparseable_call_carried_back_ends_the_task_with_no_plan(tmp_path, provider_stub, kennels_index):
+    """Crusoe returns the model's unparseable call, then refuses the turn whose history carries it back."""
+    provider_stub.answer("chat/completions", 400, CARRIED_BACK_BODY)
+    row = run_task(agent_client(tmp_path, provider_stub), "explicit", kennels_index)
+    assert (row.outcome, row.is_rejected) == ("no plan", True)
+
+
 def test_other_bad_gateway_still_pauses_after_eight_attempts(tmp_path, provider_stub, kennels_index):
     provider_stub.answer("chat/completions", 502, FAILURE_BODY, times=8)
     with pytest.raises(RunPaused):

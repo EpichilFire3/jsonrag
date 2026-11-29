@@ -83,11 +83,15 @@ class ToolCallRejected(Exception):
 # The provider's own words for a tool call it refuses to return, as OpenRouter passes them through: arguments that are
 # not JSON (seen from Groq as HTTP 502 "Upstream error from Groq: Failed to parse tool call arguments as JSON",
 # 2026-11-29), and Groq's other server-side tool-call checks (arguments off the schema, a tool not in the request).
+# Crusoe refuses a turn whose history carries back a call whose arguments are not JSON (HTTP 400 "Assistant tool call
+# function.arguments must be valid JSON.", 2026-11-29). The agent loop wraps such a call before it goes back
+# (P3 card Addendum 10), so this is the last resort if a provider still refuses one.
 TOOL_CALL_REJECTIONS = (
     "Failed to parse tool call arguments as JSON",
     "tool call validation failed",
     "Failed to call a function",
     "tool_use_failed",
+    "tool call function.arguments must be valid JSON",
 )
 
 

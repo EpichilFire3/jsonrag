@@ -10,7 +10,7 @@ from typing import Literal, Protocol
 
 from jsonrag.contracts import Frozen, UnitGraph
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.pinned import Completion, ToolCallRejected
+from jsonrag_eval.pinned import Completion, ToolCall, ToolCallRejected
 from p2_assembly.serialisations import Serialisation
 from p3_agent.cells import CELLS, PLAN_FORM
 from p3_agent.lists import SERIALISATION, Entry, Renders, build_list
@@ -55,6 +55,18 @@ class AgentRow(Frozen):
         str, ...
     ] = ()  # operations sent unexpanded and flagged (requirement 4), by pointer, in the order sent
     is_rejected: bool = False  # the provider refused the model's unparseable tool call; outcome "no plan" (Addendum 8)
+
+
+def history_form(call: ToolCall) -> ToolCall:
+    """The call as the conversation carries it back (Addendum 10). Arguments that do not parse go back wrapped, as
+    {"unparsable_arguments": "<the exact text>"}, because a provider may refuse a history holding them (Crusoe does).
+    The call was already answered, from its own text, with the error requirement 56 gives; it is never split or
+    repaired, so the model reads its own call and that error."""
+    try:
+        json.loads(call.arguments)
+    except ValueError:
+        return call.model_copy(update={"arguments": json.dumps({"unparsable_arguments": call.arguments})})
+    return call
 
 
 def append_row(path: Path, row: AgentRow) -> None:
@@ -173,7 +185,8 @@ def run_agent_task(
             break
         if is_last_turn:
             break
-        messages.append(ChatMessage(role="assistant", content=reply.content, tool_calls=reply.tool_calls))
+        history = tuple(history_form(call) for call in reply.tool_calls)
+        messages.append(ChatMessage(role="assistant", content=reply.content, tool_calls=history))
         for call in reply.tool_calls:
             if len(calls) == TOOL_CALL_LIMIT:
                 refused += 1
