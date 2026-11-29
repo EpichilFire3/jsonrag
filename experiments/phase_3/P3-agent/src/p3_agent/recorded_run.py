@@ -7,11 +7,11 @@ check passes (requirement 42).
 The preflight on the corpus's worst-case inputs (requirement 71) and corpus verification are the caller's, and the
 caller is `main`, the one command that starts the recorded run and resumes it:
 
-    python -m p3_agent.recorded_run [--cap USD]
+    python -m p3_agent.recorded_run [--cap USD] [--resume-across-commits]
     python -m p3_agent.recorded_run --end
 
 The run is written in `results/`, under USD 8.50 unless `--cap` raises it; a resume with no `--cap` keeps the cap in
-force (the manifest's). A resume on a commit other than the one the run began at is refused. The key is read into this process only. The
+force (the manifest's). A resume on a commit other than the one the run last ran at is refused, unless `--resume-across-commits` is given and the commit descends from it; the move is then recorded in the manifest (Addendum 9). The key is read into this process only. The
 same command after a pause resumes: a cap pause resumes only under a cap raised with `--cap`, and a drift pause never
 resumes. `--end` is the user's other choice at any pause: the run is marked stopped, keeps its rows and chooses
 nothing. A stopped or complete run is refused a rerun."""
@@ -72,6 +72,14 @@ PICKS_CODE = (
 # start). P3 pins Gemma to Crusoe bf16, the one other bf16 endpoint, at the same list price (USD 0.14 / 0.40 per
 # million). P2 ran on Novita and keeps that pin, so P3's Gemma rows are not directly comparable with P2's.
 P3_PINS = {**PINS, GEMMA: Pin(provider="Crusoe", quantization="bf16", reasoning=PINS[GEMMA].reasoning)}
+
+
+def descends(began: str, now: str) -> bool:
+    """Whether commit `now` descends from `began` in the repository (git merge-base --is-ancestor)."""
+    done = subprocess.run(
+        ["git", "-C", str(REPO), "merge-base", "--is-ancestor", began, now], capture_output=True, check=False
+    )
+    return done.returncode == 0
 
 
 def build_pieces(
@@ -188,6 +196,7 @@ def build_pieces(
         grader=PlanGrader(harnesses["w-guru"], queries, harnesses),
         build_manifest=describe_run,
         write_verdict=lambda run: write_verdict([str(run)]),
+        descends=descends,
     )
 
 
@@ -230,6 +239,7 @@ def run_recorded(
     make_pieces: Callable[[TaskSets, CostLog], Pieces],
     read_sets: Callable[[], TaskSets] = read_task_sets,
     report: Callable[[str], None] = print,
+    may_move_commit: bool = False,
 ) -> RunStatus:
     """Starts the recorded run in `directory` under `cap` (none: the cap in force, `cap_in_force`), resumes it when it paused, or with `is_ending` ends the pause
     it is at. `make_pieces` builds the run's pieces over the frozen task sets and the run's cost log. A run that is
@@ -244,7 +254,8 @@ def run_recorded(
     directory.mkdir(parents=True, exist_ok=True)
     cap = cap_in_force(directory, cap)
     cost_log = CostLog(directory / COST_LOG, cap)
-    run = P3Run(directory, task_sets, make_pieces(task_sets, cost_log), cap, report=report, cost_log=cost_log)
+    pieces = make_pieces(task_sets, cost_log)
+    run = P3Run(directory, task_sets, pieces, cap, report=report, cost_log=cost_log, may_move_commit=may_move_commit)
     return run.end() if is_ending else run.run()
 
 
@@ -257,6 +268,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="the cap in force (default: the run's own, USD 8.50 at a start); a cap pause resumes under a raise",
     )
     parser.add_argument("--end", action="store_true", help="end the paused run, keeping its rows")
+    parser.add_argument(
+        "--resume-across-commits",
+        action="store_true",
+        help="resume a paused run at a commit that descends from the one it last ran at, recording the move",
+    )
     arguments = parser.parse_args(argv)
     corpus = find_main_checkout() / CORPUS
 
@@ -277,7 +293,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
 
     try:
-        status = run_recorded(RESULTS, arguments.cap, arguments.end, make_pieces)
+        status = run_recorded(
+            RESULTS, arguments.cap, arguments.end, make_pieces, may_move_commit=arguments.resume_across_commits
+        )
     except RunStartFailed as refused:
         raise SystemExit(str(refused)) from refused
     if status.state != "complete":

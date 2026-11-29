@@ -19,9 +19,12 @@ stop at its first call, 131 logged; under the default USD 8.50 it would run on t
 
 A resume on a commit other than the one the run began at is refused before any paid call. The run's commit is the
 manifest's (Pieces.build_manifest); the fixture pieces give "a" x 40, and the resume's pieces give "c" x 40. The resume
-is under a raised cap, so the cap pause alone would let it run on.
+is under a raised cap, so the cap pause alone would let it run on. With may_move_commit (--resume-across-commits,
+Addendum 9) the resume runs on when the changed commit descends from the run's, and the manifest keeps the start commit
+and records the move with the 128 rows held before it; at a commit that does not descend it is still refused.
 """
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -155,9 +158,12 @@ PIECES_FIELDS = (
 )
 
 
-def on_commit(pieces, commit):
-    """The same pieces, their manifest naming another commit."""
+def on_commit(pieces, commit, descends=None):
+    """The same pieces, their manifest naming another commit; `descends` answers whether one commit descends from
+    another (none given: the pieces' own, which says no)."""
     given = {name: getattr(pieces, name) for name in PIECES_FIELDS}
+    if descends is not None:
+        given["descends"] = descends
     original = pieces.build_manifest
 
     def build_manifest():
@@ -167,14 +173,17 @@ def on_commit(pieces, commit):
     return Pieces(**given)
 
 
-def command_on_commit(directory, index, harness, charge, cap, commit):
+def command_on_commit(directory, index, harness, charge, cap, commit, *, may_move_commit=False, descends=None):
     """run_recorded over the fixture pieces in directory, their manifest naming commit."""
     observed = new_observed()
 
     def make_pieces(task_sets, cost_log):
-        return on_commit(build_pieces(directory, index, harness, task_sets, observed, charge=charge), commit)
+        pieces = build_pieces(directory, index, harness, task_sets, observed, charge=charge)
+        return on_commit(pieces, commit, descends)
 
-    return run_recorded(directory, cap, False, make_pieces, read_sets=build_task_sets, report=[].append)
+    return run_recorded(
+        directory, cap, False, make_pieces, read_sets=build_task_sets, report=[].append, may_move_commit=may_move_commit
+    )
 
 
 def test_start_command_with_no_cap_keeps_the_cap_raised_at_an_earlier_pause(cap_paused):
@@ -197,3 +206,59 @@ def test_start_command_resumed_on_a_changed_commit_pays_no_call(cap_paused):
             cap_paused.directory, cap_paused.index, cap_paused.harness, flat(CAP_TASK_COST), RAISED_CAP, CHANGED_COMMIT
         )
     assert len(read_cost_rows(cap_paused.directory)) == 128
+
+
+def descends_always(began, now):
+    return True
+
+
+def descends_never(began, now):
+    return False
+
+
+def read_manifest(directory):
+    return json.loads((directory / "manifest.json").read_text())
+
+
+def test_resume_across_commits_at_a_descendant_runs_on(cap_paused):
+    outcome = command_on_commit(
+        cap_paused.directory,
+        cap_paused.index,
+        cap_paused.harness,
+        flat(CAP_TASK_COST),
+        RAISED_CAP,
+        CHANGED_COMMIT,
+        may_move_commit=True,
+        descends=descends_always,
+    )
+    assert (outcome.state, outcome.reason, len(read_cost_rows(cap_paused.directory))) == ("paused", "cap", 132)
+
+
+def test_resume_across_commits_records_the_move_and_keeps_the_start_commit(cap_paused):
+    began = read_manifest(cap_paused.directory)["commit"]
+    command_on_commit(
+        cap_paused.directory,
+        cap_paused.index,
+        cap_paused.harness,
+        flat(CAP_TASK_COST),
+        RAISED_CAP,
+        CHANGED_COMMIT,
+        may_move_commit=True,
+        descends=descends_always,
+    )
+    manifest = read_manifest(cap_paused.directory)
+    assert (manifest["commit"], manifest["commit_moves"]) == (began, [{"commit": CHANGED_COMMIT, "rows": 128}])
+
+
+def test_resume_across_commits_at_a_commit_that_does_not_descend_is_refused(cap_paused):
+    with pytest.raises(RunStartFailed):
+        command_on_commit(
+            cap_paused.directory,
+            cap_paused.index,
+            cap_paused.harness,
+            flat(CAP_TASK_COST),
+            RAISED_CAP,
+            CHANGED_COMMIT,
+            may_move_commit=True,
+            descends=descends_never,
+        )

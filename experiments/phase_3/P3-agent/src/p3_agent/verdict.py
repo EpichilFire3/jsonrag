@@ -61,10 +61,20 @@ STYLES: tuple[tuple[str, Callable[[GradedRow], bool]], ...] = (
 )
 
 
+class CommitMove(Frozen):
+    """A resume at a commit that descends from the one the run last ran at (Addendum 9): the commit, and the graded rows
+    the run held when it resumed there, every one of them made at an earlier commit."""
+
+    commit: str
+    rows: int
+
+
 class Manifest(RunManifest):
-    """The P3 run's manifest: the contract's, with the spend cap in force (as p2_assembly's Manifest has)."""
+    """The P3 run's manifest: the contract's, with the spend cap in force (as p2_assembly's Manifest has). `commit` is
+    the commit the run began at; `commit_moves` the resumes at later commits, in order."""
 
     cap_usd: float
+    commit_moves: tuple[CommitMove, ...] = ()
 
 
 class Posterity(Frozen):

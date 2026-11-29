@@ -45,7 +45,17 @@ from p3_agent.plan_grading import AgentOutcome, PlanGrader
 from p3_agent.stage_3a import Choice
 from p3_agent.task_sets import TaskRow, TaskSets
 from p3_agent.tools import OperationIndex
-from p3_agent.verdict import COST_LOG, MANIFEST, POSTERITY, ROWS, STAGE_3A, STATUS, Manifest, Posterity
+from p3_agent.verdict import (
+    COST_LOG,
+    MANIFEST,
+    POSTERITY,
+    ROWS,
+    STAGE_3A,
+    STATUS,
+    CommitMove,
+    Manifest,
+    Posterity,
+)
 
 CAP_USD = 8.50  # requirement 34, approved at Gate 1 (2026-11-28)
 CONVERGE_MODELS = tuple(PINS)
@@ -190,6 +200,8 @@ class Pieces:
     grader: PlanGrader
     build_manifest: Callable[[], Manifest]
     write_verdict: Callable[[Path], None]
+    # Whether the second commit descends from the first; a resume at a moved commit needs it (Addendum 9).
+    descends: Callable[[str, str], bool] = lambda began, now: False
 
 
 class P3Run:
@@ -207,10 +219,12 @@ class P3Run:
         sleep: Callable[[float], None] = time.sleep,
         report: Callable[[str], None] = print,
         cost_log: CostLog | None = None,
+        may_move_commit: bool = False,
     ) -> None:
         """`cap` is the cap in force: with none given, the manifest's cap in a directory that holds one, else CAP_USD
         (`cap_in_force`). `cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then
-        the directory's cost log under that cap."""
+        the directory's cost log under that cap. With `may_move_commit` a resume may run at a commit that descends from
+        the one the run last ran at, and the move is recorded in the manifest (Addendum 9)."""
         directory.mkdir(parents=True, exist_ok=True)
         cap = cap_in_force(directory, cap)
         self.directory = directory
@@ -221,6 +235,7 @@ class P3Run:
         self.sleep = sleep
         self.report = report
         self.cost_log = cost_log or CostLog(directory / COST_LOG, cap)
+        self.may_move_commit = may_move_commit
         if (self.cost_log.path, self.cost_log.hard_cap) != (directory / COST_LOG, cap):
             raise ValueError(f"the run's cost log is {directory / COST_LOG} under USD {cap:.2f}")
         cache = ResponseCache(directory / "responses")
@@ -286,9 +301,18 @@ class P3Run:
             return
         self.manifest = Manifest.model_validate_json(manifest_path.read_text())
         self.progress = Progress.model_validate_json(progress_path.read_text())
-        began, now = self.manifest.commit, self.pieces.build_manifest().commit
+        moves = self.manifest.commit_moves
+        began, now = moves[-1].commit if moves else self.manifest.commit, self.pieces.build_manifest().commit
         if began != now:
-            raise RunStartFailed("commit", f"the run in {self.directory} began at {began}, HEAD is {now}")
+            if not (self.may_move_commit and self.pieces.descends(began, now)):
+                raise RunStartFailed(
+                    "commit",
+                    f"the run in {self.directory} last ran at {began}, HEAD is {now}; it resumes at a later commit "
+                    "only with --resume-across-commits, at a commit that descends from it",
+                )
+            move = CommitMove(commit=now, rows=len(self.rows))
+            self.manifest = self.manifest.model_copy(update={"commit_moves": (*moves, move)})
+            self.report(f"resumed at {now}, which descends from {began}, with {move.rows} rows made before it")
         if pause_path.exists():
             record = PauseRecord.model_validate_json(pause_path.read_text())
             if record.reason in CAP_REASONS and self.cap <= self.manifest.cap_usd:
