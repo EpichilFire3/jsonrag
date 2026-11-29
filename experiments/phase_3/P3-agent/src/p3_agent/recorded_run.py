@@ -49,7 +49,7 @@ from p3_agent.task_sets import EXPERIMENTS, TaskSets, load_set, read_task_sets
 from p3_agent.tools import OperationIndex
 from p3_agent.verdict import COST_LOG, STATUS, Manifest, read_choices
 from p3_agent.verdict import main as write_verdict
-from p3_agent.worst_case import worst_case_steps
+from p3_agent.worst_case import cached_worst_case_picks, code_digest
 
 REPO = EXPERIMENTS.parent
 RESULTS = Path(__file__).parents[2] / "results"
@@ -57,6 +57,16 @@ KEYS = Path("~/.config/json-rag/keys.env")
 KEY_NAME = "OPENROUTER_API_KEY"
 VERIFY_SCRIPT = Path("eval/corpus/verify.py")
 VERIFY_TIMEOUT_SECONDS = 600
+# The preflight's worst-case picks, cached by corpus and code (worst_case.cached_worst_case_picks): searching them
+# renders every operation the run reads, about 14 minutes of each start and resume.
+PICKS_CACHE = Path("~/.cache/json-rag/p3_worst_case")
+PICKS_CODE = (
+    REPO / "src/jsonrag",
+    REPO / "experiments/phase_2/P2-assembly/src",
+    Path(__file__).parent / "worst_case.py",
+    Path(__file__).parent / "lists.py",
+    REPO / "uv.lock",
+)
 # Gemma's shared pin, Novita bf16, is no longer supported: OpenRouter stopped listing that endpoint for
 # google/gemma-4-31b-it with no notice from OpenRouter, Novita or Google (found 2026-11-29, PinNotListed at the run's
 # start). P3 pins Gemma to Crusoe bf16, the one other bf16 endpoint, at the same list price (USD 0.14 / 0.40 per
@@ -257,7 +267,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             corpus,
             read_key(KEYS.expanduser(), KEY_NAME),
             cost_log,
-            worst_case_steps(corpus_graphs(task_sets, corpus)),
+            [
+                pick.step()
+                for pick in cached_worst_case_picks(
+                    corpus_graphs(task_sets, corpus), PICKS_CACHE.expanduser(), code_digest(PICKS_CODE)
+                )
+            ],
             lambda: verify_corpus_script(find_main_checkout()),
         )
 
