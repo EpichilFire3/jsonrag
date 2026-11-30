@@ -17,7 +17,7 @@ import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import numpy as np
 
@@ -44,7 +44,8 @@ from p3_agent.decision import (
     mean_of,
     measure_floor,
 )
-from p3_agent.plan_grading import SECONDARY_LIMIT, build_curves
+from p3_agent.plan_grading import PRIMARY_LIMIT, SECONDARY_LIMIT, build_curves
+from p3_agent.second_reading import HYBRID_CONVERGE, RERUNS, SecondRow, decide_second, read_second, second_rows
 from p3_agent.stage_3a import Choice, Stage3a
 
 VERDICT = "VERDICT.md"
@@ -118,6 +119,23 @@ class Spend(Frozen):
     credit_before: float
     credit_after: float
     byok: ByokSpend | None = None
+
+
+class SecondView(NamedTuple):
+    """Addendum 11's second reading: every row's second grade (second_reading.jsonl), the hybrid converge follow-up's
+    rows, and the follow-up's status and spend when it ran."""
+
+    seconds: Sequence[SecondRow]
+    hybrid_rows: Sequence[GradedRow]
+    hybrid_status: RunStatus | None
+    hybrid_spend: Spend | None
+
+
+class Reruns(NamedTuple):
+    """Addendum 11's diagnostic re-runs (R1 to R3): their rows and spend. They decide nothing."""
+
+    rows: Sequence[GradedRow]
+    spend: Spend | None
 
 
 def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:
@@ -619,6 +637,213 @@ def _report_hypotheses(rows: Sequence[GradedRow]) -> list[str]:
     ]
 
 
+FAILURES = (
+    "prose only",
+    "unparseable",
+    "wrong or missing operation",
+    "invalid request",
+    "no plan",
+    "past 8 tool calls",
+)
+
+
+def _failure(second: SecondRow) -> str | None:
+    """Why a row fails under the second reading: syntactic (unparseable), semantic (prose only, a wrong or missing
+    operation, an invalid request), no final plan, or a plan past the primary limit; None for a success."""
+    grade = second.grade
+    if grade.succeeds_at(PRIMARY_LIMIT):
+        return None
+    if grade.is_success:
+        return "past 8 tool calls"
+    if second.reading == "no reply" or not grade.is_finished:
+        return "no plan"
+    if second.reading in ("prose only", "unparseable"):
+        return second.reading
+    return "wrong or missing operation" if grade.selected < grade.gold else "invalid request"
+
+
+def _points(count: int, rows: int) -> str:
+    return f"{100 * count / rows:+.1f}"
+
+
+def _report_second(view: SecondView, rows: Sequence[GradedRow], status: RunStatus) -> tuple[list[str], Decision | None]:
+    seconds = view.seconds
+    groups: dict[tuple[str, str, str], list[SecondRow]] = defaultdict(list)
+    for second in seconds:
+        groups[second.stage, second.label + (" (repeat)" if second.is_repeat else ""), second.model].append(second)
+    table = []
+    for (stage, label, model), group in sorted(groups.items()):
+        n = len(group)
+        strict = sum(s.is_strict for s in group)
+        repaired = sum(s.is_repaired for s in group)
+        fixed = sum(s.grade.succeeds_at(PRIMARY_LIMIT) for s in group)
+        kinds = Counter(_failure(s) for s in group)
+        table.append(
+            [
+                stage,
+                label,
+                _short(model),
+                n,
+                f"{100 * strict / n:.1f}%",
+                _points(repaired - strict, n),
+                _points(fixed - repaired, n),
+                f"{100 * fixed / n:.1f}%",
+                *(kinds[kind] for kind in FAILURES),
+            ]
+        )
+    readings = Counter((_short(s.model), s.reading) for s in seconds)
+    names = sorted({reading for _, reading in readings})
+    failed_strict = sum(not s.is_strict for s in seconds)
+    syntactic = sum(s.is_repaired and not s.is_strict for s in seconds)
+    artefact = sum(s.grade.succeeds_at(PRIMARY_LIMIT) and not s.is_repaired for s in seconds)
+    kinds = Counter(_failure(s) for s in seconds)
+    graded = [*second_rows(rows, seconds, "run"), *second_rows(view.hybrid_rows, seconds, "hybrid converge")]
+    decision = decide_second(graded, status) if graded else None
+    lines = [
+        (
+            "The first reading (the Decision above) is the pre-registered rule on phase 0's strict parse and grader. "
+            "It decides for a deployment that reads a final reply strictly. This second reading tells a reply's syntax "
+            "apart from its plan, as P2 reported a repaired reading beside its strict one: each final reply is read by "
+            "a repair parser (the JSON is taken from the text around it, an open bracket is closed, a missing closer "
+            "inserted, a bare placeholder quoted) and graded with two grader fixes (a gold path's query string may "
+            "ride in the request's query; a placeholder stands for a value the task does not give). Addendum 11 wrote "
+            "both down after the run's results were seen and before the hybrid converge follow-up was sent. On the "
+            "run's own rows this reading is post hoc; on the follow-up's rows it was fixed before they existed. "
+            "Neither reading changes a recorded row."
+        ),
+        "",
+        (
+            f"Of {len(seconds)} rows, {failed_strict} fail the strict reading: {syntactic} pass once the parser repairs "
+            f"their JSON (syntactic failures), {artefact} more once the grader is fixed (grader artefacts). Under the "
+            f"second reading {kinds['unparseable']} still fail on syntax (unparseable), "
+            f"{kinds['prose only'] + kinds['wrong or missing operation'] + kinds['invalid request']} on the plan "
+            f"(prose only {kinds['prose only']}, wrong or missing operation {kinds['wrong or missing operation']}, "
+            f"invalid request {kinds['invalid request']}), {kinds['no plan']} give no plan, and "
+            f"{kinds['past 8 tool calls']} succeed only past 8 tool calls."
+        ),
+        "",
+        "Success at limit 8 under each reading, and the second reading's failures by kind, per stage, cell and model:",
+        "",
+        *_table(
+            (
+                "stage",
+                "cell",
+                "model",
+                "rows",
+                "strict",
+                "+ parse repair, points",
+                "+ grader fixes, points",
+                "second reading",
+                *FAILURES,
+            ),
+            table,
+        ),
+        "",
+        "How the repair parser read each final reply:",
+        "",
+        *_table(
+            ("model", *names),
+            ((m, *(readings[m, name] for name in names)) for m in sorted({m for m, _ in readings})),
+        ),
+        "",
+    ]
+    if view.hybrid_status is not None and view.hybrid_spend is not None:
+        spend = view.hybrid_spend
+        lines += [
+            (
+                f"The hybrid converge follow-up is {view.hybrid_status.state} at commit "
+                f"`{view.hybrid_status.commit or 'unrecorded'}`: {len(view.hybrid_rows)} rows, cost log USD "
+                f"{spend.logged_usd:.4f} under its cap USD {spend.cap_usd:.2f}; balance USD {spend.credit_before:.4f} "
+                f"before and USD {spend.credit_after:.4f} after."
+            ),
+            *_report_byok(spend.byok),
+            "",
+        ]
+    else:
+        lines += ["The hybrid converge follow-up has not run.", ""]
+    if decision is None:
+        return lines, None
+    lines += [
+        (
+            "The pre-registered rules on the second reading's grades. Its converge rule compares the second reading's "
+            "lead and runner-up on converge's tasks with no minified challenger and no A/A floor of their own (the "
+            "minified question and the floor are the first reading's: Addendum 11)."
+        ),
+        "",
+        *_report_decision(decision, graded),
+    ]
+    return lines, decision
+
+
+def _report_dual(first: Decision, second: Decision | None) -> list[str]:
+    def default(decision: Decision | None) -> str:
+        if decision is None or decision.screen is None:
+            return "none (the rules chose nothing)"
+        if decision.converge is None:
+            return f"none yet: screen lead `{decision.screen.lead}`, {decision.converge_note}"
+        return f"`{decision.converge.default}`"
+
+    return [
+        f"- A deployment that reads the final reply strictly (phase 0's parse and grader): {default(first)}.",
+        f"- A deployment that reads it through the repair parser (Addendum 11's second reading): {default(second)}.",
+        "",
+        (
+            "The strict reading counts a plan whose JSON is wrapped in prose, left one bracket short or holding a bare "
+            "placeholder as a failure; the second reading counts it as the plan it is, and keeps only failures of the "
+            "plan itself. The gap between the two defaults is what a reply parser is worth to each cell: a cell that "
+            "needs no tool loop writes clean JSON, the tool-calling cells mostly do not."
+        ),
+    ]
+
+
+def _report_reruns(reruns: Reruns, rows: Sequence[GradedRow]) -> list[str]:
+    def key(row: GradedRow) -> tuple[str, str, str, str, bool]:
+        return (row.stage, row.label, row.grade.model, row.grade.task, row.is_repeat)
+
+    run = {key(row): row for row in rows}
+    table = []
+    for row in reruns.rows:
+        before = run.get(key(row))
+        which = "R3" if row.stage == "posterity" else "R2" if before and before.agent.is_rejected else "R1"
+        table.append(
+            [
+                which,
+                row.stage,
+                row.label,
+                _short(row.grade.model),
+                row.grade.task,
+                "no row"
+                if before is None
+                else f"{before.agent.outcome}, {'success' if before.is_primary else 'failure'}",
+                (
+                    f"{row.agent.outcome}{', rejected' if row.agent.is_rejected else ''}, "
+                    f"{'success' if row.is_primary else 'failure'}"
+                ),
+                row.agent.output_tokens,
+            ]
+        )
+    spend = reruns.spend
+    return [
+        (
+            "Addendum 11's diagnostic re-runs, in results/reruns/: R1 the two screen replies that stopped at max_tokens "
+            "4,096, their tasks replayed from the run's own replies and the cut reply sent again at 16,384; R2 the two "
+            "screen tasks whose tool call the provider rejected, replayed the same way and the rejected call sent again "
+            "unchanged; R3 the posterity rows its wall clock cut. They decide nothing and no table above counts them."
+        ),
+        "",
+        *_table(
+            ("re-run", "stage", "cell", "model", "task", "in the run", "re-run (strict grade)", "output tokens"),
+            table,
+        ),
+        "",
+        *(
+            [f"Cost log USD {spend.logged_usd:.4f} under the re-runs' own cap USD {spend.cap_usd:.2f}."]
+            if spend is not None
+            else []
+        ),
+    ]
+
+
 def _report_list_budgets(choices: Sequence[Choice]) -> list[str]:
     """Stage 3a's pair per size class, a class with no P3 task marked as the fallback (requirement 66)."""
     if not choices:
@@ -643,12 +868,16 @@ def render_verdict(
     spend: Spend,
     choices: Sequence[Choice] = (),
     posterity: Posterity | None = None,
+    second: SecondView | None = None,
+    reruns: Reruns | None = None,
 ) -> str:
     decision = decide(rows, status)
-    sections: list[tuple[str, list[str]]] = [
-        ("Decision", _report_decision(decision, rows)),
-        ("List budgets", _report_list_budgets(choices)),
-    ]
+    sections: list[tuple[str, list[str]]] = [("Decision", _report_decision(decision, rows))]
+    second_lines: list[str] = []
+    if second is not None and second.seconds:
+        second_lines, second_decision = _report_second(second, rows, status)
+        sections.append(("Dual verdict", _report_dual(decision, second_decision)))
+    sections.append(("List budgets", _report_list_budgets(choices)))
     for stage in STAGES:
         if stage != "posterity":
             sections.append((f"Results: {stage}", _report_stage(rows, stage)))
@@ -657,6 +886,10 @@ def render_verdict(
         ("Providers served and spend", _report_providers_spend(rows, spend)),
         ("Pre-registered hypotheses", _report_hypotheses(rows)),
     ]
+    if second_lines:
+        sections.append(("Second reading: repair parser and grader fixes (Addendum 11)", second_lines))
+    if reruns is not None and reruns.rows:
+        sections.append(("Diagnostic re-runs (Addendum 11, counted nowhere)", _report_reruns(reruns, rows)))
     head = [
         "# P3-agent verdict",
         "",
@@ -700,12 +933,38 @@ def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend, tuple[Choice
     return [GradedRow.model_validate_json(line) for line in lines if line], status, spend, read_choices(run)
 
 
+def read_follow_up(directory: Path) -> tuple[list[GradedRow], RunStatus | None, Spend | None]:
+    """A follow-up run's rows, status and spend (`follow_up`), none of them before it has run."""
+    if not (directory / MANIFEST).exists() or not (directory / ROWS).exists():
+        return [], None, None
+    rows, status, spend, _ = read_run(directory)
+    return rows, status, spend
+
+
+def read_second_view(run: Path) -> SecondView | None:
+    seconds = read_second(run)
+    if not seconds:
+        return None
+    rows, status, spend = read_follow_up(run / HYBRID_CONVERGE)
+    return SecondView(seconds, rows, status, spend)
+
+
+def read_reruns(run: Path) -> Reruns | None:
+    rows, _, spend = read_follow_up(run / RERUNS)
+    return Reruns(rows, spend) if rows else None
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m p3_agent.verdict", description="The P3-agent verdict.")
     parser.add_argument("run", type=Path, help="the run directory")
     parser.add_argument("--verify", action="store_true", help="check that VERDICT.md is what the recorded rows give")
     arguments = parser.parse_args(argv)
-    text = render_verdict(*read_run(arguments.run), posterity=read_posterity(arguments.run))
+    text = render_verdict(
+        *read_run(arguments.run),
+        posterity=read_posterity(arguments.run),
+        second=read_second_view(arguments.run),
+        reruns=read_reruns(arguments.run),
+    )
     if not arguments.verify:
         (arguments.run / VERDICT).write_text(text, encoding="utf-8")
         return
