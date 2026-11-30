@@ -1,0 +1,169 @@
+{
+ "anchor": "implicit",
+ "minified": "implicit+minified",
+ "runner_up": "retriever-tool",
+ "contrasts": [
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "implicit+minified",
+   "implicit",
+   100,
+   2.0,
+   -3.0,
+   8.0,
+   0.7265625,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "deepseek/deepseek-v4.1-flash",
+   "retriever-tool",
+   "implicit",
+   100,
+   -4.0,
+   -13.0,
+   5.0,
+   0.5034446716308594,
+   1.0,
+   "unresolved"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "implicit+minified",
+   "implicit",
+   100,
+   2.0,
+   -2.0,
+   6.0,
+   0.625,
+   0.625,
+   "unresolved"
+  ],
+  [
+   "google/gemma-4-31b-it",
+   "retriever-tool",
+   "implicit",
+   100,
+   -14.0,
+   -23.0,
+   -5.0,
+   0.004343509674072266,
+   0.008687019348144531,
+   "clearly worse"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "implicit+minified",
+   "implicit",
+   100,
+   7.0,
+   0.0,
+   14.0,
+   0.09228515625,
+   0.1845703125,
+   "unresolved"
+  ],
+  [
+   "openai/gpt-oss-20b",
+   "retriever-tool",
+   "implicit",
+   100,
+   4.0,
+   -5.0,
+   13.0,
+   0.5234670639038086,
+   0.5234670639038086,
+   "unresolved"
+  ]
+ ],
+ "out": [
+  "retriever-tool"
+ ],
+ "ranking": [
+  "implicit"
+ ],
+ "veto": {
+  "contrasts": [
+   [
+    "deepseek/deepseek-v4.1-flash",
+    "implicit",
+    "implicit+minified",
+    100,
+    1.0,
+    -3.0,
+    5.0,
+    1.0,
+    1.0,
+    "unresolved"
+   ],
+   [
+    "deepseek/deepseek-v4.1-flash",
+    "implicit",
+    "retriever-tool",
+    100,
+    10.0,
+    1.0,
+    19.0,
+    0.052478790283203125,
+    0.10495758056640625,
+    "unresolved"
+   ],
+   [
+    "google/gemma-4-31b-it",
+    "implicit",
+    "implicit+minified",
+    100,
+    -2.0,
+    -5.0,
+    0.0,
+    0.5,
+    0.5,
+    "unresolved"
+   ],
+   [
+    "google/gemma-4-31b-it",
+    "implicit",
+    "retriever-tool",
+    100,
+    8.0,
+    -2.0,
+    18.0,
+    0.16863754391670227,
+    0.33727508783340454,
+    "unresolved"
+   ]
+  ],
+  "target": null,
+  "is_triggered": false,
+  "note": ""
+ },
+ "default": "implicit",
+ "small": null,
+ "small_contrasts": [],
+ "floor": [
+  {
+   "model": "deepseek/deepseek-v4.1-flash",
+   "tasks": 100,
+   "flips": 6,
+   "delta": 2.0,
+   "low": -3.0,
+   "high": 7.0
+  },
+  {
+   "model": "google/gemma-4-31b-it",
+   "tasks": 100,
+   "flips": 1,
+   "delta": 1.0,
+   "low": 0.0,
+   "high": 3.0
+  },
+  {
+   "model": "openai/gpt-oss-20b",
+   "tasks": 100,
+   "flips": 3,
+   "delta": 1.0,
+   "low": -2.0,
+   "high": 5.0
+  }
+ ]
+}

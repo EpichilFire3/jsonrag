@@ -1,0 +1,7 @@
+3-large   w-rest  c1     n=157 recall@10=0.7086 mrr@10=0.7096 (1s)
+3-large   w-rest  c2     n=157 recall@10=0.6921 mrr@10=0.6876 (1s)
+3-large   w-rest  c3     n=157 recall@10=0.6858 mrr@10=0.6694 (1s)
+3-large   w-rest  c4     n=157 recall@10=0.6842 mrr@10=0.7094 (1s)
+3-large   w-rest  c5     n=157 recall@10=0.7335 mrr@10=0.7433 (1s)
+3-large   w-rest  c6     n=157 recall@10=0.7282 mrr@10=0.7295 (1s)
+3-large   w-rest  c7     n=157 recall@10=0.7134 mrr@10=0.7123 (3s)

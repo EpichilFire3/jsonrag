@@ -1,0 +1,54 @@
+[
+ {
+  "step": "w-big largest unexpanded render: github_api.github.com.json#/paths/~1agents~1repos~1{owner}~1{repo}~1automations/post",
+  "seconds": 0.4182219240028644
+ },
+ {
+  "step": "w-big deepest reference chain: stripe_spec3.json#/paths/~1v1~1account_links/post",
+  "seconds": 0.9642165580007713
+ },
+ {
+  "step": "w-big largest inline-stub render: stripe_spec3.json#/paths/~1v1~1account/get",
+  "seconds": 0.5442096289989422
+ },
+ {
+  "step": "w-big most operations: github_api.github.com.json",
+  "seconds": 100.7198739910018
+ },
+ {
+  "step": "w-guru largest unexpanded render: zoom.us__2.0.0__openapi.yaml#/paths/~1accounts~1{accountId}~1settings/get",
+  "seconds": 0.8160069529985776
+ },
+ {
+  "step": "w-guru deepest reference chain: amazonaws.com__pinpoint__2016-12-01__openapi.yaml#/paths/~1v1~1apps~1{application-id}~1journeys/get",
+  "seconds": 0.1934759280011349
+ },
+ {
+  "step": "w-guru largest inline-stub render: zoom.us__2.0.0__openapi.yaml#/paths/~1accounts~1{accountId}~1settings/get",
+  "seconds": 0.40831095300018205
+ },
+ {
+  "step": "w-guru most operations: netboxdemo.com__2.8__openapi.yaml",
+  "seconds": 13.000723017998098
+ },
+ {
+  "step": "w-soc largest unexpanded render: socbenchd_1/03-industrials/03-Construction Project Management Service/openapi.json#/paths/~1projects~1{projectId}/get",
+  "seconds": 0.014167471999826375
+ },
+ {
+  "step": "w-soc deepest reference chain: socbenchd_5/05-consumer staples/01-Nutritional Information API/openapi.json#/paths/~1products~1{upc}~1compare~1{otherUpc}/get",
+  "seconds": 0.023346347003098344
+ },
+ {
+  "step": "w-soc largest inline-stub render: socbenchd_2/04-consumer discretionary/01-Hotel Booking and Management Service/openapi.json#/paths/~1reservations/post",
+  "seconds": 0.015155344997765496
+ },
+ {
+  "step": "w-soc most operations: socbenchd_1/01-energy/01-Energy Consumption Analysis Service/openapi.json",
+  "seconds": 0.05918499299878022
+ },
+ {
+  "step": "largest 16k list: github_api.github.com.json",
+  "seconds": 5.226578051002434
+ }
+]

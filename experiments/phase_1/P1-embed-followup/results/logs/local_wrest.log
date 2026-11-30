@@ -1,0 +1,10 @@
+cache/jobs/bge-small.w-rest.document.jsonl: 94/94 17s
+job cache/jobs/bge-small.w-rest.document.jsonl texts 94 embedded 94 tokens 53946 s 16.6
+cache/jobs/nomic.w-rest.query.jsonl: 128/157 5s
+cache/jobs/nomic.w-rest.query.jsonl: 157/157 5s
+job cache/jobs/nomic.w-rest.query.jsonl texts 157 embedded 157 tokens 2884 s 5.0
+cache/jobs/nomic.w-rest.document.jsonl: 128/470 146s
+cache/jobs/nomic.w-rest.document.jsonl: 256/470 196s
+cache/jobs/nomic.w-rest.document.jsonl: 384/470 209s
+cache/jobs/nomic.w-rest.document.jsonl: 470/470 212s
+job cache/jobs/nomic.w-rest.document.jsonl texts 470 embedded 470 tokens 118294 s 212.0

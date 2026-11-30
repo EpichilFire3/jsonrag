@@ -6,8 +6,9 @@ ticket criterion 7).
 
 Scope: the experiment code under experiments/ and the evaluation package under eval/src/, read for
 every kind of reach below; and the product package under src/, read for reach through the product's
-own remote module. One exemption from the scope, named here: experiments/phase_0 is the frozen
-record of phase 0 and is not read. Test code is not experiment code and is not read. Two modules
+own remote module. Two exemptions from the scope, named here: experiments/phase_0 and
+experiments/phase_1/P1-embed-followup are frozen records, pinned by sha256 in their PROVENANCE.md, and
+are not read. Test code is not experiment code and is not read. Two modules
 may hold a reach, and no other: the client factory, and the product's remote module where the
 clients and the raw sender live.
 
@@ -28,7 +29,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 EXPERIMENT_AND_EVALUATION_CODE = (REPO / "experiments", REPO / "eval" / "src")
 PRODUCT_PACKAGE = (REPO / "src",)
-FROZEN_RECORD = REPO / "experiments" / "phase_0"
+FROZEN_RECORDS = frozenset({REPO / "experiments" / "phase_0", REPO / "experiments" / "phase_1" / "P1-embed-followup"})
 NOT_EXPERIMENT_CODE = frozenset({"tests", "test", "__pycache__", "node_modules"})
 CLIENT_FACTORY = "eval/src/jsonrag_eval/clients.py"
 REMOTE_MODULE = "src/jsonrag/remote.py"
@@ -42,9 +43,7 @@ REACHING_MODULES = HTTP_CLIENT_MODULES + PROVIDER_SDKS
 
 
 def is_scanned_directory(directory: Path) -> bool:
-    return not (
-        directory.name.startswith(".") or directory.name in NOT_EXPERIMENT_CODE or directory == FROZEN_RECORD
-    )
+    return not (directory.name.startswith(".") or directory.name in NOT_EXPERIMENT_CODE or directory in FROZEN_RECORDS)
 
 
 def is_scanned_file(name: str) -> bool:
@@ -52,7 +51,7 @@ def is_scanned_file(name: str) -> bool:
 
 
 def sources_under(tops):
-    """Every Python source file under tops: test code and the frozen phase 0 record excluded."""
+    """Every Python source file under tops: test code and the frozen records excluded."""
     for top in tops:
         for directory, subdirectories, files in os.walk(top):
             subdirectories[:] = [name for name in subdirectories if is_scanned_directory(Path(directory) / name)]

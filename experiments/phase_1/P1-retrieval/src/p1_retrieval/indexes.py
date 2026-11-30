@@ -40,6 +40,8 @@ _BATCH_TOKENS = 100_000
 # A local model pads a call to its longest text: one call of 32 texts at bge-small's 512 tokens peaked 1.1 GB over its
 # base, 16 x 512 peaked 0.5 GB (measured, CPU arena off); the vectors do not change.
 LOCAL_CALL_TOKENS = 16 * 512
+
+
 class Build(NamedTuple):
     """One of the card's index builds; the cells sharing one differ only in retriever and filter."""
 
@@ -234,7 +236,7 @@ class Embeddings:
         call_tokens: int = _BATCH_TOKENS,
     ) -> None:
         self.embedder = embedder
-        self._cache = cache
+        self.cache = cache
         self._clip = clip
         self._call_tokens = call_tokens
         self._memo: dict[tuple[InputMode, str], np.ndarray] = {}
@@ -244,7 +246,7 @@ class Embeddings:
         """The texts not yet in memory, the text each sends, and the indexes of those the cache lacks."""
         wanted = [text for text in dict.fromkeys(texts) if (mode, text) not in self._memo]
         sent = [self._clip(text) for text in wanted] if self._clip else wanted
-        found = self._cache.get([make_cache_key(self.embedder, mode, text) for text in sent])
+        found = self.cache.get([make_cache_key(self.embedder, mode, text) for text in sent])
         for text, vector in zip(wanted, found, strict=True):
             if vector is not None:
                 self._memo[mode, text] = vector
@@ -268,7 +270,7 @@ class Embeddings:
         for text, count in [*zip(unique, counts, strict=True), (None, 0)]:
             if batch and (text is None or len(batch) == _BATCH_TEXTS or sum(sizes) + count > _BATCH_TOKENS):
                 vectors = self._embed(batch, sizes, mode)
-                self._cache.put([make_cache_key(self.embedder, mode, t) for t in batch], vectors)
+                self.cache.put([make_cache_key(self.embedder, mode, t) for t in batch], vectors)
                 self.sent_tokens += sum(sizes)
                 for sent_text, vector in zip(batch, vectors, strict=True):
                     for i in by_text[sent_text]:

@@ -3,6 +3,7 @@
 JSON goes through the standard library and carries no source positions. YAML is read as YAML 1.2 in
 ruamel's round-trip mode, so every mapping and sequence keeps the line and column of its nodes.
 """
+
 import base64
 import hashlib
 import json

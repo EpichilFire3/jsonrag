@@ -93,3 +93,21 @@ Origin:   implementation (huggingface_hub reads HF_HUB_OFFLINE once, at import; 
 Instead:  set the variable and patch the frozen constant together, through one helper (tests/hub_offline.py for Hugging Face)
 Seen:     #95
 Status:   candidate
+
+## stripe-scale-start-work: start-path work sized on small documents runs unbounded on the largest specs
+
+Pattern:  work on a recorded run's start path (a preflight estimate, a worst-case pick search) runs outside the preflight's step bounds and the stall rule and prints nothing, so a cost that only shows on W-BIG's stripe (large, densely shared, cyclic components) looks like a hang; the costly step differs per sighting (#80 slow finite renders, #109 an exponential walk), the shared cause is the unbounded, silent placement
+Where:    experiments/phase_2/P2-assembly/src/p2_assembly/, experiments/phase_3/P3-agent/src/p3_agent/ (recorded_run, worst_case)
+Origin:   implementation (P2: the stage 2a estimator outside run_bounded; P3: a longest-simple-path $ref search copied from a helper that had only run on W-GURU)
+Instead:  size start-path work against stripe before a paid run; keep graph walks to one visit per node; run anything before the first paid call under a step bound with progress (the mechanism is #110)
+Seen:     #80 2026-11-22; #109 2026-11-29
+Status:   recurring (mechanism pending: #110 bounds the start-path pick search under the stall rule with progress)
+
+## unreachable-gold-request: the grader's gold cannot be met by a request a correct model would write
+
+Pattern:  a task's gold, or the grader's reading of it, accepts only a request no correct answer takes: a gold path that carries a query string the model sends as a query parameter, or a type check that passes an invented value and fails an honest placeholder for an identifier the task never gives; the self-check passes because it builds its request from the gold itself
+Where:    experiments/phase_0/P0-llm-screen/harness/ (grade, selftest), experiments/phase_3/P3-agent/src/p3_agent/ (task_sets, plan_grading)
+Origin:   implementation (phase 0's single-operation tasks gave every value; P3's multi-operation plans need identifiers earlier requests return, and P3's task draw took in Flickr's query-string paths)
+Instead:  before a paid run, grade a hand-written plausible request per gold operation (bare path and query, placeholders for identifiers the task does not give), not only the selftest's request built from the gold; a gold no plausible request meets is a task-set defect
+Seen:     P3 by-eye check 2026-11-30 (5 Flickr tasks, 56 rows, 0 successes; 72 placeholder failures)
+Status:   candidate

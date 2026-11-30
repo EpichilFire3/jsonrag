@@ -37,7 +37,13 @@ PAIRS_UNDER_BOTH_FILTER_LEVELS = {
 
 @pytest.fixture(scope="module")
 def card_grid_run(
-    tmp_path_factory, describe_queries, drawn_rows, card_grid, table_version, write_per_query_table, read_analysis_outputs
+    tmp_path_factory,
+    describe_queries,
+    drawn_rows,
+    card_grid,
+    table_version,
+    write_per_query_table,
+    read_analysis_outputs,
 ):
     """Table G: 4 w-guru documents with 30 operations x 4 queries = 16 queries on the card's grid of
     70 cells: 1,120 rows (model B: 896), hits drawn as drawn_rows draws them (0.95 under dense and
@@ -86,7 +92,10 @@ def test_column_lme4_drops_on_the_card_grid_is_recorded(model, card_grid_run):
 @pytest.mark.parametrize(("model", "level"), paired(MODELS, ["hybrid", "bm25-ident"]))
 def test_within_the_filter_on_a_retriever_run_there_is_estimated_against_dense(model, level, card_grid_run):
     within_on = card_grid_run.simple_effects_within(model, "retriever", "filter", "on")
-    assert (within_on[level]["reference"], finite_and_ordered(within_on[level])) == ("dense", ([True, True, True], True))
+    assert (within_on[level]["reference"], finite_and_ordered(within_on[level])) == (
+        "dense",
+        ([True, True, True], True),
+    )
 
 
 @pytest.mark.parametrize("model", MODELS)

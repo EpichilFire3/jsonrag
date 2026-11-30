@@ -1,0 +1,62 @@
+{
+ "ort": "1.31.1",
+ "providers": [
+  "TensorrtExecutionProvider",
+  "CUDAExecutionProvider",
+  "CPUExecutionProvider"
+ ],
+ "pip_s": 14.041802644729614,
+ "items": [
+  {
+   "job": "nomic.w-big.document",
+   "n": 15280,
+   "dim": 768,
+   "seconds": 465.1384382247925,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  },
+  {
+   "job": "nomic.w-big.query",
+   "n": 300,
+   "dim": 768,
+   "seconds": 1.3452041149139404,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  },
+  {
+   "job": "nomic.w-guru.document",
+   "n": 18461,
+   "dim": 768,
+   "seconds": 611.4798305034637,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  },
+  {
+   "job": "nomic.w-guru.query",
+   "n": 600,
+   "dim": 768,
+   "seconds": 2.186530351638794,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  },
+  {
+   "job": "nomic.w-soc.document",
+   "n": 13690,
+   "dim": 768,
+   "seconds": 105.42865324020386,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  },
+  {
+   "job": "nomic.w-soc.query",
+   "n": 550,
+   "dim": 768,
+   "seconds": 4.222705364227295,
+   "revision": "e9b6763023c676ca8431644204f50c2b100d9aab",
+   "tok_budget": 16384
+  }
+ ],
+ "device": "Tesla T4",
+ "cuda_available": true,
+ "total_s": 1221.244568347931
+}

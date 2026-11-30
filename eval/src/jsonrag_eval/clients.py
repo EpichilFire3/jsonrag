@@ -19,8 +19,19 @@ from jsonrag.remote import (
     SpendMeter,
     _send_json,
 )
+from jsonrag.stage_limits import paid_call
 from jsonrag_eval import pinned
-from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache, RunPaused, Usage
+from jsonrag_eval.pinned import (
+    PINS,
+    Completion,
+    OffPinProvider,
+    Pin,
+    ResponseCache,
+    RunPaused,
+    ToolCall,
+    ToolCallRejected,
+    Usage,
+)
 from jsonrag_eval.routing import (
     DATA_CLASSES,
     DEFAULT_URLS,
@@ -33,12 +44,50 @@ from jsonrag_eval.spend import CostLog, ModelMeter, SpendCapReached
 
 
 class ChatMessage(Frozen):
-    role: Literal["system", "user", "assistant"]
+    """One turn. An assistant turn that called tools carries them, and a tool turn answers one by its call id."""
+
+    role: Literal["system", "user", "assistant", "tool"]
     content: str
+    tool_calls: tuple[ToolCall, ...] | None = None
+    tool_call_id: str | None = None
+
+    def to_wire(self) -> dict[str, JsonValue]:
+        wire: dict[str, JsonValue] = {"role": self.role, "content": self.content}
+        if self.tool_calls:
+            wire["tool_calls"] = [
+                {"id": call.id, "type": "function", "function": {"name": call.name, "arguments": call.arguments}}
+                for call in self.tool_calls
+            ]
+        if self.tool_call_id is not None:
+            wire["tool_call_id"] = self.tool_call_id
+        return wire
+
+
+class ToolSpec(Frozen):
+    """One function the model may call, its parameters a JSON Schema object."""
+
+    name: str
+    description: str
+    parameters: Mapping[str, JsonValue]
+
+    def to_wire(self) -> dict[str, JsonValue]:
+        function = {"name": self.name, "description": self.description, "parameters": dict(self.parameters)}
+        return {"type": "function", "function": function}
+
+
+class _WireFunction(BaseModel):
+    name: str
+    arguments: str
+
+
+class _WireCall(BaseModel):
+    id: str
+    function: _WireFunction
 
 
 class _Reply(BaseModel):
     content: str | None = None
+    tool_calls: list[_WireCall] | None = None
 
 
 class _Choice(BaseModel):
@@ -98,6 +147,8 @@ class ChatClient:
         cache: ResponseCache | None = None,
         backoff: float = BACKOFF_SECONDS,
         on_attempt: Callable[[Attempt], None] = lambda event: None,
+        settings: Mapping[str, JsonValue] = pinned.SETTINGS,
+        is_provider_strict: bool = False,
     ):
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._api_key = api_key
@@ -108,6 +159,8 @@ class ChatClient:
         self._cache = cache
         self._backoff = backoff
         self._on_attempt = on_attempt
+        self._settings = settings
+        self._is_provider_strict = is_provider_strict
         # Output tokens the last call's reply billed, reasoning included; None for a reply answered from the cache.
         self.output_tokens: int | None = None
 
@@ -117,20 +170,28 @@ class ChatClient:
         reply = self.call(messages)
         return Completion(content=reply.content, model=reply.model, provider=reply.provider, usage=reply.usage)
 
-    def call(self, messages: Sequence[ChatMessage], tag: str = "") -> Completion:
+    def call(self, messages: Sequence[ChatMessage], tag: str = "", tools: Sequence[ToolSpec] = ()) -> Completion:
         """The call's whole record, sent now or answered from the cache. A tag keeps a call that repeats another's
-        request apart in the cache; it is not sent."""
+        request apart in the cache; it is not sent. A strict client raises OffPinProvider for a reply served by
+        another provider than the pin's, before the reply is cached."""
         self.output_tokens = None
         body: dict[str, JsonValue] = {
             "model": self._model,
-            "messages": [message.model_dump(mode="json") for message in messages],
+            "messages": [message.to_wire() for message in messages],
         }
+        if tools:
+            body["tools"] = [tool.to_wire() for tool in tools]
         if self._pin:
-            body |= pinned.SETTINGS | {"reasoning": dict(self._pin.reasoning)}
+            body |= self._settings | {"reasoning": dict(self._pin.reasoning)}
         if self._routing.model_fields_set:
             body["provider"] = self._routing.model_dump(mode="json", exclude_none=True)
         if self._cache and (cached := self._cache.get(self._url, body, tag)) is not None:
             return cached.model_copy(update={"from_cache": True})
+        with paid_call():  # a stage limit never interrupts between the provider billing the request and the cache
+            return self._send(body, tag)
+
+    def _send(self, body: dict[str, JsonValue], tag: str) -> Completion:
+        """Sends the request and caches the reply (the second half of `call`)."""
         sent_at = datetime.now(UTC).isoformat(timespec="seconds")
         started = time.monotonic()
         attempts = 0
@@ -173,14 +234,26 @@ class ChatClient:
                 raise
             if held is not None:
                 raise held from error  # a held stop wins over whatever else ended the call
+            if (
+                self._is_provider_strict
+                and isinstance(error, ProviderError)
+                and any(words in error.body for words in pinned.TOOL_CALL_REJECTIONS)
+            ):
+                raise ToolCallRejected(self._model, self._pin.provider if self._pin else "", error) from error
             if isinstance(error, RetriesExhausted) and self._pin:
                 raise RunPaused(self._model, self._pin.provider, error) from error
             raise
         reply = _Completion.model_validate(payload)
+        if self._pin and self._is_provider_strict and reply.provider != self._pin.provider:
+            raise OffPinProvider(self._model, self._pin.provider, reply.provider)
         self.output_tokens = reply.usage.completion_tokens if reply.usage else None
         usage = reply.usage
         completion = Completion(
             content=reply.choices[0].message.content or "",
+            tool_calls=tuple(
+                ToolCall(id=call.id, name=call.function.name, arguments=call.function.arguments)
+                for call in reply.choices[0].message.tool_calls or ()
+            ),
             model=reply.model,
             provider=reply.provider,
             usage=None
@@ -320,10 +393,13 @@ class ClientFactory:
         base_url: str | None = None,
         backoff: float = pinned.BACKOFF_SECONDS,
         on_attempt: Callable[[Attempt], None] = lambda event: None,
+        is_agent: bool = False,
+        pin: Pin | None = None,
     ) -> ChatClient:
         """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
-        attempt of a call starts and ends."""
-        pin = PINS[model]
+        attempt of a call starts and ends. An agent client sends max_tokens 4,096 and refuses a reply from any other
+        provider than the pin's. `pin` overrides the model's entry in PINS for a phase that pins it elsewhere."""
+        pin = pin or PINS[model]
         routing = pin.routing()
         return ChatClient(
             base_url=self._route("openrouter", base_url, routing),
@@ -335,12 +411,16 @@ class ClientFactory:
             cache=cache,
             backoff=backoff,
             on_attempt=on_attempt,
+            settings=pinned.AGENT_SETTINGS if is_agent else pinned.SETTINGS,
+            is_provider_strict=is_agent,
         )
 
-    def listed_prices(self, api_key: str, model: str, base_url: str | None = None) -> ListedPrices:
-        """The input and output price OpenRouter lists for the endpoint the model is pinned to; PinNotListed when it
-        lists none (a different provider, or a different quantization)."""
-        pin = PINS[model]
+    def listed_prices(
+        self, api_key: str, model: str, base_url: str | None = None, pin: Pin | None = None
+    ) -> ListedPrices:
+        """The input and output price OpenRouter lists for the endpoint the model is pinned to (`pin`, else its entry
+        in PINS); PinNotListed when it lists none (a different provider, or a different quantization)."""
+        pin = pin or PINS[model]
         url = f"{(base_url or DEFAULT_URLS['openrouter']).rstrip('/')}/models/{model}/endpoints"
         listed = _EndpointReply.model_validate(_send_json(url, api_key, required="data")).data.endpoints
         for endpoint in listed:

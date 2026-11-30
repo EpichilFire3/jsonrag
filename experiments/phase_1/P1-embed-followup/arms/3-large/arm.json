@@ -1,0 +1,3 @@
+{"name": "3-large", "model": "openai/text-embedding-3-large", "revision": "openrouter-api", "input_limit": 8191, "provider": "openrouter", "data_collection": "deny",
+ "source": "cache entries P1 wrote plus the W-BIG full.long texts embedded by arms/3-large/openrouter_embed.py exactly as experiments/phase_1/P1-retrieval/card.toml [recheck]",
+ "select": "harness/score.py 3-large <workload>"}

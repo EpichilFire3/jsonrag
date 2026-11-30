@@ -149,7 +149,10 @@ def find_main_checkout() -> Path:
     worktree."""
     done = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        capture_output=True, text=True, check=True, timeout=60,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
     )
     return Path(done.stdout.strip()).parent
 
@@ -456,8 +459,15 @@ class CardRun:
             searched = sorted({file for a in group for file in a.query.scope})
             self.summaries.append(
                 summarize(
-                    cell, group, [pieces[file] for file in searched], embedder=embedder, stage=stage,
-                    workload=workload, condition=condition, is_decisive=decisive, strata=corpus.strata,
+                    cell,
+                    group,
+                    [pieces[file] for file in searched],
+                    embedder=embedder,
+                    stage=stage,
+                    workload=workload,
+                    condition=condition,
+                    is_decisive=decisive,
+                    strata=corpus.strata,
                 )
             )
 
@@ -549,8 +559,10 @@ class CardRun:
 
     def _report_decision(self, decision: GridDecision) -> None:
         self.report(f"grid decision: carried {', '.join(c.id for c in decision.carried) or 'none'}")
-        self.report(f"  best E = full {decision.best_full.id if decision.best_full else 'none'}; "
-                    f"best H = long {decision.best_long.id if decision.best_long else 'none'}")
+        self.report(
+            f"  best E = full {decision.best_full.id if decision.best_full else 'none'}; "
+            f"best H = long {decision.best_long.id if decision.best_long else 'none'}"
+        )
         for entry in decision.disqualified:
             self.report(f"  disqualified {entry.cell.id}: {'; '.join(entry.reasons)}")
 

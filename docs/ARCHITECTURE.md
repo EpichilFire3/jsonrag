@@ -37,7 +37,9 @@ Modules are listed at module level, not file level.
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
-  imports it); `conformance` one suite per behaviour contract, runnable
+  imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`, its reasons including the spend cap and a projection over it), `preflight` the
+  offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
+  generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
@@ -56,7 +58,7 @@ Modules are listed at module level, not file level.
   embedders and LLM clients, which also holds the chat client and reads the
   credit balance (`ClientFactory.credit`); `pinned` the stage 2b models'
   pinned endpoints and fixed settings, the response cache and the pause
-  (`ClientFactory.pinned_llm`); `filler` the GPU cache filler,
+  (`ClientFactory.pinned_llm`), with the P3 agent settings (max_tokens 4,096), tool calls and the off-pin pause; `filler` the GPU cache filler,
   which passes the routing guard, embeds open content on a Kaggle GPU with
   the local embedder on the CUDA provider, and puts the vectors into the
   shared cache once a 200-text sample agrees with the CPU; `schemas/` the
@@ -263,6 +265,47 @@ Modules are listed at module level, not file level.
   served-by counts and both stages' maximums beside it), versioned and schema-exported to `schemas/` like the packages' contracts.
   `--verify` reruns `decide_from_records` against `decision.json`, per contrast. A rehearsal is the same path against a
   loopback stub with every off-machine connection refused and no key read.
+- `experiments/phase_3/P3-agent/`: the P3-agent card's research code, a
+  uv workspace member (distribution `p3-agent`, package `p3_agent`) that
+  imports the evaluation package's queries, P1's partitions and P2's
+  operation renders, request-input rule, phase 0 grader wrapper and decision
+  statistics, and is never imported by the product. `task_sets` draws the agent task sets by a recorded seed from
+  the queries eligible as agent tasks (screen and converge, W-GURU and
+  W-BIG) into the frozen `task_sets.json`, and loads a set's rows as
+  queries with their gold operations and equivalents. `plan_grading`
+  grades an agent's final plan against a task's gold operations with
+  phase 0's grader, at tool-call limits 8 and 15, and builds the success
+  curve over limits 1 to 15 per cell and model. `lists` builds a
+  ranked list under a list budget by one division rule (rank-greedy or
+  equal split, k = 10) from P2's own renders; `spec_card` builds the
+  spec card; `stage_3a` measures gold-operation and gold-field
+  visibility per workload, chooses the list budget and division rule,
+  and reports recall@10 for W-SOC and the P3 tasks, making no LLM call
+  (its rankings are injected; embedding missing vectors is the one
+  paid step). `cells` defines the seven agent cells (what each injects, which
+  tools it has, its fixed system prompt); `tools` answers the explicit
+  tools (find_operations over P1's retrieval core, search_text over
+  bm25-ident, get_operation and expand_ref over P2's renders) and the
+  retriever tool; `agent_task` runs one agent task in the harness's own
+  tool-call loop over the client factory's pinned chat client (no agent
+  framework, spec Addendum 3), stops at 15 tool calls with one last turn,
+  and appends its row. `decision` applies the pre-registered screen and
+  converge rules to the graded rows (a row is `plan_grading`'s grade plus
+  what the run recorded beside it) and chooses nothing for a run that is not
+  complete; `verdict` writes VERDICT.md from the rows and the run status, and
+  its `--verify` mode checks with no call that the rows reproduce it.
+  `run` drives the P3 run end to end over injected pieces: the preflight and the free run-start checks,
+  stage 3a, the screen with its first slice as the dry run, the screen decision, converge and its decision,
+  then the 16k posterity stage (the default configuration on 50 W-BIG converge tasks on DeepSeek with 16k
+  rank-greedy lists, recorded not applicable when the default builds no list and skipped, never paused, when
+  over the remaining cap), then the verdict, each stage writing its results when it ends and every arm's
+  replies cached under its own tag; every stop (the cap, USD 8.50 by default, a projection over the remaining cap, a
+  stage limit, a stall, the provider, a failed drift check) is a pause through `run_start`, resumable under
+  the cap in force except a drift pause, which the user can only end (rows kept, nothing chosen). A resume
+  keeps the cap the manifest records when none is given and is refused on another commit. `worst_case`
+  builds the preflight's steps on the corpus's worst-case inputs. `recorded_run` is the one command that
+  starts, resumes or ends the recorded run (`python -m p3_agent.recorded_run [--cap USD] [--end]`), over the
+  corpus, the pinned clients and those preflight steps.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
 - `tests/`: the pytest suite for both packages.

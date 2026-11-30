@@ -1,6 +1,7 @@
 """The GPU cache filler (spec requirement 27): open content embedded on a Kaggle GPU by the local
 embedder's own routine on the CUDA provider, and read back into the shared embedding cache. Research
 infrastructure: the product package depends on neither this module nor the Kaggle tooling."""
+
 import json
 import random
 import re
@@ -119,10 +120,20 @@ class GpuCacheFiller:
         (dataset / "dataset-metadata.json").write_text(json.dumps(dataset_metadata, indent=1))
         (kernel / "fill.py").write_text(self._render_kernel(mode))
         kernel_metadata = {
-            "id": self._kernel_name, "title": f"{slug}-kernel", "code_file": "fill.py", "language": "python",
-            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_tpu": False,
-            "enable_internet": True, "machine_shape": ACCELERATOR, "dataset_sources": [self._name],
-            "competition_sources": [], "kernel_sources": [], "model_sources": [],
+            "id": self._kernel_name,
+            "title": f"{slug}-kernel",
+            "code_file": "fill.py",
+            "language": "python",
+            "kernel_type": "script",
+            "is_private": True,
+            "enable_gpu": True,
+            "enable_tpu": False,
+            "enable_internet": True,
+            "machine_shape": ACCELERATOR,
+            "dataset_sources": [self._name],
+            "competition_sources": [],
+            "kernel_sources": [],
+            "model_sources": [],
         }
         (kernel / "kernel-metadata.json").write_text(json.dumps(kernel_metadata, indent=1))
         self._run("datasets", "create", "-p", str(dataset), "-q")
@@ -137,7 +148,9 @@ class GpuCacheFiller:
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
         if len(found) < len(keys):
-            raise FillError(f"kernel {self._kernel_name} returned {len(found)} of {len(keys)} vectors; has it finished?")
+            raise FillError(
+                f"kernel {self._kernel_name} returned {len(found)} of {len(keys)} vectors; has it finished?"
+            )
         vectors = np.stack(found)
         rows = {text: row for row, text in enumerate(texts)}
         # Seeded, so a rerun checks the same texts; drawn from distinct texts, so a repeat never takes a place.
@@ -146,6 +159,8 @@ class GpuCacheFiller:
         cosines = (here * there).sum(axis=1) / (np.linalg.norm(here, axis=1) * np.linalg.norm(there, axis=1))
         lowest = float(cosines.min())
         if not (np.isfinite(lowest) and lowest >= MIN_COSINE):
-            raise FillError(f"kernel {self._kernel_name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts")
+            raise FillError(
+                f"kernel {self._kernel_name} disagrees with the CPU: cosine {lowest} over {len(sample)} texts"
+            )
         cache.put(keys, vectors)
         return lowest

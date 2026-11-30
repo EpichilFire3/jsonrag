@@ -1,0 +1,7 @@
+3-large   w-guru  c1     n=600 recall@10=0.9167 mrr@10=0.6960 (4s)
+3-large   w-guru  c2     n=600 recall@10=0.9050 mrr@10=0.6797 (5s)
+3-large   w-guru  c3     n=600 recall@10=0.9033 mrr@10=0.6833 (4s)
+3-large   w-guru  c4     n=600 recall@10=0.9683 mrr@10=0.8354 (5s)
+3-large   w-guru  c5     n=600 recall@10=0.9617 mrr@10=0.8119 (4s)
+3-large   w-guru  c6     n=600 recall@10=0.9700 mrr@10=0.8385 (5s)
+3-large   w-guru  c7     n=600 recall@10=0.9650 mrr@10=0.8253 (9s)

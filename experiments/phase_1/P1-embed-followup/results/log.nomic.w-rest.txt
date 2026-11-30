@@ -1,0 +1,7 @@
+nomic     w-rest  c1     n=157 recall@10=0.6104 mrr@10=0.6962 (1s)
+nomic     w-rest  c2     n=157 recall@10=0.6184 mrr@10=0.7022 (1s)
+nomic     w-rest  c3     n=157 recall@10=0.6205 mrr@10=0.6985 (1s)
+nomic     w-rest  c4     n=157 recall@10=0.5902 mrr@10=0.6517 (1s)
+nomic     w-rest  c5     n=157 recall@10=0.6279 mrr@10=0.6667 (1s)
+nomic     w-rest  c6     n=157 recall@10=0.6030 mrr@10=0.6108 (1s)
+nomic     w-rest  c7     n=157 recall@10=0.6146 mrr@10=0.6517 (1s)

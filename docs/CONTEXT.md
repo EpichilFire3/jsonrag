@@ -127,3 +127,19 @@ policy and budget. It has three outcomes: visible, not visible, and over the lin
 **Sendable render.** A rendered operation whose o200k_base token count is at most 131,072, the smallest context window among the
 carried LLMs, so every carried model could receive it. A render above that is over the line: its size is recorded and nothing
 else is measured on it. Not the same as over the cap, which is a render past 2,000,000 nodes that has no text at all.
+
+**Injection mode.** How an agent receives specification text: pushed into the prompt before the model runs (implicit),
+pulled by the model through tool calls (explicit), both (hybrid), through one free-text retriever tool, or as the whole
+specification in the system prompt.
+
+**Spec card.** A short, fixed summary of one specification put in front of the model: title, version, servers, auth schemes,
+operation count and tags with their operation counts. It names no operation in full and holds no schema.
+
+**List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule
+(rank-greedy: results in rank order, each up to the per-result budget, until the list budget is spent, the rest as one-line
+stubs; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
+
+**Agent task.** A task given to an agent in P3: a query needing 1 to 3 operations, answered with a plan, graded on the plan.
+
+**Plan.** An agent's final answer to an agent task: a list of planned requests, each graded against its own gold operation.
+A task succeeds when every gold operation is covered by one valid request.

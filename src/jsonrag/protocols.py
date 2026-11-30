@@ -1,5 +1,6 @@
 """Behaviour contracts of the frozen tier: set to 1.0 before the first recorded run, and changed after
 that only by a major version bump with a note."""
+
 import asyncio
 from collections.abc import Sequence
 from typing import NamedTuple, Protocol

@@ -1,4 +1,5 @@
 """Data contracts of the evaluation package, versioned on the product's terms."""
+
 from pathlib import Path
 from typing import Annotated, Literal
 

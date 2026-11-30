@@ -1,0 +1,7 @@
+3-large   w-big   c1     n=300 recall@10=0.6167 mrr@10=0.4239 (11s)
+3-large   w-big   c2     n=300 recall@10=0.6233 mrr@10=0.4203 (15s)
+3-large   w-big   c3     n=300 recall@10=0.6250 mrr@10=0.4316 (17s)
+3-large   w-big   c4     n=300 recall@10=0.8200 mrr@10=0.6253 (11s)
+3-large   w-big   c5     n=300 recall@10=0.8067 mrr@10=0.6023 (11s)
+3-large   w-big   c6     n=300 recall@10=0.8383 mrr@10=0.6157 (12s)
+3-large   w-big   c7     n=300 recall@10=0.8133 mrr@10=0.5934 (12s)

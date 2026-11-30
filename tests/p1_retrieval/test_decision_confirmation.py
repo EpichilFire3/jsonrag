@@ -49,7 +49,9 @@ def levels_of(cells):
 
 
 def judged(confirmation):
-    return {(comparison.workload, comparison.cell, comparison.versus): comparison for comparison in confirmation.comparisons}
+    return {
+        (comparison.workload, comparison.cell, comparison.versus): comparison for comparison in confirmation.comparisons
+    }
 
 
 # W-REST: C1 loses to the control by 6 points and ties operation + full + dense 1 point down; C2 loses
@@ -82,7 +84,10 @@ def confirmed(build_summary, w_rest=W_REST, w_soc=W_SOC, extra=()):
 def test_confirmation_judges_each_carried_configuration_against_both_comparators(build_summary, cell_of):
     confirmation = confirmed(build_summary)
     c1, c2 = cell_of(C1), cell_of(C2)
-    assert {(workload, cell, versus, comparison.outcome) for (workload, cell, versus), comparison in judged(confirmation).items()} == {
+    assert {
+        (workload, cell, versus, comparison.outcome)
+        for (workload, cell, versus), comparison in judged(confirmation).items()
+    } == {
         ("w-rest", c1, CONTROL, "loses"),
         ("w-rest", c1, COMPARATOR, "ties"),
         ("w-rest", c2, CONTROL, "loses"),
@@ -153,7 +158,9 @@ def twin_rows(build_summary, rest_recall, soc_recall):
         pytest.param(0.70, 0.50, set(), id="long-beats-on-both"),
     ],
 )
-def test_breadcrumb_fallback_sets_none_where_no_h_level_beats_or_ties_it(twin_rest, twin_soc, falls_back, build_summary):
+def test_breadcrumb_fallback_sets_none_where_no_h_level_beats_or_ties_it(
+    twin_rest, twin_soc, falls_back, build_summary
+):
     confirmation = confirmed(build_summary, extra=twin_rows(build_summary, twin_rest, twin_soc))
     assert levels_of(confirmation.fallback) == falls_back
 

@@ -220,9 +220,7 @@ def test_leaf_hit_text_writes_the_key_as_an_rfc_9535_normalized_path(
         pytest.param("/info/x-none", "$['info']['x-none']: ", id="null"),
         pytest.param("/info/x-zero", "$['info']['x-zero']: ", id="zero"),
         pytest.param("/info/x-empty", "$['info']['x-empty']: ", id="empty-object"),
-        pytest.param(
-            "/components/schemas/Flag/default", "$['components']['schemas']['Flag']['default']: ", id="false"
-        ),
+        pytest.param("/components/schemas/Flag/default", "$['components']['schemas']['Flag']['default']: ", id="false"),
         pytest.param("/paths/~1flags/get/parameters", "$['paths']['/flags']['get']['parameters']: ", id="empty-array"),
         pytest.param("/paths/~1flags/get/summary", "$['paths']['/flags']['get']['summary']: ", id="empty-string"),
     ],

@@ -39,28 +39,25 @@ TOKENS_PER_TEXT = 202
 PEAK_GROWTH_BUDGET_KIB = 131_072
 CHILD_TIMEOUT_SECONDS = 900
 
-COUNT_IN_ONE_CALL = "\n".join(
-    [
-        "import json, sys",
-        "from jsonrag.local_embedder import LocalEmbedder",
-        "",
-        "def status_kib(field):",
-        "    with open('/proc/self/status', encoding='ascii') as status:",
-        "        line = next(line for line in status if line.startswith(field + ':'))",
-        "    return int(line.split()[1])",
-        "",
-        "model, revision, text_count, words = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])",
-        "embedder = LocalEmbedder(model, revision, provider='cpu')",
-        "texts = ['hello ' * words] * text_count",
-        "embedder.count_tokens(texts[:64], 'document')",
-        "with open('/proc/self/clear_refs', 'w', encoding='ascii') as clear_refs:",
-        "    clear_refs.write('5')",
-        "before = status_kib('VmRSS')",
-        "counts = embedder.count_tokens(texts, 'document')",
-        "peak = status_kib('VmHWM')",
-        "print(json.dumps({'peak_growth_kib': peak - before, 'counts': counts}))",
-    ]
-)
+COUNT_IN_ONE_CALL = """\
+import json, sys
+from jsonrag.local_embedder import LocalEmbedder
+
+def status_kib(field):
+    with open('/proc/self/status', encoding='ascii') as status:
+        line = next(line for line in status if line.startswith(field + ':'))
+    return int(line.split()[1])
+
+model, revision, text_count, words = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+embedder = LocalEmbedder(model, revision, provider='cpu')
+texts = ['hello ' * words] * text_count
+embedder.count_tokens(texts[:64], 'document')
+with open('/proc/self/clear_refs', 'w', encoding='ascii') as clear_refs:
+    clear_refs.write('5')
+before = status_kib('VmRSS')
+counts = embedder.count_tokens(texts, 'document')
+peak = status_kib('VmHWM')
+print(json.dumps({'peak_growth_kib': peak - before, 'counts': counts}))"""
 
 
 @pytest.fixture(scope="module")

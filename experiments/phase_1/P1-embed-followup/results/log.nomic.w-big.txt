@@ -1,0 +1,7 @@
+nomic     w-big   c1     n=300 recall@10=0.5550 mrr@10=0.3845 (9s)
+nomic     w-big   c2     n=300 recall@10=0.5567 mrr@10=0.3782 (13s)
+nomic     w-big   c3     n=300 recall@10=0.5650 mrr@10=0.3828 (15s)
+nomic     w-big   c4     n=300 recall@10=0.6217 mrr@10=0.4454 (14s)
+nomic     w-big   c5     n=300 recall@10=0.6183 mrr@10=0.4040 (13s)
+nomic     w-big   c6     n=300 recall@10=0.6067 mrr@10=0.3908 (11s)
+nomic     w-big   c7     n=300 recall@10=0.6383 mrr@10=0.4484 (11s)

@@ -150,9 +150,7 @@ def test_short_breadcrumb_heads_every_text_of_every_level(level, heads, alerts_g
         pytest.param(PAGE_SCHEMA, "Alert service > /components/schemas/Page", id="untitled-schema"),
     ],
 )
-def test_long_breadcrumb_of_a_component_names_title_and_pointer_without_an_operation(
-    segment, breadcrumb, alerts_graph
-):
+def test_long_breadcrumb_of_a_component_names_title_and_pointer_without_an_operation(segment, breadcrumb, alerts_graph):
     texts = UnitText(DESCRIPTIVE, LONG).build(segment, alerts_graph)
     assert [text.split("\n")[:2] for text in texts] == [[breadcrumb, "Alert service"]]
 

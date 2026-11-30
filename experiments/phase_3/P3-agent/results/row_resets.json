@@ -1,0 +1,23 @@
+[
+ {
+  "reset_at": "2026-11-29T16:42:15+00:00",
+  "model": "google/gemma-4-31b-it",
+  "why": "made again on the user's own Crusoe key (OpenRouter BYOK), the same Crusoe bf16 endpoint; the rows were made on OpenRouter's shared Crusoe capacity, whose 429 retries are in their seconds",
+  "rows_moved": 39,
+  "rows_moved_cost_usd": 0.03144512,
+  "rows_moved_seconds": 2565.405,
+  "cached_replies_moved": 59,
+  "superseded_rows": "superseded_gemma_shared_pool_rows.jsonl",
+  "superseded_responses": "superseded_gemma_shared_pool_responses",
+  "rows_kept": 2005,
+  "user_words": {
+   "transcript": "~/.claude/projects/-home-sahil-projects-json-rag/a03439ff-19a3-4730-8a49-d2c2e0c5ca64.jsonl",
+   "line": 4185,
+   "words": "- remove the old gemma rows\n- resume the run but redo all the gemma rows (whatever order you prefer)\n- do not redo the other models"
+  },
+  "deleted": {
+   "what": "the superseded rows and responses, and every backup holding them",
+   "words": "delete the old gemma results and addendum 11 they're useless now"
+  }
+ }
+]

@@ -1,4 +1,5 @@
 """RFC 6901 JSON Pointers into a parsed document."""
+
 import re
 
 from pydantic import JsonValue

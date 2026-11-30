@@ -5,6 +5,7 @@ A pointer is in the minimal set when its whole subtree is covered and its parent
 containing a hit is not minimal: for a window straddling two operations it is /paths, which overlaps every
 operation of the document.
 """
+
 import json
 from bisect import bisect_left, bisect_right
 
