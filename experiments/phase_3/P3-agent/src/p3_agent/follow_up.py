@@ -31,6 +31,8 @@ from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
 from p3_agent import decision
 from p3_agent.agent_task import AgentModel, AgentRow
+from p3_agent.decision import GEMMA
+from p3_agent.recorded_run import P3_PINS
 from p3_agent.run import CAP_USD, CONVERGE_MODELS, Arm, P3Run, Pieces, Progress, Slot, Step, cap_in_force, load_rows
 from p3_agent.second_reading import HYBRID_CONVERGE, RERUNS
 from p3_agent.task_sets import TaskSets, read_task_sets
@@ -41,6 +43,9 @@ RERUNS_CAP_USD = 0.04  # inside the diagnostics budget of USD 0.05 (Addendum 11)
 RERUN_MAX_TOKENS = 16_384  # R1: four times the agent loop's 4,096
 MIN_STEP_SECONDS = 600.0
 PACK = "responses.jsonl.gz"
+# Addendum 11: OpenRouter lists Crusoe's gemma endpoint with its quantization unknown since 2026-11-30 (bf16 before); the
+# user ruled it fine, so the follow-ups pin gemma to Crusoe with no quantization filter, no fallbacks as before.
+FOLLOW_UP_PINS = {**P3_PINS, GEMMA: P3_PINS[GEMMA].model_copy(update={"quantization": None})}
 
 
 def screen_arm(row: decision.GradedRow) -> Arm:
@@ -256,6 +261,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         (),
         lambda: verify_corpus_script(find_main_checkout()),
         unlisted_ok=True,
+        pins=FOLLOW_UP_PINS,
     )
     if is_hybrid:
         follow = FollowUp(directory, task_sets, pieces, cap, "converge", hybrid_slots, run_rows, cost_log)

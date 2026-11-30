@@ -20,7 +20,7 @@ import argparse
 import json
 import subprocess
 import tomllib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from pathlib import Path
 
@@ -82,11 +82,13 @@ def descends(began: str, now: str) -> bool:
     return done.returncode == 0
 
 
-def listed_prices(factory: ClientFactory, api_key: str, unlisted_ok: bool) -> dict[str, ListedPrices]:
+def listed_prices(
+    factory: ClientFactory, api_key: str, unlisted_ok: bool, pins: Mapping[str, Pin] = P3_PINS
+) -> dict[str, ListedPrices]:
     prices = {}
     for model in CONVERGE_MODELS:
         try:
-            prices[model] = factory.listed_prices(api_key, model, pin=P3_PINS[model])
+            prices[model] = factory.listed_prices(api_key, model, pin=pins[model])
         except PinNotListed:
             if not unlisted_ok:
                 raise
@@ -102,11 +104,13 @@ def build_pieces(
     preflight: Sequence[PreflightStep],
     verify_corpus: Callable[[], Sequence[str]],
     unlisted_ok: bool = False,
+    pins: Mapping[str, Pin] = P3_PINS,
 ) -> Pieces:
     """The pieces of the recorded run in `directory` over the frozen `task_sets` (`task_sets.read_task_sets`) and the
     corpus at `corpus`. `cost_log` is the run's, given to P3Run too, so the embedder's spend counts against its cap.
     A model whose pin OpenRouter does not list refuses the pieces (PinNotListed), unless `unlisted_ok`: it then has no
-    listed price, and a follow-up (`follow_up`) pauses before its slots (Addendum 11)."""
+    listed price, and a follow-up (`follow_up`) pauses before its slots (Addendum 11). `pins` are the run's pins unless a
+    follow-up gives its own (Addendum 11: gemma on Crusoe, its quantization unrecorded)."""
     factory = ClientFactory("w-guru", cost_log)  # W-GURU, W-BIG and W-SOC are all open data
     config = Config.model_validate(tomllib.loads((CARD / "card.toml").read_text(encoding="utf-8")))
     recheck = config.recheck
@@ -154,7 +158,7 @@ def build_pieces(
 
     def connect(model: str, log: CostLog, responses: ResponseCache) -> AgentModel:
         return ClientFactory("w-guru", log).pinned_llm(
-            api_key=api_key, model=model, cache=responses, is_agent=True, pin=P3_PINS[model]
+            api_key=api_key, model=model, cache=responses, is_agent=True, pin=pins[model]
         )
 
     @cache
@@ -185,7 +189,7 @@ def build_pieces(
         end = RunEnd(
             config=json.dumps(task_sets),
             model_revisions={
-                **{model: f"{pin.provider} {pin.quantization or 'any quantization'}" for model, pin in P3_PINS.items()},
+                **{model: f"{pin.provider} {pin.quantization or 'any quantization'}" for model, pin in pins.items()},
                 recheck.model: recheck.revision,
             },
             cost_usd=0.0,
@@ -206,7 +210,7 @@ def build_pieces(
         run_stage_3a=run_stage,
         connect=connect,
         prepare=prepare,
-        prices=listed_prices(factory, api_key, unlisted_ok),
+        prices=listed_prices(factory, api_key, unlisted_ok, pins),
         grader=PlanGrader(harnesses["w-guru"], queries, harnesses),
         build_manifest=describe_run,
         write_verdict=lambda run: write_verdict([str(run)]),
