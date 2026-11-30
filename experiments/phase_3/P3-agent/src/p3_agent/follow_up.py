@@ -13,8 +13,8 @@ changes and no call of the run is paid for again:
 Each goes through the run's machinery (`P3Run`): the free run-start checks before any paid call, its own cost log under
 its own cap, the run's stage limits (never under 10 minutes) and pauses, and a resume that answers every call already
 made from its own response cache. There is no preflight: the follow-ups send what the run's preflight already bounded.
-R1 and R2 replay from a response cache seeded with the run's replies (results/response_cache.jsonl.gz); every seeded reply
-is removed again after the re-runs, so the directory keeps only what they paid for, packed as response_cache.jsonl.gz (P2's name)."""
+R1 and R2 replay from the run's own replies: the follow-up's response cache reads results/response_cache.jsonl.gz as
+a seed and never writes it, so the follow-up's own pack keeps only what it paid for."""
 
 import argparse
 import gzip
@@ -26,7 +26,7 @@ from jsonrag.run_start import RunStartFailed, check_run_start
 from jsonrag.stage_limits import RunPaused, StageLimits, wall_clock_limit
 from jsonrag_eval import pinned
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.pinned import Completion
+from jsonrag_eval.pinned import CACHE_PACK, Completion
 from jsonrag_eval.spend import CostLog, SpendCapReached
 from p2_assembly.recorded_run import read_last_paid_at, wait_for_settlement
 from p3_agent import decision
@@ -42,7 +42,6 @@ HYBRID_CAP_USD = 1.00  # S2 projected at about USD 0.37 of OpenRouter credit (Ad
 RERUNS_CAP_USD = 0.04  # inside the diagnostics budget of USD 0.05 (Addendum 11)
 RERUN_MAX_TOKENS = 16_384  # R1: four times the agent loop's 4,096
 MIN_STEP_SECONDS = 600.0
-PACK = "response_cache.jsonl.gz"
 # Addendum 11: OpenRouter lists Crusoe's gemma endpoint with its quantization unknown since 2026-11-30 (bf16 before); the
 # user ruled it fine, so the follow-ups pin gemma to Crusoe with no quantization filter, no fallbacks as before.
 FOLLOW_UP_PINS = {**P3_PINS, GEMMA: P3_PINS[GEMMA].model_copy(update={"quantization": None})}
@@ -90,8 +89,11 @@ class FollowUp(P3Run):
         cost_log: CostLog,
         wrap: Callable[[str, AgentModel], AgentModel] | None = None,
         report: Callable[[str], None] = print,
+        seeds: Sequence[Path] = (),
     ) -> None:
-        super().__init__(directory, task_sets, pieces, cap, report=report, cost_log=cost_log, may_move_commit=True)
+        super().__init__(
+            directory, task_sets, pieces, cap, report=report, cost_log=cost_log, may_move_commit=True, cache_seeds=seeds
+        )
         self.follow_step: Step = step
         self.follow_slots = list(slots(self))
         self.priced_by = priced_by
@@ -140,6 +142,7 @@ class FollowUp(P3Run):
             self.save_manifest("complete")
             status = decision.RunStatus(state="complete", commit=self.manifest.commit)
             (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
+            self.cache.pack()
             return status
         except (RunPaused, SpendCapReached) as stop:
             return self.pause(stop)
@@ -173,54 +176,13 @@ def is_cut(row: decision.GradedRow) -> bool:
 
 def find_cut(results: Path, rows: Sequence[decision.GradedRow]) -> set[tuple[str, str, str]]:
     """The run's rows whose final reply is a cached reply that stopped at max_tokens (finish reason length)."""
-    with gzip.open(results / PACK, "rt", encoding="utf-8") as pack:
+    with gzip.open(results / CACHE_PACK, "rt", encoding="utf-8") as pack:
         cut = {
             reply["content"]
             for line in pack
             if (reply := json.loads(line)["reply"]).get("finish_reason") == "length" and not reply.get("tool_calls")
         }
     return {(row.grade.cell, row.agent.model, row.grade.task) for row in rows if row.agent.plan in cut}
-
-
-def run_reply_ids(results: Path) -> set[str]:
-    with gzip.open(results / PACK, "rt", encoding="utf-8") as pack:
-        return {json.loads(line)["id"] for line in pack}
-
-
-def seed_cache(results: Path, responses: Path) -> None:
-    """Writes the run's replies into the follow-up's response cache, where a resume finds them again."""
-    responses.mkdir(parents=True, exist_ok=True)
-    with gzip.open(results / PACK, "rt", encoding="utf-8") as pack:
-        for line in pack:
-            entry = json.loads(line)
-            path = responses / f"{entry['id']}.json"
-            if not path.exists():
-                path.write_text(json.dumps(entry["reply"]), encoding="utf-8")
-
-
-def unseed_and_pack(results: Path, responses: Path) -> int:
-    """Removes every reply that is the run's (seeded, or a turn the run had already paid for), then packs what the
-    follow-up paid for."""
-    for name in run_reply_ids(results):
-        (responses / f"{name}.json").unlink(missing_ok=True)
-    return pack_cache(responses)
-
-
-def pack_cache(responses: Path) -> int:
-    files = sorted(responses.glob("*.json"))
-    pack = responses.parent / PACK
-    with gzip.open(pack, "wt", encoding="utf-8") as out:
-        for path in files:
-            out.write(json.dumps({"id": path.stem, "reply": json.loads(path.read_text(encoding="utf-8"))}) + "\n")
-    with gzip.open(pack, "rt", encoding="utf-8") as back:
-        read = {entry["id"]: entry["reply"] for entry in map(json.loads, back)}
-    for path in files:
-        if read[path.stem] != json.loads(path.read_text(encoding="utf-8")):
-            raise SystemExit(f"{pack} does not read back {path.name}; nothing removed")
-    for path in files:
-        path.unlink()
-    responses.rmdir()
-    return len(files)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -267,7 +229,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         follow = FollowUp(directory, task_sets, pieces, cap, "converge", hybrid_slots, run_rows, cost_log)
     else:
         CUT.update(find_cut(RESULTS, run_rows))
-        seed_cache(RESULTS, directory / "responses")
         follow = FollowUp(
             directory,
             task_sets,
@@ -278,10 +239,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             run_rows,
             cost_log,
             wrap=lambda model, client: SendCutAgain(client),
-        )
-        (directory / "slots.json").write_text(
-            json.dumps([[*slot.key, slot.arm.tag or f"{slot.arm.name}:{slot.model}"] for slot in follow.follow_slots])
-            + "\n"
+            seeds=(RESULTS / CACHE_PACK,),
         )
     try:
         status = follow.run()
@@ -289,8 +247,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(str(refused)) from refused
     if status.state != "complete":
         raise SystemExit(f"{status.state} at {status.stage}: {status.reason}")
-    kept = pack_cache(directory / "responses") if is_hybrid else unseed_and_pack(RESULTS, directory / "responses")
-    print(f"complete; commit {status.commit}; logged USD {cost_log.total:.4f}; {kept} replies packed in {PACK}")
+    print(f"complete; commit {status.commit}; logged USD {cost_log.total:.4f}; replies packed in {CACHE_PACK}")
 
 
 if __name__ == "__main__":

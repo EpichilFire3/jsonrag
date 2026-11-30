@@ -220,11 +220,13 @@ class P3Run:
         report: Callable[[str], None] = print,
         cost_log: CostLog | None = None,
         may_move_commit: bool = False,
+        cache_seeds: Sequence[Path] = (),
     ) -> None:
         """`cap` is the cap in force: with none given, the manifest's cap in a directory that holds one, else CAP_USD
         (`cap_in_force`). `cost_log` is given when the pieces log into it too (the recorded run's embedder), and is then
         the directory's cost log under that cap. With `may_move_commit` a resume may run at a commit that descends from
-        the one the run last ran at, and the move is recorded in the manifest (Addendum 9)."""
+        the one the run last ran at, and the move is recorded in the manifest (Addendum 9). `cache_seeds` are other
+        caches' packs the run's response cache reads and never writes."""
         directory.mkdir(parents=True, exist_ok=True)
         cap = cap_in_force(directory, cap)
         self.directory = directory
@@ -238,8 +240,10 @@ class P3Run:
         self.may_move_commit = may_move_commit
         if (self.cost_log.path, self.cost_log.hard_cap) != (directory / COST_LOG, cap):
             raise ValueError(f"the run's cost log is {directory / COST_LOG} under USD {cap:.2f}")
-        cache = ResponseCache(directory / "responses")
-        self.models = {model: pieces.connect(model, self.cost_log, cache) for model in CONVERGE_MODELS}
+        # The run directory holds its replies as response_cache.jsonl, packed when the run completes; `cache_seeds` are
+        # another run's packs a follow-up replays from, read and never written (Addendum 11).
+        self.cache = ResponseCache(directory, cache_seeds)
+        self.models = {model: pieces.connect(model, self.cost_log, self.cache) for model in CONVERGE_MODELS}
         self.rows = load_rows(directory / ROWS)
         self.resumed: StageLimits | None = None
         self.is_checked = False
@@ -655,4 +659,5 @@ class P3Run:
         self.save_manifest("complete")
         status = decision.RunStatus(state="complete", commit=self.manifest.commit)
         (self.directory / STATUS).write_text(status.model_dump_json(indent=1) + "\n")
+        self.cache.pack()
         self.pieces.write_verdict(self.directory)

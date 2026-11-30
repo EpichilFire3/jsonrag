@@ -2,10 +2,13 @@
 settings, the on-disk response cache a paused run resumes from, and the pause itself. Spec requirements
 18 and 35 to 39."""
 
+import fcntl
+import gzip
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from pydantic import JsonValue
@@ -142,26 +145,98 @@ class Completion(Frozen):
     from_cache: bool = False
 
 
-class ResponseCache:
-    """One file per accepted reply, keyed by the endpoint, the full request body and a tag. The tag is never sent: it
-    lets a call that repeats another's request, the A/A repeat, be stored and looked up on its own."""
+CACHE_LOG = "response_cache.jsonl"  # the live cache: one line per accepted reply, {"id": <key>, "reply": <Completion>}
+CACHE_PACK = f"{CACHE_LOG}.gz"  # the same lines packed when a run ends, P2's results/response_cache.jsonl.gz
+KEY = re.compile(r"[0-9a-f]{64}")
 
-    def __init__(self, directory: Path):
+
+class ResponseCache:
+    """Accepted replies, keyed by the endpoint, the full request body and a tag. The tag is never sent: it lets a call
+    that repeats another's request, the A/A repeat, be stored and looked up on its own.
+
+    `directory` holds the cache as JSON Lines: response_cache.jsonl, one line appended per reply as it is accepted, and
+    response_cache.jsonl.gz, those lines packed when a run ends (`pack`). Both are read, and so are the one-file-per-reply
+    entries (<key>.json) an older cache wrote. `seeds` are other caches' packs or logs, read and never written, so a
+    re-run replays another run's replies (P3 Addendum 11). A run is one process calling in sequence; each append also
+    takes an exclusive lock on the log, so a second process on the same cache cannot interleave a line. A line a crash
+    cut short is dropped when the cache opens, so the next append starts a line of its own and no half entry is
+    trusted."""
+
+    def __init__(self, directory: Path, seeds: Sequence[Path] = ()):
         self._directory = directory
         directory.mkdir(parents=True, exist_ok=True)
+        self._log = directory / CACHE_LOG
+        self._seeded: dict[str, JsonValue] = {}
+        for seed in seeds:
+            self._seeded.update(self._read(seed))
+        self._own: dict[str, JsonValue] = {
+            path.stem: json.loads(path.read_text(encoding="utf-8")) for path in self._legacy_files()
+        }
+        self._own.update(self._read(directory / CACHE_PACK))
+        self._drop_cut_line()
+        self._own.update(self._read(self._log))
+
+    def _key(self, url: str, body: Mapping[str, JsonValue], tag: str) -> str:
+        parts = [url, body, tag] if tag else [url, body]  # an untagged call keeps the key it had before tags existed
+        return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
     def _path(self, url: str, body: Mapping[str, JsonValue], tag: str) -> Path:
-        parts = [url, body, tag] if tag else [url, body]  # an untagged call keeps the key it had before tags existed
-        key = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
-        return self._directory / f"{key}.json"
+        """The file an older cache kept the reply in; its stem is the key."""
+        return self._directory / f"{self._key(url, body, tag)}.json"
+
+    def _legacy_files(self) -> list[Path]:
+        return sorted(path for path in self._directory.glob("*.json") if KEY.fullmatch(path.stem))
+
+    @staticmethod
+    def _read(path: Path) -> dict[str, JsonValue]:
+        """The entries of a log or a pack; a last line with no newline (cut by a crash) is left out."""
+        if not path.exists():
+            return {}
+        is_packed = ".gz" in path.suffixes  # a pack, or a pack being written (.gz.partial)
+        entries: dict[str, JsonValue] = {}
+        with gzip.open(path, "rt", encoding="utf-8") if is_packed else path.open(encoding="utf-8") as lines:
+            for line in lines:
+                if not line.endswith("\n"):
+                    break
+                entry = json.loads(line)
+                entries[entry["id"]] = entry["reply"]
+        return entries
+
+    def _drop_cut_line(self) -> None:
+        if not self._log.exists():
+            return
+        data = self._log.read_bytes()
+        if data and not data.endswith(b"\n"):
+            self._log.write_bytes(data[: data.rfind(b"\n") + 1])
 
     def get(self, url: str, body: Mapping[str, JsonValue], tag: str = "") -> Completion | None:
-        path = self._path(url, body, tag)
-        return Completion.model_validate_json(path.read_text()) if path.exists() else None
+        key = self._key(url, body, tag)
+        reply = self._own.get(key, self._seeded.get(key))
+        return None if reply is None else Completion.model_validate(reply)
 
     def put(self, url: str, body: Mapping[str, JsonValue], completion: Completion, tag: str = "") -> None:
-        path = self._path(url, body, tag)
-        # A crash between write and rename leaves no half-written entry for a resume to trust.
-        partial = path.with_suffix(".partial")
-        partial.write_text(completion.model_dump_json())
-        os.replace(partial, path)
+        key = self._key(url, body, tag)
+        reply = json.loads(completion.model_dump_json())
+        line = json.dumps({"id": key, "reply": reply}) + "\n"
+        with self._log.open("a", encoding="utf-8") as log:
+            fcntl.flock(log, fcntl.LOCK_EX)
+            log.write(line)
+        self._own[key] = reply
+
+    def pack(self) -> int:
+        """Packs this cache's own replies (never a seed's) into response_cache.jsonl.gz and removes the log and any
+        older one-file entries once the pack reads back equal; the number of replies packed."""
+        if not self._own:
+            return 0
+        pack, partial = self._directory / CACHE_PACK, self._directory / f"{CACHE_PACK}.partial"
+        with gzip.open(partial, "wt", encoding="utf-8") as out:
+            for key, reply in self._own.items():
+                out.write(json.dumps({"id": key, "reply": reply}) + "\n")
+        if self._read(partial) != self._own:
+            partial.unlink()
+            raise OSError(f"{partial} does not read back the cache's replies; nothing removed")
+        os.replace(partial, pack)
+        self._log.unlink(missing_ok=True)
+        for path in self._legacy_files():
+            path.unlink()
+        return len(self._own)
