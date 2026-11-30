@@ -32,7 +32,7 @@ The grader fixes (`FixedPlanGrader`), both found by the 20-row by-eye check afte
                      dropped when the selftest builds none. Presence is still checked; bodies are not touched.
 
 Phase 0's grader itself is unchanged. `python -m p3_agent.second_reading <results>` writes second_reading.jsonl in the
-run directory over the run's rows and the hybrid converge follow-up's (`follow_up`); `--verify` regrades and checks the
+run directory over the run's rows and the hybrid converge follow-up's (results_hybrid_converge/ beside it) (`follow_up`); `--verify` regrades and checks the
 file is what the rows give."""
 
 import argparse
@@ -59,8 +59,8 @@ from p3_agent.decision import (
 from p3_agent.plan_grading import PRIMARY_LIMIT, AgentOutcome, Plan, PlanGrade, PlanGrader, PlanRequest
 
 SECOND_READING = "second_reading.jsonl"
-HYBRID_CONVERGE = "hybrid_converge"  # the follow-up's run directory, inside the results directory
-RERUNS = "reruns"  # the diagnostic re-runs' directory, inside the results directory; never decides
+HYBRID_CONVERGE = "results_hybrid_converge"  # the follow-up's run directory, beside the results directory
+RERUNS = "results_reruns"  # the diagnostic re-runs' directory, beside the results directory; never decides
 
 Reading = Literal[
     "as sent", "extracted", "closed", "closer inserted", "quoted", "unparseable", "prose only", "no reply"
@@ -343,7 +343,7 @@ def build(run: Path) -> tuple[str, str]:
     fixed = FixedPlanGrader(harnesses["w-guru"], queries, harnesses)
     sources: list[tuple[Source, GradedRow]] = [
         *(("run", row) for row in read_rows(run / ROWS)),
-        *(("hybrid converge", row) for row in read_rows(run / HYBRID_CONVERGE / ROWS)),
+        *(("hybrid converge", row) for row in read_rows(run.parent / HYBRID_CONVERGE / ROWS)),
     ]
     seconds = regrade(sources, repaired, fixed)
     text = "".join(second.model_dump_json() + "\n" for second in seconds)

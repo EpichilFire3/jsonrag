@@ -9,8 +9,8 @@ run directory and checks that the written VERDICT.md is what they give, with no 
     python -m p3_agent.verdict <run directory> --verify   exit 1 when VERDICT.md is not reproduced
 
 The run directory holds graded_rows.jsonl, status.json (RunStatus), manifest.json (the run's manifest: `Manifest`), the
-cost log, cost_log.tsv, and stage 3a's results under stage_3a/; and, when a model ran on the user's own provider key,
-byok_costs.json (`ByokSpend`)."""
+cost log, cost_log.tsv, and stage 3a's results under stage_3a/. When a model ran on the user's own provider key, the
+manifest's `byok` holds what it billed there."""
 
 import argparse
 import math
@@ -54,7 +54,6 @@ STATUS = "status.json"
 MANIFEST = "manifest.json"
 COST_LOG = "cost_log.tsv"
 POSTERITY = "posterity.json"
-BYOK = "byok_costs.json"  # spend billed to the user's own provider key, written after the run (ByokSpend)
 STAGE_3A = "stage_3a"  # the directory stage 3a writes stage_3a.json in
 TOOL_CELLS = ("explicit", "card+tools", "hybrid", "retriever-tool", POINTERS)
 STYLES: tuple[tuple[str, Callable[[GradedRow], bool]], ...] = (
@@ -72,12 +71,29 @@ class CommitMove(Frozen):
     rows: int
 
 
+class Byok(Frozen):
+    """Spend billed to the user's own key at `provider` through OpenRouter (BYOK), which OpenRouter logs at cost 0, so the
+    cost log and the balance leave it out. `usd` is OpenRouter's own figure for the run (its byok_usage for the key over
+    the run, less any diagnostic call made on it); the verdict splits it over `model`'s rows by their tokens at the
+    provider's listed prices (USD per token), less what OpenRouter billed for them, scaled to `usd`. `source` says how it
+    was read."""
+
+    provider: str
+    model: str
+    usd: float
+    prompt_price: float
+    completion_price: float
+    source: str
+
+
 class Manifest(RunManifest):
     """The P3 run's manifest: the contract's, with the spend cap in force (as p2_assembly's Manifest has). `commit` is
-    the commit the run began at; `commit_moves` the resumes at later commits, in order."""
+    the commit the run began at; `commit_moves` the resumes at later commits, in order; `byok` what the run billed to a
+    key of the user's own, added after the run when it did."""
 
     cap_usd: float
     commit_moves: tuple[CommitMove, ...] = ()
+    byok: Byok | None = None
 
 
 class Posterity(Frozen):
@@ -88,37 +104,15 @@ class Posterity(Frozen):
     detail: str = ""
 
 
-class ByokRow(Frozen):
-    """One graded row's share of the spend billed to the user's own provider key."""
-
-    stage: str
-    label: str
-    task: str
-    is_repeat: bool
-    usd: float
-
-
-class ByokSpend(Frozen):
-    """Spend billed to the user's own key at `provider` through OpenRouter (BYOK), which OpenRouter logs at cost 0, so the
-    cost log and the balance leave it out. `usd` is OpenRouter's own figure for the run (its byok_usage for the key, less
-    any diagnostic call made on it), `rows` its split over `model`'s rows; `source` says how it was read and split."""
-
-    provider: str
-    model: str
-    usd: float
-    source: str
-    rows: tuple[ByokRow, ...]
-
-
 class Spend(Frozen):
     """What the run spent: the cost log's total, the cap and the OpenRouter balance either side of the run, and what it
-    billed to a key of the user's own, when it did (`BYOK`, written after the run)."""
+    billed to a key of the user's own, when it did (the manifest's `byok`)."""
 
     cap_usd: float
     logged_usd: float
     credit_before: float
     credit_after: float
-    byok: ByokSpend | None = None
+    byok: Byok | None = None
 
 
 class SecondView(NamedTuple):
@@ -439,27 +433,34 @@ def _report_providers_spend(rows: Sequence[GradedRow], spend: Spend) -> list[str
             f"{spend.credit_after:.4f}: the balance fell by USD {fall:.4f}, USD {fall - spend.logged_usd:+.4f} against "
             "the cost log."
         ),
-        *_report_byok(spend.byok),
+        *_report_byok(spend.byok, rows),
     ]
 
 
-def _report_byok(byok: ByokSpend | None) -> list[str]:
+def _report_byok(byok: Byok | None, rows: Sequence[GradedRow]) -> list[str]:
     if byok is None:
         return []
     stages: dict[str, float] = defaultdict(float)
-    for row in byok.rows:
-        stages[row.stage] += row.usd
+    for row in rows:
+        if row.agent.model == byok.model:
+            agent = row.agent
+            stages[row.stage] += (
+                agent.prompt_tokens * byok.prompt_price + agent.output_tokens * byok.completion_price - agent.cost
+            )
+    listed = sum(stages.values())
+    scale = byok.usd / listed if listed else 0.0
     return [
         "",
         *_table(
             ("stage", f"{_short(byok.model)} billed to the user's own {byok.provider} key, USD"),
-            ((s, f"{usd:.4f}") for s, usd in sorted(stages.items())),
+            ((s, f"{usd * scale:.4f}") for s, usd in sorted(stages.items())),
         ),
         "",
         (
             f"{_short(byok.model)} ran on the user's own {byok.provider} key through OpenRouter (BYOK): "
             f"USD {byok.usd:.4f} billed there, outside the cost log and the balance, which log those calls at USD 0. "
-            f"{byok.source}"
+            f"{byok.source} Its split over the stages is each row's tokens at {byok.provider}'s listed price, scaled "
+            "to that figure."
         ),
     ]
 
@@ -756,7 +757,7 @@ def _report_second(view: SecondView, rows: Sequence[GradedRow], status: RunStatu
                 f"{spend.logged_usd:.4f} under its cap USD {spend.cap_usd:.2f}; balance USD {spend.credit_before:.4f} "
                 f"before and USD {spend.credit_after:.4f} after."
             ),
-            *_report_byok(spend.byok),
+            *_report_byok(spend.byok, view.hybrid_rows),
             "",
         ]
     else:
@@ -825,7 +826,7 @@ def _report_reruns(reruns: Reruns, rows: Sequence[GradedRow]) -> list[str]:
     spend = reruns.spend
     return [
         (
-            "Addendum 11's diagnostic re-runs, in results/reruns/: R1 the two screen replies that stopped at max_tokens "
+            "Addendum 11's diagnostic re-runs, in results_reruns/: R1 the two screen replies that stopped at max_tokens "
             "4,096, their tasks replayed from the run's own replies and the cut reply sent again at 16,384; R2 the two "
             "screen tasks whose tool call the provider rejected, replayed the same way and the rejected call sent again "
             "unchanged; R3 the posterity rows its wall clock cut. They decide nothing and no table above counts them."
@@ -927,7 +928,7 @@ def read_run(run: Path) -> tuple[list[GradedRow], RunStatus, Spend, tuple[Choice
         logged_usd=CostLog(run / COST_LOG, manifest.cap_usd).total,
         credit_before=manifest.credit_before,
         credit_after=manifest.credit_after,
-        byok=ByokSpend.model_validate_json((run / BYOK).read_text(encoding="utf-8")) if (run / BYOK).exists() else None,
+        byok=manifest.byok,
     )
     status = RunStatus.model_validate_json((run / STATUS).read_text(encoding="utf-8"))
     return [GradedRow.model_validate_json(line) for line in lines if line], status, spend, read_choices(run)
@@ -945,12 +946,12 @@ def read_second_view(run: Path) -> SecondView | None:
     seconds = read_second(run)
     if not seconds:
         return None
-    rows, status, spend = read_follow_up(run / HYBRID_CONVERGE)
+    rows, status, spend = read_follow_up(run.parent / HYBRID_CONVERGE)
     return SecondView(seconds, rows, status, spend)
 
 
 def read_reruns(run: Path) -> Reruns | None:
-    rows, _, spend = read_follow_up(run / RERUNS)
+    rows, _, spend = read_follow_up(run.parent / RERUNS)
     return Reruns(rows, spend) if rows else None
 
 

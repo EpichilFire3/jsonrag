@@ -1,11 +1,11 @@
-"""Addendum 11's follow-ups of the P3 run, each a run of its own in a directory inside results/, so no file of the run
+"""Addendum 11's follow-ups of the P3 run, each a run of its own in a directory beside results/, so no file of the run
 changes and no call of the run is paid for again:
 
     python -m p3_agent.follow_up hybrid-converge [--cap USD]
-        hybrid, unquoted, on converge's 200 tasks on the three converge models, in results/hybrid_converge/. Its rows
+        hybrid, unquoted, on converge's 200 tasks on the three converge models, in results_hybrid_converge/. Its rows
         are converge rows labelled hybrid; the second reading (`second_reading`) decides with them, the first never.
     python -m p3_agent.follow_up reruns [--cap USD]
-        the diagnostic re-runs, in results/reruns/, deciding nothing and counted nowhere: R1 the screen replies that
+        the diagnostic re-runs, in results_reruns/, deciding nothing and counted nowhere: R1 the screen replies that
         stopped at max_tokens, their task replayed from the run's own replies and the cut reply sent again at 16,384
         tokens; R2 the screen tasks whose tool call the provider rejected, replayed the same way and the rejected call
         sent again unchanged; R3 the posterity rows its wall clock cut, run as posterity runs them.
@@ -13,8 +13,8 @@ changes and no call of the run is paid for again:
 Each goes through the run's machinery (`P3Run`): the free run-start checks before any paid call, its own cost log under
 its own cap, the run's stage limits (never under 10 minutes) and pauses, and a resume that answers every call already
 made from its own response cache. There is no preflight: the follow-ups send what the run's preflight already bounded.
-R1 and R2 replay from a response cache seeded with the run's replies (results/responses.jsonl.gz); every seeded reply
-is removed again after the re-runs, so the directory keeps only what they paid for, packed as responses.jsonl.gz."""
+R1 and R2 replay from a response cache seeded with the run's replies (results/response_cache.jsonl.gz); every seeded reply
+is removed again after the re-runs, so the directory keeps only what they paid for, packed as response_cache.jsonl.gz (P2's name)."""
 
 import argparse
 import gzip
@@ -42,7 +42,7 @@ HYBRID_CAP_USD = 1.00  # S2 projected at about USD 0.37 of OpenRouter credit (Ad
 RERUNS_CAP_USD = 0.04  # inside the diagnostics budget of USD 0.05 (Addendum 11)
 RERUN_MAX_TOKENS = 16_384  # R1: four times the agent loop's 4,096
 MIN_STEP_SECONDS = 600.0
-PACK = "responses.jsonl.gz"
+PACK = "response_cache.jsonl.gz"
 # Addendum 11: OpenRouter lists Crusoe's gemma endpoint with its quantization unknown since 2026-11-30 (bf16 before); the
 # user ruled it fine, so the follow-ups pin gemma to Crusoe with no quantization filter, no fallbacks as before.
 FOLLOW_UP_PINS = {**P3_PINS, GEMMA: P3_PINS[GEMMA].model_copy(update={"quantization": None})}
@@ -232,7 +232,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--cap", type=float, default=None, help="the follow-up's cap (default: its own)")
     arguments = parser.parse_args(argv)
     is_hybrid = arguments.which == "hybrid-converge"
-    directory = RESULTS / (HYBRID_CONVERGE if is_hybrid else RERUNS)
+    directory = RESULTS.parent / (HYBRID_CONVERGE if is_hybrid else RERUNS)
     run_rows = load_rows(RESULTS / ROWS)
     spent = Manifest.model_validate_json((RESULTS / MANIFEST).read_text()).cost_usd
     default = HYBRID_CAP_USD if is_hybrid else RERUNS_CAP_USD
