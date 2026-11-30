@@ -110,10 +110,18 @@ class PlanGrader:
         harness = self.harnesses[query.workload]
         return harness.is_valid(Phase0Task(query.id, query.doc, (request.method, request.path), ""), reply)
 
+    def read_plan(self, reply: str | None) -> Plan | None:
+        """The plan a final reply holds; phase 0's strict parse here, a lenient reading in a subclass."""
+        return parse_plan(self.phase_0, reply)
+
+    def target(self, query: Query, request: PlanRequest) -> PlanRequest:
+        """The request as it is matched to a gold operation and graded: as written here; a subclass may normalise it."""
+        return request
+
     def grade(self, outcome: AgentOutcome) -> PlanGrade:
         query = self.queries[outcome.task]
-        plan = parse_plan(self.phase_0, outcome.plan)
-        requests = plan.requests if plan else []
+        plan = self.read_plan(outcome.plan)
+        requests = [self.target(query, r) for r in plan.requests] if plan else []
         golds = [{(op.method, op.path) for op in gold.operations} for gold in query.gold]
         aimed = [{i for i, ops in enumerate(golds) if (r.method.upper(), r.path) in ops} for r in requests]
         valid = [{i for i in hits if self.is_valid(query, r)} for r, hits in zip(requests, aimed, strict=True)]

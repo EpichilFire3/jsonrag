@@ -308,9 +308,12 @@ def decide_screen(rows: Sequence[GradedRow]) -> ScreenDecision:
     return ScreenDecision(lead, pooled, tuple(contrasts), eliminated, best if is_carried else None, pointers)
 
 
-def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> ConvergeDecision:
+def decide_converge(
+    rows: Sequence[GradedRow], screen: ScreenDecision, *, with_minified: bool = True
+) -> ConvergeDecision:
     """Requirements 28 to 31 and 72 over the converge rows. The rows are the anchor (the lead, unquoted), the lead in
-    minified, the runner-up when carried and the anchor's repeat."""
+    minified, the runner-up when carried and the anchor's repeat. Without `with_minified` the lead's minified cell is no
+    challenger (Addendum 11's second reading, whose lead never ran minified); the rest of the rule is unchanged."""
     anchor, minified, runner = screen.lead, screen.lead + MINIFIED_SUFFIX, screen.runner_up
     index = index_rows(rows, "converge")
 
@@ -320,7 +323,7 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
     def big(row: GradedRow) -> bool:
         return row.workload == "w-big"
 
-    challengers = [minified, *([runner] if runner else [])]
+    challengers = [*([minified] if with_minified else []), *([runner] if runner else [])]
     contrasts = [
         c
         for model in (*LARGE_MODELS, GPT_OSS)
@@ -329,7 +332,7 @@ def decide_converge(rows: Sequence[GradedRow], screen: ScreenDecision) -> Conver
     seen = {(c.subject, c.model): c.outcome for c in contrasts}
     out = tuple(label for label in challengers if any(seen[label, m] == "clearly worse" for m in LARGE_MODELS))
     # Requirement 29: minified stands in the ranking only by being clearly better on both DeepSeek and Gemma.
-    is_minified_in = all(seen[minified, m] == "clearly better" for m in LARGE_MODELS)
+    is_minified_in = with_minified and all(seen[minified, m] == "clearly better" for m in LARGE_MODELS)
     pool = [anchor, *(c for c in challengers if c not in out and (c != minified or is_minified_in))]
 
     def rank(models: Sequence[str], labels: Sequence[str]) -> list[str]:
