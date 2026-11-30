@@ -31,7 +31,7 @@ from jsonrag.openapi import OpenApiAdapter
 from jsonrag.preflight import PreflightStep
 from jsonrag.remote import ProviderPreferences
 from jsonrag.run_start import RunStartFailed, draw_drift_texts
-from jsonrag_eval.clients import ClientFactory
+from jsonrag_eval.clients import ClientFactory, ListedPrices, PinNotListed
 from jsonrag_eval.pinned import PINS, Pin, ResponseCache
 from jsonrag_eval.queries import load_queries
 from jsonrag_eval.runs import RunEnd, build_manifest, check_recordable
@@ -82,6 +82,17 @@ def descends(began: str, now: str) -> bool:
     return done.returncode == 0
 
 
+def listed_prices(factory: ClientFactory, api_key: str, unlisted_ok: bool) -> dict[str, ListedPrices]:
+    prices = {}
+    for model in CONVERGE_MODELS:
+        try:
+            prices[model] = factory.listed_prices(api_key, model, pin=P3_PINS[model])
+        except PinNotListed:
+            if not unlisted_ok:
+                raise
+    return prices
+
+
 def build_pieces(
     directory: Path,
     task_sets: TaskSets,
@@ -90,9 +101,12 @@ def build_pieces(
     cost_log: CostLog,
     preflight: Sequence[PreflightStep],
     verify_corpus: Callable[[], Sequence[str]],
+    unlisted_ok: bool = False,
 ) -> Pieces:
     """The pieces of the recorded run in `directory` over the frozen `task_sets` (`task_sets.read_task_sets`) and the
-    corpus at `corpus`. `cost_log` is the run's, given to P3Run too, so the embedder's spend counts against its cap."""
+    corpus at `corpus`. `cost_log` is the run's, given to P3Run too, so the embedder's spend counts against its cap.
+    A model whose pin OpenRouter does not list refuses the pieces (PinNotListed), unless `unlisted_ok`: it then has no
+    listed price, and a follow-up (`follow_up`) pauses before its slots (Addendum 11)."""
     factory = ClientFactory("w-guru", cost_log)  # W-GURU, W-BIG and W-SOC are all open data
     config = Config.model_validate(tomllib.loads((CARD / "card.toml").read_text(encoding="utf-8")))
     recheck = config.recheck
@@ -192,7 +206,7 @@ def build_pieces(
         run_stage_3a=run_stage,
         connect=connect,
         prepare=prepare,
-        prices={model: factory.listed_prices(api_key, model, pin=P3_PINS[model]) for model in CONVERGE_MODELS},
+        prices=listed_prices(factory, api_key, unlisted_ok),
         grader=PlanGrader(harnesses["w-guru"], queries, harnesses),
         build_manifest=describe_run,
         write_verdict=lambda run: write_verdict([str(run)]),
