@@ -332,6 +332,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "huggingface-hub" },
+    { name = "jsonschema" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "pydantic" },
@@ -357,6 +358,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "huggingface-hub", specifier = ">=2.4.0" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "numpy", specifier = ">=2.5" },
     { name = "onnxruntime", specifier = ">=1.31.1" },
     { name = "pydantic", specifier = ">=2.14" },
