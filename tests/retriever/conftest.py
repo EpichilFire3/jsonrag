@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from jsonrag.openapi import OpenApiAdapter
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.validation import CoercionDiagnostic
 
@@ -41,6 +42,8 @@ DOCUMENTS = {
 }
 
 RETRIEVERS = {"2.0": Swagger20Retriever, "3.0": OpenAPI30Retriever, "3.1": OpenAPI31Retriever}
+
+ORIGINAL_SHA = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
 
 W_BIG_DOCUMENTS = ("github_api.github.com.json", "kubernetes_swagger.json", "stripe_spec3.json")
 YAML_VERSION = re.compile(r"""^["']?(?:swagger|openapi)["']?\s*:\s*["']?(\d+\.\d+)""", re.MULTILINE)
@@ -72,6 +75,17 @@ def list_coercions():
         return sorted(((entry.pointer, entry.original, entry.coerced) for entry in coercions), key=lambda row: row[0])
 
     return read
+
+
+@pytest.fixture(scope="session")
+def build_original_graph():
+    """The unit graph the experiment records build from a document. It is named "document", as a retriever names one
+    passed as text, so an operation is document#<pointer> in both."""
+
+    def build(document):
+        return OpenApiAdapter().build(copy.deepcopy(document), "document", ORIGINAL_SHA)
+
+    return build
 
 
 def list_corpus_documents(corpus):
