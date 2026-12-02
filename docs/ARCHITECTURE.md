@@ -54,7 +54,7 @@ Modules are listed at module level, not file level.
   through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
-  writers and counted by `tokens`), which `get` and `expand` return; and ranks and answers a query: `views` writes each
+  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
   primary unit's view texts from the mapping's recipes (the strings P1 embedded), `matching` embeds them through the vector
   cache (bge-base by default, only the texts the cache lacks reach the embedder), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
@@ -336,10 +336,15 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   corpus, the pinned clients and those preflight steps.
 - `scripts/export_schemas.py`: rewrites the committed schemas of both
   packages and the P1 and P2 members.
+- `scripts/benchmark.py`: the realdata benchmark (`uv run scripts/benchmark.py REPORT.md`), which builds and queries
+  github_api and stripe with bge-base, each in a process of its own, and writes a markdown report and a JSON file of
+  each scale budget against its measured value, where a build's time goes (read from the DEBUG duration lines a build
+  logs), the results pruned to their cap per workload, and direct search on W-SOC beside the default matching figures.
+  It reads cached vectors for the parity counts and never writes the shared cache.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
-  plan (`experiments.md`).
+  plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's first measured report.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; no licence
@@ -362,7 +367,7 @@ retriever loads the embedder (bge-base at its pinned revision, a Hugging
 Face download on first use) and reads and writes the shared embedding
 cache (`~/.cache/json-rag/embeddings` by default). The
 evaluation package imports the product's contracts. Other entry points
-are the schema export script, the corpus scripts
+are the schema export script, the benchmark script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
 (each declares its dependencies inline), and each experiment's
 harness, whose commands are in its `harness/README.md`. The GPU cache

@@ -1,6 +1,9 @@
 """The base of every retriever class codegen writes."""
 
-from collections.abc import Mapping, Sequence
+import logging
+import time
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from functools import cache, cached_property
 from pathlib import Path
 from typing import ClassVar, get_args
@@ -27,6 +30,8 @@ from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
 from jsonrag.validation import CoercionDiagnostic, check_version, validate
 from jsonrag.views import write_views
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_CACHE_DIRECTORY = Path("~/.cache/json-rag/embeddings").expanduser()
 
 
@@ -34,6 +39,14 @@ DEFAULT_CACHE_DIRECTORY = Path("~/.cache/json-rag/embeddings").expanduser()
 def load_default_embedder() -> Embedder:
     """bge-base at its pinned revision, loaded once per process: its ONNX session is hundreds of megabytes."""
     return default_embedder()
+
+
+@contextmanager
+def _log_duration(phase: str) -> Iterator[None]:
+    """One DEBUG line, "<phase> in <seconds> s", when the block ends: the benchmark reads where a build's time goes."""
+    started = time.perf_counter()
+    yield
+    logger.debug("%s in %.2f s", phase, time.perf_counter() - started)
 
 
 class Retriever:
@@ -66,13 +79,17 @@ class Retriever:
         """
         if ranking not in get_args(Ranking):
             raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
-        parsed = parse(document, self.adapter.mapping)
+        with _log_duration("parsed the document"):
+            parsed = parse(document, self.adapter.mapping)
         check_version(parsed, self.adapter, type(self).__name__)
-        coercions = validate(parsed, self.metaschema, self.adapter, strict)
+        with _log_duration("validated the document"):
+            coercions = validate(parsed, self.metaschema, self.adapter, strict)
         self.document: JsonValue = parsed.value
-        self.graph: UnitGraph = self.adapter.build_graph(parsed)
+        with _log_duration("formed the unit graph"):
+            self.graph: UnitGraph = self.adapter.build_graph(parsed)
         self.diagnostics: list[Diagnostic] = [*coercions, *self.graph.diagnostics]
-        self.card: str = self.adapter.write_card(self.graph, self.document)
+        with _log_duration("wrote the document card"):
+            self.card: str = self.adapter.write_card(self.graph, self.document)
         self._card_tokens = count_tokens(self.card)
         if budget is not None and budget < self._card_tokens:
             raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
@@ -80,13 +97,17 @@ class Retriever:
         self._ranking: Ranking = ranking
         self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
         self._primary = self._renderer.list_primary()
-        embedder = load_default_embedder() if embedder is None else embedder
+        if embedder is None:
+            with _log_duration("loaded the embedder"):
+                embedder = load_default_embedder()
         is_cached = bool(embedder.model and embedder.revision)
-        views = [write_views(self._renderer, pointer) for pointer in self._primary]
+        with _log_duration("wrote the view texts"):
+            views = [write_views(self._renderer, pointer) for pointer in self._primary]
         self._index = Index(
             views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
         )
-        self._renderer.render_primary()
+        with _log_duration("rendered every primary unit"):
+            self._renderer.render_primary()
         components = self.adapter.mapping.component_schemas
         self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
         self._table = LeafTable(
