@@ -364,9 +364,18 @@ from the environment; no package declares the Kaggle tooling.
   while at 0.x) and names both. Its JSON Schema is committed, and a test
   fails when code and schema disagree. A change to one contract never
   invalidates another contract's artifacts. The frozen tier is at 1.0.0:
-a breaking change to one of its contracts needs a major version bump
-with a note in the commit (the rule is also stated in the docstring of
-`contracts.py`).
+  a breaking change to one of its contracts needs a major version bump
+  with a note in the commit (the rule is also stated in the docstring of
+  `contracts.py`).
+- Immutability lives only in the legacy tier, never in names or in live
+  code. The legacy tier is every module an experiment record imports
+  (the frozen-tier protocols and contracts among them): it is never
+  edited in place and its frozen tier is never major-bumped, so every
+  recorded experiment still reruns at HEAD. Live code is additive beside
+  it: it subclasses, overrides or copies from the legacy tier, follows
+  utility and meaning in its names, and names a kept old behaviour
+  `Legacy*` or `Experiment*`. New live seams start provisional, at 0.x,
+  until a Gate 2 freezes them.
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.
