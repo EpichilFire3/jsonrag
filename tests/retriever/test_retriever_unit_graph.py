@@ -5,7 +5,9 @@ Every unit is identified by its pointer into the document as its author wrote it
 
 import json
 
-from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever
+import pytest
+
+from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.validation import CoercionDiagnostic
 
 MISSING = {"$ref": "#/components/schemas/Missing"}
@@ -34,6 +36,58 @@ def test_extension_under_paths_is_no_unit(change_document):
     retriever = OpenAPI30Retriever(json.dumps(change_document("3.0", {("paths", "x-internal"): internal})))
     extension_units = [pointer for pointer in list_units(retriever) if pointer.startswith("/paths/x-internal")]
     assert (list_units(retriever, "operation"), extension_units) == (["/paths/~1pets/get"], [])
+
+
+def test_component_named_like_an_extension_is_a_unit(change_document):
+    header = {"name": "X-Request-ID", "in": "header"}
+    component = {**header, "schema": {"$ref": "#/components/schemas/RequestId"}}
+    changes = {
+        ("components", "schemas", "RequestId"): {"type": "string"},
+        ("components", "parameters"): {"x-request-id": component},
+    }
+    retriever = OpenAPI30Retriever(json.dumps(change_document("3.0", changes)))
+    pointer = "/components/parameters/x-request-id"
+    # The name is no extension key, so the reference inside the component is followed.
+    expanded = {**header, "schema": {"type": "string"}}
+    assert (pointer in list_units(retriever), retriever.get(pointer).value) == (True, expanded)
+
+
+def test_swagger_parameter_named_like_an_extension_is_a_unit(change_document):
+    header = {"name": "X-Request-ID", "in": "header", "type": "string"}
+    document = change_document("2.0", {("parameters",): {"x-request-id": header}})
+    retriever = Swagger20Retriever(json.dumps(document))
+    pointer = "/parameters/x-request-id"
+    assert (pointer in list_units(retriever), retriever.get(pointer).value) == (True, header)
+
+
+@pytest.mark.parametrize(
+    ("retriever_class", "version", "location", "component", "site"),
+    [
+        pytest.param(
+            OpenAPI30Retriever,
+            "3.0",
+            ("components", "parameters"),
+            {"$ref": "#/components/parameters/Missing"},
+            "/components/parameters/x-request-id",
+            id="3.0",
+        ),
+        pytest.param(
+            Swagger20Retriever,
+            "2.0",
+            ("parameters",),
+            {"name": "request", "in": "body", "schema": {"$ref": "#/definitions/Missing"}},
+            "/parameters/x-request-id/schema",
+            id="2.0",
+        ),
+    ],
+)
+def test_dangling_reference_of_a_component_named_like_an_extension_is_diagnosed(
+    change_document, retriever_class, version, location, component, site
+):
+    document = change_document(version, {location: {"x-request-id": component}})
+    diagnostics = retriever_class(json.dumps(document)).diagnostics
+    # The spec does not say whether the pointer is the reference object's or its $ref key's.
+    assert [entry.pointer.removesuffix("/$ref") for entry in diagnostics] == [site]
 
 
 def test_every_unit_pointer_names_a_node_of_the_document_as_written(change_document, json_pointers):

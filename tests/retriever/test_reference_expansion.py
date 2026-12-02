@@ -125,6 +125,35 @@ def test_each_operation_of_a_path_item_expands_the_shared_schema(change_document
     assert (read_schema(path_item["get"]), read_schema(path_item["delete"])) == (INLINED_DOG, INLINED_DOG)
 
 
+@pytest.mark.parametrize("keys", [("parameters", "get"), ("get", "parameters")], ids=["own-first", "operation-first"])
+def test_path_item_and_its_operation_each_inline_the_shared_parameter(change_document, keys):
+    shared = [{"$ref": "#/components/parameters/Limit"}]
+    limit = {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+    members = {"parameters": shared, "get": {"parameters": shared, "responses": {"200": {"description": "Done"}}}}
+    changes = {
+        ("paths", "/pets"): {key: members[key] for key in keys},
+        ("components", "parameters"): {"Limit": limit},
+    }
+    path_item = OpenAPI30Retriever(json.dumps(change_document("3.0", changes))).get("/paths/~1pets").value
+    assert (path_item["parameters"], path_item["get"]["parameters"]) == ([limit], [limit])
+
+
+@pytest.mark.parametrize(
+    "keys", [("webhooks", "components"), ("components", "webhooks")], ids=["root-first", "component-first"]
+)
+def test_root_and_a_component_each_inline_the_shared_schema_once(keys):
+    # A webhook is no unit, so its references are the root unit's own; the component Pair is a unit nested in the root.
+    members = {
+        "webhooks": {"newPair": {"post": {"responses": answered(two(DOG, DOG))}}},
+        "components": {"schemas": {"Dog": INLINED_DOG, "Pair": two(DOG, DOG)}},
+    }
+    document = {"openapi": "3.1.0", "info": {"title": "Pet events", "version": "1.0.0"}}
+    document.update((key, members[key]) for key in keys)
+    root = OpenAPI31Retriever(json.dumps(document)).get("").value
+    once = two(INLINED_DOG, {"$seen": "#/components/schemas/Dog"})
+    assert (read_schema(root["webhooks"]["newPair"]["post"]), root["components"]["schemas"]["Pair"]) == (once, once)
+
+
 CYCLE_WALKS = [
     pytest.param("get", "/paths/~1pets/get", id="get-operation"),
     pytest.param("expand", "/paths/~1pets/get", id="expand-operation"),
