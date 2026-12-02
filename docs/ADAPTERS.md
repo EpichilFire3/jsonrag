@@ -1,7 +1,7 @@
 # Adapters: what they are, and how to write one
 
-Status: design. This page describes the retriever core as specified, before it is built; correct it when the code
-lands. Terms are the glossary's (docs/CONTEXT.md).
+Status: the manifest, the mapping file and codegen are built; the rest of this page describes the retriever core as
+specified, before it is built. Correct it when the code lands. Terms are the glossary's (docs/CONTEXT.md).
 
 ## The idea
 
@@ -35,6 +35,16 @@ local file; nothing is fetched) and its mapping source: a hand-written mapping f
 refused; deriving a mapping from a metaschema is the generalization phase. When it lands, a hand-written mapping and a
 generated one for the same metaschema compare as a diff of two files, which is the point: we hand-write a few to
 validate the approach, and let codegen cover the rest.
+
+```
+python -m jsonrag.codegen <manifest>.json           # writes <manifest>.py beside the manifest
+python -m jsonrag.codegen --check <manifest>.json   # fails when that file differs from what codegen writes
+```
+
+The product's own manifest is `src/jsonrag/openapi_retrievers.json`; copy its shape. Paths in a manifest are relative
+to it, and an adapter subclass is written `module:attribute`. The fields of both files are described in their JSON
+Schemas, `src/jsonrag/schemas/AdapterManifest.json` and `src/jsonrag/schemas/Mapping.json`.
+`jsonrag.adapter.dump_adapter(Class.adapter)` gives an adapter's mapping and the methods its subclass overrides.
 
 ## What to look for in a metaschema
 
