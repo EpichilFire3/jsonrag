@@ -8,7 +8,7 @@ import io
 import json
 import re
 from collections.abc import Callable, Iterator
-from typing import Literal, get_args
+from typing import Literal
 
 from pydantic import JsonValue
 from ruamel.yaml import YAML
@@ -16,7 +16,6 @@ from ruamel.yaml import YAML
 from jsonrag.pointers import escape
 
 Serialisation = Literal["pretty", "minified", "yaml", "ts-like", "flat-paths", "unquoted"]
-SERIALISATIONS: tuple[Serialisation, ...] = get_args(Serialisation)
 
 _STRUCTURE = frozenset('{}[],:"\\\n\r\t')
 _NUMBER = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")

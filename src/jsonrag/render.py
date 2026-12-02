@@ -157,7 +157,7 @@ class Renderer:
             if expansion is None:
                 result = self.prune(pointer, header, node)
             else:
-                result = self.write(pointer, header, expansion.tree)
+                result = self.render(pointer, header, expansion.tree)
                 if result.tokens > CAP:
                     result = self.budget(pointer, header, node, None)
             self.defaults[pointer] = result
@@ -208,7 +208,7 @@ class Renderer:
         except _OverCap:
             return None
 
-    def write(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
+    def render(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
 
@@ -217,12 +217,12 @@ class Renderer:
         is cut or a pass passes the node cap. A pass is not always larger than the one before (a reference cut at one
         depth is met again, shallower, in a later place), so every pass is judged and the last one that fits is kept.
         With no pass that fits, the unexpanded node is pruned."""
-        kept = self.write(pointer, header, node)
+        kept = self.render(pointer, header, node)
         if kept.tokens > CAP:
             return self.prune(pointer, header, node)
         depth = 1
         while (max_depth is None or depth <= max_depth) and (expansion := self.expand_tree(node, depth)):
-            candidate = self.write(pointer, header, expansion.tree)
+            candidate = self.render(pointer, header, expansion.tree)
             if candidate.tokens <= CAP:
                 kept = candidate
             if not expansion.has_omitted:
@@ -295,7 +295,7 @@ class Renderer:
             if cut is not None:
                 tree = tree_of(fitting + 1, cut)
         assert tree is not None, "a pointer's header alone is over the cap"
-        return self.write(pointer, header, tree, is_pruned=True)
+        return self.render(pointer, header, tree, is_pruned=True)
 
     def cut(self, text: str, fits: Callable[[str], bool]) -> str | None:
         """The start of a string that is over the cap by itself, ending in a marker that gives the tokens cut, as
