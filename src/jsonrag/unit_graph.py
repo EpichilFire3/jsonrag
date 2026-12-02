@@ -107,6 +107,16 @@ class _Build:
         for kind, unit_type in mapping.unit_types.items():
             for match in JSONPATH.finditer(unit_type.path, self.document):
                 self.selected.setdefault("".join(f"/{escape(str(part))}" for part in match.parts), kind)
+        # An x- member is no unit where it would hold the units of another type: a path item, never a component. The
+        # mapping says which: a type whose path another type's path continues.
+        self.encloses = {
+            kind
+            for kind, unit_type in mapping.unit_types.items()
+            if any(
+                other is not unit_type and other.path.startswith(unit_type.path)
+                for other in mapping.unit_types.values()
+            )
+        }
         self.units: list[_Unit] = []
         self.refs: list[_Ref] = []
         self.diagnostics: list[Diagnostic] = []
@@ -165,7 +175,7 @@ class _Build:
             for name, item in node.items():
                 child = f"{pointer}/{escape(name)}"
                 extension = name.startswith("x-") and not is_name_map
-                if (kind := self.selected.get(child)) and not (is_opaque or extension):
+                if (kind := self.selected.get(child)) and not (is_opaque or extension and kind in self.encloses):
                     self.start(item, child, kind, unit)
                     continue
                 if name == "$ref" and not is_opaque and not is_name_map:
