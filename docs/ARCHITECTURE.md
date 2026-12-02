@@ -40,7 +40,15 @@ Modules are listed at module level, not file level.
   imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`, its reasons including the spend cap and a projection over it), `preflight` the
   offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
   generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
-  against any implementation; `schemas/` the exported JSON Schema of each
+  against any implementation; `mapping` the adapter mapping and the adapter manifest, the two JSON files a
+  person writes, each a provisional data contract at 0.x; `adapter` the adapter (a mapping plus the methods
+  that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
+  and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
+  from a local file and never from the network; `codegen` the product's one command-line entry point, which
+  writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
+  equal what it writes; `retriever` the base of every generated class; `openapi_retrievers` the three
+  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
+  hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
@@ -327,7 +335,9 @@ Modules are listed at module level, not file level.
 
 ## Boundaries and entry points
 
-The product package has no command-line interface; it is imported. The
+The product package's one command-line entry point is codegen
+(`python -m jsonrag.codegen <manifest>.json`, and `--check` to compare the
+committed classes with what it writes); otherwise it is imported. The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
