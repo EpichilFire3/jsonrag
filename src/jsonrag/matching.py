@@ -104,11 +104,15 @@ class Index:
 
     def score_dense(self, query: str) -> Scores:
         """Each segment's best view: the highest cosine similarity over its view texts, exact."""
+        if not self._count:
+            return np.zeros(0)
         (vector,) = self._embed([query], "query")
         return self._take_best_view(self._vectors @ (vector / np.linalg.norm(vector)))
 
     def score_lexical(self, query: str) -> Scores:
         """Each segment's best view's bm25 score; 0 for a segment that shares no token with the query."""
+        if not self._count:
+            return np.zeros(0)
         tokens = split_identifiers(query)
         return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
 
