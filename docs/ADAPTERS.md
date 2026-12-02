@@ -52,15 +52,15 @@ Read the metaschema with these questions. Each answer is a field of the mapping.
 
 | Question | What it usually looks like | Mapping field |
 |---|---|---|
-| What are the units? | Object definitions that recur under named maps or arrays, carry an identity, or are `$defs` targets | unit types |
-| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind | primary unit type |
-| How is a unit named? | Method and path, an id, a type name, group/version/kind | display name, render header |
-| What does a unit inherit? | Fields set on an ancestor that apply below it: path-level parameters, folder-level auth | inherited context |
-| Which values are closed? | `enum`, `const`, booleans, identifier-like keys | filter keys and leaf classes |
-| Where is the prose? | `description`, `summary`, `title`, documentation fields | view recipes |
-| How do parts refer to each other? | `$ref`, names, ids | references; name-map keys (maps whose keys are names, such as `properties`) |
-| Does the document embed JSON Schema? | Payload or type definitions written as schemas | component-schema locations and dialect |
-| What summarises the document? | Top-level info, servers, auth, tag lists | document card fields and trim rule |
+| What are the units? | Object definitions that recur under named maps or arrays, carry an identity, or are `$defs` targets | `unit_types` |
+| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind | `primary_unit_type` |
+| How is a unit named? | Method and path, an id, a type name, group/version/kind | each unit type's `display_name`, `render_header` |
+| What does a unit inherit? | Fields set on an ancestor that apply below it: path-level parameters, folder-level auth | `inherited_context` |
+| Which values are closed? | `enum`, `const`, booleans, identifier-like keys | `filter_keys` (values of leaf class F) |
+| Where is the prose? | `description`, `summary`, `title`, documentation fields | `text_keys` (required: the keys whose strings are leaf class T; any other value is V), `views` |
+| How do parts refer to each other? | `$ref`, names, ids | no field for references: a `$ref` navigates as its target. `name_map_keys` for maps whose keys are names, such as `properties` |
+| Does the document embed JSON Schema? | Payload or type definitions written as schemas | `component_schemas` (paths and dialect) |
+| What summarises the document? | Top-level info, servers, auth, tag lists | `document_card` (fields and trim) |
 | Can a unit be huge? | Deep or widely shared definitions, cycles | nothing to write: the 4k cap, pruning and the revisit rule handle it |
 
 Two warnings from experience. Shared, cyclic definitions (Stripe's spec has 120 schemas on reference cycles) turn any
@@ -79,8 +79,10 @@ documents before declaring it a filter key.
 - **Direct search and tool specs come free.** The leaf table types every value from the metaschema; the filter keys you
   declare become search options and inlined enums (for fields with at most 20 distinct values); the rest are
   discoverable through `list_values`.
-- **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists, and a
-  committed class that drifts from its manifest fails the check.
+- **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
+  checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
+  it must resolve to a bundled metaschema or a readable local file. A committed class that drifts from its manifest fails
+  the check.
 
 ## The reference adapters
 
