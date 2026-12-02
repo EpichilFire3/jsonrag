@@ -96,9 +96,7 @@ def mapping(openapi, package_directory):
 def select_values(parts, unit, document):
     """Every value the JSONPath parts select for a unit."""
     roots = {"unit": unit, "document": document}
-    return [
-        value for part in parts if part.kind == "values" for value in jsonpath.findall(part.path, roots[part.root])
-    ]
+    return [value for part in parts if part.kind == "values" for value in jsonpath.findall(part.path, roots[part.root])]
 
 
 def read_part(part, mapping, tokens, unit):
@@ -225,9 +223,7 @@ def test_mapping_accepts_only_the_versions_of_its_metaschema(package_directory, 
 
 
 def test_mapping_states_where_component_schemas_live(openapi, mapping):
-    selected = [
-        value for path in mapping.component_schemas.paths for value in jsonpath.findall(path, openapi.document)
-    ]
+    selected = [value for path in mapping.component_schemas.paths for value in jsonpath.findall(path, openapi.document)]
     # A path may select the name map or each of its schemas.
     assert selected in ([openapi.schemas], [PET])
 
