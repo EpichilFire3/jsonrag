@@ -79,7 +79,7 @@ def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema]) -> 
         Draft202012Validator.check_schema(schema)
     elif not isinstance(dialect, str):
         raise ValueError(f"$schema is not a string: {dialect!r}")
-    elif (draft := validator_for(schema, default=None)) is not None:  # pyright: ignore[reportArgumentType]
+    elif (draft := validator_for(schema, default=None)) is not None:  # pyright: ignore[reportArgumentType] - None is accepted
         draft.check_schema(schema)
     elif meta := load_bundled().get(dialect.removesuffix("#")):
         for error in Draft202012Validator(meta, registry=registry).iter_errors(schema):
