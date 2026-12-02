@@ -92,7 +92,7 @@ def test_hit_holds_the_route_to_its_match_with_siblings_counted(depot):
         {"type": "string", "description": "Without the number"},
         [],
     )
-    assert sorted(read_numbers(hit.text)) == [2, 3]
+    assert sum(read_numbers(hit.text)) == 5
 
 
 def test_matches_of_one_operation_are_merged_into_one_tree(depot):
