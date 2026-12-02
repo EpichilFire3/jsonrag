@@ -175,6 +175,7 @@ def test_two_entries_naming_one_class_are_refused(project):
     [
         pytest.param("absent_kitchen_adapters:Adapter", "absent_kitchen_adapters", id="absent-module"),
         pytest.param("failing_adapters:Adapter", "failing_adapters", id="module-that-raises"),
+        pytest.param("exiting_adapters:Adapter", "exiting_adapters", id="module-that-exits"),
         pytest.param("unusable_adapters:AbsentAdapter", "AbsentAdapter", id="absent-attribute"),
         pytest.param("unusable_adapters:NotAnAdapter", "NotAnAdapter", id="another-class"),
         pytest.param("unusable_adapters:build_adapter", "build_adapter", id="function"),
@@ -183,6 +184,7 @@ def test_two_entries_naming_one_class_are_refused(project):
 def test_entry_whose_adapter_is_unusable_is_refused(project, add_adapter_module, adapter, failing_part):
     add_adapter_module("unusable_adapters", UNUSABLE_ADAPTERS)
     add_adapter_module("failing_adapters", 'raise RuntimeError("the kitchen is closed")\n')
+    add_adapter_module("exiting_adapters", "import sys\n\nsys.exit(0)\n")
     manifest = project.list_entries({}, {"class": BROKEN, "adapter": adapter})
     before = project.read_files()
     message = read_refusal(manifest)
