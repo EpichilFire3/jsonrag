@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from pydantic import JsonValue
 
-from jsonrag.render import Renderer, Result
+from jsonrag.render import CAP, Renderer, Result
 from jsonrag.tokens import count_tokens
 
 TOP = 10  # results in a Context, P1's operating point
@@ -58,13 +58,13 @@ def _list_separators(count: int) -> int:
 
 def _assign_greedily(renderer: Renderer, pointers: Sequence[str], budget: int) -> list[Result | None]:
     """Results in rank order, each whole while it leaves room for the stubs of every result after it; that result and
-    every later one is a stub (None)."""
+    every later one is a stub (None). A pruned tree is used only with at least the cap left, as in P3."""
     stubs = [renderer.stub(pointer).tokens for pointer in pointers]
     renders: list[Result | None] = []
     left = budget
     for position, pointer in enumerate(pointers):
         result = renderer.get(pointer)
-        if result.tokens + sum(stubs[position + 1 :]) > left:
+        if result.tokens + sum(stubs[position + 1 :]) > left or (result.is_pruned and left < CAP):
             renders.extend([None] * (len(pointers) - position))
             break
         left -= result.tokens
