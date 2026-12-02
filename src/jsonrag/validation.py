@@ -104,8 +104,9 @@ def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> 
 
 def _convert(value: object, expected: object) -> JsonValue:
     """The value as the type the metaschema expects, or None when no lossless conversion exists. A string is
-    converted when its JSON reading writes back as the same text, so "12" is 12 and "012" or "True" is refused;
-    a number or boolean becomes the text the author wrote."""
+    converted when its JSON reading writes back as the same text, so "12" is 12 and "012" or "True" is refused,
+    and a reading is kept only if it is itself a type the metaschema expects ("12.5" is no integer); a number or
+    boolean becomes the text the author wrote."""
     wanted = expected if isinstance(expected, list) else [expected]
     if not isinstance(value, str):
         if not isinstance(value, bool | int | float) or "string" not in wanted:
@@ -117,7 +118,8 @@ def _convert(value: object, expected: object) -> JsonValue:
         return None
     if isinstance(converted, bool):
         return converted if "boolean" in wanted and json.dumps(converted) == value else None
-    if isinstance(converted, int | float) and {"integer", "number"} & set(wanted):
+    reads_as = {"integer", "number"} if isinstance(converted, int) else {"number"}
+    if isinstance(converted, int | float) and reads_as & set(wanted):
         return converted if math.isfinite(converted) and json.dumps(converted) == value else None
     return None
 
