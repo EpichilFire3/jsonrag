@@ -360,20 +360,32 @@ class Toolbox:
         tool = self._tools.get(name)
         if tool is None or not (measured if tool.is_measured else schema):
             return ToolAnswer(f"Error: there is no tool named {name}.", True)
-        try:
-            given = json.loads(arguments) if isinstance(arguments, str) else dict(arguments)
-        except ValueError as invalid:
-            return ToolAnswer(f"Error: the arguments of {name} are not valid: arguments: Invalid JSON: {invalid}", True)
-        if not isinstance(given, dict):
-            return ToolAnswer(f"Error: the arguments of {name} are not valid: arguments: must be a JSON object", True)
-        if tool.model is not None:
-            try:
-                given = tool.model.model_validate(given).model_dump()
-            except ValidationError as invalid:
-                problems = "; ".join(
-                    f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}" for e in invalid.errors()
+        if tool.is_measured and tool.model is not None:
+            try:  # P3 validated the text itself, so its errors are the model's, not a parser's before it
+                checked = (
+                    tool.model.model_validate_json(arguments)
+                    if isinstance(arguments, str)
+                    else tool.model.model_validate(dict(arguments))
                 )
-                return ToolAnswer(f"Error: the arguments of {name} are not valid: {problems}", True)
+            except ValidationError as invalid:
+                return ToolAnswer(f"Error: the arguments of {name} are not valid: {_write_problems(invalid)}", True)
+            given = checked.model_dump()
+        else:
+            try:
+                given = json.loads(arguments) if isinstance(arguments, str) else dict(arguments)
+            except ValueError as invalid:
+                return ToolAnswer(
+                    f"Error: the arguments of {name} are not valid: arguments: Invalid JSON: {invalid}", True
+                )
+            if not isinstance(given, dict):
+                return ToolAnswer(
+                    f"Error: the arguments of {name} are not valid: arguments: must be a JSON object", True
+                )
+            if tool.model is not None:
+                try:
+                    given = tool.model.model_validate(given).model_dump()
+                except ValidationError as invalid:
+                    return ToolAnswer(f"Error: the arguments of {name} are not valid: {_write_problems(invalid)}", True)
         try:
             return ToolAnswer(tool.run(given), False)
         except ToolError as refused:
@@ -437,8 +449,9 @@ class Toolbox:
             pointers.resolve(self._document, pointer)
         except LookupError as missing:
             raise ToolError(f"the pointer {given} does not resolve") from missing
-        # P3 headed a component by its pointer; a unit's own header (a component schema is one) is not what it sent.
-        return f"#{pointer}\n{self._answers.expand(pointer).text.partition('\n')[2]}"
+        # P3 headed a component by its pointer; a unit's own header (a component schema is one) is not what it sent, so
+        # the expansion is fitted to the cap under the header it goes out with.
+        return self._renderer.expand(pointer, None, header=f"#{pointer}").text
 
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))
@@ -450,6 +463,10 @@ class Toolbox:
     def _expand(self, arguments: dict[str, JsonValue]) -> str:
         depth = arguments["depth"]
         return self._answers.expand(str(arguments["pointer"]), None if depth is None else int(str(depth))).text
+
+
+def _write_problems(invalid: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}" for e in invalid.errors())
 
 
 def _article(noun: str) -> str:

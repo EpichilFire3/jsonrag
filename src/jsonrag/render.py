@@ -293,7 +293,7 @@ class Renderer:
         # A render is a function of its unit, policy and budget: the default is the cap's, a share is the equal-split
         # list's, None where the unit as written is over it (the list sends a stub).
         self.memo: dict[tuple[str, Policy, int], Result | None] = {}
-        self.expansions: dict[tuple[str, int | None], Result] = {}
+        self.expansions: dict[tuple[str, int | None, str | None], Result] = {}
         self.walks: dict[str, _Walk] = {}
         self.stubs: dict[str, Stub] = {}
 
@@ -361,11 +361,16 @@ class Renderer:
             self.stubs[pointer] = Stub(text, count_tokens(text))
         return self.stubs[pointer]
 
-    def expand(self, pointer: str, depth: int | None) -> Result:
-        if (pointer, depth) not in self.expansions:
-            node, header = self.read(pointer)
-            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, is_from_zero=True)
-        return self.expansions[pointer, depth]
+    def expand(self, pointer: str, depth: int | None, header: str | None = None) -> Result:
+        """The deepest expansion within the cap. A `header` replaces the one the node is written under, and the cap is
+        fitted with the replacement, which is the one the text is sent with."""
+        key = (pointer, depth, header)
+        if key not in self.expansions:
+            node, own = self.read(pointer)
+            self.expansions[key] = self.budget(
+                pointer, own if header is None else header, node, depth, is_from_zero=True
+            )
+        return self.expansions[key]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
         """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:
