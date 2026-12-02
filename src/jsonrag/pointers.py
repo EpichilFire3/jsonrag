@@ -1,6 +1,7 @@
 """RFC 6901 JSON Pointers into a parsed document."""
 
 import re
+from urllib.parse import unquote
 
 from pydantic import JsonValue
 
@@ -14,6 +15,12 @@ def escape(token: str) -> str:
 
 def unescape(token: str) -> str:
     return token.replace("~1", "/").replace("~0", "~")
+
+
+def read_pointer(text: str) -> str:
+    """The RFC 6901 pointer of an argument: the text itself, or for a `#`-prefixed reference as written its URI-encoded
+    fragment decoded."""
+    return unquote(text[1:]) if text.startswith("#") else text
 
 
 def resolve(document: JsonValue, pointer: str) -> JsonValue:

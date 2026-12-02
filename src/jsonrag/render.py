@@ -294,6 +294,7 @@ class Renderer:
         # list's, None where the unit as written is over it (the list sends a stub).
         self.memo: dict[tuple[str, Policy, int], Result | None] = {}
         self.expansions: dict[tuple[str, int | None], Result] = {}
+        self.components: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
         self.stubs: dict[str, Stub] = {}
 
@@ -366,6 +367,15 @@ class Renderer:
             node, header = self.read(pointer)
             self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, is_from_zero=True)
         return self.expansions[pointer, depth]
+
+    def expand_component(self, pointer: str) -> Result:
+        """The deepest expansion within the cap of a node a reference names, as P3 sent it: headed by its pointer, the
+        cap fitted with that header, and the node as written (a reference and its sibling keys kept) when no deeper
+        pass fits."""
+        if pointer not in self.components:
+            node, _ = self.read(pointer)
+            self.components[pointer] = self.budget(pointer, f"#{pointer}", node, None, is_from_zero=False)
+        return self.components[pointer]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
         """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:

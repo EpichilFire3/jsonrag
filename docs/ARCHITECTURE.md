@@ -63,7 +63,10 @@ Modules are listed at module level, not file level.
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most),
-groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `openapi_retrievers` the three
+groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `tools` the tool specs a
+  surface wraps (the measured set, P3's four tools under the mapping's names, and the schema set of search, get, expand, list_values and
+  search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls, and `repair` the repair
+  parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
   hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
   data contract.
