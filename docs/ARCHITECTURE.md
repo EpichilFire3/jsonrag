@@ -53,8 +53,13 @@ Modules are listed at module level, not file level.
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`), then forms the unit graph
   through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
-  expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, written by `serialise`'s six
-  writers and counted by `tokens`), which `get` and `expand` return; `openapi_retrievers` the three
+  expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
+  writers and counted by `tokens`), which `get` and `expand` return; and ranks and answers a query: `views` writes each
+  primary unit's view texts from the mapping's recipes (the strings P1 embedded), `matching` embeds them through the vector
+  cache (bge-base by default, only the texts the cache lacks reach the embedder), indexes them in bm25-ident and ranks by the
+  dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
+  `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
+  not fit) into a `Context` that `retrieve` returns; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
   hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
   data contract.
@@ -345,7 +350,10 @@ Modules are listed at module level, not file level.
 
 The product package's one command-line entry point is codegen
 (`python -m jsonrag.codegen <manifest>.json`, and `--check` to compare the
-committed classes with what it writes); otherwise it is imported. The
+committed classes with what it writes); otherwise it is imported. Constructing a
+retriever loads the embedder (bge-base at its pinned revision, a Hugging
+Face download on first use) and reads and writes the shared embedding
+cache (`~/.cache/json-rag/embeddings` by default). The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
@@ -365,8 +373,8 @@ from the environment; no package declares the Kaggle tooling.
   against `SHA256SUMS`. The Spotify and TMDB specs and the Twitter API v2
   Postman collection are never sent to a hosted service that may train
   on inputs.
-- Experiment code (factor variants, baselines, their dependencies such as
-  bm25s) lives in the card's workspace member until Gate 2 promotes a
+- Experiment code (factor variants, baselines and the dependencies only
+  they use) lives in the card's workspace member until Gate 2 promotes a
   winner; the product package never depends on it.
 - Every unit id is the document's path relative to its workload
   directory (the name gold labels use, the same on every machine) plus a

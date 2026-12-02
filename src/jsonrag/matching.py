@@ -1,0 +1,111 @@
+"""Ranking of primary units by their view texts: the dense ranking, the bm25-ident ranking and their fusion.
+
+The rankers are copies of the experiment record's (p1_retrieval.retrievers) over one flat list of view texts and the
+segment each belongs to; the product never imports an experiment.
+"""
+
+import logging
+import re
+import time
+from collections.abc import Sequence
+from typing import Literal, cast
+
+import bm25s
+import numpy as np
+from numpy.typing import NDArray
+
+from jsonrag.contracts import InputMode
+from jsonrag.embedding_cache import embed_cached
+from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
+
+logger = logging.getLogger(__name__)
+
+Ranking = Literal["hybrid", "dense"]
+RRF_CONSTANT = 60  # P1's
+DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
+
+Scores = NDArray[np.float64]
+
+# A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
+# capitalised word ("ID" and "List" of "userIDList"), or an underscore, which the default token pattern keeps inside a
+# word. Not before a bare plural "s": "IDs" stays whole.
+_IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])(?![A-Z]s(?![a-z]))|_")
+
+
+def split_identifiers(text: str) -> list[str]:
+    """The bm25s default tokenizer (lower-case word runs of two or more characters, English stopwords dropped) after
+    identifiers are cut at camelCase, snake_case, kebab-case and path segment boundaries."""
+    tokens = bm25s.tokenize(_IDENTIFIER_BOUNDARY.sub(" ", text), return_ids=False, show_progress=False)
+    return cast(list[list[str]], tokens)[0]  # with return_ids=False the library types its result as a union
+
+
+def order_best_first(scores: Scores) -> list[int]:
+    """Positions by descending score, ties by position so two runs agree."""
+    return np.lexsort((np.arange(len(scores)), -scores)).tolist()
+
+
+def fuse(dense: Scores, lexical: Scores, weight: float = DENSE_WEIGHT) -> Scores:
+    """Weighted reciprocal rank fusion: `weight` / (k + dense rank) plus (1 - weight) / (k + bm25-ident rank), ranks from
+    1. A list ranks a segment only when it scores it: dense scores every segment, bm25-ident only those that share a
+    token with the query, so the others take no term from it. At weight 0.5 the order is P1's equal-weight hybrid."""
+    fused = np.zeros(len(dense))
+    for scores, share, floor in ((dense, weight, -np.inf), (lexical, 1 - weight, 0.0)):
+        for rank, position in enumerate(order_best_first(scores), start=1):
+            if scores[position] > floor:
+                fused[position] += share / (RRF_CONSTANT + rank)
+    return fused
+
+
+class Index:
+    """The dense and the bm25-ident index over the view texts of segments, one entry per view text."""
+
+    def __init__(self, views: Sequence[Sequence[str]], embedder: Embedder, cache: EmbeddingCache | None) -> None:
+        """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
+        the embedder; with no cache every text does."""
+        self._embedder = embedder
+        self._cache = cache
+        self._count = len(views)
+        self._owner = np.repeat(np.arange(len(views)), [len(texts) for texts in views])
+        if not views:
+            return
+        texts = [text for segment in views for text in segment]
+        started = time.perf_counter()
+        vectors = self._embed(texts, "document")
+        self._vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+        logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
+        started = time.perf_counter()
+        self._lexical = bm25s.BM25()
+        self._lexical.index([split_identifiers(text) for text in texts], show_progress=False)
+        logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
+
+    def _embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
+        return (
+            self._embedder.embed(texts, mode)
+            if self._cache is None
+            else embed_cached(self._embedder, self._cache, texts, mode)
+        )
+
+    def _take_best_view(self, view_scores: NDArray[np.floating]) -> Scores:
+        best = np.full(self._count, -np.inf)
+        np.maximum.at(best, self._owner, view_scores)
+        return best
+
+    def score_dense(self, query: str) -> Scores:
+        """Each segment's best view: the highest cosine similarity over its view texts, exact."""
+        (vector,) = self._embed([query], "query")
+        return self._take_best_view(self._vectors @ (vector / np.linalg.norm(vector)))
+
+    def score_lexical(self, query: str) -> Scores:
+        """Each segment's best view's bm25 score; 0 for a segment that shares no token with the query."""
+        tokens = split_identifiers(query)
+        return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
+
+    def rank(self, query: str, ranking: Ranking, limit: int) -> list[tuple[int, float]]:
+        """The first `limit` segments as (position, rank score): the cosine under `dense`, the fused score under
+        `hybrid`."""
+        if not self._count:
+            return []
+        scores = self.score_dense(query)
+        if ranking == "hybrid":
+            scores = fuse(scores, self.score_lexical(query))
+        return [(position, float(scores[position])) for position in order_best_first(scores)[:limit]]

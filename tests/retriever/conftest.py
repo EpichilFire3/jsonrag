@@ -119,12 +119,18 @@ def read_declared_version(path):
     return YAML_VERSION.search(text).group(1)
 
 
-@pytest.fixture
-def build_corpus_document(corpus_root):
-    """Build a corpus document, given by its path relative to the corpus, with the class of its version."""
+@pytest.fixture(scope="session")
+def build_corpus_document(corpus_root, make_hash_embedder, tmp_path_factory):
+    """Build a corpus document, given by its path relative to the corpus, with the class of its version. The tests that
+    use it are marked realdata, which leaves the real defaults in place, so the hash embedder and an empty cache are
+    passed here; a test may pass another embedder."""
 
-    def build(name):
+    def build(name, embedder=None):
         path = corpus_root / name
-        return RETRIEVERS[read_declared_version(path)](path)
+        return RETRIEVERS[read_declared_version(path)](
+            path,
+            embedder=make_hash_embedder() if embedder is None else embedder,
+            cache_directory=tmp_path_factory.mktemp("corpus-embedding-cache"),
+        )
 
     return build
