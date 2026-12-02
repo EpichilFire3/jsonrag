@@ -4,7 +4,7 @@ on the GPU."""
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import batched
 from typing import Literal
 
@@ -30,15 +30,22 @@ BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 # screen ran it. Runs before that date used bge-small, above.
 BGE_BASE = "BAAI/bge-base-en-v1.5"
 BGE_BASE_REVISION = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
-BGE_BASE_QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+BGE_BASE_PREFIXES: Mapping[InputMode, str] = {
+    "document": "",
+    "query": "Represent this sentence for searching relevant passages: ",
+}
+
+NO_PREFIXES: Mapping[InputMode, str] = {"document": "", "query": ""}
+# A cache key hashes the text before its prefix, so a model and revision that serve two prefix rules would share keys
+# across different vectors. A pinned pair therefore accepts only its own rule.
+_PINNED_PREFIXES: dict[tuple[str, str], Mapping[InputMode, str]] = {(BGE_BASE, BGE_BASE_REVISION): BGE_BASE_PREFIXES}
 
 
 class LocalEmbedder(Embedder):
     """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with. By default the
     model reads the text exactly as given in both modes (phase 0's control arm used no query prefix).
-    A `query_prefix` is prepended to query-mode texts inside the embedder, so a cache key's text hash
-    is the text without it; the model and revision then name the prefix, so use a model with one
-    prefix only (default_embedder fixes bge-base's)."""
+    `prefixes` are prepended inside the embedder, as HttpEmbedder does, so a cache key's text hash is
+    of the text before its prefix."""
 
     def __init__(
         self,
@@ -46,14 +53,16 @@ class LocalEmbedder(Embedder):
         revision: str = BGE_SMALL_REVISION,
         *,
         provider: Provider = "cpu",
-        query_prefix: str = "",
+        prefixes: Mapping[InputMode, str] = NO_PREFIXES,
     ) -> None:
         # A branch or tag moves under a fixed cache key, so only an immutable commit is accepted.
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError(f"revision must be a 40-hex commit hash, got {revision!r}")
+        if prefixes != _PINNED_PREFIXES.get((model, revision), NO_PREFIXES):
+            raise ValueError(f"{model} at {revision} is pinned with other prefixes than {dict(prefixes)}")
         self._model, self._revision = model, revision
         self._provider: Provider = provider
-        self._query_prefix = query_prefix
+        self._prefixes = prefixes
 
         def fetch(name: str) -> str:
             return hf_hub_download(model, name, revision=revision)
@@ -99,17 +108,15 @@ class LocalEmbedder(Embedder):
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
         # Encodings of a whole partition held at once ran a 7 GB machine out of memory (224,017 texts), so
         # only one batch's encodings are alive at a time, as in embed.
-        texts = self._marked(texts, mode)
+        texts = self._add_prefix(texts, mode)
         return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
-        rows = [self._embed_batch(batch) for batch in batched(self._marked(texts, mode), _BATCH)]
+        rows = [self._embed_batch(batch) for batch in batched(self._add_prefix(texts, mode), _BATCH)]
         return np.concatenate(rows) if rows else np.zeros((0, 0), dtype=np.float32)
 
-    def _marked(self, texts: Sequence[str], mode: InputMode) -> Sequence[str]:
-        if mode != "query" or not self._query_prefix:
-            return texts
-        return [self._query_prefix + text for text in texts]
+    def _add_prefix(self, texts: Sequence[str], mode: InputMode) -> list[str]:
+        return [f"{self._prefixes[mode]}{text}" for text in texts]
 
     def _embed_batch(self, texts: Sequence[str]) -> Vectors:
         encodings = self._encoder.encode_batch(list(texts))
@@ -126,4 +133,4 @@ class LocalEmbedder(Embedder):
 def default_embedder(*, provider: Provider = "cpu") -> LocalEmbedder:
     """The product's default embedder: bge-base at its pinned revision with its query instruction. Runs recorded before
     2026-12-02 used bge-small (LocalEmbedder's own defaults)."""
-    return LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider=provider, query_prefix=BGE_BASE_QUERY_INSTRUCTION)
+    return LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider=provider, prefixes=BGE_BASE_PREFIXES)
