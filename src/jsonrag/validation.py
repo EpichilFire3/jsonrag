@@ -22,11 +22,9 @@ from pydantic import Field, JsonValue
 from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.contracts import Diagnostic
-from jsonrag.document import ParsedDocument, SourceFloat, SourceInt
+from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
 from jsonrag.mapping import JSONPATH
 from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
-
-Path = tuple[str | int, ...]
 
 
 class DocumentRefused(ValueError):
@@ -46,7 +44,7 @@ CONTRACTS = (CoercionDiagnostic,)
 
 @dataclass(frozen=True)
 class _Change:
-    path: Path
+    path: Location
     original: JsonValue
     coerced: JsonValue
     is_omission: bool = False
@@ -57,13 +55,13 @@ class _Check:
     """A validator and where in the document its instance sits: the whole document, or one component schema."""
 
     validator: Validator
-    where: Path
+    where: Location
 
     def errors(self, document: JsonValue) -> Iterator[ValidationError]:
         return self.validator.iter_errors(_at(document, self.where))
 
 
-def _at(document: JsonValue, path: Path) -> Any:
+def _at(document: JsonValue, path: Location) -> Any:
     """The node at a path that was read from the document."""
     node: Any = document
     for token in path:
@@ -71,7 +69,7 @@ def _at(document: JsonValue, path: Path) -> Any:
     return node
 
 
-def _pointer(path: Path) -> str:
+def _pointer(path: Location) -> str:
     return "".join(f"/{pointers.escape(str(token))}" for token in path)
 
 
@@ -79,7 +77,7 @@ def _validator(schema: dict[str, JsonValue]) -> Validator:
     return validator_for(schema, default=Draft202012Validator)(schema, registry=bundled_registry())
 
 
-def _refusal(name: str, path: Path, message: str) -> DocumentRefused:
+def _refusal(name: str, path: Location, message: str) -> DocumentRefused:
     return DocumentRefused(f"{name}#{_pointer(path)}: {message}")
 
 
@@ -102,16 +100,18 @@ def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> 
     )
 
 
-def _convert(value: object, expected: object) -> JsonValue:
+def _convert(value: object, expected: object, text: str | None = None) -> JsonValue:
     """The value as the type the metaschema expects, or None when no lossless conversion exists. A string is
     converted when its JSON reading writes back as the same text, so "12" is 12 and "012" or "True" is refused,
-    and a reading is kept only if it is itself a type the metaschema expects ("12.5" is no integer); a number or
-    boolean becomes the text the author wrote."""
+    and a reading is kept only if it is itself a type the metaschema expects ("12.5" is no integer). A number or
+    boolean becomes the text the author wrote: `text` for a YAML boolean, which the value cannot carry."""
     wanted = expected if isinstance(expected, list) else [expected]
     if not isinstance(value, str):
         if not isinstance(value, bool | int | float) or "string" not in wanted:
             return None
-        return value.text if isinstance(value, SourceInt | SourceFloat) else json.dumps(value)
+        if isinstance(value, SourceInt | SourceFloat):
+            return value.text
+        return text if isinstance(value, bool) and text is not None else json.dumps(value)
     try:
         converted = json.loads(value)
     except ValueError:
@@ -150,12 +150,17 @@ def _underlying(error: ValidationError) -> list[ValidationError]:
     return [leaf for each in error.context if relevance(each) == lowest for leaf in _underlying(each)]
 
 
-def _candidate(error: ValidationError, where: Path) -> tuple[ValidationError, list[_Change]] | None:
+def _candidate(
+    error: ValidationError, where: Location, boolean_text: dict[Location, str]
+) -> tuple[ValidationError, list[_Change]] | None:
     """The first of the error's best underlying errors that has a candidate coercion, with its changes."""
     for leaf in _underlying(error):
         path = (*where, *leaf.absolute_path)
         instance = cast(JsonValue, leaf.instance)
-        if leaf.validator == "type" and (coerced := _convert(instance, leaf.validator_value)) is not None:
+        if (
+            leaf.validator == "type"
+            and (coerced := _convert(instance, leaf.validator_value, boolean_text.get(path))) is not None
+        ):
             return leaf, [_Change(path, instance, coerced)]
         is_disallowed = leaf.validator in ("additionalProperties", "unevaluatedProperties")
         if is_disallowed and leaf.validator_value is False and (keys := _named_keys(leaf)):
@@ -217,10 +222,10 @@ def validate(
     document, name = parsed.value, parsed.name
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
-    changed: set[Path] = set()
+    changed: set[Location] = set()
     while found := next(((check, error) for check in checks for error in check.errors(document)), None):
         check, error = found
-        candidate = _candidate(error, check.where)
+        candidate = _candidate(error, check.where, parsed.boolean_text)
         if candidate is None:
             reason = best_match([error])
             assert reason is not None

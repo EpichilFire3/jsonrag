@@ -7,7 +7,7 @@ text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number h
 import base64
 import json
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Self
 
@@ -44,9 +44,21 @@ class SourceFloat(float):
 
 
 @dataclass(frozen=True)
+class SourceBool:
+    """A YAML boolean as read, with the text the author wrote (`True`); Python's bool cannot carry it."""
+
+    value: bool
+    text: str = field(compare=False)
+
+
+Location = tuple[str | int, ...]
+
+
+@dataclass(frozen=True)
 class ParsedDocument:
     name: str  # the file's name for a path and "document" for text: what unit ids and diagnostics carry
     value: JsonValue
+    boolean_text: dict[Location, str]  # the author's text of each YAML boolean, by where it sits in value
 
 
 class _Constructor(RoundTripConstructor):
@@ -58,16 +70,22 @@ class _Constructor(RoundTripConstructor):
     def construct_source_float(self, node: ScalarNode) -> SourceFloat:
         return SourceFloat(float(super().construct_yaml_float(node)), node.value)
 
+    def construct_source_bool(self, node: ScalarNode) -> SourceBool:
+        return SourceBool(super().construct_yaml_bool(node), node.value)
+
 
 _Constructor.add_constructor("tag:yaml.org,2002:timestamp", _Constructor.construct_yaml_str)
 _Constructor.add_constructor("tag:yaml.org,2002:int", _Constructor.construct_source_int)
 _Constructor.add_constructor("tag:yaml.org,2002:float", _Constructor.construct_source_float)
+_Constructor.add_constructor("tag:yaml.org,2002:bool", _Constructor.construct_source_bool)
 
 
 def _scalar(value: object) -> JsonValue:
     """ruamel keeps source formatting in scalar subclasses; a JSON value has no room for it."""
     if value is None or isinstance(value, bool | SourceInt | SourceFloat | NonJsonText):
         return value
+    if isinstance(value, SourceBool):
+        return value.value
     if isinstance(value, ScalarBoolean):
         return bool(value)
     if isinstance(value, str):
@@ -81,13 +99,16 @@ def _scalar(value: object) -> JsonValue:
     return NonJsonText(str(value), type(value).__name__)
 
 
-def _settle(document: object, name: str, caps: loader.Caps) -> JsonValue:
-    """Plain dicts and lists with string keys, under the depth and alias caps."""
+def _settle(document: object, name: str, caps: loader.Caps) -> tuple[JsonValue, dict[Location, str]]:
+    """Plain dicts and lists with string keys, under the depth and alias caps, and the text of each YAML boolean."""
     seen: set[int] = set()
     expansions = 0
+    texts: dict[Location, str] = {}
 
-    def visit(node: object, depth: int) -> JsonValue:
+    def visit(node: object, depth: int, where: Location) -> JsonValue:
         nonlocal expansions
+        if isinstance(node, SourceBool):
+            texts[where] = node.text
         if not isinstance(node, dict | list):
             return _scalar(node)
         if depth > caps.depth:
@@ -100,11 +121,11 @@ def _settle(document: object, name: str, caps: loader.Caps) -> JsonValue:
                 raise CapError(name, "aliases", caps.aliases)
         seen.add(id(node))
         if isinstance(node, list):
-            return [visit(item, depth + 1) for item in node]
+            return [visit(item, depth + 1, (*where, index)) for index, item in enumerate(node)]
         # YAML reads `200:` as an integer key; JSON Pointer tokens are strings, so it becomes "200".
-        return {_key(key): visit(item, depth + 1) for key, item in node.items()}
+        return {_key(key): visit(item, depth + 1, (*where, _key(key))) for key, item in node.items()}
 
-    return visit(document, 1)
+    return visit(document, 1, ()), texts
 
 
 def _key(key: object) -> str:
@@ -158,8 +179,8 @@ def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
     except RecursionError as error:
         # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(name, "depth", caps.depth) from error
-    value = _settle(parsed, name, caps)
+    value, boolean_text = _settle(parsed, name, caps)
     units = sum(1 for unit in mapping.unit_types.values() for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
         raise CapError(name, "units", caps.units)
-    return ParsedDocument(name, value)
+    return ParsedDocument(name, value, boolean_text)
