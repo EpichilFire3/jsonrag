@@ -50,6 +50,13 @@ class Result:
 Policy = Literal["default", "share"]
 
 
+class Stub(NamedTuple):
+    """A unit's one-line stub and its tokens."""
+
+    text: str
+    tokens: int
+
+
 class _Walk(NamedTuple):
     """What the unlimited walk of a unit found, for a later render under a smaller budget: `reach` as in _Expansion, and
     its render's tokens, None when that was judged over the cap."""
@@ -288,7 +295,7 @@ class Renderer:
         self.memo: dict[tuple[str, Policy, int], Result | None] = {}
         self.expansions: dict[tuple[str, int | None], Result] = {}
         self.walks: dict[str, _Walk] = {}
-        self.stubs: dict[str, tuple[str, int]] = {}
+        self.stubs: dict[str, Stub] = {}
 
     def list_primary(self) -> list[str]:
         return [pointer for pointer, unit in self.units.items() if unit.type == self.mapping.primary_unit_type]
@@ -341,7 +348,7 @@ class Renderer:
         reach = None if walk is None else walk.reach
         return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
 
-    def stub(self, pointer: str) -> tuple[str, int]:
+    def stub(self, pointer: str) -> Stub:
         """The unit's one-line stub and its tokens."""
         if pointer not in self.stubs:
             text = write_line(
@@ -351,7 +358,7 @@ class Renderer:
                 node=resolve(self.document, pointer),
                 document=self.document,
             )
-            self.stubs[pointer] = (text, count_tokens(text))
+            self.stubs[pointer] = Stub(text, count_tokens(text))
         return self.stubs[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:

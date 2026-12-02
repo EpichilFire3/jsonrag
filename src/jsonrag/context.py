@@ -49,7 +49,7 @@ def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[tuple[st
     """The least budget a Context can keep: the card, then the separator and the stub of the first-ranked result."""
     if not ranked:
         return card_tokens
-    return card_tokens + count_tokens(CARD_SEPARATOR) + renderer.stub(ranked[0][0])[1]
+    return card_tokens + count_tokens(CARD_SEPARATOR) + renderer.stub(ranked[0][0]).tokens
 
 
 def _list_separators(count: int) -> int:
@@ -59,7 +59,7 @@ def _list_separators(count: int) -> int:
 def _assign_greedily(renderer: Renderer, pointers: Sequence[str], budget: int) -> list[Result | None]:
     """Results in rank order, each whole while it leaves room for the stubs of every result after it; that result and
     every later one is a stub (None)."""
-    stubs = [renderer.stub(pointer)[1] for pointer in pointers]
+    stubs = [renderer.stub(pointer).tokens for pointer in pointers]
     renders: list[Result | None] = []
     left = budget
     for position, pointer in enumerate(pointers):
@@ -77,7 +77,7 @@ def _assign_equally(renderer: Renderer, pointers: Sequence[str], budget: int, is
     a caller's budget (`is_limited`) a stub may be longer than its share, so renders become stubs from the
     lowest-ranked up until the list fits."""
     renders = [renderer.share(pointer, budget // len(pointers)) for pointer in pointers]
-    stubs = [renderer.stub(pointer)[1] for pointer in pointers]
+    stubs = [renderer.stub(pointer).tokens for pointer in pointers]
 
     def cost() -> int:
         return sum(stubs[place] if result is None else result.tokens for place, result in enumerate(renders))
@@ -103,7 +103,7 @@ def assemble(
     list_budget = LIST_BUDGET
     if budget is not None:
         card_tokens = count_tokens(card)
-        stubs = [renderer.stub(pointer)[1] for pointer, _ in top]
+        stubs = [renderer.stub(pointer).tokens for pointer, _ in top]
         while top and card_tokens + _list_separators(len(top)) + sum(stubs[: len(top)]) > budget:
             top.pop()
         list_budget = budget - card_tokens - _list_separators(len(top))
@@ -124,8 +124,8 @@ def assemble(
 def _write_match(renderer: Renderer, pointer: str, score: float, result: Result | None) -> Match:
     name = renderer.units[pointer].display_name
     if result is None:
-        text, tokens = renderer.stub(pointer)
-        return Match((pointer,), name, score, text, tokens, None, (), is_pruned=False, is_stub=True)
+        stub = renderer.stub(pointer)
+        return Match((pointer,), name, score, stub.text, stub.tokens, None, (), is_pruned=False, is_stub=True)
     return Match(
         (pointer,), name, score, result.text, result.tokens, result.value, result.stubs, result.is_pruned, is_stub=False
     )
