@@ -26,7 +26,7 @@ from jsonrag.tokens import count_tokens
 
 LINES = 10  # results of find and search_text, P3's
 OPTIONS_CAP = 4_000  # o200k_base tokens in the search_options tool's answer
-MATCHES_SHOWN = 20  # matched pointers a search answer lists
+MATCHES_SHOWN = 20  # pointers a search answer lists on its matches line and on its reached by line, each
 REFERENCE = "$ref"
 Schema = dict[str, JsonValue]
 
@@ -185,19 +185,19 @@ def _write_search_schema(options: SearchOptions) -> Schema:
     return schema
 
 
+def _write_pointers(pointers: Sequence[str]) -> str:
+    shown = ", ".join(pointers[:MATCHES_SHOWN])
+    return shown + (f" and {len(pointers) - MATCHES_SHOWN} more" if len(pointers) > MATCHES_SHOWN else "")
+
+
 def _write_hits(hits: Sequence[SearchHit]) -> str:
     if not hits:
         return "Nothing found."
     blocks = []
     for hit in hits:
-        shown = ", ".join(hit.matches[:MATCHES_SHOWN])
-        lines = [
-            hit.text,
-            f"matches: {shown}"
-            + (f" and {len(hit.matches) - MATCHES_SHOWN} more" if len(hit.matches) > MATCHES_SHOWN else ""),
-        ]
+        lines = [hit.text, f"matches: {_write_pointers(hit.matches)}"]
         if hit.reached_by:
-            lines.append(f"reached by: {', '.join(hit.reached_by)}")
+            lines.append(f"reached by: {_write_pointers(hit.reached_by)}")
         if hit.is_pruned:
             lines.append("pruned to the cap; get and expand open what it left out")
         blocks.append("\n".join(lines))
