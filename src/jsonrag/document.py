@@ -1,7 +1,7 @@
 """Parse the document a retriever is built from: a file, or the author's own text.
 
 The loader (loader.py) belongs to the legacy tier and turns every number into a plain one, but coercion needs the
-text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number here keeps it.
+text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number or boolean here keeps it.
 """
 
 import base64

@@ -48,7 +48,7 @@ Modules are listed at module level, not file level.
   its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
   equal what it writes; `retriever` the base of every generated class, whose constructor takes a path or the document's text, parses it
-  (`document`: the loader's caps, and the text of each number kept, which the legacy loader drops), checks its
+  (`document`: the loader's caps, and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`); `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
