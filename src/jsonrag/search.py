@@ -603,7 +603,8 @@ class _Pruner:
         return node
 
     def _build(self, paths: Sequence[tuple[str | int, ...]], cuts: Mapping[tuple[str | int, ...], str]) -> JsonValue:
-        """The unit's node with only the members on the paths, in document order, and a count of what was left out."""
+        """The unit's node with only the members on the paths and the `$ref` of every reference on the way, in document
+        order, and a count of what was left out."""
         slots: dict[tuple[str | int, ...], set[str | int]] = {}
         for path in paths:
             for depth in range(len(path)):
@@ -611,7 +612,7 @@ class _Pruner:
 
         def shape(node: JsonValue, path: tuple[str | int, ...]) -> JsonValue:
             if isinstance(node, dict):
-                kept = slots.get(path, set())
+                kept = slots.get(path, set()) | ({"$ref"} if isinstance(node.get("$ref"), str) else set())
                 members = {key: shape(item, (*path, key)) for key, item in node.items() if key in kept}
                 return {**members, "$elided": len(node) - len(members)} if len(members) < len(node) else members
             if isinstance(node, list):
