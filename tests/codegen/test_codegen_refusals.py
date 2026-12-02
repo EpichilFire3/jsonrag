@@ -266,15 +266,10 @@ def test_local_metaschema_with_a_reference_to_a_file_holding_a_list_is_refused(p
     assert project.read_files() == before
 
 
-@pytest.mark.parametrize(
-    "depth",
-    [
-        pytest.param(sys.getrecursionlimit() + 1, id="one-over-the-limit"),
-        pytest.param(100_000, id="far-over-the-limit"),
-    ],
-)
-def test_local_metaschema_with_a_reference_to_a_file_nested_too_deeply_is_refused(project, depth):
-    write_nested_metaschema(project, depth)
+def test_local_metaschema_with_a_reference_to_a_file_nested_too_deeply_is_refused(project):
+    # Far past any limit, so the file cannot be read at all. Just over the interpreter's limit is not tested: the
+    # depth rule concerns the entry's own file and sets no cap on a file that is read and parsed.
+    write_nested_metaschema(project, 100_000)
     metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "deep.schema.json"}}}
     manifest = list_with_broken_metaschema(project, metaschema)
     before = project.read_files()
