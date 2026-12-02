@@ -5,12 +5,11 @@ here with the family's facts read from the mapping: the vector cache is keyed by
 differing byte is a cache miss.
 """
 
-import json
-
 from pydantic import JsonValue
 
 from jsonrag.mapping import JSONPATH, JsonPart, View, ViewPart
 from jsonrag.render import Renderer
+from jsonrag.serialise import write
 from jsonrag.unit_graph import write_line
 
 
@@ -40,7 +39,7 @@ def _omit(
 
 def _write_json(part: JsonPart, node: JsonValue) -> str:
     places = {match.parts for path in part.omit for match in JSONPATH.finditer(path, node)}
-    return json.dumps(_omit(node, part, places), ensure_ascii=False, separators=(",", ":"))
+    return write(_omit(node, part, places), "minified")
 
 
 def write_views(renderer: Renderer, pointer: str) -> tuple[str, ...]:
