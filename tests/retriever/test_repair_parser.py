@@ -94,8 +94,10 @@ STEPS_AFTER_A_NOTE = '{"note": "a draft"} and then {"steps": [1]}'
     ("reply", "key", "expected"),
     [
         pytest.param(STEPS_AFTER_A_NOTE, "steps", ('{"steps": [1]}', "extracted"), id="another-key"),
-        pytest.param(STEPS_AFTER_A_NOTE, "requests", (STEPS_AFTER_A_NOTE, "unparseable"), id="key-no-object-holds"),
-        pytest.param(BRACE_AFTER, None, (BRACE_AFTER, "unparseable"), id="no-key"),
+        pytest.param(
+            STEPS_AFTER_A_NOTE, "requests", ('{"note": "a draft"}', "closer inserted"), id="key-not-found-falls-through"
+        ),
+        pytest.param(BRACE_AFTER, None, (TEXT, "closer inserted"), id="no-key-limits-only-step-2"),
         pytest.param('Use {"steps": [1]} now.', None, ('{"steps": [1]}', "extracted"), id="no-key-needed"),
     ],
 )
