@@ -1,5 +1,5 @@
 """What stops codegen, what the error names, and that nothing is written when it stops (core-promotion spec,
-requirements 1, 30 and 43, failure 33).
+requirements 1, 30, 43 and 72, failure 33).
 
 Every refused manifest lists a valid entry before the broken one, so codegen that writes as it reads leaves a file
 behind. The spec fixes what an error names and not its wording, so a message is searched for the entry and for the
@@ -142,6 +142,17 @@ def test_local_metaschema_invalid_under_the_dialect_it_declares_is_refused(proje
     assert BROKEN in message
     assert BROKEN_METASCHEMA in message
     assert re.search(failing_part, message), message
+    assert project.read_files() == before
+
+
+def test_local_metaschema_without_a_dialect_is_refused_when_invalid_in_draft_2020_12(project):
+    # A list under items is valid in every draft before 2020-12, where items is one schema.
+    manifest = list_with_broken_metaschema(project, {"properties": {"shelf": {"items": [{"type": "string"}]}}})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert re.search("shelf|items", message), message
     assert project.read_files() == before
 
 

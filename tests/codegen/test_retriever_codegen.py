@@ -1,5 +1,5 @@
 """Codegen reads an adapter manifest and writes one retriever class per entry, bound to the entry's metaschema and
-adapter, without the network (core-promotion spec, requirements 1 to 3 and 43)."""
+adapter, without the network (core-promotion spec, requirements 1 to 3, 43 and 72)."""
 
 import subprocess
 import sys
@@ -113,6 +113,26 @@ def test_reference_in_a_local_metaschema_resolves_without_the_network(
 ):
     project.write("shapes.schema.json", {"$schema": DRAFT_2020_12, "$defs": {"shelf": {"type": "string"}}})
     metaschema = {"$schema": DRAFT_2020_12, "title": "Recipe shelf", "properties": {"shelf": {"$ref": reference}}}
+    project.write("referring.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "referring.schema.json"})))
+    assert module.KitchenRetriever.metaschema["title"] == "Recipe shelf"
+
+
+def test_class_is_bound_to_a_local_metaschema_that_declares_no_dialect(project, import_file):
+    # A number here is valid in draft 2020-12 and not in draft 4, where exclusiveMinimum is a boolean.
+    metaschema = {
+        "properties": {"servings": {"exclusiveMinimum": 0}, "shelf": {"$ref": "#/$defs/shelf"}},
+        "$defs": {"shelf": {"type": "string"}},
+    }
+    project.write("undeclared.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "undeclared.schema.json"})))
+    assert module.KitchenRetriever.metaschema == metaschema
+
+
+def test_local_metaschema_may_refer_to_a_file_that_declares_no_dialect(project, import_file):
+    project.write("shapes.schema.json", {"$defs": {"shelf": {"type": "string"}}})
+    reference = {"$ref": "shapes.schema.json#/$defs/shelf"}
+    metaschema = {"$schema": DRAFT_2020_12, "title": "Recipe shelf", "properties": {"shelf": reference}}
     project.write("referring.schema.json", metaschema)
     module = import_file(write_retrievers(project.list_entries({"metaschema": "referring.schema.json"})))
     assert module.KitchenRetriever.metaschema["title"] == "Recipe shelf"
