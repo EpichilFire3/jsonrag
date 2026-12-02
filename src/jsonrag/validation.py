@@ -150,10 +150,35 @@ def _underlying(error: ValidationError) -> list[ValidationError]:
     return [leaf for each in error.context if relevance(each) == lowest for leaf in _underlying(each)]
 
 
+def _leaves(error: ValidationError) -> list[ValidationError]:
+    """Every error at the bottom of the error's context, in the validator's order."""
+    return [leaf for each in error.context for leaf in _leaves(each)] if error.context else [error]
+
+
+def _omissions(leaf: ValidationError, path: Location) -> list[_Change] | None:
+    """The omission of the keys a disallowed-key error names, or None when it names no key or a `$ref` string: a
+    reference is the one key that is never omitted."""
+    is_disallowed = leaf.validator in ("additionalProperties", "unevaluatedProperties")
+    keys = _named_keys(leaf) if is_disallowed and leaf.validator_value is False else None
+    if not keys or isinstance(keys.get("$ref"), str):
+        return None
+    return [_Change((*path, key), value, "omitted", is_omission=True) for key, value in keys.items()]
+
+
 def _candidate(
     error: ValidationError, where: Location, boolean_text: dict[Location, str]
 ) -> tuple[ValidationError, list[_Change]] | None:
-    """The first of the error's best underlying errors that has a candidate coercion, with its changes."""
+    """The first of the error's best underlying errors that has a candidate coercion, with its changes. At a oneOf
+    or anyOf error whose object holds a `$ref` string, the candidates are the omissions the branch that allows
+    `$ref` calls for, wherever that branch ranks: a Swagger 2.0 response beside its `$ref` is not a response."""
+    instance = cast(JsonValue, error.instance)
+    if error.validator in ("oneOf", "anyOf") and isinstance(instance, dict) and isinstance(instance.get("$ref"), str):
+        for leaf in _leaves(error):
+            if leaf.absolute_path == error.absolute_path and (
+                changes := _omissions(leaf, (*where, *leaf.absolute_path))
+            ):
+                return leaf, changes
+        return None
     for leaf in _underlying(error):
         path = (*where, *leaf.absolute_path)
         instance = cast(JsonValue, leaf.instance)
@@ -162,9 +187,8 @@ def _candidate(
             and (coerced := _convert(instance, leaf.validator_value, boolean_text.get(path))) is not None
         ):
             return leaf, [_Change(path, instance, coerced)]
-        is_disallowed = leaf.validator in ("additionalProperties", "unevaluatedProperties")
-        if is_disallowed and leaf.validator_value is False and (keys := _named_keys(leaf)):
-            return leaf, [_Change((*path, key), value, "omitted", is_omission=True) for key, value in keys.items()]
+        if changes := _omissions(leaf, path):
+            return leaf, changes
     return None
 
 
