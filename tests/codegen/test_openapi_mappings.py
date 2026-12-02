@@ -37,7 +37,8 @@ SWAGGER_2_0 = SimpleNamespace(
     servers=["api.example.com", "/v1"],
     methods=["delete", "get", "head", "options", "patch", "post", "put"],
     create_pet={"operationId": "createPet", "parameters": [DRY_RUN, BODY_PARAMETER]},
-    request_body=BODY_PARAMETER,
+    # A Swagger 2.0 body parameter is not a requestBody, so the full view keeps it (P1's text drops only requestBody).
+    full_view_omits=[],
     security_schemes={"key": API_KEY},
     schemas={"Pet": PET},
     document={
@@ -61,7 +62,7 @@ def describe_openapi_3(file, retriever, version):
         servers=["https://api.example.com/v1"],
         methods=["delete", "get", "head", "options", "patch", "post", "put", "trace"],
         create_pet={"operationId": "createPet", "parameters": [DRY_RUN], "requestBody": REQUEST_BODY},
-        request_body=REQUEST_BODY,
+        full_view_omits=[REQUEST_BODY],
         security_schemes={"key": API_KEY},
         schemas={"Pet": PET},
         document={
@@ -142,14 +143,15 @@ def test_descriptive_view_adds_document_title_description_and_parameter_names(op
 
 
 def test_full_view_is_the_unit_as_json_without_its_request_body(openapi, mapping):
-    (part,) = mapping.views["full"]
-    omitted = [value for path in part.omit for value in jsonpath.findall(path, openapi.create_pet)]
-    assert (part.kind, omitted) == ("json", [openapi.request_body])
+    view = mapping.views["full"]
+    json_part = view[-1]
+    omitted = [value for path in json_part.omit for value in jsonpath.findall(path, openapi.create_pet)]
+    assert ([part.kind for part in view], omitted) == (["display_name", "json"], openapi.full_view_omits)
 
 
 def test_full_view_leaves_examples_out(mapping):
-    (part,) = mapping.views["full"]
-    assert {"example", "examples"} <= set(part.omit_keys)
+    (json_part,) = [part for part in mapping.views["full"] if part.kind == "json"]
+    assert {"example", "examples"} <= set(json_part.omit_keys)
 
 
 def test_inherited_context_is_the_path_level_parameters_alone(openapi, mapping):
