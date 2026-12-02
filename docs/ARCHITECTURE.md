@@ -344,7 +344,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
-  plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's first measured report.
+  plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; no licence
