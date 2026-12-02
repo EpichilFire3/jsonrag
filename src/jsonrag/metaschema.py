@@ -69,6 +69,16 @@ def _registry() -> Registry[Schema]:
     return REGISTRY.with_resources((uri, _resource(schema)) for uri, schema in load_bundled().items())
 
 
+_DRAFT_3 = "http://json-schema.org/draft-03/schema"
+
+
+def _refuse_draft_3(schema: dict[str, JsonValue]) -> None:
+    """Raise MetaschemaError when the file declares JSON Schema draft 3, whose schema-holding keywords the walk lacks."""
+    dialect = schema.get("$schema")
+    if isinstance(dialect, str) and dialect.removesuffix("#") == _DRAFT_3:
+        raise MetaschemaError(f"declares the JSON Schema draft 3 dialect {dialect!r}, which codegen does not accept")
+
+
 def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema]) -> None:
     """Raise a jsonschema error when schema is not a valid JSON Schema under the dialect it declares."""
     dialect = schema.get("$schema")
@@ -147,7 +157,19 @@ def _check_references(name: str, schema: dict[str, JsonValue], directory: Path) 
             uri = urldefrag(urljoin(base, reference)).url
             if type(error) is not Unresolvable or urlsplit(uri).scheme:  # a missing resource, not a missing part of one
                 raise
-            registry = registry.with_resource(uri, _resource(load_metaschema(uri, directory)))
+            reached = load_metaschema(uri, directory)
+            try:
+                _refuse_draft_3(reached)
+                _check_dialect(reached, registry)
+            except MetaschemaError as failure:  # before ValueError, which it is
+                raise MetaschemaError(f"{uri!r} {failure}") from failure
+            except (SchemaError, ValidationError) as failure:
+                raise MetaschemaError(
+                    f"{uri!r} is not a valid JSON Schema at {failure.json_path}: {failure.message}"
+                ) from failure
+            except ValueError as failure:
+                raise MetaschemaError(f"{uri!r} is not a valid JSON Schema: {failure}") from failure
+            registry = registry.with_resource(uri, _resource(reached))
             return registry.resolver(base_uri=base).lookup(reference).contents
 
     while pending:
@@ -187,6 +209,7 @@ def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: P
         return
     registry = _registry()
     try:
+        _refuse_draft_3(schema)
         _check_dialect(schema, registry)
         _check_references(name, schema, directory)
     except (SchemaError, ValidationError) as error:
