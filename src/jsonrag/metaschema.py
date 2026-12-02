@@ -64,7 +64,8 @@ def _resource(schema: dict[str, JsonValue]) -> Resource[Schema]:
     ).create_resource(schema)
 
 
-def _registry() -> Registry[Schema]:
+@cache
+def bundled_registry() -> Registry[Schema]:
     """The drafts and the bundled metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
     return REGISTRY.with_resources((uri, _resource(schema)) for uri, schema in load_bundled().items())
 
@@ -144,7 +145,7 @@ def _check_references(name: str, schema: dict[str, JsonValue], directory: Path) 
     """
     root = _resource(schema)
     base = urljoin(name, root.id() or "")
-    registry = _registry().with_resource(base, root)
+    registry = bundled_registry().with_resource(base, root)
     trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_bundled())
     seen: set[tuple[str, str]] = set()
     pending = [(schema, base)]
@@ -207,7 +208,7 @@ def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: P
     """
     if name.removesuffix("#") in load_bundled():
         return
-    registry = _registry()
+    registry = bundled_registry()
     try:
         _refuse_draft_3(schema)
         _check_dialect(schema, registry)

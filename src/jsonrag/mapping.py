@@ -17,12 +17,12 @@ from pydantic.config import JsonDict
 
 from jsonrag.contracts import Contract, Frozen
 
-_JSONPATH = JSONPathEnvironment(strict=True)  # RFC 9535 alone, without the library's own extensions
+JSONPATH = JSONPathEnvironment(strict=True)  # RFC 9535 alone, without the library's own extensions
 
 
 def _check_jsonpath(path: str) -> str:
     try:
-        _JSONPATH.compile(path)
+        JSONPATH.compile(path)
     except JSONPathError as error:
         raise ValueError(f"{path!r} is not an RFC 9535 JSONPath: {error.args[0]}") from error
     return path
