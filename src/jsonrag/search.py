@@ -70,18 +70,19 @@ class _View:
         self,
         value: JsonValue,
         pointer: str,
-        seen: set[str],
+        seen: dict[str, str],
         trail: frozenset[str],
         *,
         is_via_ref: bool,
         is_name_map: bool = False,
     ) -> object:
-        """The node as the view shows it. `seen` holds the targets this evaluation has followed in the unit, `trail` the
+        """The node as the view shows it. `seen` holds the targets this evaluation has followed in the unit, each with the
+        site that followed it: reading that site again follows it again, and any other site is `$seen`. `trail` holds the
         ones on the way down. A unit root reached without a reference starts a revisit set of its own."""
         if not isinstance(value, dict | list):
             return value
         if not is_via_ref and pointer in self.units:
-            seen = set()
+            seen = {}
         if isinstance(value, list):
             return _List(self, value, pointer, seen, trail, is_via_ref)
         ref = value.get("$ref")
@@ -92,10 +93,9 @@ class _View:
             node = resolve(self.document, target)
         except LookupError:
             return _Dict(self, value, pointer, seen, trail, is_via_ref)
-        if target in trail or target in seen:
+        if target in trail or seen.setdefault(target, pointer) != pointer:
             marker = {"$circular" if target in trail else "$seen": ref}
             return _Dict(self, marker, pointer, seen, trail, is_via_ref, is_marker=True)
-        seen.add(target)
         inlined = self.wrap(node, target, seen, trail | {target}, is_via_ref=True)
         if not isinstance(inlined, _Dict):
             return inlined
@@ -108,7 +108,9 @@ class _Node:
 
     __slots__ = ("is_via_ref", "pointer", "seen", "trail", "view")
 
-    def __init__(self, view: _View, pointer: str, seen: set[str], trail: frozenset[str], is_via_ref: bool) -> None:
+    def __init__(
+        self, view: _View, pointer: str, seen: dict[str, str], trail: frozenset[str], is_via_ref: bool
+    ) -> None:
         self.view, self.pointer, self.seen, self.trail, self.is_via_ref = view, pointer, seen, trail, is_via_ref
 
 
@@ -123,7 +125,7 @@ class _Dict(_Node, Mapping[str, object]):
         view: _View,
         own: dict[str, JsonValue],
         pointer: str,
-        seen: set[str],
+        seen: dict[str, str],
         trail: frozenset[str],
         is_via_ref: bool,
         *,
@@ -172,7 +174,13 @@ class _List(_Node, Sequence[object]):
     __slots__ = ("items",)
 
     def __init__(
-        self, view: _View, items: list[JsonValue], pointer: str, seen: set[str], trail: frozenset[str], is_via_ref: bool
+        self,
+        view: _View,
+        items: list[JsonValue],
+        pointer: str,
+        seen: dict[str, str],
+        trail: frozenset[str],
+        is_via_ref: bool,
     ) -> None:
         super().__init__(view, pointer, seen, trail, is_via_ref)
         self.items = items
@@ -229,7 +237,7 @@ def find_pointers(
         position = len(path) if token is None or token.index < 0 else token.index
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
     view = _View(document, name_maps, units)
-    root = view.wrap(document, "", set(), frozenset(), is_via_ref=False)
+    root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
     try:
         return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
     except _OverLimit:
