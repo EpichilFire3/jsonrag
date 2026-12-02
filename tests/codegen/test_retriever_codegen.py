@@ -1,5 +1,5 @@
 """Codegen reads an adapter manifest and writes one retriever class per entry, bound to the entry's metaschema and
-adapter, without the network (core-promotion spec, requirements 1 to 3)."""
+adapter, without the network (core-promotion spec, requirements 1 to 3 and 43)."""
 
 import subprocess
 import sys
@@ -10,6 +10,8 @@ from jsonrag.adapter import dump_adapter
 from jsonrag.codegen import write_retrievers
 
 OAS_3_1 = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
+DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+DRAFT_04 = "http://json-schema.org/draft-04/schema#"
 
 LENIENT_ADAPTER = """
 from jsonrag.adapter import Adapter
@@ -72,6 +74,48 @@ def test_class_is_bound_to_a_metaschema_in_a_local_file(project, import_file, ki
     manifest = project.list_entries({"metaschema": "kitchen.schema.json"})
     module = import_file(write_retrievers(manifest))
     assert module.KitchenRetriever.metaschema == kitchen_metaschema
+
+
+@pytest.mark.parametrize(
+    "metaschema",
+    [
+        # A boolean here is valid in draft 4 and not in draft 2020-12, where exclusiveMinimum is a number.
+        pytest.param({"$schema": DRAFT_04, "minimum": 1, "exclusiveMinimum": True}, id="valid-in-draft-4-alone"),
+        pytest.param(
+            {
+                "$schema": DRAFT_2020_12,
+                "$id": "https://kitchen.example/recipe-book/2",
+                "properties": {"shelf": {"$ref": "#/$defs/shelf"}},
+                "$defs": {"shelf": {"type": "string"}},
+            },
+            id="reference-within-the-file",
+        ),
+        # Neither $ref here is a reference: one is a property's name, the other is data.
+        pytest.param({"$schema": DRAFT_2020_12, "properties": {"$ref": {"type": "string"}}}, id="property-named-ref"),
+        pytest.param({"$schema": DRAFT_2020_12, "const": {"$ref": "absent.schema.json"}}, id="constant-holding-ref"),
+    ],
+)
+def test_class_is_bound_to_a_valid_local_metaschema_with_no_outside_reference(project, import_file, metaschema):
+    project.write("valid.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "valid.schema.json"})))
+    assert module.KitchenRetriever.metaschema == metaschema
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        pytest.param(OAS_3_1, id="bundled-id"),
+        pytest.param("shapes.schema.json#/$defs/shelf", id="local-file"),
+    ],
+)
+def test_reference_in_a_local_metaschema_resolves_without_the_network(
+    project, import_file, no_hosted_endpoint, reference
+):
+    project.write("shapes.schema.json", {"$schema": DRAFT_2020_12, "$defs": {"shelf": {"type": "string"}}})
+    metaschema = {"$schema": DRAFT_2020_12, "title": "Recipe shelf", "properties": {"shelf": {"$ref": reference}}}
+    project.write("referring.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "referring.schema.json"})))
+    assert module.KitchenRetriever.metaschema["title"] == "Recipe shelf"
 
 
 def test_class_is_bound_to_the_adapter_subclass_its_entry_names(project, import_file, add_adapter_module):

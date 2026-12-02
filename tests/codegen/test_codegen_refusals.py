@@ -1,5 +1,5 @@
 """What stops codegen, what the error names, and that nothing is written when it stops (core-promotion spec,
-requirements 1 and 30, failure 33).
+requirements 1, 30 and 43, failure 33).
 
 Every refused manifest lists a valid entry before the broken one, so codegen that writes as it reads leaves a file
 behind. The spec fixes what an error names and not its wording, so a message is searched for the entry and for the
@@ -23,6 +23,9 @@ BROKEN = "BrokenRetriever"
 # The broken entry, by its class or by its place in the manifest.
 NAMES_THE_BROKEN_ENTRY = r"BrokenRetriever|entries\W*1\b|[Ee]ntry\W*[12]\b|line \d+"
 UNPARSABLE_PATH = "$.broken["
+BROKEN_METASCHEMA = "broken.schema.json"
+DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+DRAFT_04 = "http://json-schema.org/draft-04/schema#"
 
 UNUSABLE_ADAPTERS = """
 class NotAnAdapter:
@@ -45,6 +48,19 @@ def list_with_broken_mapping(project, mapping):
     """A manifest whose second entry names this mapping."""
     project.write("broken.mapping.json", mapping)
     return project.list_entries({}, {"class": BROKEN, "mapping": "broken.mapping.json"})
+
+
+def list_with_broken_metaschema(project, metaschema):
+    """A manifest whose second entry names a local file with this metaschema."""
+    project.write(BROKEN_METASCHEMA, metaschema)
+    return project.list_entries({}, {"class": BROKEN, "metaschema": BROKEN_METASCHEMA})
+
+
+def write_nested_metaschema(project, depth):
+    """Write deep.schema.json, a valid metaschema whose objects are nested this deep. It is written as text, because
+    json.dumps has a recursion limit of its own."""
+    opening = f'{{"$schema": "{DRAFT_2020_12}", "not": ' + '{"not": ' * (depth - 2)
+    project.write_text("deep.schema.json", opening + "{}" + "}" * (depth - 1))
 
 
 def replace_at(mapping, location, value):
@@ -75,6 +91,109 @@ def test_unknown_metaschema_is_refused_listing_the_bundled_ids(project, metasche
 def test_unknown_metaschema_url_is_refused_without_the_network(project, no_hosted_endpoint):
     manifest = project.list_entries({}, {"class": BROKEN, "metaschema": "http://127.0.0.1:9/schema.json"})
     assert BUNDLED_IDS[0] in read_refusal(manifest)
+
+
+def test_metaschema_path_with_a_null_byte_is_refused_listing_the_bundled_ids(project):
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": "kitchen\0.schema.json"})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert [bundled for bundled in BUNDLED_IDS if bundled not in message] == []
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"", id="empty"),
+        pytest.param(b'{"type": ', id="cut-short"),
+        pytest.param(b'{"title": "\xff"}', id="not-utf-8"),
+    ],
+)
+def test_local_metaschema_that_does_not_parse_is_refused_naming_the_file(project, content):
+    (project.root / BROKEN_METASCHEMA).write_bytes(content)
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": BROKEN_METASCHEMA})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert project.read_files() == before
+
+
+def test_local_metaschema_that_does_not_parse_is_refused_naming_the_line(project):
+    project.write_text(BROKEN_METASCHEMA, '{\n  "type": "object"\n  "required": []\n}\n')
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": BROKEN_METASCHEMA})
+    assert "line 3" in read_refusal(manifest)
+
+
+@pytest.mark.parametrize(
+    ("metaschema", "failing_part"),
+    [
+        pytest.param(
+            {"$schema": DRAFT_2020_12, "properties": {"shelf": {"type": "strnig"}}}, "shelf|strnig", id="draft-2020-12"
+        ),
+        # A number here is valid in draft 2020-12 and not in draft 4, where exclusiveMinimum is a boolean.
+        pytest.param({"$schema": DRAFT_04, "minimum": 1, "exclusiveMinimum": 5}, "exclusiveMinimum", id="draft-4"),
+    ],
+)
+def test_local_metaschema_invalid_under_the_dialect_it_declares_is_refused(project, metaschema, failing_part):
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert re.search(failing_part, message), message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("reference", "failing_part"),
+    [
+        pytest.param("absent-shapes.schema.json", "absent-shapes.schema.json", id="absent-file"),
+        pytest.param("https://kitchen.example/absent", "https://kitchen.example/absent", id="unknown-id"),
+        pytest.param("#/$defs/absent", "/$defs/absent", id="absent-definition"),
+    ],
+)
+def test_local_metaschema_with_a_reference_to_an_absent_schema_is_refused(project, reference, failing_part):
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": reference}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert failing_part in message
+    assert project.read_files() == before
+
+
+def test_local_metaschema_with_a_reference_to_an_unparsable_file_is_refused(project):
+    project.write_text("shapes.schema.json", '{"type": ')
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert "shapes.schema.json" in message
+    assert project.read_files() == before
+
+
+def test_unknown_url_a_local_metaschema_refers_to_is_refused_without_the_network(project, no_hosted_endpoint):
+    url = "http://127.0.0.1:9/shapes.json"
+    manifest = list_with_broken_metaschema(project, {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": url}}})
+    assert url in read_refusal(manifest)
+
+
+@pytest.mark.parametrize(
+    "depth",
+    [
+        pytest.param(sys.getrecursionlimit() + 1, id="one-over-the-limit"),
+        pytest.param(100_000, id="far-over-the-limit"),
+    ],
+)
+def test_local_metaschema_nested_deeper_than_the_recursion_limit_is_refused(project, depth):
+    write_nested_metaschema(project, depth)
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": "deep.schema.json"})
+    before = project.read_files()
+    assert BROKEN in read_refusal(manifest)
+    assert project.read_files() == before
 
 
 @pytest.mark.parametrize(
@@ -130,6 +249,13 @@ def test_mapping_that_breaks_its_schema_is_refused(project, kitchen_mapping, cha
 def test_mapping_file_that_cannot_be_read_is_refused(project, mapping):
     project.write_text("unparsable.mapping.json", '{"schema_version": ')
     manifest = project.list_entries({}, {"class": BROKEN, "mapping": mapping})
+    before = project.read_files()
+    assert BROKEN in read_refusal(manifest)
+    assert project.read_files() == before
+
+
+def test_mapping_path_with_a_null_byte_is_refused(project):
+    manifest = project.list_entries({}, {"class": BROKEN, "mapping": "kitchen\0.mapping.json"})
     before = project.read_files()
     assert BROKEN in read_refusal(manifest)
     assert project.read_files() == before
@@ -268,6 +394,24 @@ def test_generate_entry_is_refused_naming_the_generalization_phase(project):
     assert BROKEN in message
     assert "generalization phase" in message.lower()
     assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"mapping": "kitchen\0.mapping.json"}, id="null-byte-in-the-mapping-path"),
+        pytest.param({"metaschema": "deep.schema.json"}, id="deeply-nested-metaschema"),
+    ],
+)
+def test_codegen_command_refuses_an_unreadable_file_without_a_traceback(project, change):
+    write_nested_metaschema(project, 100_000)
+    manifest = project.list_entries({}, {"class": BROKEN, **change})
+    completed = subprocess.run(
+        [sys.executable, "-m", "jsonrag.codegen", str(manifest)], capture_output=True, text=True, check=False
+    )
+    assert completed.returncode != 0
+    assert BROKEN in completed.stderr
+    assert "Traceback" not in completed.stderr
 
 
 def test_codegen_command_fails_naming_the_refused_entry(project):
