@@ -108,12 +108,26 @@ class LocalEmbedder(Embedder):
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
         # Encodings of a whole partition held at once ran a 7 GB machine out of memory (224,017 texts), so
         # only one batch's encodings are alive at a time, as in embed.
-        texts = self._add_prefix(texts, mode)
-        return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
+        return self._count(self._add_prefix(texts, mode))
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
-        rows = [self._embed_batch(batch) for batch in batched(self._add_prefix(texts, mode), _BATCH)]
-        return np.concatenate(rows) if rows else np.zeros((0, 0), dtype=np.float32)
+        texts = self._add_prefix(texts, mode)
+        if not texts:
+            return np.zeros((0, 0), dtype=np.float32)
+        # A batch is padded to its longest text, and a build's view texts alternate short and long: github_api's
+        # 789,936 real tokens were fed as 1,939,584 in text order and 797,344 sorted (256 texts: 125 s against 58 s,
+        # vectors identical). The model cuts at its limit, so that is the length a text costs. Longest first, so an
+        # out-of-memory batch fails at the start. Only the lengths are kept from the counting pass, never encodings.
+        cost = np.minimum(self._count(texts), self._limit)
+        order = np.argsort(-cost, kind="stable")
+        sorted_texts = [texts[i] for i in order]
+        vectors = np.concatenate([self._embed_batch(batch) for batch in batched(sorted_texts, _BATCH)])
+        in_order = np.empty_like(vectors)
+        in_order[order] = vectors
+        return in_order
+
+    def _count(self, texts: Sequence[str]) -> list[int]:
+        return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
 
     def _add_prefix(self, texts: Sequence[str], mode: InputMode) -> list[str]:
         return [f"{self._prefixes[mode]}{text}" for text in texts]
