@@ -1,6 +1,7 @@
 """The base of every retriever class codegen writes."""
 
-from functools import cache
+from collections.abc import Mapping, Sequence
+from functools import cache, cached_property
 from pathlib import Path
 from typing import ClassVar, get_args
 from urllib.parse import unquote
@@ -13,10 +14,14 @@ from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimu
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import parse
 from jsonrag.embedding_cache import FileEmbeddingCache
+from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_closest, read_declared, read_key_types
 from jsonrag.local_embedder import default_embedder
+from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
+from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
+from jsonrag.search_arguments import SearchRefused, parse_arguments, read_arguments
 from jsonrag.tokens import count_tokens
 from jsonrag.validation import CoercionDiagnostic, check_version, validate
 from jsonrag.views import write_views
@@ -81,6 +86,19 @@ class Retriever:
             views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
         )
         self._renderer.render_primary()
+        components = self.adapter.mapping.component_schemas
+        self._table = LeafTable(
+            self.document,
+            units=frozenset(self._renderer.units),
+            name_maps=self._renderer.name_maps,
+            key_types=read_key_types(self.metaschema),
+            schema_roots=frozenset(
+                "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                for path in (components.paths if components else ())
+                for match in JSONPATH.finditer(path, self.document)
+            ),
+            declared=read_declared(self.document, self.adapter.mapping, self._renderer.units),
+        )
 
     def retrieve(self, query: str, budget: int | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
@@ -127,3 +145,64 @@ class Retriever:
             reason = f"{omitted.pointer} was omitted by coercion: {omitted.message}" if omitted else str(error)
             raise ValueError(f"pointer {pointer!r} names no node of the document: {reason}") from error
         return located
+
+    @cached_property
+    def _searcher(self) -> Searcher:
+        units = self._renderer.units
+        return Searcher(
+            Source(
+                self.document,
+                self._table,
+                units,
+                self._primary,
+                self._renderer.name_maps,
+                lambda unit: self._renderer.read(unit)[1],
+                self._locate,
+                make_reach(units, self._primary, self._table),
+            )
+        )
+
+    def search(
+        self,
+        keyword: str | None = None,
+        *,
+        scope: str = "both",
+        jsonpath: str | None = None,
+        filters: Sequence[Mapping[str, JsonValue]] = (),
+        within: str | None = None,
+        sort: str | None = None,
+        limit: int = 10,
+    ) -> list[SearchHit]:
+        """Direct search over the keys and values of the document. Each hit is a unit with what matched in it, as a pruned
+        tree of at most 4,000 tokens; a unit is a hit when every argument given has a match in it. `scope` is "keys",
+        "values" or "both"; a filter is a dictionary with a key and one of equals, in, range (min and max), prefix or
+        exists, or a datatype with or without a key; `sort` is "relevance" (the default with a keyword), "document"
+        (the default otherwise) or "name". Raises SearchRefused, naming the argument, for input it cannot honour; a
+        valid search that matches nothing gives an empty list."""
+        return self._searcher.search(read_arguments(keyword, scope, jsonpath, filters, within, sort, limit))
+
+    def search_arguments(self, arguments: Mapping[str, JsonValue]) -> list[SearchHit]:
+        """The same search, its arguments as one dictionary checked against the JSON Schema of the search arguments."""
+        return self._searcher.search(parse_arguments(arguments))
+
+    def find_pointers(self, jsonpath: str) -> list[str]:
+        """The pointers into the document of what an RFC 9535 JSONPath selects in its reference-transparent view: a
+        `$ref` navigates as its target, which gives the target's own pointer, and a target already followed in the
+        unit ends the walk. Raises SearchRefused for a path that does not parse or passes 2,000,000 nodes."""
+        return find_pointers(
+            self.document, jsonpath, name_maps=self._renderer.name_maps, units=frozenset(self._renderer.units)
+        )
+
+    def search_options(self) -> SearchOptions:
+        """The filter keys the adapter declares with their values and counts, every other key with its number of
+        distinct scalar values, the datatypes present in each vocabulary and the sorts."""
+        return self._searcher.options
+
+    def list_values(self, key: str, prefix: str | None = None) -> ListedValues:
+        """The key's 20 most frequent values with their counts, how many distinct values it has and how many
+        occurrences the rest account for. Raises SearchRefused for a key absent from search options."""
+        if key not in self._searcher.keys:
+            raise SearchRefused(
+                f"key: {key!r} is not a key of search options; the closest are {list_closest(key, self._searcher.keys)}"
+            )
+        return self._table.list_values(key, prefix)

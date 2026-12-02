@@ -1,0 +1,416 @@
+"""The leaf table: one row per node of the document, in an in-memory SQLite table with a full-text index over the
+identifier-split words of its keys and values.
+
+Direct search reads it for keywords, filters and datatypes. The document it is built over is the coerced one, so a key
+coercion omitted is in no row; every pointer addresses that document as the retriever holds it.
+"""
+
+import json
+import logging
+import sqlite3
+import time
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from difflib import get_close_matches
+from typing import NamedTuple
+
+from pydantic import JsonValue
+
+from jsonrag import mapping as jsonrag_mapping
+from jsonrag.contracts import UnitRecord
+from jsonrag.mapping import JSONPATH
+from jsonrag.matching import split_words
+from jsonrag.pointers import escape, resolve
+from jsonrag.search_arguments import SORTS, Filter, Range, Scalar, Scope
+from jsonrag.unit_graph import write_line
+
+logger = logging.getLogger(__name__)
+
+TOP_VALUES = 20  # what list_values returns
+CLOSEST = 5  # what an error lists
+CANDIDATES = 5_000  # the most frequent values an error looks for the closest in
+# RFC 9535, section 2.7: a member name in a Normalized Path escapes its quote, its backslash and every control
+# character, the five with a short form by that form. Copied from the experiment record (p1_retrieval.partitions).
+_NAME_ESCAPES = {
+    ord("'"): "\\'",
+    ord("\\"): "\\\\",
+    **{code: f"\\u{code:04x}" for code in range(0x20)},
+    0x08: "\\b",
+    0x09: "\\t",
+    0x0A: "\\n",
+    0x0C: "\\f",
+    0x0D: "\\r",
+}
+_SCHEMA = """
+CREATE TABLE leaves(id INTEGER PRIMARY KEY, pointer TEXT, path TEXT, key TEXT, value, json_type TEXT, text TEXT,
+                    parent TEXT, unit TEXT);
+CREATE TABLE declared(id INTEGER, pointer TEXT, key TEXT, value, json_type TEXT, text TEXT, unit TEXT);
+CREATE TABLE datatypes(row INTEGER, vocabulary TEXT, datatype TEXT);
+CREATE VIRTUAL TABLE terms USING fts5(keys, vals, content='', tokenize='unicode61 remove_diacritics 0');
+"""
+_INDEXES = """
+CREATE INDEX leaves_key ON leaves(key);
+CREATE INDEX declared_key ON declared(key);
+CREATE INDEX datatypes_datatype ON datatypes(datatype, row);
+"""
+
+
+class Match(NamedTuple):
+    """A node a search argument met: its place in document order, its pointer and the unit that encloses it."""
+
+    id: int
+    pointer: str
+    unit: str
+    score: float = 0.0
+
+
+@dataclass(frozen=True)
+class ListedValues:
+    """The most frequent values of a key with their counts, how many distinct values it has, and how many occurrences
+    the values not listed account for."""
+
+    values: tuple[tuple[str, int], ...]
+    distinct: int
+    rest: int
+
+
+@dataclass(frozen=True)
+class SearchOptions:
+    """What a document offers direct search. `declared` holds the filter keys the adapter declares with each value and
+    its count; `keys` every other key with the number of distinct scalar values it has, the most frequent first;
+    `datatypes` the datatypes present in each vocabulary."""
+
+    declared: dict[str, dict[str, int]]
+    keys: dict[str, int]
+    datatypes: dict[str, tuple[str, ...]]
+    sorts: tuple[str, ...] = SORTS
+
+
+def list_closest(wanted: str, candidates: Iterable[str]) -> list[str]:
+    """The five candidates closest to the wanted text, compared without case and by their first 80 characters."""
+    by_form: dict[str, str] = {}
+    for candidate in candidates:
+        by_form.setdefault(candidate[:80].lower(), candidate)
+    return [by_form[form] for form in get_close_matches(wanted[:80].lower(), by_form, n=CLOSEST, cutoff=0)]
+
+
+def read_declared(
+    document: JsonValue, mapping: jsonrag_mapping.Mapping, units: Mapping[str, UnitRecord]
+) -> list[tuple[str, str, str]]:
+    """The (name, value, unit) of each value a filter key the mapping declares reads from a primary unit: a token of
+    the unit's pointer, or the values a JSONPath selects in the unit."""
+    found = []
+    for pointer, unit in units.items():
+        if unit.type != mapping.primary_unit_type:
+            continue
+        node = resolve(document, pointer)
+        for name, argument in mapping.tools.filters.items():
+            part = argument.value
+            if part.kind == "token":
+                values = [
+                    write_line([part], display_name=unit.display_name, pointer=pointer, node=node, document=document)
+                ]
+            else:
+                values = [
+                    item if isinstance(item, str) else json.dumps(item)
+                    for item in JSONPATH.findall(part.path, document if part.root == "document" else node)
+                ]
+            found += [(name, value, pointer) for value in dict.fromkeys(values) if value]
+    return found
+
+
+def read_key_types(metaschema: JsonValue) -> dict[str, tuple[str, ...]]:
+    """The JSON types the metaschema allows for each property name, over every schema that declares the property: a
+    type or a list of types, those of a local reference, and those of any branch of an allOf, anyOf or oneOf. A name
+    with no declared type is left out, and so is a closed set of values without one."""
+    found: dict[str, dict[str, None]] = {}
+
+    def find_types(schema: JsonValue, depth: int = 0) -> list[str]:
+        if not isinstance(schema, dict) or depth > 8:
+            return []
+        types: list[str] = []
+        declared = schema.get("type")
+        types += [declared] if isinstance(declared, str) else [t for t in declared or () if isinstance(t, str)]
+        ref = schema.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/"):
+            node: JsonValue = metaschema
+            for token in ref[2:].split("/"):
+                node = node.get(token.replace("~1", "/").replace("~0", "~")) if isinstance(node, dict) else None
+            types += find_types(node, depth + 1)
+        for branches in (schema.get(word) for word in ("allOf", "anyOf", "oneOf")):
+            for branch in branches if isinstance(branches, list) else ():
+                types += find_types(branch, depth + 1)
+        return types
+
+    def visit(node: JsonValue) -> None:
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            for word, value in node.items():
+                if word in ("properties", "patternProperties", "definitions", "$defs") and isinstance(value, dict):
+                    for name, schema in value.items():
+                        if word == "properties":
+                            found.setdefault(name, {}).update(dict.fromkeys(find_types(schema)))
+                        visit(schema)
+                else:
+                    visit(value)
+
+    visit(metaschema)
+    return {name: tuple(types) for name, types in found.items() if types}
+
+
+class _Fill:
+    """The walk that writes the rows of one document."""
+
+    def __init__(
+        self,
+        units: frozenset[str],
+        name_maps: frozenset[str],
+        key_types: Mapping[str, tuple[str, ...]],
+        schema_roots: frozenset[str],
+    ) -> None:
+        self.units = units
+        self.name_maps = name_maps
+        self.key_types = key_types
+        self.schema_roots = schema_roots
+        self.leaves: list[tuple[object, ...]] = []
+        self.terms: list[tuple[int, str, str]] = []
+        self.datatypes: list[tuple[int, str, str]] = []
+        self.rows: dict[str, tuple[int, str]] = {}
+
+    def visit(
+        self,
+        node: JsonValue,
+        pointer: str,
+        path: str,
+        key: str,
+        parent: str,
+        unit: str,
+        *,
+        is_named: bool,
+        is_name_map: bool,
+        is_schema: bool,
+    ) -> None:
+        """`key` is the node's nearest object key, an array's for its elements; `is_named` is True for a child of a
+        name map, whose key is a name and not a keyword; `is_name_map` is True when the node's own keys are names;
+        `is_schema` is True inside a component schema."""
+        unit = pointer if pointer in self.units else unit
+        is_schema = is_schema or pointer in self.schema_roots
+        row = len(self.leaves)
+        self.rows[pointer] = (row, unit)
+        value: object = None
+        text: str | None = None
+        if isinstance(node, dict | list):
+            json_type, words = "object" if isinstance(node, dict) else "array", ""
+        elif node is None:
+            json_type, text, words = "null", "null", ""
+        elif isinstance(node, bool):
+            json_type, value, text = "boolean", int(node), "true" if node else "false"
+            words = text
+        elif isinstance(node, int):
+            json_type, text = "integer", str(int(node))
+            value = int(node) if -(2**63) <= node < 2**63 else float(node)
+            words = text
+        elif isinstance(node, float):
+            json_type, value, text = "number", float(node), json.dumps(float(node))
+            words = text
+        else:
+            json_type, value, text = "string", str(node), str(node)
+            words = text
+        self.leaves.append((row, pointer, path, key, value, json_type, text, parent, unit))
+        self.terms.append((row, " ".join(split_words(key)), " ".join(split_words(words))))
+        if not is_named:
+            self.datatypes += [(row, "metaschema", datatype) for datatype in self.key_types.get(key, ())]
+        elif is_schema and isinstance(node, dict):
+            declared = node.get("type")
+            types = [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else []
+            self.datatypes += [(row, "payload", t) for t in (*types, node.get("format")) if isinstance(t, str)]
+        if isinstance(node, dict):
+            for name, item in node.items():
+                escaped = name.translate(_NAME_ESCAPES)
+                self.visit(
+                    item,
+                    f"{pointer}/{escape(name)}",
+                    f"{path}['{escaped}']",
+                    name,
+                    pointer,
+                    unit,
+                    is_named=is_name_map,
+                    is_name_map=name in self.name_maps and not is_name_map,
+                    is_schema=is_schema,
+                )
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                self.visit(
+                    item,
+                    f"{pointer}/{index}",
+                    f"{path}[{index}]",
+                    key,
+                    pointer,
+                    unit,
+                    is_named=False,
+                    is_name_map=False,
+                    is_schema=is_schema,
+                )
+
+
+class LeafTable:
+    """The rows of one document or JSON value, and what direct search asks of them."""
+
+    def __init__(
+        self,
+        document: JsonValue,
+        *,
+        units: frozenset[str] = frozenset(),
+        name_maps: frozenset[str] = frozenset(),
+        key_types: Mapping[str, tuple[str, ...]] | None = None,
+        schema_roots: frozenset[str] = frozenset(),
+        declared: Sequence[tuple[str, str, str]] = (),
+    ) -> None:
+        """`units` are the pointers of the unit roots; every node is enclosed by the nearest one, or by the document's
+        root. `declared` holds the (name, value, unit) of each value of a filter key the adapter declares: such a key
+        belongs to the unit, so its match is the unit's root."""
+        started = time.perf_counter()
+        fill = _Fill(units, name_maps, key_types or {}, schema_roots)
+        fill.visit(document, "", "$", "", "", "", is_named=False, is_name_map=False, is_schema=False)
+        self._db = sqlite3.connect(":memory:", check_same_thread=False)
+        self._db.executescript(_SCHEMA)
+        self._db.executemany("INSERT INTO leaves VALUES (?,?,?,?,?,?,?,?,?)", fill.leaves)
+        self._db.executemany("INSERT INTO terms(rowid, keys, vals) VALUES (?,?,?)", fill.terms)
+        self._db.executemany("INSERT INTO datatypes VALUES (?,?,?)", fill.datatypes)
+        self._db.executemany(
+            "INSERT INTO declared VALUES (?,?,?,?,?,?,?)",
+            [(fill.rows[unit][0], unit, name, value, "string", value, unit) for name, value, unit in declared],
+        )
+        self._db.executescript(_INDEXES)
+        self.rows = fill.rows
+        self.declared_keys = frozenset(name for name, _, _ in declared)
+        logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
+
+    def unit_of(self, pointer: str) -> str:
+        return self.rows[pointer][1]
+
+    def _query(self, sql: str, params: Sequence[object] = ()) -> list[tuple[object, ...]]:
+        return self._db.execute(sql, params).fetchall()
+
+    def find_keyword(self, words: Sequence[str], scope: Scope) -> list[Match]:
+        """The rows holding any of the words, with the index's relevance (bm25, higher is better) as the score."""
+        columns = {"keys": "keys", "values": "vals", "both": "{keys vals}"}[scope]
+        query = f"{columns} : ({' OR '.join(f'"{word}"' for word in words)})"
+        weights = (0.0 if scope == "values" else 1.0, 0.0 if scope == "keys" else 1.0)
+        return [
+            Match(*row)
+            for row in self._query(
+                "SELECT l.id, l.pointer, l.unit, -bm25(terms, ?, ?) FROM terms JOIN leaves l ON l.id = terms.rowid "
+                "WHERE terms MATCH ? ORDER BY l.id",
+                (*weights, query),
+            )
+        ]
+
+    def find_filter(self, condition: Filter) -> list[Match]:
+        """The nodes meeting a key or value filter, in document order. A declared key reads its own rows, whose node is
+        the unit's root."""
+        table = "declared" if condition.key in self.declared_keys else "leaves"
+        where, params = self._write_condition(condition)
+        if condition.key is not None:
+            where.append("l.key = ?")
+            params.append(condition.key)
+        return [
+            Match(*row)
+            for row in self._query(
+                f"SELECT l.id, l.pointer, l.unit FROM {table} l WHERE {' AND '.join(where) or '1'} ORDER BY l.id",
+                params,
+            )
+        ]
+
+    def find_datatypes(self, key: str | None, datatypes: Sequence[str]) -> list[Match]:
+        """The nodes that hold every one of the datatypes, in either vocabulary, and have the key when one is given."""
+        where, params = [f"d.datatype IN ({','.join('?' * len(datatypes))})"], list(datatypes)
+        if key is not None:
+            where.append("l.key = ?")
+            params.append(key)
+        return [
+            Match(*row)
+            for row in self._query(
+                "SELECT l.id, l.pointer, l.unit FROM leaves l JOIN datatypes d ON d.row = l.id "
+                f"WHERE {' AND '.join(where)} GROUP BY l.id HAVING COUNT(DISTINCT d.datatype) = ? ORDER BY l.id",
+                (*params, len(set(datatypes))),
+            )
+        ]
+
+    def _write_condition(self, condition: Filter) -> tuple[list[str], list[object]]:
+        """The SQL conditions a value operator stands for. A string meets a leaf whose text it is, so "true" meets true
+        and "12" meets 12; a number or a boolean meets a leaf of its own type."""
+        if condition.equals is not None:
+            sql, params = self._write_equals(condition.equals)
+            return [sql], params
+        if condition.in_ is not None:
+            parts = [self._write_equals(value) for value in condition.in_]
+            return [f"({' OR '.join(sql for sql, _ in parts)})"], [p for _, params in parts for p in params]
+        if condition.range is not None:
+            return self._write_range(condition.range)
+        if condition.prefix is not None:
+            return ["l.json_type = 'string' AND substr(l.value, 1, ?) = ?"], [len(condition.prefix), condition.prefix]
+        return [], []
+
+    @staticmethod
+    def _write_equals(value: Scalar) -> tuple[str, list[object]]:
+        if isinstance(value, bool):
+            return "(l.json_type = 'boolean' AND l.value = ?)", [int(value)]
+        if isinstance(value, int | float):
+            return "(l.json_type IN ('integer', 'number') AND l.value = ?)", [value]
+        return "l.text = ?", [value]
+
+    @staticmethod
+    def _write_range(bounds: Range) -> tuple[list[str], list[object]]:
+        sample = bounds.min if bounds.min is not None else bounds.max
+        where = ["l.json_type = 'string'" if isinstance(sample, str) else "l.json_type IN ('integer', 'number')"]
+        params: list[object] = []
+        for operator, bound in ((">=", bounds.min), ("<=", bounds.max)):
+            if bound is not None:
+                where.append(f"l.value {operator} ?")
+                params.append(bound)
+        return where, params
+
+    def count_keys(self) -> list[tuple[object, ...]]:
+        return self._query(
+            "SELECT key, COUNT(DISTINCT text) FROM leaves WHERE key != '' "
+            "AND key NOT IN (SELECT DISTINCT key FROM declared) GROUP BY key ORDER BY COUNT(*) DESC, key"
+        )
+
+    def occurs(self, key: str, value: Scalar) -> bool:
+        where, params = self._write_condition(Filter.model_construct(equals=value))
+        table = "declared" if key in self.declared_keys else "leaves"
+        return bool(self._query(f"SELECT 1 FROM {table} l WHERE l.key = ? AND {where[0]} LIMIT 1", (key, *params)))
+
+    def count_values(self, key: str, prefix: str | None = None) -> list[tuple[str, int]]:
+        """The values of a key, as text, with their counts, the most frequent first."""
+        table = "declared" if key in self.declared_keys else "leaves"
+        return [
+            (str(text), int(count))
+            for text, count in self._query(
+                f"SELECT text, COUNT(*) FROM {table} WHERE key = ? AND text IS NOT NULL "
+                "AND (? IS NULL OR substr(text, 1, length(?)) = ?) GROUP BY text ORDER BY COUNT(*) DESC, text",
+                (key, prefix, prefix, prefix),
+            )
+        ]
+
+    def list_values(self, key: str, prefix: str | None = None) -> ListedValues:
+        counts = self.count_values(key, prefix)
+        top = counts[:TOP_VALUES]
+        return ListedValues(tuple(top), len(counts), sum(count for _, count in counts[TOP_VALUES:]))
+
+    def list_candidates(self, key: str) -> list[str]:
+        return [value for value, _ in self.count_values(key)[:CANDIDATES]]
+
+    def read_options(self) -> SearchOptions:
+        declared = {name: dict(self.count_values(name)) for name in sorted(self.declared_keys)}
+        datatypes: dict[str, list[str]] = {"metaschema": [], "payload": []}
+        for vocabulary, datatype in self._query("SELECT DISTINCT vocabulary, datatype FROM datatypes ORDER BY 2"):
+            datatypes[str(vocabulary)].append(str(datatype))
+        return SearchOptions(
+            declared=declared,
+            keys={str(key): int(count) for key, count in self.count_keys()},
+            datatypes={vocabulary: tuple(found) for vocabulary, found in datatypes.items()},
+        )

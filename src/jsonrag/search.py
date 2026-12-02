@@ -1,0 +1,618 @@
+"""Direct search: a keyword, a JSONPath and filters over the leaf table, each hit a pruned tree.
+
+The JSONPath runs over a reference-transparent view of the document (the revisit rule of the renders, followed lazily so
+that a path pays only for the nodes it visits). The matches of every argument are grouped by the unit that encloses
+them, and a unit is a hit when each argument has a match in it. The family's facts come from the unit graph and the
+mapping through the arguments of `Searcher`; nothing here names a key of any family.
+"""
+
+from collections import deque
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from functools import cache
+from urllib.parse import unquote
+
+from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
+from pydantic import JsonValue
+
+from jsonrag.contracts import UnitRecord
+from jsonrag.leaf_table import LeafTable, Match, list_closest
+from jsonrag.matching import split_words
+from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.render import CAP, NODE_CAP, walk_breadth_first
+from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
+from jsonrag.serialise import write
+from jsonrag.tokens import count_tokens, load_encoding
+
+
+# A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
+# the nesting of the schemas it passes through adds to it).
+class _Match(JSONPathMatch):
+    """A match that does not write its Normalized Path, which the search never reads and which costs more than the rest
+    of a step: it grows with the depth, and a descendant path over a large document makes a million matches."""
+
+    def new_child(self, obj: object, key: int | str) -> "_Match":
+        return _Match(
+            filter_context=self.filter_context(),
+            obj=obj,
+            parent=self,
+            parts=(*self.parts, key),
+            path="",
+            root=self.root,
+        )
+
+
+ENVIRONMENT = JSONPathEnvironment(strict=True)
+ENVIRONMENT.max_recursion_depth = 900
+ENVIRONMENT.match_class = _Match
+
+
+class _OverLimit(Exception):
+    pass
+
+
+class _View:
+    """One evaluation's lazy reference-transparent view. It holds the nodes counted so far, which is what the limit is
+    over, and the revisit sets of the units it has entered."""
+
+    def __init__(self, document: JsonValue, name_maps: frozenset[str], units: frozenset[str], follow: bool) -> None:
+        self.document = document
+        self.name_maps = name_maps
+        self.units = units
+        self.follow = follow
+        self.nodes = 0
+
+    def count(self) -> None:
+        self.nodes += 1
+        if self.nodes > NODE_CAP:
+            raise _OverLimit
+
+    def wrap(
+        self,
+        value: JsonValue,
+        pointer: str,
+        seen: set[str],
+        trail: frozenset[str],
+        *,
+        is_via_ref: bool,
+        is_name_map: bool = False,
+    ) -> object:
+        """The node as the view shows it. `seen` holds the targets this evaluation has followed in the unit, `trail` the
+        ones on the way down. A unit root reached without a reference starts a revisit set of its own."""
+        if not isinstance(value, dict | list):
+            return value
+        if not is_via_ref and pointer in self.units:
+            seen = set()
+        if isinstance(value, list):
+            return _List(self, value, pointer, seen, trail, is_via_ref)
+        ref = value.get("$ref")
+        if not self.follow or is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
+            return _Dict(self, value, pointer, seen, trail, is_via_ref, is_name_map=is_name_map)
+        target = unquote(ref[1:])
+        try:
+            node = resolve(self.document, target)
+        except LookupError:
+            return _Dict(self, value, pointer, seen, trail, is_via_ref)
+        if target in trail or target in seen:
+            marker = {"$circular" if target in trail else "$seen": ref}
+            return _Dict(self, marker, pointer, seen, trail, is_via_ref, is_marker=True)
+        seen.add(target)
+        inlined = self.wrap(node, target, seen, trail | {target}, is_via_ref=True)
+        if not isinstance(inlined, _Dict):
+            return inlined
+        siblings = {key: item for key, item in value.items() if key != "$ref"}
+        return _Dict(self, siblings, pointer, seen, trail, is_via_ref, target=inlined)
+
+
+class _Node:
+    """`is_via_ref` is True below a reference: a unit root there starts no revisit set."""
+
+    __slots__ = ("is_via_ref", "pointer", "seen", "trail", "view")
+
+    def __init__(self, view: _View, pointer: str, seen: set[str], trail: frozenset[str], is_via_ref: bool) -> None:
+        self.view, self.pointer, self.seen, self.trail, self.is_via_ref = view, pointer, seen, trail, is_via_ref
+
+
+class _Dict(_Node, Mapping[str, object]):
+    """An object of the view: its own members, and when it is a reference the target's members behind them, the
+    siblings of the `$ref` taking the place of the target's members of the same name."""
+
+    __slots__ = ("is_marker", "is_name_map", "own", "site", "target")
+
+    def __init__(
+        self,
+        view: _View,
+        own: dict[str, JsonValue],
+        pointer: str,
+        seen: set[str],
+        trail: frozenset[str],
+        is_via_ref: bool,
+        *,
+        is_name_map: bool = False,
+        is_marker: bool = False,
+        target: "_Dict | None" = None,
+    ) -> None:
+        super().__init__(view, pointer if target is None else target.pointer, seen, trail, is_via_ref)
+        self.own, self.is_name_map, self.is_marker, self.target = own, is_name_map, is_marker, target
+        self.site = pointer
+
+    def __getitem__(self, key: str) -> object:
+        self.view.count()
+        if key in self.own:
+            item = self.own[key]
+            if key.startswith("x-") and not self.is_name_map:
+                return item
+            return self.view.wrap(
+                item,
+                self.pointer_of(key),
+                self.seen,
+                self.trail,
+                is_via_ref=self.is_via_ref,
+                is_name_map=key in self.view.name_maps and not self.is_name_map,
+            )
+        if self.target is None:
+            raise KeyError(key)
+        return self.target[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.own if self.target is None else dict.fromkeys([*self.target, *self.own]))
+
+    def __len__(self) -> int:
+        return len(self.own) if self.target is None else len(dict.fromkeys([*self.target, *self.own]))
+
+    def pointer_of(self, key: str) -> str:
+        """The place in the document of the member, which for a target's member is the target's own."""
+        if self.is_marker:
+            return self.site
+        if key not in self.own and self.target is not None:
+            return self.target.pointer_of(key)
+        return f"{self.site}/{escape(key)}"
+
+
+class _List(_Node, Sequence[object]):
+    __slots__ = ("items",)
+
+    def __init__(
+        self, view: _View, items: list[JsonValue], pointer: str, seen: set[str], trail: frozenset[str], is_via_ref: bool
+    ) -> None:
+        super().__init__(view, pointer, seen, trail, is_via_ref)
+        self.items = items
+
+    def __getitem__(self, index: int | slice) -> object:  # a slice gives a list, as the library asks
+        if isinstance(index, slice):
+            return [self[position] for position in range(*index.indices(len(self.items)))]
+        self.view.count()
+        return self.view.wrap(
+            self.items[index],
+            self.pointer_of(index),
+            self.seen,
+            self.trail,
+            is_via_ref=self.is_via_ref,
+        )
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def pointer_of(self, index: int | str) -> str:
+        return f"{self.pointer}/{index}"
+
+
+def _find_pointer(match: JSONPathMatch) -> str:
+    """The match's place in the document: the pointer of the nearest node of the view above it, then the keys below."""
+    below: list[str | int] = []
+    node = match
+    while not isinstance(node.obj, _Node) and node.parent is not None:
+        below.append(node.parts[-1])
+        node = node.parent
+    if not isinstance(node.obj, _Node):
+        return ""
+    if not below:
+        return node.obj.pointer
+    first = below.pop()
+    pointer = node.obj.pointer_of(first if isinstance(node.obj, _Dict) else int(first))
+    return pointer + "".join(f"/{escape(str(part))}" for part in reversed(below))
+
+
+def find_pointers(
+    document: JsonValue,
+    path: str,
+    *,
+    name_maps: frozenset[str] = frozenset(),
+    units: frozenset[str] = frozenset(),
+    follow: bool = True,
+) -> list[str]:
+    """The pointers into the document of what the JSONPath selects in its reference-transparent view, in the order
+    found and without repeats. A reference whose target is on the way down, or was followed already in the unit this
+    evaluation is in, ends the walk there. With `follow` False the view is the document as written.
+    Raises SearchRefused for a path that does not parse or an evaluation over the node limit."""
+    try:
+        compiled = ENVIRONMENT.compile(path)
+    except JSONPathError as error:
+        token = getattr(error, "token", None)
+        position = len(path) if token is None or token.index < 0 else token.index
+        raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
+    view = _View(document, name_maps, units, follow)
+    root = view.wrap(document, "", set(), frozenset(), is_via_ref=False)
+    try:
+        return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
+    except _OverLimit:
+        raise SearchRefused(f"jsonpath: {path!r} passes the limit of {NODE_CAP:,} nodes; narrow it") from None
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    """A unit with what matched in it, as a pruned tree. `pointer` is the unit's root, where the tree starts; `matches`
+    are the matched pointers, complete whatever the tree shows; `reached_by` is None for a hit in a primary unit and
+    otherwise the primary units that reach the hit's unit through reference edges."""
+
+    pointer: str
+    matches: tuple[str, ...]
+    text: str
+    tokens: int
+    value: JsonValue
+    is_pruned: bool
+    reached_by: tuple[str, ...] | None
+    score: float | None
+
+
+@dataclass(frozen=True)
+class Source:
+    """What search reads of one document: its units and primary units in document order, the header a unit's text is
+    written under, which pointers a `within` may name, and the primary units that reach a unit (None for a supplied
+    value, which has no units)."""
+
+    document: JsonValue
+    table: LeafTable
+    units: Mapping[str, UnitRecord]
+    primary: Sequence[str]
+    name_maps: frozenset[str]
+    write_header: Callable[[str], str]
+    locate: Callable[[str], str]
+    reach: Callable[[str], tuple[str, ...]] | None
+
+
+def make_reach(
+    units: Mapping[str, UnitRecord], primary: Sequence[str], table: LeafTable
+) -> Callable[[str], tuple[str, ...]]:
+    """The function that gives, for a unit, the primary units that reach it through reference edges, directly or
+    through other units, in document order."""
+    reverse: dict[str, set[str]] = {}
+    for pointer, unit in units.items():
+        for edge in unit.edges:
+            if edge.type == "ref" and edge.target is not None:
+                reverse.setdefault(table.unit_of(edge.target.partition("#")[2]), set()).add(pointer)
+
+    @cache
+    def reach(pointer: str) -> tuple[str, ...]:
+        found, queue = {pointer}, deque([pointer])
+        while queue:
+            for source in reverse.get(queue.popleft(), ()):
+                if source not in found:
+                    found.add(source)
+                    queue.append(source)
+        return tuple(unit for unit in primary if unit in found and unit != pointer)
+
+    return reach
+
+
+class Searcher:
+    def __init__(self, source: Source) -> None:
+        self.source = source
+        self.table = source.table
+        # The primary units under each unit that holds some, in document order (requirement 55).
+        self.holds: dict[str, list[str]] = {}
+        for pointer in source.primary:
+            parent = source.units[pointer].parent
+            while parent is not None:
+                self.holds.setdefault(parent.partition("#")[2], []).append(pointer)
+                parent = source.units[parent.partition("#")[2]].parent
+        self.primary = frozenset(source.primary)
+        self.is_value = not source.units
+        self.options = self.table.read_options()
+        self.keys = {*self.options.declared, *self.options.keys}
+        self.datatypes = {datatype for found in self.options.datatypes.values() for datatype in found}
+
+    def search(self, arguments: SearchArguments) -> list[SearchHit]:
+        words = split_words(arguments.keyword) if arguments.keyword is not None else None
+        if words is not None and not words:
+            raise SearchRefused(f"keyword: {arguments.keyword!r} holds no words once split")
+        if arguments.sort == "name" and self.is_value:
+            raise SearchRefused("sort: name is not available over a supplied value, which has no units")
+        within = self._locate_within(arguments.within)
+        found: list[list[Match]] = []
+        if words:
+            found.append(self.table.find_keyword(words, arguments.scope))
+        if arguments.jsonpath is not None:
+            found.append(self._find_path(arguments.jsonpath))
+        found += self._find_filters(arguments.filters)
+        found = [[m for m in matches if within is None or _is_within(m.pointer, within)] for matches in found]
+        hits = self._collect(found)
+        order = arguments.sort or ("relevance" if words else "document")
+        if order == "relevance":
+            hits.sort(key=lambda hit: (-hit[2], hit[1][0].id))
+        elif order == "name":
+            hits.sort(key=lambda hit: (self.source.units[hit[0]].display_name, hit[1][0].id))
+        else:
+            hits.sort(key=lambda hit: hit[1][0].id)
+        return [
+            self._write_hit(unit, matches, score if words else None) for unit, matches, score in hits[: arguments.limit]
+        ]
+
+    def _locate_within(self, within: str | None) -> str | None:
+        try:
+            return None if within is None else self.source.locate(within)
+        except ValueError as error:
+            raise SearchRefused(f"within: {error}") from error
+
+    def _find_path(self, path: str) -> list[Match]:
+        pointers = find_pointers(
+            self.source.document, path, name_maps=self.source.name_maps, units=frozenset(self.source.units)
+        )
+        rows = self.table.rows
+        return sorted((Match(rows[pointer][0], pointer, rows[pointer][1]) for pointer in pointers), key=lambda m: m.id)
+
+    def _find_filters(self, filters: Sequence[Filter]) -> list[list[Match]]:
+        """One list of matches per condition, the datatypes asked of one key being one condition: they meet in one node."""
+        conditions: list[list[Match]] = []
+        by_key: dict[str, list[str]] = {}
+        for position, condition in enumerate(filters):
+            self._check_filter(position, condition)
+            if condition.datatype is not None and condition.key is not None:
+                by_key.setdefault(condition.key, []).append(condition.datatype)
+            elif condition.datatype is not None:
+                conditions.append(self.table.find_datatypes(None, [condition.datatype]))
+            else:
+                conditions.append(self.table.find_filter(condition))
+        return [*conditions, *(self.table.find_datatypes(key, datatypes) for key, datatypes in by_key.items())]
+
+    def _check_filter(self, position: int, condition: Filter) -> None:
+        name = f"filters[{position}]"
+        if condition.datatype is not None and self.is_value:
+            raise SearchRefused(f"{name}.datatype: a supplied value has no datatypes")
+        if condition.key is not None and condition.key not in self.keys:
+            raise SearchRefused(
+                f"{name}.key: {condition.key!r} is not a key of search options; "
+                f"the closest are {list_closest(condition.key, self.keys)}"
+            )
+        if condition.datatype is not None and condition.datatype not in self.datatypes:
+            raise SearchRefused(
+                f"{name}.datatype: {condition.datatype!r} is not a datatype of search options; "
+                f"the closest are {list_closest(condition.datatype, self.datatypes)}"
+            )
+        wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
+        absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
+        if absent:
+            closest = list_closest(" ".join(map(str, absent)), self.table.list_candidates(str(condition.key)))
+            raise SearchRefused(
+                f"{name}.{'equals' if condition.equals is not None else 'in'}: {absent!r} does not occur for the key "
+                f"{condition.key!r}; the closest values that do are {closest}"
+            )
+
+    def _collect(self, found: list[list[Match]]) -> list[tuple[str, list[Match], float]]:
+        """The units that every argument has a match in, each with its matches in document order and its best keyword
+        score. A match on the root of a unit that holds primary units counts in each of them, the document's root
+        excepted."""
+        by_unit: dict[str, dict[int, dict[str, Match]]] = {}
+        for argument, matches in enumerate(found):
+            for match in matches:
+                units = self.holds.get(match.pointer) if match.pointer else None
+                for unit in units or [match.unit]:
+                    by_unit.setdefault(unit, {}).setdefault(argument, {}).setdefault(match.pointer, match)
+        return [
+            (
+                unit,
+                sorted({m.pointer: m for matches in arguments.values() for m in matches.values()}.values()),
+                max((m.score for m in arguments.get(0, {}).values()), default=0.0),
+            )
+            for unit, arguments in by_unit.items()
+            if len(arguments) == len(found)
+        ]
+
+    def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
+        targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
+        header = self.source.write_header(unit)
+        tree, is_pruned = _Pruner(self.source.document, unit, header).prune(list(dict.fromkeys(targets)))
+        text = f"{header}\n{write(tree)}" if header else write(tree)
+        return SearchHit(
+            pointer=unit,
+            matches=tuple(match.pointer for match in matches),
+            text=text,
+            tokens=count_tokens(text),
+            value=tree,
+            is_pruned=is_pruned,
+            reached_by=None if self.source.reach is None or unit in self.primary else self.source.reach(unit),
+            score=score,
+        )
+
+
+def _is_within(pointer: str, root: str) -> bool:
+    return pointer == root or pointer.startswith(f"{root}/")
+
+
+class _Pruner:
+    """The pruned tree of one unit: the route to every match first, the matched strings cut as far as that needs, then
+    the contents of matched objects and arrays breadth first, all under the cap in unquoted notation with the header."""
+
+    def __init__(self, document: JsonValue, root: str, header: str) -> None:
+        self.base = resolve(document, root)
+        self.root = root
+        self.header = header
+
+    def prune(self, targets: Sequence[str]) -> tuple[JsonValue, bool]:
+        """The tree and whether the cap cost it a route, a cut string or contents."""
+        routes = [self._read_route(target) for target in targets]
+        values = [self._read_value(route) for route in routes]
+        strings = {route: value for route, value in zip(routes, values, strict=True) if isinstance(value, str)}
+        cutters = {route: _prepare_cut(text) for route, text in strings.items()}
+        lengths = {route: length for route, (length, _) in cutters.items()}
+
+        def cut(path: tuple[str | int, ...], level: int) -> str:
+            return cutters[path][1](level)
+
+        def attempt(paths: Sequence[tuple[str | int, ...]], level: int | None) -> JsonValue | None:
+            cuts = {
+                path: cut(path, level)
+                for path in paths
+                if level is not None and path in strings and lengths[path] > level
+            }
+            tree = self._build(paths, cuts)
+            return tree if self._fits(tree) else None
+
+        if (tree := attempt(routes, None)) is not None:
+            return self._add_contents(tree, routes, values)
+        longest = max(lengths.values(), default=0)
+        level = self._find_level(routes, attempt, longest)
+        if level is not None:
+            return attempt(routes, level), True
+        kept = self._find_prefix(routes, attempt)
+        level = self._find_level(routes[:kept], attempt, longest)
+        tree = attempt(routes[:kept], level or 0)
+        return (self._build([], {}) if tree is None else tree), True
+
+    @staticmethod
+    def _find_level(
+        paths: Sequence[tuple[str | int, ...]],
+        attempt: Callable[[Sequence[tuple[str | int, ...]], int | None], JsonValue | None],
+        longest: int,
+    ) -> int | None:
+        """The most tokens a matched string keeps so that the routes fit, None when not even the marker alone does."""
+        if attempt(paths, 0) is None:
+            return None
+        low, high = 0, longest
+        while high - low > 1:
+            middle = (low + high) // 2
+            if attempt(paths, middle) is None:
+                high = middle
+            else:
+                low = middle
+        return low
+
+    @staticmethod
+    def _find_prefix(
+        routes: Sequence[tuple[str | int, ...]],
+        attempt: Callable[[Sequence[tuple[str | int, ...]], int | None], JsonValue | None],
+    ) -> int:
+        """The most routes, from the first, that fit with every matched string cut to its marker."""
+        low, high = 0, len(routes)
+        while high - low > 1:
+            middle = (low + high) // 2
+            if attempt(routes[:middle], 0) is None:
+                high = middle
+            else:
+                low = middle
+        return low
+
+    def _add_contents(
+        self, routes_tree: JsonValue, routes: Sequence[tuple[str | int, ...]], values: Sequence[JsonValue]
+    ) -> tuple[JsonValue, bool]:
+        containers = [route for route, value in zip(routes, values, strict=True) if isinstance(value, dict | list)]
+        source = walk_breadth_first([self._read_value(route) for route in containers])
+        next(source)  # the list of matched containers itself
+        places: list[tuple[str | int, ...]] = [()]
+        nodes: list[tuple[str | int, ...]] = []
+
+        def have(count: int) -> bool:
+            while len(nodes) < count and (following := next(source, None)):
+                parent, slot, _ = following
+                path = containers[int(slot)] if parent == 0 else (*places[parent], slot)
+                places.append(path)
+                if parent != 0:
+                    nodes.append(path)
+            return len(nodes) >= count
+
+        def fits(count: int) -> bool:
+            return self._fits(self._build([*routes, *nodes[:count]], {}))
+
+        fitting, failing, step = 0, None, 1
+        while failing is None:
+            if not have(step):
+                if fits(len(nodes)):
+                    fitting = len(nodes)
+                else:
+                    failing = len(nodes)
+                break
+            if fits(step):
+                fitting, step = step, step * 2
+            else:
+                failing = step
+        while failing is not None and failing - fitting > 1:
+            middle = (fitting + failing) // 2
+            if fits(middle):
+                fitting = middle
+            else:
+                failing = middle
+        return self._build([*routes, *nodes[:fitting]], {}), have(fitting + 1)
+
+    def _fits(self, tree: JsonValue) -> bool:
+        return count_tokens(f"{self.header}\n{write(tree)}") <= CAP
+
+    def _read_route(self, pointer: str) -> tuple[str | int, ...]:
+        """The keys and indexes from the unit's root to the node."""
+        node, route = self.base, []
+        for token in pointer[len(self.root) :].split("/")[1:]:
+            step: str | int = int(token) if isinstance(node, list) else unescape(token)
+            node = node[step]
+            route.append(step)
+        return tuple(route)
+
+    def _read_value(self, route: tuple[str | int, ...]) -> JsonValue:
+        node = self.base
+        for step in route:
+            node = node[step]
+        return node
+
+    def _build(self, paths: Sequence[tuple[str | int, ...]], cuts: Mapping[tuple[str | int, ...], str]) -> JsonValue:
+        """The unit's node with only the members on the paths, in document order, and a count of what was left out."""
+        slots: dict[tuple[str | int, ...], set[str | int]] = {}
+        for path in paths:
+            for depth in range(len(path)):
+                slots.setdefault(path[:depth], set()).add(path[depth])
+
+        def shape(node: JsonValue, path: tuple[str | int, ...]) -> JsonValue:
+            if isinstance(node, dict):
+                kept = slots.get(path, set())
+                members = {key: shape(item, (*path, key)) for key, item in node.items() if key in kept}
+                return {**members, "$elided": len(node) - len(members)} if len(members) < len(node) else members
+            if isinstance(node, list):
+                kept = slots.get(path, set())
+                items = [shape(item, (*path, index)) for index, item in enumerate(node) if index in kept]
+                return [*items, {"$elided": len(node) - len(items)}] if len(items) < len(node) else items
+            return cuts.get(path, node)
+
+        return shape(self.base, ())
+
+
+def _prepare_cut(text: str) -> tuple[int, Callable[[int], str]]:
+    """The string's tokens, and the function that gives its first `keep` tokens and a marker with the number cut, as
+    requirement 46 writes it."""
+    encoding = load_encoding()
+    tokens = encoding.encode_ordinary(text)
+    starts = encoding.decode_with_offsets(tokens)[1]
+    return len(tokens), lambda keep: f"{text[: starts[keep]]}... [{len(tokens) - keep} tokens cut]"
+
+
+def search_value(
+    value: JsonValue,
+    keyword: str | None = None,
+    *,
+    scope: str = "both",
+    jsonpath: str | None = None,
+    filters: Sequence[Mapping[str, JsonValue]] = (),
+    within: str | None = None,
+    sort: str | None = None,
+    limit: int = 10,
+) -> list[SearchHit]:
+    """Search over any JSON value, such as a result's value, as one unit: the answer is one pruned tree from its root or
+    an empty list. Pointers are into the value, markers already in it are data, and a datatype filter and the sort by
+    name are refused."""
+
+    def locate(pointer: str) -> str:
+        try:
+            resolve(value, pointer)
+        except LookupError as error:
+            raise ValueError(f"pointer {pointer!r} names no node of the value: {error}") from error
+        return pointer
+
+    source = Source(value, LeafTable(value), {}, (), frozenset(), lambda _: "", locate, None)
+    arguments = read_arguments(keyword, scope, jsonpath, filters, within, sort, limit)
+    return Searcher(source).search(arguments)
