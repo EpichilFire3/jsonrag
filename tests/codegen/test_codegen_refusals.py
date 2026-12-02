@@ -1,5 +1,5 @@
 """What stops codegen, what the error names, and that nothing is written when it stops (core-promotion spec,
-requirements 1, 30, 43 and 72, failure 33).
+requirements 1, 30, 43, 72 and 74, failure 33).
 
 Every refused manifest lists a valid entry before the broken one, so codegen that writes as it reads leaves a file
 behind. The spec fixes what an error names and not its wording, so a message is searched for the entry and for the
@@ -27,6 +27,10 @@ BROKEN_METASCHEMA = "broken.schema.json"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 DRAFT_07 = "http://json-schema.org/draft-07/schema#"
 DRAFT_04 = "http://json-schema.org/draft-04/schema#"
+DRAFT_03 = "http://json-schema.org/draft-03/schema#"
+DRAFT_03_WITHOUT_FRAGMENT = "http://json-schema.org/draft-03/schema"
+# The dialect, by its address or in words.
+NAMES_DRAFT_3 = r"[Dd]raft[ -]?0?3\b"
 
 UNUSABLE_ADAPTERS = """
 class NotAnAdapter:
@@ -143,6 +147,44 @@ def test_local_metaschema_invalid_under_the_dialect_it_declares_is_refused(proje
     assert BROKEN in message
     assert BROKEN_METASCHEMA in message
     assert re.search(failing_part, message), message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "dialect",
+    [
+        pytest.param(DRAFT_03, id="empty-fragment"),
+        pytest.param(DRAFT_03_WITHOUT_FRAGMENT, id="no-fragment"),
+    ],
+)
+def test_local_metaschema_that_declares_draft_3_is_refused_naming_the_dialect(project, dialect):
+    metaschema = {"$schema": dialect, "properties": {"shelf": {"type": "string"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert re.search(NAMES_DRAFT_3, message), message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("dialect", "reference"),
+    [
+        pytest.param(DRAFT_03, "shapes.schema.json", id="empty-fragment"),
+        pytest.param(DRAFT_03_WITHOUT_FRAGMENT, "shapes.schema.json", id="no-fragment"),
+        pytest.param(DRAFT_03, "shapes.schema.json#/properties/shelf", id="reference-into-the-file"),
+    ],
+)
+def test_local_metaschema_with_a_reference_to_a_draft_3_file_is_refused(project, dialect, reference):
+    project.write("shapes.schema.json", {"$schema": dialect, "properties": {"shelf": {"type": "string"}}})
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": reference}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert "shapes.schema.json" in message
+    assert re.search(NAMES_DRAFT_3, message), message
     assert project.read_files() == before
 
 
@@ -263,6 +305,19 @@ def test_local_metaschema_with_a_reference_to_a_file_holding_a_list_is_refused(p
     assert BROKEN in message
     assert BROKEN_METASCHEMA in message
     assert "shapes.schema.json" in message
+    assert project.read_files() == before
+
+
+def test_local_metaschema_with_an_anchor_into_a_file_that_is_no_schema_is_refused(project):
+    project.write("shapes.schema.json", {"properties": 5})
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json#node"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert "shapes.schema.json" in message
+    assert re.search("#node|properties", message), message
     assert project.read_files() == before
 
 

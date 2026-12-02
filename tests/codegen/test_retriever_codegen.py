@@ -1,5 +1,5 @@
 """Codegen reads an adapter manifest and writes one retriever class per entry, bound to the entry's metaschema and
-adapter, without the network (core-promotion spec, requirements 1 to 3, 43 and 72)."""
+adapter, without the network (core-promotion spec, requirements 1 to 3, 43, 72 and 74)."""
 
 import subprocess
 import sys
@@ -10,8 +10,11 @@ from jsonrag.adapter import dump_adapter
 from jsonrag.codegen import write_retrievers
 
 OAS_3_1 = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
+OAS_3_1_DIALECT = "https://spec.openapis.org/oas/3.1/dialect/2024-11-10"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+DRAFT_2019_09 = "https://json-schema.org/draft/2019-09/schema"
 DRAFT_07 = "http://json-schema.org/draft-07/schema#"
+DRAFT_06 = "http://json-schema.org/draft-06/schema#"
 DRAFT_04 = "http://json-schema.org/draft-04/schema#"
 
 LENIENT_ADAPTER = """
@@ -109,6 +112,30 @@ def test_class_is_bound_to_a_metaschema_in_a_local_file(project, import_file, ki
 def test_class_is_bound_to_a_valid_local_metaschema_with_no_outside_reference(project, import_file, metaschema):
     project.write("valid.schema.json", metaschema)
     module = import_file(write_retrievers(project.list_entries({"metaschema": "valid.schema.json"})))
+    assert module.KitchenRetriever.metaschema == metaschema
+
+
+@pytest.mark.parametrize(
+    "metaschema",
+    [
+        # A list under items is not valid in draft 2020-12, and a number under exclusiveMinimum is not in draft 4.
+        pytest.param(
+            {"$schema": DRAFT_06, "items": [{"type": "string"}], "exclusiveMinimum": 0},
+            id="draft-6",
+        ),
+        pytest.param(
+            {"$schema": DRAFT_2019_09, "items": [{"type": "string"}], "exclusiveMinimum": 0},
+            id="draft-2019-09",
+        ),
+        pytest.param(
+            {"$schema": OAS_3_1_DIALECT, "properties": {"shelf": {"type": "string"}}},
+            id="bundled-oas-3.1-dialect",
+        ),
+    ],
+)
+def test_class_is_bound_to_a_local_metaschema_in_another_accepted_dialect(project, import_file, metaschema):
+    project.write("accepted.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "accepted.schema.json"})))
     assert module.KitchenRetriever.metaschema == metaschema
 
 
