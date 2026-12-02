@@ -44,7 +44,9 @@ def _check_adapter(name: str) -> None:
     module, _, attribute = name.partition(":")
     try:
         found = getattr(importlib.import_module(module), attribute)
-    except Exception as error:  # importing the module runs the project's own code, which can raise anything
+    except KeyboardInterrupt:
+        raise
+    except BaseException as error:  # the project's own code runs at import: it can raise anything, SystemExit included
         raise CodegenError(f"adapter {name} cannot be imported: {type(error).__name__}: {error}") from error
     if not isinstance(found, type) or not issubclass(found, Adapter):
         raise CodegenError(f"adapter {name} is not a subclass of {_DEFAULT_ADAPTER}")
