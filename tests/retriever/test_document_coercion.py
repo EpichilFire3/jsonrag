@@ -120,6 +120,46 @@ def test_coercible_error_in_a_component_schema_is_coerced_once(change_document, 
     assert list_coercions(retriever) == [("/components/schemas/Pet/maxLength", "12", 12)]
 
 
+REFERENCES = {
+    ("responses",): {"NotFound": {"description": "Not found."}},
+    ("parameters",): {"P": {"name": "p", "in": "query", "type": "string"}},
+}
+
+
+@pytest.mark.parametrize(
+    ("location", "reference", "sibling", "pointer"),
+    [
+        pytest.param(
+            (*OPERATION, "responses", "404"),
+            "#/responses/NotFound",
+            "missing",
+            "/paths/~1pets/get/responses/404/description",
+            id="response",
+        ),
+        pytest.param(
+            (*OPERATION, "parameters", 0),
+            "#/parameters/P",
+            "more",
+            "/paths/~1pets/get/parameters/0/description",
+            id="parameter",
+        ),
+    ],
+)
+def test_reference_key_is_kept_and_the_keys_beside_it_are_omitted(
+    change_document, list_coercions, location, reference, sibling, pointer
+):
+    def swagger(value):
+        # The parameter is the only entry of a list, so it is set as that list.
+        place = {(*OPERATION, "parameters"): [value]} if location[-1] == 0 else {location: value}
+        return change_document("2.0", {**REFERENCES, **place})
+
+    retriever = Swagger20Retriever(json.dumps(swagger({"$ref": reference, "description": sibling})))
+    assert (list_coercions(retriever), retriever.document) == (
+        [(pointer, sibling, "omitted")],
+        swagger({"$ref": reference}),
+    )
+
+
 @pytest.mark.parametrize(
     "text",
     [
