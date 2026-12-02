@@ -154,7 +154,10 @@ def _read(source: Path | str | bytes) -> tuple[str, bytes]:
         with source.open("rb") as file:
             return source.name, file.read(loader.DEFAULT_CAPS.bytes + 1)
     if isinstance(source, str | bytes):
-        return "document", source.encode() if isinstance(source, str) else source
+        try:
+            return "document", source.encode() if isinstance(source, str) else source
+        except UnicodeEncodeError as error:
+            raise LoadError("document", f"cannot be encoded: {error}") from error
     raise TypeError(
         f"a document is {_ACCEPTED}, not {type(source).__name__}: a parsed object has lost the author's text"
     )
@@ -163,8 +166,8 @@ def _read(source: Path | str | bytes) -> tuple[str, bytes]:
 def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
     """A file is parsed by its name (`.json` as JSON, anything else as YAML), text as JSON and then as YAML.
 
-    Raises LoadError for input that cannot be parsed and CapError past the loader's byte, depth, alias or
-    unit-count cap, the unit count being the nodes the mapping's unit types select.
+    Raises LoadError for input that cannot be parsed, encoded or is not an object or an array, and CapError past the
+    loader's byte, depth, alias or unit-count cap, the unit count being the nodes the mapping's unit types select.
     """
     caps = loader.DEFAULT_CAPS
     name, raw = _read(source)
@@ -184,6 +187,10 @@ def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
         # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(name, "depth", caps.depth) from error
     value, boolean_text = _settle(parsed, name, caps)
+    # A bare string is what text that names a file parses to; the unit count and the version check would read it
+    # as JSON text and raise a JSONDecodeError of their own.
+    if not isinstance(value, dict | list):
+        raise LoadError(name, f"is {type(value).__name__}, not an object or an array")
     units = sum(1 for unit in mapping.unit_types.values() for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
         raise CapError(name, "units", caps.units)
