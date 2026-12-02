@@ -20,14 +20,25 @@ Provider = Literal["cpu", "cuda"]
 _PROVIDER_NAMES: dict[Provider, str] = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}
 _BATCH = 32
 
+# Every recorded run so far (phase 0 to P3, core-wsoc-hybrid, and core-local-embedder's control) embedded with bge-small
+# at this revision, read without a prefix. LocalEmbedder's own defaults stay on it so those runs rerun at HEAD.
 BGE_SMALL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 
+# The product's default from 2026-12-02 (core-local-embedder; chosen by the user for value: W-BIG recall@10 0.722
+# against bge-small's 0.652 at 1.21 times its CPU build). Its model card's instruction goes on queries only, as the
+# screen ran it. Runs before that date used bge-small, above.
+BGE_BASE = "BAAI/bge-base-en-v1.5"
+BGE_BASE_REVISION = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+BGE_BASE_QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+
 
 class LocalEmbedder(Embedder):
-    """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with. The model reads
-    the text exactly as given in both modes: phase 0's control arm used no query prefix, so a cache
-    key's text hash is the whole model input."""
+    """CLS-pooled, L2-normalised vectors, the pooling the BGE models are trained with. By default the
+    model reads the text exactly as given in both modes (phase 0's control arm used no query prefix).
+    A `query_prefix` is prepended to query-mode texts inside the embedder, so a cache key's text hash
+    is the text without it; the model and revision then name the prefix, so use a model with one
+    prefix only (default_embedder fixes bge-base's)."""
 
     def __init__(
         self,
@@ -35,12 +46,14 @@ class LocalEmbedder(Embedder):
         revision: str = BGE_SMALL_REVISION,
         *,
         provider: Provider = "cpu",
+        query_prefix: str = "",
     ) -> None:
         # A branch or tag moves under a fixed cache key, so only an immutable commit is accepted.
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError(f"revision must be a 40-hex commit hash, got {revision!r}")
         self._model, self._revision = model, revision
         self._provider: Provider = provider
+        self._query_prefix = query_prefix
 
         def fetch(name: str) -> str:
             return hf_hub_download(model, name, revision=revision)
@@ -86,11 +99,17 @@ class LocalEmbedder(Embedder):
     def count_tokens(self, texts: Sequence[str], mode: InputMode) -> list[int]:
         # Encodings of a whole partition held at once ran a 7 GB machine out of memory (224,017 texts), so
         # only one batch's encodings are alive at a time, as in embed.
+        texts = self._marked(texts, mode)
         return [len(e.ids) for batch in batched(texts, _BATCH) for e in self._counter.encode_batch(list(batch))]
 
     def embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
-        rows = [self._embed_batch(batch) for batch in batched(texts, _BATCH)]
+        rows = [self._embed_batch(batch) for batch in batched(self._marked(texts, mode), _BATCH)]
         return np.concatenate(rows) if rows else np.zeros((0, 0), dtype=np.float32)
+
+    def _marked(self, texts: Sequence[str], mode: InputMode) -> Sequence[str]:
+        if mode != "query" or not self._query_prefix:
+            return texts
+        return [self._query_prefix + text for text in texts]
 
     def _embed_batch(self, texts: Sequence[str]) -> Vectors:
         encodings = self._encoder.encode_batch(list(texts))
@@ -102,3 +121,9 @@ class LocalEmbedder(Embedder):
         hidden = self._session.run(None, {name: np.array(columns[name], dtype=np.int64) for name in self._inputs})[0]
         cls = hidden[:, 0].astype(np.float32)
         return cls / np.linalg.norm(cls, axis=1, keepdims=True)
+
+
+def default_embedder(*, provider: Provider = "cpu") -> LocalEmbedder:
+    """The product's default embedder: bge-base at its pinned revision with its query instruction. Runs recorded before
+    2026-12-02 used bge-small (LocalEmbedder's own defaults)."""
+    return LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider=provider, query_prefix=BGE_BASE_QUERY_INSTRUCTION)
