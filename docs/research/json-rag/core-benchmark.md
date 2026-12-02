@@ -1,23 +1,24 @@
 # Realdata benchmark: scale budgets, pruned results and direct search on W-SOC
 
-Provenance: measured at code head 60457b9 (branch feat/120-realdata-benchmark-report with development at cffaf56 merged in), by
+Provenance: measured at code head a05d578 (branch perf/127-embed-batches-by-length, development at 531eeda), by
 `HF_HUB_OFFLINE=1 epf3-slot --slots 4 -- uv run --frozen scripts/benchmark.py <report.md> --corpus eval/corpus/data`, alone on
-the machine (WSL2, 12 cores, 12 GB), 2026-12-02 21:36 to 22:29 UTC. The run took 53 minutes: the cold build of github_api alone took
-30 minutes, of which 99% is the embedder (bge-base on this CPU, about 0.47 s per view text). The exit status was 1: one budget was
-missed, github_api's cold-cache build. The tables and figures below are as the run wrote them; the run's code and this note differ from it only as stated at the end of this paragraph.
-stripe's cold build passed by 3.8 s of 900. Each figure is one run; none was repeated. After the run, a review fix wave changed the script (the sentence under "Where a build's time goes", argument handling, the model identity constants, the corpus default, an inlined formatter) and the build's log (it now logs the default embedder's load); no measurement path and no number changed, and the run was not repeated.
+the machine (WSL2, 12 cores, 12 GB), 2026-12-02 23:04 to 23:29 UTC. The run took 25 minutes and its exit status was 0: no budget was
+missed. The tables and figures below are as the run wrote them, and the only commit after the measured head is this report. Each
+figure is one run; none was repeated.
 
-Run 2026-12-02 21:36 UTC (x86_64, Python 3.12.16), corpus /home/sahil/projects/json-rag/eval/corpus/data. Embedder for the budgets: BAAI/bge-base-en-v1.5 at a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, on the CPU.
+Earlier run (2026-12-02, code head 60457b9, before CORE-08): the cold-cache builds took 1826.6 s for github_api (over its 900 s) and 896.2 s for stripe (3.8 s under). The embedder now sorts its texts by token count before it batches them, so a batch is padded to texts of similar length: the embedding phase fell from 1809.95 s to 738.45 s for github_api and from 837.04 s to 247.84 s for stripe, and the other rows are within 25 ms or 1 s of that run, except stripe's peak memory, 2.32 GB then and 1.94 GB now.
+
+Run 2026-12-02 23:04 UTC (x86_64, Python 3.12.16), corpus /home/sahil/projects/json-rag/eval/corpus/data. Embedder for the budgets: BAAI/bge-base-en-v1.5 at a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, on the CPU.
 
 ## Scale budgets
 
 | Budget | Limit | github_api.github.com.json | stripe_spec3.json |
 |---|---|---|---|
-| Build, cold cache | at most 15 minutes | 1826.6 s (FAIL) | 896.2 s (pass) |
-| Build, warm cache | at most 3 minutes | 15.3 s (pass) | 59.7 s (pass) |
-| Ranking p95 | at most 250 ms | 180 ms (pass) | 170 ms (pass) |
-| retrieve p95, cold memo | at most 1 s | 214 ms (pass) | 266 ms (pass) |
-| Peak memory | at most 3 GB | 2.13 GB (pass) | 2.32 GB (pass) |
+| Build, cold cache | at most 15 minutes | 753.9 s (pass) | 306.7 s (pass) |
+| Build, warm cache | at most 3 minutes | 15.1 s (pass) | 58.8 s (pass) |
+| Ranking p95 | at most 250 ms | 187 ms (pass) | 160 ms (pass) |
+| retrieve p95, cold memo | at most 1 s | 203 ms (pass) | 243 ms (pass) |
+| Peak memory | at most 3 GB | 2.16 GB (pass) | 1.94 GB (pass) |
 
 - Each document is measured in a process of its own: a cold build, a warm build, then the timed queries. Peak memory is that process's ru_maxrss over all of it, in GB of 1024^3 bytes.
 - Cold cache: the build embeds into a fresh temporary cache directory. Warm cache: the same build over that directory once the cold build filled it. The shared cache under ~/.cache/json-rag is not used.
@@ -34,33 +35,33 @@ One line per phase a build logs at DEBUG through the standard library logging mo
 
 | Phase | Cold | Warm |
 |---|---|---|
-| loaded the embedder | 0.97 s | 0.97 s |
-| parsed the document | 0.80 s | 0.71 s |
-| validated the document | 4.65 s | 4.63 s |
-| formed the unit graph | 1.51 s | 1.54 s |
+| loaded the embedder | 0.99 s | 0.99 s |
+| parsed the document | 0.82 s | 0.71 s |
+| validated the document | 4.62 s | 4.57 s |
+| formed the unit graph | 1.45 s | 1.55 s |
 | wrote the document card | 0.04 s | 0.04 s |
-| wrote the view texts | 0.45 s | 0.46 s |
-| embedded 3816 view texts | 1809.95 s | 0.11 s |
-| indexed 3816 view texts in bm25-ident | 0.56 s | 0.53 s |
-| rendered every primary unit | 3.92 s | 3.41 s |
-| filled 273600 leaf table rows | 3.65 s | 2.78 s |
-| the build in all | 1826.62 s | 15.30 s |
+| wrote the view texts | 0.46 s | 0.46 s |
+| embedded 3816 view texts | 738.45 s | 0.11 s |
+| indexed 3816 view texts in bm25-ident | 0.56 s | 0.52 s |
+| rendered every primary unit | 3.52 s | 3.41 s |
+| filled 273600 leaf table rows | 2.84 s | 2.63 s |
+| the build in all | 753.89 s | 15.15 s |
 
 ### stripe_spec3.json, 612 operations
 
 | Phase | Cold | Warm |
 |---|---|---|
-| loaded the embedder | 1.42 s | 1.42 s |
-| parsed the document | 0.64 s | 0.42 s |
-| validated the document | 2.74 s | 2.65 s |
-| formed the unit graph | 0.90 s | 0.84 s |
+| loaded the embedder | 1.13 s | 1.13 s |
+| parsed the document | 0.45 s | 0.41 s |
+| validated the document | 2.76 s | 2.56 s |
+| formed the unit graph | 0.90 s | 0.83 s |
 | wrote the document card | 0.02 s | 0.02 s |
-| wrote the view texts | 0.28 s | 0.28 s |
-| embedded 1836 view texts | 837.04 s | 0.05 s |
-| indexed 1836 view texts in bm25-ident | 0.24 s | 0.20 s |
-| rendered every primary unit | 51.28 s | 52.20 s |
-| filled 157475 leaf table rows | 1.55 s | 1.49 s |
-| the build in all | 896.18 s | 59.67 s |
+| wrote the view texts | 0.28 s | 0.27 s |
+| embedded 1836 view texts | 247.84 s | 0.06 s |
+| indexed 1836 view texts in bm25-ident | 0.26 s | 0.19 s |
+| rendered every primary unit | 51.47 s | 51.76 s |
+| filled 157475 leaf table rows | 1.49 s | 1.47 s |
+| the build in all | 306.67 s | 58.78 s |
 
 ## Results pruned to their cap
 
