@@ -3,7 +3,7 @@
 Provenance: measured at code head a05d578 (branch perf/127-embed-batches-by-length, development at 531eeda), by
 `HF_HUB_OFFLINE=1 epf3-slot --slots 4 -- uv run --frozen scripts/benchmark.py <report.md> --corpus eval/corpus/data`, alone on
 the machine (WSL2, 12 cores, 12 GB), 2026-12-02 23:04 to 23:29 UTC. The run took 25 minutes and its exit status was 0: no budget was
-missed. The tables and figures below are as the run wrote them, and the only commit after the measured head is this report. Each
+missed. The tables and figures below are as the run wrote them. Later commits of this branch changed only a counting refactor in LocalEmbedder (embed takes its lengths from count_tokens; no change to what is embedded, in what order or in what batches), the benchmark script's docstring, one line of docs/ARCHITECTURE.md and this report; no measurement path and no number changed, and the run was not repeated. Each
 figure is one run; none was repeated.
 
 Earlier run (2026-12-02, code head 60457b9, before CORE-08): the cold-cache builds took 1826.6 s for github_api (over its 900 s) and 896.2 s for stripe (3.8 s under). The embedder now sorts its texts by token count before it batches them, so a batch is padded to texts of similar length: the embedding phase fell from 1809.95 s to 738.45 s for github_api and from 837.04 s to 247.84 s for stripe, and the other rows are within 25 ms or 1 s of that run, except stripe's peak memory, 2.32 GB then and 1.94 GB now.
