@@ -45,7 +45,7 @@ Modules are listed at module level, not file level.
   that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
   and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
-  its dialect, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
+  its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
   equal what it writes; `retriever` the base of every generated class; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
