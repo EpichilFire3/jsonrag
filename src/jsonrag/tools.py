@@ -325,7 +325,7 @@ class Toolbox:
                 ),
                 _write_schema(_ListValues.model_json_schema()),
                 _ListValues,
-                lambda a: _write_values(self._answers.list_values(str(a["key"]), _text_or_none(a["prefix"]))),
+                self._list_values,
             ),
             (
                 "search_options",
@@ -443,6 +443,10 @@ class Toolbox:
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))
 
+    def _list_values(self, arguments: dict[str, JsonValue]) -> str:
+        prefix = arguments["prefix"]
+        return _write_values(self._answers.list_values(str(arguments["key"]), None if prefix is None else str(prefix)))
+
     def _expand(self, arguments: dict[str, JsonValue]) -> str:
         depth = arguments["depth"]
         return self._answers.expand(str(arguments["pointer"]), None if depth is None else int(str(depth))).text
@@ -455,7 +459,3 @@ def _article(noun: str) -> str:
 def _read_pointer(text: str) -> str:
     """The RFC 6901 pointer of an id or of a reference as written, whose `#` fragment is URI-encoded."""
     return unquote(text[1:]) if text.startswith("#") else text
-
-
-def _text_or_none(value: JsonValue) -> str | None:
-    return None if value is None else str(value)
