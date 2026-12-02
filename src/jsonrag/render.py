@@ -24,6 +24,12 @@ from jsonrag.unit_graph import write_line
 CAP = 4_000  # o200k_base tokens in one render
 NODE_CAP = 2_000_000  # an expansion past this is abandoned
 MARKERS = ("$circular", "$seen", "$omitted")
+# The smallest ratio of unquoted tokens to minified tokens that P2 measured over 2,716 renders (0.80), rounded down. A
+# tree whose minified text is over the cap by more than it cannot fit unquoted, so its unquoted text is not written:
+# on a cyclic specification most passes are hundreds of thousands of nodes.
+UNQUOTED_RATIO = 0.75
+PREFIX = 40_000  # characters, about 10,000 tokens of JSON
+PREFIX_MARGIN = 8  # tokens: a cut can split one pretoken
 
 
 @dataclass(frozen=True)
@@ -156,6 +162,8 @@ class Renderer:
             expansion = self.expand_tree(node, None)
             if expansion is None:
                 result = self.prune(pointer, header, node)
+            elif self.is_over_cap(header, expansion.tree):
+                result = self.budget(pointer, header, node, None)
             else:
                 result = self.render(pointer, header, expansion.tree)
                 if result.tokens > CAP:
@@ -208,6 +216,16 @@ class Renderer:
         except _OverCap:
             return None
 
+    def is_over_cap(self, header: str, tree: JsonValue) -> bool:
+        """Whether the tree cannot fit the cap, judged from its minified text, which is much cheaper to write. A text
+        longer than PREFIX characters is judged by its first PREFIX characters, cut after a comma: they alone hold
+        more tokens than the cap allows, with room over for the cut."""
+        text = f"{header}\n{write(tree, 'minified')}"
+        limit = CAP / UNQUOTED_RATIO
+        if len(text) > PREFIX and count_tokens(text[: text.rfind(",", 0, PREFIX) + 1]) > limit + PREFIX_MARGIN:
+            return True
+        return count_tokens(text) > limit
+
     def render(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
@@ -222,9 +240,10 @@ class Renderer:
             return self.prune(pointer, header, node)
         depth = 1
         while (max_depth is None or depth <= max_depth) and (expansion := self.expand_tree(node, depth)):
-            candidate = self.render(pointer, header, expansion.tree)
-            if candidate.tokens <= CAP:
-                kept = candidate
+            if not self.is_over_cap(header, expansion.tree):
+                candidate = self.render(pointer, header, expansion.tree)
+                if candidate.tokens <= CAP:
+                    kept = candidate
             if not expansion.has_omitted:
                 break
             depth += 1
