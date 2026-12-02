@@ -82,7 +82,7 @@ _Constructor.add_constructor("tag:yaml.org,2002:bool", _Constructor.construct_so
 
 def _scalar(value: object) -> JsonValue:
     """ruamel keeps source formatting in scalar subclasses; a JSON value has no room for it."""
-    if value is None or isinstance(value, bool | SourceInt | SourceFloat | NonJsonText):
+    if value is None or isinstance(value, bool | float | SourceInt | NonJsonText):
         return value
     if isinstance(value, SourceBool):
         return value.value
@@ -134,8 +134,12 @@ def _key(key: object) -> str:
 
 
 def _parse_json(raw: bytes) -> object:
+    # NaN, Infinity and -Infinity are numbers to Python's parser and to YAML's `.nan`: they keep the author's text.
     return json.loads(
-        raw, parse_int=lambda text: SourceInt(int(text), text), parse_float=lambda t: SourceFloat(float(t), t)
+        raw,
+        parse_int=lambda text: SourceInt(int(text), text),
+        parse_float=lambda text: SourceFloat(float(text), text),
+        parse_constant=lambda text: SourceFloat(float(text), text),
     )
 
 
