@@ -35,7 +35,10 @@ def shelf(number):
 
 # Eleven operations, their paths in the document in reverse, and one schema that all of them reach.
 SHELVES = document(
-    {f"/shelf{number}": {"get": operation(f"readShelf{number}", responses=ANSWERS_CARD)} for number in range(11, 0, -1)},
+    {
+        f"/shelf{number}": {"get": operation(f"readShelf{number}", responses=ANSWERS_CARD)}
+        for number in range(11, 0, -1)
+    },
     CARD,
 )
 
