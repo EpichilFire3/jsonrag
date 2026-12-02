@@ -4,8 +4,8 @@ Provenance: measured at code head 60457b9 (branch feat/120-realdata-benchmark-re
 `HF_HUB_OFFLINE=1 epf3-slot --slots 4 -- uv run --frozen scripts/benchmark.py <report.md> --corpus eval/corpus/data`, alone on
 the machine (WSL2, 12 cores, 12 GB), 2026-12-02 21:36 to 22:29 UTC. The run took 53 minutes: the cold build of github_api alone took
 30 minutes, of which 99% is the embedder (bge-base on this CPU, about 0.47 s per view text). The exit status was 1: one budget was
-missed, github_api's cold-cache build. Nothing was changed after the measurement; this file is the report as written, under this note.
-stripe's cold build passed by 3.8 s of 900. Each figure is one run; none was repeated. The load-row sentence under "Where a build's time goes" was corrected after the review; no number changed.
+missed, github_api's cold-cache build. The tables and figures below are as the run wrote them; the run's code and this note differ from it only as stated at the end of this paragraph.
+stripe's cold build passed by 3.8 s of 900. Each figure is one run; none was repeated. After the run, a review fix wave changed the script (the sentence under "Where a build's time goes", argument handling, the model identity constants, the corpus default, an inlined formatter) and the build's log (it now logs the default embedder's load); no measurement path and no number changed, and the run was not repeated.
 
 Run 2026-12-02 21:36 UTC (x86_64, Python 3.12.16), corpus /home/sahil/projects/json-rag/eval/corpus/data. Embedder for the budgets: BAAI/bge-base-en-v1.5 at a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, on the CPU.
 
