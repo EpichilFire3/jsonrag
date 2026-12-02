@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Literal, cast
 
 import bm25s
+import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
@@ -24,12 +25,23 @@ Ranking = Literal["hybrid", "dense"]
 RRF_CONSTANT = 60  # P1's
 DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
 
+_STOPWORDS = frozenset(bm25s.stopwords.STOPWORDS_EN)
+
 Scores = NDArray[np.float64]
 
 # A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
 # capitalised word ("ID" and "List" of "userIDList"), or an underscore, which the default token pattern keeps inside a
 # word. Not before a bare plural "s": "IDs" stays whole.
 _IDENTIFIER_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])(?![A-Z]s(?![a-z]))|_")
+
+
+_WORDS = re.compile(r"(?u)\b\w\w+\b").findall
+
+
+def split_words(text: str) -> list[str]:
+    """What split_identifiers gives, one call at a time without the tokenizer's per-call cost: the leaf table splits
+    every key and value of a document, and bm25s.tokenize takes over 100 microseconds a call."""
+    return [word for word in _WORDS(_IDENTIFIER_BOUNDARY.sub(" ", text).lower()) if word not in _STOPWORDS]
 
 
 def split_identifiers(text: str) -> list[str]:

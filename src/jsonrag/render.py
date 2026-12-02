@@ -252,7 +252,7 @@ class _Expander:
             self.path.discard(pointer)
 
 
-def _walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None, JsonValue]]:
+def walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None, JsonValue]]:
     """Every node as (its parent's place in this order, its key or index, the node), level by level and in document
     order within a level."""
     queue: deque[tuple[int, str | int | None, JsonValue]] = deque([(-1, None, node)])
@@ -478,7 +478,7 @@ class Renderer:
         the header; each parent's elided children are one `$elided` count. A string over the cap by itself that
         comes next is cut to the room left, its marker included, and the walk ends there."""
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
-        source = _walk_breadth_first(node)
+        source = walk_breadth_first(node)
 
         def have(count: int) -> bool:
             while len(nodes) < count and (following := next(source, None)):

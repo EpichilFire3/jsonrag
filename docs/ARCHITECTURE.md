@@ -59,7 +59,11 @@ Modules are listed at module level, not file level.
   cache (bge-base by default, only the texts the cache lacks reach the embedder), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
-  not fit) into a `Context` that `retrieve` returns; `openapi_retrievers` the three
+  not fit) into a `Context` that `retrieve` returns; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
+row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
+and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
+against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most),
+groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
   hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
   data contract.

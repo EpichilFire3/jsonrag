@@ -87,7 +87,7 @@
     "find": "find_operations",
     "get": "get_operation",
     "filters": {
-      "method": {"description": "Only operations with this HTTP method.", "value": {"kind": "token", "token": -1}},
+      "method": {"description": "Only operations with this HTTP method.", "value": {"kind": "token", "token": -1, "is_upper": true}},
       "tag": {"description": "Only operations with this tag.", "value": {"kind": "values", "path": "$.tags[*]"}}
     }
   }
