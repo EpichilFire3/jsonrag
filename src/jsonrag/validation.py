@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError, best_match, relevance
@@ -37,7 +37,6 @@ class CoercionDiagnostic(Diagnostic):
     """A value converted, or a key omitted, to make a document an instance of its metaschema."""
 
     schema_version: str = "0.1.0"
-    code: Literal["coercion.converted", "coercion.omitted"]  # pyright: ignore[reportIncompatibleVariableOverride] - narrows it
     original: JsonValue = Field(description="The value as written.")
     coerced: JsonValue = Field(description='The value written in its place, or "omitted" for a key left out.')
 
