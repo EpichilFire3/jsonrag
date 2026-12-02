@@ -1,0 +1,279 @@
+"""What stops codegen, what the error names, and that nothing is written when it stops (core-promotion spec,
+requirements 1 and 30, failure 33).
+
+Every refused manifest lists a valid entry before the broken one, so codegen that writes as it reads leaves a file
+behind. The spec fixes what an error names and not its wording, so a message is searched for the entry and for the
+failing part, by name, by location or as the failing text itself.
+"""
+
+import re
+import subprocess
+import sys
+
+import pytest
+
+from jsonrag.codegen import CodegenError, write_retrievers
+
+BUNDLED_IDS = (
+    "http://swagger.io/v2/schema.json",
+    "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+    "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23",
+)
+BROKEN = "BrokenRetriever"
+# The broken entry, by its class or by its place in the manifest.
+NAMES_THE_BROKEN_ENTRY = r"BrokenRetriever|entries\W*1\b|[Ee]ntry\W*[12]\b|line \d+"
+UNPARSABLE_PATH = "$.broken["
+
+UNUSABLE_ADAPTERS = """
+class NotAnAdapter:
+    pass
+
+
+def build_adapter(mapping):
+    return mapping
+"""
+
+
+def read_refusal(manifest):
+    """The message of the error codegen stops with."""
+    with pytest.raises(CodegenError) as refusal:
+        write_retrievers(manifest)
+    return str(refusal.value)
+
+
+def list_with_broken_mapping(project, mapping):
+    """A manifest whose second entry names this mapping."""
+    project.write("broken.mapping.json", mapping)
+    return project.list_entries({}, {"class": BROKEN, "mapping": "broken.mapping.json"})
+
+
+def replace_at(mapping, location, value):
+    """Put value at a location of the mapping, given as the keys and indexes that lead to it."""
+    *parents, last = location
+    target = mapping
+    for key in parents:
+        target = target[key]
+    target[last] = value
+
+
+@pytest.mark.parametrize(
+    "metaschema",
+    [
+        pytest.param("urn:example:unknown-metaschema", id="unknown-id"),
+        pytest.param("absent.schema.json", id="absent-file"),
+        pytest.param(".", id="directory"),
+    ],
+)
+def test_unknown_metaschema_is_refused_listing_the_bundled_ids(project, metaschema):
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": metaschema})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert [bundled for bundled in BUNDLED_IDS if bundled not in message] == []
+    assert project.read_files() == before
+
+
+def test_unknown_metaschema_url_is_refused_without_the_network(project, no_hosted_endpoint):
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": "http://127.0.0.1:9/schema.json"})
+    assert BUNDLED_IDS[0] in read_refusal(manifest)
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "unit_types",
+        "primary_unit_type",
+        "views",
+        "document_card",
+        "render_header",
+        "stub_line",
+        "name_map_keys",
+        "filter_keys",
+        "tools",
+    ],
+)
+def test_mapping_without_a_required_declaration_is_refused(project, kitchen_mapping, declaration):
+    del kitchen_mapping[declaration]
+    manifest = list_with_broken_mapping(project, kitchen_mapping)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert declaration in message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("change", "failing_part"),
+    [
+        pytest.param({"colour": "red"}, "colour", id="unknown-field"),
+        pytest.param({"name_map_keys": "recipes"}, "name_map_keys", id="text-for-a-list"),
+        pytest.param({"views": {}}, "views", id="no-view"),
+        pytest.param({"version": {"path": "$.book"}}, "accepts", id="version-location-alone"),
+        pytest.param({"version": {"accepts": "1"}}, "version", id="accepted-versions-alone"),
+    ],
+)
+def test_mapping_that_breaks_its_schema_is_refused(project, kitchen_mapping, change, failing_part):
+    manifest = list_with_broken_mapping(project, {**kitchen_mapping, **change})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert failing_part in message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        pytest.param("absent.mapping.json", id="absent"),
+        pytest.param("unparsable.mapping.json", id="not-json"),
+    ],
+)
+def test_mapping_file_that_cannot_be_read_is_refused(project, mapping):
+    project.write_text("unparsable.mapping.json", '{"schema_version": ')
+    manifest = project.list_entries({}, {"class": BROKEN, "mapping": mapping})
+    before = project.read_files()
+    assert BROKEN in read_refusal(manifest)
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        pytest.param(("unit_types", "recipe", "path"), id="unit-type"),
+        pytest.param(("views", "short", 1, "path"), id="view-values"),
+        pytest.param(("views", "whole", 0, "omit", 0), id="view-omission"),
+        pytest.param(("document_card", "fields", 0, "path"), id="card-values"),
+        pytest.param(("document_card", "fields", 1, "paths", 1), id="card-concatenated"),
+        pytest.param(("document_card", "fields", 2, "path"), id="card-entries"),
+        pytest.param(("document_card", "fields", 2, "detail"), id="card-entry-detail"),
+        pytest.param(("document_card", "fields", 4, "path"), id="card-tally"),
+        pytest.param(("component_schemas", "paths", 0), id="component-schemas"),
+        pytest.param(("version", "path"), id="version"),
+        pytest.param(("tools", "filters", "cuisine", "value", "path"), id="tool-filter"),
+    ],
+)
+def test_jsonpath_that_does_not_parse_is_refused(project, kitchen_mapping, location):
+    replace_at(kitchen_mapping, location, UNPARSABLE_PATH)
+    manifest = list_with_broken_mapping(project, kitchen_mapping)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert re.search(rf"{re.escape(UNPARSABLE_PATH)}|{location[0]}", message), message
+    assert project.read_files() == before
+
+
+def test_two_entries_naming_one_class_are_refused(project):
+    first = {"class": "TwiceRetriever"}
+    second = {"class": "TwiceRetriever", "metaschema": BUNDLED_IDS[0]}
+    manifest = project.list_entries(first, second)
+    before = project.read_files()
+    assert "TwiceRetriever" in read_refusal(manifest)
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("adapter", "failing_part"),
+    [
+        pytest.param("absent_kitchen_adapters:Adapter", "absent_kitchen_adapters", id="absent-module"),
+        pytest.param("failing_adapters:Adapter", "failing_adapters", id="module-that-raises"),
+        pytest.param("unusable_adapters:AbsentAdapter", "AbsentAdapter", id="absent-attribute"),
+        pytest.param("unusable_adapters:NotAnAdapter", "NotAnAdapter", id="another-class"),
+        pytest.param("unusable_adapters:build_adapter", "build_adapter", id="function"),
+    ],
+)
+def test_entry_whose_adapter_is_unusable_is_refused(project, add_adapter_module, adapter, failing_part):
+    add_adapter_module("unusable_adapters", UNUSABLE_ADAPTERS)
+    add_adapter_module("failing_adapters", 'raise RuntimeError("the kitchen is closed")\n')
+    manifest = project.list_entries({}, {"class": BROKEN, "adapter": adapter})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert failing_part in message
+    assert project.read_files() == before
+
+
+def test_manifest_that_does_not_parse_is_refused_naming_the_line(project):
+    manifest = project.write_text(project.manifest.name, '{\n  "schema_version": "0.1.0"\n  "entries": []\n}\n')
+    before = project.read_files()
+    assert "line 3" in read_refusal(manifest)
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("entry", "failing_part"),
+    [
+        pytest.param(
+            {"class": BROKEN, "metaschema": "kitchen.schema.json", "mapping": "kitchen.mapping.json", "colour": "red"},
+            "colour",
+            id="unknown-field",
+        ),
+        pytest.param({"metaschema": "kitchen.schema.json", "mapping": "kitchen.mapping.json"}, "class", id="no-class"),
+        pytest.param({"class": BROKEN, "mapping": "kitchen.mapping.json"}, "metaschema", id="no-metaschema"),
+        pytest.param({"class": BROKEN, "metaschema": "kitchen.schema.json"}, "mapping", id="no-mapping"),
+        pytest.param(
+            {"class": "Broken Retriever", "metaschema": "kitchen.schema.json", "mapping": "kitchen.mapping.json"},
+            "class",
+            id="class-that-is-no-identifier",
+        ),
+        pytest.param(
+            {
+                "class": BROKEN,
+                "metaschema": "kitchen.schema.json",
+                "mapping": "kitchen.mapping.json",
+                "adapter": "kitchen_adapters",
+            },
+            "adapter",
+            id="adapter-without-an-attribute",
+        ),
+    ],
+)
+def test_entry_that_breaks_the_manifest_schema_is_refused(project, entry, failing_part):
+    valid = {"class": "KitchenRetriever", "metaschema": "kitchen.schema.json", "mapping": "kitchen.mapping.json"}
+    manifest = project.write(project.manifest.name, {"schema_version": "0.1.0", "entries": [valid, entry]})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert re.search(NAMES_THE_BROKEN_ENTRY, message), message
+    assert failing_part in message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    ("content", "failing_part"),
+    [
+        pytest.param({"schema_version": "0.1.0", "entries": [], "colour": "red"}, "colour", id="unknown-field"),
+        pytest.param({"schema_version": "0.1.0"}, "entries", id="no-entries"),
+        pytest.param({"entries": []}, "schema_version", id="no-version"),
+    ],
+)
+def test_manifest_that_breaks_its_schema_is_refused(project, content, failing_part):
+    manifest = project.write(project.manifest.name, content)
+    before = project.read_files()
+    assert failing_part in read_refusal(manifest)
+    assert project.read_files() == before
+
+
+def test_refused_manifest_leaves_the_module_of_an_earlier_run_as_it_was(project):
+    write_retrievers(project.list_entries({}))
+    manifest = project.list_entries({}, {"class": BROKEN, "mapping": "absent.mapping.json"})
+    before = project.read_files()
+    read_refusal(manifest)
+    assert project.read_files() == before
+
+
+def test_generate_entry_is_refused_naming_the_generalization_phase(project):
+    manifest = project.list_entries({}, {"class": BROKEN, "mapping": "generate"})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert "generalization phase" in message.lower()
+    assert project.read_files() == before
+
+
+def test_codegen_command_fails_naming_the_refused_entry(project):
+    manifest = project.list_entries({}, {"class": BROKEN, "mapping": "generate"})
+    before = project.read_files()
+    completed = subprocess.run(
+        [sys.executable, "-m", "jsonrag.codegen", str(manifest)], capture_output=True, text=True, check=False
+    )
+    assert completed.returncode != 0
+    assert BROKEN in completed.stderr
+    assert project.read_files() == before
