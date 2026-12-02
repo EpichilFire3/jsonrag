@@ -1,0 +1,745 @@
+{
+  "$defs": {
+    "ComponentSchemas": {
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "dialect": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The $id they are validated against; null when the metaschema checks them itself.",
+          "title": "Dialect"
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "title": "ComponentSchemas",
+      "type": "object"
+    },
+    "ConcatenatedField": {
+      "additionalProperties": false,
+      "description": "One value: the first match of each path, run together. Empty when the first path has none.",
+      "properties": {
+        "kind": {
+          "const": "concatenated",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "paths"
+      ],
+      "title": "ConcatenatedField",
+      "type": "object"
+    },
+    "CountField": {
+      "additionalProperties": false,
+      "description": "The number of units of a type.",
+      "properties": {
+        "kind": {
+          "const": "count",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "unit_type": {
+          "title": "Unit Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "unit_type"
+      ],
+      "title": "CountField",
+      "type": "object"
+    },
+    "DisplayNamePart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "display_name",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "DisplayNamePart",
+      "type": "object"
+    },
+    "DocumentCard": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "concatenated": "#/$defs/ConcatenatedField",
+                "count": "#/$defs/CountField",
+                "entries": "#/$defs/EntriesField",
+                "tally": "#/$defs/TallyField",
+                "values": "#/$defs/ValuesField"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ValuesField"
+              },
+              {
+                "$ref": "#/$defs/ConcatenatedField"
+              },
+              {
+                "$ref": "#/$defs/EntriesField"
+              },
+              {
+                "$ref": "#/$defs/CountField"
+              },
+              {
+                "$ref": "#/$defs/TallyField"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "trim": {
+          "default": [],
+          "description": "Taken in order while the card is over its token limit; then its text is cut.",
+          "items": {
+            "$ref": "#/$defs/TrimStep"
+          },
+          "title": "Trim",
+          "type": "array"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "title": "DocumentCard",
+      "type": "object"
+    },
+    "DocumentVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Where a document states its version.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "accepts": {
+          "description": "A regular expression the whole version matches when the bound metaschema accepts it.",
+          "title": "Accepts",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "accepts"
+      ],
+      "title": "DocumentVersion",
+      "type": "object"
+    },
+    "EntriesField": {
+      "additionalProperties": false,
+      "description": "The entries of a name map, each with a detail in parentheses.",
+      "properties": {
+        "kind": {
+          "const": "entries",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "detail": {
+          "description": "Its $ is the entry.",
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "path",
+        "detail"
+      ],
+      "title": "EntriesField",
+      "type": "object"
+    },
+    "FilterArgument": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value of a unit that the argument is compared with.",
+          "discriminator": {
+            "mapping": {
+              "token": "#/$defs/TokenPart",
+              "values": "#/$defs/ValuesPart"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TokenPart"
+            },
+            {
+              "$ref": "#/$defs/ValuesPart"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "description",
+        "value"
+      ],
+      "title": "FilterArgument",
+      "type": "object"
+    },
+    "InheritedContext": {
+      "additionalProperties": false,
+      "description": "A list of an enclosing unit that also applies to a unit, copied ahead of the unit's own list.",
+      "properties": {
+        "unit_type": {
+          "title": "Unit Type",
+          "type": "string"
+        },
+        "ancestor": {
+          "description": "The enclosing unit's type.",
+          "title": "Ancestor",
+          "type": "string"
+        },
+        "key": {
+          "description": "The list's key, the same in both units.",
+          "title": "Key",
+          "type": "string"
+        },
+        "identity": {
+          "default": [],
+          "description": "An ancestor's item is not copied when an own item has the same values at these keys.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Identity",
+          "type": "array"
+        }
+      },
+      "required": [
+        "unit_type",
+        "ancestor",
+        "key"
+      ],
+      "title": "InheritedContext",
+      "type": "object"
+    },
+    "JsonPart": {
+      "additionalProperties": false,
+      "description": "The unit as minified JSON, its inherited context copied in and its references left as written.",
+      "properties": {
+        "kind": {
+          "const": "json",
+          "title": "Kind",
+          "type": "string"
+        },
+        "omit": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Omit",
+          "type": "array"
+        },
+        "omit_keys": {
+          "default": [],
+          "description": "Keys left out at any depth.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Omit Keys",
+          "type": "array"
+        },
+        "keep_under": {
+          "default": [],
+          "description": "Keys whose children are never left out by omit_keys, because they are names.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Keep Under",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "JsonPart",
+      "type": "object"
+    },
+    "MeasuredTools": {
+      "additionalProperties": false,
+      "description": "What the measured tools are called for this metaschema, and the arguments they filter units by.",
+      "properties": {
+        "find": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Find",
+          "type": "string"
+        },
+        "get": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Get",
+          "type": "string"
+        },
+        "filters": {
+          "patternProperties": {
+            "^[A-Za-z0-9_-]{1,64}$": {
+              "$ref": "#/$defs/FilterArgument"
+            }
+          },
+          "title": "Filters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "find",
+        "get",
+        "filters"
+      ],
+      "title": "MeasuredTools",
+      "type": "object"
+    },
+    "TallyField": {
+      "additionalProperties": false,
+      "description": "The values a JSONPath selects in the units of a type, each with the number of units that have it, most first.",
+      "properties": {
+        "kind": {
+          "const": "tally",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "unit_type": {
+          "title": "Unit Type",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "unit_type",
+        "path"
+      ],
+      "title": "TallyField",
+      "type": "object"
+    },
+    "TokenPart": {
+      "additionalProperties": false,
+      "description": "A key of the unit's own location, such as the path or the method an operation sits under.",
+      "properties": {
+        "kind": {
+          "const": "token",
+          "title": "Kind",
+          "type": "string"
+        },
+        "token": {
+          "description": "Position in the unit's JSON Pointer; negative counts from the end.",
+          "title": "Token",
+          "type": "integer"
+        },
+        "is_upper": {
+          "default": false,
+          "title": "Is Upper",
+          "type": "boolean"
+        },
+        "prefix": {
+          "default": "",
+          "title": "Prefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "token"
+      ],
+      "title": "TokenPart",
+      "type": "object"
+    },
+    "TrimStep": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Of the field whose items are dropped, last first.",
+          "title": "Label",
+          "type": "string"
+        },
+        "keep": {
+          "description": "Items never dropped.",
+          "minimum": 0,
+          "title": "Keep",
+          "type": "integer"
+        },
+        "by": {
+          "description": "Drop one item at a time until the card fits, or all at once.",
+          "enum": [
+            "item",
+            "all"
+          ],
+          "title": "By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "keep",
+        "by"
+      ],
+      "title": "TrimStep",
+      "type": "object"
+    },
+    "UnitType": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Selects the units of this type in the document as written.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "display_name": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "token": "#/$defs/TokenPart",
+                "values": "#/$defs/ValuesPart"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TokenPart"
+              },
+              {
+                "$ref": "#/$defs/ValuesPart"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Display Name",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "display_name"
+      ],
+      "title": "UnitType",
+      "type": "object"
+    },
+    "ValuesField": {
+      "additionalProperties": false,
+      "description": "The values a JSONPath selects in the document.",
+      "properties": {
+        "kind": {
+          "const": "values",
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "path"
+      ],
+      "title": "ValuesField",
+      "type": "object"
+    },
+    "ValuesPart": {
+      "additionalProperties": false,
+      "description": "Every value a JSONPath selects in the reference-transparent view, joined by a comma and a space.",
+      "properties": {
+        "kind": {
+          "const": "values",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "root": {
+          "default": "unit",
+          "description": "What $ is.",
+          "enum": [
+            "unit",
+            "document"
+          ],
+          "title": "Root",
+          "type": "string"
+        },
+        "prefix": {
+          "default": "",
+          "title": "Prefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ],
+      "title": "ValuesPart",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything an adapter knows about one metaschema that data can say.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "unit_types": {
+      "additionalProperties": {
+        "$ref": "#/$defs/UnitType"
+      },
+      "minProperties": 1,
+      "title": "Unit Types",
+      "type": "object"
+    },
+    "primary_unit_type": {
+      "title": "Primary Unit Type",
+      "type": "string"
+    },
+    "views": {
+      "additionalProperties": {
+        "items": {
+          "discriminator": {
+            "mapping": {
+              "display_name": "#/$defs/DisplayNamePart",
+              "json": "#/$defs/JsonPart",
+              "token": "#/$defs/TokenPart",
+              "values": "#/$defs/ValuesPart"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DisplayNamePart"
+            },
+            {
+              "$ref": "#/$defs/TokenPart"
+            },
+            {
+              "$ref": "#/$defs/ValuesPart"
+            },
+            {
+              "$ref": "#/$defs/JsonPart"
+            }
+          ]
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "description": "The texts a primary unit is ranked by.",
+      "minProperties": 1,
+      "title": "Views",
+      "type": "object"
+    },
+    "inherited_context": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/InheritedContext"
+      },
+      "title": "Inherited Context",
+      "type": "array"
+    },
+    "document_card": {
+      "$ref": "#/$defs/DocumentCard"
+    },
+    "render_header": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "display_name": "#/$defs/DisplayNamePart",
+            "token": "#/$defs/TokenPart",
+            "values": "#/$defs/ValuesPart"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/DisplayNamePart"
+          },
+          {
+            "$ref": "#/$defs/TokenPart"
+          },
+          {
+            "$ref": "#/$defs/ValuesPart"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Render Header",
+      "type": "array"
+    },
+    "stub_line": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "display_name": "#/$defs/DisplayNamePart",
+            "token": "#/$defs/TokenPart",
+            "values": "#/$defs/ValuesPart"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/DisplayNamePart"
+          },
+          {
+            "$ref": "#/$defs/TokenPart"
+          },
+          {
+            "$ref": "#/$defs/ValuesPart"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Stub Line",
+      "type": "array"
+    },
+    "name_map_keys": {
+      "description": "Keys whose children are names, not schema keywords.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Name Map Keys",
+      "type": "array"
+    },
+    "filter_keys": {
+      "description": "Keys whose values are leaf class F. A boolean is always F.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Filter Keys",
+      "type": "array"
+    },
+    "text_keys": {
+      "description": "Keys whose strings are leaf class T. Any other value is V.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Text Keys",
+      "type": "array"
+    },
+    "component_schemas": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComponentSchemas"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "version": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DocumentVersion"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Null when no version is checked."
+    },
+    "tools": {
+      "$ref": "#/$defs/MeasuredTools"
+    }
+  },
+  "required": [
+    "schema_version",
+    "unit_types",
+    "primary_unit_type",
+    "views",
+    "document_card",
+    "render_header",
+    "stub_line",
+    "name_map_keys",
+    "filter_keys",
+    "text_keys",
+    "tools"
+  ],
+  "title": "Mapping",
+  "type": "object"
+}

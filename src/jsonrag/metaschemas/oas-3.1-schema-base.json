@@ -1,0 +1,29 @@
+{
+  "$id": "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Modified by json-rag from the OpenAPI Initiative's schema-base 2025-11-23, in two rules: $defs.dialect allows both https://spec.openapis.org/oas/3.1/dialect/base and https://spec.openapis.org/oas/3.1/dialect/2024-11-10 instead of the second alone, and the reference to $defs.dialect from $defs.schema.properties.$schema is the absolute URI https://spec.openapis.org/oas/3.1/schema-base/2025-11-23#/$defs/dialect instead of the relative #/$defs/dialect, which does not resolve in jsonschema. See NOTICE.",
+  "description": "The description of OpenAPI v3.1.x Documents using the OpenAPI JSON Schema dialect",
+  "$ref": "https://spec.openapis.org/oas/3.1/schema/2025-11-23",
+  "properties": {
+    "jsonSchemaDialect": {
+      "$ref": "#/$defs/dialect"
+    }
+  },
+  "$defs": {
+    "dialect": {
+      "enum": [
+        "https://spec.openapis.org/oas/3.1/dialect/base",
+        "https://spec.openapis.org/oas/3.1/dialect/2024-11-10"
+      ]
+    },
+    "schema": {
+      "$dynamicAnchor": "meta",
+      "$ref": "https://spec.openapis.org/oas/3.1/dialect/2024-11-10",
+      "properties": {
+        "$schema": {
+          "$ref": "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23#/$defs/dialect"
+        }
+      }
+    }
+  }
+}

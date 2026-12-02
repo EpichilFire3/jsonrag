@@ -40,7 +40,16 @@ Modules are listed at module level, not file level.
   imports it); `stage_limits` the pausable wall-clock and stall limits (`RunPaused`, its reasons including the spend cap and a projection over it), `preflight` the
   offline no-spend preflight with a bound per step, and `run_start` the free run-start checks (corpus, balance, drift), the pause record and the resume that re-runs them,
   generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
-  against any implementation; `schemas/` the exported JSON Schema of each
+  against any implementation; `mapping` the adapter mapping and the adapter manifest, the two JSON files a
+  person writes, each a provisional data contract at 0.x; `adapter` the adapter (a mapping plus the methods
+  that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
+  and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
+  from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
+  its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
+  writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
+  equal what it writes; `retriever` the base of every generated class; `openapi_retrievers` the three
+  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
+  hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
@@ -327,7 +336,9 @@ Modules are listed at module level, not file level.
 
 ## Boundaries and entry points
 
-The product package has no command-line interface; it is imported. The
+The product package's one command-line entry point is codegen
+(`python -m jsonrag.codegen <manifest>.json`, and `--check` to compare the
+committed classes with what it writes); otherwise it is imported. The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
@@ -364,9 +375,18 @@ from the environment; no package declares the Kaggle tooling.
   while at 0.x) and names both. Its JSON Schema is committed, and a test
   fails when code and schema disagree. A change to one contract never
   invalidates another contract's artifacts. The frozen tier is at 1.0.0:
-a breaking change to one of its contracts needs a major version bump
-with a note in the commit (the rule is also stated in the docstring of
-`contracts.py`).
+  a breaking change to one of its contracts needs a major version bump
+  with a note in the commit (the rule is also stated in the docstring of
+  `contracts.py`).
+- Immutability lives only in the legacy tier, never in names or in live
+  code. The legacy tier is every module an experiment record imports
+  (the frozen-tier protocols and contracts among them): it is never
+  edited in place and its frozen tier is never major-bumped, so every
+  recorded experiment still reruns at HEAD. Live code is additive beside
+  it: it subclasses, overrides or copies from the legacy tier, follows
+  utility and meaning in its names, and names a kept old behaviour
+  `Legacy*` or `Experiment*`. New live seams start provisional, at 0.x,
+  until a Gate 2 freezes them.
 - An experiment directory is a record, not code to maintain: it is never
   cleaned, ported or deleted after its run, and its files keep matching
   the checksums in its `PROVENANCE.md`, so others can rerun it.

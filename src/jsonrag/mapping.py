@@ -1,0 +1,282 @@
+"""The mapping, the declarative part of an adapter, and the adapter manifest codegen reads.
+
+Both are JSON files a person writes, and both are data contracts: their JSON Schemas are committed under
+schemas/ and exported by scripts/export_schemas.py. They are provisional, at 0.x, until the
+generalization phase's Gate 2.
+"""
+
+import re
+from collections import Counter
+from keyword import iskeyword
+from pathlib import Path
+from typing import Annotated, Literal, Self
+
+from jsonpath import JSONPathEnvironment, JSONPathError
+from pydantic import AfterValidator, ConfigDict, Field, StrictBool, StrictInt, StringConstraints, model_validator
+from pydantic.config import JsonDict
+
+from jsonrag.contracts import Contract, Frozen
+
+_JSONPATH = JSONPathEnvironment(strict=True)  # RFC 9535 alone, without the library's own extensions
+
+
+def _check_jsonpath(path: str) -> str:
+    try:
+        _JSONPATH.compile(path)
+    except JSONPathError as error:
+        raise ValueError(f"{path!r} is not an RFC 9535 JSONPath: {error.args[0]}") from error
+    return path
+
+
+def _check_pattern(pattern: str) -> str:
+    try:
+        re.compile(pattern)
+    except re.error as error:
+        raise ValueError(f"{pattern!r} is not a regular expression: {error}") from error
+    return pattern
+
+
+def _check_class_name(name: str) -> str:
+    if iskeyword(name):
+        raise ValueError(f"{name} is a Python keyword")
+    return name
+
+
+JsonPath = Annotated[str, Field(min_length=1), AfterValidator(_check_jsonpath)]
+ToolName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+
+
+class _Written(Frozen):
+    """Written by hand, so its schema lets a field with a default be left out."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
+
+
+def _require_version(schema: JsonDict) -> None:
+    """A file must state its schema_version, which has a default only for values built in Python."""
+    required = schema["required"]
+    assert isinstance(required, list)
+    required.insert(0, "schema_version")
+
+
+_FILE = ConfigDict(json_schema_serialization_defaults_required=False, json_schema_extra=_require_version)
+
+
+class DisplayNamePart(_Written):
+    kind: Literal["display_name"]
+
+
+class TokenPart(_Written):
+    """A key of the unit's own location, such as the path or the method an operation sits under."""
+
+    kind: Literal["token"]
+    token: StrictInt = Field(description="Position in the unit's JSON Pointer; negative counts from the end.")
+    is_upper: StrictBool = False
+    prefix: str = ""
+
+
+class ValuesPart(_Written):
+    """Every value a JSONPath selects in the reference-transparent view, joined by a comma and a space."""
+
+    kind: Literal["values"]
+    path: JsonPath
+    root: Literal["unit", "document"] = Field(default="unit", description="What $ is.")
+    prefix: str = ""
+
+
+class JsonPart(_Written):
+    """The unit as minified JSON, its inherited context copied in and its references left as written."""
+
+    kind: Literal["json"]
+    omit: tuple[JsonPath, ...] = ()
+    omit_keys: tuple[str, ...] = Field(default=(), description="Keys left out at any depth.")
+    keep_under: tuple[str, ...] = Field(
+        default=(), description="Keys whose children are never left out by omit_keys, because they are names."
+    )
+
+
+NamePart = Annotated[TokenPart | ValuesPart, Field(discriminator="kind")]
+LinePart = Annotated[DisplayNamePart | TokenPart | ValuesPart, Field(discriminator="kind")]
+ViewPart = Annotated[DisplayNamePart | TokenPart | ValuesPart | JsonPart, Field(discriminator="kind")]
+# The parts of a line are joined by a space. A part with no value is left out with its prefix.
+Name = Annotated[tuple[NamePart, ...], Field(min_length=1)]
+Line = Annotated[tuple[LinePart, ...], Field(min_length=1)]
+View = Annotated[tuple[ViewPart, ...], Field(min_length=1)]  # one part per line
+
+
+class UnitType(_Written):
+    path: JsonPath = Field(description="Selects the units of this type in the document as written.")
+    display_name: Name
+
+
+class InheritedContext(_Written):
+    """A list of an enclosing unit that also applies to a unit, copied ahead of the unit's own list."""
+
+    unit_type: str
+    ancestor: str = Field(description="The enclosing unit's type.")
+    key: str = Field(description="The list's key, the same in both units.")
+    identity: tuple[str, ...] = Field(
+        default=(), description="An ancestor's item is not copied when an own item has the same values at these keys."
+    )
+
+
+class ValuesField(_Written):
+    """The values a JSONPath selects in the document."""
+
+    kind: Literal["values"]
+    label: str
+    path: JsonPath
+
+
+class ConcatenatedField(_Written):
+    """One value: the first match of each path, run together. Empty when the first path has none."""
+
+    kind: Literal["concatenated"]
+    label: str
+    paths: tuple[JsonPath, ...] = Field(min_length=1)
+
+
+class EntriesField(_Written):
+    """The entries of a name map, each with a detail in parentheses."""
+
+    kind: Literal["entries"]
+    label: str
+    path: JsonPath
+    detail: JsonPath = Field(description="Its $ is the entry.")
+
+
+class CountField(_Written):
+    """The number of units of a type."""
+
+    kind: Literal["count"]
+    label: str
+    unit_type: str
+
+
+class TallyField(_Written):
+    """The values a JSONPath selects in the units of a type, each with the number of units that have it, most first."""
+
+    kind: Literal["tally"]
+    label: str
+    unit_type: str
+    path: JsonPath
+
+
+CardField = Annotated[
+    ValuesField | ConcatenatedField | EntriesField | CountField | TallyField, Field(discriminator="kind")
+]
+
+
+class TrimStep(_Written):
+    label: str = Field(description="Of the field whose items are dropped, last first.")
+    keep: StrictInt = Field(ge=0, description="Items never dropped.")
+    by: Literal["item", "all"] = Field(description="Drop one item at a time until the card fits, or all at once.")
+
+
+class DocumentCard(_Written):
+    fields: tuple[CardField, ...] = Field(min_length=1)
+    trim: tuple[TrimStep, ...] = Field(
+        default=(), description="Taken in order while the card is over its token limit; then its text is cut."
+    )
+
+    @model_validator(mode="after")
+    def _check_trim_labels(self) -> Self:
+        unknown = {step.label for step in self.trim} - {field.label for field in self.fields}
+        if unknown:
+            raise ValueError(f"trim names no field of the card: {', '.join(sorted(unknown))}")
+        return self
+
+
+class ComponentSchemas(_Written):
+    paths: tuple[JsonPath, ...] = Field(min_length=1)
+    dialect: str | None = Field(
+        default=None, description="The $id they are validated against; null when the metaschema checks them itself."
+    )
+
+
+class DocumentVersion(_Written):
+    path: JsonPath = Field(description="Where a document states its version.")
+    accepts: Annotated[str, AfterValidator(_check_pattern)] = Field(
+        description="A regular expression the whole version matches when the bound metaschema accepts it."
+    )
+
+
+class FilterArgument(_Written):
+    description: str
+    value: NamePart = Field(description="The value of a unit that the argument is compared with.")
+
+
+class MeasuredTools(_Written):
+    """What the measured tools are called for this metaschema, and the arguments they filter units by."""
+
+    find: ToolName
+    get: ToolName
+    filters: dict[ToolName, FilterArgument]
+
+
+class Mapping(Contract):
+    """Everything an adapter knows about one metaschema that data can say."""
+
+    model_config = _FILE
+
+    schema_version: str = "0.1.0"
+    unit_types: dict[str, UnitType] = Field(min_length=1)
+    primary_unit_type: str
+    views: dict[str, View] = Field(min_length=1, description="The texts a primary unit is ranked by.")
+    inherited_context: tuple[InheritedContext, ...] = ()
+    document_card: DocumentCard
+    render_header: Line
+    stub_line: Line
+    name_map_keys: tuple[str, ...] = Field(description="Keys whose children are names, not schema keywords.")
+    filter_keys: tuple[str, ...] = Field(description="Keys whose values are leaf class F. A boolean is always F.")
+    text_keys: tuple[str, ...] = Field(description="Keys whose strings are leaf class T. Any other value is V.")
+    component_schemas: ComponentSchemas | None = None
+    version: DocumentVersion | None = Field(default=None, description="Null when no version is checked.")
+    tools: MeasuredTools
+
+    @model_validator(mode="after")
+    def _check_unit_types(self) -> Self:
+        named = {self.primary_unit_type}
+        for inherited in self.inherited_context:
+            named |= {inherited.unit_type, inherited.ancestor}
+        named |= {field.unit_type for field in self.document_card.fields if isinstance(field, CountField | TallyField)}
+        if unknown := named - self.unit_types.keys():
+            raise ValueError(f"not declared in unit_types: {', '.join(sorted(unknown))}")
+        return self
+
+
+class ManifestEntry(_Written):
+    # Upper case first, so that a class never shadows a module the generated file imports.
+    class_name: Annotated[
+        str, StringConstraints(pattern=r"^[A-Z][A-Za-z0-9_]*$"), AfterValidator(_check_class_name)
+    ] = Field(alias="class")
+    metaschema: str = Field(
+        min_length=1, description="The $id of a bundled metaschema, or a JSON file relative to the manifest."
+    )
+    mapping: str = Field(min_length=1, description='A mapping file relative to the manifest, or "generate".')
+    adapter: Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$")] | None = Field(
+        default=None, description="An Adapter subclass, as module:attribute."
+    )
+
+
+class AdapterManifest(Contract):
+    """The retriever classes a project needs."""
+
+    model_config = _FILE
+
+    schema_version: str = "0.1.0"
+    entries: tuple[ManifestEntry, ...]
+
+    @model_validator(mode="after")
+    def _check_class_names(self) -> Self:
+        counts = Counter(entry.class_name for entry in self.entries)
+        if repeated := [name for name, count in counts.items() if count > 1]:
+            raise ValueError(f"more than one entry names the class {', '.join(repeated)}")
+        return self
+
+
+CONTRACTS = (Mapping, AdapterManifest)
+
+
+def load_mapping(path: Path) -> Mapping:
+    return Mapping.model_validate_json(path.read_bytes())
