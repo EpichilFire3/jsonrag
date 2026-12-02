@@ -159,7 +159,7 @@ class Retriever:
                 self._renderer.name_maps,
                 lambda unit: self._renderer.read(unit)[1],
                 self._locate,
-                make_reach(units, self._primary, self._table),
+                make_reach(units, self._primary),
             )
         )
 

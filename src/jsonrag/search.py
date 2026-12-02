@@ -6,6 +6,7 @@ them, and a unit is a hit when each argument has a match in it. The family's fac
 mapping through the arguments of `Searcher`; nothing here names a key of any family.
 """
 
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -263,8 +264,8 @@ class SearchHit:
 @dataclass(frozen=True)
 class Source:
     """What search reads of one document: its units and primary units in document order, the header a unit's text is
-    written under, which pointers a `within` may name, and the primary units that reach a unit (None for a supplied
-    value, which has no units)."""
+    written under, which pointers a `within` may name, and the primary units that reach the nodes a hit matched
+    (None for a supplied value, which has no units)."""
 
     document: JsonValue
     table: LeafTable
@@ -273,31 +274,66 @@ class Source:
     name_maps: frozenset[str]
     write_header: Callable[[str], str]
     locate: Callable[[str], str]
-    reach: Callable[[str], tuple[str, ...]] | None
+    reach: Callable[[Sequence[str]], tuple[str, ...]] | None
 
 
-def make_reach(
-    units: Mapping[str, UnitRecord], primary: Sequence[str], table: LeafTable
-) -> Callable[[str], tuple[str, ...]]:
-    """The function that gives, for a unit, the primary units that reach it through reference edges, directly or
-    through other units, in document order."""
-    reverse: dict[str, set[str]] = {}
+def list_prefixes(pointer: str) -> list[str]:
+    """The pointer and every pointer above it, the root first."""
+    return [pointer[:position] for position, char in enumerate(pointer) if char == "/"] + [pointer]
+
+
+def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Callable[[Sequence[str]], tuple[str, ...]]:
+    """The function that gives, for the pointers a hit matched, the primary units that reach any of them through
+    reference edges, directly or through other nodes, in document order.
+
+    The walk goes backwards from the edges that land on or around a match: an edge is a pointer to the node that holds
+    the reference (the unit's own plus the edge's path) and the node it names. What an edge's holder belongs to is a
+    primary unit around it, an edge that lands on a node around it, or a primary unit that inherits it (a path's
+    parameters are its operations' own).
+    """
+    owners = frozenset(primary)
+    landings: list[tuple[str, str]] = []
+    inherited: dict[str, list[str]] = {}
     for pointer, unit in units.items():
-        for edge in unit.edges:
-            if edge.type == "ref" and edge.target is not None:
-                reverse.setdefault(table.rows[edge.target.partition("#")[2]][1], set()).add(pointer)
+        landings += [
+            (edge.target.partition("#")[2], pointer + (edge.path or ""))
+            for edge in unit.edges
+            if edge.type == "ref" and edge.target is not None
+        ]
+        if pointer in owners:
+            for value in unit.inherited:
+                inherited.setdefault(value.source.partition("#")[2] + value.path, []).append(pointer)
+    landings.sort()
+    targets = [target for target, _ in landings]
+    by_target: dict[str, list[str]] = {}
+    for target, site in landings:
+        by_target.setdefault(target, []).append(site)
 
     @cache
-    def reach(pointer: str) -> tuple[str, ...]:
-        found, queue = {pointer}, deque([pointer])
+    def reach(pointer: str) -> frozenset[str]:
+        below = landings[bisect_left(targets, f"{pointer}/") : bisect_left(targets, f"{pointer}0")]
+        queue = deque(
+            [site for _, site in below] + [s for above in list_prefixes(pointer) for s in by_target.get(above, ())]
+        )
+        found: set[str] = set()
+        visited: set[str] = set()
         while queue:
-            for source in reverse.get(queue.popleft(), ()):
-                if source not in found:
-                    found.add(source)
-                    queue.append(source)
-        return tuple(unit for unit in primary if unit in found and unit != pointer)
+            site = queue.popleft()
+            if site in visited:
+                continue
+            visited.add(site)
+            found.update(inherited.get(site, ()))
+            for above in list_prefixes(site):
+                if above in owners:
+                    found.add(above)
+                queue.extend(by_target.get(above, ()))
+        return frozenset(found)
 
-    return reach
+    def reach_all(pointers: Sequence[str]) -> tuple[str, ...]:
+        found = frozenset().union(*(reach(pointer) for pointer in pointers))
+        return tuple(unit for unit in primary if unit in found)
+
+    return reach_all
 
 
 class Searcher:
@@ -426,7 +462,9 @@ class Searcher:
             tokens=count_tokens(text),
             value=tree,
             is_pruned=is_pruned,
-            reached_by=None if self.source.reach is None or unit in self.primary else self.source.reach(unit),
+            reached_by=None
+            if self.source.reach is None or unit in self.primary
+            else self.source.reach([match.pointer for match in matches]),
             score=score,
         )
 
