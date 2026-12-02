@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from jsonrag.adapter import Adapter
 from jsonrag.mapping import AdapterManifest, ManifestEntry, load_mapping
-from jsonrag.metaschema import MetaschemaError, load_metaschema
+from jsonrag.metaschema import MetaschemaError, check_local_metaschema, load_metaschema
 
 _DEFAULT_ADAPTER = f"{Adapter.__module__}:{Adapter.__name__}"
 
@@ -57,7 +57,7 @@ def _check_entry(entry: ManifestEntry, directory: Path) -> None:
             "name a hand-written mapping file"
         )
     try:
-        load_metaschema(entry.metaschema, directory)
+        check_local_metaschema(entry.metaschema, load_metaschema(entry.metaschema, directory), directory)
     except MetaschemaError as error:
         raise CodegenError(f"metaschema {error}") from error
     try:
