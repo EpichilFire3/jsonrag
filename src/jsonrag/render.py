@@ -73,7 +73,17 @@ class _Expander:
         self.path: set[str] = set()
 
     def expand(self, node: JsonValue, pointer: str | None, hops: int = 0, is_name_map: bool = False) -> JsonValue:
-        """`pointer` is the node's place in the document while the walk has not passed through a reference, else None."""
+        """`pointer` is the node's place in the document while the walk has not passed through a reference, else None.
+        A unit root takes an empty revisit set and gives the enclosing unit's back when the walk leaves it."""
+        if pointer not in self.unit_pointers:
+            return self.expand_node(node, pointer, hops, is_name_map)
+        enclosing, self.seen = self.seen, set()
+        try:
+            return self.expand_node(node, pointer, hops, is_name_map)
+        finally:
+            self.seen = enclosing
+
+    def expand_node(self, node: JsonValue, pointer: str | None, hops: int, is_name_map: bool) -> JsonValue:
         self.nodes += 1
         if self.nodes > NODE_CAP:
             raise _OverCap
@@ -84,8 +94,6 @@ class _Expander:
             ]
         if not isinstance(node, dict):
             return node
-        if pointer in self.unit_pointers:
-            self.seen = set()
         members = {
             k: v
             if k.startswith("x-") and not is_name_map
