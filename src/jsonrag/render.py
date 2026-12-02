@@ -57,29 +57,41 @@ class _Expansion(NamedTuple):
 class _Expander:
     """Inlines the document's own `$ref`s in a node. A reference on the expansion path becomes `$circular` and any
     other revisit `$seen`; with a depth limit a reference that many hops deep becomes `$omitted`. A marker carries the
-    `$ref` as written. An x- value is opaque, and a key in a name-map mapping is a name."""
+    `$ref` as written. An x- value is opaque, and a key in a name-map mapping is a name. The revisit sets belong to one
+    unit: they start empty at each unit root the walk reaches without passing through a reference."""
 
-    def __init__(self, document: JsonValue, name_maps: frozenset[str], depth_limit: int | None) -> None:
+    def __init__(
+        self, document: JsonValue, name_maps: frozenset[str], unit_pointers: frozenset[str], depth_limit: int | None
+    ) -> None:
         self.document = document
         self.name_maps = name_maps
+        self.unit_pointers = unit_pointers
         self.depth_limit = depth_limit
         self.has_omitted = False
         self.nodes = 0
         self.seen: set[str] = set()
         self.path: set[str] = set()
 
-    def expand(self, node: JsonValue, hops: int = 0, is_name_map: bool = False) -> JsonValue:
+    def expand(self, node: JsonValue, pointer: str | None, hops: int = 0, is_name_map: bool = False) -> JsonValue:
+        """`pointer` is the node's place in the document while the walk has not passed through a reference, else None."""
         self.nodes += 1
         if self.nodes > NODE_CAP:
             raise _OverCap
         if isinstance(node, list):
-            return [self.expand(item, hops) for item in node]
+            return [
+                self.expand(item, None if pointer is None else f"{pointer}/{index}", hops)
+                for index, item in enumerate(node)
+            ]
         if not isinstance(node, dict):
             return node
+        if pointer in self.unit_pointers:
+            self.seen = set()
         members = {
             k: v
             if k.startswith("x-") and not is_name_map
-            else self.expand(v, hops, k in self.name_maps and not is_name_map)
+            else self.expand(
+                v, None if pointer is None else f"{pointer}/{escape(k)}", hops, k in self.name_maps and not is_name_map
+            )
             for k, v in node.items()
             if k != "$ref" or is_name_map
         }
@@ -104,7 +116,7 @@ class _Expander:
         self.seen.add(pointer)
         self.path.add(pointer)
         try:
-            inlined = self.expand(target, hops + 1)
+            inlined = self.expand(target, None, hops + 1)
             # Siblings of a $ref (OpenAPI 3.1) stay beside the inlined target; a marker stands alone.
             return {**inlined, **siblings} if isinstance(inlined, dict) else inlined
         finally:
@@ -159,22 +171,22 @@ class Renderer:
     def get(self, pointer: str) -> Result:
         if pointer not in self.defaults:
             node, header = self.read(pointer)
-            expansion = self.expand_tree(node, None)
+            expansion = self.expand_tree(node, pointer, None)
             if expansion is None:
                 result = self.prune(pointer, header, node)
             elif self.is_over_cap(header, expansion.tree):
-                result = self.budget(pointer, header, node, None)
+                result = self.budget(pointer, header, node, None, from_zero=False)
             else:
                 result = self.render(pointer, header, expansion.tree)
                 if result.tokens > CAP:
-                    result = self.budget(pointer, header, node, None)
+                    result = self.budget(pointer, header, node, None, from_zero=False)
             self.defaults[pointer] = result
         return self.defaults[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
             node, header = self.read(pointer)
-            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth)
+            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, from_zero=True)
         return self.expansions[pointer, depth]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
@@ -208,11 +220,11 @@ class Renderer:
                 node = {**node, rule.key: [*values, *(own if isinstance(own, list) else [own])]}
         return node
 
-    def expand_tree(self, node: JsonValue, depth_limit: int | None) -> _Expansion | None:
+    def expand_tree(self, node: JsonValue, pointer: str, depth_limit: int | None) -> _Expansion | None:
         """The node with its references handled, None when that passes the node cap."""
-        expander = _Expander(self.document, self.name_maps, depth_limit)
+        expander = _Expander(self.document, self.name_maps, frozenset(self.units), depth_limit)
         try:
-            return _Expansion(expander.expand(node), expander.has_omitted)
+            return _Expansion(expander.expand(node, pointer), expander.has_omitted)
         except _OverCap:
             return None
 
@@ -230,16 +242,26 @@ class Renderer:
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
 
-    def budget(self, pointer: str, header: str, node: JsonValue, max_depth: int | None) -> Result:
-        """The deepest pass within the cap: the node unexpanded, then expanded one hop deeper per pass until nothing
-        is cut or a pass passes the node cap. A pass is not always larger than the one before (a reference cut at one
-        depth is met again, shallower, in a later place), so every pass is judged and the last one that fits is kept.
-        With no pass that fits, the unexpanded node is pruned."""
-        kept = self.render(pointer, header, node)
+    def budget(self, pointer: str, header: str, node: JsonValue, max_depth: int | None, from_zero: bool) -> Result:
+        """The deepest pass within the cap: the shallowest pass, then expanded one hop deeper per pass until nothing
+        is cut or a pass passes the node cap. The shallowest pass is the node as written, or with `from_zero` the
+        expansion at depth limit 0, where every reference that would be followed is an `$omitted` stub. A pass is not
+        always larger than the one before (a reference cut at one depth is met again, shallower, in a later place), so
+        every pass is judged and the last one that fits is kept. With no pass that fits, the shallowest is pruned."""
+        shallowest, has_omitted = node, True
+        if from_zero:
+            start = self.expand_tree(node, pointer, 0)
+            if start is not None:
+                shallowest, has_omitted = start.tree, start.has_omitted
+        kept = self.render(pointer, header, shallowest)
         if kept.tokens > CAP:
-            return self.prune(pointer, header, node)
+            return self.prune(pointer, header, shallowest)
         depth = 1
-        while (max_depth is None or depth <= max_depth) and (expansion := self.expand_tree(node, depth)):
+        while (
+            has_omitted
+            and (max_depth is None or depth <= max_depth)
+            and (expansion := self.expand_tree(node, pointer, depth))
+        ):
             if not self.is_over_cap(header, expansion.tree):
                 candidate = self.render(pointer, header, expansion.tree)
                 if candidate.tokens <= CAP:
