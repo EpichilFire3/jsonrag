@@ -97,7 +97,9 @@ class Retriever:
         self._ranking: Ranking = ranking
         self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
         self._primary = self._renderer.list_primary()
-        embedder = load_default_embedder() if embedder is None else embedder
+        if embedder is None:
+            with _log_duration("loaded the embedder"):
+                embedder = load_default_embedder()
         is_cached = bool(embedder.model and embedder.revision)
         with _log_duration("wrote the view texts"):
             views = [write_views(self._renderer, pointer) for pointer in self._primary]
