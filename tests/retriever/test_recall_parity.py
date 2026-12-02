@@ -1,7 +1,8 @@
 """Default matching keeps the recall the experiments recorded, in the real-data tier (core-promotion spec, Verification and
 Addendum 1): recall@10 within 0.5 points of each recorded figure.
 
-Every vector comes from the embedding cache, document and query alike. The embedder passed names the model and revision a
+Every vector comes from the embedding cache, document and query alike. For 3-large, each document text is first cut to the
+model's input limit in cl100k_base tokens, the strings P1 embedded. The embedder passed names the model and revision a
 figure was recorded under and refuses to embed, so a text the cache lacks fails the figure, saying how many are missing,
 and is never embedded. No network connection is allowed.
 
@@ -120,6 +121,35 @@ def load_workload(corpus_root, build_corpus_document, make_hash_embedder, json_p
     return load
 
 
+def clip_to_limit(text, limit):
+    """The text cut to the model's input limit in cl100k_base tokens, as P1 embedded it. A decoded cut can re-encode
+    longer than the cut, so the cut backs off by 8 tokens at a time until the text re-encodes within the limit."""
+    encoding = tiktoken.get_encoding("cl100k_base")
+    tokens = encoding.encode(text, disallowed_special=())
+    if len(tokens) <= limit:
+        return text
+    cut = limit
+    while True:
+        clipped = encoding.decode(tokens[:cut])
+        if len(encoding.encode(clipped, disallowed_special=())) <= limit:
+            return clipped
+        cut -= 8
+
+
+def clip_scopes(scopes, limit):
+    """The scopes with each document text cut to the limit. Query texts are untouched."""
+    return [
+        (
+            [
+                (document, pointer, [clip_to_limit(text, limit) for text in texts])
+                for document, pointer, texts in operations
+            ],
+            queries,
+        )
+        for operations, queries in scopes
+    ]
+
+
 def count_missing(embedder, vectors, mode, texts):
     keys = [make_cache_key(embedder, mode, text) for text in sorted(set(texts))]
     return sum(row is None for row in vectors.get(keys))
@@ -179,6 +209,8 @@ def test_recall_at_10_is_within_half_a_point_of_the_recorded_figure(
     embedder = CachedVectorsOnly(*identity)
     vectors = FileEmbeddingCache(CACHE)
     scopes = load_workload(workload)
+    if identity == LARGE:
+        scopes = clip_scopes(scopes, embedder.input_limit)
     fail_on_missing_vectors(embedder, vectors, scopes)
     recalls = []
     for operations, queries in scopes:

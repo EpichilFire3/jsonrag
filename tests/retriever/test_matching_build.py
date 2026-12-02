@@ -119,7 +119,8 @@ def test_default_embedder_is_bge_base_at_its_pinned_revision():
 def test_retriever_without_an_embedder_scores_with_bge_base_and_its_query_instruction(tmp_path, build_original_graph):
     retriever = OpenAPI30Retriever(json.dumps(PETS), cache_directory=tmp_path, ranking="dense")
     scores = {result.pointers[0]: result.score for result in retriever.retrieve("find my pet").results}
-    bge_base = LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider="cpu")
+    pinned_prefixes = {"document": "", "query": QUERY_INSTRUCTION}
+    bge_base = LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider="cpu", prefixes=pinned_prefixes)
     [query] = bge_base.embed([f"{QUERY_INSTRUCTION}find my pet"], "document")
     views = write_original_views(build_original_graph(PETS))
     expected = {pointer: max(bge_base.embed(list(texts), "document") @ query) for pointer, texts in views.items()}
