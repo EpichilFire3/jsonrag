@@ -10,7 +10,6 @@ from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
 from urllib.parse import unquote
 
 from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
@@ -309,12 +308,13 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
     for target, site in landings:
         by_target.setdefault(target, []).append(site)
 
-    @cache
-    def reach(pointer: str) -> frozenset[str]:
-        below = landings[bisect_left(targets, f"{pointer}/") : bisect_left(targets, f"{pointer}0")]
-        queue = deque(
-            [site for _, site in below] + [s for above in list_prefixes(pointer) for s in by_target.get(above, ())]
-        )
+    def reach_all(pointers: Sequence[str]) -> tuple[str, ...]:
+        queue: deque[str] = deque()
+        for pointer in pointers:
+            queue.extend(
+                site for _, site in landings[bisect_left(targets, f"{pointer}/") : bisect_left(targets, f"{pointer}0")]
+            )
+            queue.extend(site for above in list_prefixes(pointer) for site in by_target.get(above, ()))
         found: set[str] = set()
         visited: set[str] = set()
         while queue:
@@ -327,10 +327,6 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
                 if above in owners:
                     found.add(above)
                 queue.extend(by_target.get(above, ()))
-        return frozenset(found)
-
-    def reach_all(pointers: Sequence[str]) -> tuple[str, ...]:
-        found = frozenset().union(*(reach(pointer) for pointer in pointers))
         return tuple(unit for unit in primary if unit in found)
 
     return reach_all
