@@ -1,6 +1,7 @@
 # Adapters: what they are, and how to write one
 
-Status: the manifest, the mapping file and codegen are built; the rest of this page describes the retriever core as
+Status: the manifest, the mapping file, codegen and the build's first half (parse, version check, validate and
+coerce) are built; the rest of this page describes the retriever core as
 specified, before it is built. Correct it when the code lands. Terms are the glossary's (docs/CONTEXT.md).
 
 ## The idea
