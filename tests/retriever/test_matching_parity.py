@@ -22,6 +22,7 @@ from matching_fixtures import (
     fill,
     find_pointer,
     hello,
+    read,
     write_original_message,
     write_original_views,
 )
@@ -201,6 +202,29 @@ def test_prompt_text_is_the_experiment_user_message_without_its_task_line(
     context = retriever.retrieve(QUERY)
     expected = write_original_message(build_original_graph(document), order, tmp_path)
     assert (context.text, [result.is_stub for result in context.results]) == (expected, stubs)
+
+
+def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(build_original_graph, tmp_path):
+    # Three strings of 1,400 tokens are over the cap together, and a tree without one of them is well under it. Cedar
+    # and elm, ranked before, leave fewer than 3,600 of the 8,000.
+    reports = read("readPlacementReport", "Read the yearly placement report")
+    reports["get"]["parameters"] = [
+        {"name": name, "in": "query", "description": hello(1400), "schema": {"type": "string"}}
+        for name in ("year", "region", "breed")
+    ]
+    document = {**GROUNDS, "paths": {**GROUNDS["paths"], "/reports": reports}}
+
+    def retrieve(order):
+        return OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense").retrieve(QUERY)
+
+    context = retrieve(OVER_CAP_AFTER_4500_TOKENS)
+    expected = write_original_message(build_original_graph(document), OVER_CAP_AFTER_4500_TOKENS, tmp_path)
+    assert (context.text, [result.is_stub for result in context.results]) == (expected, [False] * 2 + [True] * 8)
+    # Ranked first, with all 8,000 left, the same operation is its pruned tree, and that tree would have fit above.
+    pruned = retrieve(("/reports",)).results[0]
+    left = 8000 - sum(result.tokens for result in context.results)
+    assert (pruned.pointers, pruned.is_pruned) == ((find_pointer("/reports"),), True)
+    assert pruned.tokens < left < 4000
 
 
 @pytest.fixture(scope="module")

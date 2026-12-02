@@ -4,7 +4,8 @@ and 35; Verification: "the suite counts behaviour instead of timing it").
 What a build embeds is read from a recording embedder, the external boundary. That a repeated retrieve renders nothing new
 is read from its results: a result rendered again would hold another value object.
 
-The last test loads bge-base and runs with --realdata.
+The last two tests, of the default embedder's identity and of the scores it gives, load bge-base. They are marked
+`realdata` and run only with --realdata.
 """
 
 import copy
@@ -110,6 +111,7 @@ def test_retriever_without_an_embedder_ranks_with_the_default_one(hash_embedder,
     assert (len(default.list_texts("document")), default.list_texts("query")) == (6, ["find my pet"])
 
 
+@pytest.mark.realdata
 def test_default_embedder_is_bge_base_at_its_pinned_revision():
     embedder = default_embedder()
     assert (embedder.model, embedder.revision) == (BGE_BASE, BGE_BASE_REVISION)
