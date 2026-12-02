@@ -74,6 +74,9 @@ guard with this machine's loopback let through, for tests served by the provider
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
 addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
 
+A retriever built without an embedder ranks with bge-base and caches in the user's embedding cache.
+`fake_default_embedder` keeps both out of every test that is not marked `realdata`.
+
 The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
 """
 
@@ -102,6 +105,7 @@ import pytest
 from wire_faults import FaultyEndpoint
 
 from jsonrag import contracts as product_contracts
+from jsonrag import retriever as product_retriever
 from jsonrag.loader import load
 from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
@@ -350,6 +354,48 @@ def hash_embedder():
 def make_hash_embedder_fixture():
     """The class of hash_embedder, for a fixture of another scope than one test: call it for an embedder."""
     return _HashEmbedder
+
+
+REAL_DEFAULTS = {
+    "load_default_embedder": product_retriever.load_default_embedder,
+    "DEFAULT_CACHE_DIRECTORY": product_retriever.DEFAULT_CACHE_DIRECTORY,
+}
+
+
+def replace_defaults(patch, defaults):
+    for name, value in defaults.items():
+        patch.setattr(product_retriever, name, value)
+
+
+@pytest.fixture(scope="session")
+def fake_defaults(tmp_path_factory):
+    """The hash embedder and a temporary cache directory, under the names of the defaults they stand in for."""
+    directory = tmp_path_factory.mktemp("default-embedding-cache")
+    return {"load_default_embedder": _HashEmbedder, "DEFAULT_CACHE_DIRECTORY": directory}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def fake_default_embedder(request, fake_defaults):
+    """A retriever built without an embedder gets the hash embedder and a temporary cache, never bge-base and the user's
+    cache. It is module-scoped because module-scoped fixtures build retrievers too, and they are set up before any
+    fixture of one test.
+
+    The way out is the `realdata` marker: a marked module is left on the real defaults, and real_default_embedder gives
+    them back to a marked test of another module. Such a test passes its embedder and cache directory, or means the real
+    default."""
+    with pytest.MonkeyPatch.context() as patch:
+        if request.node.get_closest_marker("realdata") is None:
+            replace_defaults(patch, fake_defaults)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def real_default_embedder(request, fake_default_embedder):
+    """The real defaults for a test marked `realdata`, whatever its module (see fake_default_embedder)."""
+    with pytest.MonkeyPatch.context() as patch:
+        if request.node.get_closest_marker("realdata") is not None:
+            replace_defaults(patch, REAL_DEFAULTS)
+        yield
 
 
 @pytest.fixture(scope="session")
