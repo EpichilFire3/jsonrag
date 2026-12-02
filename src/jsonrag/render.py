@@ -1,0 +1,492 @@
+"""Renders of a document's nodes: the revisit-rule expansion, its budgeted passes, and the pruned tree that keeps a
+render under the cap.
+
+The expander and the passes are copies of the experiment record's (p2_assembly.operation) with the family's facts
+read from the mapping; the product never imports an experiment. A render is a header line, then the node in
+unquoted notation.
+"""
+
+import re
+from collections import deque
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from typing import NamedTuple
+from urllib.parse import unquote
+
+from pydantic import JsonValue
+
+from jsonrag.contracts import UnitGraph, UnitRecord
+from jsonrag.mapping import Mapping
+from jsonrag.pointers import escape, resolve
+from jsonrag.serialise import write
+from jsonrag.tokens import count_tokens, load_encoding
+from jsonrag.unit_graph import write_line
+
+CAP = 4_000  # o200k_base tokens in one render
+NODE_CAP = 2_000_000  # an expansion past this is abandoned
+MARKERS = ("$circular", "$seen", "$omitted")
+# The smallest ratio of unquoted tokens to minified tokens that P2 measured over 2,716 renders (0.80), rounded down. A
+# tree whose minified text is over the cap by more than it cannot fit unquoted, so its unquoted text is not written:
+# on a cyclic specification most passes are hundreds of thousands of nodes.
+UNQUOTED_RATIO = 0.75
+PREFIX = 40_000  # characters, about 10,000 tokens of JSON
+PREFIX_MARGIN = 8  # tokens: a cut can split one pretoken
+_ALNUM_RUNS = re.compile(r"[^\W_]+").findall
+
+
+@dataclass(frozen=True)
+class Result:
+    """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
+    the render left closed or marked, as written."""
+
+    pointer: str
+    text: str
+    tokens: int
+    value: JsonValue
+    is_pruned: bool
+    stubs: tuple[str, ...]
+
+
+class _OverCap(Exception):
+    pass
+
+
+class _Hopeless(Exception):
+    """The partial tree already holds more tokens than the cap."""
+
+
+class _Expansion(NamedTuple):
+    """`reach` is the least depth limit that leaves nothing omitted: one more than the most hops of any reference the
+    walk followed. A hopeless pass was abandoned: its tree is None and `has_omitted` is what it had seen so far."""
+
+    tree: JsonValue
+    has_omitted: bool
+    reach: int
+    is_hopeless: bool = False
+
+
+def _floor_text(text: str) -> int:
+    """A lower bound of the o200k_base tokens in a string or key. The pre-tokenizer ends a token at the edge of a run
+    of letters or digits, so no token holds two runs, except that a contraction ('s, 't, 're, 've, 'm, 'll, 'd) joins
+    the run after an apostrophe to the run before it. A string with a run has at least one token."""
+    runs = len(_ALNUM_RUNS(text))
+    return max(runs - text.count("'"), 1) if runs else 0
+
+
+def _floor_scalar(value: JsonValue) -> int:
+    return _floor_text(value) if isinstance(value, str) else 1
+
+
+def _floor_tokens(value: JsonValue) -> int:
+    """A lower bound of the tokens in the value's text, in any notation: the bound of each scalar and each key. The
+    text between two scalars or keys (a colon, a comma, a bracket, a quote) holds no letter or digit."""
+    if isinstance(value, dict):
+        return sum(_floor_text(key) + _floor_tokens(item) for key, item in value.items())
+    if isinstance(value, list):
+        return sum(map(_floor_tokens, value))
+    return _floor_scalar(value)
+
+
+class _Expander:
+    """Inlines the document's own `$ref`s in a node. A reference on the expansion path becomes `$circular` and any
+    other revisit `$seen`; with a depth limit a reference that many hops deep becomes `$omitted`. A marker carries the
+    `$ref` as written. An x- value is opaque, and a key in a name-map mapping is a name. The revisit sets belong to one
+    unit: they start empty at each unit root the walk reaches without passing through a reference."""
+
+    def __init__(
+        self,
+        document: JsonValue,
+        name_maps: frozenset[str],
+        unit_pointers: frozenset[str],
+        depth_limit: int | None,
+        floor_cap: int | None = None,
+    ) -> None:
+        self.document = document
+        self.name_maps = name_maps
+        self.unit_pointers = unit_pointers
+        self.depth_limit = depth_limit
+        self.has_omitted = False
+        self.reach = 0
+        self.nodes = 0
+        # With a floor_cap the walk raises _Hopeless once the tokens it has surely written pass it. `floor` is a lower
+        # bound of the final tree's tokens; what a reference site's siblings hold may still be dropped (a marker
+        # stands alone, a sibling key replaces the target's), so nothing is judged while a site is open (`pending`).
+        self.floor_cap = floor_cap
+        self.floor = 0
+        self.pending = 0
+        self.is_marker = False
+        self.seen: set[str] = set()
+        self.path: set[str] = set()
+
+    def expand(self, node: JsonValue, pointer: str | None, hops: int = 0, is_name_map: bool = False) -> JsonValue:
+        """`pointer` is the node's place in the document while the walk has not passed through a reference, else None.
+        A unit root takes an empty revisit set and gives the enclosing unit's back when the walk leaves it."""
+        if pointer not in self.unit_pointers:
+            return self.expand_node(node, pointer, hops, is_name_map)
+        enclosing, self.seen = self.seen, set()
+        try:
+            return self.expand_node(node, pointer, hops, is_name_map)
+        finally:
+            self.seen = enclosing
+
+    def expand_node(self, node: JsonValue, pointer: str | None, hops: int, is_name_map: bool) -> JsonValue:
+        self.nodes += 1
+        if self.nodes > NODE_CAP:
+            raise _OverCap
+        if isinstance(node, list):
+            items: list[JsonValue] = []
+            for index, item in enumerate(node):
+                if isinstance(item, dict | list):
+                    items.append(self.expand(item, None if pointer is None else f"{pointer}/{index}", hops))
+                else:
+                    items.append(self.keep_scalar(item))
+            return items
+        if not isinstance(node, dict):
+            if self.floor_cap is not None:
+                self.add_floor(_floor_scalar(node))
+            return node
+        ref = node.get("$ref")
+        site_ref = ref if not is_name_map and isinstance(ref, str) and ref.startswith("#") else None
+        is_open = site_ref is not None and self.floor_cap is not None and len(node) > 1
+        start = self.floor
+        if is_open:
+            self.pending += 1
+        if self.floor_cap is not None:
+            self.add_floor(sum(_floor_text(key) for key in node if key != "$ref" or is_name_map))
+        members: dict[str, JsonValue] = {}
+        for key, value in node.items():
+            if key == "$ref" and not is_name_map:
+                continue
+            if key.startswith("x-") and not is_name_map:
+                members[key] = value
+            elif isinstance(value, dict | list):
+                members[key] = self.expand(
+                    value,
+                    None if pointer is None else f"{pointer}/{escape(key)}",
+                    hops,
+                    key in self.name_maps and not is_name_map,
+                )
+            else:
+                members[key] = self.keep_scalar(value)
+        if site_ref is None:
+            return members if is_name_map or "$ref" not in node else {"$ref": ref, **members}
+        pointer = unquote(site_ref[1:])
+        try:
+            target = resolve(self.document, pointer)
+        except LookupError:
+            if is_open:
+                self.close_site()
+            return {"$ref": site_ref, **members}
+        members_floor = self.floor - start
+        self.is_marker = False
+        result = self.follow(site_ref, pointer, target, members, hops)
+        if is_open:
+            if self.is_marker:
+                self.floor = start + 1
+            elif not isinstance(result, dict):
+                self.floor -= members_floor
+            self.close_site()
+        return result
+
+    def keep_scalar(self, value: JsonValue) -> JsonValue:
+        """A scalar member, counted as the walk of a node would count it without the call."""
+        self.nodes += 1
+        if self.nodes > NODE_CAP:
+            raise _OverCap
+        if self.floor_cap is not None:
+            self.add_floor(_floor_scalar(value))
+        return value
+
+    def add_floor(self, tokens: int) -> None:
+        self.floor += tokens
+        if self.floor_cap is not None and self.floor > self.floor_cap and not self.pending:
+            raise _Hopeless
+
+    def close_site(self) -> None:
+        self.pending -= 1
+        self.add_floor(0)
+
+    def follow(self, ref: str, pointer: str, target: JsonValue, siblings: dict[str, JsonValue], hops: int) -> JsonValue:
+        if pointer in self.path:
+            self.is_marker = True
+            return {"$circular": ref}
+        if pointer in self.seen:
+            self.is_marker = True
+            return {"$seen": ref}
+        if self.depth_limit is not None and hops >= self.depth_limit:
+            self.has_omitted = True
+            self.is_marker = True
+            return {"$omitted": ref}
+        self.reach = max(self.reach, hops + 1)
+        self.seen.add(pointer)
+        self.path.add(pointer)
+        try:
+            inlined = self.expand(target, None, hops + 1)
+            self.is_marker = False
+            if not isinstance(inlined, dict):
+                return inlined
+            if self.floor_cap is not None:
+                for key in siblings.keys() & inlined.keys():
+                    self.floor -= _floor_tokens(inlined[key]) + _floor_text(key)
+            # Siblings of a $ref (OpenAPI 3.1) stay beside the inlined target.
+            return {**inlined, **siblings}
+        finally:
+            self.path.discard(pointer)
+
+
+def _walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None, JsonValue]]:
+    """Every node as (its parent's place in this order, its key or index, the node), level by level and in document
+    order within a level."""
+    queue: deque[tuple[int, str | int | None, JsonValue]] = deque([(-1, None, node)])
+    place = 0
+    while queue:
+        parent, slot, value = queue.popleft()
+        yield parent, slot, value
+        if isinstance(value, dict):
+            queue.extend((place, key, item) for key, item in value.items())
+        elif isinstance(value, list):
+            queue.extend((place, index, item) for index, item in enumerate(value))
+        place += 1
+
+
+def _find_stubs(value: JsonValue) -> Iterator[str]:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if (key in MARKERS or key == "$ref") and isinstance(item, str):
+                yield item
+            else:
+                yield from _find_stubs(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _find_stubs(item)
+
+
+class Renderer:
+    """The renders of one document's nodes, each written once. A node's default render is inline-stub, or the deepest
+    pass that fits the cap when that is over it, or a pruned tree when no pass fits; expand takes the passes alone,
+    to a depth when one is given."""
+
+    def __init__(self, document: JsonValue, graph: UnitGraph, mapping: Mapping) -> None:
+        self.document = document
+        self.mapping = mapping
+        self.units: dict[str, UnitRecord] = {unit.id.partition("#")[2]: unit for unit in graph.units}
+        self.name_maps = frozenset(mapping.name_map_keys)
+        self.unit_pointers = frozenset(self.units)
+        self.defaults: dict[str, Result] = {}
+        self.expansions: dict[tuple[str, int | None], Result] = {}
+
+    def render_primary(self) -> None:
+        for pointer, unit in self.units.items():
+            if unit.type == self.mapping.primary_unit_type:
+                self.get(pointer)
+
+    def get(self, pointer: str) -> Result:
+        if pointer not in self.defaults:
+            node, header = self.read(pointer)
+            expansion = self.expand_tree(node, pointer, None)
+            if expansion is None:
+                result = self.prune(pointer, header, node)
+            elif self.is_over_cap(header, expansion.tree):
+                result = self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
+            else:
+                result = self.render(pointer, header, expansion.tree)
+                if result.tokens > CAP:
+                    result = self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
+            self.defaults[pointer] = result
+        return self.defaults[pointer]
+
+    def expand(self, pointer: str, depth: int | None) -> Result:
+        if (pointer, depth) not in self.expansions:
+            node, header = self.read(pointer)
+            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, is_from_zero=True)
+        return self.expansions[pointer, depth]
+
+    def read(self, pointer: str) -> tuple[JsonValue, str]:
+        """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:
+        the mapping's for a unit and the pointer for any other node."""
+        raw = resolve(self.document, pointer)
+        unit = self.units.get(pointer)
+        if unit is None:
+            return raw, f"#{pointer}"
+        header = write_line(
+            self.mapping.render_header,
+            display_name=unit.display_name,
+            pointer=pointer,
+            node=raw,
+            document=self.document,
+        )
+        return self.copy_inherited(unit, raw), header
+
+    def copy_inherited(self, unit: UnitRecord, node: JsonValue) -> JsonValue:
+        for rule in self.mapping.inherited_context:
+            if rule.unit_type != unit.type or not isinstance(node, dict):
+                continue
+            items = dict.fromkeys(
+                (value.source.partition("#")[2], "/".join(value.path.split("/")[:3]))
+                for value in unit.inherited
+                if value.path.split("/")[1:2] == [escape(rule.key)]
+            )
+            values = [resolve(self.document, source + item) for source, item in items if item.count("/") == 2]
+            if values:
+                own = node.get(rule.key, [])
+                node = {**node, rule.key: [*values, *(own if isinstance(own, list) else [own])]}
+        return node
+
+    def expand_tree(
+        self, node: JsonValue, pointer: str, depth_limit: int | None, floor_cap: int | None = None
+    ) -> _Expansion | None:
+        """The node with its references handled, None when that passes the node cap. With a `floor_cap` the walk is
+        abandoned once its partial tree surely holds more tokens than that."""
+        expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap)
+        try:
+            return _Expansion(expander.expand(node, pointer), expander.has_omitted, expander.reach)
+        except _OverCap:
+            return None
+        except _Hopeless:
+            return _Expansion(None, expander.has_omitted, expander.reach, is_hopeless=True)
+
+    def is_over_cap(self, header: str, tree: JsonValue) -> bool:
+        """Whether the tree cannot fit the cap, judged from its minified text, which is much cheaper to write. A text
+        longer than PREFIX characters is judged by its first PREFIX characters, cut after a comma: they alone hold
+        more tokens than the cap allows, with room over for the cut."""
+        text = f"{header}\n{write(tree, 'minified')}"
+        limit = CAP / UNQUOTED_RATIO
+        if len(text) > PREFIX and count_tokens(text[: text.rfind(",", 0, PREFIX) + 1]) > limit + PREFIX_MARGIN:
+            return True
+        return count_tokens(text) > limit
+
+    def render(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
+        text = f"{header}\n{write(tree)}"
+        return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
+
+    def budget(
+        self,
+        pointer: str,
+        header: str,
+        node: JsonValue,
+        max_depth: int | None,
+        is_from_zero: bool,
+        reach: int | None = None,
+    ) -> Result:
+        """The deepest pass within the cap: the shallowest pass, then expanded one hop deeper per pass until nothing
+        is cut or a pass passes the node cap. The shallowest pass is the node as written, or with `is_from_zero` the
+        expansion at depth limit 0, where every reference that would be followed is an `$omitted` stub. A pass is not
+        always larger than the one before (a reference cut at one depth is met again, shallower, in a later place), so
+        every pass is judged and the last one that fits is kept. With no pass that fits, the shallowest is pruned.
+
+        `reach` is the unlimited walk's, when it is known: a pass at that depth or deeper is the unlimited walk, which
+        the caller found over the cap, so the passes end before it and no pass needs `has_omitted` to know where to
+        stop. A pass that surely holds more than the cap is abandoned, and the next depth is tried."""
+        shallowest, has_omitted = node, True
+        if is_from_zero:
+            start = self.expand_tree(node, pointer, 0)
+            if start is not None:
+                shallowest, has_omitted = start.tree, start.has_omitted
+        kept = self.render(pointer, header, shallowest)
+        if kept.tokens > CAP:
+            return self.prune(pointer, header, shallowest)
+        depth = 1
+        while has_omitted and (max_depth is None or depth <= max_depth) and (reach is None or depth < reach):
+            expansion = self.expand_tree(node, pointer, depth, CAP)
+            if expansion is not None and expansion.is_hopeless and reach is None and not expansion.has_omitted:
+                # Whether this pass leaves anything omitted is not known from a part of it.
+                expansion = self.expand_tree(node, pointer, depth)
+            if expansion is None:
+                break
+            if not expansion.is_hopeless:
+                if not self.is_over_cap(header, expansion.tree):
+                    candidate = self.render(pointer, header, expansion.tree)
+                    if candidate.tokens <= CAP:
+                        kept = candidate
+                if not expansion.has_omitted:
+                    break
+            depth += 1
+        return kept
+
+    def prune(self, pointer: str, header: str, node: JsonValue) -> Result:
+        """The node's first nodes, breadth first and in document order within a level, as many as fit the cap with
+        the header; each parent's elided children are one `$elided` count. A string over the cap by itself that
+        comes next is cut to the room left, its marker included, and the walk ends there."""
+        nodes: list[tuple[int, str | int | None, JsonValue]] = []
+        source = _walk_breadth_first(node)
+
+        def have(count: int) -> bool:
+            while len(nodes) < count and (following := next(source, None)):
+                nodes.append(following)
+            return len(nodes) >= count
+
+        def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
+            """The first count nodes, the last one replaced by `last` when that is given."""
+            shells: list[JsonValue] = []
+            kept = [0] * count
+            for place, (parent, slot, value) in enumerate(nodes[:count]):
+                shell = {} if isinstance(value, dict) else [] if isinstance(value, list) else value
+                if last is not None and place == count - 1:
+                    shell = last
+                shells.append(shell)
+                parent_shell = shells[parent] if parent >= 0 else None
+                if isinstance(parent_shell, dict):
+                    parent_shell[str(slot)] = shell
+                elif isinstance(parent_shell, list):
+                    parent_shell.append(shell)
+                if parent >= 0:
+                    kept[parent] += 1
+            for place, shell in enumerate(shells):
+                value = nodes[place][2]
+                elided = len(value) - kept[place] if isinstance(value, dict | list) else 0
+                if elided and isinstance(shell, dict):
+                    shell["$elided"] = elided
+                elif elided and isinstance(shell, list):
+                    shell.append({"$elided": elided})
+            return shells[0]
+
+        def fits(tree: JsonValue) -> bool:
+            return count_tokens(f"{header}\n{write(tree)}") <= CAP
+
+        fitting, failing = 0, None
+        step = 1
+        while failing is None:
+            if not have(step):
+                if fits(build_tree(len(nodes))):
+                    fitting = len(nodes)
+                else:
+                    failing = len(nodes)
+                break
+            if fits(build_tree(step)):
+                fitting, step = step, step * 2
+            else:
+                failing = step
+        while failing is not None and failing - fitting > 1:
+            middle = (fitting + failing) // 2
+            if fits(build_tree(middle)):
+                fitting = middle
+            else:
+                failing = middle
+        tree = build_tree(fitting) if fitting else None
+        if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
+            cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
+            if cut is not None:
+                tree = build_tree(fitting + 1, cut)
+        assert tree is not None, "a pointer's header alone is over the cap"
+        return self.render(pointer, header, tree, is_pruned=True)
+
+    def cut(self, text: str, fits: Callable[[str], bool]) -> str | None:
+        """The start of a string that is over the cap by itself, ending in a marker that gives the tokens cut, as
+        long as still fits; None when the string is not over the cap or not even the marker fits."""
+        encoding = load_encoding()
+        tokens = encoding.encode_ordinary(text)
+        if len(tokens) <= CAP:
+            return None
+        starts = encoding.decode_with_offsets(tokens)[1]
+
+        def cut_at(count: int) -> str:
+            return f"{text[: starts[count]]}... [{len(tokens) - count} tokens cut]"
+
+        low, high = -1, len(tokens)
+        while high - low > 1:
+            middle = (low + high) // 2
+            if fits(cut_at(middle)):
+                low = middle
+            else:
+                high = middle
+        return cut_at(low) if low >= 0 else None

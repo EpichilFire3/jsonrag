@@ -5,6 +5,7 @@ text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number o
 """
 
 import base64
+import hashlib
 import json
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
@@ -59,6 +60,7 @@ class ParsedDocument:
     name: str  # the file's name for a path and "document" for text: what unit ids and diagnostics carry
     value: JsonValue
     boolean_text: dict[Location, str]  # the author's text of each YAML boolean, by where it sits in value
+    sha256: str  # of the source's bytes, which a unit graph records
 
 
 class _Constructor(RoundTripConstructor):
@@ -194,4 +196,4 @@ def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
     units = sum(1 for unit in mapping.unit_types.values() for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
         raise CapError(name, "units", caps.units)
-    return ParsedDocument(name, value, boolean_text)
+    return ParsedDocument(name, value, boolean_text, hashlib.sha256(raw).hexdigest())

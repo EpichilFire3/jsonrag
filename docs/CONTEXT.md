@@ -2,8 +2,9 @@
 
 Terms used across the json-rag code, research documents and tickets. One meaning per term.
 
-**Family.** A fixed-schema document format the system understands, such as OpenAPI (2.0, 3.0, 3.1)
-or Postman Collection v2.1. Versions of one format are one family; each version is defined by its own metaschema.
+**Family.** A fixed-schema document format the system understands, such as Swagger 2.0, OpenAPI 3.x or Postman
+Collection v2.1. Swagger 2.0 and OpenAPI 3.x are separate families. Each version of a family (OpenAPI 3.0, 3.1) has its
+own metaschema, mapping and retriever class; no code is shared by family.
 
 **Metaschema.** The JSON Schema of every valid document shape of one family version: a document is an instance of its
 metaschema (the OAS 3.1 schema for an OpenAPI 3.1 document). Metaschemas have versions (OpenAPI 3.0, 3.1) and are written
