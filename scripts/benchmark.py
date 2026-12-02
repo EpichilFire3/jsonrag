@@ -7,8 +7,8 @@ github_api and stripe are built and queried with bge-base on this machine's CPU,
 peak memory it reports is that document's. The cold-cache build embeds into a temporary cache directory, the warm-cache
 build reads that directory once filled; the shared cache is only read, and by the parts that read cached vectors, never
 written. Nothing is embedded for the pruned counts or the W-SOC figures: a vector the cache lacks is reported, not
-fetched. Run it alone: the measured run took 53 minutes (cold builds of 30 and 15 minutes), with peaks of 2.13 GB for
-github_api and 2.32 GB for stripe (docs/research/json-rag/core-benchmark.md).
+fetched. Run it alone: the measured run, with its duration, build times and peak memory, is in
+docs/research/json-rag/core-benchmark.md.
 """
 
 import argparse
