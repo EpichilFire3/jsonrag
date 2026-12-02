@@ -1,0 +1,414 @@
+"""The unit graph of one document, read through the mapping of its adapter.
+
+The mapping's unit types select the units by JSONPath; this module knows nothing else about the family. Every unit is
+identified by its pointer into the document as written, whatever coercion changed inside it. The legacy OpenAPI builder
+(openapi.py) is the sibling: it reads the same facts from code, and this builder keeps its leaf rows, edges, cycle flags
+and diagnostics so that a mapping-driven graph can be held against it.
+"""
+
+import json
+from bisect import bisect_left
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Literal
+from urllib.parse import unquote, urlparse
+
+from pydantic import JsonValue
+
+from jsonrag.contracts import (
+    CycleFlag,
+    Diagnostic,
+    Edge,
+    InheritedValue,
+    Leaf,
+    LeafClass,
+    UnitGraph,
+    UnitRecord,
+)
+from jsonrag.document import ParsedDocument
+from jsonrag.loader import NonJsonText
+from jsonrag.mapping import JSONPATH, DisplayNamePart, InheritedContext, LinePart, Mapping, NamePart
+from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.tokens import count_tokens
+
+Classify = Callable[[str, Leaf], LeafClass]
+
+
+def write_line(
+    parts: Sequence[LinePart | NamePart], *, display_name: str, pointer: str, node: JsonValue, document: JsonValue
+) -> str:
+    """The parts of a line that have a value, each with its prefix, joined by a space. A token is a key of the unit's
+    own pointer; a path is read from the unit's node, or from the document when the part says so."""
+    tokens = [unescape(token) for token in pointer.split("/")[1:]]
+    texts = []
+    for part in parts:
+        if isinstance(part, DisplayNamePart):
+            texts.append(display_name)
+        elif part.kind == "token":
+            text = tokens[part.token] if -len(tokens) <= part.token < len(tokens) else ""
+            texts.append(part.prefix + (text.upper() if part.is_upper else text) if text else "")
+        else:
+            found = JSONPATH.findall(part.path, document if part.root == "document" else node)
+            text = ", ".join(
+                value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in found
+            )
+            texts.append(part.prefix + text if text else "")
+    return " ".join(text for text in texts if text)
+
+
+@dataclass
+class _Leaf:
+    path: str
+    leaf_class: LeafClass
+    value: Leaf
+
+
+@dataclass
+class _Unit:
+    pointer: str
+    kind: str
+    display_name: str
+    parent: "_Unit | None"
+    children: list["_Unit"] = field(default_factory=list)
+    leaves: list[_Leaf] = field(default_factory=list)
+    edges: list[Edge] = field(default_factory=list)
+    size: int = 0
+
+
+@dataclass
+class _Ref:
+    unit: _Unit
+    path: str  # of the $ref string, relative to the unit root
+    site: str  # the same, from the document root
+    reference: str
+    target: str | None = None
+    local: str | None = None  # the target's pointer
+    cycle: tuple[CycleFlag, ...] | None = None
+
+
+def build_graph(parsed: ParsedDocument, mapping: Mapping, classify: Classify) -> UnitGraph:
+    """The units the mapping's unit types select, their leaves classified, their references as edges, and the
+    diagnostics of what the document holds that a graph cannot follow."""
+    graph = _Build(parsed, mapping, classify).make_graph()
+    graph.attach(parsed.value, parsed.sha256)
+    return graph
+
+
+class _Build:
+    def __init__(self, parsed: ParsedDocument, mapping: Mapping, classify: Classify) -> None:
+        self.parsed = parsed
+        self.document = parsed.value
+        self.name = parsed.name
+        self.mapping = mapping
+        self.classify = classify
+        self.name_maps = frozenset(mapping.name_map_keys)
+        # The first unit type that selects a node names it.
+        self.selected: dict[str, str] = {}
+        for kind, unit_type in mapping.unit_types.items():
+            for match in JSONPATH.finditer(unit_type.path, self.document):
+                self.selected.setdefault("".join(f"/{escape(str(part))}" for part in match.parts), kind)
+        self.units: list[_Unit] = []
+        self.refs: list[_Ref] = []
+        self.diagnostics: list[Diagnostic] = []
+
+    def make_graph(self) -> UnitGraph:
+        self.visit(self.document, None, "", "", is_opaque=False, is_name_map=False, is_root=True)
+        self.link()
+        return UnitGraph(
+            document=self.name,
+            sha256=self.parsed.sha256,
+            units=tuple(self.record(unit) for unit in self.units),
+            diagnostics=tuple(self.diagnostics),
+        )
+
+    def diagnose(self, code: str, severity: Literal["warning", "info"], pointer: str, message: str) -> None:
+        self.diagnostics.append(
+            Diagnostic(code=code, severity=severity, document=self.name, pointer=pointer, message=message)
+        )
+
+    def start(self, node: JsonValue, pointer: str, kind: str, parent: _Unit | None) -> None:
+        name = write_line(
+            self.mapping.unit_types[kind].display_name,
+            display_name="",
+            pointer=pointer,
+            node=node,
+            document=self.document,
+        )
+        unit = _Unit(pointer, kind, name or self.name, parent)
+        if parent:
+            parent.children.append(unit)
+        self.units.append(unit)
+        key = unescape(pointer.rpartition("/")[2])
+        own = self.visit(node, unit, pointer, key, is_opaque=False, is_name_map=False)
+        unit.size = count_tokens(json.dumps(own, separators=(",", ":"), ensure_ascii=False))
+
+    def visit(
+        self,
+        node: JsonValue,
+        unit: _Unit | None,
+        pointer: str,
+        key: str,
+        *,
+        is_opaque: bool,
+        is_name_map: bool,
+        is_root: bool = False,
+    ) -> JsonValue:
+        """Assign every leaf under node to unit, starting the descendant units it meets. Returns node with those
+        units cut, the unit's own content. key is the nearest object key; is_opaque is True inside an x- extension,
+        whose $ref values are free-form; is_name_map is True when node's keys are names: it sits under a name-map
+        keyword in a mapping that is not itself a name map. A node outside every unit holds no leaf."""
+        if is_root and (kind := self.selected.get("")):
+            self.start(node, pointer, kind, None)
+            return node
+        if isinstance(node, dict) and node:
+            own = {}
+            for name, item in node.items():
+                child = f"{pointer}/{escape(name)}"
+                extension = name.startswith("x-") and not is_name_map
+                if (kind := self.selected.get(child)) and not (is_opaque or extension):
+                    self.start(item, child, kind, unit)
+                    continue
+                if name == "$ref" and not is_opaque and not is_name_map:
+                    if isinstance(item, str):
+                        if unit:
+                            relative = child[len(unit.pointer) :]
+                            unit.leaves.append(_Leaf(relative, "R", item))
+                            self.refs.append(_Ref(unit, relative, child, item))
+                        own[name] = item
+                        continue
+                    self.diagnose("structure.ref_not_string", "warning", child, "a $ref that is not a string")
+                own[name] = self.visit(
+                    item,
+                    unit,
+                    child,
+                    name,
+                    is_opaque=is_opaque or extension,
+                    is_name_map=name in self.name_maps and not is_name_map,
+                )
+            return own
+        if isinstance(node, list) and node:
+            items: list[JsonValue] = []
+            for index, item in enumerate(node):
+                child = f"{pointer}/{index}"
+                if (kind := self.selected.get(child)) and not is_opaque:
+                    self.start(item, child, kind, unit)
+                else:
+                    items.append(self.visit(item, unit, child, key, is_opaque=is_opaque, is_name_map=False))
+            return items
+        if isinstance(node, NonJsonText):
+            self.diagnose("yaml.not_json", "warning", pointer, f"a YAML {node.kind} has no JSON form; its text is kept")
+            node = str(node)
+        value: Leaf = () if isinstance(node, list) else {} if isinstance(node, dict) else node
+        if unit:
+            unit.leaves.append(_Leaf(pointer[len(unit.pointer) :], self.classify(key, value), value))
+        return node
+
+    def link(self) -> None:
+        for ref in self.refs:
+            ref.target = self.find(ref)
+            ref.local = ref.target.partition("#")[2] if ref.target else None
+        local = [ref for ref in self.refs if ref.local is not None]
+        order = sorted(range(len(local)), key=lambda index: local[index].site)
+        sites = [local[index].site for index in order]
+        inside: dict[str, list[int]] = {}
+
+        def list_successors(index: int) -> list[int]:
+            """The references met when the target of reference index is expanded: those sited under it."""
+            target = local[index].local or ""
+            if target not in inside:
+                # "0" follows "/" in code point order, so this slice is every site starting with target + "/".
+                inside[target] = order[bisect_left(sites, target + "/") : bisect_left(sites, target + "0")]
+            return inside[target]
+
+        for component in _find_strong_components(len(local), list_successors):
+            if len(component) == 1 and component[0] not in list_successors(component[0]):
+                continue
+            members = sorted(component)
+            for index in members:
+                local[index].cycle = self.flag_cycle(local[index])
+            targets = list(dict.fromkeys(local[index].local for index in members))
+            self.diagnose(
+                "ref.cycle",
+                "info",
+                local[members[0]].site,
+                f"reference cycle through {', '.join(f'#{target}' for target in targets)}",
+            )
+        for ref in self.refs:
+            ref.unit.edges.append(
+                Edge(
+                    type="ref",
+                    source=self.identify(ref.unit),
+                    path=ref.path,
+                    reference=ref.reference,
+                    target=ref.target,
+                    cycle=ref.cycle,
+                )
+            )
+
+    def find(self, ref: _Ref) -> str | None:
+        """The id of the node the reference names, or None after diagnosing why it names none. Only a reference
+        within this document is followed: a document built from a path or from text has no directory."""
+        location, _, fragment = ref.reference.partition("#")
+        if location:
+            address = urlparse(location)
+            if address.scheme or address.netloc:
+                self.diagnose("ref.remote", "warning", ref.site, f"{ref.reference} is a remote URL, never fetched")
+            else:
+                self.diagnose("ref.out_of_root", "warning", ref.site, f"{ref.reference} names another file, never read")
+            return None
+        pointer = unquote(fragment)
+        try:
+            resolve(self.document, pointer)
+        except LookupError:
+            self.diagnose("ref.dangling", "warning", ref.site, f"{ref.reference} names nothing in {self.name}")
+            return None
+        return f"{self.name}#{pointer}"
+
+    def flag_cycle(self, ref: _Ref) -> tuple[CycleFlag, ...]:
+        """How a cycle through this edge can end: an empty array, another branch of a oneOf, anyOf or allOf,
+        or not at all when only required properties lead to it. Empty when an optional property ends it."""
+        tokens = ref.path.split("/")[1:-1]  # escaped, without the trailing $ref
+        array = polymorphic = False
+        required = True
+        prefix, index = ref.unit.pointer, 0
+        while index < len(tokens):
+            token = tokens[index]
+            if token == "properties" and index + 1 < len(tokens):
+                schema = resolve(self.document, prefix)
+                names = schema.get("required") if isinstance(schema, dict) else None
+                name = unescape(tokens[index + 1])
+                required = required and isinstance(names, list) and name in names
+                prefix, index = f"{prefix}/properties/{tokens[index + 1]}", index + 2
+                continue
+            array = array or token == "items"
+            polymorphic = polymorphic or token in ("oneOf", "anyOf", "allOf")
+            required = False
+            prefix, index = f"{prefix}/{token}", index + 1
+        if array or polymorphic:
+            return (*(("array",) if array else ()), *(("polymorphic",) if polymorphic else ()))
+        return ("required_only",) if required else ()
+
+    def identify(self, unit: _Unit) -> str:
+        return f"{self.name}#{unit.pointer}"
+
+    def list_inherited(self, unit: _Unit) -> tuple[InheritedValue, ...]:
+        found: list[InheritedValue] = []
+        for rule in self.mapping.inherited_context:
+            ancestor = unit.parent
+            while ancestor and ancestor.kind != rule.ancestor:
+                ancestor = ancestor.parent
+            if rule.unit_type == unit.kind and ancestor:
+                found.extend(self.inherit(rule, unit, ancestor))
+        return tuple(found)
+
+    def inherit(self, rule: InheritedContext, unit: _Unit, ancestor: _Unit) -> list[InheritedValue]:
+        """The ancestor's list that applies to the unit. A unit overrides an ancestor's item by declaring one with
+        the same values at the rule's identity keys."""
+        own, shared = resolve(self.document, unit.pointer), resolve(self.document, ancestor.pointer)
+        own_items = own.get(rule.key) if isinstance(own, dict) else None
+        shared_items = shared.get(rule.key) if isinstance(shared, dict) else None
+        declared = {self.identity(item, rule.identity) for item in (own_items if isinstance(own_items, list) else ())}
+        overridden = [
+            f"/{escape(rule.key)}/{index}"
+            for index, item in enumerate(shared_items if isinstance(shared_items, list) else ())
+            if (identity := self.identity(item, rule.identity)) is not None and identity in declared
+        ]
+        return [
+            InheritedValue(source=self.identify(ancestor), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
+            for leaf in ancestor.leaves
+            if leaf.path.partition("/")[2].partition("/")[0] == escape(rule.key)
+            and not any(leaf.path == prefix or leaf.path.startswith(prefix + "/") for prefix in overridden)
+        ]
+
+    def identity(self, item: JsonValue, keys: tuple[str, ...]) -> tuple[str, ...] | None:
+        """The strings an item holds at the identity keys, local references followed; None when it lacks one."""
+        seen: set[str] = set()
+        while isinstance(item, dict) and isinstance(ref := item.get("$ref"), str) and ref.startswith("#"):
+            if ref in seen:
+                return None
+            seen.add(ref)
+            try:
+                item = resolve(self.document, unquote(ref[1:]))
+            except LookupError:
+                return None
+        if not isinstance(item, dict):
+            return None
+        values = tuple(item.get(key) for key in keys)
+        return (
+            tuple(value for value in values if isinstance(value, str))
+            if keys and all(isinstance(value, str) for value in values)
+            else None
+        )
+
+    def record(self, unit: _Unit) -> UnitRecord:
+        unit_id = self.identify(unit)
+        parent = self.identify(unit.parent) if unit.parent else None
+        children = tuple(self.identify(child) for child in unit.children)
+        structural = [Edge(type="parent", source=unit_id, target=parent)] if parent else []
+        structural += [Edge(type="child", source=unit_id, target=child) for child in children]
+        return UnitRecord(
+            id=unit_id,
+            type=unit.kind,
+            display_name=unit.display_name,
+            version=self.declared_version(),
+            parent=parent,
+            children=children,
+            filterable={leaf.path: leaf.value for leaf in unit.leaves if leaf.leaf_class == "F"},
+            text={leaf.path: str(leaf.value) for leaf in unit.leaves if leaf.leaf_class == "T"},
+            other={leaf.path: leaf.value for leaf in unit.leaves if leaf.leaf_class == "V"},
+            inherited=self.list_inherited(unit),
+            edges=(*structural, *unit.edges),
+            size=unit.size,
+            position=None,
+        )
+
+    def declared_version(self) -> str:
+        """The version the document states where the mapping says; empty when the mapping checks none."""
+        version = self.mapping.version
+        found = JSONPATH.findall(version.path, self.document) if version else []
+        return found[0] if found and isinstance(found[0], str) else json.dumps(found[0]) if found else ""
+
+
+def _find_strong_components(count: int, list_successors: Callable[[int], Sequence[int]]) -> list[list[int]]:
+    """Tarjan's strongly connected components of nodes 0..count-1. Iterative: a reference chain within the
+    caps can run deeper than Python's recursion limit, though Stripe's deepest is 77."""
+    index = [-1] * count
+    low = [0] * count
+    on_stack = [False] * count
+    stack: list[int] = []
+    components: list[list[int]] = []
+    counter = 0
+    for start in range(count):
+        if index[start] >= 0:
+            continue
+        index[start] = low[start] = counter
+        counter += 1
+        stack.append(start)
+        on_stack[start] = True
+        work = [(start, iter(list_successors(start)))]
+        while work:
+            node, pending = work[-1]
+            for nxt in pending:
+                if index[nxt] < 0:
+                    index[nxt] = low[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on_stack[nxt] = True
+                    work.append((nxt, iter(list_successors(nxt))))
+                    break
+                if on_stack[nxt]:
+                    low[node] = min(low[node], index[nxt])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    component = []
+                    while True:
+                        member = stack.pop()
+                        on_stack[member] = False
+                        component.append(member)
+                        if member == node:
+                            break
+                    components.append(component)
+    return components
