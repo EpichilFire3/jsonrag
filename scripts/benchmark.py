@@ -7,7 +7,8 @@ github_api and stripe are built and queried with bge-base on this machine's CPU,
 peak memory it reports is that document's. The cold-cache build embeds into a temporary cache directory, the warm-cache
 build reads that directory once filled; the shared cache is only read, and by the parts that read cached vectors, never
 written. Nothing is embedded for the pruned counts or the W-SOC figures: a vector the cache lacks is reported, not
-fetched. Run it alone: the two documents take minutes and about 1 GB each.
+fetched. Run it alone: the measured run took 53 minutes (cold builds of 30 and 15 minutes), with peaks of 2.13 GB for
+github_api and 2.32 GB for stripe (docs/research/json-rag/core-benchmark.md).
 """
 
 import argparse
@@ -32,6 +33,7 @@ from statistics import fmean
 
 import numpy as np
 
+from jsonrag import local_embedder
 from jsonrag.context import SMALL_MAX_UNITS, TOP, assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
@@ -44,7 +46,7 @@ from jsonrag.provisional import Entry
 from jsonrag.render import Renderer
 from jsonrag.retriever import DEFAULT_CACHE_DIRECTORY, Retriever, load_default_embedder
 from jsonrag.views import write_views
-from jsonrag_eval.queries import Query, load_queries
+from jsonrag_eval.queries import CORPUS, Query, load_queries
 from jsonrag_eval.scoring import score
 from p1_retrieval.retrievers import Bm25Retriever, tokenize_default
 from p1_retrieval.run import is_decisive
@@ -71,8 +73,8 @@ class Identity:
     revision: str
 
 
-BGE_BASE = Identity("BAAI/bge-base-en-v1.5", "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a")
-BGE_SMALL = Identity("BAAI/bge-small-en-v1.5", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a")
+BGE_BASE = Identity(local_embedder.BGE_BASE, local_embedder.BGE_BASE_REVISION)
+BGE_SMALL = Identity(local_embedder.BGE_SMALL, local_embedder.BGE_SMALL_REVISION)
 
 
 class MissingVectors(Exception):
@@ -471,10 +473,6 @@ def count_soc_figures(
             counted.recalls[name].append(recall_of(query, scope, positions))
 
 
-def format_seconds(seconds: float) -> str:
-    return f"{seconds:.1f} s" if seconds >= 1 else f"{seconds * 1000:.0f} ms"
-
-
 def read_values(result: Measured) -> tuple[float, ...]:
     """The measured value of each of BUDGETS, in its order."""
     return (
@@ -508,7 +506,10 @@ def write_budget_table(results: Sequence[Measured | Failed]) -> list[str]:
                 cells.append("not measured")
                 continue
             value = read_values(result)[place]
-            shown = f"{value / GIGABYTE:.2f} GB" if place == len(BUDGETS) - 1 else format_seconds(value)
+            if place == len(BUDGETS) - 1:
+                shown = f"{value / GIGABYTE:.2f} GB"
+            else:
+                shown = f"{value:.1f} s" if value >= 1 else f"{value * 1000:.0f} ms"
             cells.append(f"{shown} ({'pass' if value <= budget else 'FAIL'})")
         lines.append(f"| {label} | {limit} | " + " | ".join(cells) + " |")
     return lines
@@ -596,7 +597,11 @@ def write_report(
         "the nearest rank.\n" + RANKING_NOTES,
         "## Where a build's time goes",
         "",
-        "One line per phase a build logs at DEBUG through the standard library logging module, read by a handler.",
+        (
+            "One line per phase a build logs at DEBUG through the standard library logging module, read by a handler. "
+            "The first row, loaded the embedder, is the script's own timing beside the logged phases: it loads the "
+            "model itself, outside the constructor, to time it, and passes it in."
+        ),
         "",
         *write_phase_tables(results),
         "## Results pruned to their cap",
@@ -634,10 +639,12 @@ def write_report(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("report", nargs="?", type=Path)
-    parser.add_argument("--corpus", type=Path, default=Path(__file__).parents[1] / "eval" / "corpus" / "data")
+    parser.add_argument("--corpus", type=Path, default=CORPUS)
     parser.add_argument("--measure", type=Path, help="internal: measure one document and write --result")
     parser.add_argument("--result", type=Path, help="internal")
     arguments = parser.parse_args()
+    if not arguments.measure and arguments.report is None:
+        parser.error("the report path is required: it is written after all of the run")
     if arguments.measure:
         arguments.result.write_text(json.dumps(asdict(measure_document(arguments.measure, arguments.corpus))))
         return
