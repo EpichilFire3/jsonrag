@@ -94,7 +94,9 @@ def test_absent_filter_value_is_answered_with_the_five_closest(depot, key):
     [
         pytest.param("get", {"pointer": MISSING}, ValueError, "pointer", id="get-a-missing-node"),
         pytest.param("expand", {"pointer": MISSING}, ValueError, "pointer", id="expand-a-missing-node"),
-        pytest.param("list_values", {"key": "operationIx"}, SearchRefused, "operationId", id="values-of-an-unknown-key"),
+        pytest.param(
+            "list_values", {"key": "operationIx"}, SearchRefused, "operationId", id="values-of-an-unknown-key"
+        ),
     ],
 )
 def test_refusal_is_the_words_of_the_method(depot, name, arguments, error, named):
