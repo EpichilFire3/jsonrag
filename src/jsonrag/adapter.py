@@ -2,8 +2,13 @@
 
 import re
 
-from jsonrag.contracts import Frozen, Leaf, LeafClass
+from pydantic import JsonValue
+
+from jsonrag.card import write_card
+from jsonrag.contracts import Frozen, Leaf, LeafClass, UnitGraph
+from jsonrag.document import ParsedDocument
 from jsonrag.mapping import Mapping
+from jsonrag.unit_graph import build_graph
 
 
 class Adapter:
@@ -17,6 +22,14 @@ class Adapter:
         if key in self.mapping.text_keys and isinstance(value, str):
             return "T"
         return "V"
+
+    def build_graph(self, parsed: ParsedDocument) -> UnitGraph:
+        """The units the mapping selects, identified by their pointers into the document as written."""
+        return build_graph(parsed, self.mapping, self.classify)
+
+    def write_card(self, graph: UnitGraph, document: JsonValue) -> str:
+        """The document card, at most 800 tokens after the mapping's trim rule."""
+        return write_card(self.mapping.document_card, graph, document)
 
     def accepts_version(self, declared: str) -> bool:
         version = self.mapping.version
