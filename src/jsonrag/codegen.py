@@ -66,6 +66,8 @@ def _check_entry(entry: ManifestEntry, directory: Path) -> None:
         raise CodegenError(f"mapping {entry.mapping}: {error.strerror}") from error
     except ValidationError as error:
         raise CodegenError(f"mapping {entry.mapping}: {_describe(error)}") from error
+    except ValueError as error:  # a null byte in the path
+        raise CodegenError(f"mapping {entry.mapping!r}: {error}") from error
     if entry.adapter:
         _check_adapter(entry.adapter)
 
