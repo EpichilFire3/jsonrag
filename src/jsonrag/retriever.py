@@ -4,7 +4,6 @@ from collections.abc import Mapping, Sequence
 from functools import cache, cached_property
 from pathlib import Path
 from typing import ClassVar, get_args
-from urllib.parse import unquote
 
 from pydantic import JsonValue
 
@@ -130,7 +129,7 @@ class Retriever:
 
     def _locate(self, pointer: str) -> str:
         """The RFC 6901 pointer, a `$ref`'s `#` fragment read as one, checked to name a node of the document."""
-        located = unquote(pointer[1:]) if pointer.startswith("#") else pointer
+        located = pointers.read_pointer(pointer)
         try:
             pointers.resolve(self.document, located)
         except LookupError as error:
