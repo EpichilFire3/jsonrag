@@ -24,6 +24,7 @@ from jsonrag.render import Renderer, Result
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
 from jsonrag.search_arguments import SearchRefused, parse_arguments, read_arguments
 from jsonrag.tokens import count_tokens
+from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
 from jsonrag.validation import CoercionDiagnostic, check_version, validate
 from jsonrag.views import write_views
 
@@ -88,6 +89,7 @@ class Retriever:
         )
         self._renderer.render_primary()
         components = self.adapter.mapping.component_schemas
+        self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
         self._table = LeafTable(
             self.document,
             units=frozenset(self._renderer.units),
@@ -98,7 +100,7 @@ class Retriever:
                 for path in (components.paths if components else ())
                 for match in JSONPATH.finditer(path, self.document)
             ),
-            declared=read_declared(self.document, self.adapter.mapping, self._renderer.units),
+            declared=self._declared,
         )
 
     def retrieve(self, query: str, budget: int | None = None) -> Context:
@@ -207,3 +209,24 @@ class Retriever:
                 f"key: {key!r} is not a key of search options; the closest are {list_closest(key, self._searcher.keys)}"
             )
         return self._table.list_values(key, prefix)
+
+    @cached_property
+    def _toolbox(self) -> Toolbox:
+        return Toolbox(
+            self.adapter.mapping, self.document, self._renderer, self._index, self._primary, self._declared, self
+        )
+
+    def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs:
+        """The tool specs a surface wraps: the default preset (hybrid), the reply reader it assumes (the repair
+        parser, `jsonrag.repair.read_reply`) and the two sets, each left empty when its flag is False. The measured set
+        is P3's four tools under the mapping's names; the schema set is search, get, expand, list_values and
+        search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
+        return self._toolbox.specs(measured=measured, schema=schema)
+
+    def call_tool(
+        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = True
+    ) -> ToolAnswer:
+        """The answer to one call of an enabled tool, its arguments as JSON text or a dictionary. An error is an answer
+        with `is_error` set, never an exception: the measured tools' behind `Error: `, a schema tool's as the method it
+        calls words it."""
+        return self._toolbox.call(name, arguments, measured=measured, schema=schema)
