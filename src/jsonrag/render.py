@@ -10,7 +10,7 @@ import re
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from urllib.parse import unquote
 
 from pydantic import JsonValue
@@ -45,6 +45,17 @@ class Result:
     value: JsonValue
     is_pruned: bool
     stubs: tuple[str, ...]
+
+
+Policy = Literal["default", "share"]
+
+
+class _Walk(NamedTuple):
+    """What the unlimited walk of a unit found, for a later render under a smaller budget: `reach` as in _Expansion, and
+    its render's tokens, None when that was judged over the cap."""
+
+    reach: int
+    tokens: int | None
 
 
 class _OverCap(Exception):
@@ -272,28 +283,76 @@ class Renderer:
         self.units: dict[str, UnitRecord] = {unit.id.partition("#")[2]: unit for unit in graph.units}
         self.name_maps = frozenset(mapping.name_map_keys)
         self.unit_pointers = frozenset(self.units)
-        self.defaults: dict[str, Result] = {}
+        # A render is a function of its unit, policy and budget: the default is the cap's, a share is the equal-split
+        # list's, None where the unit as written is over it (the list sends a stub).
+        self.memo: dict[tuple[str, Policy, int], Result | None] = {}
         self.expansions: dict[tuple[str, int | None], Result] = {}
+        self.walks: dict[str, _Walk] = {}
+        self.stubs: dict[str, tuple[str, int]] = {}
+
+    def list_primary(self) -> list[str]:
+        return [pointer for pointer, unit in self.units.items() if unit.type == self.mapping.primary_unit_type]
 
     def render_primary(self) -> None:
-        for pointer, unit in self.units.items():
-            if unit.type == self.mapping.primary_unit_type:
-                self.get(pointer)
+        for pointer in self.list_primary():
+            self.get(pointer)
 
     def get(self, pointer: str) -> Result:
-        if pointer not in self.defaults:
-            node, header = self.read(pointer)
-            expansion = self.expand_tree(node, pointer, None)
-            if expansion is None:
-                result = self.prune(pointer, header, node)
-            elif self.is_over_cap(header, expansion.tree):
-                result = self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
-            else:
-                result = self.render(pointer, header, expansion.tree)
-                if result.tokens > CAP:
-                    result = self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
-            self.defaults[pointer] = result
-        return self.defaults[pointer]
+        key = (pointer, "default", CAP)
+        if key not in self.memo:
+            self.memo[key] = self.write_default(pointer)
+        result = self.memo[key]
+        assert result is not None, "only a share render is None"
+        return result
+
+    def write_default(self, pointer: str) -> Result:
+        node, header = self.read(pointer)
+        expansion = self.expand_tree(node, pointer, None)
+        if expansion is None:
+            return self.prune(pointer, header, node)
+        if self.is_over_cap(header, expansion.tree):
+            self.walks[pointer] = _Walk(expansion.reach, None)
+            return self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
+        result = self.render(pointer, header, expansion.tree)
+        if result.tokens > CAP:
+            self.walks[pointer] = _Walk(expansion.reach, None)
+            return self.budget(pointer, header, node, None, is_from_zero=False, reach=expansion.reach)
+        self.walks[pointer] = _Walk(expansion.reach, result.tokens)
+        return result
+
+    def share(self, pointer: str, tokens: int) -> Result | None:
+        """The unit's render in an equal share of a list: the deepest pass within `tokens`, None when the unit as written
+        is over it. From the cap up the share is the default render, pruned when it must be."""
+        if tokens >= CAP:
+            return self.get(pointer)
+        key = (pointer, "share", tokens)
+        if key not in self.memo:
+            self.memo[key] = self.write_share(pointer, tokens)
+        return self.memo[key]
+
+    def write_share(self, pointer: str, tokens: int) -> Result | None:
+        default = self.get(pointer)
+        node, header = self.read(pointer)
+        if self.render(pointer, header, node).tokens > tokens:
+            return None
+        walk = self.walks.get(pointer)
+        if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
+            return default
+        reach = None if walk is None else walk.reach
+        return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
+
+    def stub(self, pointer: str) -> tuple[str, int]:
+        """The unit's one-line stub and its tokens."""
+        if pointer not in self.stubs:
+            text = write_line(
+                self.mapping.stub_line,
+                display_name=self.units[pointer].display_name,
+                pointer=pointer,
+                node=resolve(self.document, pointer),
+                document=self.document,
+            )
+            self.stubs[pointer] = (text, count_tokens(text))
+        return self.stubs[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
@@ -345,12 +404,12 @@ class Renderer:
         except _Hopeless:
             return _Expansion(None, expander.has_omitted, expander.reach, is_hopeless=True)
 
-    def is_over_cap(self, header: str, tree: JsonValue) -> bool:
+    def is_over_cap(self, header: str, tree: JsonValue, cap: int = CAP) -> bool:
         """Whether the tree cannot fit the cap, judged from its minified text, which is much cheaper to write. A text
         longer than PREFIX characters is judged by its first PREFIX characters, cut after a comma: they alone hold
         more tokens than the cap allows, with room over for the cut."""
         text = f"{header}\n{write(tree, 'minified')}"
-        limit = CAP / UNQUOTED_RATIO
+        limit = cap / UNQUOTED_RATIO
         if len(text) > PREFIX and count_tokens(text[: text.rfind(",", 0, PREFIX) + 1]) > limit + PREFIX_MARGIN:
             return True
         return count_tokens(text) > limit
@@ -367,6 +426,7 @@ class Renderer:
         max_depth: int | None,
         is_from_zero: bool,
         reach: int | None = None,
+        cap: int = CAP,
     ) -> Result:
         """The deepest pass within the cap: the shallowest pass, then expanded one hop deeper per pass until nothing
         is cut or a pass passes the node cap. The shallowest pass is the node as written, or with `is_from_zero` the
@@ -376,27 +436,30 @@ class Renderer:
 
         `reach` is the unlimited walk's, when it is known: a pass at that depth or deeper is the unlimited walk, which
         the caller found over the cap, so the passes end before it and no pass needs `has_omitted` to know where to
-        stop. A pass that surely holds more than the cap is abandoned, and the next depth is tried."""
+        stop. A pass that surely holds more than the cap is abandoned, and the next depth is tried.
+
+        A `cap` under CAP is a share of a list: its caller has checked that the shallowest pass fits, because the pruned
+        tree is written for the CAP alone."""
         shallowest, has_omitted = node, True
         if is_from_zero:
             start = self.expand_tree(node, pointer, 0)
             if start is not None:
                 shallowest, has_omitted = start.tree, start.has_omitted
         kept = self.render(pointer, header, shallowest)
-        if kept.tokens > CAP:
+        if kept.tokens > cap:
             return self.prune(pointer, header, shallowest)
         depth = 1
         while has_omitted and (max_depth is None or depth <= max_depth) and (reach is None or depth < reach):
-            expansion = self.expand_tree(node, pointer, depth, CAP)
+            expansion = self.expand_tree(node, pointer, depth, cap)
             if expansion is not None and expansion.is_hopeless and reach is None and not expansion.has_omitted:
                 # Whether this pass leaves anything omitted is not known from a part of it.
                 expansion = self.expand_tree(node, pointer, depth)
             if expansion is None:
                 break
             if not expansion.is_hopeless:
-                if not self.is_over_cap(header, expansion.tree):
+                if not self.is_over_cap(header, expansion.tree, cap):
                     candidate = self.render(pointer, header, expansion.tree)
-                    if candidate.tokens <= CAP:
+                    if candidate.tokens <= cap:
                         kept = candidate
                 if not expansion.has_omitted:
                     break

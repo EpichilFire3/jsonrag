@@ -1,0 +1,65 @@
+"""The texts a primary unit is ranked by, written from the mapping's view recipes.
+
+The strings are the ones the experiment record embedded (p1_retrieval.texts, multi-view under no breadcrumb), copied
+here with the family's facts read from the mapping: the vector cache is keyed by the hash of the exact text, so a
+differing byte is a cache miss.
+"""
+
+import json
+
+from pydantic import JsonValue
+
+from jsonrag.mapping import JSONPATH, JsonPart, View, ViewPart
+from jsonrag.render import Renderer
+from jsonrag.unit_graph import write_line
+
+
+def _omit(
+    node: JsonValue,
+    part: JsonPart,
+    places: set[tuple[str | int, ...]],
+    path: tuple[str | int, ...] = (),
+    parent: str = "",
+) -> JsonValue:
+    """The node without the places the part's paths select and the keys it omits at any depth, except directly under
+    a key that holds names."""
+    if isinstance(node, dict):
+        return {
+            key: _omit(value, part, places, (*path, key), key)
+            for key, value in node.items()
+            if (*path, key) not in places and (key not in part.omit_keys or parent in part.keep_under)
+        }
+    if isinstance(node, list):
+        return [
+            _omit(item, part, places, (*path, index), parent)
+            for index, item in enumerate(node)
+            if (*path, index) not in places
+        ]
+    return node
+
+
+def _write_json(part: JsonPart, node: JsonValue) -> str:
+    places = {match.parts for path in part.omit for match in JSONPATH.finditer(path, node)}
+    return json.dumps(_omit(node, part, places), ensure_ascii=False, separators=(",", ":"))
+
+
+def write_views(renderer: Renderer, pointer: str) -> tuple[str, ...]:
+    """One text per view of the mapping, in its order, for the unit at the pointer: a line per part that has a value.
+    A part reads the unit with its inherited lists copied in (Renderer.read) and each reference replaced by its target, one hop deep
+    (a view path reaches a referenced parameter's name, never further); a json part reads it with references as written."""
+    unit = renderer.units[pointer]
+    own, _ = renderer.read(pointer)
+    expansion = renderer.expand_tree(own, pointer, 1)
+    transparent = own if expansion is None else expansion.tree
+
+    def write_part(part: ViewPart) -> str:
+        if isinstance(part, JsonPart):
+            return _write_json(part, own)
+        return write_line(
+            [part], display_name=unit.display_name, pointer=pointer, node=transparent, document=renderer.document
+        )
+
+    def write_view(view: View) -> str:
+        return "\n".join(filter(None, map(write_part, view)))
+
+    return tuple(write_view(view) for view in renderer.mapping.views.values())
