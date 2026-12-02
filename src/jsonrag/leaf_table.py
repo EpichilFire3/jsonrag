@@ -120,47 +120,6 @@ def read_declared(
     return found
 
 
-def read_key_types(metaschema: JsonValue) -> dict[str, tuple[str, ...]]:
-    """The JSON types the metaschema allows for each property name, over every schema that declares the property: a
-    type or a list of types, those of a local reference, and those of any branch of an allOf, anyOf or oneOf. A name
-    with no declared type is left out, and so is a closed set of values without one."""
-    found: dict[str, dict[str, None]] = {}
-
-    def find_types(schema: JsonValue, depth: int = 0) -> list[str]:
-        if not isinstance(schema, dict) or depth > 8:
-            return []
-        types: list[str] = []
-        declared = schema.get("type")
-        types += [declared] if isinstance(declared, str) else [t for t in declared or () if isinstance(t, str)]
-        ref = schema.get("$ref")
-        if isinstance(ref, str) and ref.startswith("#/"):
-            node: JsonValue = metaschema
-            for token in ref[2:].split("/"):
-                node = node.get(token.replace("~1", "/").replace("~0", "~")) if isinstance(node, dict) else None
-            types += find_types(node, depth + 1)
-        for branches in (schema.get(word) for word in ("allOf", "anyOf", "oneOf")):
-            for branch in branches if isinstance(branches, list) else ():
-                types += find_types(branch, depth + 1)
-        return types
-
-    def visit(node: JsonValue) -> None:
-        if isinstance(node, list):
-            for item in node:
-                visit(item)
-        elif isinstance(node, dict):
-            for word, value in node.items():
-                if word in ("properties", "patternProperties", "definitions", "$defs") and isinstance(value, dict):
-                    for name, schema in value.items():
-                        if word == "properties":
-                            found.setdefault(name, {}).update(dict.fromkeys(find_types(schema)))
-                        visit(schema)
-                else:
-                    visit(value)
-
-    visit(metaschema)
-    return {name: tuple(types) for name, types in found.items() if types}
-
-
 class _Fill:
     """The walk that writes the rows of one document."""
 

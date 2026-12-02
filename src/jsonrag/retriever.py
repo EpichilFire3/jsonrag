@@ -14,10 +14,11 @@ from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimu
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import parse
 from jsonrag.embedding_cache import FileEmbeddingCache
-from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_closest, read_declared, read_key_types
+from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_closest, read_declared
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
+from jsonrag.metaschema import read_key_types
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach

@@ -221,3 +221,69 @@ def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: P
         raise MetaschemaError(f"{name!r} is not a valid JSON Schema: {error}") from error
     except RecursionError as error:
         raise MetaschemaError(f"{name!r} is nested deeper than the recursion limit") from error
+
+
+def _follow_references(
+    registry: Registry[Schema], schema: dict[str, JsonValue], base: str
+) -> Iterator[tuple[dict[str, JsonValue], str]]:
+    """The schema each reference of this one names, with the base URI of its file. A reference the registry cannot
+    resolve names nothing: validation meets the same one and refuses the document."""
+    for key in _REFERENCES:
+        reference = schema.get(key)
+        if isinstance(reference, str):
+            try:
+                contents = registry.resolver(base_uri=base).lookup(reference).contents
+            except Unresolvable:
+                continue
+            if isinstance(contents, dict):
+                yield contents, urldefrag(urljoin(base, reference)).url
+
+
+def _read_base(schema: dict[str, JsonValue], base: str) -> str:
+    return urljoin(base, _resource(schema).id() or "") if isinstance(schema.get("$id", schema.get("id")), str) else base
+
+
+def read_key_types(metaschema: dict[str, JsonValue]) -> dict[str, tuple[str, ...]]:
+    """The JSON types the metaschema allows for each property name, over every schema that declares the property, in the
+    metaschema and in every bundled schema its references reach: a type or a list of types, those of what a reference
+    names, and those of any branch of an allOf, anyOf or oneOf. A name with no declared type is left out."""
+    base = _read_base(metaschema, "")
+    registry = bundled_registry().with_resource(base, _resource(metaschema))
+    found: dict[str, dict[str, None]] = {}
+    visited: set[int] = set()
+    pending = [(metaschema, base)]
+
+    def find_types(schema: dict[str, JsonValue], base: str, path: frozenset[int]) -> list[str]:
+        if id(schema) in path:
+            return []
+        base = _read_base(schema, base)
+        declared = schema.get("type")
+        types = (
+            [declared]
+            if isinstance(declared, str)
+            else [t for t in declared if isinstance(t, str)]
+            if isinstance(declared, list)
+            else []
+        )
+        along = path | {id(schema)}
+        for target, target_base in _follow_references(registry, schema, base):
+            types += find_types(target, target_base, along)
+        for word in ("allOf", "anyOf", "oneOf"):
+            branches = schema.get(word)
+            for branch in branches if isinstance(branches, list) else ():
+                types += find_types(branch, base, along) if isinstance(branch, dict) else []
+        return types
+
+    while pending:
+        schema, base = pending.pop()
+        if id(schema) in visited:
+            continue
+        visited.add(id(schema))
+        base = _read_base(schema, base)
+        properties = schema.get("properties")
+        for name, declaration in (properties if isinstance(properties, dict) else {}).items():
+            if isinstance(declaration, dict):
+                found.setdefault(name, {}).update(dict.fromkeys(find_types(declaration, base, frozenset())))
+        pending.extend((sub, base) for sub in _subschemas(schema))
+        pending.extend(_follow_references(registry, schema, base))
+    return {name: tuple(types) for name, types in found.items() if types}
