@@ -307,11 +307,14 @@ class _Build:
         own, shared = resolve(self.document, unit.pointer), resolve(self.document, ancestor.pointer)
         own_items = own.get(rule.key) if isinstance(own, dict) else None
         shared_items = shared.get(rule.key) if isinstance(shared, dict) else None
-        declared = {self.identity(item, rule.identity) for item in (own_items if isinstance(own_items, list) else ())}
+        declared = {
+            self.read_identity_values(item, rule.identity)
+            for item in (own_items if isinstance(own_items, list) else ())
+        }
         overridden = [
             f"/{escape(rule.key)}/{index}"
             for index, item in enumerate(shared_items if isinstance(shared_items, list) else ())
-            if (identity := self.identity(item, rule.identity)) is not None and identity in declared
+            if (identity := self.read_identity_values(item, rule.identity)) is not None and identity in declared
         ]
         return [
             InheritedValue(source=self.identify(ancestor), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
@@ -320,7 +323,7 @@ class _Build:
             and not any(leaf.path == prefix or leaf.path.startswith(prefix + "/") for prefix in overridden)
         ]
 
-    def identity(self, item: JsonValue, keys: tuple[str, ...]) -> tuple[str, ...] | None:
+    def read_identity_values(self, item: JsonValue, keys: tuple[str, ...]) -> tuple[str, ...] | None:
         """The strings an item holds at the identity keys, local references followed; None when it lacks one."""
         seen: set[str] = set()
         while isinstance(item, dict) and isinstance(ref := item.get("$ref"), str) and ref.startswith("#"):
@@ -350,7 +353,7 @@ class _Build:
             id=unit_id,
             type=unit.kind,
             display_name=unit.display_name,
-            version=self.declared_version(),
+            version=self.read_version(),
             parent=parent,
             children=children,
             filterable={leaf.path: leaf.value for leaf in unit.leaves if leaf.leaf_class == "F"},
@@ -362,7 +365,7 @@ class _Build:
             position=None,
         )
 
-    def declared_version(self) -> str:
+    def read_version(self) -> str:
         """The version the document states where the mapping says; empty when the mapping checks none."""
         version = self.mapping.version
         found = JSONPATH.findall(version.path, self.document) if version else []

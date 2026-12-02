@@ -123,7 +123,7 @@ class _Expander:
             self.path.discard(pointer)
 
 
-def _breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None, JsonValue]]:
+def _walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None, JsonValue]]:
     """Every node as (its parent's place in this order, its key or index, the node), level by level and in document
     order within a level."""
     queue: deque[tuple[int, str | int | None, JsonValue]] = deque([(-1, None, node)])
@@ -175,18 +175,18 @@ class Renderer:
             if expansion is None:
                 result = self.prune(pointer, header, node)
             elif self.is_over_cap(header, expansion.tree):
-                result = self.budget(pointer, header, node, None, from_zero=False)
+                result = self.budget(pointer, header, node, None, is_from_zero=False)
             else:
                 result = self.render(pointer, header, expansion.tree)
                 if result.tokens > CAP:
-                    result = self.budget(pointer, header, node, None, from_zero=False)
+                    result = self.budget(pointer, header, node, None, is_from_zero=False)
             self.defaults[pointer] = result
         return self.defaults[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
             node, header = self.read(pointer)
-            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, from_zero=True)
+            self.expansions[pointer, depth] = self.budget(pointer, header, node, depth, is_from_zero=True)
         return self.expansions[pointer, depth]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
@@ -242,14 +242,14 @@ class Renderer:
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
 
-    def budget(self, pointer: str, header: str, node: JsonValue, max_depth: int | None, from_zero: bool) -> Result:
+    def budget(self, pointer: str, header: str, node: JsonValue, max_depth: int | None, is_from_zero: bool) -> Result:
         """The deepest pass within the cap: the shallowest pass, then expanded one hop deeper per pass until nothing
-        is cut or a pass passes the node cap. The shallowest pass is the node as written, or with `from_zero` the
+        is cut or a pass passes the node cap. The shallowest pass is the node as written, or with `is_from_zero` the
         expansion at depth limit 0, where every reference that would be followed is an `$omitted` stub. A pass is not
         always larger than the one before (a reference cut at one depth is met again, shallower, in a later place), so
         every pass is judged and the last one that fits is kept. With no pass that fits, the shallowest is pruned."""
         shallowest, has_omitted = node, True
-        if from_zero:
+        if is_from_zero:
             start = self.expand_tree(node, pointer, 0)
             if start is not None:
                 shallowest, has_omitted = start.tree, start.has_omitted
@@ -276,14 +276,14 @@ class Renderer:
         the header; each parent's elided children are one `$elided` count. A string over the cap by itself that
         comes next is cut to the room left, its marker included, and the walk ends there."""
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
-        source = _breadth_first(node)
+        source = _walk_breadth_first(node)
 
         def have(count: int) -> bool:
             while len(nodes) < count and (following := next(source, None)):
                 nodes.append(following)
             return len(nodes) >= count
 
-        def tree_of(count: int, last: JsonValue | None = None) -> JsonValue:
+        def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
             """The first count nodes, the last one replaced by `last` when that is given."""
             shells: list[JsonValue] = []
             kept = [0] * count
@@ -315,26 +315,26 @@ class Renderer:
         step = 1
         while failing is None:
             if not have(step):
-                if fits(tree_of(len(nodes))):
+                if fits(build_tree(len(nodes))):
                     fitting = len(nodes)
                 else:
                     failing = len(nodes)
                 break
-            if fits(tree_of(step)):
+            if fits(build_tree(step)):
                 fitting, step = step, step * 2
             else:
                 failing = step
         while failing is not None and failing - fitting > 1:
             middle = (fitting + failing) // 2
-            if fits(tree_of(middle)):
+            if fits(build_tree(middle)):
                 fitting = middle
             else:
                 failing = middle
-        tree = tree_of(fitting) if fitting else None
+        tree = build_tree(fitting) if fitting else None
         if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
-            cut = self.cut(following, lambda text: fits(tree_of(fitting + 1, text)))
+            cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
-                tree = tree_of(fitting + 1, cut)
+                tree = build_tree(fitting + 1, cut)
         assert tree is not None, "a pointer's header alone is over the cap"
         return self.render(pointer, header, tree, is_pruned=True)
 

@@ -23,23 +23,23 @@ MAX_TOKENS = 800
 TRUNCATION_MARKER = "[truncated]"
 
 
-def _text(value: object) -> str:
+def format_text(value: object) -> str:
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-def _items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[str]:
+def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[str]:
     """What a field lists, in the order the trim drops them from the end."""
     if isinstance(field, ValuesField):
-        return [_text(value) for value in JSONPATH.findall(field.path, document)]
+        return [format_text(value) for value in JSONPATH.findall(field.path, document)]
     if isinstance(field, ConcatenatedField):
         first = JSONPATH.findall(field.paths[0], document)
         rest = [JSONPATH.findall(path, document) for path in field.paths[1:]]
-        return [_text(first[0]) + "".join(_text(found[0]) for found in rest if found)] if first else []
+        return [format_text(first[0]) + "".join(format_text(found[0]) for found in rest if found)] if first else []
     if isinstance(field, EntriesField):
         found = JSONPATH.findall(field.path, document)
         entries = found[0] if found and isinstance(found[0], dict) else {}
         details = {name: JSONPATH.findall(field.detail, entry) for name, entry in entries.items()}
-        return [f"{name} ({_text(detail[0])})" if detail else name for name, detail in details.items()]
+        return [f"{name} ({format_text(detail[0])})" if detail else name for name, detail in details.items()]
     if isinstance(field, TallyField):
         counts: Counter[str] = Counter()
         for unit in graph.units:
@@ -63,7 +63,7 @@ def write_card(card: DocumentCard, graph: UnitGraph, document: JsonValue) -> str
     """The fields one per line, a tally as its label and a line per value. Over MAX_TOKENS, the trim steps run in
     order: each drops a field's items from the last, one at a time or all beyond those it keeps, until the card
     fits; a card still over is cut, with a marker."""
-    items = {field.label: _items(field, graph, document) for field in card.fields}
+    items = {field.label: list_items(field, graph, document) for field in card.fields}
     tallies = {field.label for field in card.fields if isinstance(field, TallyField)}
 
     def render() -> str:
