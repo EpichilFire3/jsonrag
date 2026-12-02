@@ -16,7 +16,7 @@ from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
-from jsonrag.leaf_table import LeafTable, Match, list_closest
+from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, walk_breadth_first
@@ -25,8 +25,6 @@ from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 
 
-# A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
-# the nesting of the schemas it passes through adds to it).
 class _Match(JSONPathMatch):
     """A match that does not write its Normalized Path, which the search never reads and which costs more than the rest
     of a step: it grows with the depth, and a descendant path over a large document makes a million matches."""
@@ -43,6 +41,8 @@ class _Match(JSONPathMatch):
 
 
 ENVIRONMENT = JSONPathEnvironment(strict=True)
+# A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
+# the nesting of the schemas it passes through adds to it).
 ENVIRONMENT.max_recursion_depth = 900
 ENVIRONMENT.match_class = _Match
 
@@ -55,11 +55,10 @@ class _View:
     """One evaluation's lazy reference-transparent view. It holds the nodes counted so far, which is what the limit is
     over, and the revisit sets of the units it has entered."""
 
-    def __init__(self, document: JsonValue, name_maps: frozenset[str], units: frozenset[str], follow: bool) -> None:
+    def __init__(self, document: JsonValue, name_maps: frozenset[str], units: frozenset[str]) -> None:
         self.document = document
         self.name_maps = name_maps
         self.units = units
-        self.follow = follow
         self.nodes = 0
 
     def count(self) -> None:
@@ -86,7 +85,7 @@ class _View:
         if isinstance(value, list):
             return _List(self, value, pointer, seen, trail, is_via_ref)
         ref = value.get("$ref")
-        if not self.follow or is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
+        if is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
             return _Dict(self, value, pointer, seen, trail, is_via_ref, is_name_map=is_name_map)
         target = unquote(ref[1:])
         try:
@@ -219,19 +218,17 @@ def find_pointers(
     *,
     name_maps: frozenset[str] = frozenset(),
     units: frozenset[str] = frozenset(),
-    follow: bool = True,
 ) -> list[str]:
     """The pointers into the document of what the JSONPath selects in its reference-transparent view, in the order
     found and without repeats. A reference whose target is on the way down, or was followed already in the unit this
-    evaluation is in, ends the walk there. With `follow` False the view is the document as written.
-    Raises SearchRefused for a path that does not parse or an evaluation over the node limit."""
+    evaluation is in, ends the walk there. Raises SearchRefused for a path that does not parse or an evaluation over the node limit."""
     try:
         compiled = ENVIRONMENT.compile(path)
     except JSONPathError as error:
         token = getattr(error, "token", None)
         position = len(path) if token is None or token.index < 0 else token.index
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
-    view = _View(document, name_maps, units, follow)
+    view = _View(document, name_maps, units)
     root = view.wrap(document, "", set(), frozenset(), is_via_ref=False)
     try:
         return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
@@ -280,7 +277,7 @@ def make_reach(
     for pointer, unit in units.items():
         for edge in unit.edges:
             if edge.type == "ref" and edge.target is not None:
-                reverse.setdefault(table.unit_of(edge.target.partition("#")[2]), set()).add(pointer)
+                reverse.setdefault(table.rows[edge.target.partition("#")[2]][1], set()).add(pointer)
 
     @cache
     def reach(pointer: str) -> tuple[str, ...]:
@@ -382,7 +379,8 @@ class Searcher:
         wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
         absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
         if absent:
-            closest = list_closest(" ".join(map(str, absent)), self.table.list_candidates(str(condition.key)))
+            frequent = self.table.count_values(str(condition.key))[:CANDIDATES]
+            closest = list_closest(" ".join(map(str, absent)), [value for value, _ in frequent])
             raise SearchRefused(
                 f"{name}.{'equals' if condition.equals is not None else 'in'}: {absent!r} does not occur for the key "
                 f"{condition.key!r}; the closest values that do are {closest}"
@@ -446,12 +444,9 @@ class _Pruner:
         cutters = {route: _prepare_cut(text) for route, text in strings.items()}
         lengths = {route: length for route, (length, _) in cutters.items()}
 
-        def cut(path: tuple[str | int, ...], level: int) -> str:
-            return cutters[path][1](level)
-
         def attempt(paths: Sequence[tuple[str | int, ...]], level: int | None) -> JsonValue | None:
             cuts = {
-                path: cut(path, level)
+                path: cutters[path][1](level)
                 for path in paths
                 if level is not None and path in strings and lengths[path] > level
             }

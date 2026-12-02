@@ -17,6 +17,7 @@ from typing import NamedTuple
 from pydantic import JsonValue
 
 from jsonrag import mapping as jsonrag_mapping
+from jsonrag.card import format_text
 from jsonrag.contracts import UnitRecord
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import split_words
@@ -112,7 +113,7 @@ def read_declared(
                 ]
             else:
                 values = [
-                    item if isinstance(item, str) else json.dumps(item)
+                    format_text(item)
                     for item in JSONPATH.findall(part.path, document if part.root == "document" else node)
                 ]
             found += [(name, value, pointer) for value in dict.fromkeys(values) if value]
@@ -288,9 +289,6 @@ class LeafTable:
         self.declared_keys = frozenset(name for name, _, _ in declared)
         logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
 
-    def unit_of(self, pointer: str) -> str:
-        return self.rows[pointer][1]
-
     def _query(self, sql: str, params: Sequence[object] = ()) -> list[tuple[object, ...]]:
         return self._db.execute(sql, params).fetchall()
 
@@ -400,9 +398,6 @@ class LeafTable:
         counts = self.count_values(key, prefix)
         top = counts[:TOP_VALUES]
         return ListedValues(tuple(top), len(counts), sum(count for _, count in counts[TOP_VALUES:]))
-
-    def list_candidates(self, key: str) -> list[str]:
-        return [value for value, _ in self.count_values(key)[:CANDIDATES]]
 
     def read_options(self) -> SearchOptions:
         declared = {name: dict(self.count_values(name)) for name in sorted(self.declared_keys)}

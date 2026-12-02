@@ -11,8 +11,6 @@ from typing import Annotated, Literal, Self
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     JsonValue,
     StrictBool,
@@ -22,6 +20,8 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
+
+from jsonrag.contracts import Frozen
 
 Scalar = StrictBool | StrictInt | StrictFloat | StrictStr
 Bound = StrictInt | StrictFloat | StrictStr
@@ -34,11 +34,7 @@ class SearchRefused(ValueError):
     """The search names something it cannot honour; the message names the argument and what search options allow."""
 
 
-class _Argument(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class Range(_Argument):
+class Range(Frozen):
     min: Bound | None = Field(default=None, description="Inclusive lower bound.")
     max: Bound | None = Field(default=None, description="Inclusive upper bound.")
 
@@ -52,7 +48,7 @@ class Range(_Argument):
         return self
 
 
-class Filter(_Argument):
+class Filter(Frozen):
     """One condition. A key alone, or with `exists`, meets every node with that key (an object or array too); a value
     operator tests the values of the key; a datatype, with or without a key, tests the node's datatype in either
     vocabulary."""
@@ -79,13 +75,13 @@ class Filter(_Argument):
         return self
 
 
-class SearchArguments(_Argument):
+class SearchArguments(Frozen):
     """What search takes, each argument optional, though a search needs a keyword, a JSONPath or a filter."""
 
     keyword: str | None = Field(default=None, description="Words matched in identifier-split keys or values.")
     scope: Scope = "both"
     jsonpath: str | None = Field(default=None, description="An RFC 9535 JSONPath over the document.")
-    filters: list[Filter] = []
+    filters: list[Filter] = Field(default=[])
     within: str | None = Field(default=None, description="An RFC 6901 pointer the search is restricted to.")
     sort: Sort | None = Field(default=None, description="Relevance with a keyword, else document order.")
     limit: Annotated[int, Field(ge=1)] = 10
