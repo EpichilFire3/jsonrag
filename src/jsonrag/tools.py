@@ -7,14 +7,12 @@ document holds at most 20 values, and its calls go to the retriever's methods of
 imports an experiment.
 """
 
-import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal, NamedTuple, Protocol
-from urllib.parse import unquote
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, create_model
+from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
 from jsonrag import pointers
 from jsonrag.contracts import Frozen
@@ -74,10 +72,6 @@ class SchemaTools(Protocol):
     def search_options(self) -> SearchOptions: ...
 
 
-class _Arguments(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
 class _Get(Frozen):
     pointer: str = Field(description="An RFC 6901 pointer, or a reference as written, such as one from a hit.")
 
@@ -96,10 +90,14 @@ class _NoArguments(Frozen):
     pass
 
 
+class _Object(RootModel[dict[str, JsonValue]]):
+    """The arguments of search, whose own JSON Schema checks them."""
+
+
 class _Tool(NamedTuple):
     spec: ToolSpec
     is_measured: bool
-    model: type[BaseModel] | None  # None: the raw dictionary, which search checks against its own JSON Schema
+    model: type[BaseModel]
     run: Callable[[dict[str, JsonValue]], str]
 
 
@@ -151,9 +149,10 @@ def _write_measured_schema(model: type[BaseModel]) -> Schema:
 
 def _write_search_schema(options: SearchOptions) -> Schema:
     """The search arguments' schema. A declared key whose values the document holds at most 20 of gets its own filter
-    variant with those values as an enum, and the datatype argument is an enum when each vocabulary holds at most 20.
-    Every other key stays a plain string. The call is still checked against the schema without enums, so a value that
-    does not occur gets search's error that lists the closest."""
+    variant with those values as an enum. The datatype argument meets either vocabulary, so it lists the datatypes of
+    each vocabulary that holds at most 20, once each, and when another vocabulary is left out pairs that enum with a
+    plain string. Every other key stays a plain string. The call is still checked against the schema without enums, so
+    a value that does not occur gets search's error that lists the closest."""
     schema = _write_schema(SEARCH_SCHEMA)
     filters = _dict(_dict(schema["properties"])["filters"])
     generic = _dict(filters["items"])
@@ -169,9 +168,18 @@ def _write_search_schema(options: SearchOptions) -> Schema:
                 "in": {"type": "array", "items": {"enum": values}, "minItems": 1},
             }
             variants.append({**generic, "properties": own, "required": ["key"]})
-    names = [name for found in options.datatypes.values() for name in found]
-    if names and all(len(found) <= TOP_VALUES for found in options.datatypes.values()):
-        fields["datatype"] = {**_dict(fields["datatype"]), "enum": names}
+    inlined = [found for found in options.datatypes.values() if len(found) <= TOP_VALUES]
+    names: list[JsonValue] = list(dict.fromkeys(name for found in inlined for name in found))
+    if names:
+        datatype = _dict(fields["datatype"])
+        fields["datatype"] = (
+            {**datatype, "enum": names}
+            if len(inlined) == len(options.datatypes)
+            else {
+                "description": datatype["description"],
+                "anyOf": [{"type": "string", "enum": names}, {"type": "string"}],
+            }
+        )
     if variants:
         filters["items"] = {"anyOf": [*variants, generic]}
     return schema
@@ -202,34 +210,49 @@ def _write_values(listed: ListedValues) -> str:
 
 
 def _write_options(options: SearchOptions) -> str:
-    """The sorts, the datatypes and the declared keys, then the other keys by how often they occur, as many as fit
-    OPTIONS_CAP tokens, and the count of those left out."""
-    lines = [f"sorts: {', '.join(options.sorts)}"]
-    lines += [f"datatypes ({name}): {', '.join(found)}" for name, found in options.datatypes.items() if found]
-    for key, counts in options.declared.items():
-        listed = list(counts.items())[:TOP_VALUES]
-        more = f"; {len(counts) - len(listed)} more values, list_values gives them" if len(counts) > len(listed) else ""
-        lines.append(f"filter key {key}: {', '.join(f'{value} ({count})' for value, count in listed)}{more}")
-    lines.append("other keys, most frequent first, with their number of distinct values:")
-
-    def footer(left: int) -> list[str]:
-        if not left:
-            return []
-        return [f"{left} more keys; a keyword over keys finds one, and an unknown key's error lists the five closest."]
-
+    """The sorts, the datatypes and the declared keys, then the other keys by how often they occur, as many values and
+    keys as fit OPTIONS_CAP tokens in that order, with the count of the ones left out. What is always written, a line
+    for each vocabulary and declared key with its count of values left out, is the mapping's size, not the document's,
+    so the cap holds for any document."""
+    first = [(f"datatypes ({name})", list(found), len(found), "") for name, found in options.datatypes.items() if found]
+    first += [
+        (
+            f"filter key {key}",
+            [f"{value} ({count})" for value, count in list(counts.items())[:TOP_VALUES]],
+            len(counts),
+            ", list_values gives them",
+        )
+        for key, counts in options.declared.items()
+    ]
     keys = [f"{key}: {count}" for key, count in options.keys.items()]
-    room = OPTIONS_CAP - count_tokens("\n".join([*lines, *footer(len(keys))]))
-    shown = 0
-    for line in keys:
-        room -= count_tokens("\n" + line)
-        if room < 0:
-            break
-        shown += 1
-    while True:
-        text = "\n".join([*lines, *keys[:shown], *footer(len(keys) - shown)])
-        if shown == 0 or count_tokens(text) <= OPTIONS_CAP:
-            return text
-        shown -= 1
+    total = sum(len(items) for _, items, _, _ in first) + len(keys)
+
+    def write(shown: int) -> str:
+        left = shown
+        lines = [f"sorts: {', '.join(options.sorts)}"]
+        for lead, items, count, hint in first:
+            taken = min(left, len(items))
+            left -= taken
+            more = f"{count - taken} more values{hint}" if count > taken else ""
+            lines.append(f"{lead}: {', '.join(items[:taken])}{'; ' if taken and more else ''}{more}")
+        lines.append("other keys, most frequent first, with their number of distinct values:")
+        lines += keys[:left]
+        if len(keys) > left:
+            lines.append(
+                f"{len(keys) - left} more keys; a keyword over keys finds one, and an unknown key's error lists the five closest."
+            )
+        return "\n".join(lines)
+
+    low, high = 0, min(total, OPTIONS_CAP)  # an item is at least a token
+    while low < high:
+        middle = (low + high + 1) // 2
+        if count_tokens(write(middle)) <= OPTIONS_CAP:
+            low = middle
+        else:
+            high = middle - 1
+    while low and count_tokens(write(low)) > OPTIONS_CAP:  # a longer text is not always more tokens
+        low -= 1
+    return write(low)
 
 
 class Toolbox:
@@ -265,21 +288,21 @@ class Toolbox:
         names = self._mapping.tools
         find = create_model(
             "Find",
-            __base__=_Arguments,
+            __base__=Frozen,
             query=(str, Field(description=f"What the {unit} does, in words.")),
             **{name: (str | None, Field(default=None, description=f.description)) for name, f in names.filters.items()},
         )
         get = create_model(
             "Get",
-            __base__=_Arguments,
+            __base__=Frozen,
             id=(str, Field(description=f"{_article(unit).capitalize()} {unit} id from a list of {plural}.")),
         )
         expand = create_model(
             "Expand",
-            __base__=_Arguments,
+            __base__=Frozen,
             pointer=(str, Field(description="A JSON pointer to a component, as written in a reference.")),
         )
-        search = create_model("Search", __base__=_Arguments, query=(str, Field(description="Words to search for.")))
+        search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
         measured = [
             (names.find, f"Find the {plural} that match a description, best first.", find, self._find),
             (names.get, f"Read one {unit}.", get, self._get),
@@ -297,7 +320,7 @@ class Toolbox:
                     "list_values say which keys and datatypes exist."
                 ),
                 _write_search_schema(options),
-                None,
+                _Object,
                 self._search,
             ),
             (
@@ -360,49 +383,36 @@ class Toolbox:
         tool = self._tools.get(name)
         if tool is None or not (measured if tool.is_measured else schema):
             return ToolAnswer(f"Error: there is no tool named {name}.", True)
-        if tool.is_measured and tool.model is not None:
-            try:  # P3 validated the text itself, so its errors are the model's, not a parser's before it
-                checked = (
-                    tool.model.model_validate_json(arguments)
-                    if isinstance(arguments, str)
-                    else tool.model.model_validate(dict(arguments))
-                )
-            except ValidationError as invalid:
-                return ToolAnswer(f"Error: the arguments of {name} are not valid: {_write_problems(invalid)}", True)
-            given = checked.model_dump()
-        else:
-            try:
-                given = json.loads(arguments) if isinstance(arguments, str) else dict(arguments)
-            except ValueError as invalid:
-                return ToolAnswer(
-                    f"Error: the arguments of {name} are not valid: arguments: Invalid JSON: {invalid}", True
-                )
-            if not isinstance(given, dict):
-                return ToolAnswer(
-                    f"Error: the arguments of {name} are not valid: arguments: must be a JSON object", True
-                )
-            if tool.model is not None:
-                try:
-                    given = tool.model.model_validate(given).model_dump()
-                except ValidationError as invalid:
-                    return ToolAnswer(f"Error: the arguments of {name} are not valid: {_write_problems(invalid)}", True)
+        try:  # P3 validated the text itself, so a measured tool's errors are the model's, not a parser's before it
+            checked = (
+                tool.model.model_validate_json(arguments)
+                if isinstance(arguments, str)
+                else tool.model.model_validate(dict(arguments))
+            )
+        except ValidationError as invalid:
+            return _refuse(name, _write_problems(invalid))
         try:
-            return ToolAnswer(tool.run(given), False)
+            return ToolAnswer(tool.run(checked.model_dump()), False)
         except ToolError as refused:
             return ToolAnswer(f"Error: {refused}", True)
         except ValueError as refused:  # a retriever method's refusal, SearchRefused included
             return ToolAnswer(str(refused), True)
+        except (
+            RecursionError,
+            OverflowError,
+        ) as unreadable:  # a value nested too deep, or an integer past sqlite's 64 bits
+            return _refuse(name, str(unreadable))
 
     def _find(self, arguments: dict[str, JsonValue]) -> str:
         """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given."""
         wanted = {name: str(value) for name, value in arguments.items() if name in self._admitted and value}
-        candidates = [
+        candidates = {
             position
             for position, pointer in enumerate(self._primary)
             if all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
-        ]
-        scores = self._index.score_dense(str(arguments["query"])) if candidates else None
-        ranked = [] if scores is None else sorted(candidates, key=lambda place: (-scores[place], place))[:LINES]
+        }
+        order = order_best_first(self._index.score_dense(str(arguments["query"]))) if candidates else []
+        ranked = [position for position in order if position in candidates][:LINES]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
     def _search_text(self, arguments: dict[str, JsonValue]) -> str:
@@ -417,7 +427,7 @@ class Toolbox:
         return f"{pointer} {self._renderer.stub(pointer).text}"
 
     def _get(self, arguments: dict[str, JsonValue]) -> str:
-        pointer = _read_pointer(str(arguments["id"]))
+        pointer = pointers.read_pointer(str(arguments["id"]))
         if pointer not in self._primary_pointers:
             raise ToolError(f"there is no {self._unit} with id {arguments['id']}")
         return self._renderer.get(pointer).text
@@ -432,7 +442,7 @@ class Toolbox:
             if isinstance(node, dict):
                 reference = node.get(REFERENCE)
                 if isinstance(reference, str) and reference.startswith("#"):
-                    found.add(unquote(reference[1:]))
+                    found.add(pointers.read_pointer(reference))
                 pending.extend(node.values())
             elif isinstance(node, list):
                 pending.extend(node)
@@ -442,16 +452,14 @@ class Toolbox:
         """One component as the retriever expands it. Only what a reference points at is answered: any other pointer
         would hand back the whole document or a unit's own render."""
         given = str(arguments["pointer"])
-        pointer = _read_pointer(given)
+        pointer = pointers.read_pointer(given)
         if pointer not in self._components:
             raise ToolError(f"the pointer {given} is not a component {_article(self._unit)} {self._unit} refers to")
         try:
             pointers.resolve(self._document, pointer)
         except LookupError as missing:
             raise ToolError(f"the pointer {given} does not resolve") from missing
-        # P3 headed a component by its pointer; a unit's own header (a component schema is one) is not what it sent, so
-        # the expansion is fitted to the cap under the header it goes out with.
-        return self._renderer.expand(pointer, None, header=f"#{pointer}").text
+        return self._renderer.expand_component(pointer).text
 
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))
@@ -465,14 +473,13 @@ class Toolbox:
         return self._answers.expand(str(arguments["pointer"]), None if depth is None else int(str(depth))).text
 
 
+def _refuse(name: str, problems: str) -> ToolAnswer:
+    return ToolAnswer(f"Error: the arguments of {name} are not valid: {problems}", True)
+
+
 def _write_problems(invalid: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}" for e in invalid.errors())
 
 
 def _article(noun: str) -> str:
     return "an" if noun[:1].lower() in "aeiou" else "a"
-
-
-def _read_pointer(text: str) -> str:
-    """The RFC 6901 pointer of an id or of a reference as written, whose `#` fragment is URI-encoded."""
-    return unquote(text[1:]) if text.startswith("#") else text
