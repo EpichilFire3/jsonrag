@@ -18,7 +18,7 @@ from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import Mapping
 from jsonrag.pointers import escape, resolve
 from jsonrag.serialise import write
-from jsonrag.tokens import ENCODING, count_tokens
+from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
 
 CAP = 4_000  # o200k_base tokens in one render
@@ -341,10 +341,11 @@ class Renderer:
     def cut(self, text: str, fits: Callable[[str], bool]) -> str | None:
         """The start of a string that is over the cap by itself, ending in a marker that gives the tokens cut, as
         long as still fits; None when the string is not over the cap or not even the marker fits."""
-        tokens = ENCODING.encode_ordinary(text)
+        encoding = load_encoding()
+        tokens = encoding.encode_ordinary(text)
         if len(tokens) <= CAP:
             return None
-        starts = ENCODING.decode_with_offsets(tokens)[1]
+        starts = encoding.decode_with_offsets(tokens)[1]
 
         def cut_at(count: int) -> str:
             return f"{text[: starts[count]]}... [{len(tokens) - count} tokens cut]"
