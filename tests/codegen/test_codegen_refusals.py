@@ -25,6 +25,7 @@ NAMES_THE_BROKEN_ENTRY = r"BrokenRetriever|entries\W*1\b|[Ee]ntry\W*[12]\b|line 
 UNPARSABLE_PATH = "$.broken["
 BROKEN_METASCHEMA = "broken.schema.json"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+DRAFT_07 = "http://json-schema.org/draft-07/schema#"
 DRAFT_04 = "http://json-schema.org/draft-04/schema#"
 
 UNUSABLE_ADAPTERS = """
@@ -56,11 +57,11 @@ def list_with_broken_metaschema(project, metaschema):
     return project.list_entries({}, {"class": BROKEN, "metaschema": BROKEN_METASCHEMA})
 
 
-def write_nested_metaschema(project, depth):
-    """Write deep.schema.json, a valid metaschema whose objects are nested this deep. It is written as text, because
-    json.dumps has a recursion limit of its own."""
+def write_nested_metaschema(project, depth, name="deep.schema.json"):
+    """Write a valid metaschema whose objects are nested this deep. It is written as text, because json.dumps has a
+    recursion limit of its own."""
     opening = f'{{"$schema": "{DRAFT_2020_12}", "not": ' + '{"not": ' * (depth - 2)
-    project.write_text("deep.schema.json", opening + "{}" + "}" * (depth - 1))
+    project.write_text(name, opening + "{}" + "}" * (depth - 1))
 
 
 def replace_at(mapping, location, value):
@@ -175,6 +176,73 @@ def test_local_metaschema_with_a_reference_to_an_absent_schema_is_refused(projec
     assert project.read_files() == before
 
 
+@pytest.mark.parametrize(
+    ("metaschema", "failing_part"),
+    [
+        pytest.param(
+            {
+                "$schema": DRAFT_2020_12,
+                "additionalProperties": False,
+                "properties": {"shelf": {"$ref": "#/additionalProperties/foo"}},
+            },
+            "#/additionalProperties/foo",
+            id="pointer-through-a-boolean",
+        ),
+        pytest.param(
+            {
+                "$schema": DRAFT_2020_12,
+                "allOf": [{"type": "object"}],
+                "properties": {"shelf": {"$ref": "#/allOf/foo"}},
+            },
+            "#/allOf/foo",
+            id="word-for-an-array-index",
+        ),
+        pytest.param(
+            {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$dynamicRef": "absent.schema.json#node"}}},
+            "absent.schema.json",
+            id="dynamic-reference",
+        ),
+        # Draft 7 keeps its definitions under definitions, so only the $ref leads to the one under $defs.
+        pytest.param(
+            {
+                "$schema": DRAFT_07,
+                "properties": {"shelf": {"$ref": "#/$defs/shelf"}},
+                "$defs": {"shelf": {"$ref": "absent.schema.json"}},
+            },
+            "absent.schema.json",
+            id="draft-7-definition-under-defs",
+        ),
+        pytest.param(
+            {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "http://[bad"}}},
+            "http://[bad",
+            id="malformed-url",
+        ),
+    ],
+)
+def test_local_metaschema_with_a_reference_that_leads_to_no_schema_is_refused(project, metaschema, failing_part):
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert failing_part in message
+    assert project.read_files() == before
+
+
+def test_reference_in_a_subdirectory_metaschema_is_not_looked_up_beside_the_manifest(project):
+    (project.root / "schemas").mkdir()
+    project.write("shapes.schema.json", {"$schema": DRAFT_2020_12, "type": "string"})
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json"}}}
+    project.write(f"schemas/{BROKEN_METASCHEMA}", metaschema)
+    manifest = project.list_entries({}, {"class": BROKEN, "metaschema": f"schemas/{BROKEN_METASCHEMA}"})
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert "shapes.schema.json" in message
+    assert project.read_files() == before
+
+
 def test_local_metaschema_with_a_reference_to_an_unparsable_file_is_refused(project):
     project.write_text("shapes.schema.json", '{"type": ')
     metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json"}}}
@@ -184,6 +252,52 @@ def test_local_metaschema_with_a_reference_to_an_unparsable_file_is_refused(proj
     assert BROKEN in message
     assert "shapes.schema.json" in message
     assert project.read_files() == before
+
+
+def test_local_metaschema_with_a_reference_to_a_file_holding_a_list_is_refused(project):
+    project.write("shapes.schema.json", [{"type": "string"}])
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert "shapes.schema.json" in message
+    assert project.read_files() == before
+
+
+@pytest.mark.parametrize(
+    "depth",
+    [
+        pytest.param(sys.getrecursionlimit() + 1, id="one-over-the-limit"),
+        pytest.param(100_000, id="far-over-the-limit"),
+    ],
+)
+def test_local_metaschema_with_a_reference_to_a_file_nested_too_deeply_is_refused(project, depth):
+    write_nested_metaschema(project, depth)
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "deep.schema.json"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    before = project.read_files()
+    message = read_refusal(manifest)
+    assert BROKEN in message
+    assert BROKEN_METASCHEMA in message
+    assert "deep.schema.json" in message
+    assert project.read_files() == before
+
+
+def test_refusal_of_an_unreadable_referenced_file_says_why(project):
+    """The manifest, the metaschema and the reference stay the same, so only the reason can tell the messages apart."""
+    metaschema = {"$schema": DRAFT_2020_12, "properties": {"shelf": {"$ref": "shapes.schema.json"}}}
+    manifest = list_with_broken_metaschema(project, metaschema)
+    absent = read_refusal(manifest)
+    project.write_text("shapes.schema.json", '{"type": ')
+    unparsable = read_refusal(manifest)
+    project.write("shapes.schema.json", [{"type": "string"}])
+    holding_a_list = read_refusal(manifest)
+    write_nested_metaschema(project, 100_000, "shapes.schema.json")
+    nested_too_deeply = read_refusal(manifest)
+    messages = [absent, unparsable, holding_a_list, nested_too_deeply]
+    assert len(set(messages)) == len(messages), messages
 
 
 def test_unknown_url_a_local_metaschema_refers_to_is_refused_without_the_network(project, no_hosted_endpoint):

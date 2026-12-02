@@ -11,6 +11,7 @@ from jsonrag.codegen import write_retrievers
 
 OAS_3_1 = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+DRAFT_07 = "http://json-schema.org/draft-07/schema#"
 DRAFT_04 = "http://json-schema.org/draft-04/schema#"
 
 LENIENT_ADAPTER = """
@@ -90,9 +91,19 @@ def test_class_is_bound_to_a_metaschema_in_a_local_file(project, import_file, ki
             },
             id="reference-within-the-file",
         ),
-        # Neither $ref here is a reference: one is a property's name, the other is data.
+        # A value of dependencies is a schema or a list of property names.
+        pytest.param(
+            {"$schema": DRAFT_07, "dependencies": {"shelf": {"required": ["room"]}, "room": ["book"]}},
+            id="draft-7-dependencies-of-both-kinds",
+        ),
+        # No $ref here is a reference: the first is a property's name, the others are data.
         pytest.param({"$schema": DRAFT_2020_12, "properties": {"$ref": {"type": "string"}}}, id="property-named-ref"),
         pytest.param({"$schema": DRAFT_2020_12, "const": {"$ref": "absent.schema.json"}}, id="constant-holding-ref"),
+        pytest.param({"$schema": DRAFT_2020_12, "enum": [{"$ref": "absent.schema.json"}]}, id="enum-holding-ref"),
+        pytest.param({"$schema": DRAFT_2020_12, "default": {"$ref": "absent.schema.json"}}, id="default-holding-ref"),
+        pytest.param(
+            {"$schema": DRAFT_2020_12, "examples": [{"$ref": "absent.schema.json"}]}, id="examples-holding-ref"
+        ),
     ],
 )
 def test_class_is_bound_to_a_valid_local_metaschema_with_no_outside_reference(project, import_file, metaschema):
@@ -115,6 +126,16 @@ def test_reference_in_a_local_metaschema_resolves_without_the_network(
     metaschema = {"$schema": DRAFT_2020_12, "title": "Recipe shelf", "properties": {"shelf": {"$ref": reference}}}
     project.write("referring.schema.json", metaschema)
     module = import_file(write_retrievers(project.list_entries({"metaschema": "referring.schema.json"})))
+    assert module.KitchenRetriever.metaschema["title"] == "Recipe shelf"
+
+
+def test_reference_in_a_subdirectory_metaschema_resolves_to_the_file_beside_it(project, import_file):
+    (project.root / "schemas").mkdir()
+    project.write("schemas/shapes.schema.json", {"$schema": DRAFT_2020_12, "type": "string"})
+    reference = {"$ref": "shapes.schema.json"}
+    metaschema = {"$schema": DRAFT_2020_12, "title": "Recipe shelf", "properties": {"shelf": reference}}
+    project.write("schemas/kitchen.schema.json", metaschema)
+    module = import_file(write_retrievers(project.list_entries({"metaschema": "schemas/kitchen.schema.json"})))
     assert module.KitchenRetriever.metaschema["title"] == "Recipe shelf"
 
 
