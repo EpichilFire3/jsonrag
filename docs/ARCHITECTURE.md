@@ -50,7 +50,7 @@ Modules are listed at module level, not file level.
   equal what it writes; `retriever` the base of every generated class, whose constructor takes a path or the document's text, parses it
   (`document`: the loader's caps, and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
-  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; a document too deep to walk is
+  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
   through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
