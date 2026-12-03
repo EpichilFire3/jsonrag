@@ -45,8 +45,11 @@ def _write_json(part: JsonPart, node: JsonValue) -> str:
 def write_views(renderer: Renderer, pointer: str) -> tuple[str, ...]:
     """One text per view of the mapping, in its order, for the unit at the pointer: a line per part that has a value.
     A part reads the unit with its inherited lists copied in (Renderer.read) and each reference replaced by its target, one hop deep
-    (a view path reaches a referenced parameter's name, never further); a json part reads it with references as written."""
+    (a view path reaches a referenced parameter's name, never further); a json part reads it with references as written.
+    A field unit has the one view of its name and what its list render shows."""
     unit = renderer.units[pointer]
+    if (field := renderer.read_field(pointer)) is not None:
+        return (f"{unit.display_name}\n{write(field, 'minified')}",)
     own, _ = renderer.read(pointer)
     expansion = renderer.expand_tree(own, pointer, 1)
     transparent = own if expansion is None else expansion.tree
