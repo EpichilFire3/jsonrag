@@ -56,6 +56,30 @@ def is_definition(document):
     return isinstance(document, dict) and document.get("kind") == "CustomResourceDefinition"
 
 
+def count_request_items(items):
+    """The request items of a Postman item list, folders walked: the entries that hold `request` (the primary units,
+    Behaviour 3's table "Postman 2.1 | request item")."""
+    return sum(
+        1 if "request" in entry else count_request_items(entry.get("item") or [])
+        for entry in items
+        if isinstance(entry, dict)
+    )
+
+
+def first_request_position(items, prefix=()):
+    """The item indexes, outermost first, of the first request item in document order, or None."""
+    for position, entry in enumerate(items):
+        if not isinstance(entry, dict):
+            continue
+        here = (*prefix, position)
+        if "request" in entry:
+            return here
+        found = first_request_position(entry.get("item") or [], here)
+        if found is not None:
+            return found
+    return None
+
+
 def workload_paths(main_checkout):
     return [main_checkout / WORKLOAD / name for name in WORKLOAD_FILES]
 

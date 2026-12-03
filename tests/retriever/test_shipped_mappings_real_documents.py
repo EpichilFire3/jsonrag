@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from computed_answer_gold import find_leaf_unit_field
 from shipped_fixtures import (
     COLLECTION_SUFFIX,
     POSTMAN_COLLECTIONS,
@@ -23,10 +24,12 @@ from shipped_fixtures import (
     SARIF_METASCHEMA,
     SBOMS,
     bind_caller_classes,
+    count_request_items,
+    first_request_position,
     is_definition,
-    read_definitions,
     read_json,
     read_stream,
+    read_definitions,
     workload_paths,
 )
 
@@ -37,7 +40,6 @@ from jsonrag.validation import DocumentRefused
 pytestmark = pytest.mark.realdata
 
 BUNDLED_METASCHEMAS = Path(codegen.__file__).parent / "metaschemas"
-SPEC_FIELD = "/spec/versions/0/schema/openAPIV3Schema/properties/spec"
 
 
 @pytest.fixture(scope="module")
@@ -91,7 +93,9 @@ def test_refused_collection_builds_with_shipped_mapping_once_its_fixes_are_appro
     with pytest.raises(DocumentRefused) as refusal:
         build(caller_classes.postman, path)
     retriever = build(caller_classes.postman, path, fixes=list_proposed_fixes(refusal.value))
-    assert retriever.aggregate(jsonpath="$.item[*]").units == len(read_json(path)["item"])
+    # The units under the top-level items are the request items, folders walked (requirement 55: a folder holding
+    # primary units counts in each of them).
+    assert retriever.aggregate(jsonpath="$.item[*]").units == count_request_items(read_json(path)["item"])
 
 
 @pytest.mark.parametrize("position", [pytest.param(0, id="keycloak"), pytest.param(1, id="juice-shop")])
@@ -147,12 +151,6 @@ def first_with_results(main_checkout):
     pytest.fail("neither SARIF log has a result in its first run")
 
 
-def has_spec_field(definition):
-    """Whether the first version's schema of a CRD has a property `spec` that is a schema."""
-    schema = definition["spec"]["versions"][0].get("schema", {}).get("openAPIV3Schema", {})
-    return isinstance(schema.get("properties", {}).get("spec"), dict)
-
-
 @pytest.fixture(scope="module")
 def representatives(build, caller_classes, main_checkout, crd_set):
     """One built retriever per format, with a place the test searches, the hits expected there, the aggregation it asks
@@ -160,14 +158,22 @@ def representatives(build, caller_classes, main_checkout, crd_set):
     collection = next(path for path in list_collections(main_checkout) if path.name not in REFUSED_COLLECTIONS)
     sbom = main_checkout / SBOMS[0]
     sarif_path, sarif_log = first_with_results(main_checkout)
-    with_spec = [definition for definition in read_definitions(main_checkout) if has_spec_field(definition)]
+    items = read_json(collection)["item"]
+    request_position = first_request_position(items)
+    if request_position is None:
+        pytest.fail(f"{collection.name} holds no request item")
+    # A folder holding request items counts in each of them (requirement 55), so the search is at a request item, which
+    # is a hit itself; the aggregation counts the request items under the top-level items, folders walked.
+    request_path = "".join(f".item[{position}]" for position in request_position)
+    request_pointer = "".join(f"/item/{position}" for position in request_position)
+    crd_path, crd_pointer = find_leaf_unit_field(read_definitions(main_checkout))
     return {
         "postman": SimpleNamespace(
             retriever=build(caller_classes.postman, collection),
-            jsonpath="$.item[0]",
-            hits=["/item/0"],
+            jsonpath=f"${request_path}",
+            hits=[request_pointer],
             aggregate={"jsonpath": "$.item[*]"},
-            units=len(read_json(collection)["item"]),
+            units=count_request_items(items),
         ),
         "cyclonedx": SimpleNamespace(
             retriever=build(CycloneDX15Retriever, sbom),
@@ -183,11 +189,11 @@ def representatives(build, caller_classes, main_checkout, crd_set):
             aggregate={"jsonpath": "$.runs[*].results[*]"},
             units=sum(len(run.get("results") or []) for run in sarif_log["runs"]),
         ),
-        # Every CRD's `spec` is a field unit: a field of the first level has no field above it (Behaviour 22).
+        # A field unit that holds no other field unit is a hit itself (requirement 55); its place is unique in the set.
         "crd": SimpleNamespace(
             retriever=crd_set,
-            jsonpath="$.spec.versions[0].schema.openAPIV3Schema.properties.spec",
-            hits=[SPEC_FIELD] * len(with_spec),
+            jsonpath=crd_path,
+            hits=[crd_pointer],
             aggregate={},
             units=10_227,
         ),

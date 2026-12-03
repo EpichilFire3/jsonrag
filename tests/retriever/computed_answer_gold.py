@@ -15,6 +15,9 @@ Rulings the gold rests on (each is in the ledger with its cost):
   and its values belong to the nearest unit field above it.
 - A SARIF result links to the rule whose `id` is its `ruleId`; a CycloneDX component links to each component its
   dependency entry lists in `dependsOn` (Behaviour 11's links, the format's own references).
+- A search at a CRD field that has unit fields below it answers with those units (requirement 55), so such a field is
+  left out of the lookups; a SARIF taxonomy-only log is asked about its taxa, and group, list_values and filters only
+  for keys the log holds.
 - A percentile is the nearest rank over the values in code-point order for strings (Behaviour 26).
 """
 
@@ -278,17 +281,19 @@ def sarif_questions(label, document, size):
         )
         for value in sorted(levels)
     ]
-    for key in ("ruleId", "level"):
-        fixed.append(
-            Question(
-                "group",
-                label,
-                "aggregate",
-                {"jsonpath": RESULTS, "group": key},
-                "groups",
-                grouping([{result[key]} if isinstance(result.get(key), str) else set() for _, result in results]),
-            )
+    # A group, a list of values or a filter is asked only for a key the log holds: a key it lacks is refused.
+    fixed += [
+        Question(
+            "group",
+            label,
+            "aggregate",
+            {"jsonpath": RESULTS, "group": key},
+            "groups",
+            grouping([{result[key]} if isinstance(result.get(key), str) else set() for _, result in results]),
         )
+        for key in ("ruleId", "level")
+        if any(isinstance(result.get(key), str) for _, result in results)
+    ]
     if rule_ids:
         values = [result["ruleId"] for _, result in results if isinstance(result.get("ruleId"), str)]
         fixed.append(
@@ -304,6 +309,7 @@ def sarif_questions(label, document, size):
     fixed += [
         Question("count", label, "list_values", {"key": key}, "listed", count_key_values(document, key))
         for key in ("ruleId", "level", "uri")
+        if count_key_values(document, key)
     ]
     fixed += sarif_link_questions(label, results, rules, list_descriptor_ids(document))
     ids = count_key_values(document, "id")
@@ -313,6 +319,12 @@ def sarif_questions(label, document, size):
         for pointer, rule in rules
         if isinstance(rule.get("id"), str) and ids[json.dumps(rule["id"])] == 1
     ]
+    # A taxonomy-only log has no result or rule: its units are the taxa, reporting descriptors like the rules.
+    by_taxon = [
+        Question("lookup", label, "search", {"filters": [{"key": "id", "equals": taxon["id"]}]}, "pointers", [pointer])
+        for pointer, taxon in list_taxa(document)
+        if isinstance(taxon.get("id"), str) and ids[json.dumps(taxon["id"])] == 1
+    ]
     by_message = [
         Question("lookup", label, "search", {"filters": [{"key": "text", "equals": result["message"]["text"]}]},
                  "pointers", [pointer])
@@ -320,7 +332,49 @@ def sarif_questions(label, document, size):
         if isinstance((result.get("message") or {}).get("text"), str)
         and texts[json.dumps(result["message"]["text"])] == 1
     ]
-    return fill(fixed, interleave(by_rule, by_message), size)
+    return fill(fixed, interleave(by_rule, by_taxon, by_message), size)
+
+
+def sarif_set_questions(logs, total):
+    """`total` questions over the (label, document) logs, as (position of the log, question) pairs in log order. A
+    taxonomy-only log (no result) is asked for its own pool, at most its equal share; the logs of results are given
+    what it cannot fill, so the set is `total` questions."""
+    asked = {
+        position: sarif_questions(label, document, total // len(logs))
+        for position, (label, document) in enumerate(logs)
+        if not list_results(document)
+    }
+    others = [position for position in range(len(logs)) if position not in asked]
+    remaining = total - sum(len(questions) for questions in asked.values())
+    for turn, position in enumerate(others):
+        share = remaining // (len(others) - turn)
+        label, document = logs[position]
+        asked[position] = sarif_questions(label, document, share)
+        remaining -= len(asked[position])
+    return [(position, question) for position in sorted(asked) for question in asked[position]]
+
+
+def list_taxa(document):
+    """Each taxon of the log with its pointer: the `taxa` of the driver, of each extension and of each run taxonomy."""
+    found = []
+    for run_position, run in enumerate(document.get("runs") or []):
+        tool = run.get("tool") or {}
+        components = [(f"/runs/{run_position}/tool/driver", tool.get("driver") or {})]
+        components += [
+            (f"/runs/{run_position}/tool/extensions/{position}", component)
+            for position, component in enumerate(tool.get("extensions") or [])
+        ]
+        components += [
+            (f"/runs/{run_position}/taxonomies/{position}", component)
+            for position, component in enumerate(run.get("taxonomies") or [])
+        ]
+        for base, component in components:
+            found += [
+                (f"{base}/taxa/{position}", taxon)
+                for position, taxon in enumerate(component.get("taxa") or [])
+                if isinstance(taxon, dict)
+            ]
+    return found
 
 
 def sarif_link_questions(label, results, rules, descriptor_ids, per_direction=5):
@@ -459,6 +513,32 @@ def version_fields(definition, position):
     return root, mark_units(list_fields(schema, root, path))
 
 
+def list_holding(fields):
+    """The ids of the fields that have a unit field below them: a search at such a field answers with the units it holds,
+    not with the field (requirement 55)."""
+    holding = set()
+    for field in fields:
+        if field.is_unit:
+            ancestor = field.parent
+            while ancestor is not None:
+                holding.add(id(ancestor))
+                ancestor = ancestor.parent
+    return holding
+
+
+def find_leaf_unit_field(definitions):
+    """The path and pointer of the first unit field, in file order, that holds no other unit field and whose path no
+    other field of the first version of any definition has: a search at that path is that unit alone."""
+    versions = [found for found in (version_fields(definition, 0) for definition in definitions) if found is not None]
+    paths = Counter(field.jsonpath for _, fields in versions for field in fields)
+    for _, fields in versions:
+        holding = list_holding(fields)
+        for field in fields:
+            if field.is_unit and id(field) not in holding and paths[field.jsonpath] == 1:
+                return field.jsonpath, field.pointer
+    raise ValueError("no unit field of the definitions holds no other unit and has a path of its own")
+
+
 def crd_questions(named_definitions, size):
     """`size` questions about a set of CRDs, given as (document name, definition) pairs; pointers are
     `<document>#<pointer>`."""
@@ -495,7 +575,10 @@ def crd_questions(named_definitions, size):
                          (len(formats), nearest_rank(formats)))
             )
         every_field += [(name, field) for field in fields]
-        lookup_pools.append([(name, field) for field in fields if 2 <= field.level <= 4])
+        # A lookup at a field that has unit fields below it answers with those units (requirement 55), so it leaves the
+        # pool; every other field is a unit or lies inside one, and the lookup answers with that unit.
+        holding = list_holding(fields)
+        lookup_pools.append([(name, field) for field in fields if 2 <= field.level <= 4 and id(field) not in holding])
     definitions = [definition for _, definition in named_definitions]
     for key in ("kind", "plural", "scope", "group"):
         counted = Counter()
