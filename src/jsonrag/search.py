@@ -56,6 +56,19 @@ class _OverLimit(Exception):
     pass
 
 
+def _read_reference(document: JsonValue, value: dict[str, JsonValue]) -> tuple[str, str, JsonValue] | None:
+    """The `$ref` as written, the pointer it names and the node there, for an object that holds a local reference that
+    resolves; None for any other object, which is plain data."""
+    ref = value.get("$ref")
+    if not isinstance(ref, str) or not ref.startswith("#"):
+        return None
+    target = unquote(ref[1:])
+    try:
+        return ref, target, resolve(document, target)
+    except LookupError:
+        return None
+
+
 class _View:
     """One evaluation's lazy reference-transparent view. It holds the nodes counted so far, which is what the limit is
     over, and the revisit sets of the units it has entered."""
@@ -90,14 +103,10 @@ class _View:
             seen = {}
         if isinstance(value, list):
             return _List(self, value, pointer, seen, trail, is_via_ref)
-        ref = value.get("$ref")
-        if is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
+        reference = None if is_name_map else _read_reference(self.document, value)
+        if reference is None:
             return _Dict(self, value, pointer, seen, trail, is_via_ref, is_name_map=is_name_map)
-        target = unquote(ref[1:])
-        try:
-            node = resolve(self.document, target)
-        except LookupError:
-            return _Dict(self, value, pointer, seen, trail, is_via_ref)
+        ref, target, node = reference
         if target in trail or seen.setdefault(target, pointer) != pointer:
             marker = {"$circular" if target in trail else "$seen": ref}
             return _Dict(self, marker, pointer, seen, trail, is_via_ref, is_marker=True)
@@ -231,27 +240,57 @@ def _list_members(node: JsonValue) -> Iterator[tuple[str | int, JsonValue]]:
     return iter(node.items() if isinstance(node, dict) else ())
 
 
-def _find_named(document: JsonValue, name: str) -> list[str]:
-    """The pointers of the members called `name` at any depth of the document, in document order. A reference shows its
-    target's own places, which a walk of the whole document reaches anyway, and the revisit rule only drops repeats of a
-    place; the walk over the view costs 36 seconds on Stripe for the same places. Not recursive, so no depth refuses
-    it."""
-    found: list[str] = []
-    stack = [("", _list_members(document))]
+def _find_end(document: JsonValue, value: dict[str, JsonValue]) -> str | None:
+    """The pointer where the chain of references that `value` starts ends, when it ends at an object or an array; None
+    for a value that is not a reference, one that does not resolve, and a chain that leads back to a reference it has
+    followed."""
+    followed: set[str] = set()
+    end = None
+    while isinstance(value, dict) and (reference := _read_reference(document, value)) is not None:
+        _, end, value = reference
+        if end in followed:
+            return None
+        followed.add(end)
+    return end if isinstance(value, dict | list) else None
+
+
+def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> list[str]:
+    """The pointers of the members called `name` at any depth of the document, each once, in the document order of the
+    pointers. As in the view, a reference that navigates is not a member and a member whose value is one is given by the
+    pointer where its chain ends, and an x- value is opaque (a reference in it is plain data) and a name map's keys are
+    names. The document is walked once: the walk over the view takes 36 seconds on Stripe, because every unit expands
+    the components it reaches again. Not recursive, so no depth or node count refuses it."""
+    order = {"": 0}  # the document order of every object and array, and of each member given at its own place
+    given: list[str] = []
+    stack = [("", document, _list_members(document), False, False)]
     while stack:
-        pointer, members = stack[-1]
+        pointer, node, members, is_name_map, is_opaque = stack[-1]
         for key, value in members:
             is_container = isinstance(value, dict | list)
-            if is_container or key == name:
-                place = f"{pointer}/{escape(str(key))}"
-                if key == name:
-                    found.append(place)
-                if is_container:
-                    stack.append((place, _list_members(value)))
-                    break
+            if not (is_container or key == name):
+                continue
+            place = f"{pointer}/{escape(str(key))}"
+            is_value_opaque = is_opaque or (isinstance(key, str) and key.startswith("x-") and not is_name_map)
+            is_value_map = isinstance(value, dict) and not is_value_opaque and key in name_maps and not is_name_map
+            order.setdefault(place, len(order))
+            if key == name and not (
+                key == "$ref"
+                and isinstance(node, dict)
+                and not (is_name_map or is_opaque)
+                and _read_reference(document, node) is not None
+            ):
+                end = (
+                    _find_end(document, value)
+                    if isinstance(value, dict) and not is_value_opaque and not is_value_map
+                    else None
+                )
+                given.append(place if end is None else end)
+            if is_container:
+                stack.append((place, value, _list_members(value), is_value_map, is_value_opaque))
+                break
         else:
             stack.pop()
-    return found
+    return sorted(dict.fromkeys(given), key=lambda found: order.get(found, len(order)))
 
 
 def find_pointers(
@@ -272,7 +311,7 @@ def find_pointers(
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
     match compiled.segments:
         case (JSONPathRecursiveDescentSegment(selectors=(NameSelector(name=name),)),):
-            return _find_named(document, name)
+            return _find_named(document, name, name_maps)
     view = _View(document, name_maps, units)
     root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
     if isinstance(root, str):  # the library would read a string as JSON text
