@@ -21,7 +21,7 @@ from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, resolve, unescape
-from jsonrag.render import CAP, NODE_CAP, walk_breadth_first
+from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
 from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
@@ -504,9 +504,9 @@ class Searcher:
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
-        header = self.source.write_header(unit)
-        tree, is_pruned = _Pruner(self.source.document, unit, header).prune(list(dict.fromkeys(targets)))
-        text = f"{header}\n{write(tree)}" if header else write(tree)
+        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit))
+        tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
+        text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
         return SearchHit(
             pointer=unit,
             matches=tuple(match.pointer for match in matches),
@@ -560,7 +560,12 @@ class _Pruner:
         kept = self._find_prefix(routes, attempt)
         level = self._find_level(routes[:kept], attempt, longest)
         tree = attempt(routes[:kept], level or 0)
-        return (self._build([], {}) if tree is None else tree), True
+        if tree is None:  # not even the unit's shell fits beside the header, which is then cut as a long string is
+            tree = self._build([], {})
+            cut = Renderer.cut(self.header, lambda text: count_tokens(f"{text}\n{write(tree)}") <= CAP, is_forced=True)
+            assert cut is not None, "a cut header and the unit's shell fit the cap"
+            self.header = cut
+        return tree, True
 
     @staticmethod
     def _find_level(

@@ -557,7 +557,8 @@ class Renderer:
             header = cut
         return self.render(pointer, header, tree, is_pruned=True)
 
-    def cut(self, text: str, fits: Callable[[str], bool], is_forced: bool = False) -> str | None:
+    @staticmethod
+    def cut(text: str, fits: Callable[[str], bool], is_forced: bool = False) -> str | None:
         """The start of a string that is over the cap by itself, ending in a marker that gives the tokens cut, as
         long as still fits; None when the string is not over the cap (unless `is_forced`: a header that is under it
         but leaves no room for the tree) or not even the marker fits."""
