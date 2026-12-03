@@ -32,6 +32,7 @@ UNQUOTED_RATIO = 0.75
 PREFIX = 40_000  # characters, about 10,000 tokens of JSON
 PREFIX_MARGIN = 8  # tokens: a cut can split one pretoken
 _RUNS = re.compile(r"[^\s!-/:-@\[-`{-~]+").findall
+_HAS_ALNUM = re.compile(r"[^\W_]").search
 
 
 @dataclass(frozen=True)
@@ -84,13 +85,14 @@ class _Expansion(NamedTuple):
 
 
 def _floor_text(text: str) -> int:
-    """A lower bound of the o200k_base tokens in a string or key. The pre-tokenizer ends a token at a space or an ASCII
-    punctuation mark, so no token holds characters from two runs between those, except that a contraction ('s, 't,
-    're, 've, 'm, 'll, 'd) joins the run after an apostrophe to the run before it. A run is cut only there, never at
-    another character: `\\w` stops at the combining marks of Thai, Devanagari and Arabic, which the tokenizer keeps
-    inside a word, and the runs it counted there were more than the tokens. A string with a run has at least one
-    token."""
-    runs = len(_RUNS(text))
+    """A lower bound of the o200k_base tokens in a string or key. A run is a stretch with no space and no ASCII
+    punctuation mark that holds a letter or a digit. No token holds the letters or digits of two runs, except that a
+    contraction ('s, 't, 're, 've, 'm, 'll, 'd) joins the run after an apostrophe to the run before it. A stretch with
+    no letter or digit counts nothing: one token can hold two of them (one token is two CJK brackets with a comma
+    between them). A run is not cut at another character: `\\w` stops at the combining marks of Thai, Devanagari and
+    Arabic, which the tokenizer keeps inside a word, and the runs it counted there were more than the tokens. A string
+    with a run has at least one token."""
+    runs = sum(1 for run in _RUNS(text) if _HAS_ALNUM(run))
     return max(runs - text.count("'"), 1) if runs else 0
 
 
@@ -100,7 +102,8 @@ def _floor_scalar(value: JsonValue) -> int:
 
 def _floor_tokens(value: JsonValue) -> int:
     """A lower bound of the tokens in the value's text, in any notation: the bound of each scalar and each key. The
-    text between two scalars or keys (a colon, a comma, a bracket, a quote) holds no letter or digit."""
+    text between two scalars or keys (a colon, a comma, a bracket, a quote) holds only spaces and ASCII punctuation,
+    which no token of letters or digits crosses."""
     if isinstance(value, dict):
         return sum(_floor_text(key) + _floor_tokens(item) for key, item in value.items())
     if isinstance(value, list):
