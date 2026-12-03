@@ -47,8 +47,11 @@ Modules are listed at module level, not file level.
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
   its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
-  equal what it writes; `retriever` the base of every generated class, whose constructor takes a path or the document's text, parses it
-  (`document`: the loader's caps, and the text of each number or boolean kept, which the legacy loader drops), checks its
+  equal what it writes; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
+  them (a list, or a YAML stream of several documents: `document_set` gives a set's nodes the ids `<document>#<pointer>`,
+  routes every call by pointer to its document and merges direct search over them; the mapping's `recognition` skips and
+  lists the documents that are not its own), parses each
+  (`document`: the caps, given as arguments, and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
