@@ -151,7 +151,7 @@ class Retriever:
         self, document: Path | str | bytes | Sequence[Path | str | bytes], caps: Caps
     ) -> tuple[list[ParsedDocument], bool]:
         """The documents given and whether they are a set. Two of one name are refused: a result could not say which."""
-        is_single = isinstance(document, Path | str | bytes)
+        is_single = not isinstance(document, Sequence) or isinstance(document, str | bytes)
         sources = [document] if is_single else list(document)
         if not sources:
             raise ValueError("a set needs at least one document, and the list is empty")
