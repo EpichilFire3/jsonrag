@@ -201,6 +201,13 @@ class DocumentVersion(_Written):
     )
 
 
+class Recognition(_Written):
+    path: JsonPath = Field(description="Where a document states what it is, such as a Kubernetes `kind`.")
+    pattern: Annotated[str, AfterValidator(_check_pattern)] = Field(
+        description="A regular expression the whole value matches in a document of this mapping."
+    )
+
+
 class FilterArgument(_Written):
     description: str
     value: NamePart = Field(description="The value of a unit that the argument is compared with.")
@@ -232,6 +239,9 @@ class Mapping(Contract):
     text_keys: tuple[str, ...] = Field(description="Keys whose strings are leaf class T. Any other value is V.")
     component_schemas: ComponentSchemas | None = None
     version: DocumentVersion | None = Field(default=None, description="Null when no version is checked.")
+    recognition: Recognition | None = Field(
+        default=None, description="Null when every document is one of this mapping's; in a set the others are skipped."
+    )
     tools: MeasuredTools
 
     @model_validator(mode="after")
