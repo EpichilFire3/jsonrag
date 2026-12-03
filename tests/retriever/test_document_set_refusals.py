@@ -16,8 +16,10 @@ from document_set_fixtures import (
     build_recognising_class,
     describe,
     describe_kind,
+    enter_specs,
     write_bytes,
     write_document,
+    write_stream,
 )
 
 from jsonrag.failures import FixRefused
@@ -30,9 +32,7 @@ OTHER_KIND = {"x-kind": "Orders", "count": 3}
 
 @pytest.fixture
 def specs(tmp_path, monkeypatch):
-    """The test's directory as the working directory, with an empty specs/ in it."""
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "specs").mkdir()
+    enter_specs(tmp_path, monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -221,25 +221,45 @@ def test_default_byte_cap_applies_to_each_document_of_a_set(specs):
     assert (refusal.value.cap, refusal.value.limit) == ("bytes", DEFAULT_CAPS.bytes)
 
 
-def describe_many_operations(count):
-    operation = {"get": {"responses": {"200": {"description": "Pets"}}}}
-    return {
-        "openapi": "3.0.3",
-        "info": {"title": "Many", "version": "1.0.0"},
-        "paths": {f"/{number}": operation for number in range(count)},
-    }
+def test_documents_of_a_stream_each_under_the_byte_limit_build_though_the_stream_is_over_it(specs):
+    pets = describe("Pets", "/pets", "adoption desk")
+    orders = describe("Orders", "/orders", "shipping desk")
+    sizes = [len(json.dumps(document).encode()) for document in (pets, orders)]
+    # Room for a separator or a newline around the larger document, and still under the two together.
+    limit = max(sizes) + 20
+    stream = write_stream("pair.yaml", pets, orders)
+    assert stream.stat().st_size > limit
+    hits = OpenAPI30Retriever(stream, max_bytes=limit).search("desk")
+    assert {hit.pointer.rpartition("#")[2] for hit in hits} == {"/paths/~1pets/get", "/paths/~1orders/get"}
 
 
-def test_primary_units_are_counted_over_the_set(specs):
-    # Each document is under the unit cap; the two together are over it.
-    half = DEFAULT_CAPS.units // 2 + 1
-    documents = [
-        write_document("first.json", describe_many_operations(half)),
-        write_document("second.json", describe_many_operations(half)),
-    ]
+def test_document_of_a_stream_over_the_byte_limit_refuses_the_set_naming_the_stream(specs):
+    small = describe("Pets", "/pets", "adoption desk")
+    large = describe("Orders", "/orders", "shipping desk " + "x" * 700)
+    stream = write_stream("pair.yaml", small, large)
     with pytest.raises(CapError) as refusal:
-        OpenAPI30Retriever(documents)
-    assert (refusal.value.cap, refusal.value.limit) == ("units", DEFAULT_CAPS.units)
+        OpenAPI30Retriever(stream, max_bytes=600)
+    assert (refusal.value.cap, refusal.value.limit, list_missing(str(refusal.value), "specs/pair.yaml")) == (
+        "bytes",
+        600,
+        [],
+    )
+
+
+@pytest.mark.parametrize(
+    ("tool", "pointer"),
+    [
+        pytest.param("get", "/paths/~1pets/get", id="get"),
+        pytest.param("expand", "/paths/~1pets/get", id="expand"),
+    ],
+)
+def test_tool_call_on_a_set_with_a_pointer_of_no_document_gives_the_error_the_method_words(specs, tool, pointer):
+    retriever = OpenAPI30Retriever(write_pair())
+    with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")) as refusal:
+        getattr(retriever, tool)(pointer)
+    # Failure 41 for the call a tool wraps: an answer with is_error set, worded as the method words its error.
+    answer = retriever.call_tool(tool, {"pointer": pointer}, measured=False, schema=True)
+    assert tuple(answer) == (str(refusal.value), True)
 
 
 def describe_undecided(title, path, summary, deprecated):
@@ -274,8 +294,9 @@ def read_failure(failure):
 
 
 def read_set_applications(retriever):
-    """(document, pointer within it, original) of every coercion diagnostic, sorted. Ruling 9: the pointer is read
-    after any `<document>#`, since a JSON pointer here holds no `#`."""
+    """(document, pointer within it, original) of every coercion diagnostic, sorted. The spec says a diagnostic carries
+    its document's name, and the field `document` does; the pointer is read after any `<document>#`, which a JSON
+    pointer here never holds, so it does not matter whether the pointer repeats the name."""
     entries = [entry for entry in retriever.diagnostics if isinstance(entry, CoercionDiagnostic)]
     return sorted((entry.document, entry.pointer.rpartition("#")[2], entry.original) for entry in entries)
 

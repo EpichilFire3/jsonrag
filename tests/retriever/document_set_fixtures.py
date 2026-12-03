@@ -22,6 +22,12 @@ RECOGNITION = {"path": "$['x-kind']", "pattern": "Pets"}
 SPECS = Path("specs")
 
 
+def enter_specs(tmp_path, monkeypatch):
+    """Make the test's directory the working directory, with an empty specs/ in it."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "specs").mkdir()
+
+
 def describe(title, path, summary):
     """A valid OpenAPI 3.0 document with one GET operation at path."""
     operation = {"summary": summary, "responses": {"200": {"description": "ok"}}}

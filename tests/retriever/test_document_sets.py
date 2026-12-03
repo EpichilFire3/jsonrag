@@ -15,6 +15,7 @@ from document_set_fixtures import (
     build_recognising_class,
     describe,
     describe_kind,
+    enter_specs,
     write_document,
     write_stream,
 )
@@ -29,9 +30,7 @@ COERCIBLE_LIMIT = {"name": "limit", "in": "query", "required": "false", "schema"
 
 @pytest.fixture
 def specs(tmp_path, monkeypatch):
-    """The test's directory as the working directory, with an empty specs/ in it."""
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "specs").mkdir()
+    enter_specs(tmp_path, monkeypatch)
 
 
 @pytest.fixture(scope="module")
@@ -145,7 +144,7 @@ def test_document_of_a_stream_is_named_by_its_path_and_position(specs):
         describe("Orders", "/orders", "shipping desk"),
     )
     hits = OpenAPI30Retriever(stream).search("desk")
-    # The spec names the position, not whether the first is 0 or 1 (Ruling 2).
+    # The spec says a stream's document is named by its position, not whether counting starts at 0 or at 1: accept both.
     assert {hit.pointer for hit in hits} in (
         {"specs/pair.yaml[0]#/paths/~1pets/get", "specs/pair.yaml[1]#/paths/~1orders/get"},
         {"specs/pair.yaml[1]#/paths/~1pets/get", "specs/pair.yaml[2]#/paths/~1orders/get"},
@@ -213,7 +212,7 @@ def test_stream_lists_its_documents_of_another_kind_as_skipped(specs, pets_retri
         describe_kind("Pets", "Stores", "/stores", "adoption fair"),
     )
     retriever = pets_retriever(stream)
-    # The spec names the position, not whether the first is 0 or 1 (Ruling 2).
+    # The spec says a stream's document is named by its position, not whether counting starts at 0 or at 1: accept both.
     assert set(retriever.skipped) in (
         {SkippedDocument(name="specs/install.yaml[1]", found="Orders")},
         {SkippedDocument(name="specs/install.yaml[2]", found="Orders")},
@@ -241,7 +240,7 @@ def test_set_card_gives_the_number_of_documents(specs):
 def test_set_card_has_a_line_for_each_document(specs):
     card = OpenAPI30Retriever(write_four()).card
     lines = card.splitlines()
-    # The spec does not say what a document's line holds; its name or its title identifies it (Ruling 4).
+    # The spec does not say what a document's line holds, so a line holding the document's name or its title counts.
     names_and_titles = [(f"specs/{name}", title) for name, title, _path in FOUR]
     without_a_line = [
         name for name, title in names_and_titles if not any(name in line or title in line for line in lines)
