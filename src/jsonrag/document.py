@@ -7,16 +7,17 @@ text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number o
 import base64
 import hashlib
 import json
+import re
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import JsonValue
 from ruamel.yaml import YAML, YAMLError
 from ruamel.yaml.comments import TaggedScalar
 from ruamel.yaml.constructor import RoundTripConstructor
-from ruamel.yaml.nodes import ScalarNode
+from ruamel.yaml.nodes import Node, ScalarNode
 from ruamel.yaml.scalarbool import ScalarBoolean
 
 from jsonrag import loader
@@ -64,7 +65,19 @@ class ParsedDocument:
 
 
 class _Constructor(RoundTripConstructor):
-    """YAML 1.2's core schema has no timestamp, and JSON no date: a date stays the text it was written as."""
+    """YAML 1.2's core schema has no timestamp, and JSON no date: a date stays the text it was written as. Each
+    document's span in the text is kept, from its first token to its last, with the text, which the reader clears when
+    the stream ends."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.spans: list[tuple[int, int]] = []
+        self.text = ""
+
+    def construct_document(self, node: Node) -> Any:
+        self.text = self.loader.reader.buffer
+        self.spans.append((node.start_mark.index, node.end_mark.index))
+        return super().construct_document(node)
 
     def construct_source_int(self, node: ScalarNode) -> SourceInt:
         return SourceInt(int(super().construct_yaml_int(node)), node.value)
@@ -145,17 +158,33 @@ def _parse_json(raw: bytes) -> object:
     )
 
 
-def _parse_yaml(raw: bytes) -> list[object]:
-    """Every document of the stream, in order: one for a file without `---` separators."""
+def _parse_yaml(raw: bytes, is_measured: bool) -> list[tuple[object, int]]:
+    """Every document of the stream, in order: one for a file without `---` separators. With `is_measured` each comes
+    with its size in bytes, else with 0: only a source over the byte cap needs the sizes."""
     yaml = YAML(typ="rt")
     yaml.Constructor = _Constructor
-    return list(yaml.load_all(raw))
+    documents = list(yaml.load_all(raw))
+    if not is_measured:
+        return [(item, 0) for item in documents]
+    constructor = yaml.constructor
+    return [
+        (item, len(constructor.text[start:end].encode()))
+        for item, (start, end) in zip(documents, constructor.spans, strict=True)
+    ]
+
+
+# Past the byte cap a source is read on only when it plainly is a stream of documents, whose cap is each one's own:
+# a lone document over the cap is refused on the bytes read, before anything is parsed.
+_SEPARATOR = re.compile(rb"\n(---|\.\.\.)(?=\s|$)")
 
 
 def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
     if isinstance(source, Path):
         with source.open("rb") as file:
-            return source.name, file.read(caps.bytes + 1)
+            raw = file.read(caps.bytes + 1)
+            if len(raw) > caps.bytes and _SEPARATOR.search(raw):
+                raw += file.read()
+            return source.name, raw
     if isinstance(source, str | bytes):
         try:
             return "document", source.encode() if isinstance(source, str) else source
@@ -176,21 +205,24 @@ def parse(
 
     Raises LoadError for input that cannot be parsed, encoded or is not an object or an array, and CapError past the
     caps' byte, depth or alias count, or past its unit count, which is the nodes the mapping's unit types select; the
-    byte cap is over the source as read, each cap over each document.
+    caps apply to each document of a stream; a source over the byte cap that is not a stream of documents is refused
+    unparsed.
     """
     name, raw = _read(source, caps)
-    if len(raw) > caps.bytes:
+    if len(raw) > caps.bytes and not _SEPARATOR.search(raw):
         raise CapError(name if label is None else label, "bytes", caps.bytes)
     stream = str(source) if isinstance(source, Path) else name
     name = name if label is None else label
     try:
         if isinstance(source, Path):
-            parsed = [_parse_json(raw)] if source.suffix == ".json" else _parse_yaml(raw)
+            parsed = (
+                [(_parse_json(raw), len(raw))] if source.suffix == ".json" else _parse_yaml(raw, len(raw) > caps.bytes)
+            )
         else:
             try:
-                parsed = [_parse_json(raw)]
+                parsed = [(_parse_json(raw), len(raw))]
             except ValueError:
-                parsed = _parse_yaml(raw)
+                parsed = _parse_yaml(raw, len(raw) > caps.bytes)
     except (ValueError, YAMLError) as error:
         raise LoadError(name, f"cannot be parsed: {error}") from error
     except RecursionError as error:
@@ -198,13 +230,20 @@ def parse(
         raise CapError(name, "depth", caps.depth) from error
     sha256 = hashlib.sha256(raw).hexdigest()
     # An empty part of a stream (a lone `---`, a part of comments) holds no document.
-    parts = [(position, item) for position, item in enumerate(parsed) if item is not None]
+    parts = [(position, item, size) for position, (item, size) in enumerate(parsed) if item is not None]
     if len(parts) > 1:
         stream = stream if label is None else label
-        return [
-            _settle_document(item, f"{stream}[{position}]", mapping, caps, sha256, source) for position, item in parts
-        ]
-    return [_settle_document(parts[0][1] if parts else None, name, mapping, caps, sha256, source)]
+        names = [f"{stream}[{position}]" for position, _, _ in parts]
+    else:
+        names = [name]
+        parts = parts or [(0, None, 0)]
+    for part_name, (_, _, size) in zip(names, parts, strict=True):
+        if size > caps.bytes:
+            raise CapError(part_name, "bytes", caps.bytes)
+    return [
+        _settle_document(item, part_name, mapping, caps, sha256, source)
+        for part_name, (_, item, _) in zip(names, parts, strict=True)
+    ]
 
 
 def _settle_document(
