@@ -384,6 +384,28 @@
       "title": "MeasuredTools",
       "type": "object"
     },
+    "Recognition": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Where a document states what kind of document it is.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "A regular expression the whole value matches in a document of this mapping.",
+          "title": "Pattern",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "pattern"
+      ],
+      "title": "Recognition",
+      "type": "object"
+    },
     "TallyField": {
       "additionalProperties": false,
       "description": "The values a JSONPath selects in the units of a type, each with the number of units that have it, most first.",
@@ -779,6 +801,18 @@
       ],
       "default": null,
       "description": "Null when no version is checked."
+    },
+    "recognition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Recognition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Null when every document is one of this mapping's; in a set the others are skipped."
     },
     "tools": {
       "$ref": "#/$defs/MeasuredTools"
