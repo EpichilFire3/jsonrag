@@ -7,7 +7,7 @@ differing byte is a cache miss.
 
 from pydantic import JsonValue
 
-from jsonrag.mapping import JSONPATH, JsonPart, View, ViewPart
+from jsonrag.mapping import JSONPATH, JsonPart, ValuesPart, View, ViewPart
 from jsonrag.render import Renderer
 from jsonrag.serialise import write
 from jsonrag.unit_graph import write_line
@@ -45,20 +45,26 @@ def _write_json(part: JsonPart, node: JsonValue) -> str:
 def write_views(renderer: Renderer, pointer: str) -> tuple[str, ...]:
     """One text per view of the mapping, in its order, for the unit at the pointer: a line per part that has a value.
     A part reads the unit with its inherited lists copied in (Renderer.read) and each reference replaced by its target, one hop deep
-    (a view path reaches a referenced parameter's name, never further); a json part reads it with references as written.
+    unless the part states two (a view path reaches a referenced parameter's name, never further); a json part reads it with references as written.
     A field unit has the one view of its name and what its list render shows."""
     unit = renderer.units[pointer]
     if (field := renderer.read_field(pointer)) is not None:
         return (f"{unit.display_name}\n{write(field, 'minified')}",)
     own, _ = renderer.read(pointer)
-    expansion = renderer.expand_tree(own, pointer, 1)
-    transparent = own if expansion is None else expansion.tree
+    trees: dict[int, JsonValue] = {}
+
+    def read_transparent(hops: int) -> JsonValue:
+        if hops not in trees:
+            expansion = renderer.expand_tree(own, pointer, hops)
+            trees[hops] = own if expansion is None else expansion.tree
+        return trees[hops]
 
     def write_part(part: ViewPart) -> str:
         if isinstance(part, JsonPart):
             return _write_json(part, own)
+        node = read_transparent(part.hops if isinstance(part, ValuesPart) else 1)
         return write_line(
-            [part], display_name=unit.display_name, pointer=pointer, node=transparent, document=renderer.document
+            [part], display_name=unit.display_name, pointer=pointer, node=node, document=renderer.document
         )
 
     def write_view(view: View) -> str:

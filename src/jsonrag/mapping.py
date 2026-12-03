@@ -83,6 +83,11 @@ class ValuesPart(_Written):
     path: JsonPath
     root: Literal["unit", "document"] = Field(default="unit", description="What $ is.")
     prefix: str = ""
+    hops: Literal[1, 2] = Field(
+        default=1,
+        description="The references followed before the path runs: one or two. Only a view recipe reads it; in a "
+        "display name, a tool filter value, a render header or a stub line it has no effect.",
+    )
 
 
 class JsonPart(_Written):

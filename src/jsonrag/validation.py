@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -28,8 +28,9 @@ from jsonrag.contracts import Diagnostic
 from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
 from jsonrag.failures import MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
 from jsonrag.mapping import JSONPATH
-from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
-from jsonrag.metaschema_validator import add_constant_forms, read_place
+from jsonrag.metaschema import MetaschemaError, load_bundled, read_registry
+from jsonrag.metaschema_validator import add_constant_forms
+from jsonrag.places import make_place_reader
 
 
 class DocumentRefused(ValueError):
@@ -70,9 +71,11 @@ class _Change:
 
 @dataclass(frozen=True)
 class _Check:
-    """A validator and where in the document its instance sits: the whole document, or one component schema."""
+    """A validator, the reader of the places its errors are at, and where in the document its instance sits: the whole
+    document, or one component schema."""
 
     validator: Validator
+    read_place: Callable[[Iterable[object]], str]
     where: Location
 
     def errors(self, document: JsonValue) -> Iterator[ValidationError]:
@@ -93,7 +96,7 @@ def _pointer(path: Location) -> str:
 
 def _validator(schema: dict[str, JsonValue]) -> Validator:
     base = validator_for(schema, default=Draft202012Validator)
-    return add_constant_forms(base)(schema, registry=bundled_registry())
+    return add_constant_forms(base)(schema, registry=read_registry(schema)[1])
 
 
 def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> None:
@@ -278,16 +281,16 @@ def _diagnostic(name: str, change: _Change) -> CoercionDiagnostic:
 
 
 def _checks(document: JsonValue, metaschema: dict[str, JsonValue], adapter: Adapter) -> list[_Check]:
-    checks = [_Check(_validator(metaschema), ())]
+    checks = [_Check(_validator(metaschema), make_place_reader(metaschema), ())]
     components = adapter.mapping.component_schemas
     if components is None or components.dialect is None:
         return checks
     dialect = load_bundled().get(components.dialect)
     if dialect is None:
         raise MetaschemaError(f"the component schema dialect {components.dialect!r} is not a bundled $id")
-    validator = _validator(dialect)
+    validator, read_place = _validator(dialect), make_place_reader(dialect)
     for path in components.paths:
-        checks.extend(_Check(validator, match.parts) for match in JSONPATH.finditer(path, document))
+        checks.extend(_Check(validator, read_place, match.parts) for match in JSONPATH.finditer(path, document))
     return checks
 
 
@@ -356,7 +359,7 @@ def _collect_occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_
         best = _underlying(error)
         taken = {id(leaf) for leaf in best}
         for leaf in [*best, *(each for each in _collect_branch_errors(error) if id(each) not in taken)]:
-            key = ((*check.where, *leaf.absolute_path), read_place(leaf.absolute_schema_path))
+            key = ((*check.where, *leaf.absolute_path), check.read_place(leaf.absolute_schema_path))
             found.setdefault(key, []).append(leaf)
     return [_merge(path, place, leaves) for (path, place), leaves in found.items()]
 

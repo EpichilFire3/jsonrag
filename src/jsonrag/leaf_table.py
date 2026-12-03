@@ -10,7 +10,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import get_close_matches
 from typing import NamedTuple
 
@@ -21,6 +21,7 @@ from jsonrag.card import format_text
 from jsonrag.contracts import UnitRecord
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import split_words
+from jsonrag.places import Placed
 from jsonrag.pointers import escape, resolve
 from jsonrag.search_arguments import SORTS, Filter, Range, Scalar, Scope
 from jsonrag.unit_graph import write_line
@@ -47,12 +48,14 @@ CREATE TABLE leaves(id INTEGER PRIMARY KEY, pointer TEXT, path TEXT, key TEXT, v
                     parent TEXT, unit TEXT);
 CREATE TABLE declared(id INTEGER, pointer TEXT, key TEXT, value, json_type TEXT, text TEXT, unit TEXT);
 CREATE TABLE datatypes(row INTEGER, vocabulary TEXT, datatype TEXT);
+CREATE TABLE places(row INTEGER, address TEXT);
 CREATE VIRTUAL TABLE terms USING fts5(keys, vals, content='', tokenize='unicode61 remove_diacritics 0');
 """
 _INDEXES = """
 CREATE INDEX leaves_key ON leaves(key);
 CREATE INDEX declared_key ON declared(key);
 CREATE INDEX datatypes_datatype ON datatypes(datatype, row);
+CREATE INDEX places_address ON places(address, row);
 """
 
 
@@ -79,12 +82,14 @@ class ListedValues:
 class SearchOptions:
     """What a document offers direct search. `declared` holds the filter keys the adapter declares with each value and
     its count; `keys` every other key with the number of distinct scalar values it has, the most frequent first;
-    `datatypes` the datatypes present in each vocabulary."""
+    `datatypes` the datatypes present in each vocabulary; `places` the places of each key that has more than one,
+    each with the number of distinct scalar values it has."""
 
     declared: dict[str, dict[str, int]]
     keys: dict[str, int]
     datatypes: dict[str, tuple[str, ...]]
     sorts: tuple[str, ...] = SORTS
+    places: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 def list_closest(wanted: str, candidates: Iterable[str]) -> list[str]:
@@ -129,16 +134,18 @@ class _Fill:
         self,
         units: frozenset[str],
         name_maps: frozenset[str],
-        key_types: Mapping[str, tuple[str, ...]],
+        placed: Mapping[str, Placed],
         schema_roots: frozenset[str],
     ) -> None:
         self.units = units
         self.name_maps = name_maps
-        self.key_types = key_types
+        self.placed = placed
         self.schema_roots = schema_roots
         self.leaves: list[tuple[object, ...]] = []
         self.terms: list[tuple[int, str, str]] = []
         self.datatypes: list[tuple[int, str, str]] = []
+        self.places: list[tuple[int, str]] = []
+        self.keys: set[str] = set()
         self.rows: dict[str, tuple[int, str]] = {}
 
     def visit(
@@ -182,8 +189,11 @@ class _Fill:
             words = text
         self.leaves.append((row, pointer, path, key, value, json_type, text, parent, unit))
         self.terms.append((row, " ".join(split_words(key)), " ".join(split_words(words))))
+        self.keys.add(key)
         if not is_named:
-            self.datatypes += [(row, "metaschema", datatype) for datatype in self.key_types.get(key, ())]
+            found = self.placed.get(pointer, Placed((), ()))
+            self.datatypes += [(row, "metaschema", datatype) for datatype in found.datatypes]
+            self.places += [(row, address) for address in found.addresses]
         elif is_schema and isinstance(node, dict):
             declared = node.get("type")
             types = [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else []
@@ -226,7 +236,7 @@ class LeafTable:
         *,
         units: frozenset[str] = frozenset(),
         name_maps: frozenset[str] = frozenset(),
-        key_types: Mapping[str, tuple[str, ...]] | None = None,
+        placed: Mapping[str, Placed] | None = None,
         schema_roots: frozenset[str] = frozenset(),
         declared: Sequence[tuple[str, str, str]] = (),
     ) -> None:
@@ -234,13 +244,14 @@ class LeafTable:
         root. `declared` holds the (name, value, unit) of each value of a filter key the adapter declares: such a key
         belongs to the unit, so its match is the unit's root."""
         started = time.perf_counter()
-        fill = _Fill(units, name_maps, key_types or {}, schema_roots)
+        fill = _Fill(units, name_maps, placed or {}, schema_roots)
         fill.visit(document, "", "$", "", "", "", is_named=False, is_name_map=False, is_schema=False)
         self._db = sqlite3.connect(":memory:", check_same_thread=False)
         self._db.executescript(_SCHEMA)
         self._db.executemany("INSERT INTO leaves VALUES (?,?,?,?,?,?,?,?,?)", fill.leaves)
         self._db.executemany("INSERT INTO terms(rowid, keys, vals) VALUES (?,?,?)", fill.terms)
         self._db.executemany("INSERT INTO datatypes VALUES (?,?,?)", fill.datatypes)
+        self._db.executemany("INSERT INTO places VALUES (?,?)", fill.places)
         self._db.executemany(
             "INSERT INTO declared VALUES (?,?,?,?,?,?,?)",
             [(fill.rows[unit][0], unit, name, value, "string", value, unit) for name, value, unit in declared],
@@ -248,10 +259,19 @@ class LeafTable:
         self._db.executescript(_INDEXES)
         self.rows = fill.rows
         self.declared_keys = frozenset(name for name, _, _ in declared)
+        self.keys = frozenset(fill.keys - {""}) | self.declared_keys
+        self.addresses = frozenset(address for _, address in fill.places)
         logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
 
     def _query(self, sql: str, params: Sequence[object] = ()) -> list[tuple[object, ...]]:
         return self._db.execute(sql, params).fetchall()
+
+    def _match_name(self, name: str) -> tuple[str, str]:
+        """The SQL condition and parameter for the rows of a key or a place. A name is a key when the document has it,
+        so a key written with a dot stays a key, and a place otherwise."""
+        if name in self.keys:
+            return "l.key = ?", name
+        return "l.id IN (SELECT row FROM places WHERE address = ?)", name
 
     def find_keyword(self, words: Sequence[str], scope: Scope) -> list[Match]:
         """The rows holding any of the words, with the index's relevance (bm25, higher is better) as the score."""
@@ -273,8 +293,9 @@ class LeafTable:
         table = "declared" if condition.key in self.declared_keys else "leaves"
         where, params = self._write_condition(condition)
         if condition.key is not None:
-            where.append("l.key = ?")
-            params.append(condition.key)
+            clause, name = self._match_name(condition.key)
+            where.append(clause)
+            params.append(name)
         return [
             Match(*row)
             for row in self._query(
@@ -287,8 +308,9 @@ class LeafTable:
         """The nodes that hold every one of the datatypes, in either vocabulary, and have the key when one is given."""
         where, params = [f"d.datatype IN ({','.join('?' * len(datatypes))})"], list(datatypes)
         if key is not None:
-            where.append("l.key = ?")
-            params.append(key)
+            clause, name = self._match_name(key)
+            where.append(clause)
+            params.append(name)
         return [
             Match(*row)
             for row in self._query(
@@ -341,17 +363,19 @@ class LeafTable:
     def occurs(self, key: str, value: Scalar) -> bool:
         where, params = self._write_condition(Filter.model_construct(equals=value))
         table = "declared" if key in self.declared_keys else "leaves"
-        return bool(self._query(f"SELECT 1 FROM {table} l WHERE l.key = ? AND {where[0]} LIMIT 1", (key, *params)))
+        clause, name = self._match_name(key)
+        return bool(self._query(f"SELECT 1 FROM {table} l WHERE {clause} AND {where[0]} LIMIT 1", (name, *params)))
 
     def count_values(self, key: str, prefix: str | None = None) -> list[tuple[str, int]]:
         """The values of a key, as text, with their counts, the most frequent first."""
         table = "declared" if key in self.declared_keys else "leaves"
+        clause, name = self._match_name(key)
         return [
             (str(text), int(count))
             for text, count in self._query(
-                f"SELECT text, COUNT(*) FROM {table} WHERE key = ? AND text IS NOT NULL "
-                "AND (? IS NULL OR substr(text, 1, length(?)) = ?) GROUP BY text ORDER BY COUNT(*) DESC, text",
-                (key, prefix, prefix, prefix),
+                f"SELECT l.text, COUNT(*) FROM {table} l WHERE {clause} AND l.text IS NOT NULL "
+                "AND (? IS NULL OR substr(l.text, 1, length(?)) = ?) GROUP BY l.text ORDER BY COUNT(*) DESC, l.text",
+                (name, prefix, prefix, prefix),
             )
         ]
 
@@ -365,8 +389,15 @@ class LeafTable:
         datatypes: dict[str, list[str]] = {"metaschema": [], "payload": []}
         for vocabulary, datatype in self._query("SELECT DISTINCT vocabulary, datatype FROM datatypes ORDER BY 2"):
             datatypes[str(vocabulary)].append(str(datatype))
+        places: dict[str, dict[str, int]] = {}
+        for key, address, count in self._query(
+            "SELECT l.key, p.address, COUNT(DISTINCT l.text) FROM places p JOIN leaves l ON l.id = p.row "
+            "WHERE l.key != '' GROUP BY l.key, p.address ORDER BY l.key, COUNT(DISTINCT l.text) DESC, p.address"
+        ):
+            places.setdefault(str(key), {})[str(address)] = int(count)
         return SearchOptions(
             declared=declared,
             keys={str(key): int(count) for key, count in self.count_keys()},
             datatypes={vocabulary: tuple(found) for vocabulary, found in datatypes.items()},
+            places={key: found for key, found in places.items() if len(found) > 1},
         )
