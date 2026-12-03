@@ -178,11 +178,7 @@ def score_collection(
     recall = {}
     for query in queries:
         gold = {requests[op.path] for op in query.gold}
-        top = {
-            pointer.partition("#")[2]
-            for result in built.retrieve(query.text).results[:K]
-            for pointer in result.pointers
-        }
+        top = {pointer for result in built.retrieve(query.text).results[:K] for pointer in result.pointers}
         recall[query.id] = len(gold & top) / len(gold)
     return recall
 
@@ -203,7 +199,10 @@ def run_arm(arm: Arm, metaschema: Path, corpus: Path, cache: Path, directory: Pa
             built, fixes = build(cls, path, cache)
         for ranking in RANKINGS:
             recall[ranking] |= score_collection(built, requests, queries, ranking)
-        print(f"{arm.name}: {document} {len(queries)} queries, {fixes} fixes", flush=True)
+        hybrid = statistics.fmean(recall["hybrid"][query.id] for query in queries)
+        print(
+            f"{arm.name}: {document} {len(queries)} queries, {fixes} fixes, hybrid recall@10 {hybrid:.2f}", flush=True
+        )
     return recall
 
 
