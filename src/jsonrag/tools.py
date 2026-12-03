@@ -26,6 +26,7 @@ from jsonrag.tokens import count_tokens
 
 LINES = 10  # results of find and search_text, P3's
 OPTIONS_CAP = 4_000  # o200k_base tokens in the search_options tool's answer
+HITS_CAP = 8_000  # o200k_base tokens in the search tool's answer, the size of the default list
 MATCHES_SHOWN = 20  # pointers a search answer lists on its matches line and on its reached by line, each
 REFERENCE = "$ref"
 Schema = dict[str, JsonValue]
@@ -185,23 +186,46 @@ def _write_search_schema(options: SearchOptions) -> Schema:
     return schema
 
 
-def _write_pointers(pointers: Sequence[str]) -> str:
-    shown = ", ".join(pointers[:MATCHES_SHOWN])
-    return shown + (f" and {len(pointers) - MATCHES_SHOWN} more" if len(pointers) > MATCHES_SHOWN else "")
+def _write_pointers(pointers: Sequence[str], shown: int) -> str:
+    if len(pointers) <= shown:
+        return ", ".join(pointers)
+    left = len(pointers) - shown
+    return f"{', '.join(pointers[:shown])} and {left} more" if shown else f"{left} pointers"
+
+
+def _write_hit(hit: SearchHit, shown: int) -> str:
+    lines = [hit.text, f"matches: {_write_pointers(hit.matches, shown)}"]
+    if hit.reached_by:
+        lines.append(f"reached by: {_write_pointers(hit.reached_by, shown)}")
+    if hit.is_pruned:
+        lines.append("pruned to the cap; get and expand open what it left out")
+    return "\n".join(lines)
+
+
+def _join_hits(blocks: Sequence[str], left: int) -> str:
+    note = [f"{left} {'hit' if left == 1 else 'hits'} left out; lower the limit or narrow the search."] if left else []
+    return "\n\n".join([*blocks, *note])
 
 
 def _write_hits(hits: Sequence[SearchHit]) -> str:
+    """The hits whole, in order, while the answer with its closing line stays within HITS_CAP tokens. The first hit is
+    always written, with fewer pointers on its lines when its tree and they together do not fit."""
     if not hits:
         return "Nothing found."
-    blocks = []
-    for hit in hits:
-        lines = [hit.text, f"matches: {_write_pointers(hit.matches)}"]
-        if hit.reached_by:
-            lines.append(f"reached by: {_write_pointers(hit.reached_by)}")
-        if hit.is_pruned:
-            lines.append("pruned to the cap; get and expand open what it left out")
-        blocks.append("\n".join(lines))
-    return "\n\n".join(blocks)
+    blocks: list[str] = []
+    for position, hit in enumerate(hits):
+        candidate = [*blocks, _write_hit(hit, MATCHES_SHOWN)]
+        if count_tokens(_join_hits(candidate, len(hits) - position - 1)) > HITS_CAP:
+            break
+        blocks = candidate
+    if not blocks:
+        fits = (
+            shown
+            for shown in range(MATCHES_SHOWN - 1, -1, -1)
+            if count_tokens(_join_hits([_write_hit(hits[0], shown)], len(hits) - 1)) <= HITS_CAP
+        )
+        blocks = [_write_hit(hits[0], next(fits, 0))]
+    return _join_hits(blocks, len(hits) - len(blocks))
 
 
 def _write_values(listed: ListedValues) -> str:
