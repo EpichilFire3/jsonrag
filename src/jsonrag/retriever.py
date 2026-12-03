@@ -326,8 +326,8 @@ class Retriever:
     def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs:
         """The tool specs a surface wraps: the default preset (hybrid), the reply reader it assumes (the repair
         parser, `jsonrag.repair.read_reply`) and the two sets, each left empty when its flag is False. The measured set
-        is P3's four tools under the mapping's names; the schema set is search, get, expand, list_values and
-        search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
+        is P3's four tools under the mapping's names; the schema set is search, aggregate, get, expand, list_values
+        and search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
         return self._toolbox.specs(measured=measured, schema=schema)
 
     def call_tool(
