@@ -27,7 +27,7 @@ from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reac
 from jsonrag.search_arguments import SearchRefused, parse_arguments, read_arguments
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
-from jsonrag.validation import CoercionDiagnostic, check_version, validate
+from jsonrag.validation import CoercionDiagnostic, DocumentRefused, check_version, validate
 from jsonrag.views import write_views
 
 logger = logging.getLogger(__name__)
@@ -49,6 +49,16 @@ def _log_duration(phase: str) -> Iterator[None]:
     logger.debug("%s in %.2f s", phase, time.perf_counter() - started)
 
 
+@contextmanager
+def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[None]:
+    """A RecursionError inside the block is a document whose nesting, or whose chain of references, the walks cannot
+    follow: the stack is the limit, and the walks are recursive on purpose."""
+    try:
+        yield
+    except RecursionError as error:
+        raise refusal(f"{subject}: its nesting or a chain of its references is too deep to walk") from error
+
+
 class Retriever:
     """Codegen binds each subclass to one metaschema and one adapter; nothing binds them at runtime."""
 
@@ -68,8 +78,9 @@ class Retriever:
         """Build from a path, which names a JSON or YAML file, or from the document's own text.
 
         Raises LoadError or CapError for a document that cannot be parsed or is over a cap, and DocumentRefused for
-        one of another version or one that is not an instance of the metaschema, even after coercion; strict also
-        refuses a document that needs coercion. Nothing is built then.
+        one of another version, one that is not an instance of the metaschema even after coercion, or one nested or
+        chained by references too deep to walk; strict also refuses a document that needs coercion. Nothing is built
+        then.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
@@ -82,46 +93,47 @@ class Retriever:
         with _log_duration("parsed the document"):
             parsed = parse(document, self.adapter.mapping)
         check_version(parsed, self.adapter, type(self).__name__)
-        with _log_duration("validated the document"):
-            coercions = validate(parsed, self.metaschema, self.adapter, strict)
-        self.document: JsonValue = parsed.value
-        with _log_duration("formed the unit graph"):
-            self.graph: UnitGraph = self.adapter.build_graph(parsed)
-        self.diagnostics: list[Diagnostic] = [*coercions, *self.graph.diagnostics]
-        with _log_duration("wrote the document card"):
-            self.card: str = self.adapter.write_card(self.graph, self.document)
-        self._card_tokens = count_tokens(self.card)
-        if budget is not None and budget < self._card_tokens:
-            raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
-        self._budget = budget
-        self._ranking: Ranking = ranking
-        self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
-        self._primary = self._renderer.list_primary()
-        if embedder is None:
-            with _log_duration("loaded the embedder"):
-                embedder = load_default_embedder()
-        is_cached = bool(embedder.model and embedder.revision)
-        with _log_duration("wrote the view texts"):
-            views = [write_views(self._renderer, pointer) for pointer in self._primary]
-        self._index = Index(
-            views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
-        )
-        with _log_duration("rendered every primary unit"):
-            self._renderer.render_primary()
-        components = self.adapter.mapping.component_schemas
-        self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
-        self._table = LeafTable(
-            self.document,
-            units=frozenset(self._renderer.units),
-            name_maps=self._renderer.name_maps,
-            key_types=read_key_types(self.metaschema),
-            schema_roots=frozenset(
-                "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
-                for path in (components.paths if components else ())
-                for match in JSONPATH.finditer(path, self.document)
-            ),
-            declared=self._declared,
-        )
+        with _refuse_if_too_deep(DocumentRefused, parsed.name):
+            with _log_duration("validated the document"):
+                coercions = validate(parsed, self.metaschema, self.adapter, strict)
+            self.document: JsonValue = parsed.value
+            with _log_duration("formed the unit graph"):
+                self.graph: UnitGraph = self.adapter.build_graph(parsed)
+            self.diagnostics: list[Diagnostic] = [*coercions, *self.graph.diagnostics]
+            with _log_duration("wrote the document card"):
+                self.card: str = self.adapter.write_card(self.graph, self.document)
+            self._card_tokens = count_tokens(self.card)
+            if budget is not None and budget < self._card_tokens:
+                raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
+            self._budget = budget
+            self._ranking: Ranking = ranking
+            self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
+            self._primary = self._renderer.list_primary()
+            if embedder is None:
+                with _log_duration("loaded the embedder"):
+                    embedder = load_default_embedder()
+            is_cached = bool(embedder.model and embedder.revision)
+            with _log_duration("wrote the view texts"):
+                views = [write_views(self._renderer, pointer) for pointer in self._primary]
+            self._index = Index(
+                views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
+            )
+            with _log_duration("rendered every primary unit"):
+                self._renderer.render_primary()
+            components = self.adapter.mapping.component_schemas
+            self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
+            self._table = LeafTable(
+                self.document,
+                units=frozenset(self._renderer.units),
+                name_maps=self._renderer.name_maps,
+                key_types=read_key_types(self.metaschema),
+                schema_roots=frozenset(
+                    "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                    for path in (components.paths if components else ())
+                    for match in JSONPATH.finditer(path, self.document)
+                ),
+                declared=self._declared,
+            )
 
     def retrieve(self, query: str, budget: int | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
@@ -137,16 +149,21 @@ class Retriever:
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
-        rendered when first asked for. Raises ValueError for a pointer that names no node."""
-        return self._renderer.get(self._locate(pointer))
+        rendered when first asked for. Raises ValueError for a pointer that names no node, or whose node is nested or
+        chained by references too deep to walk."""
+        located = self._locate(pointer)
+        with _refuse_if_too_deep(ValueError, f"pointer {pointer!r}"):
+            return self._renderer.get(located)
 
     def expand(self, pointer: str, depth: int | None = None) -> Result:
         """The deepest expansion of the node that fits 4,000 tokens, each reference beyond it an `$omitted` stub;
         expanding a stub's target continues. A depth bounds the hops followed. Raises ValueError for a pointer that
-        names no node or a negative depth."""
+        names no node or one nested or chained by references too deep to walk, and for a negative depth."""
         if depth is not None and depth < 0:
             raise ValueError(f"depth must be at least 0, not {depth}")
-        return self._renderer.expand(self._locate(pointer), depth)
+        located = self._locate(pointer)
+        with _refuse_if_too_deep(ValueError, f"pointer {pointer!r}"):
+            return self._renderer.expand(located, depth)
 
     def _locate(self, pointer: str) -> str:
         """The RFC 6901 pointer, a `$ref`'s `#` fragment read as one, checked to name a node of the document."""
