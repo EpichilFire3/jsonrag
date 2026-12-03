@@ -12,11 +12,12 @@ from functools import cached_property
 from pydantic import JsonValue
 
 from jsonrag import pointers
+from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import Diagnostic, UnitGraph, UnitRecord
-from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, TableSet, list_closest
+from jsonrag.leaf_table import Cell, LeafTable, ListedValues, SearchOptions, TableSet, list_closest
 from jsonrag.render import Renderer, Result, Stub
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
-from jsonrag.search_arguments import SearchArguments, SearchRefused
+from jsonrag.search_arguments import AggregateArguments, SearchArguments, SearchRefused, Selection
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
 
@@ -80,7 +81,8 @@ class DocumentSet:
         self.declared = [
             (name, value, self.compose(part, pointer)) for part in parts for name, value, pointer in part.declared
         ]
-        self.vocabulary = TableSet([part.table for part in parts]) if is_set else parts[0].table
+        self._tables = TableSet([part.table for part in parts])
+        self.vocabulary = self._tables if is_set else parts[0].table
         self._searchers: dict[str, Searcher] = {}
 
     def compose(self, part: Part, pointer: str) -> str:
@@ -205,13 +207,7 @@ class DocumentSet:
         relevance is its document's own, so documents of one set rank by scores that are not on one scale."""
         if not self.is_set:
             return self._searcher(self.parts[0]).search(arguments)
-        chosen = self.parts
-        if arguments.within is not None:
-            try:
-                part, within = self.locate(arguments.within)
-            except ValueError as error:
-                raise SearchRefused(f"within: {error}") from error
-            chosen, arguments = [part], arguments.model_copy(update={"within": within})
+        chosen, arguments = self._narrow(arguments)
         found = [
             (position, rank, part, hit)
             for position, part in enumerate(self.parts)
@@ -224,6 +220,44 @@ class DocumentSet:
         elif order == "name":
             found.sort(key=lambda entry: (entry[2].renderer.units[entry[3].pointer].display_name, entry[0], entry[1]))
         return [self._compose_hit(part, hit) for _, _, part, hit in found[: arguments.limit]]
+
+    def aggregate(self, arguments: AggregateArguments) -> Aggregation:
+        """The aggregation over the units of every document that a search of the same arguments would return without a
+        limit; a value's pointer, and the ids of the units, are in the form of the set."""
+        if not self.is_set:
+            return self._searcher(self.parts[0]).aggregate(arguments)
+        self._searcher(self.parts[0]).check_keys(arguments)
+        chosen, arguments = self._narrow(arguments)
+        units = [self.compose(part, unit) for part in chosen for unit, _, _ in self._searcher(part).select(arguments)]
+        return summarise(self._read_cells, units, arguments.value, arguments.group, arguments.percentiles)
+
+    def _narrow[S: Selection](self, arguments: S) -> tuple[list[Part], S]:
+        """The documents a search of a set looks in and its arguments with the pointers it names read in their own
+        document. `within`, `links_to` and `linked_from` each name one node, so a document is looked in only when all of
+        them name it: the links a mapping declares never join two documents. When they name two, nothing is selected,
+        but the other arguments are still checked, against the first document."""
+        named: dict[str, tuple[Part, str]] = {}
+        for name in ("within", "links_to", "linked_from"):
+            if (text := getattr(arguments, name)) is not None:
+                try:
+                    named[name] = self.locate(text)
+                except ValueError as error:
+                    raise SearchRefused(f"{name}: {error}") from error
+        local = arguments.model_copy(update={name: pointer for name, (_, pointer) in named.items()})
+        documents = {part.name for part, _ in named.values()}
+        if len(documents) > 1:
+            self._searcher(self.parts[0]).select(arguments.model_copy(update=dict.fromkeys(named)))
+            return [], local
+        return [part for part in self.parts if not documents or part.name in documents], local
+
+    def _read_cells(self, key: str) -> list[Cell]:
+        """The scalars of a key in every document, in the form of the set and numbered in one order."""
+        found = [
+            cell._replace(pointer=self.compose(part, cell.pointer), unit=self.compose(part, cell.unit))
+            for part, cells in zip(self.parts, self._tables.read_values(key), strict=True)
+            for cell in cells
+        ]
+        return [cell._replace(id=position) for position, cell in enumerate(found)]
 
     def _compose_hit(self, part: Part, hit: SearchHit) -> SearchHit:
         return replace(

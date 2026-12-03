@@ -16,7 +16,7 @@ from urllib.parse import unquote
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitGraph, UnitRecord
-from jsonrag.mapping import Mapping
+from jsonrag.mapping import InheritedContext, Mapping
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
@@ -452,6 +452,9 @@ class Renderer:
         for rule in self.mapping.inherited_context:
             if rule.unit_type != unit.type or not isinstance(node, dict):
                 continue
+            if rule.mode == "nearest":
+                node = self.copy_nearest(rule, unit, node)
+                continue
             items = dict.fromkeys(
                 (value.source.partition("#")[2], "/".join(value.path.split("/")[:3]))
                 for value in unit.inherited
@@ -462,6 +465,26 @@ class Renderer:
                 own = node.get(rule.key, [])
                 node = {**node, rule.key: [*values, *(own if isinstance(own, list) else [own])]}
         return node
+
+    def copy_nearest(
+        self, rule: InheritedContext, unit: UnitRecord, node: dict[str, JsonValue]
+    ) -> dict[str, JsonValue]:
+        """The node with the value its nearest ancestor gave it, set where the unit would hold its own."""
+        sources = {value.source for value in unit.inherited if value.path.split("/")[1:2] == [escape(rule.key)]}
+        if not sources:
+            return node
+        (source,) = sources
+        given = resolve(self.document, f"{source.partition('#')[2]}/{escape(rule.key)}")
+        names = rule.unit_path or (rule.key,)
+        copy = dict(node)
+        holder = copy
+        for name in names[:-1]:
+            member = holder.get(name)
+            inner = dict(member) if isinstance(member, dict) else {}
+            holder[name] = inner
+            holder = inner
+        holder[names[-1]] = given
+        return copy
 
     def expand_tree(
         self, node: JsonValue, pointer: str, depth_limit: int | None, floor_cap: int | None = None

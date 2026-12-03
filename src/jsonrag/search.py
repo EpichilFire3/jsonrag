@@ -16,12 +16,20 @@ from jsonpath.segments import JSONPathRecursiveDescentSegment
 from jsonpath.selectors import NameSelector
 from pydantic import JsonValue
 
+from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
-from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
+from jsonrag.pointers import escape, follow_references, is_within, read_reference, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, Renderer, name_references, walk_breadth_first
-from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
+from jsonrag.search_arguments import (
+    AggregateArguments,
+    Filter,
+    SearchArguments,
+    SearchRefused,
+    Selection,
+    read_arguments,
+)
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 
@@ -413,24 +421,22 @@ class Searcher:
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
         self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
+        # The units each unit links to and is linked from, by the edges the mapping's links wrote.
+        self.linked_from: dict[str, list[str]] = {}
+        self.links_to: dict[str, list[str]] = {}
+        for pointer, unit in source.units.items():
+            for edge in unit.edges:
+                if edge.type == "name" and edge.target is not None:
+                    target = edge.target.partition("#")[2]
+                    self.linked_from.setdefault(pointer, []).append(target)
+                    self.links_to.setdefault(target, []).append(pointer)
         self.datatypes = {datatype for found in self.options.datatypes.values() for datatype in found}
 
     def search(self, arguments: SearchArguments) -> list[SearchHit]:
-        words = split_words(arguments.keyword) if arguments.keyword is not None else None
-        if words is not None and not words:
-            raise SearchRefused(f"keyword: {arguments.keyword!r} holds no words once split")
         if arguments.sort == "name" and self.is_value:
             raise SearchRefused("sort: name is not available over a supplied value, which has no units")
-        within = self._locate_within(arguments.within)
-        found: list[list[Match]] = []
-        if words:
-            found.append(self.table.find_keyword(words, arguments.scope))
-        if arguments.jsonpath is not None:
-            found.append(self._find_path(arguments.jsonpath))
-        found += self._find_filters(arguments.filters)
-        found = [[m for m in matches if within is None or _is_within(m.pointer, within)] for matches in found]
-        hits = self._collect(found)
-        order = arguments.sort or ("relevance" if words else "document")
+        hits = self.select(arguments)
+        order = arguments.sort or ("relevance" if arguments.keyword is not None else "document")
         if order == "relevance":
             hits.sort(key=lambda hit: (-hit[2], hit[1][0].id))
         elif order == "name":
@@ -438,14 +444,67 @@ class Searcher:
         else:
             hits.sort(key=lambda hit: hit[1][0].id)
         return [
-            self._write_hit(unit, matches, score if words else None) for unit, matches, score in hits[: arguments.limit]
+            self._write_hit(unit, matches, score if arguments.keyword is not None else None)
+            for unit, matches, score in hits[: arguments.limit]
         ]
+
+    def aggregate(self, arguments: AggregateArguments) -> Aggregation:
+        """The summary of a value over the units a search of the same arguments would return without its limit."""
+        self.check_keys(arguments)
+        units = [unit for unit, _, _ in self.select(arguments)]
+        return summarise(self.table.read_values, units, arguments.value, arguments.group, arguments.percentiles)
+
+    def check_keys(self, arguments: AggregateArguments) -> None:
+        """Raises SearchRefused for a value or a group that is not a key of search options."""
+        for name, key in (("value", arguments.value), ("group", arguments.group)):
+            if key is not None:
+                self._check_key(name, key)
+
+    def select(self, arguments: Selection) -> list[tuple[str, list[Match], float]]:
+        """The units every argument given has a match in, each with its matches and best keyword score, in no order. With
+        no argument that selects, every primary unit inside `within`."""
+        words = split_words(arguments.keyword) if arguments.keyword is not None else None
+        if words is not None and not words:
+            raise SearchRefused(f"keyword: {arguments.keyword!r} holds no words once split")
+        within = self._locate_within(arguments.within)
+        found: list[list[Match]] = []
+        if words:
+            found.append(self.table.find_keyword(words, arguments.scope))
+        if arguments.jsonpath is not None:
+            found.append(self._find_path(arguments.jsonpath))
+        found += self._find_filters(arguments.filters)
+        exact = len(found)
+        for name, pointer, index in (
+            ("links_to", arguments.links_to, self.links_to),
+            ("linked_from", arguments.linked_from, self.linked_from),
+        ):
+            if pointer is not None:
+                found.append(self._find_linked(name, pointer, index))
+        found = [[m for m in matches if within is None or is_within(m.pointer, within)] for matches in found]
+        if not found:
+            rows = self.table.rows
+            return [
+                (unit, [Match(rows[unit][0], unit, unit)], 0.0)
+                for unit in self.source.primary
+                if within is None or is_within(unit, within)
+            ]
+        return self._collect(found, exact)
 
     def _locate_within(self, within: str | None) -> str | None:
         try:
             return None if within is None else self.source.locate(within)
         except ValueError as error:
             raise SearchRefused(f"within: {error}") from error
+
+    def _find_linked(self, name: str, pointer: str, index: dict[str, list[str]]) -> list[Match]:
+        """The units that the unit around the pointer is linked with, by the index of one direction."""
+        try:
+            located = self.source.locate(pointer)
+        except ValueError as error:
+            raise SearchRefused(f"{name}: {error}") from error
+        rows = self.table.rows
+        linked = dict.fromkeys(index.get(rows[located][1], ()))
+        return sorted((Match(rows[other][0], other, other) for other in linked), key=lambda m: m.id)
 
     def _find_path(self, path: str) -> list[Match]:
         pointers = find_pointers(
@@ -468,15 +527,18 @@ class Searcher:
                 conditions.append(self.table.find_filter(condition))
         return [*conditions, *(self.table.find_datatypes(key, datatypes) for key, datatypes in by_key.items())]
 
+    def _check_key(self, name: str, key: str) -> None:
+        if key not in self.keys:
+            raise SearchRefused(
+                f"{name}: {key!r} is not a key of search options; the closest are {list_closest(key, self.keys)}"
+            )
+
     def _check_filter(self, position: int, condition: Filter) -> None:
         name = f"filters[{position}]"
         if condition.datatype is not None and self.is_value:
             raise SearchRefused(f"{name}.datatype: a supplied value has no datatypes")
-        if condition.key is not None and condition.key not in self.keys:
-            raise SearchRefused(
-                f"{name}.key: {condition.key!r} is not a key of search options; "
-                f"the closest are {list_closest(condition.key, self.keys)}"
-            )
+        if condition.key is not None:
+            self._check_key(f"{name}.key", condition.key)
         if condition.datatype is not None and condition.datatype not in self.datatypes:
             raise SearchRefused(
                 f"{name}.datatype: {condition.datatype!r} is not a datatype of search options; "
@@ -503,14 +565,14 @@ class Searcher:
                 f"{condition.key!r}; the closest values that do are {closest}"
             )
 
-    def _collect(self, found: list[list[Match]]) -> list[tuple[str, list[Match], float]]:
+    def _collect(self, found: list[list[Match]], exact: int) -> list[tuple[str, list[Match], float]]:
         """The units that every argument has a match in, each with its matches in document order and its best keyword
         score. A match on the root of a unit that holds primary units counts in each of them, the document's root
-        excepted."""
+        excepted; the links, which are the arguments from `exact` on, name their units and are not counted so."""
         by_unit: dict[str, dict[int, dict[str, Match]]] = {}
         for argument, matches in enumerate(found):
             for match in matches:
-                units = self.holds.get(match.pointer) if match.pointer else None
+                units = self.holds.get(match.pointer) if match.pointer and argument < exact else None
                 for unit in units or [match.unit]:
                     by_unit.setdefault(unit, {}).setdefault(argument, {}).setdefault(match.pointer, match)
         return [
@@ -524,7 +586,7 @@ class Searcher:
         ]
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
-        targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
+        targets = [match.pointer if is_within(match.pointer, unit) else unit for match in matches]
         pruner = _Pruner(self.source.document, unit, self.source.write_header(unit), self.source.name)
         tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
         text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
@@ -540,10 +602,6 @@ class Searcher:
             else self.source.reach([match.pointer for match in matches]),
             score=score,
         )
-
-
-def _is_within(pointer: str, root: str) -> bool:
-    return pointer == root or pointer.startswith(f"{root}/")
 
 
 class _Pruner:
@@ -735,5 +793,5 @@ def search_value(
         return pointer
 
     source = Source(value, LeafTable(value), {}, (), frozenset(), lambda _: "", locate, None)
-    arguments = read_arguments(keyword, scope, jsonpath, filters, within, sort, limit)
+    arguments = read_arguments(keyword, scope, jsonpath, filters, None, None, within, sort, limit)
     return Searcher(source).search(arguments)
