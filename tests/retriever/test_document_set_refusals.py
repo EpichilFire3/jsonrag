@@ -1,9 +1,10 @@
-"""What a set of documents refuses, and with which error (generalization spec, Failure 35, 36, 41 and 42, and the size
-rule of Behaviour 13).
+"""What a set of documents refuses, and with which error (generalization spec, Failure 35, 36, 37, 41 and 42, the size
+rule of Behaviour 13, and Behaviour 15 to 17 over a set).
 
 A broken recognised document, a file that does not parse and a document over a limit refuse the whole set, naming it;
 a set with nothing recognised, a name given twice and an empty list raise too. On a set, a pointer names its document.
-The fixes a refusal proposes are another ticket's contract and are not tested here.
+The set's one refusal carries each broken document's failures with their proposed fixes, and an approved fix applies
+to the document it names only.
 """
 
 import json
@@ -19,9 +20,10 @@ from document_set_fixtures import (
     write_document,
 )
 
+from jsonrag.failures import FixRefused
 from jsonrag.loader import DEFAULT_CAPS, CapError, LoadError
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
-from jsonrag.validation import DocumentRefused
+from jsonrag.validation import CoercionDiagnostic, DocumentRefused
 
 OTHER_KIND = {"x-kind": "Orders", "count": 3}
 
@@ -238,3 +240,112 @@ def test_primary_units_are_counted_over_the_set(specs):
     with pytest.raises(CapError) as refusal:
         OpenAPI30Retriever(documents)
     assert (refusal.value.cap, refusal.value.limit) == ("units", DEFAULT_CAPS.units)
+
+
+def describe_undecided(title, path, summary, deprecated):
+    """A document whose operation says `deprecated` with a text no boolean converts from losslessly.
+
+    `deprecated` is optional, so omitting it removes the failure and adds none: Behaviour 16 proposes that fix.
+    """
+    document = describe(title, path, summary)
+    document["paths"][path]["get"]["deprecated"] = deprecated
+    return document
+
+
+def write_undecided_pair():
+    """Two documents of a set, each broken once at its operation's `deprecated`, with a value of its own."""
+    return [
+        write_document("pets.json", describe_undecided("Pets", "/pets", "adoption desk", "maybe")),
+        write_document("orders.json", describe_undecided("Orders", "/orders", "shipping desk", "rarely")),
+    ]
+
+
+def propose_set_fixes(documents):
+    """The failures of the set's one refusal, keyed by the document each names."""
+    with pytest.raises(DocumentRefused) as refusal:
+        OpenAPI30Retriever(documents)
+    return {failure.document: failure for failure in refusal.value.failures}
+
+
+def read_failure(failure):
+    """What a failure says about its document: its document, value, count, and its fix's document and value."""
+    fix = failure.fix
+    return (failure.document, failure.value, failure.count, None if fix is None else (fix.document, fix.value))
+
+
+def read_set_applications(retriever):
+    """(document, pointer within it, original) of every coercion diagnostic, sorted. Ruling 9: the pointer is read
+    after any `<document>#`, since a JSON pointer here holds no `#`."""
+    entries = [entry for entry in retriever.diagnostics if isinstance(entry, CoercionDiagnostic)]
+    return sorted((entry.document, entry.pointer.rpartition("#")[2], entry.original) for entry in entries)
+
+
+def test_set_refusal_lists_each_broken_documents_failure_with_its_document_and_proposed_fix(specs):
+    wrong_version = {**describe("Stores", "/stores", "adoption fair"), "openapi": "3.1.0"}
+    documents = [
+        *write_undecided_pair(),
+        write_document("valid.json", describe("Carts", "/carts", "checkout desk")),
+        write_document("wrong.json", wrong_version),
+    ]
+    with pytest.raises(DocumentRefused) as refusal:
+        OpenAPI30Retriever(documents)
+    by_document = {failure.document: failure for failure in refusal.value.failures}
+    listed = {name: read_failure(by_document[name]) for name in ("specs/pets.json", "specs/orders.json")}
+    assert listed == {
+        "specs/pets.json": ("specs/pets.json", "maybe", 1, ("specs/pets.json", "maybe")),
+        "specs/orders.json": ("specs/orders.json", "rarely", 1, ("specs/orders.json", "rarely")),
+    }
+    # Failure 35: the wrong version is in the same refusal. How it sits among `failures` is not stated.
+    assert ("specs/valid.json" in by_document, list_missing(str(refusal.value), "specs/wrong.json", "3.1.0")) == (
+        False,
+        [],
+    )
+
+
+def test_approving_one_documents_fix_leaves_the_other_refused(specs):
+    documents = write_undecided_pair()
+    proposed = propose_set_fixes(documents)
+    with pytest.raises(DocumentRefused) as refusal:
+        OpenAPI30Retriever(documents, fixes=[proposed["specs/pets.json"].fix])
+    assert [read_failure(failure) for failure in refusal.value.failures] == [
+        ("specs/orders.json", "rarely", 1, ("specs/orders.json", "rarely")),
+    ]
+
+
+def test_approving_every_documents_fix_builds_the_set_with_one_diagnostic_per_application(specs):
+    documents = write_undecided_pair()
+    fixes = [failure.fix for failure in propose_set_fixes(documents).values()]
+    retriever = OpenAPI30Retriever(documents, fixes=fixes)
+    assert read_set_applications(retriever) == [
+        ("specs/orders.json", "/paths/~1orders/get/deprecated", "rarely"),
+        ("specs/pets.json", "/paths/~1pets/get/deprecated", "maybe"),
+    ]
+
+
+def test_set_fix_that_matches_nothing_is_refused_naming_it(specs):
+    documents = [
+        write_document("pets.json", describe_undecided("Pets", "/pets", "adoption desk", "maybe")),
+        write_document("orders.json", describe("Orders", "/orders", "shipping desk")),
+    ]
+    fix = propose_set_fixes(documents)["specs/pets.json"].fix
+    write_document("pets.json", describe("Pets", "/pets", "adoption desk"))
+    with pytest.raises(FixRefused, match="deprecated"):
+        OpenAPI30Retriever(documents, fixes=[fix])
+
+
+def test_set_fix_naming_a_document_the_set_did_not_build_is_refused_naming_it(specs):
+    documents = [
+        write_document("pets.json", describe_undecided("Pets", "/pets", "adoption desk", "maybe")),
+        write_document("orders.json", describe("Orders", "/orders", "shipping desk")),
+    ]
+    fix = propose_set_fixes(documents)["specs/pets.json"].fix
+    others = [documents[1], write_document("carts.json", describe("Carts", "/carts", "checkout desk"))]
+    with pytest.raises(FixRefused, match="deprecated"):
+        OpenAPI30Retriever(others, fixes=[fix])
+
+
+def test_set_fixes_passed_with_strict_are_refused_naming_the_fix(specs):
+    documents = write_undecided_pair()
+    fix = propose_set_fixes(documents)["specs/pets.json"].fix
+    with pytest.raises(FixRefused, match="deprecated"):
+        OpenAPI30Retriever(documents, strict=True, fixes=[fix])
