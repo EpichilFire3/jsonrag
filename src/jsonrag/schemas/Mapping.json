@@ -548,6 +548,16 @@
           "default": "",
           "title": "Prefix",
           "type": "string"
+        },
+        "hops": {
+          "default": 1,
+          "description": "The references followed before the path runs, as a view recipe reads them: one or two.",
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Hops",
+          "type": "integer"
         }
       },
       "required": [

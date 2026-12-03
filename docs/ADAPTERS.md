@@ -73,7 +73,8 @@ documents before declaring it a filter key.
 ## How the structure helps
 
 - **View recipes are JSONPath** (RFC 9535) over a reference-transparent view: a `$ref` navigates as its target, so a
-  recipe like "the names of this operation's parameters, referenced ones included" needs no code.
+  recipe like "the names of this operation's parameters, referenced ones included" needs no code. A values part follows
+  one reference by default; `hops: 2` follows two, for a value that sits behind a reference of a reference.
 - **The revisit rule** (P2's: `$circular` on a cycle, `$seen` on a repeat, `$omitted` past a depth limit) makes every
   expansion terminate, whatever the metaschema allows.
 - **Validation and coercion** give every adapter the same guarantee: the document it reads is an instance of its
