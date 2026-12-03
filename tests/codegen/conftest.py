@@ -4,6 +4,9 @@ about a recipe book, so nothing in them is an OpenAPI fact (core-promotion spec,
 A project lives in its own directory under the test's temporary directory, and the adapter modules a manifest
 names live in another, so "codegen writes nothing" is checked by comparing every file of the project before and
 after. A module a test imports by name is dropped from sys.modules when the test ends.
+
+`book_class` is the class codegen writes for the failing-book metaschema of failing_books.py, shared by the refusal,
+fix and constant-form tests.
 """
 
 import copy
@@ -14,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from failing_books import BOOK_METASCHEMA
 
 from jsonrag import codegen
 
@@ -140,6 +144,54 @@ def import_file(monkeypatch):
     yield load
     for name in imported:
         sys.modules.pop(name, None)
+
+
+INVENTORY_MAPPING = {
+    "schema_version": "0.1.0",
+    "unit_types": {"component": {"path": "$.components[*]", "display_name": [{"kind": "values", "path": "$.name"}]}},
+    "primary_unit_type": "component",
+    "views": {"short": [{"kind": "display_name"}, {"kind": "values", "path": "$.description"}]},
+    "document_card": {"fields": [{"kind": "count", "label": "Components", "unit_type": "component"}]},
+    "render_header": [{"kind": "display_name"}],
+    "stub_line": [{"kind": "display_name"}],
+    "name_map_keys": [],
+    "filter_keys": [],
+    "text_keys": ["description"],
+    "tools": {
+        "find": "find_components",
+        "get": "get_component",
+        "filters": {"named": {"description": "The component name.", "value": {"kind": "values", "path": "$.name"}}},
+    },
+}
+
+
+@pytest.fixture
+def inventory_mapping():
+    """A mapping for an inventory whose units are the items of its `components` list, each named by its `name`, for a
+    test to change. It names no filter key, so every key is a document key of search options."""
+    return copy.deepcopy(INVENTORY_MAPPING)
+
+
+@pytest.fixture
+def bind_class(project, import_file):
+    """Write a metaschema split over the files given and a mapping into the project, run codegen on one entry naming the
+    metaschema file and the mapping, and return the class it binds (one call per test)."""
+
+    def bind(files, mapping, metaschema):
+        for name, content in files.items():
+            project.write(name, content)
+        project.write("bound.mapping.json", mapping)
+        manifest = project.list_entries({"metaschema": metaschema, "mapping": "bound.mapping.json"})
+        return import_file(codegen.write_retrievers(manifest)).KitchenRetriever
+
+    return bind
+
+
+@pytest.fixture
+def book_class(project, import_file):
+    """The class codegen writes for the failing-book metaschema."""
+    project.write("kitchen.schema.json", BOOK_METASCHEMA)
+    return import_file(codegen.write_retrievers(project.list_entries({}))).KitchenRetriever
 
 
 @pytest.fixture

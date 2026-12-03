@@ -1,42 +1,61 @@
-"""Check a parsed document against its metaschema and coerce what can be coerced, one error at a time.
+"""Check a parsed document against its metaschema, coerce what can be coerced and refuse with every failure left.
 
 Two coercions exist: a lossless conversion to the type the metaschema expects, and the omission of the keys it does
 not allow. A pointer in a diagnostic or an error addresses the document as written: a coercion changes a value or
-removes a key and never moves anything.
+removes a key and never moves anything. The failures left are grouped by place, value and message, each with the one
+fix the product could apply (an omission, tried on a copy first); the caller approves fixes by passing them back.
 """
 
 import ast
 import json
 import math
 import re
-from collections.abc import Iterator
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
-from jsonschema.exceptions import ValidationError, best_match, relevance
+from jsonschema.exceptions import ValidationError, relevance
 from jsonschema.protocols import Validator
 from jsonschema.validators import validator_for
 from pydantic import Field, JsonValue
+from pydantic import ValidationError as ModelError
 
 from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.contracts import Diagnostic
 from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
+from jsonrag.failures import MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
 from jsonrag.mapping import JSONPATH
-from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
+from jsonrag.metaschema import MetaschemaError, load_bundled, read_registry
+from jsonrag.metaschema_validator import add_constant_forms
+from jsonrag.places import make_place_reader
 
 
 class DocumentRefused(ValueError):
-    """The document is not an instance of the metaschema, or not of a version the class accepts. Nothing is built."""
+    """The document is not an instance of the metaschema, or not of a version the class accepts. Nothing is built.
+    For a document that breaks its metaschema, `failures` holds every failure left after the coercions."""
+
+    def __init__(self, message: str, failures: Sequence[Failure] = ()) -> None:
+        super().__init__(message)
+        self.failures = tuple(failures)
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {"message": str(self), "failures": [failure.model_dump(mode="json") for failure in self.failures]}
+        )
 
 
 class CoercionDiagnostic(Diagnostic):
-    """A value converted, or a key omitted, to make a document an instance of its metaschema."""
+    """A value converted, or a key or list item omitted, to make a document an instance of its metaschema: by one of
+    the two coercions, or by a fix the caller approved."""
 
     schema_version: str = "0.1.0"
     original: JsonValue = Field(description="The value as written.")
-    coerced: JsonValue = Field(description='The value written in its place, or "omitted" for a key left out.')
+    coerced: JsonValue = Field(
+        description='The value written in its place, or "omitted" for a key or list item left out.'
+    )
 
 
 CONTRACTS = (CoercionDiagnostic,)
@@ -52,9 +71,11 @@ class _Change:
 
 @dataclass(frozen=True)
 class _Check:
-    """A validator and where in the document its instance sits: the whole document, or one component schema."""
+    """A validator, the reader of the places its errors are at, and where in the document its instance sits: the whole
+    document, or one component schema."""
 
     validator: Validator
+    read_place: Callable[[Iterable[object]], str]
     where: Location
 
     def errors(self, document: JsonValue) -> Iterator[ValidationError]:
@@ -74,11 +95,8 @@ def _pointer(path: Location) -> str:
 
 
 def _validator(schema: dict[str, JsonValue]) -> Validator:
-    return validator_for(schema, default=Draft202012Validator)(schema, registry=bundled_registry())
-
-
-def _refusal(name: str, path: Location, message: str) -> DocumentRefused:
-    return DocumentRefused(f"{name}#{_pointer(path)}: {message}")
+    base = validator_for(schema, default=Draft202012Validator)
+    return add_constant_forms(base)(schema, registry=read_registry(schema)[1])
 
 
 def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> None:
@@ -150,6 +168,22 @@ def _underlying(error: ValidationError) -> list[ValidationError]:
     return [leaf for each in error.context if relevance(each) == lowest for leaf in _underlying(each)]
 
 
+def _collect_branch_errors(error: ValidationError) -> list[ValidationError]:
+    """Every error of the branches `_underlying` takes its best errors from, nested alternatives resolved the same way.
+    `_underlying` keeps the best errors only, and relevance puts the siblings of a best error behind it: the same
+    failure at the other items of a list, or the other keys of the branch, which a refusal must still count."""
+    if not error.context:
+        return [error]
+    lowest = relevance(min(error.context, key=relevance))
+    chosen = {tuple(each.relative_schema_path)[:1] for each in error.context if relevance(each) == lowest}
+    return [
+        leaf
+        for each in error.context
+        if tuple(each.relative_schema_path)[:1] in chosen
+        for leaf in _collect_branch_errors(each)
+    ]
+
+
 def _leaves(error: ValidationError) -> list[ValidationError]:
     """Every error at the bottom of the error's context, in the validator's order."""
     return [leaf for each in error.context for leaf in _leaves(each)] if error.context else [error]
@@ -165,7 +199,7 @@ def _omissions(leaf: ValidationError, path: Location) -> list[_Change] | None:
     return [_Change((*path, key), value, "omitted", is_omission=True) for key, value in keys.items()]
 
 
-def _candidate(
+def _find_coercion(
     error: ValidationError, where: Location, boolean_text: dict[Location, str]
 ) -> tuple[ValidationError, list[_Change]] | None:
     """The first of the error's best underlying errors that has a candidate coercion, with its changes. At a oneOf
@@ -247,54 +281,307 @@ def _diagnostic(name: str, change: _Change) -> CoercionDiagnostic:
 
 
 def _checks(document: JsonValue, metaschema: dict[str, JsonValue], adapter: Adapter) -> list[_Check]:
-    checks = [_Check(_validator(metaschema), ())]
+    checks = [_Check(_validator(metaschema), make_place_reader(metaschema), ())]
     components = adapter.mapping.component_schemas
     if components is None or components.dialect is None:
         return checks
     dialect = load_bundled().get(components.dialect)
     if dialect is None:
         raise MetaschemaError(f"the component schema dialect {components.dialect!r} is not a bundled $id")
-    validator = _validator(dialect)
+    validator, read_place = _validator(dialect), make_place_reader(dialect)
     for path in components.paths:
-        checks.extend(_Check(validator, match.parts) for match in JSONPATH.finditer(path, document))
+        checks.extend(_Check(validator, read_place, match.parts) for match in JSONPATH.finditer(path, document))
     return checks
 
 
-def validate(
-    parsed: ParsedDocument, metaschema: dict[str, JsonValue], adapter: Adapter, strict: bool
-) -> list[CoercionDiagnostic]:
-    """Coerce the document in place and return one diagnostic per coercion, or raise DocumentRefused.
+# The keywords whose failure is about the value itself, the only ones a fix may answer by omitting it.
+_VALUE_KEYWORDS = frozenset(
+    [
+        "enum",
+        "const",
+        "type",
+        "pattern",
+        "format",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "multipleOf",
+        "minLength",
+        "maxLength",
+    ]
+)
 
-    The first remaining error is taken each time, in the validator's order, so one oneOf with three defects is
-    coerced from its best underlying error three times. An error that is not coercible refuses the document. So does
-    one whose location was already changed: its candidate did not remove it, and no combination of candidates is
-    tried. A refusal at a changed location, or at a place around one, quotes the value as the author wrote it. The pass
-    that finds no error is the whole-document validation of the coerced document.
+
+@dataclass(frozen=True)
+class _Occurrence:
+    """One place in the document where a keyword fails, the alternatives of a oneOf or anyOf at that place merged."""
+
+    path: Location
+    place: str
+    value: JsonValue
+    keywords: tuple[str, ...]
+    allowed: JsonValue
+    message: str
+    is_fixable: bool
+
+    def to_key(self) -> tuple[str, str, str]:
+        return self.place, json.dumps(self.value, default=str), self.message
+
+
+def _merge(path: Location, place: str, leaves: list[ValidationError]) -> _Occurrence:
+    keywords = tuple(dict.fromkeys(str(leaf.validator) for leaf in leaves))
+    value = cast(JsonValue, leaves[0].instance)
+    message = " or ".join(dict.fromkeys(leaf.message for leaf in leaves))
+    allowed: JsonValue = None
+    if set(keywords) <= {"enum", "const"}:
+        allowed = []
+        for leaf in leaves:
+            for each in leaf.validator_value if leaf.validator == "enum" else [leaf.validator_value]:
+                if each not in allowed:
+                    allowed.append(each)
+        if len(leaves) > 1:
+            message = f"{value!r} is not one of {allowed!r}"
+    elif len(keywords) == 1 and keywords[0] in _VALUE_KEYWORDS | {"required"}:
+        allowed = cast(JsonValue, leaves[0].validator_value)
+    return _Occurrence(path, place, value, keywords, allowed, message, bool(path) and set(keywords) <= _VALUE_KEYWORDS)
+
+
+def _scan(document: JsonValue, checks: list[_Check]) -> list[tuple[_Check, ValidationError]]:
+    return [(check, error) for check in checks for error in check.errors(document)]
+
+
+def _collect_occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_Occurrence]:
+    """Every failure the errors hold: those of each error's best branches, the best underlying errors first, those at
+    one place merged."""
+    found: dict[tuple[Location, str], list[ValidationError]] = {}
+    for check, error in errors:
+        best = _underlying(error)
+        taken = {id(leaf) for leaf in best}
+        for leaf in [*best, *(each for each in _collect_branch_errors(error) if id(each) not in taken)]:
+            key = ((*check.where, *leaf.absolute_path), check.read_place(leaf.absolute_schema_path))
+            found.setdefault(key, []).append(leaf)
+    return [_merge(path, place, leaves) for (path, place), leaves in found.items()]
+
+
+def _matches(occurrence: _Occurrence, fix: Fix) -> bool:
+    if (
+        not occurrence.is_fixable
+        or occurrence.place != fix.place
+        or occurrence.to_key()[1] != json.dumps(fix.value, default=str)
+    ):
+        return False
+    last = occurrence.path[-1]
+    return last == fix.key if fix.kind == OMIT_KEY else isinstance(last, int)
+
+
+def _locate_original(path: Location, removed: dict[Location, list[int]]) -> Location:
+    """The path as written, from the path now: each item that was removed before the index shifted it down."""
+    original: Location = ()
+    for token in path:
+        if isinstance(token, int):
+            index = token
+            for gone in sorted(removed.get(original, ())):
+                if gone <= index:
+                    index += 1
+            token = index
+        original = (*original, token)
+    return original
+
+
+def _omit_all(
+    document: JsonValue, checks: list[_Check], fix: Fix, removed: dict[Location, list[int]]
+) -> list[tuple[Location, JsonValue]]:
+    """Omit what the fix covers, with the path as written and the value of each, and add each removed item to
+    `removed`, the document's. The metaschema shows some failures only once another is gone (Postman's items nest
+    inside a oneOf), so it validates again until none is left."""
+    done: list[tuple[Location, JsonValue]] = []
+    while targets := sorted(
+        {each.path for each in _collect_occurrences(_scan(document, checks)) if _matches(each, fix)}, reverse=True
+    ):
+        for path in targets:
+            original = _locate_original(path, removed)
+            done.append((original, _at(document, path)))
+            del _at(document, path[:-1])[path[-1]]
+            if isinstance(path[-1], int):
+                removed.setdefault(original[:-1], []).append(original[-1])
+    return sorted(done, key=lambda each: each[0])
+
+
+def _propose(name: str, place: str, group: list[_Occurrence], touched: set[Location]) -> Fix | None:
+    """The omission that answers the group, or None when a failure is no value's own, or a coercion changed its value."""
+    if not all(each.is_fixable and each.path not in touched for each in group):
+        return None
+    lasts = {each.path[-1] for each in group}
+    if all(isinstance(last, int) for last in lasts):
+        return Fix(kind=OMIT_ITEM, document=name, place=place, value=group[0].value)
+    if len(lasts) == 1 and isinstance(key := next(iter(lasts)), str):
+        return Fix(kind=OMIT_KEY, document=name, place=place, key=key, value=group[0].value)
+    return None
+
+
+def _is_proposable(fix: Fix, document: JsonValue, checks: list[_Check], before: Counter[tuple[str, str, str]]) -> bool:
+    """Whether omitting what the fix covers, in a copy, removes the failure and adds none."""
+    copy = _copy(document)
+    _omit_all(copy, checks, fix, {})
+    after = Counter(each.to_key() for each in _collect_occurrences(_scan(copy, checks)))
+    own = (fix.place, json.dumps(fix.value, default=str))
+    return all(key[:2] != own and count <= before[key] for key, count in after.items())
+
+
+def _recover_written(
+    occurrence: _Occurrence,
+    document: JsonValue,
+    changed: dict[Location, str],
+    touched: set[Location],
+    applied: list[tuple[_Change, int]],
+) -> tuple[JsonValue, str]:
+    """The value of a failure and its message as the author's: at a coerced value, the message of the error the
+    coercion answered; around one, the message with the value as written."""
+    path = occurrence.path
+    if path in changed:
+        return next(change.original for change, _ in applied if change.path == path), changed[path]
+    if path not in touched:
+        return occurrence.value, occurrence.message
+    value = _written(document, path, applied)
+    # jsonschema writes the instance it refuses in its message, with the tried values in it
+    return value, occurrence.message.replace(repr(occurrence.value), repr(value))
+
+
+def _build_failures(
+    name: str,
+    document: JsonValue,
+    checks: list[_Check],
+    occurrences: list[_Occurrence],
+    changed: dict[Location, str],
+    applied: list[tuple[_Change, int]],
+) -> list[Failure]:
+    touched = {change.path[:length] for change, _ in applied for length in range(len(change.path) + 1)}
+    groups: dict[tuple[str, str, str], tuple[list[_Occurrence], JsonValue]] = {}
+    for occurrence in occurrences:
+        value, message = _recover_written(occurrence, document, changed, touched, applied)
+        key = (occurrence.place, json.dumps(value, default=str), message)
+        groups.setdefault(key, ([], value))[0].append(occurrence)
+    before = Counter(each.to_key() for each in occurrences)
+    failures = []
+    for (place, _, message), (group, value) in groups.items():
+        fix = _propose(name, place, group, touched)
+        failures.append(
+            Failure(
+                document=name,
+                place=place,
+                count=len(group),
+                pointers=tuple(_pointer(each.path) for each in group[:MAX_POINTERS]),
+                value=value,
+                keywords=group[0].keywords,
+                allowed=group[0].allowed,
+                message=message,
+                fix=fix if fix and _is_proposable(fix, document, checks, before) else None,
+            )
+        )
+    return failures
+
+
+def _describe(failures: list[Failure]) -> str:
+    lines = []
+    for failure in failures:
+        line = f"{failure.document}#{failure.pointers[0]}: {failure.message}"
+        if failure.count > 1:
+            line += f" ({failure.count} occurrences: {', '.join(failure.pointers)})"
+        lines.append(line + (f"; fix: {failure.fix.description}" if failure.fix else ""))
+    if len(lines) == 1:
+        return lines[0]
+    return f"{failures[0].document} is not an instance of the metaschema, {len(lines)} failures:\n" + "\n".join(
+        f"  - {line}" for line in lines
+    )
+
+
+def _read_fix(item: Fix | Mapping[str, JsonValue], name: str, strict: bool) -> Fix:
+    try:
+        fix = item if isinstance(item, Fix) else Fix.model_validate(item)
+    except ModelError as error:
+        raise FixRefused(item, f"is not a fix: {error}") from error
+    if strict:
+        raise FixRefused(fix, "cannot be applied with strict=True, which coerces and fixes nothing")
+    if fix.document != name:
+        raise FixRefused(fix, f"names a document that is not the one built, {name}")
+    return fix
+
+
+def _diagnose(name: str, fix: Fix, original: Location, value: JsonValue) -> CoercionDiagnostic:
+    return CoercionDiagnostic(
+        code="fix.omitted_key" if fix.kind == OMIT_KEY else "fix.omitted_item",
+        severity="warning",
+        document=name,
+        pointer=_pointer(original),
+        message=f"{json.dumps(value, default=str)} at {fix.place} was omitted by the approved fix: {fix.description}",
+        original=value,
+        coerced="omitted",
+    )
+
+
+def _find_next_coercion(
+    checks: list[_Check], document: JsonValue, boolean_text: dict[Location, str], changed: dict[Location, str]
+) -> tuple[tuple[ValidationError, list[_Change]] | None, list[tuple[_Check, ValidationError]]]:
+    """The first error, in the validator's order, with a coercion that does not touch a place already changed (a
+    change that did not remove its error is not repeated), and the errors before it. With no coercion left, those
+    are every error of the document."""
+    left = []
+    for check in checks:
+        for error in check.errors(document):
+            candidate = _find_coercion(error, check.where, boolean_text)
+            if candidate and not any(change.path in changed for change in candidate[1]):
+                return candidate, left
+            left.append((check, error))
+    return None, left
+
+
+def validate(
+    parsed: ParsedDocument,
+    metaschema: dict[str, JsonValue],
+    adapter: Adapter,
+    strict: bool,
+    fixes: Sequence[Fix | Mapping[str, JsonValue]] = (),
+) -> list[CoercionDiagnostic]:
+    """Coerce the document in place, apply the approved fixes and return one diagnostic per change, or raise
+    DocumentRefused with every failure left. Raises FixRefused for a fix that is not of the product's list, names
+    another document, comes with `strict` or matches no proposed fix of this document.
+
+    The first coercible error is taken each time, in the validator's order, so one oneOf with three defects is
+    coerced from its best underlying error three times. An error with no coercion, or one whose location was already
+    changed (its candidate did not remove it, and no combination of candidates is tried), is left to be a failure. A
+    failure at a changed location, or at a place around one, quotes the value as the author wrote it. `strict`
+    coerces nothing. A fix is applied only if it is one of the fixes the refusal would propose.
     """
     document, name = parsed.value, parsed.name
+    approved = [_read_fix(fix, name, strict) for fix in fixes]
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
     changed: dict[Location, str] = {}  # each changed place with the message of the error its first change answered
     applied: list[tuple[_Change, int]] = []
-    while found := next(((check, error) for check in checks for error in check.errors(document)), None):
-        check, error = found
-        candidate = _candidate(error, check.where, parsed.boolean_text)
-        if candidate is None:
-            reason = best_match([error])
-            assert reason is not None
-            path = (*check.where, *reason.absolute_path)
-            message = changed.get(path, reason.message)
-            if path not in changed and any(change.path[: len(path)] == path for change, _ in applied):
-                # jsonschema writes the instance it refuses in its message, with the tried values in it
-                message = message.replace(repr(reason.instance), repr(_written(document, path, applied)))
-            raise _refusal(name, path, message)
-        reason, changes = candidate
-        if strict:
-            raise _refusal(name, changes[0].path, reason.message)
-        if (repeated := next((change.path for change in changes if change.path in changed), None)) is not None:
-            raise _refusal(name, repeated, changed[repeated])
+    left = _scan(document, checks) if strict else []
+    while not strict:
+        found, left = _find_next_coercion(checks, document, parsed.boolean_text, changed)
+        if found is None:
+            break
+        reason, changes = found
         for change in changes:
             applied.append((change, _apply(document, change)))
             changed[change.path] = reason.message
         diagnostics.extend(_diagnostic(name, change) for change in changes)
+    occurrences = _collect_occurrences(left)
+    failures = _build_failures(name, document, checks, occurrences, changed, applied) if occurrences else []
+    if approved:
+        proposed = [failure.fix for failure in failures if failure.fix]
+        if unmatched := next((fix for fix in approved if fix not in proposed), None):
+            raise FixRefused(unmatched, f"matches nothing in {name}: no failure of the document has it as its fix")
+        removed: dict[Location, list[int]] = {}
+        for fix in approved:
+            diagnostics.extend(
+                _diagnose(name, fix, original, value) for original, value in _omit_all(document, checks, fix, removed)
+            )
+        occurrences = _collect_occurrences(_scan(document, checks))
+        failures = _build_failures(name, document, checks, occurrences, changed, applied) if occurrences else []
+    if failures:
+        raise DocumentRefused(_describe(failures), failures)
     return diagnostics

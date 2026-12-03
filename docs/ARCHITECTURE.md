@@ -45,14 +45,18 @@ Modules are listed at module level, not file level.
   that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
   and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
-  its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
+  its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
+  file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
+  with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
+  that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
   equal what it writes; `retriever` the base of every generated class, whose constructor takes a path or the document's text, parses it
   (`document`: the loader's caps, and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
-  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; a document too deep to walk is
+  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names and marks the references in a failure's schema path; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
-  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
+  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, the fields of a
+  component schema that nothing else uses, which `schema_fields` selects, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
   writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
@@ -61,16 +65,16 @@ Modules are listed at module level, not file level.
   from the cache but kept only in memory), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
-  not fit) into a `Context` that `retrieve` returns; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
-row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
+  not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
+row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
 groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group; `tools` the tool specs a
-  surface wraps (the measured set, P3's four tools under the mapping's names, and the schema set of search, aggregate, get, expand, list_values and
+  surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
-  hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
+  hand-written OpenAPI mappings and the Kubernetes CRD mapping; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean

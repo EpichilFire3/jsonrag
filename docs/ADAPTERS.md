@@ -1,8 +1,9 @@
 # Adapters: what they are, and how to write one
 
-Status: the manifest, the mapping file, codegen and the build's first half (parse, version check, validate and
-coerce) are built; the rest of this page describes the retriever core as
-specified, before it is built. Correct it when the code lands. Terms are the glossary's (docs/CONTEXT.md).
+Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused) and the
+retriever core, with direct search and the tool specs, are built. Deriving a mapping, sets of documents, aggregation
+and links are the generalization phase's and are not all built yet: `generate` is still refused. Correct this note when
+they land. Terms are the glossary's (docs/CONTEXT.md).
 
 ## The idea
 
@@ -54,13 +55,13 @@ Read the metaschema with these questions. Each answer is a field of the mapping.
 | Question | What it usually looks like | Mapping field |
 |---|---|---|
 | What are the units? | Object definitions that recur under named maps or arrays, carry an identity, or are `$defs` targets | `unit_types` |
-| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind | `primary_unit_type` |
+| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind. When a document holds two such kinds at different places (a SARIF log's results and rules), the others go in `further_primary_unit_types`: all are ranked together, `retrieve` takes a list of types to rank only those, and the measured tools become `find_unit` and `get_unit` with a type argument | `primary_unit_type`, `further_primary_unit_types` |
 | How is a unit named? | Method and path, an id, a type name, group/version/kind | each unit type's `display_name`, `render_header` |
 | What does a unit inherit? | Fields set on an ancestor that apply below it: path-level parameters, folder-level auth | `inherited_context` |
 | Which values are closed? | `enum`, `const`, booleans, identifier-like keys | `filter_keys` (values of leaf class F) |
 | Where is the prose? | `description`, `summary`, `title`, documentation fields | `text_keys` (required: the keys whose strings are leaf class T; any other value is V), `views` |
 | How do parts refer to each other? | `$ref`, names, ids | no field for references: a `$ref` navigates as its target. `name_map_keys` for maps whose keys are names, such as `properties` |
-| Does the document embed JSON Schema? | Payload or type definitions written as schemas | `component_schemas` (paths and dialect) |
+| Does the document embed JSON Schema? | Payload or type definitions written as schemas | `component_schemas` (paths and dialect). When nothing else in the document uses them, as in a Kubernetes CRD, `field_units` names a unit type with no path whose units are the schemas' fields: the described ones, and every field of a schema with no descriptions (`schema_fields.py`). A field's list render is its path, own keywords and children's names; `get` gives its subtree |
 | What summarises the document? | Top-level info, servers, auth, tag lists | `document_card` (fields and trim) |
 | Can a unit be huge? | Deep or widely shared definitions, cycles | nothing to write: the 4k cap, pruning and the revisit rule handle it |
 
@@ -72,18 +73,28 @@ documents before declaring it a filter key.
 ## How the structure helps
 
 - **View recipes are JSONPath** (RFC 9535) over a reference-transparent view: a `$ref` navigates as its target, so a
-  recipe like "the names of this operation's parameters, referenced ones included" needs no code.
+  recipe like "the names of this operation's parameters, referenced ones included" needs no code. A values part follows
+  one reference by default; `hops: 2` follows two, for a value that sits behind a reference of a reference.
 - **The revisit rule** (P2's: `$circular` on a cycle, `$seen` on a repeat, `$omitted` past a depth limit) makes every
   expansion terminate, whatever the metaschema allows.
 - **Validation and coercion** give every adapter the same guarantee: the document it reads is an instance of its
   metaschema, up to recorded coercions.
-- **Direct search and tool specs come free.** The leaf table types every value from the metaschema; the filter keys you
-  declare become search options and inlined enums (for fields with at most 20 distinct values); the rest are
-  discoverable through `list_values`.
+- **Direct search and tool specs come free.** The leaf table types every value from the metaschema by its place, the
+  schema that declares it (`component.type`, not every `type`), so a key that several definitions declare differently
+  keeps its values apart; an argument that takes a key also takes a place, and search options list the places of a key
+  that has several. The filter keys you declare become search options and inlined enums (for fields with at most 20
+  distinct values); the rest are discoverable through `list_values`. A declared key belongs to the unit, so a value
+  filter on it (equals, in, range, prefix, exists) meets the unit's root; a datatype filter on the same key reads the
+  value's own node and meets that node, and a declared key that has no node of its own (a token of the unit's pointer,
+  such as a method) meets nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
   checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
-  it must resolve to a bundled metaschema or a readable local file. A committed class that drifts from its manifest fails
-  the check.
+  it must resolve to a bundled metaschema or a readable local file. A metaschema may be split over local files: every
+  file it references is checked too, a file that declares no dialect is read under the dialect of the file that
+  references it, a relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
+  `$id` is a base like any other. The same files are read when the class validates a document, so what codegen accepts
+  the build can use. JSON Schema draft 3, declared anywhere in the metaschema or a file it references, is refused,
+  naming the dialect. A committed class that drifts from its manifest fails the check.
 
 ## The reference adapters
 

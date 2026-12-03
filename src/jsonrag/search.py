@@ -416,7 +416,7 @@ class Searcher:
         self.primary = frozenset(source.primary)
         self.is_value = not source.units
         self.options = self.table.read_options()
-        self.keys = {*self.options.declared, *self.options.keys}
+        self.keys = {*self.options.declared, *self.options.keys, *self.table.addresses}
         # The units each unit links to and is linked from, by the edges the mapping's links wrote.
         self.linked_from: dict[str, list[str]] = {}
         self.links_to: dict[str, list[str]] = {}

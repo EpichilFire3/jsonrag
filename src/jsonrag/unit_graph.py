@@ -41,6 +41,7 @@ from jsonrag.mapping import (
     UnitName,
 )
 from jsonrag.pointers import escape, follow_references, resolve, unescape
+from jsonrag.schema_fields import list_field_units
 from jsonrag.tokens import count_tokens
 
 Classify = Callable[[str, Leaf], LeafClass]
@@ -124,15 +125,27 @@ class _Build:
         # The first unit type that selects a node names it.
         self.selected: dict[str, str] = {}
         for kind, unit_type in mapping.unit_types.items():
-            for match in JSONPATH.finditer(unit_type.path, self.document):
-                self.selected.setdefault("".join(f"/{escape(str(part))}" for part in match.parts), kind)
+            if unit_type.path is not None:
+                for match in JSONPATH.finditer(unit_type.path, self.document):
+                    self.selected.setdefault("".join(f"/{escape(str(part))}" for part in match.parts), kind)
+        # The fields of a component schema that nothing else uses are units of the type the mapping names; the field
+        # rule selects them, and each is named by its enclosing unit and its path of field names.
+        self.field_paths: dict[str, str] = {}
+        components = mapping.component_schemas
+        if components and components.field_units:
+            for path in components.paths:
+                for match in JSONPATH.finditer(path, self.document):
+                    root = "".join(f"/{escape(str(part))}" for part in match.parts)
+                    self.field_paths |= list_field_units(resolve(self.document, root), root)
+            self.selected |= dict.fromkeys(self.field_paths, components.field_units)
         # An x- member is no unit where it would hold the units of another type: a path item, never a component. The
         # mapping says which: a type whose path another type's path continues.
         self.encloses = {
             kind
             for kind, unit_type in mapping.unit_types.items()
-            if any(
-                other is not unit_type and other.path.startswith(unit_type.path)
+            if unit_type.path is not None
+            and any(
+                other is not unit_type and other.path is not None and other.path.startswith(unit_type.path)
                 for other in mapping.unit_types.values()
             )
         }
@@ -157,13 +170,15 @@ class _Build:
         )
 
     def start(self, node: JsonValue, pointer: str, kind: str, parent: _Unit | None) -> None:
-        name = write_line(
-            self.mapping.unit_types[kind].display_name,
-            display_name="",
-            pointer=pointer,
-            node=node,
-            document=self.document,
-        )
+        if pointer in self.field_paths:
+            enclosing = parent
+            while enclosing and enclosing.kind == kind:
+                enclosing = enclosing.parent
+            name = " ".join(filter(None, (enclosing and enclosing.display_name, self.field_paths[pointer])))
+        else:
+            display_name = self.mapping.unit_types[kind].display_name
+            assert display_name is not None, "only a field unit type has no display name"
+            name = write_line(display_name, display_name="", pointer=pointer, node=node, document=self.document)
         unit = _Unit(pointer, kind, name or self.name, parent)
         if parent:
             parent.children.append(unit)

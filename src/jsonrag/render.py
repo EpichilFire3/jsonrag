@@ -17,7 +17,8 @@ from pydantic import JsonValue
 
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import InheritedContext, Mapping
-from jsonrag.pointers import escape, resolve
+from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
@@ -301,15 +302,46 @@ class Renderer:
         self.memo: dict[tuple[str, Policy, int], Result | None] = {}
         self.expansions: dict[tuple[str, int | None], Result] = {}
         self.components: dict[str, Result] = {}
+        self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
         self.stubs: dict[str, Stub] = {}
 
     def list_primary(self) -> list[str]:
-        return [pointer for pointer, unit in self.units.items() if unit.type == self.mapping.primary_unit_type]
+        types = self.mapping.primary_unit_types
+        return [pointer for pointer, unit in self.units.items() if unit.type in types]
 
     def render_primary(self) -> None:
         for pointer in self.list_primary():
-            self.get(pointer)
+            self.listed(pointer)
+
+    def read_field(self, pointer: str) -> dict[str, JsonValue] | None:
+        """The own keywords of a field unit and the names of its children, None for a unit of any other type."""
+        node = resolve(self.document, pointer)
+        return (
+            shallow(node)
+            if isinstance(node, dict) and self.units[pointer].type == self.mapping.field_unit_type
+            else None
+        )
+
+    def listed(self, pointer: str) -> Result:
+        """The unit's render in a ranked list: for a field the keywords it owns and its children's names, whose subtrees
+        are what `get` adds; for any other unit its default render."""
+        tree = self.read_field(pointer)
+        if tree is None:
+            return self.get(pointer)
+        if pointer not in self.listings:
+            header = self.read(pointer)[1]
+            result = self.render(pointer, header, tree)
+            self.listings[pointer] = result if result.tokens <= CAP else self.prune(pointer, header, tree)
+        return self.listings[pointer]
+
+    def share_listed(self, pointer: str, tokens: int) -> Result | None:
+        """The unit's render in an equal share of a ranked list, None when it is over the share and the list sends a
+        stub."""
+        if self.read_field(pointer) is None:
+            return self.share(pointer, tokens)
+        result = self.listed(pointer)
+        return result if result.tokens <= tokens else None
 
     def get(self, pointer: str) -> Result:
         key = (pointer, "default", CAP)
@@ -442,13 +474,34 @@ class Renderer:
     ) -> _Expansion | None:
         """The node with its references handled, None when that passes the node cap. With a `floor_cap` the walk is
         abandoned once its partial tree surely holds more tokens than that."""
+        is_name_map, is_opaque = self.find_context(pointer)
+        if is_opaque:
+            return _Expansion(node, False, 0)
         expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap)
         try:
-            return _Expansion(expander.expand(node, pointer), expander.has_omitted, expander.reach)
+            return _Expansion(
+                expander.expand(node, pointer, is_name_map=is_name_map), expander.has_omitted, expander.reach
+            )
         except _OverCap:
             return None
         except _Hopeless:
             return _Expansion(None, expander.has_omitted, expander.reach, is_hopeless=True)
+
+    def find_context(self, pointer: str) -> tuple[bool, bool]:
+        """Whether the node at the pointer is a name map, whose keys are names and not keywords, and whether it lies in an
+        x- value, which is data: how the walk of its parent reads it. A unit is read as a unit root always."""
+        node, is_name_map, is_opaque = self.document, False, False
+        if pointer in self.unit_pointers:
+            return False, False
+        for token in pointer.split("/")[1:]:
+            key = unescape(token)
+            if isinstance(node, list):
+                node, is_name_map = node[int(key)], False
+                continue
+            is_opaque = is_opaque or (key.startswith("x-") and not is_name_map)
+            is_name_map = key in self.name_maps and not is_name_map
+            node = node[key]
+        return is_name_map, is_opaque
 
     def is_over_cap(self, header: str, tree: JsonValue, cap: int = CAP) -> bool:
         """Whether the tree cannot fit the cap, judged from its minified text, which is much cheaper to write. A text
