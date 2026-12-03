@@ -165,7 +165,7 @@ def _underlying(error: ValidationError) -> list[ValidationError]:
     return [leaf for each in error.context if relevance(each) == lowest for leaf in _underlying(each)]
 
 
-def _beneath(error: ValidationError) -> list[ValidationError]:
+def _collect_branch_errors(error: ValidationError) -> list[ValidationError]:
     """Every error of the branches `_underlying` takes its best errors from, nested alternatives resolved the same way.
     `_underlying` keeps the best errors only, and relevance puts the siblings of a best error behind it: the same
     failure at the other items of a list, or the other keys of the branch, which a refusal must still count."""
@@ -173,7 +173,12 @@ def _beneath(error: ValidationError) -> list[ValidationError]:
         return [error]
     lowest = relevance(min(error.context, key=relevance))
     chosen = {tuple(each.relative_schema_path)[:1] for each in error.context if relevance(each) == lowest}
-    return [leaf for each in error.context if tuple(each.relative_schema_path)[:1] in chosen for leaf in _beneath(each)]
+    return [
+        leaf
+        for each in error.context
+        if tuple(each.relative_schema_path)[:1] in chosen
+        for leaf in _collect_branch_errors(each)
+    ]
 
 
 def _leaves(error: ValidationError) -> list[ValidationError]:
@@ -350,7 +355,7 @@ def _collect_occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_
     for check, error in errors:
         best = _underlying(error)
         taken = {id(leaf) for leaf in best}
-        for leaf in [*best, *(each for each in _beneath(error) if id(each) not in taken)]:
+        for leaf in [*best, *(each for each in _collect_branch_errors(error) if id(each) not in taken)]:
             key = ((*check.where, *leaf.absolute_path), read_place(leaf.absolute_schema_path))
             found.setdefault(key, []).append(leaf)
     return [_merge(path, place, leaves) for (path, place), leaves in found.items()]
