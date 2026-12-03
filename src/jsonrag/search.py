@@ -47,6 +47,9 @@ ENVIRONMENT.max_recursion_depth = 900
 ENVIRONMENT.match_class = _Match
 
 
+SQLITE_INTEGERS = range(-(2**63), 2**63)
+
+
 class _OverLimit(Exception):
     pass
 
@@ -238,10 +241,14 @@ def find_pointers(
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
     view = _View(document, name_maps, units)
     root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
+    if isinstance(root, str):  # the library would read a string as JSON text
+        return [] if compiled.segments else [""]
     try:
         return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
     except _OverLimit:
         raise SearchRefused(f"jsonpath: {path!r} passes the limit of {NODE_CAP:,} nodes; narrow it") from None
+    except RecursionError as error:  # the library's own limit on a descent is one of these
+        raise SearchRefused(f"jsonpath: {path!r} descends deeper than the path library can follow") from error
 
 
 @dataclass(frozen=True)
@@ -416,6 +423,17 @@ class Searcher:
                 f"{name}.datatype: {condition.datatype!r} is not a datatype of search options; "
                 f"the closest are {list_closest(condition.datatype, self.datatypes)}"
             )
+        bounds = condition.range
+        for argument, number in (
+            ("equals", condition.equals),
+            *(("in", value) for value in condition.in_ or []),
+            ("range.min", bounds and bounds.min),
+            ("range.max", bounds and bounds.max),
+        ):
+            if isinstance(number, int) and not isinstance(number, bool) and number not in SQLITE_INTEGERS:
+                raise SearchRefused(
+                    f"{name}.{argument}: {number} is outside the signed 64-bit integers the table holds"
+                )
         wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
         absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
         if absent:
