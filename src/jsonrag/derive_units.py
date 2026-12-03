@@ -1,0 +1,456 @@
+"""The unit rule of the derive command: which objects of the samples are units, of what type, and the path that selects
+each type. Requirements 3 to 5 of the generalization spec; the metaschema decides the places and forms (`places`), the
+samples decide which are units.
+
+The two numbers of the rule are tuned on the seven formats of the spec's table and on no other.
+"""
+
+import json
+import re
+import statistics
+from bisect import bisect_left
+from collections import Counter, defaultdict
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from typing import NamedTuple
+
+from pydantic import JsonValue
+
+from jsonrag.mapping import JSONPATH, NamePart, TokenPart, ValuesPart
+from jsonrag.places import Placed, Shape
+from jsonrag.pointers import escape, resolve, unescape
+
+BAND = 0.9  # a list or map member within this share of the best score may be picked instead of it
+LOW = 0.1  # a sample is left unexplained below this share of its bytes; a score below it ends the search
+SIBLING_BAND = (
+    0.97  # a type that sibling keys declare wins from this share of the best score: its holder adds only keys
+)
+SPLIT = 0.5  # the share of a form's nodes that must hold another form's for it to split off
+PROSE_WORDS = 4  # the median words a string place needs to be prose
+DISPLAY_PRESENCE = 0.9  # the share of units a declared string must be in to name them
+
+
+class DeriveError(ValueError):
+    """The derive command stops and writes nothing; the message names the cause."""
+
+
+@dataclass(eq=False)
+class Sample:
+    """A coerced sample document with what the metaschema makes of each node."""
+
+    name: str
+    document: JsonValue
+    shapes: dict[str, Shape]
+    placed: dict[str, Placed]
+    size: int = 0
+    # The sorted pointers of the strings that are prose, with the running totals of their characters and words.
+    prose_pointers: list[str] = field(default_factory=list)
+    prose_chars: list[int] = field(default_factory=lambda: [0])
+    prose_words: list[int] = field(default_factory=lambda: [0])
+
+    def read_prose(self, pointer: str, counts: list[int]) -> int:
+        """What the node at the pointer holds of prose: the strings below it."""
+        return (
+            counts[bisect_left(self.prose_pointers, pointer + "0")]
+            - counts[bisect_left(self.prose_pointers, pointer + "/")]
+        )
+
+
+class Member(NamedTuple):
+    sample: int
+    pointer: str
+    node: dict[str, JsonValue]
+    shape: Shape
+
+
+@dataclass(eq=False)
+class UnitKind:
+    """One unit type the rule found: its name, its path, how its units are named and the units it was read from."""
+
+    name: str
+    path: str
+    display_name: tuple[NamePart, ...]
+    is_primary: bool
+    members: list[Member]
+
+
+def _write_json(node: JsonValue) -> str:
+    return json.dumps(node, ensure_ascii=False, separators=(",", ":"))
+
+
+def _walk_strings(node: JsonValue, pointer: str = "", key: str = "") -> Iterator[tuple[str, str, str]]:
+    """The strings under a node with their pointers and the nearest object key."""
+    if isinstance(node, str):
+        yield pointer, key, node
+    elif isinstance(node, dict):
+        for name, value in node.items():
+            yield from _walk_strings(value, f"{pointer}/{escape(name)}", name)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _walk_strings(value, f"{pointer}/{index}", key)
+
+
+def read_prose(samples: Sequence[Sample]) -> frozenset[str]:
+    """The keys whose strings are prose: a place whose sampled values have a median of at least four words, read by
+    the key of its strings. Fills each sample's prose totals."""
+    leaves = [list(_walk_strings(sample.document)) for sample in samples]
+    words: dict[str, list[int]] = defaultdict(list)
+    keys: dict[str, set[str]] = defaultdict(set)
+    places = [
+        [
+            (placed.addresses[0] if (placed := sample.placed.get(pointer)) and placed.addresses else f"*.{key}")
+            for pointer, key, _ in found
+        ]
+        for sample, found in zip(samples, leaves, strict=True)
+    ]
+    for found, named in zip(leaves, places, strict=True):
+        for (_, key, text), place in zip(found, named, strict=True):
+            words[place].append(len(text.split()))
+            keys[place].add(key)
+    prose = {place for place, counts in words.items() if statistics.median(counts) >= PROSE_WORDS}
+    for sample, found, named in zip(samples, leaves, places, strict=True):
+        kept = sorted(
+            (pointer, len(text), len(text.split()))
+            for (pointer, _, text), place in zip(found, named, strict=True)
+            if place in prose
+        )
+        sample.prose_pointers = [pointer for pointer, _, _ in kept]
+        sample.prose_chars = [0]
+        sample.prose_words = [0]
+        for _, chars, count in kept:
+            sample.prose_chars.append(sample.prose_chars[-1] + chars)
+            sample.prose_words.append(sample.prose_words[-1] + count)
+        sample.size = len(_write_json(sample.document))
+    return frozenset(key for place in prose for key in keys[place])
+
+
+def _ancestors(pointer: str) -> Iterator[str]:
+    while "/" in pointer:
+        pointer = pointer.rsplit("/", 1)[0]
+        yield pointer
+
+
+@dataclass(eq=False)
+class _Type:
+    key: str  # the form that names the type: the one the union of a place's forms is rooted at
+    members: list[Member]
+    by_sample: dict[int, list[Member]] = field(default_factory=lambda: defaultdict(list))
+    is_split: bool = False
+    # Per sample: the units, the share of the bytes and the share of the prose; nested units of the type count once.
+    stats: dict[int, tuple[int, float, float]] = field(default_factory=dict)
+
+    def is_sibling(self) -> bool:
+        return sum(bool(member.shape.siblings) for member in self.members) * 2 > len(self.members)
+
+    def is_map(self) -> bool:
+        return sum(member.shape.place.endswith("{}") for member in self.members) * 2 > len(self.members)
+
+
+def _collect(samples: Sequence[Sample]) -> list[_Type]:
+    """Every object that is a member of a list or a name map, or that sibling keys declare alike, grouped by form. The
+    forms of one place are one type, except a form that holds another form of its place, which is a type of its own."""
+    groups: dict[str, list[Member]] = defaultdict(list)
+    for index, sample in enumerate(samples):
+        for pointer, shape in sample.shapes.items():
+            node = resolve(sample.document, pointer) if shape.place and shape.form else None
+            if isinstance(node, dict) and not isinstance(node.get("$ref"), str):
+                groups[shape.form].append(Member(index, pointer, node, shape))
+    places: dict[str, set[str]] = defaultdict(set)
+    for form, members in groups.items():
+        for member in members:
+            places[member.shape.place].add(form)
+    split: set[str] = set()
+    for forms in places.values():
+        for form in forms if len(forms) > 1 else ():
+            above: dict[int, set[str]] = defaultdict(set)
+            for other in forms - {form}:
+                for member in groups[other]:
+                    above[member.sample].update(_ancestors(member.pointer))
+            mine = groups[form]
+            if sum(member.pointer in above[member.sample] for member in mine) >= SPLIT * len(mine):
+                split.add(form)
+    root: dict[str, str] = {form: form for form in groups}
+
+    def find(form: str) -> str:
+        while root[form] != form:
+            form = root[form]
+        return form
+
+    for forms in places.values():
+        joined = sorted(form for form in forms if form not in split)
+        for form in joined[1:]:
+            root[find(form)] = find(joined[0])
+    types: dict[str, _Type] = {}
+    for form, members in groups.items():
+        key = form if form in split else find(form)
+        types.setdefault(key, _Type(key, [], is_split=form in split)).members += members
+    for each in types.values():
+        for member in each.members:
+            each.by_sample[member.sample].append(member)
+    return list(types.values())
+
+
+def _measure(each: _Type, samples: Sequence[Sample]) -> None:
+    for index, members in each.by_sample.items():
+        sample = samples[index]
+        pointers = {member.pointer for member in members}
+        tops = [member for member in members if not any(above in pointers for above in _ancestors(member.pointer))]
+        size = sum(len(_write_json(member.node)) for member in tops)
+        prose = sum(sample.read_prose(member.pointer, sample.prose_chars) for member in tops)
+        total = max(1, sample.read_prose("", sample.prose_chars))
+        each.stats[index] = (len(members), size / max(1, sample.size), prose / total)
+
+
+def _score(each: _Type, indices: Sequence[int]) -> float:
+    return sum(sum(each.stats.get(index, (0, 0.0, 0.0))[1:]) / 2 for index in indices) / len(indices)
+
+
+def _pick(types: list[_Type], count: int) -> list[_Type]:
+    """The primary types, by the spec's rule: the best score, or among those within BAND of it the most numerous list
+    or map member, unless the best is one that sibling keys declare; then the samples they leave unexplained again."""
+    picked: list[_Type] = []
+    left = list(range(count))
+    while left:
+        candidates = [
+            each
+            for each in types
+            if not each.is_split and each not in picked and any(stats[0] >= 2 for stats in each.stats.values())
+        ]
+        if not candidates:
+            break
+        scores = {id(each): _score(each, left) for each in candidates}
+        best = max(scores.values())
+        if best < LOW:
+            break
+        siblings = [each for each in candidates if each.is_sibling() and scores[id(each)] >= SIBLING_BAND * best]
+        band = [each for each in candidates if scores[id(each)] >= BAND * best and not each.is_sibling()]
+        picked.append(
+            max(siblings, key=lambda each: scores[id(each)])
+            if siblings
+            else max(band, key=lambda each: sum(stats[0] for stats in each.stats.values()))
+        )
+        left = [index for index in left if sum(each.stats.get(index, (0, 0.0, 0.0))[1] for each in picked) < LOW]
+    return picked
+
+
+def _snake(text: str) -> str:
+    return re.sub(r"[^0-9A-Za-z]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", text)).strip("_").lower()
+
+
+def _holder(member: Member) -> str:
+    """The key of the list or name map that holds the unit, or of the object whose sibling keys do."""
+    tokens = [unescape(token) for token in member.pointer.split("/")[1:-1]]
+    return next((token for token in reversed(tokens) if not token.isdigit()), "")
+
+
+def _name_types(kinds: list[_Type]) -> dict[int, str]:
+    """A name for each type: the definition its units share, else the key that holds them; two types of one name
+    each get the key that holds them in front."""
+    names: dict[int, str] = {}
+    for each in kinds:
+        shared = set.intersection(*(set(member.shape.definitions) for member in each.members))
+        base = next((name for name in each.members[0].shape.definitions if name in shared), "")
+        names[id(each)] = _snake(base or _holder(each.members[0])) or "unit"
+    counts = Counter(names.values())
+    for each in kinds:
+        if counts[names[id(each)]] > 1:
+            names[id(each)] = _snake(f"{_holder(each.members[0])}_{names[id(each)]}") or names[id(each)]
+    taken: Counter[str] = Counter()
+    for each in kinds:
+        taken[names[id(each)]] += 1
+        if taken[names[id(each)]] > 1:
+            names[id(each)] += f"_{taken[names[id(each)]]}"
+    return names
+
+
+def child_path(*keys: str) -> str:
+    return "$" + "".join(
+        f".{key}" if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) else _quote(key).join(("[", "]")) for key in keys
+    )
+
+
+def descend_path(key: str) -> str:
+    return "$.." + child_path(key)[1:].removeprefix(".")
+
+
+def _quote(text: str) -> str:
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def _read_display(each: _Type, samples: Sequence[Sample], label: str) -> tuple[NamePart, ...]:
+    """The unit's key when it sits in a name map, else the declared string present in at least 90% of the units whose
+    values are the most distinct, else the last token of its pointer."""
+    if each.is_map():
+        return (TokenPart(kind="token", token=-1),)
+    values: dict[str, list[str]] = defaultdict(list)
+    for member in each.members:
+        for key, value in member.node.items():
+            placed = samples[member.sample].placed.get(f"{member.pointer}/{escape(key)}")
+            if isinstance(value, str) and placed and placed.addresses:
+                values[key].append(value)
+    enough = {key: found for key, found in values.items() if len(found) >= DISPLAY_PRESENCE * len(each.members)}
+    best = max(enough, key=lambda key: (len(set(enough[key])), key), default=None)
+    if best is not None and len(set(enough[best])) > 1:
+        return (ValuesPart(kind="values", path=child_path(best)),)
+    return (TokenPart(kind="token", token=-1, prefix=f"{label} "),)
+
+
+def _select(path: str, document: JsonValue) -> set[str]:
+    return {"".join(f"/{escape(str(part))}" for part in match.parts) for match in JSONPATH.finditer(path, document)}
+
+
+# A path segment: a key, any member (None) or one of the sibling keys that declare a unit alike.
+Segment = str | None | tuple[str, ...]
+
+
+def _template(sample: Sample, member: Member, siblings: tuple[str, ...]) -> tuple[Segment, ...]:
+    """The segments of a path to the unit: a list item or a name map member is any, the sibling keys that declare the
+    unit alike are one of them, any other key is itself."""
+    tokens = member.pointer.split("/")[1:]
+    segments: list[Segment] = []
+    for depth, token in enumerate(tokens, start=1):
+        shape = sample.shapes.get("/" + "/".join(tokens[:depth]))
+        if depth == len(tokens) and siblings:
+            segments.append(siblings)
+        elif shape and shape.place and not shape.siblings:
+            segments.append(None)
+        else:
+            segments.append(unescape(token))
+    return tuple(segments)
+
+
+def _render(segments: Sequence[Segment]) -> str:
+    return "".join(
+        "[*]"
+        if each is None
+        else "[" + ",".join(map(_quote, each)) + "]"
+        if isinstance(each, tuple)
+        else child_path(each)[1:]
+        for each in segments
+    )
+
+
+def _descend(templates: set[tuple[Segment, ...]]) -> str | None:
+    """A path through any depth to the units of templates that differ: their common end, else the keys that hold them."""
+    suffix: list[Segment] = []
+    for segments in zip(*(reversed(template) for template in templates), strict=False):
+        if len(set(segments)) > 1:
+            break
+        suffix.append(segments[0])
+    if any(each is not None for each in suffix):
+        return "$.." + _render(reversed(suffix)).removeprefix(".")
+    holders = {template[-2] for template in templates if len(template) > 1}
+    if suffix == [None] and all(isinstance(each, str) for each in holders):
+        return (
+            "$.."
+            + (
+                _render([*holders]).removeprefix(".")
+                if len(holders) == 1
+                else _render([tuple(sorted(map(str, holders)))])
+            )
+            + "[*]"
+        )
+    return None
+
+
+def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
+    """The path that selects the units of the type in every sample, and nothing else (a node that is a reference
+    aside). Raises DeriveError naming the sample and the type when none does."""
+    siblings = next((member.shape.siblings for member in each.members if member.shape.siblings), ())
+    templates = {_template(samples[member.sample], member, siblings) for member in each.members}
+    wanted = {index: {member.pointer for member in members} for index, members in each.by_sample.items()}
+
+    def read_extra(path: str) -> list[tuple[int, str]]:
+        extra = []
+        for index, sample in enumerate(samples):
+            for pointer in sorted(_select(path, sample.document) - wanted.get(index, set())):
+                node = resolve(sample.document, pointer)
+                if not (isinstance(node, dict) and isinstance(node.get("$ref"), str)):
+                    extra.append((index, pointer))
+        return extra
+
+    def has_missing(path: str) -> bool:
+        return any(
+            not wanted.get(index, set()) <= _select(path, sample.document) for index, sample in enumerate(samples)
+        )
+
+    path = "$" + _render(next(iter(templates))) if len(templates) == 1 else _descend(templates)
+    if path is None:
+        raise DeriveError(
+            f"no path selects the {name} units in every sample: the keys that hold them have nothing in common"
+        )
+    extra = read_extra(path)
+    if extra and path.endswith("[*]") and len(templates) > 1:
+        shared = set.intersection(*(set(member.node) for member in each.members))
+        excluded: set[str] = set()
+        for index, pointer in extra:
+            node = resolve(samples[index].document, pointer)
+            excluded |= set(node) if isinstance(node, dict) else set()
+        for key in (key for key in each.members[0].node if key in shared and key not in excluded):
+            filtered = path.removesuffix("[*]") + f"[?@{child_path(key)[1:]}]"
+            if not has_missing(filtered) and not read_extra(filtered):
+                return filtered
+    if extra or has_missing(path):
+        index, pointer = extra[0] if extra else (min(wanted), "")
+        raise DeriveError(
+            f"the path {path} of the {name} units would select other nodes than theirs in {samples[index].name}"
+            + (f", such as {pointer}" if pointer else "")
+        )
+    return path
+
+
+def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
+    """The unit types of the samples, primary first. Raises DeriveError when no candidate occurs twice in a sample."""
+    types = _collect(samples)
+    for each in types:
+        _measure(each, samples)
+    if not any(stats[0] >= 2 for each in types for stats in each.stats.values()):
+        raise DeriveError(
+            "no candidate unit type occurs twice within any one sample, so no rule can pick the units: write the "
+            "mapping by hand, following the adapter guide, docs/ADAPTERS.md"
+        )
+    primary = _pick(types, len(samples))
+    if not primary:
+        raise DeriveError(
+            f"no candidate unit type holds {LOW:.0%} of the bytes and prose of a sample: write the mapping by hand, "
+            "following the adapter guide, docs/ADAPTERS.md"
+        )
+    kinds = list(primary)
+    enclosing = {
+        index: {
+            above
+            for each in primary
+            for member in each.by_sample.get(index, ())
+            for above in _ancestors(member.pointer)
+        }
+        for index in range(len(samples))
+    }
+    for each in sorted(types, key=lambda each: (-len(each.members), each.key)):
+        if each in primary or not each.members:
+            continue
+        holds = [member for member in each.members if member.pointer in enclosing[member.sample]]
+        if each.is_split or holds and _tells_apart(each, samples):
+            kinds.append(each)
+    names = _name_types(kinds)
+    return [
+        UnitKind(
+            names[id(each)],
+            write_path(names[id(each)], each, samples),
+            _read_display(each, samples, names[id(each)]),
+            each in primary,
+            each.members,
+        )
+        for each in kinds
+    ]
+
+
+def _tells_apart(each: _Type, samples: Sequence[Sample]) -> bool:
+    """Whether a map key or a declared string differs between at least half of the type's sampled nodes."""
+    if each.is_map():
+        return True
+    display = _read_display(each, samples, "")
+    return isinstance(display[0], ValuesPart) and _count_distinct(each, display[0].path) * 2 >= len(each.members)
+
+
+def _count_distinct(each: _Type, path: str) -> int:
+    return len({found for member in each.members for found in JSONPATH.findall(path, member.node)})

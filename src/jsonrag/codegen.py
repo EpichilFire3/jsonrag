@@ -53,8 +53,8 @@ def _check_adapter(name: str) -> None:
 def _check_entry(entry: ManifestEntry, directory: Path) -> None:
     if entry.mapping == "generate":
         raise CodegenError(
-            'mapping "generate" derives the mapping from the metaschema, which comes with the generalization phase; '
-            "name a hand-written mapping file"
+            'mapping "generate" is refused: the generalization phase derives a mapping with '
+            "`python -m jsonrag.derive <metaschema> <mapping file> <sample>...`; edit the file it writes and name it here"
         )
     try:
         check_local_metaschema(entry.metaschema, load_metaschema(entry.metaschema, directory), directory)
