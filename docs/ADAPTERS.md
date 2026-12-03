@@ -127,10 +127,17 @@ is for a mapping that builds and ranks badly.
 **`render_header`, `stub_line`.**
 - Picks: the header is the display name. The stub is the name and the first 20 words of the first prose key, or the short
   view when there is no prose view.
-- Wrong when: the stub says nothing that tells two units apart. Tell: read a ranked list's stubs. Instead: another key,
-  at the cost of a longer list. Example: CycloneDX's header is a component's `purl`, and its stub adds `name` and
-  `group`, which tells two versions of one library apart; GitHub Actions' stub gives the job's `name` a limit of 36
-  tokens, the most any sampled job has.
+- Wrong when: the stub says nothing that tells two units apart, or repeats the header. Tell: read a ranked list's stubs.
+  Instead: another key, or only the header, at the cost of a longer list. Example, from deriving CycloneDX with the
+  two samples `cdx_keycloak.json` and `cdx_juice.json`: the header is a component's `purl`, and the stub is the `purl`
+  (cut at 34 tokens), `name: ` (15) and `group: ` (13), the limits being the most tokens any sampled component's part has.
+  The `purl` already holds the name, the version and the group, so two versions of one library are told apart by the
+  header alone (`pkg:npm/bytes@3.1.0 name: bytes`, 14 tokens, and `pkg:npm/bytes@3.0.0 name: bytes`), and the two keys
+  repeat it: the stub's median is 16 tokens against 12 for the `purl` alone in juice (`group` is on 6 of its 840
+  components, as in `pkg:npm/%40types/babylon@6.16.5 name: babylon group: @types`, 23 tokens), and 36 against 23 in
+  keycloak (`group` is on all 903), at most 58. Where the header is only a key, the stub earns its tokens:
+  GitHub Actions' header is the job's key, and the stub adds the job's `name: ` line with a limit of 36 tokens, the
+  most any sampled job's has (`build-ubuntu` in CPython's workflow, whose name is two expressions).
 
 **`name_map_keys`.**
 - Picks: the keys whose objects the metaschema declares by their values and not their names (`properties`, `paths`).
@@ -156,8 +163,8 @@ is for a mapping that builds and ranks badly.
 - Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
   each closed place of a primary type that the sampled units hold (a boolean, or one nested in the unit, such as Postman's
   `request.method`, included) with at most 20 values, under the 800-token limit; the trim drops tally lines first.
-- Wrong when: a string is a long description that crowds the rest out (Postman's `info.description`), or the tally is of
-  a place nobody filters by (dbt's `config.docs.show`). Tell: read the card. Instead: remove the field, or move it down
+- Wrong when: a string is a long description that crowds the rest out (GitHub Actions' `concurrency.group`, a long
+  expression in the samples), or the tally is of a place nobody filters by (dbt's `config.docs.show`). Tell: read the card. Instead: remove the field, or move it down
   the trim list; the cost is that the card no longer says which values a filter can take.
 
 **`tools`.**
