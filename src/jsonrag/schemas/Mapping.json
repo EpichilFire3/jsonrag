@@ -109,6 +109,20 @@
           "const": "display_name",
           "title": "Kind",
           "type": "string"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cuts the name to this many o200k_base tokens; null keeps all of it.",
+          "title": "Tokens"
         }
       },
       "required": [
@@ -820,8 +834,22 @@
             }
           ],
           "default": null,
-          "description": "Keeps the first words of the text a path finds; null keeps all of it.",
+          "description": "Keeps the first words of the text a path finds; null keeps all of it. Only a line part reads it; in a tool filter value it has no effect.",
           "title": "Words"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cuts the part, its prefix included, to this many o200k_base tokens; null keeps all of it. Only a line part reads it; in a tool filter value it has no effect.",
+          "title": "Tokens"
         },
         "hops": {
           "default": 1,

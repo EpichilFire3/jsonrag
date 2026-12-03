@@ -65,6 +65,9 @@ _FILE = ConfigDict(json_schema_serialization_defaults_required=False, json_schem
 
 class DisplayNamePart(_Written):
     kind: Literal["display_name"]
+    tokens: StrictInt | None = Field(
+        default=None, ge=1, description="Cuts the name to this many o200k_base tokens; null keeps all of it."
+    )
 
 
 class TokenPart(_Written):
@@ -91,7 +94,16 @@ class ValuesPart(_Written):
     root: Literal["unit", "document"] = Field(default="unit", description="What $ is.")
     prefix: str = ""
     words: StrictInt | None = Field(
-        default=None, ge=1, description="Keeps the first words of the text a path finds; null keeps all of it."
+        default=None,
+        ge=1,
+        description="Keeps the first words of the text a path finds; null keeps all of it. Only a line part reads "
+        "it; in a tool filter value it has no effect.",
+    )
+    tokens: StrictInt | None = Field(
+        default=None,
+        ge=1,
+        description="Cuts the part, its prefix included, to this many o200k_base tokens; null keeps all of it. Only a "
+        "line part reads it; in a tool filter value it has no effect.",
     )
     hops: Literal[1, 2] = Field(
         default=1,
