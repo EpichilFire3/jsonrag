@@ -234,15 +234,12 @@ def _write_values(listed: ListedValues) -> str:
 
 
 def _write_options(options: SearchOptions) -> str:
-    """The sorts, the datatypes and the declared keys, then the other keys by how often they occur, as many values and
-    keys as fit OPTIONS_CAP tokens in that order, with the count of the ones left out. What is always written, a line
-    for each vocabulary and declared key with its count of values left out, is the mapping's size, not the document's,
-    so the cap holds for any document."""
+    """The sorts, the datatypes and the declared keys, then the keys that have several places and the other keys by how
+    often they occur, as many values, places lines and keys as fit OPTIONS_CAP tokens in that order, with the count of
+    the ones left out. What is always written, a line for each vocabulary and declared key with its count of values
+    left out, is the mapping's size, not the document's, so the cap holds for any document: the places lines depend on
+    the document and are cut like the keys."""
     first = [(f"datatypes ({name})", list(found), len(found), "") for name, found in options.datatypes.items() if found]
-    first += [
-        (f"places of {key}", [f"{place} ({count})" for place, count in found.items()], len(found), "")
-        for key, found in options.places.items()
-    ]
     first += [
         (
             f"filter key {key}",
@@ -252,8 +249,12 @@ def _write_options(options: SearchOptions) -> str:
         )
         for key, counts in options.declared.items()
     ]
+    places = [
+        f"places of {key}: {', '.join(f'{place} ({count})' for place, count in found.items())}"
+        for key, found in options.places.items()
+    ]
     keys = [f"{key}: {count}" for key, count in options.keys.items()]
-    total = sum(len(items) for _, items, _, _ in first) + len(keys)
+    total = sum(len(items) for _, items, _, _ in first) + len(places) + len(keys)
 
     def write(shown: int) -> str:
         left = shown
@@ -263,6 +264,12 @@ def _write_options(options: SearchOptions) -> str:
             left -= taken
             more = f"{count - taken} more values{hint}" if count > taken else ""
             lines.append(f"{lead}: {', '.join(items[:taken])}{'; ' if taken and more else ''}{more}")
+        lines += places[:left]
+        if len(places) > left:
+            lines.append(
+                f"{len(places) - left} more keys with several places; list_values gives the values of a place."
+            )
+        left = max(0, left - len(places))
         lines.append("other keys, most frequent first, with their number of distinct values:")
         lines += keys[:left]
         if len(keys) > left:
