@@ -18,6 +18,9 @@ Rulings the gold rests on (each is in the ledger with its cost):
 - A search at a CRD field that has unit fields below it answers with those units (requirement 55), so such a field is
   left out of the lookups; a SARIF taxonomy-only log is asked about its taxa, and group, list_values and filters only
   for keys the log holds.
+- Neither real SARIF log declares `tool.driver.rules`, the links' target, so the log of results is asked as a copy in
+  which its driver declares one rule per ruleId of its results (`with_driver_rules`); the links questions come from
+  that copy and so does every other answer about that log.
 - A percentile is the nearest rank over the values in code-point order for strings (Behaviour 26).
 """
 
@@ -333,6 +336,28 @@ def sarif_questions(label, document, size):
         and texts[json.dumps(result["message"]["text"])] == 1
     ]
     return fill(fixed, interleave(by_rule, by_taxon, by_message), size)
+
+
+def with_driver_rules(document):
+    """A copy of the log in which each run whose driver declares no rules is given one rule, `{"id": <ruleId>}`, per
+    distinct ruleId of its results in first-seen order, so its results have the link target the SARIF mapping declares
+    (Behaviour 11, "completed by hand with links"). A run with rules already, or with no ruleId, is left as it is, so a
+    log that needs nothing comes back equal to the one given."""
+    copied = json.loads(json.dumps(document))
+    for run in copied.get("runs") or []:
+        driver = (run.get("tool") or {}).get("driver")
+        if not isinstance(driver, dict) or driver.get("rules"):
+            continue
+        rule_ids = list(
+            dict.fromkeys(
+                result["ruleId"]
+                for result in run.get("results") or []
+                if isinstance(result, dict) and isinstance(result.get("ruleId"), str)
+            )
+        )
+        if rule_ids:
+            driver["rules"] = [{"id": rule_id} for rule_id in rule_ids]
+    return copied
 
 
 def sarif_set_questions(logs, total):

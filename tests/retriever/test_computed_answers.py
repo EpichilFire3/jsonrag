@@ -4,7 +4,8 @@ Behaviour 30; ticket #139 criterion 4). It passes when every answer is right.
 
 The gold is computed from the raw files by computed_answer_gold.py, which imports nothing of the product. The documents
 are the two SBOMs (50 questions each), the two SARIF logs (100 over both: sarif_cwe.json is a taxonomy-only log, asked
-about its taxa, and the other log is given the rest) and the three Kubernetes files built as one set of
+about its taxa, and the other log is given the rest, asked as a temporary copy whose driver declares a rule per ruleId
+so the links have their target) and the three Kubernetes files built as one set of
 10 CRDs (100), read by absolute path from the main checkout. CycloneDX and CRDs use the bundled classes; SARIF uses the
 class codegen writes for the caller's metaschema file. Every build passes the hash embedder and a temporary cache, so no
 model loads. These tests run only with --realdata.
@@ -13,7 +14,13 @@ model loads. These tests run only with --realdata.
 import json
 
 import pytest
-from computed_answer_gold import QUESTIONS_PER_FORMAT, crd_questions, sarif_set_questions, sbom_questions
+from computed_answer_gold import (
+    QUESTIONS_PER_FORMAT,
+    crd_questions,
+    sarif_set_questions,
+    sbom_questions,
+    with_driver_rules,
+)
 from shipped_fixtures import (
     SARIF_LOGS,
     SBOMS,
@@ -69,12 +76,22 @@ def sbom_asked(build, main_checkout):
 
 
 @pytest.fixture(scope="module")
-def sarif_asked(build, sarif_class, main_checkout):
+def sarif_asked(build, sarif_class, main_checkout, tmp_path_factory):
     """Each SARIF log's retriever and its questions: 100 over the two logs, the taxonomy-only log asked what its taxa
-    give and the log of results given the rest."""
-    paths = [main_checkout / relative for relative in SARIF_LOGS]
-    retrievers = [build(sarif_class, path) for path in paths]
-    logs = [(path.name, read_json(path)) for path in paths]
+    give and the log of results given the rest. A log whose driver declares no rules is built from a copy, written
+    in a temporary directory, whose driver declares one rule per ruleId, so the links are asked of it."""
+    ruled_directory = tmp_path_factory.mktemp("sarif-with-driver-rules")
+    logs, retrievers = [], []
+    for relative in SARIF_LOGS:
+        path = main_checkout / relative
+        document = read_json(path)
+        ruled = with_driver_rules(document)
+        if ruled != document:
+            path = ruled_directory / path.name
+            path.write_text(json.dumps(ruled), encoding="utf-8")
+            document = ruled
+        logs.append((path.name, document))
+        retrievers.append(build(sarif_class, path))
     return [
         (retrievers[position], question) for position, question in sarif_set_questions(logs, QUESTIONS_PER_FORMAT)
     ]
