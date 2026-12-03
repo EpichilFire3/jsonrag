@@ -52,7 +52,10 @@ class Failure(Frozen):
     count: int = Field(ge=1)
     pointers: tuple[Pointer, ...] = Field(max_length=MAX_POINTERS, description="The first occurrences.")
     value: JsonValue = Field(description="The value as written.")
-    keyword: str = Field(description="The metaschema keyword that fails, such as enum or required.")
+    keywords: tuple[str, ...] = Field(
+        description="The metaschema keywords that fail, such as enum or required: several where the alternatives of a "
+        "oneOf or anyOf fail by different keywords."
+    )
     allowed: JsonValue = Field(description="What the keyword allows, null when it allows no listable value.")
     message: str
     fix: Fix | None = Field(description="Null when no fix removes this failure and adds none.")

@@ -298,7 +298,7 @@ class _Occurrence:
     path: Location
     place: str
     value: JsonValue
-    keyword: str
+    keywords: tuple[str, ...]
     allowed: JsonValue
     message: str
     is_fixable: bool
@@ -308,7 +308,7 @@ class _Occurrence:
 
 
 def _merge(path: Location, place: str, leaves: list[ValidationError]) -> _Occurrence:
-    keywords = list(dict.fromkeys(str(leaf.validator) for leaf in leaves))
+    keywords = tuple(dict.fromkeys(str(leaf.validator) for leaf in leaves))
     value = cast(JsonValue, leaves[0].instance)
     message = " or ".join(dict.fromkeys(leaf.message for leaf in leaves))
     allowed: JsonValue = None
@@ -322,9 +322,7 @@ def _merge(path: Location, place: str, leaves: list[ValidationError]) -> _Occurr
             message = f"{value!r} is not one of {allowed!r}"
     elif len(keywords) == 1 and keywords[0] in _VALUE_KEYWORDS | {"required"}:
         allowed = cast(JsonValue, leaves[0].validator_value)
-    return _Occurrence(
-        path, place, value, "|".join(keywords), allowed, message, bool(path) and set(keywords) <= _VALUE_KEYWORDS
-    )
+    return _Occurrence(path, place, value, keywords, allowed, message, bool(path) and set(keywords) <= _VALUE_KEYWORDS)
 
 
 def _scan(document: JsonValue, checks: list[_Check]) -> list[tuple[_Check, ValidationError]]:
@@ -450,7 +448,7 @@ def _build_failures(
                 count=len(group),
                 pointers=tuple(_pointer(each.path) for each in group[:MAX_POINTERS]),
                 value=value,
-                keyword=group[0].keyword,
+                keywords=group[0].keywords,
                 allowed=group[0].allowed,
                 message=message,
                 fix=fix if fix and _is_proposable(fix, document, checks, before) else None,
