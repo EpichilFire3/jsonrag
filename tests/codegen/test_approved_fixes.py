@@ -3,24 +3,18 @@ application as a diagnostic, and refuses with whatever failures are left; a bad 
 (generalization spec, behaviour 16 and 17, failure 37).
 
 A fix is always one a refusal proposed, so its kind is the product's own; the test that needs a kind outside the list
-copies a proposed fix with another kind.
+copies a proposed fix as a mapping with another kind, so the constructor is what refuses it.
 """
 
 import json
 
 import pytest
-from failing_books import VALID_BOOK, bind_book_class, fill_pantry, read_applications, write_book
+from failing_books import VALID_BOOK, fill_pantry, read_applications, write_book
 
-from jsonrag.failures import Fix, FixRefused
+from jsonrag.failures import FixRefused
 from jsonrag.validation import DocumentRefused
 
 PANTRY_TYPE = ("/pantry/0/type",)
-
-
-@pytest.fixture
-def book_class(project, import_file):
-    """The class codegen writes for the failing-book metaschema."""
-    return bind_book_class(project, import_file)
 
 
 def propose_fixes(book_class, document):
@@ -103,14 +97,14 @@ def test_fix_of_another_document_is_refused_naming_it(book_class, tmp_path):
 def test_fix_not_of_the_products_list_is_refused_naming_it(book_class):
     text = json.dumps(write_book(pantry=fill_pantry(1)))
     proposed = propose_fixes(book_class, text)[PANTRY_TYPE]
-    foreign = Fix(
-        kind="replace the value",
-        document=proposed.document,
-        place=proposed.place,
-        key=proposed.key,
-        value=proposed.value,
-        description=proposed.description,
-    )
+    foreign = {
+        "kind": "replace the value",
+        "document": proposed.document,
+        "place": proposed.place,
+        "key": proposed.key,
+        "value": proposed.value,
+        "description": proposed.description,
+    }
     with pytest.raises(FixRefused, match=r"type"):
         book_class(text, fixes=[foreign])
 

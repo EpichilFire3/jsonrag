@@ -1,5 +1,5 @@
-"""A recipe-book metaschema whose places fail in the ways the refusal and fix tests need, and the class codegen writes
-for it (generalization spec, behaviour 15 to 18, failure 37).
+"""A recipe-book metaschema whose places fail in the ways the refusal and fix tests need; the class codegen writes for
+it is the `book_class` fixture of conftest.py (generalization spec, behaviour 15 to 18, failure 37).
 
 Nothing here is an OpenAPI or Postman fact. The pantry's items carry an optional `type` with four allowed values, the
 shape of a Postman variable; the other places give a list item, a required key, a list at its minimum and an object
@@ -8,7 +8,6 @@ that an omission would empty. The steps allow two forms told apart by the consta
 
 import copy
 
-from jsonrag.codegen import write_retrievers
 from jsonrag.validation import CoercionDiagnostic
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
@@ -82,12 +81,6 @@ FIRST_20 = (
     "/pantry/18/type",
     "/pantry/19/type",
 )
-
-
-def bind_book_class(project, import_file):
-    """Write the failing-book metaschema into the project, run codegen and return the class it wrote."""
-    project.write("kitchen.schema.json", BOOK_METASCHEMA)
-    return import_file(write_retrievers(project.list_entries({}))).KitchenRetriever
 
 
 def write_book(**changes):

@@ -9,15 +9,9 @@ The class is the one codegen writes for the recipe-book metaschema in failing_bo
 import json
 
 import pytest
-from failing_books import ALLOWED_TYPES, FIRST_20, bind_book_class, fill_pantry, write_book
+from failing_books import ALLOWED_TYPES, FIRST_20, fill_pantry, write_book
 
 from jsonrag.validation import DocumentRefused
-
-
-@pytest.fixture
-def book_class(project, import_file):
-    """The class codegen writes for the failing-book metaschema."""
-    return bind_book_class(project, import_file)
 
 
 def refuse(book_class, document):

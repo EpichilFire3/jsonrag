@@ -8,15 +8,9 @@ a full JSON Schema check of the step's oneOf, worked out by hand.
 import json
 
 import pytest
-from failing_books import bind_book_class, write_book
+from failing_books import write_book
 
 from jsonrag.validation import DocumentRefused
-
-
-@pytest.fixture
-def book_class(project, import_file):
-    """The class codegen writes for the failing-book metaschema."""
-    return bind_book_class(project, import_file)
 
 
 @pytest.mark.parametrize(
