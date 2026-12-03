@@ -79,6 +79,18 @@ URN_ID = {
         **{"$id": "urn:example:inventory", "$defs": {"measure": {"type": "integer", "maximum": 10}}},
     )
 }
+# The companion declares neither a dialect nor an id, and its measure refers to its own limit. Against the companion the
+# reference reaches the maximum of 10; against the root file, which holds a limit of its own, that of 100.
+SAME_FILE_REFERENCE_IN_AN_UNDECLARED_COMPANION = {
+    MAIN: holding(
+        DRAFT_2020_12,
+        {"$ref": "measures.schema.json#/$defs/measure"},
+        **{"$defs": {"limit": {"type": "integer", "maximum": 100}}},
+    ),
+    "measures.schema.json": {
+        "$defs": {"measure": {"$ref": "#/$defs/limit"}, "limit": {"type": "integer", "maximum": 10}}
+    },
+}
 
 SPLIT_METASCHEMAS = [
     pytest.param(TWO_COMPANIONS, 10, 11, id="two-companions"),
@@ -86,6 +98,12 @@ SPLIT_METASCHEMAS = [
     pytest.param(UNDECLARED_UNDER_DRAFT_7, ["metre", 1], ["metre", "one"], id="companion-without-dialect-under-draft-7"),
     pytest.param(NESTED_DRAFT_4_ID, 10, 11, id="nested-draft-4-id"),
     pytest.param(URN_ID, 10, 11, id="urn-id"),
+    pytest.param(
+        SAME_FILE_REFERENCE_IN_AN_UNDECLARED_COMPANION,
+        10,
+        11,
+        id="same-file-reference-in-a-companion-without-dialect-or-id",
+    ),
 ]
 
 
