@@ -47,11 +47,14 @@ class DocumentRefused(ValueError):
 
 
 class CoercionDiagnostic(Diagnostic):
-    """A value converted, or a key omitted, to make a document an instance of its metaschema."""
+    """A value converted, or a key or list item omitted, to make a document an instance of its metaschema: by one of
+    the two coercions, or by a fix the caller approved."""
 
     schema_version: str = "0.1.0"
     original: JsonValue = Field(description="The value as written.")
-    coerced: JsonValue = Field(description='The value written in its place, or "omitted" for a key left out.')
+    coerced: JsonValue = Field(
+        description='The value written in its place, or "omitted" for a key or list item left out.'
+    )
 
 
 CONTRACTS = (CoercionDiagnostic,)
