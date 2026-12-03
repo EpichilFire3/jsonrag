@@ -88,11 +88,19 @@ NOTED_BOOK = Case(
             "chapters": [
                 {
                     "title": "First steps",
-                    "notes": [{"text": words("first", 60)}, {"text": words("second", 60)}, {"text": words("third", 60)}],
+                    "notes": [
+                        {"text": words("first", 60)},
+                        {"text": words("second", 60)},
+                        {"text": words("third", 60)},
+                    ],
                 },
                 {
                     "title": "Next steps",
-                    "notes": [{"text": words("fourth", 60)}, {"text": words("fifth", 60)}, {"text": words("sixth", 60)}],
+                    "notes": [
+                        {"text": words("fourth", 60)},
+                        {"text": words("fifth", 60)},
+                        {"text": words("sixth", 60)},
+                    ],
                 },
             ]
         }
@@ -440,7 +448,11 @@ def test_constant_that_tells_forms_apart_is_a_closed_filter(project, no_hosted_e
         pytest.param(CATALOG, "spring.json", "part_record", PARTS, id="catalog-spring"),
         pytest.param(CATALOG, "autumn.json", "part_record", PARTS, id="catalog-autumn"),
         pytest.param(
-            SERVICE, "service.json", "action", ["/endpoint/get", "/endpoint/post", "/endpoint/delete"], id="sibling-actions"
+            SERVICE,
+            "service.json",
+            "action",
+            ["/endpoint/get", "/endpoint/post", "/endpoint/delete"],
+            id="sibling-actions",
         ),
         pytest.param(PROJECT, "project.json", "nodes", NODES, id="constant-forms"),
         pytest.param(

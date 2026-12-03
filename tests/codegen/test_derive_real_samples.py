@@ -145,7 +145,7 @@ def test_retrieve_ranks_primary_units_of_a_real_sample(bind_real, build, metasch
 def test_get_returns_a_unit_of_a_real_sample(bind_real, build, metaschema, samples, primary):
     retriever_class, paths, mapping = bind_real(metaschema, samples)
     retriever = build(retriever_class, paths[0])
-    first = sorted(list_unit_pointers(retriever, mapping))[0]
+    first = min(list_unit_pointers(retriever, mapping))
     assert retriever.get(first).pointer == first
 
 
