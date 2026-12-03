@@ -3,7 +3,8 @@ it is the `book_class` fixture of conftest.py (generalization spec, behaviour 15
 
 Nothing here is an OpenAPI or Postman fact. The pantry's items carry an optional `type` with four allowed values, the
 shape of a Postman variable; the other places give a list item, a required key, a list at its minimum and an object
-that an omission would empty. The steps allow two forms told apart by the constant `kind`.
+that an omission would empty. The steps allow two forms told apart by the constant `kind`; the note form carries two
+optional keys, `volume` and `heat`, each with two allowed levels.
 """
 
 import copy
@@ -14,6 +15,8 @@ DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 
 ALLOWED_TYPES = ["string", "boolean", "any", "number"]
 
+LEVELS = ["low", "high"]
+
 TIMER = {
     "type": "object",
     "required": ["kind", "minutes"],
@@ -22,7 +25,12 @@ TIMER = {
 NOTE = {
     "type": "object",
     "required": ["kind", "text"],
-    "properties": {"kind": {"const": "note"}, "text": {"type": "string"}},
+    "properties": {
+        "kind": {"const": "note"},
+        "text": {"type": "string"},
+        "volume": {"enum": LEVELS},
+        "heat": {"enum": LEVELS},
+    },
 }
 
 BOOK_METASCHEMA = {
@@ -83,6 +91,25 @@ FIRST_20 = (
 )
 
 
+# Notes whose volume and heat are both "medium", a level of neither key, at three of five steps; a timer and a note at
+# allowed levels lie between them.
+LOUD_NOTE = {"kind": "note", "text": "Stir.", "volume": "medium", "heat": "medium"}
+NOISY_STEPS = [
+    LOUD_NOTE,
+    {"kind": "timer", "minutes": 5},
+    {"kind": "note", "text": "Rest.", "volume": "low", "heat": "high"},
+    LOUD_NOTE,
+    LOUD_NOTE,
+]
+QUIET_STEPS = [
+    {"kind": "note", "text": "Stir."},
+    {"kind": "timer", "minutes": 5},
+    {"kind": "note", "text": "Rest.", "volume": "low", "heat": "high"},
+    {"kind": "note", "text": "Stir."},
+    {"kind": "note", "text": "Stir."},
+]
+
+
 def write_book(**changes):
     """The valid book with each top-level key in changes set."""
     return {**copy.deepcopy(VALID_BOOK), **changes}
@@ -97,3 +124,12 @@ def read_applications(retriever):
     """The (pointer, original) of every coercion diagnostic a retriever recorded, sorted by pointer."""
     entries = [entry for entry in retriever.diagnostics if isinstance(entry, CoercionDiagnostic)]
     return sorted((entry.pointer, entry.original) for entry in entries)
+
+
+def list_mappings(node):
+    """Every JSON object in a parsed JSON value, the value itself included."""
+    if isinstance(node, dict):
+        return [node, *(found for value in node.values() for found in list_mappings(value))]
+    if isinstance(node, list):
+        return [found for value in node for found in list_mappings(value)]
+    return []

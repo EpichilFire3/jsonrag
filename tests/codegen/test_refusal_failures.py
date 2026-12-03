@@ -9,7 +9,7 @@ The class is the one codegen writes for the recipe-book metaschema in failing_bo
 import json
 
 import pytest
-from failing_books import ALLOWED_TYPES, FIRST_20, fill_pantry, write_book
+from failing_books import ALLOWED_TYPES, FIRST_20, NOISY_STEPS, fill_pantry, list_mappings, write_book
 
 from jsonrag.validation import DocumentRefused
 
@@ -19,15 +19,6 @@ def refuse(book_class, document):
     with pytest.raises(DocumentRefused) as refusal:
         book_class(json.dumps(document))
     return refusal.value
-
-
-def list_mappings(node):
-    """Every JSON object in a parsed JSON value, the value itself included."""
-    if isinstance(node, dict):
-        return [node, *(found for value in node.values() for found in list_mappings(value))]
-    if isinstance(node, list):
-        return [found for value in node for found in list_mappings(value)]
-    return []
 
 
 def test_failure_at_one_place_with_one_value_is_listed_once(book_class):
@@ -81,6 +72,19 @@ def test_failures_at_one_place_with_different_values_are_listed_apart(book_class
     pantry = [*fill_pantry(2), {"name": "salt", "type": "text"}]
     refusal = refuse(book_class, write_book(pantry=pantry))
     assert sorted((failure.value, failure.count) for failure in refusal.failures) == [("default", 2), ("text", 1)]
+
+
+def test_failures_inside_the_chosen_form_of_a_oneof_are_listed_once_per_place_with_every_occurrence(book_class):
+    # Each step is a timer or a note; the three loud notes break the note form at volume and at heat.
+    refusal = refuse(book_class, write_book(steps=NOISY_STEPS))
+    listed = sorted(
+        (tuple(failure.pointers), failure.count, failure.value, failure.fix.key, failure.fix.value)
+        for failure in refusal.failures
+    )
+    assert listed == [
+        (("/steps/0/heat", "/steps/3/heat", "/steps/4/heat"), 3, "medium", "heat", "medium"),
+        (("/steps/0/volume", "/steps/3/volume", "/steps/4/volume"), 3, "medium", "volume", "medium"),
+    ]
 
 
 def test_refusal_converts_to_json_with_its_failures(book_class):

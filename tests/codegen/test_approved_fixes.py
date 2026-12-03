@@ -9,7 +9,7 @@ copies a proposed fix as a mapping with another kind, so the constructor is what
 import json
 
 import pytest
-from failing_books import VALID_BOOK, fill_pantry, read_applications, write_book
+from failing_books import NOISY_STEPS, QUIET_STEPS, VALID_BOOK, fill_pantry, read_applications, write_book
 
 from jsonrag.failures import FixRefused
 from jsonrag.validation import DocumentRefused
@@ -35,6 +35,14 @@ def test_approved_fix_omits_only_the_approved_value_at_its_place(book_class):
     fixes = list(propose_fixes(book_class, text).values())
     retriever = book_class(text, fixes=fixes)
     assert retriever.document == write_book(label="default", pantry=[{"name": "item-0"}, {"name": "item-1"}])
+
+
+def test_approved_fixes_inside_the_chosen_form_of_a_oneof_omit_exactly_the_failing_values(book_class):
+    # The note at allowed levels keeps its volume and heat; the timer is untouched.
+    text = json.dumps(write_book(steps=NOISY_STEPS))
+    fixes = list(propose_fixes(book_class, text).values())
+    retriever = book_class(text, fixes=fixes)
+    assert retriever.document == write_book(steps=QUIET_STEPS)
 
 
 def test_each_application_is_a_diagnostic_with_its_pointer_and_original_value(book_class):

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 import pytest
-from failing_books import ALLOWED_TYPES, read_applications
+from failing_books import ALLOWED_TYPES, list_mappings, read_applications
 
 from jsonrag.codegen import write_retrievers
 from jsonrag.validation import DocumentRefused
@@ -63,27 +63,25 @@ def refuse(build, path):
     return refusal.value
 
 
+def is_variable_type(pointer):
+    """Whether a pointer addresses the key `type` of one of the collection's variables."""
+    return pointer.startswith("/variable/") and pointer.rpartition("/")[2] == "type"
+
+
 def list_variable_type_failures(refusal):
-    """The failures of a refusal with the value `default`, every pointer at a key `type`."""
+    """The failures of a refusal with the value `default` and a pointer at a variable's `type`.
+
+    The same value at a formdata `type` is another place, so another failure, which this leaves out."""
     return [
         failure
         for failure in refusal.failures
-        if failure.value == "default" and all(pointer.rpartition("/")[2] == "type" for pointer in failure.pointers)
+        if failure.value == "default" and any(is_variable_type(pointer) for pointer in failure.pointers)
     ]
 
 
 def list_proposed_fixes(refusal):
     """Every fix the refusal proposes."""
     return [failure.fix for failure in refusal.failures if failure.fix is not None]
-
-
-def list_mappings(node):
-    """Every JSON object in a parsed JSON value, the value itself included."""
-    if isinstance(node, dict):
-        return [node, *(found for value in node.values() for found in list_mappings(value))]
-    if isinstance(node, list):
-        return [found for value in node for found in list_mappings(value)]
-    return []
 
 
 def test_two_of_the_20_collections_are_refused_and_the_other_18_build(build, collections_directory):
@@ -100,6 +98,8 @@ def test_two_of_the_20_collections_are_refused_and_the_other_18_build(build, col
 def test_teamcenter_variable_type_failure_is_listed_once_with_the_count_27(build, collections_directory):
     failures = list_variable_type_failures(refuse(build, collections_directory / TEAMCENTER))
     assert [failure.count for failure in failures] == [27]
+    # A failure of its own: no pointer of another place is grouped with the variables'.
+    assert all(is_variable_type(pointer) for pointer in failures[0].pointers)
 
 
 def test_teamcenter_failure_holds_at_most_20_pointers_each_at_the_value_as_written(
