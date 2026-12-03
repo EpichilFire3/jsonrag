@@ -120,14 +120,9 @@ class DocumentSet:
         return part, part.locate(pointer, text if self.is_set else None)
 
     def wrap(self, part: Part, result: Result) -> Result:
-        """The result as the retriever returns it: its pointer and the references it left closed carry the document, in
-        the decoded form a call takes back."""
-        if not self.is_set:
-            return result
-        stubs = tuple(
-            self.compose(part, pointers.read_pointer(stub)) if stub.startswith("#") else stub for stub in result.stubs
-        )
-        return replace(result, pointer=self.compose(part, result.pointer), stubs=stubs)
+        """The result as the retriever returns it: its pointer carries the document. The part's renderer has written
+        the references of its text and stubs the same way."""
+        return replace(result, pointer=self.compose(part, result.pointer)) if self.is_set else result
 
     def get(self, pointer: str) -> Result:
         part, local = self.read_id(pointer)
@@ -192,6 +187,7 @@ class DocumentSet:
                 lambda unit: part.renderer.read(unit)[1],
                 part.locate,
                 make_reach(units, part.primary),
+                part.renderer.name,
             )
             self._searchers[part.name] = Searcher(source, self.vocabulary if self.is_set else None)
         return self._searchers[part.name]

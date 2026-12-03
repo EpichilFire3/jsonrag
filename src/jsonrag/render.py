@@ -113,19 +113,20 @@ def _floor_tokens(value: JsonValue) -> int:
 
 
 def _name_reference(name: str, ref: str) -> str:
-    """The reference as a set shows it: `<document>#<pointer>`, the form a call takes, where a document alone keeps the
-    `#<fragment>` it was written with."""
-    return f"{name}#{unquote(ref[1:])}" if name and ref.startswith("#") else ref
+    return f"{name}#{unquote(ref[1:])}" if ref.startswith("#") else ref
 
 
-def _name_references(name: str, node: JsonValue) -> JsonValue:
-    """A copy of the node whose local `$ref`s are written by `_name_reference`."""
-    if isinstance(node, list):
-        return [_name_references(name, item) for item in node]
-    if not isinstance(node, dict):
+def name_references(name: str, node: JsonValue) -> JsonValue:
+    """The node as a set shows it: every local `$ref` and the target of every marker written `<document>#<pointer>`, the
+    form a call takes. A document alone (no name) keeps the `#<fragment>` it was written with and the node itself."""
+    if not name or not isinstance(node, dict | list):
         return node
+    if isinstance(node, list):
+        return [name_references(name, item) for item in node]
     return {
-        key: _name_reference(name, item) if key == "$ref" and isinstance(item, str) else _name_references(name, item)
+        key: _name_reference(name, item)
+        if (key in MARKERS or key == "$ref") and isinstance(item, str)
+        else name_references(name, item)
         for key, item in node.items()
     }
 
@@ -143,10 +144,8 @@ class _Expander:
         unit_pointers: frozenset[str],
         depth_limit: int | None,
         floor_cap: int | None = None,
-        name: str = "",
     ) -> None:
         self.document = document
-        self.name = name
         self.name_maps = name_maps
         self.unit_pointers = unit_pointers
         self.depth_limit = depth_limit
@@ -254,14 +253,14 @@ class _Expander:
     def follow(self, ref: str, pointer: str, target: JsonValue, siblings: dict[str, JsonValue], hops: int) -> JsonValue:
         if pointer in self.path:
             self.is_marker = True
-            return {"$circular": _name_reference(self.name, ref)}
+            return {"$circular": ref}
         if pointer in self.seen:
             self.is_marker = True
-            return {"$seen": _name_reference(self.name, ref)}
+            return {"$seen": ref}
         if self.depth_limit is not None and hops >= self.depth_limit:
             self.has_omitted = True
             self.is_marker = True
-            return {"$omitted": _name_reference(self.name, ref)}
+            return {"$omitted": ref}
         self.reach = max(self.reach, hops + 1)
         self.seen.add(pointer)
         self.path.add(pointer)
@@ -473,7 +472,7 @@ class Renderer:
     ) -> _Expansion | None:
         """The node with its references handled, None when that passes the node cap. With a `floor_cap` the walk is
         abandoned once its partial tree surely holds more tokens than that."""
-        expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap, self.name)
+        expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap)
         try:
             return _Expansion(expander.expand(node, pointer), expander.has_omitted, expander.reach)
         except _OverCap:
@@ -492,6 +491,9 @@ class Renderer:
         return count_tokens(text) > limit
 
     def render(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
+        """Every text the renderer returns, and what the cap is judged on: a set's references are written with their
+        document here and nowhere else, so that a render's tokens are those of the text a call gets."""
+        tree = name_references(self.name, tree)
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
 
@@ -517,7 +519,7 @@ class Renderer:
 
         A `cap` under CAP is a share of a list: its caller has checked that the shallowest pass fits, because the pruned
         tree is written for the CAP alone."""
-        shallowest, has_omitted = (_name_references(self.name, node) if self.name else node), True
+        shallowest, has_omitted = node, True
         if is_from_zero:
             start = self.expand_tree(node, pointer, 0)
             if start is not None:
@@ -581,7 +583,7 @@ class Renderer:
             return shells[0]
 
         def fits(tree: JsonValue) -> bool:
-            return count_tokens(f"{header}\n{write(tree)}") <= CAP
+            return self.render(pointer, header, tree).tokens <= CAP
 
         fitting, failing = 0, None
         step = 1
@@ -609,7 +611,7 @@ class Renderer:
                 tree = build_tree(fitting + 1, cut)
         if tree is None:  # not even the root's shell fits beside the header
             tree = build_tree(1)
-            cut = self.cut(header, lambda text: count_tokens(f"{text}\n{write(tree)}") <= CAP, is_forced=True)
+            cut = self.cut(header, lambda text: self.render(pointer, text, tree).tokens <= CAP, is_forced=True)
             assert cut is not None, "a cut header and the root's shell fit the cap"
             header = cut
         return self.render(pointer, header, tree, is_pruned=True)

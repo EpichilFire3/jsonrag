@@ -20,7 +20,7 @@ from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
-from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
+from jsonrag.render import CAP, NODE_CAP, Renderer, name_references, walk_breadth_first
 from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
@@ -332,6 +332,7 @@ class Source:
     write_header: Callable[[str], str]
     locate: Callable[[str], str]
     reach: Callable[[Sequence[str]], tuple[str, ...]] | None
+    name: str = ""  # the document's, in a set: its hits show their references as `<document>#<pointer>`
 
 
 def list_prefixes(pointer: str) -> list[str]:
@@ -524,7 +525,7 @@ class Searcher:
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
-        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit))
+        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit), self.source.name)
         tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
         text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
         return SearchHit(
@@ -549,10 +550,11 @@ class _Pruner:
     """The pruned tree of one unit: the route to every match first, the matched strings cut as far as that needs, then
     the contents of matched objects and arrays breadth first, all under the cap in unquoted notation with the header."""
 
-    def __init__(self, document: JsonValue, root: str, header: str) -> None:
+    def __init__(self, document: JsonValue, root: str, header: str, name: str = "") -> None:
         self.base = resolve(document, root)
         self.root = root
         self.header = header
+        self.name = name
 
     def prune(self, targets: Sequence[str]) -> tuple[JsonValue, bool]:
         """The tree and whether the cap cost it a route, a cut string or contents."""
@@ -698,7 +700,7 @@ class _Pruner:
                 return [*items, {"$elided": len(node) - len(items)}] if len(items) < len(node) else items
             return cuts.get(path, node)
 
-        return shape(self.base, ())
+        return name_references(self.name, shape(self.base, ()))
 
 
 def _prepare_cut(text: str) -> tuple[int, Callable[[int], str]]:
