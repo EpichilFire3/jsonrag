@@ -312,13 +312,9 @@ class Toolbox:
             (FIND_UNIT, GET_UNIT) if self._is_several else (mapping.tools.find, mapping.tools.get)
         )
 
-    @property
-    def _listing(self) -> str:
-        return ", ".join(self._mapping.primary_unit_types)
-
     def _read_type(self, arguments: dict[str, JsonValue]) -> frozenset[str] | None:
         """The type a call names, None when it names none. A type that is not a primary unit type is the call's error."""
-        asked = arguments.get("type")
+        asked = arguments.get("type") if self._is_several else None
         if asked is None:
             return None
         try:
@@ -331,9 +327,9 @@ class Toolbox:
         unit = self._unit
         plural = f"{unit}s"
         names = self._mapping.tools
-        # With several primary types a call may name one, which the type argument says in words for the model.
+        listing = ", ".join(self._mapping.primary_unit_types)
         type_argument = (
-            {"type": (str | None, Field(default=None, description=f"Only this type of unit: one of {self._listing}."))}
+            {"type": (str | None, Field(default=None, description=f"Only this type of unit: one of {listing}."))}
             if self._is_several
             else {}
         )
