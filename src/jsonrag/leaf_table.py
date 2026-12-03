@@ -117,7 +117,7 @@ def read_declared(
     document: JsonValue, mapping: jsonrag_mapping.Mapping, units: Mapping[str, UnitRecord]
 ) -> list[tuple[str, str, str]]:
     """The (name, value, unit) of each value a filter key the mapping declares reads from a unit of its primary type: a
-    token of the unit's pointer, or the values a JSONPath selects in the unit."""
+    token or the whole of the unit's pointer, or the values a JSONPath selects in the unit."""
     found = []
     for pointer, unit in units.items():
         if unit.type not in mapping.primary_unit_types:
@@ -127,7 +127,7 @@ def read_declared(
             if unit.type != (argument.unit_type or mapping.primary_unit_type):
                 continue
             part = argument.value
-            if part.kind == "token":
+            if part.kind in ("token", "pointer"):
                 values = [
                     write_line([part], display_name=unit.display_name, pointer=pointer, node=node, document=document)
                 ]

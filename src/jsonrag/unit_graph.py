@@ -42,7 +42,7 @@ from jsonrag.mapping import (
 )
 from jsonrag.pointers import escape, follow_references, is_within, resolve, unescape
 from jsonrag.schema_fields import list_field_units
-from jsonrag.tokens import count_tokens
+from jsonrag.tokens import count_tokens, cut_tokens
 
 Classify = Callable[[str, Leaf], LeafClass]
 
@@ -51,21 +51,27 @@ def write_line(
     parts: Sequence[LinePart | NamePart], *, display_name: str, pointer: str, node: JsonValue, document: JsonValue
 ) -> str:
     """The parts of a line that have a value, each with its prefix, joined by a space. A token is a key of the unit's
-    own pointer; a path is read from the unit's node, or from the document when the part says so."""
+    own pointer, a pointer part the whole of it; a path is read from the unit's node, or from the document when the part says so.
+    A name or a values part with `tokens` is cut to that many tokens."""
     tokens = [unescape(token) for token in pointer.split("/")[1:]]
     texts = []
     for part in parts:
         if isinstance(part, DisplayNamePart):
-            texts.append(display_name)
+            texts.append(display_name if part.tokens is None else cut_tokens(display_name, part.tokens))
         elif part.kind == "token":
             text = tokens[part.token] if -len(tokens) <= part.token < len(tokens) else ""
             texts.append(part.prefix + (text.upper() if part.is_upper else text) if text else "")
+        elif part.kind == "pointer":
+            texts.append(part.prefix + pointer if pointer else "")
         else:
             found = JSONPATH.findall(part.path, document if part.root == "document" else node)
             text = ", ".join(
                 value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in found
             )
-            texts.append(part.prefix + text if text else "")
+            if part.words is not None:
+                text = " ".join(text.split()[: part.words])
+            text = part.prefix + text if text else ""
+            texts.append(text if part.tokens is None else cut_tokens(text, part.tokens))
     return " ".join(text for text in texts if text)
 
 

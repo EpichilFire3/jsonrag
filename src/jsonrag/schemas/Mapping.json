@@ -109,6 +109,20 @@
           "const": "display_name",
           "title": "Kind",
           "type": "string"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cuts the name to this many o200k_base tokens; null keeps all of it.",
+          "title": "Tokens"
         }
       },
       "required": [
@@ -250,6 +264,7 @@
           "description": "The value of a unit that the argument is compared with.",
           "discriminator": {
             "mapping": {
+              "pointer": "#/$defs/PointerPart",
               "token": "#/$defs/TokenPart",
               "values": "#/$defs/ValuesPart"
             },
@@ -258,6 +273,9 @@
           "oneOf": [
             {
               "$ref": "#/$defs/TokenPart"
+            },
+            {
+              "$ref": "#/$defs/PointerPart"
             },
             {
               "$ref": "#/$defs/ValuesPart"
@@ -497,6 +515,27 @@
       "title": "MeasuredTools",
       "type": "object"
     },
+    "PointerPart": {
+      "additionalProperties": false,
+      "description": "The unit's whole JSON Pointer, of any depth.",
+      "properties": {
+        "kind": {
+          "const": "pointer",
+          "title": "Kind",
+          "type": "string"
+        },
+        "prefix": {
+          "default": "",
+          "title": "Prefix",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "PointerPart",
+      "type": "object"
+    },
     "Recognition": {
       "additionalProperties": false,
       "properties": {
@@ -696,6 +735,7 @@
               "items": {
                 "discriminator": {
                   "mapping": {
+                    "pointer": "#/$defs/PointerPart",
                     "token": "#/$defs/TokenPart",
                     "values": "#/$defs/ValuesPart"
                   },
@@ -704,6 +744,9 @@
                 "oneOf": [
                   {
                     "$ref": "#/$defs/TokenPart"
+                  },
+                  {
+                    "$ref": "#/$defs/PointerPart"
                   },
                   {
                     "$ref": "#/$defs/ValuesPart"
@@ -780,6 +823,34 @@
           "title": "Prefix",
           "type": "string"
         },
+        "words": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keeps the first words of the text a path finds; null keeps all of it. Only a line part reads it; in a tool filter value it has no effect.",
+          "title": "Words"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cuts the part, its prefix included, to this many o200k_base tokens; null keeps all of it. Only a line part reads it; in a tool filter value it has no effect.",
+          "title": "Tokens"
+        },
         "hops": {
           "default": 1,
           "description": "The references followed before the path runs: one or two. Only a view recipe reads it; in a display name, a tool filter value, a render header or a stub line it has no effect.",
@@ -835,6 +906,7 @@
             "mapping": {
               "display_name": "#/$defs/DisplayNamePart",
               "json": "#/$defs/JsonPart",
+              "pointer": "#/$defs/PointerPart",
               "token": "#/$defs/TokenPart",
               "values": "#/$defs/ValuesPart"
             },
@@ -846,6 +918,9 @@
             },
             {
               "$ref": "#/$defs/TokenPart"
+            },
+            {
+              "$ref": "#/$defs/PointerPart"
             },
             {
               "$ref": "#/$defs/ValuesPart"
@@ -887,6 +962,7 @@
         "discriminator": {
           "mapping": {
             "display_name": "#/$defs/DisplayNamePart",
+            "pointer": "#/$defs/PointerPart",
             "token": "#/$defs/TokenPart",
             "values": "#/$defs/ValuesPart"
           },
@@ -898,6 +974,9 @@
           },
           {
             "$ref": "#/$defs/TokenPart"
+          },
+          {
+            "$ref": "#/$defs/PointerPart"
           },
           {
             "$ref": "#/$defs/ValuesPart"
@@ -913,6 +992,7 @@
         "discriminator": {
           "mapping": {
             "display_name": "#/$defs/DisplayNamePart",
+            "pointer": "#/$defs/PointerPart",
             "token": "#/$defs/TokenPart",
             "values": "#/$defs/ValuesPart"
           },
@@ -924,6 +1004,9 @@
           },
           {
             "$ref": "#/$defs/TokenPart"
+          },
+          {
+            "$ref": "#/$defs/PointerPart"
           },
           {
             "$ref": "#/$defs/ValuesPart"

@@ -48,9 +48,8 @@ Modules are listed at module level, not file level.
   its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
   file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
   with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
-  that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` the product's one command-line entry point, which
-  writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
-  equal what it writes; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
+  that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
+  equal what it writes, and refuses the manifest word `generate`; `derive` is the other command-line entry point: it writes a complete mapping for a metaschema and sample documents, by fixed rules with no network or model call, and never over a file, its unit rule (which objects are units of which type, named and given a path that selects exactly them) in `derive_units`, and the places, closed keys, name maps and root constants it reads from the metaschema in `places`; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
   them (a list, or a YAML stream of several documents: `document_set` gives a set's nodes the ids `<document>#<pointer>`,
   routes every call by pointer to its document and merges direct search and `aggregate` over them, a link looked up in its own document so that an edge never joins two; the mapping's `recognition` skips and
   lists the documents that are not its own), parses each
@@ -369,9 +368,11 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 
 ## Boundaries and entry points
 
-The product package's one command-line entry point is codegen
+The product package's command-line entry points are codegen
 (`python -m jsonrag.codegen <manifest>.json`, and `--check` to compare the
-committed classes with what it writes); otherwise it is imported. Constructing a
+committed classes with what it writes) and derive
+(`python -m jsonrag.derive <metaschema> <mapping file> <sample>...`, which writes a mapping and never
+overwrites a file); otherwise it is imported. Constructing a
 retriever loads the embedder (bge-base at its pinned revision, a Hugging
 Face download on first use) and reads and writes the shared embedding
 cache (`~/.cache/json-rag/embeddings` by default). The

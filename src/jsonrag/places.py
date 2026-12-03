@@ -47,6 +47,34 @@ class Placed(NamedTuple):
     datatypes: tuple[str, ...]
 
 
+class Shape(NamedTuple):
+    """What the metaschema makes of an object or a list: the list, name map or sibling keys it is a member of (`place`,
+    empty for none), those sibling keys (declared alike, as `get` and `post` declare an operation), the owner of the
+    first schema that declares properties for it (`form`) and the definitions it is checked against."""
+
+    place: str
+    siblings: tuple[str, ...]
+    form: str
+    definitions: tuple[str, ...]
+
+
+class Constant(NamedTuple):
+    """A string a metaschema constrains a root key to: by one constant, or by an enum."""
+
+    key: str
+    values: tuple[str, ...]
+    is_const: bool
+
+
+class Keywords(NamedTuple):
+    """The keys the metaschema declares closed (an enum, a constant or a boolean) and the keys it declares as name
+    maps (values declared, no names), and the addresses of the closed places."""
+
+    filters: tuple[str, ...]
+    name_maps: tuple[str, ...]
+    closed: tuple[str, ...]
+
+
 class _Context(NamedTuple):
     """A schema a value is checked against, the frame inside it and the owner of the keys it declares."""
 
@@ -151,6 +179,7 @@ class _Placer:
             contexts = [self.overrides[pointer]]
             self.reached.add(pointer)
         effective = self.expand(contexts, node)
+        self.note(pointer, node, effective)
         datatypes = tuple(dict.fromkeys(name for each in effective for name in _read_declared_types(each.schema)))
         if addresses or datatypes:
             placed = Placed(addresses, datatypes)
@@ -163,6 +192,89 @@ class _Placer:
         elif isinstance(node, list):
             for index, item in enumerate(node):
                 self.visit(item, f"{pointer}/{index}", self.find_items(effective, index), addresses)
+
+    def note(self, pointer: str, node: JsonValue, effective: list[_Context]) -> None:
+        """Called at every node the walk settles, with the schemas it is checked against."""
+
+    def reach(self, start: _Context) -> list[_Context]:
+        """The start and every schema it names or composes, by references, allOf, anyOf and oneOf, with no node to
+        choose a branch by."""
+        found: list[_Context] = []
+        seen: set[int] = set()
+        pending = [start]
+        while pending:
+            each = pending.pop()
+            if id(each.schema) in seen:
+                continue
+            seen.add(id(each.schema))
+            found.append(each)
+            pending += [
+                target
+                for key in REFERENCES
+                if isinstance(each.schema.get(key), str) and (target := self.follow(each, key))
+            ]
+            pending += [
+                self.make(sub, each.frame, each.owner, each.scope)
+                for word in ("allOf", "anyOf", "oneOf")
+                for sub in _read_branches(each.schema, word)
+            ]
+        return found
+
+    def read_keywords(self) -> Keywords:
+        filters: set[str] = set()
+        name_maps: set[str] = set()
+        closed: set[str] = set()
+        seen: set[tuple[int, str]] = set()
+        pending = [self.top]
+        while pending:
+            for each in self.reach(pending.pop()):
+                if (id(each.schema), each.owner) in seen:
+                    continue
+                seen.add((id(each.schema), each.owner))
+                schema = each.schema
+                for key, sub in (
+                    schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+                ).items():
+                    if not isinstance(sub, dict):
+                        continue
+                    address = f"{each.owner}.{key}"
+                    context = self.make(sub, each.frame, address, each.scope)
+                    shapes = [one.schema for one in self.reach(context)]
+                    if any(_is_closed(shape) for shape in shapes):
+                        filters.add(key)
+                        closed.add(address)
+                    if any(_is_name_map(shape) for shape in shapes):
+                        name_maps.add(key)
+                    pending.append(context)
+                patterns = schema.get("patternProperties")
+                pending += [
+                    self.make(sub, each.frame, f"{each.owner}.*", each.scope)
+                    for sub in [
+                        schema.get("additionalProperties"),
+                        schema.get("unevaluatedProperties"),
+                        *(patterns.values() if isinstance(patterns, dict) else ()),
+                    ]
+                    if isinstance(sub, dict)
+                ]
+                if isinstance(items := schema.get("items"), dict):
+                    pending.append(self.make(items, each.frame, each.owner, each.scope))
+        return Keywords(tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)))
+
+    def read_constants(self, document: dict[str, JsonValue]) -> list[Constant]:
+        found: dict[str, Constant] = {}
+        for each in self.expand([self.top], document):
+            properties = each.schema.get("properties")
+            for key, sub in (properties if isinstance(properties, dict) else {}).items():
+                value = document.get(key)
+                if key in found or not isinstance(sub, dict) or not isinstance(value, str):
+                    continue
+                for one in self.expand([self.make(sub, each.frame, each.owner, each.scope)], value):
+                    const, values = one.schema.get("const"), one.schema.get("enum")
+                    if isinstance(const, str):
+                        found[key] = Constant(key, (const,), True)
+                    elif isinstance(values, list) and values and all(isinstance(item, str) for item in values):
+                        found.setdefault(key, Constant(key, tuple(values), False))
+        return list(found.values())
 
     def read_place(self, schema_path: Iterable[object]) -> str:
         """The address of the place a keyword of the metaschema applies to, from the schema path of its failure: the
@@ -352,6 +464,89 @@ class _Placer:
             errors = cast(Draft202012Validator, validator).descend(node, each.schema, resolver=resolver)
             self.valid[key] = next(errors, None) is None
         return self.valid[key]
+
+
+def _is_closed(schema: SchemaDict) -> bool:
+    declared = schema.get("type")
+    return (
+        "enum" in schema
+        or "const" in schema
+        or declared == "boolean"
+        or isinstance(declared, list)
+        and "boolean" in declared
+    )
+
+
+def _is_name_map(schema: SchemaDict) -> bool:
+    values = schema.get("additionalProperties")
+    return not schema.get("properties") and ("patternProperties" in schema or isinstance(values, dict))
+
+
+class _Shaper(_Placer):
+    """The walk that also records the shape of every object and list."""
+
+    def __init__(self, metaschema: Mapping[str, JsonValue]) -> None:
+        super().__init__(metaschema)
+        self.shapes: dict[str, Shape] = {}
+        self.members: dict[str, tuple[str, tuple[str, ...]]] = {}
+        self.definitions: dict[int, str] = {}
+
+    def find_target(self, base: str, reference: str) -> _Target | None:
+        target = super().find_target(base, reference)
+        if target is not None and target.name:
+            self.definitions[id(target.contents)] = target.name
+        return target
+
+    def note(self, pointer: str, node: JsonValue, effective: list[_Context]) -> None:
+        if not isinstance(node, dict | list):
+            return
+        place, siblings = self.members.pop(pointer, ("", ()))
+        form = next((each.owner for each in effective if "properties" in each.schema), "")
+        names = tuple(dict.fromkeys(name for each in effective if (name := self.definitions.get(id(each.schema)))))
+        self.shapes[pointer] = Shape(place, siblings, form, names)
+        if isinstance(node, list):
+            holder = next((each.owner for each in effective if isinstance(each.schema.get("items"), dict)), "")
+            self.members |= {f"{pointer}/{index}": (f"{holder}[]" if holder else "", ()) for index in range(len(node))}
+            return
+        for key in node:
+            self.members[f"{pointer}/{escape(key)}"] = self.read_member(effective, key)
+
+    def read_member(self, effective: list[_Context], key: str) -> tuple[str, tuple[str, ...]]:
+        """The place a value at this key is a member of, and its sibling keys when they declare it alike."""
+        for each in effective:
+            properties, patterns = each.schema.get("properties"), each.schema.get("patternProperties")
+            if isinstance(properties, dict) and key in properties:
+                declared = properties[key]
+                reference = declared.get("$ref") if isinstance(declared, dict) else None
+                alike = [
+                    name
+                    for name, sub in properties.items()
+                    if isinstance(reference, str) and isinstance(sub, dict) and sub.get("$ref") == reference
+                ]
+                if len(alike) >= 2:
+                    return f"{each.owner}~{reference}", tuple(alike)
+            elif isinstance(each.schema.get("additionalProperties"), dict) or any(
+                isinstance(sub, dict) and re.search(pattern, key) for pattern, sub in (patterns or {}).items()
+            ):
+                return f"{each.owner}{{}}", ()
+        return "", ()
+
+
+def read_shapes(metaschema: Mapping[str, JsonValue], document: JsonValue) -> tuple[dict[str, Shape], dict[str, Placed]]:
+    """The shape of every object and list of the document by its pointer, and the places of its values."""
+    shaper = _Shaper(metaschema)
+    shaper.visit(document, "", [shaper.top], ())
+    return shaper.shapes, shaper.placed
+
+
+def read_keywords(metaschema: Mapping[str, JsonValue]) -> Keywords:
+    """The closed keys and the name map keys the metaschema declares, in key order."""
+    return _Placer(metaschema).read_keywords()
+
+
+def read_constants(metaschema: Mapping[str, JsonValue], document: dict[str, JsonValue]) -> list[Constant]:
+    """The root keys of the document that the metaschema constrains to a constant or an enum of strings."""
+    return _Placer(metaschema).read_constants(document)
 
 
 def read_places(

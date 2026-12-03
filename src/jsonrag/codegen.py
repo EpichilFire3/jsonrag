@@ -23,7 +23,7 @@ class CodegenError(Exception):
     """The manifest, or something it names, cannot be bound. Nothing was written."""
 
 
-def _describe(error: ValidationError) -> str:
+def describe_errors(error: ValidationError) -> str:
     return "; ".join(
         f"{'.'.join(map(str, problem['loc'])) or 'the file'}: {problem['msg']}" for problem in error.errors()
     )
@@ -37,7 +37,7 @@ def _read_manifest(path: Path) -> AdapterManifest:
     except OSError as error:
         raise CodegenError(f"{path}: {error.strerror}") from error
     except ValidationError as error:
-        raise CodegenError(f"{path}: {_describe(error)}") from error
+        raise CodegenError(f"{path}: {describe_errors(error)}") from error
 
 
 def _check_adapter(name: str) -> None:
@@ -53,8 +53,8 @@ def _check_adapter(name: str) -> None:
 def _check_entry(entry: ManifestEntry, directory: Path) -> None:
     if entry.mapping == "generate":
         raise CodegenError(
-            'mapping "generate" derives the mapping from the metaschema, which comes with the generalization phase; '
-            "name a hand-written mapping file"
+            'mapping "generate" is refused: the generalization phase derives a mapping with '
+            "`python -m jsonrag.derive <metaschema> <mapping file> <sample>...`; edit the file it writes and name it here"
         )
     try:
         check_local_metaschema(entry.metaschema, load_metaschema(entry.metaschema, directory), directory)
@@ -65,7 +65,7 @@ def _check_entry(entry: ManifestEntry, directory: Path) -> None:
     except OSError as error:
         raise CodegenError(f"mapping {entry.mapping}: {error.strerror}") from error
     except ValidationError as error:
-        raise CodegenError(f"mapping {entry.mapping}: {_describe(error)}") from error
+        raise CodegenError(f"mapping {entry.mapping}: {describe_errors(error)}") from error
     except ValueError as error:  # a null byte in the path
         raise CodegenError(f"mapping {entry.mapping!r}: {error}") from error
     if entry.adapter:

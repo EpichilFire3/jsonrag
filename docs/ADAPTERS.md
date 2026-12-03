@@ -1,9 +1,9 @@
 # Adapters: what they are, and how to write one
 
-Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused) and the
-retriever core, with direct search and the tool specs, are built. Deriving a mapping, sets of documents, aggregation
-and links are the generalization phase's and are not all built yet: `generate` is still refused. Correct this note when
-they land. Terms are the glossary's (docs/CONTEXT.md).
+Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused), the
+retriever core with direct search and the tool specs, and the derive command are built. The word `generate` in a manifest
+stays refused, and the refusal names the derive command. Sets of documents, aggregation and links are the generalization
+phase's too, and this guide names them only where a field depends on them. Terms are the glossary's (docs/CONTEXT.md).
 
 ## The idea
 
@@ -48,7 +48,195 @@ to it, and an adapter subclass is written `module:attribute`. The fields of both
 Schemas, `src/jsonrag/schemas/AdapterManifest.json` and `src/jsonrag/schemas/Mapping.json`.
 `jsonrag.adapter.dump_adapter(Class.adapter)` gives an adapter's mapping and the methods its subclass overrides.
 
+## Deriving a mapping
+
+```
+python -m jsonrag.derive <metaschema> <mapping file> <sample>...
+```
+
+The metaschema is a bundled `$id` or a local file; the samples are documents of it, JSON or YAML; the mapping file must
+not exist (the command names a file that does and leaves it unchanged). The command makes no network call and no model
+call, and the same input gives the same bytes. Rules alone decide the mapping: **the samples decide what is shown** (the
+unit types, their names, the views, the card and which strings are prose) and **the metaschema alone decides** the
+datatypes, the closed filters and the name maps. The command writes no link, no inheritance and no version check, and a
+sample is never a source of a datatype.
+
+It stops, writes nothing and names the cause when the metaschema is not a valid JSON Schema of draft 4 or later or
+references something neither bundled nor local; when a sample does not validate after coercion (give it a sample that
+does, or fix it as a retriever's caller would, with an approved fix); when no candidate type occurs twice within any one
+sample (write the mapping by hand, from this guide); and when a path it wrote would select other nodes than the type's
+(it names the sample and the type; the units are then not selectable by one JSONPath, so write the path by hand).
+
+The unit rule, in short. A candidate is an object form the metaschema declares that is a member of a list or a name map,
+or that two or more sibling keys of one object declare alike (as `get` and `post` declare an operation), and that occurs
+at least twice within some sample. The forms of one place are one type, unless a form holds the nodes of another form of
+its place (a Postman folder holds requests): that form is a non-primary type of its own. A type's score is the mean over
+the samples of its share of the bytes and its share of the prose. A type that sibling keys declare is picked when its
+score is at least 97% of the best, the one with the best score if several do (the object that holds those keys always
+scores a little more, by its own keys); otherwise the most numerous list or map member within 90% of the best is picked. Samples in which
+the picked types hold under 10% of the bytes are pooled again and the rule repeats, which is how one metaschema gets
+several primary types, at different places. The 90%, the 97%, the 10% and the two halves are tuned on seven formats
+only (Postman 2.1, CycloneDX, SARIF, OpenAPI 3.0, AsyncAPI 2.6, GitHub Actions, dbt), never on the format you are
+adding. On those seven it picks: Postman, the request item (`$..item[?@.request]`, the folder is a non-primary type);
+CycloneDX, the component; SARIF, the result and the reporting descriptor; OpenAPI, the operation (the path item is a
+non-primary type); AsyncAPI, the message; GitHub Actions, the job (both declared forms are one type); dbt, the node.
+
+## The mapping's fields, judged
+
+Read a derived mapping against this list. Each entry says what the rule picks, when that is wrong, how to tell, what to
+write instead with its cost, and one example from a real format. A derived mapping needs no hand edit to build; an edit
+is for a mapping that builds and ranks badly.
+
+**`unit_types`, `primary_unit_type`, `further_primary_unit_types` (the paths).**
+- Picks: the types of the unit rule, each as one RFC 9535 path that the command checked selects exactly its nodes in every
+  sample. A type is named after the metaschema definition its forms share (`reporting_descriptor`), else the key of the
+  list or name map that holds it (`jobs`, `nodes`), in snake case; two of one name get the key in front.
+- Wrong when: the samples do not show a place the real documents have, so the path misses units; or the type is the
+  holder of what the questions are about.
+- Tell: count the units the class finds in a real document against what you know is there; ask the class `get` on a
+  pointer you know. CycloneDX: a sample without nested components gives `$.components[*]`, which misses
+  `components[*].components[*]`. SARIF: samples whose reporting descriptors are all taxa give the path
+  `$.runs[*].taxonomies[*].taxa[*]`, not the rules under `tool.driver.rules`; with both in the samples the command writes
+  a descendant path over both keys, or stops when that selects other nodes. AsyncAPI: `$.components.messages[*]` misses a message written inline in a channel.
+- Instead: add the sample that shows the place and derive again, or edit the path (a longer or a descendant path). The
+  trade-off is a path that a later sample can break; the command only checks the samples it was given.
+- Also wrong when: component schemas hold the best score of the samples. The rule then picks the component schema, with or
+  without the 97% sibling share. Measured: it does so on 13 of 24 single OpenAPI 3.0 specs. The unit rule's list of picks says
+  "operation" for OpenAPI 3.0 because the score is a mean over the samples. One of the two tuning samples keeps most of its
+  content inline in its operations (9 component schemas against the other's 91), so that sample alone has the path item as
+  its best score (0.992); pooled, the path item scores 0.6455 against the operation's 0.6393, and the 97% share then picks
+  the operation. Nothing is tuned for this case, and the rule is not changed for it.
+  Tell: the derived primary type is the schema definition, not the unit a reader asks about.
+  Instead: give samples that inline their schemas beside the others, or set the primary unit type by hand. The trade-off
+  is that a hand-set type is yours to keep right: no later derive run corrects it.
+
+**`unit_types[*].display_name`.**
+- Picks: the key when the unit sits in a name map, else the declared string present in at least 90% of the units whose
+  values are the most distinct (CycloneDX's `purl`, Postman's `name`), else the unit's whole JSON Pointer (a `pointer` part, which the mapping field `display_name` accepts beside `token` and `values`).
+- Wrong when: the string is distinct but not what people call the unit, or no string qualifies and the pointer is all
+  indices and generic keys. OpenAPI: `operationId` is picked where present, and the HTTP method and path that people ask by are
+  not.
+- Tell: read the render headers of ten units. Instead: write token parts, as the OpenAPI mappings do (method, then
+  path); the cost is a recipe that fits one shape of pointer.
+
+**`views`.**
+- Picks: for units with a median of at least 20 words of prose, three views (the name; the name and the prose; the unit as
+  minified JSON); otherwise one short view of at most 64 tokens: the name, then keys with their values, without keys that
+  hold one value in at least 90% of the units. The cut is written into the mapping: the name and each key carry a
+  `tokens` limit, the most tokens they have in any sampled unit, and the limits with the line breaks add up to at most 64,
+  so a unit the samples did not hold is cut and never passes it. A mapping has one set of views for every primary type,
+  so the median is over all the units of all of them.
+- Wrong when: prose is spread over keys the rule does not list (it lists the six richest, by key at any depth), when one
+  set of views fits one primary type and not the other (SARIF), or when the short view leaves out the key people search
+  by. Postman: prose is a nested `request.description`.
+- Tell: rank known questions with `retrieve` and read the views of the units that should have come first. Instead: add
+  the key to the view or change the recipe; the cost is embedding time, since every view is embedded when the class is
+  built (the full-JSON view of a large unit is the dearest).
+
+**`render_header`, `stub_line`.**
+- Picks: the header is the display name. The stub is the name and the first 20 words of the first prose key, or the short
+  view when there is no prose view.
+- Wrong when: the stub says nothing that tells two units apart, or repeats the header. Tell: read a ranked list's stubs.
+  Instead: another key, or only the header, at the cost of a longer list. Example, from deriving CycloneDX with the
+  two samples `cdx_keycloak.json` and `cdx_juice.json`: the header is a component's `purl`, and the stub is the `purl`
+  (cut at 34 tokens), `name: ` (15) and `group: ` (13), the limits being the most tokens any sampled component's part has.
+  The `purl` already holds the name, the version and the group, so two versions of one library are told apart by the
+  header alone (`pkg:npm/bytes@3.1.0 name: bytes`, 14 tokens, and `pkg:npm/bytes@3.0.0 name: bytes`), and the two keys
+  repeat it: the stub's median is 16 tokens against 12 for the `purl` alone in juice (`group` is on 6 of its 840
+  components, as in `pkg:npm/%40types/babylon@6.16.5 name: babylon group: @types`, 23 tokens), and 36 against 23 in
+  keycloak (`group` is on all 903), at most 58. Where the header is only a key, the stub earns its tokens:
+  GitHub Actions' header is the job's key, and the stub adds the job's `name: ` line with a limit of 36 tokens, the
+  most any sampled job's has (`build-ubuntu` in CPython's workflow, whose name is two expressions).
+
+**`name_map_keys`.**
+- Picks: the keys whose objects the metaschema declares by their values and not their names (`properties`, `paths`).
+  Metaschema only.
+- Wrong when: the metaschema declares a map loosely (`additionalProperties` with a schema, for an object that has names
+  too). Tell: a key of a real name shows up as a schema keyword in a render. Instead: remove the key; the cost is that
+  its children are read as keywords.
+
+**`filter_keys`.**
+- Picks: the keys the metaschema declares with an enum, a constant or the boolean type. Metaschema only.
+- Wrong when: a key is closed in one place and open in another (`type` of a component and of an external reference); the
+  places keep their values apart in search (`component.type`) whatever the list says. Tell: `list_values` of the key
+  shows too many values. Instead: nothing to write for the places; remove the key to make it a plain value. dbt:
+  `resource_type` is a constant that tells forms apart, which is what a filter is for.
+
+**`text_keys`.**
+- Picks: the keys whose strings are prose, a place with a median of at least 4 words in the samples.
+- Wrong when: a place that is prose in the real documents is short in the samples, or a key of a free-form map (GitHub
+  Actions' environment variable names) is listed because its values were long. Tell: read the list. Instead: edit it; the
+  cost is that a string outside it is a value, not text, in search.
+
+**`document_card`.**
+- Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
+  each closed place of a primary type that the sampled units hold (a boolean, or one nested in the unit, such as Postman's
+  `request.method`, included) with at most 20 values, under the 800-token limit; the trim drops tally lines first.
+- Wrong when: a string is a long description that crowds the rest out (GitHub Actions' `concurrency.group`, a long
+  expression in the samples), or the tally is of a place nobody filters by (dbt's `config.docs.show`). Tell: read the card. Instead: remove the field, or move it down
+  the trim list; the cost is that the card no longer says which values a filter can take.
+
+**`tools`.**
+- Picks: `find_<type>` and `get_<type>` with one primary type, `find_unit` and `get_unit` with a type argument for
+  several; each closed place of a primary type is a filter argument, found by its address in the metaschema, nested
+  places included: a closed key the form declares is an argument even when no sample holds it, and a place nested in the
+  unit is one when a sampled unit holds it. The place is named by its last key (`method`), by the type too when several
+  types have that key, and by the keys down to it when one type has it twice (`item_request_method` and
+  `item_response_originalRequest_method`). A place below a name map member is left out: its path would hold a name.
+  Names are cut at 64 characters, and two places that still share a name stop the command.
+- Wrong when: an argument is a place no one asks by (dbt's `config.docs.show`), or a nested place is on no sampled unit
+  and so has no argument (a Postman request method that no sample holds, though the metaschema declares it). Tell: read
+  the tool specs. Instead: remove the argument, or write one with the path by hand; the cost of removing is that the
+  argument is gone from the measured set (search by key and place still finds the value), and of writing one a path that
+  is yours to keep true.
+
+**`version`, `recognition`.**
+- Picks: no version check. For recognition, a string at the root that the metaschema constrains to a constant (else an
+  enum) and that every sample has: CycloneDX's `bomFormat`, SARIF's `version`, AsyncAPI's `asyncapi`.
+- Wrong when: the root has none (Postman, GitHub Actions, dbt, OpenAPI's version is a pattern), so a set cannot tell the
+  documents apart; or the constraint is a version, which then recognises one version only. Tell: build a set that holds
+  another kind of file. Instead: write the path and a pattern by hand (a Kubernetes file's `kind`); the cost is a pattern
+  that is yours to keep true. A `version` is a separate field that refuses other versions; write it only when
+  the metaschema of the version is what you bound.
+
+**`inherited_context`, links, `component_schemas`.**
+- Picks: nothing. The command writes no inheritance and no link, and no component schema.
+- Wrong when: a unit's meaning depends on what it inherits (Postman folder auth, OpenAPI path-level parameters), on a
+  reference that is not `$ref` (an SBOM's `dependencies`) or on schemas held in the document (a CRD's
+  `openAPIV3Schema`, OpenAPI's `components.schemas`). Tell: a question about a unit's parameters, auth or dependents has
+  no answer in its render. Instead: write the field, from the metaschema's own description of it. Example: OpenAPI's
+  `inherited_context` copies path parameters into an operation by `name` and `in`.
+
+## The known handling, by stage
+
+What the product does at each stage, and what to write when that is not enough.
+
+- **Load.** JSON, or YAML 1.2 with the author's number and boolean text kept; caps of bytes, depth and aliases (arguments
+  with today's defaults). A file or stream that cannot be parsed is refused, naming it; it is never skipped.
+- **Recognise.** A mapping with a `recognition` says how its documents are told apart; in a set the others are skipped
+  and listed with the value found. Without one every document is the mapping's.
+- **Validate.** A document that is not an instance of its metaschema is refused, with every failure grouped by place,
+  value and message. A repeated failure is a reason to inspect the validator and the metaschema copy, never to accept the
+  document.
+- **Fix.** Two coercions run without approval (a lossless conversion, the omission of a key the metaschema forbids). The
+  refusal proposes the fixes of a fixed list (omit an optional key whose value is not allowed; omit a list item that is
+  not allowed), each only when applying it to a copy removes the failure and adds none; the caller approves them and
+  nothing stores an approval. A fix never invents a value. Postman: a collection whose variables have the type
+  `default` is refused with the fix "omit the optional key `type`".
+- **Type.** Every value has the datatypes its place declares, never a sample's or the document's. Versions and quantities
+  (`1.10`, `500m`) are strings and compare as text; ISO 8601 dates in one offset compare correctly as text.
+- **Units.** The mapping's paths select the units; the first type that selects a node names it. Units of every primary type
+  are ranked together, and `retrieve` takes the types it ranks.
+- **Inherit.** `inherited_context` copies a list of an enclosing unit into the units below it (merge). A value that the
+  nearest ancestor holds is the generalization phase's second mode.
+- **Links.** `$ref` is followed as its target. Any other link is declared in the mapping by hand; the command writes none.
+- **Component schemas.** `component_schemas` names where schemas live in the document, their dialect, and whether the
+  fields of schemas that nothing else uses are units (`field_units`). Say it once per metaschema; the build never
+  decides it for a document.
+
 ## What to look for in a metaschema
+
+By hand, or to judge a derived one.
 
 Read the metaschema with these questions. Each answer is a field of the mapping.
 
