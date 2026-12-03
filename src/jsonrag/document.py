@@ -159,6 +159,13 @@ def _parse_json(raw: bytes) -> object:
     )
 
 
+# Past the byte cap a source is read on only when it plainly is a stream of documents, whose cap is each one's own:
+# a lone document over the cap is refused on the bytes read, before anything is parsed.
+_SEPARATOR_LINE = r"\n(---|\.\.\.)(?=\s|$)"
+_SEPARATOR = re.compile(_SEPARATOR_LINE.encode())
+_SEPARATOR_TEXT = re.compile(_SEPARATOR_LINE)
+
+
 def _parse_yaml(raw: bytes, is_measured: bool) -> list[tuple[object, int]]:
     """Every document of the stream, in order: one for a file without `---` separators. With `is_measured` each comes
     with its size in bytes, else with 0: only a source over the byte cap needs the sizes."""
@@ -168,15 +175,15 @@ def _parse_yaml(raw: bytes, is_measured: bool) -> list[tuple[object, int]]:
     if not is_measured:
         return [(item, 0) for item in documents]
     constructor = yaml.constructor
-    return [
-        (item, len(constructor.text[start:end].encode()))
-        for item, (start, end) in zip(documents, constructor.spans, strict=True)
-    ]
+    text = constructor.text.removesuffix("\0")  # the reader ends its buffer with a NUL
 
+    def measure(start: int, end: int) -> int:
+        # A document runs to the separator line that follows it, its trailing newline and whitespace counted, as the
+        # bytes of a document alone are: the node's own end falls before a flow mapping's padding.
+        following = _SEPARATOR_TEXT.search(text, max(end - 1, 0))
+        return len(text[start : following.start() + 1 if following else len(text)].encode())
 
-# Past the byte cap a source is read on only when it plainly is a stream of documents, whose cap is each one's own:
-# a lone document over the cap is refused on the bytes read, before anything is parsed.
-_SEPARATOR = re.compile(rb"\n(---|\.\.\.)(?=\s|$)")
+    return [(item, measure(start, end)) for item, (start, end) in zip(documents, constructor.spans, strict=True)]
 
 
 def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
