@@ -45,7 +45,10 @@ Modules are listed at module level, not file level.
   that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
   and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
-  its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
+  its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
+  file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
+  with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
+  that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
   equal what it writes; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
   them (a list, or a YAML stream of several documents: `document_set` gives a set's nodes the ids `<document>#<pointer>`,
@@ -53,7 +56,7 @@ Modules are listed at module level, not file level.
   lists the documents that are not its own), parses each
   (`document`: the caps, given as arguments, and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
-  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names; a document too deep to walk is
+  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names and marks the references in a failure's schema path; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
   through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, and the fields of a
   component schema that nothing else uses, which `schema_fields` selects), writes the
@@ -66,7 +69,7 @@ Modules are listed at module level, not file level.
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
   not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
-row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
+row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
 groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `tools` the tool specs a

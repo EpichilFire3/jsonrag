@@ -25,7 +25,7 @@ from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
-from jsonrag.metaschema import read_key_types
+from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
 from jsonrag.search import SearchHit
@@ -251,16 +251,19 @@ class Retriever:
         for graph, card, renderer, (item, coercions) in zip(graphs, cards, renderers, validated):
             with _refuse_if_too_deep(DocumentRefused, item.name):
                 declared = read_declared(item.value, mapping, renderer.units)
+                schema_roots = frozenset(
+                    "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                    for path in (components.paths if components else ())
+                    for match in JSONPATH.finditer(path, item.value)
+                )
+                with _log_duration("placed the values"):
+                    placed = read_places(self.metaschema, item.value, components, schema_roots)
                 table = LeafTable(
                     item.value,
                     units=frozenset(renderer.units),
                     name_maps=renderer.name_maps,
-                    key_types=read_key_types(self.metaschema),
-                    schema_roots=frozenset(
-                        "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
-                        for path in (components.paths if components else ())
-                        for match in JSONPATH.finditer(path, item.value)
-                    ),
+                    placed=placed,
+                    schema_roots=schema_roots,
                     declared=declared,
                 )
             parts.append(

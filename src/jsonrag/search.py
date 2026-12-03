@@ -412,7 +412,7 @@ class Searcher:
         self.primary = frozenset(source.primary)
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
-        self.keys = {*self.options.declared, *self.options.keys}
+        self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
         self.datatypes = {datatype for found in self.options.datatypes.values() for datatype in found}
 
     def search(self, arguments: SearchArguments) -> list[SearchHit]:

@@ -198,7 +198,7 @@ class DocumentSet:
 
     @cached_property
     def keys(self) -> set[str]:
-        return {*self.options.declared, *self.options.keys}
+        return {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
 
     def search(self, arguments: SearchArguments) -> list[SearchHit]:
         """The hits of every document in the order one document gives them, cut to the limit together. A keyword's

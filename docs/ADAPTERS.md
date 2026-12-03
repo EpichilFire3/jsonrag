@@ -1,8 +1,9 @@
 # Adapters: what they are, and how to write one
 
-Status: the manifest, the mapping file, codegen and the build's first half (parse, version check, validate and
-coerce) are built; the rest of this page describes the retriever core as
-specified, before it is built. Correct it when the code lands. Terms are the glossary's (docs/CONTEXT.md).
+Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused) and the
+retriever core, with direct search and the tool specs, are built. Deriving a mapping, sets of documents, aggregation
+and links are the generalization phase's and are not all built yet: `generate` is still refused. Correct this note when
+they land. Terms are the glossary's (docs/CONTEXT.md).
 
 ## The idea
 
@@ -72,18 +73,28 @@ documents before declaring it a filter key.
 ## How the structure helps
 
 - **View recipes are JSONPath** (RFC 9535) over a reference-transparent view: a `$ref` navigates as its target, so a
-  recipe like "the names of this operation's parameters, referenced ones included" needs no code.
+  recipe like "the names of this operation's parameters, referenced ones included" needs no code. A values part follows
+  one reference by default; `hops: 2` follows two, for a value that sits behind a reference of a reference.
 - **The revisit rule** (P2's: `$circular` on a cycle, `$seen` on a repeat, `$omitted` past a depth limit) makes every
   expansion terminate, whatever the metaschema allows.
 - **Validation and coercion** give every adapter the same guarantee: the document it reads is an instance of its
   metaschema, up to recorded coercions.
-- **Direct search and tool specs come free.** The leaf table types every value from the metaschema; the filter keys you
-  declare become search options and inlined enums (for fields with at most 20 distinct values); the rest are
-  discoverable through `list_values`.
+- **Direct search and tool specs come free.** The leaf table types every value from the metaschema by its place, the
+  schema that declares it (`component.type`, not every `type`), so a key that several definitions declare differently
+  keeps its values apart; an argument that takes a key also takes a place, and search options list the places of a key
+  that has several. The filter keys you declare become search options and inlined enums (for fields with at most 20
+  distinct values); the rest are discoverable through `list_values`. A declared key belongs to the unit, so a value
+  filter on it (equals, in, range, prefix, exists) meets the unit's root; a datatype filter on the same key reads the
+  value's own node and meets that node, and a declared key that has no node of its own (a token of the unit's pointer,
+  such as a method) meets nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
   checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
-  it must resolve to a bundled metaschema or a readable local file. A committed class that drifts from its manifest fails
-  the check.
+  it must resolve to a bundled metaschema or a readable local file. A metaschema may be split over local files: every
+  file it references is checked too, a file that declares no dialect is read under the dialect of the file that
+  references it, a relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
+  `$id` is a base like any other. The same files are read when the class validates a document, so what codegen accepts
+  the build can use. JSON Schema draft 3, declared anywhere in the metaschema or a file it references, is refused,
+  naming the dialect. A committed class that drifts from its manifest fails the check.
 
 ## The reference adapters
 

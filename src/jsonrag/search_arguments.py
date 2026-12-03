@@ -53,7 +53,9 @@ class Filter(Frozen):
     operator tests the values of the key; a datatype, with or without a key, tests the node's datatype in either
     vocabulary."""
 
-    key: str | None = Field(default=None, description="A key of search options.")
+    key: str | None = Field(
+        default=None, description="A key of search options, or a place of one written <owner>.<key>."
+    )
     equals: Scalar | None = None
     in_: list[Scalar] | None = Field(default=None, alias="in", min_length=1)
     range: Range | None = None
