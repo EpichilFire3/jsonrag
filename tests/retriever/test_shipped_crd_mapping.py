@@ -78,17 +78,34 @@ def test_component_schemas_of_the_crd_mapping_are_each_versions_open_api_v3_sche
     assert selected == {FIRST_ROOT, SECOND_ROOT}
 
 
+def resolve_in_bundled(bundled, base, schema):
+    """The schema a bundled metaschema stands for, each `$ref` followed (an absolute one by the $id it names, a
+    fragment-only one within the current metaschema) until a schema without one; at most 10 hops."""
+    for _ in range(10):
+        if not isinstance(schema, dict) or "$ref" not in schema:
+            return schema
+        target, _, fragment = schema["$ref"].partition("#")
+        if target:
+            base = target
+        schema = bundled[base]
+        for token in [part for part in fragment.split("/") if part]:
+            schema = schema[token.replace("~1", "/").replace("~0", "~")]
+    raise AssertionError(f"more than 10 $ref hops from the dialect's metaschema, last at {base}")
+
+
 def test_component_schemas_of_the_crd_mapping_are_read_under_the_oas_3_0_schema_dialect(crd_mapping):
     # Ruling: the spec does not say which URI names the dialect; ComponentSchemas.dialect is the $id a schema is
     # validated against, so it must be the $id of a bundled metaschema that is the Schema Object, not the OpenAPI
-    # document's metaschema (a key starting with OAS_3_0_SCHEMA).
+    # document's metaschema (a key starting with OAS_3_0_SCHEMA). The Schema Object is recognised by two fields only
+    # it declares in OAS 3.0, `nullable` and `discriminator`, read on the schema the dialect's metaschema resolves to.
     dialect = crd_mapping.component_schemas.dialect
     bundled = load_bundled()
     assert dialect in bundled
     assert not dialect.startswith(OAS_3_0_SCHEMA)
-    schema_object_keywords = json.dumps(bundled[dialect])
-    assert "nullable" in schema_object_keywords
-    assert "discriminator" in schema_object_keywords
+    schema_object = resolve_in_bundled(bundled, dialect, bundled[dialect])
+    schema_object_fields = schema_object.get("properties", {})
+    assert "nullable" in schema_object_fields
+    assert "discriminator" in schema_object_fields
 
 
 def test_field_is_the_only_primary_unit_type_of_the_crd_mapping(crd_mapping):
