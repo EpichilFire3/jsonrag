@@ -119,8 +119,14 @@ class AggregateArguments(Selection):
     """What aggregate takes: the arguments that select units, then what to read of them. With none of keyword, JSONPath,
     filters or links, the units are every one of the primary types, inside `within` when it is given."""
 
-    value: str | None = Field(default=None, description="A key of search options: the values to summarise.")
-    group: str | None = Field(default=None, description="A key of search options: the values to group the units by.")
+    value: str | None = Field(
+        default=None,
+        description="A key of search options, or a place of one written <owner>.<key>: the values to summarise.",
+    )
+    group: str | None = Field(
+        default=None,
+        description="A key of search options, or a place of one written <owner>.<key>: the values to group the units by.",
+    )
     percentiles: list[Annotated[StrictInt | StrictFloat, Field(ge=0, le=100)]] = Field(
         default=[], description="Nearest-rank percentiles of the values, from 0 (the minimum) to 100 (the maximum)."
     )

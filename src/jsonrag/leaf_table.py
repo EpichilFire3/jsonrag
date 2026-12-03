@@ -367,15 +367,17 @@ class LeafTable:
         return where, params
 
     def read_values(self, key: str) -> list[Cell]:
-        """The scalars with the key, in document order: a key whose value is an array has the array's elements, and an
-        object or an array itself is no value. A declared key reads its own rows, whose unit is the unit's."""
+        """The scalars of the key or the place, in document order: a key whose value is an array has the array's
+        elements, and an object or an array itself is no value. A declared key reads its own rows, whose unit is the
+        unit's."""
         table = "declared" if key in self.declared_keys else "leaves"
+        clause, name = self._match_name(key)
         return [
             Cell(*row)
             for row in self._query(
                 "SELECT l.id, l.pointer, l.unit, l.json_type, l.value, l.text "
-                f"FROM {table} l WHERE l.key = ? AND l.json_type NOT IN ('object', 'array') ORDER BY l.id",
-                (key,),
+                f"FROM {table} l WHERE {clause} AND l.json_type NOT IN ('object', 'array') ORDER BY l.id",
+                (name,),
             )
         ]
 

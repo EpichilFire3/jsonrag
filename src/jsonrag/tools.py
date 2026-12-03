@@ -411,10 +411,10 @@ class Toolbox:
                 "aggregate",
                 (
                     "Count the units a search of the same arguments would return, with no limit; with no keyword, "
-                    "jsonpath, filter or link, every primary unit. Give a value (a key of search_options) for the "
+                    "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
                     "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
                     "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
-                    f"group (a key) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                    f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
                     "group values counts in both."
                 ),
                 _write_schema(AGGREGATE_SCHEMA),
