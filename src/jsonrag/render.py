@@ -550,15 +550,20 @@ class Renderer:
             cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
                 tree = build_tree(fitting + 1, cut)
-        assert tree is not None, "a pointer's header alone is over the cap"
+        if tree is None:  # not even the root's shell fits beside the header
+            tree = build_tree(1)
+            cut = self.cut(header, lambda text: count_tokens(f"{text}\n{write(tree)}") <= CAP, is_forced=True)
+            assert cut is not None, "a cut header and the root's shell fit the cap"
+            header = cut
         return self.render(pointer, header, tree, is_pruned=True)
 
-    def cut(self, text: str, fits: Callable[[str], bool]) -> str | None:
+    def cut(self, text: str, fits: Callable[[str], bool], is_forced: bool = False) -> str | None:
         """The start of a string that is over the cap by itself, ending in a marker that gives the tokens cut, as
-        long as still fits; None when the string is not over the cap or not even the marker fits."""
+        long as still fits; None when the string is not over the cap (unless `is_forced`: a header that is under it
+        but leaves no room for the tree) or not even the marker fits."""
         encoding = load_encoding()
         tokens = encoding.encode_ordinary(text)
-        if len(tokens) <= CAP:
+        if len(tokens) <= CAP and not is_forced:
             return None
         starts = encoding.decode_with_offsets(tokens)[1]
 
