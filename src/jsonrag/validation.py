@@ -241,24 +241,29 @@ def validate(
     The first remaining error is taken each time, in the validator's order, so one oneOf with three defects is
     coerced from its best underlying error three times. An error that is not coercible refuses the document. So does
     one whose location was already changed: its candidate did not remove it, and no combination of candidates is
-    tried. The pass that finds no error is the whole-document validation of the coerced document.
+    tried. A refusal at a changed location gives the message of the first error there, which quotes the value as the
+    author wrote it. The pass that finds no error is the whole-document validation of the coerced document.
     """
     document, name = parsed.value, parsed.name
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
-    changed: set[Location] = set()
+    changed: dict[Location, str] = {}  # each changed place with the message of the error its first change answered
     while found := next(((check, error) for check in checks for error in check.errors(document)), None):
         check, error = found
         candidate = _candidate(error, check.where, parsed.boolean_text)
         if candidate is None:
             reason = best_match([error])
             assert reason is not None
-            raise _refusal(name, (*check.where, *reason.absolute_path), reason.message)
+            path = (*check.where, *reason.absolute_path)
+            raise _refusal(name, path, changed.get(path, reason.message))
         reason, changes = candidate
-        if strict or any(change.path in changed for change in changes):
+        if strict:
             raise _refusal(name, changes[0].path, reason.message)
+        if (repeated := next((change.path for change in changes if change.path in changed), None)) is not None:
+            # The error now is about the tried value; the one it answered quotes the value the author wrote.
+            raise _refusal(name, repeated, changed[repeated])
         for change in changes:
             _apply(document, change)
-            changed.add(change.path)
+            changed[change.path] = reason.message
         diagnostics.extend(_diagnostic(name, change) for change in changes)
     return diagnostics
