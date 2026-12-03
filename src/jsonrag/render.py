@@ -469,7 +469,8 @@ class Renderer:
     def copy_nearest(
         self, rule: InheritedContext, unit: UnitRecord, node: dict[str, JsonValue]
     ) -> dict[str, JsonValue]:
-        """The node with the value its nearest ancestor gave it, set where the unit would hold its own."""
+        """The node with the value its nearest ancestor gave it, set where the unit would hold its own. A member on the
+        way that the unit holds as anything but an object, a Postman request written as a URL, is left as it is."""
         sources = {value.source for value in unit.inherited if value.path.split("/")[1:2] == [escape(rule.key)]}
         if not sources:
             return node
@@ -479,8 +480,10 @@ class Renderer:
         copy = dict(node)
         holder = copy
         for name in names[:-1]:
-            member = holder.get(name)
-            inner = dict(member) if isinstance(member, dict) else {}
+            member = holder.get(name, {})
+            if not isinstance(member, dict):
+                return node
+            inner = dict(member)
             holder[name] = inner
             holder = inner
         holder[names[-1]] = given
