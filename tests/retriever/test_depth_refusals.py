@@ -3,6 +3,8 @@
 A recursive walk takes at least one of Python's 1,000 stack frames a level. A chain of 1,000 schemas, each the items of the
 one before, is therefore too deep for every such walk, while its text is a few tokens a level. In CHAIN no operation
 refers to the chain, so the build, which renders the operations, does not walk it.
+
+A RecursionError of the caller's own embedder says nothing about the document and reaches the caller (requirement 35).
 """
 
 import json
@@ -11,6 +13,7 @@ import pytest
 
 from jsonrag import OpenAPI30Retriever, OpenAPI31Retriever
 from jsonrag.loader import DEFAULT_CAPS
+from jsonrag.protocols import Embedder
 from jsonrag.search_arguments import SearchRefused
 from jsonrag.validation import DocumentRefused
 
@@ -76,6 +79,34 @@ def test_document_too_deep_to_walk_is_refused_by_name(tmp_path, retriever_class,
     with pytest.raises(DocumentRefused, match=r"bottomless\.json") as refusal:
         retriever_class(path)
     assert "deep" in str(refusal.value).lower()
+
+
+class EndlessEmbedder(Embedder):
+    """An embedder whose own code recurses without end."""
+
+    @property
+    def model(self):
+        return "test/endless-embedder"
+
+    @property
+    def revision(self):
+        return "2222222222222222222222222222222222222222"
+
+    @property
+    def input_limit(self):
+        return 512
+
+    def count_tokens(self, texts, mode):
+        return [len(text.split()) + 2 for text in texts]
+
+    def embed(self, texts, mode):
+        raise RecursionError("the embedder called itself")
+
+
+def test_recursion_error_of_the_embedder_reaches_the_caller():
+    text = json.dumps(describe("3.0.3", {"Pet": {"type": "object"}}))
+    with pytest.raises(RecursionError, match=r"^the embedder called itself$"):
+        OpenAPI30Retriever(text, embedder=EndlessEmbedder())
 
 
 @pytest.mark.parametrize("method", ["get", "expand"])

@@ -18,10 +18,10 @@ def scheme(name):
     return {"$ref": f"#/components/securitySchemes/{name}"}
 
 
-def describe(schemes):
+def describe(schemes, **info):
     return {
         "openapi": "3.0.3",
-        "info": {"title": "Registry", "version": "2.1.0"},
+        "info": {"title": "Registry", "version": "2.1.0", **info},
         "paths": {"/status": {"get": {"responses": {"200": {"description": "ok"}}}}},
         "components": {"securitySchemes": schemes},
     }
@@ -50,8 +50,27 @@ def test_scheme_behind_a_reference_is_listed_as_its_target_is(schemes):
             "Auth: login, spare, base (apiKey)",
             id="leads-back",
         ),
+        # Only a reference that starts with # is one within the document (requirement 8).
+        pytest.param(
+            {"base": KEY, "key": {"$ref": "/components/securitySchemes/base"}},
+            "Auth: base (apiKey), key",
+            id="no-leading-hash",
+        ),
     ],
 )
 def test_scheme_whose_reference_ends_nowhere_is_listed_by_its_name_alone(schemes, auth_line):
     card = OpenAPI30Retriever(json.dumps(describe(schemes))).card
     assert [line for line in card.splitlines() if line.startswith("Auth:")] == [auth_line]
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        pytest.param("see [docs](http://x) {a}", id="prose-with-brackets"),
+        pytest.param('{"type": "http"}', id="json-text-with-a-type"),
+    ],
+)
+def test_scheme_whose_reference_ends_at_a_string_is_listed_by_its_name_alone(description):
+    schemes = {"base": KEY, "key": {"$ref": "#/info/description"}}
+    card = OpenAPI30Retriever(json.dumps(describe(schemes, description=description))).card
+    assert [line for line in card.splitlines() if line.startswith("Auth:")] == ["Auth: base (apiKey), key"]

@@ -46,6 +46,15 @@ def test_refusal_quotes_the_value_as_written_not_the_tried_one(change_document, 
     assert list_held(str(refusal.value), pointer, original, tried) == [pointer, original]
 
 
+def test_refusal_around_a_tried_value_quotes_it_as_written(change_document):
+    # 5 is tried as "5", which is no type of a security scheme, so the scheme that holds it is still refused.
+    schemes = {"key": {"type": 5, "name": "x", "in": "header"}}
+    text = json.dumps(change_document("3.0", {("components", "securitySchemes"): schemes}))
+    with pytest.raises(DocumentRefused) as refusal:
+        OpenAPI30Retriever(text)
+    assert list_held(str(refusal.value), "5", "'5'") == ["5"]
+
+
 @pytest.mark.parametrize(
     ("retriever_class", "version", "location", "written", "message"),
     [

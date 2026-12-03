@@ -129,6 +129,18 @@ def test_name_path_finds_members_of_any_value_at_any_depth(document, path, point
     assert find_pointers(document, path) == pointers
 
 
+@pytest.mark.parametrize(
+    "document",
+    [
+        pytest.param({"a": {"name": {"$ref": "#/b"}}, "b": 5}, id="one-reference"),
+        pytest.param({"a": {"name": {"$ref": "#/c"}}, "b": 5, "c": {"$ref": "#/b"}}, id="chain-of-two"),
+    ],
+)
+def test_member_whose_reference_ends_at_a_scalar_is_given_by_the_scalar_in_every_form(document):
+    paths = ("$..name", "$.a.name", "$.*.name")
+    assert [(path, find_pointers(document, path)) for path in paths] == [(path, ["/b"]) for path in paths]
+
+
 def test_name_path_has_no_node_limit():
     # The limit every other path has is 2,000,000 nodes.
     assert find_pointers({"rest": [0] * 2_000_001, "name": 1}, "$..name") == ["/name"]
