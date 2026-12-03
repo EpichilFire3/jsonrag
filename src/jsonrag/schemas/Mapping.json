@@ -551,7 +551,7 @@
         },
         "hops": {
           "default": 1,
-          "description": "The references followed before the path runs, as a view recipe reads them: one or two.",
+          "description": "The references followed before the path runs: one or two. Only a view recipe reads it; in a display name, a tool filter value, a render header or a stub line it has no effect.",
           "enum": [
             1,
             2
