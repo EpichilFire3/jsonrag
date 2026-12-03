@@ -16,7 +16,6 @@ import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
-from jsonrag.contracts import InputMode
 from jsonrag.embedding_cache import embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 
@@ -85,7 +84,7 @@ class Index:
             return
         texts = [text for segment in views for text in segment]
         started = time.perf_counter()
-        vectors = self._embed(texts, "document")
+        vectors = self._embed(texts)
         self._vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
         logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
         started = time.perf_counter()
@@ -93,11 +92,11 @@ class Index:
         self._lexical.index([split_identifiers(text) for text in texts], show_progress=False)
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
-    def _embed(self, texts: Sequence[str], mode: InputMode) -> Vectors:
+    def _embed(self, texts: Sequence[str]) -> Vectors:
         return (
-            self._embedder.embed(texts, mode)
+            self._embedder.embed(texts, "document")
             if self._cache is None
-            else embed_cached(self._embedder, self._cache, texts, mode)
+            else embed_cached(self._embedder, self._cache, texts, "document")
         )
 
     def _embed_query(self, query: str) -> Vectors:
