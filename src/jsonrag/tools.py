@@ -378,8 +378,9 @@ class Toolbox:
         )
 
     def call(self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool, schema: bool) -> ToolAnswer:
-        """The answer to one call. The measured tools word their errors as P3's do, behind `Error: `; a schema tool's
-        refusal is the retriever method's own message, unchanged."""
+        """The answer to one call. The measured tools word their errors as P3's do, behind `Error: `, and an
+        unknown unit id's goes on to say what an id is; a schema tool's refusal is the retriever method's own message,
+        unchanged."""
         tool = self._tools.get(name)
         if tool is None or not (measured if tool.is_measured else schema):
             return ToolAnswer(f"Error: there is no tool named {name}.", True)
@@ -429,7 +430,12 @@ class Toolbox:
     def _get(self, arguments: dict[str, JsonValue]) -> str:
         pointer = pointers.read_pointer(str(arguments["id"]))
         if pointer not in self._primary_pointers:
-            raise ToolError(f"there is no {self._unit} with id {arguments['id']}")
+            names = self._mapping.tools
+            example = f" such as {self._primary[0]}" if self._primary else ""
+            raise ToolError(
+                f"there is no {self._unit} with id {arguments['id']}; an id is a JSON pointer{example}, "
+                f"and {names.find} and search_text list them"
+            )
         return self._renderer.get(pointer).text
 
     @cached_property

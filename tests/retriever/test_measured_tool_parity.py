@@ -130,7 +130,6 @@ def test_measured_tool_answers_as_the_experiment_tool(shelter, original_shelter,
 @pytest.mark.parametrize(
     ("name", "arguments"),
     [
-        pytest.param("get_operation", '{"id": "/paths/~1nowhere/get"}', id="unknown-operation"),
         pytest.param("get_operation", '{"id": ', id="unparseable"),
         pytest.param("get_operation", "", id="empty-text"),
         pytest.param("get_operation", f'["{find_pointer("/dogs")}"]', id="array-for-object"),
@@ -143,6 +142,22 @@ def test_measured_tool_answers_as_the_experiment_tool(shelter, original_shelter,
 def test_measured_tool_error_is_the_experiment_error(shelter, original_shelter, name, arguments):
     answer = shelter.call_tool(name, arguments, measured=True, schema=False)
     assert (tuple(answer), answer.is_error) == (original_shelter(name, arguments), True)
+
+
+@pytest.mark.parametrize("unknown", ["/paths/~1nowhere/get", "listDogs", "GET /dogs"])
+def test_unknown_id_gets_the_experiment_error_and_an_id_that_works(shelter, original_shelter, unknown):
+    arguments = json.dumps({"id": unknown})
+    text, is_error = shelter.call_tool("get_operation", arguments)
+    original, _ = original_shelter("get_operation", arguments)
+    hint = text.removeprefix(original)
+    example = hint.partition("such as ")[2].partition(",")[0]
+    assert (text.startswith(original), is_error, "find_operations" in hint) == (True, True, True)
+    assert not shelter.call_tool("get_operation", {"id": example}).is_error
+
+
+def test_unknown_id_in_a_document_without_operations_names_no_example(events):
+    text, is_error = events.call_tool("get_operation", {"id": "newPet"})
+    assert ("such as" in text, "JSON pointer" in text, is_error) == (False, True, True)
 
 
 PET_2 = {"description": "A pet.", "schema": {"$ref": "#/definitions/Pet"}}
