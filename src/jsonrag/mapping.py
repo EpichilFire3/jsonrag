@@ -218,7 +218,7 @@ class DocumentVersion(_Written):
 
 
 class Recognition(_Written):
-    path: JsonPath = Field(description="Where a document states what it is, such as a Kubernetes `kind`.")
+    path: JsonPath = Field(description="Where a document states what kind of document it is.")
     pattern: Annotated[str, AfterValidator(_check_pattern)] = Field(
         description="A regular expression the whole value matches in a document of this mapping."
     )

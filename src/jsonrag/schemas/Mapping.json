@@ -388,7 +388,7 @@
       "additionalProperties": false,
       "properties": {
         "path": {
-          "description": "Where a document states what it is, such as a Kubernetes `kind`.",
+          "description": "Where a document states what kind of document it is.",
           "minLength": 1,
           "title": "Path",
           "type": "string"
