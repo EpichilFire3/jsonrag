@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 
 import pytest
+from matching_fixtures import RecordingEmbedder
 
 from jsonrag import mapping as mapping_contracts
 from jsonrag.adapter import Adapter
@@ -244,23 +245,14 @@ SPEC_SUBTREE = ("protocol", "Number of replicas.", "Port number.", "A label valu
 def test_field_unit_view_holds_its_own_keywords_and_its_childrens_names_only(
     crd_retriever_class, crd_mapping, make_hash_embedder, tmp_path
 ):
-    embedded = []
-
-    class RecordingEmbedder(make_hash_embedder):
-        """The hash embedder, noting every document text it is given: each unit's view text."""
-
-        def embed(self, texts, mode):
-            if mode == "document":
-                embedded.extend(texts)
-            return super().embed(texts, mode)
-
+    embedder = RecordingEmbedder(make_hash_embedder())
     retriever = crd_retriever_class(
-        write_crd("widgets", "Widget", WIDGET_SCHEMA), embedder=RecordingEmbedder(), cache_directory=tmp_path
+        write_crd("widgets", "Widget", WIDGET_SCHEMA), embedder=embedder, cache_directory=tmp_path
     )
     retriever.retrieve("how many replicas", types=[crd_mapping.field_unit_type])
     views = {
         text
-        for text in embedded
+        for text in embedder.list_texts("document")
         if "The desired widget." in text
         and all(child in text for child in SPEC_CHILDREN)
         and not any(below in text for below in SPEC_SUBTREE)
