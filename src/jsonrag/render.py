@@ -112,6 +112,24 @@ def _floor_tokens(value: JsonValue) -> int:
     return _floor_scalar(value)
 
 
+def _name_reference(name: str, ref: str) -> str:
+    """The reference as a set shows it: `<document>#<pointer>`, the form a call takes, where a document alone keeps the
+    `#<fragment>` it was written with."""
+    return f"{name}#{unquote(ref[1:])}" if name and ref.startswith("#") else ref
+
+
+def _name_references(name: str, node: JsonValue) -> JsonValue:
+    """A copy of the node whose local `$ref`s are written by `_name_reference`."""
+    if isinstance(node, list):
+        return [_name_references(name, item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    return {
+        key: _name_reference(name, item) if key == "$ref" and isinstance(item, str) else _name_references(name, item)
+        for key, item in node.items()
+    }
+
+
 class _Expander:
     """Inlines the document's own `$ref`s in a node. A reference on the expansion path becomes `$circular` and any
     other revisit `$seen`; with a depth limit a reference that many hops deep becomes `$omitted`. A marker carries the
@@ -125,8 +143,10 @@ class _Expander:
         unit_pointers: frozenset[str],
         depth_limit: int | None,
         floor_cap: int | None = None,
+        name: str = "",
     ) -> None:
         self.document = document
+        self.name = name
         self.name_maps = name_maps
         self.unit_pointers = unit_pointers
         self.depth_limit = depth_limit
@@ -234,14 +254,14 @@ class _Expander:
     def follow(self, ref: str, pointer: str, target: JsonValue, siblings: dict[str, JsonValue], hops: int) -> JsonValue:
         if pointer in self.path:
             self.is_marker = True
-            return {"$circular": ref}
+            return {"$circular": _name_reference(self.name, ref)}
         if pointer in self.seen:
             self.is_marker = True
-            return {"$seen": ref}
+            return {"$seen": _name_reference(self.name, ref)}
         if self.depth_limit is not None and hops >= self.depth_limit:
             self.has_omitted = True
             self.is_marker = True
-            return {"$omitted": ref}
+            return {"$omitted": _name_reference(self.name, ref)}
         self.reach = max(self.reach, hops + 1)
         self.seen.add(pointer)
         self.path.add(pointer)
@@ -453,7 +473,7 @@ class Renderer:
     ) -> _Expansion | None:
         """The node with its references handled, None when that passes the node cap. With a `floor_cap` the walk is
         abandoned once its partial tree surely holds more tokens than that."""
-        expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap)
+        expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap, self.name)
         try:
             return _Expansion(expander.expand(node, pointer), expander.has_omitted, expander.reach)
         except _OverCap:
@@ -497,7 +517,7 @@ class Renderer:
 
         A `cap` under CAP is a share of a list: its caller has checked that the shallowest pass fits, because the pruned
         tree is written for the CAP alone."""
-        shallowest, has_omitted = node, True
+        shallowest, has_omitted = (_name_references(self.name, node) if self.name else node), True
         if is_from_zero:
             start = self.expand_tree(node, pointer, 0)
             if start is not None:
