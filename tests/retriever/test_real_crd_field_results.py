@@ -165,7 +165,9 @@ def list_fields(schema, pointer):
     properties, items and additionalProperties, the schema itself left out (Behaviour 22)."""
     properties = schema.get("properties")
     children = [(f"{pointer}/properties/{escape(key)}", child) for key, child in (properties or {}).items()]
-    children += [(f"{pointer}/{keyword}", schema[keyword]) for keyword in ("items", "additionalProperties")]
+    children += [
+        (f"{pointer}/{keyword}", schema[keyword]) for keyword in ("items", "additionalProperties") if keyword in schema
+    ]
     fields = []
     for child_pointer, child in children:
         if isinstance(child, dict):
