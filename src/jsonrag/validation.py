@@ -162,6 +162,17 @@ def _underlying(error: ValidationError) -> list[ValidationError]:
     return [leaf for each in error.context if relevance(each) == lowest for leaf in _underlying(each)]
 
 
+def _beneath(error: ValidationError) -> list[ValidationError]:
+    """Every error of the branches `_underlying` takes its best errors from, nested alternatives resolved the same way.
+    `_underlying` keeps the best errors only, and relevance puts the siblings of a best error behind it: the same
+    failure at the other items of a list, or the other keys of the branch, which a refusal must still count."""
+    if not error.context:
+        return [error]
+    lowest = relevance(min(error.context, key=relevance))
+    chosen = {tuple(each.relative_schema_path)[:1] for each in error.context if relevance(each) == lowest}
+    return [leaf for each in error.context if tuple(each.relative_schema_path)[:1] in chosen for leaf in _beneath(each)]
+
+
 def _leaves(error: ValidationError) -> list[ValidationError]:
     """Every error at the bottom of the error's context, in the validator's order."""
     return [leaf for each in error.context for leaf in _leaves(each)] if error.context else [error]
@@ -330,10 +341,13 @@ def _scan(document: JsonValue, checks: list[_Check]) -> list[tuple[_Check, Valid
 
 
 def _collect_occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_Occurrence]:
-    """Every failure the errors hold: the best underlying errors of each, those at one place merged."""
+    """Every failure the errors hold: those of each error's best branches, the best underlying errors first, those at
+    one place merged."""
     found: dict[tuple[Location, str], list[ValidationError]] = {}
     for check, error in errors:
-        for leaf in _underlying(error):
+        best = _underlying(error)
+        taken = {id(leaf) for leaf in best}
+        for leaf in [*best, *(each for each in _beneath(error) if id(each) not in taken)]:
             key = ((*check.where, *leaf.absolute_path), read_place(leaf.absolute_schema_path))
             found.setdefault(key, []).append(leaf)
     return [_merge(path, place, leaves) for (path, place), leaves in found.items()]
