@@ -7,6 +7,7 @@ segment each belongs to; the product never imports an experiment.
 import logging
 import re
 import time
+from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Literal, cast
 
@@ -16,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from jsonrag.contracts import InputMode
-from jsonrag.embedding_cache import embed_cached
+from jsonrag.embedding_cache import embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 Ranking = Literal["hybrid", "dense"]
 RRF_CONSTANT = 60  # P1's
 DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
+QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
 
 _STOPWORDS = frozenset(bm25s.stopwords.STOPWORDS_EN)
 
@@ -76,6 +78,7 @@ class Index:
         the embedder; with no cache every text does."""
         self._embedder = embedder
         self._cache = cache
+        self._queries: OrderedDict[str, Vectors] = OrderedDict()
         self._count = len(views)
         self._owner = np.repeat(np.arange(len(views)), [len(texts) for texts in views])
         if not views:
@@ -97,6 +100,23 @@ class Index:
             else embed_cached(self._embedder, self._cache, texts, mode)
         )
 
+    def _embed_query(self, query: str) -> Vectors:
+        """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
+        A query is read from the cache and never written to it: every put is a shard file, and queries do not repeat
+        across builds the way view texts do."""
+        if query in self._queries:
+            self._queries.move_to_end(query)
+            return self._queries[query]
+        vector = None
+        if self._cache is not None:
+            (vector,) = self._cache.get([make_cache_key(self._embedder, "query", query)])
+        if vector is None:
+            (vector,) = self._embedder.embed([query], "query")
+        self._queries[query] = vector
+        if len(self._queries) > QUERIES_KEPT:
+            self._queries.popitem(last=False)
+        return vector
+
     def _take_best_view(self, view_scores: NDArray[np.floating]) -> Scores:
         best = np.full(self._count, -np.inf)
         np.maximum.at(best, self._owner, view_scores)
@@ -106,7 +126,7 @@ class Index:
         """Each segment's best view: the highest cosine similarity over its view texts, exact."""
         if not self._count:
             return np.zeros(0)
-        (vector,) = self._embed([query], "query")
+        vector = self._embed_query(query)
         return self._take_best_view(self._vectors @ (vector / np.linalg.norm(vector)))
 
     def score_lexical(self, query: str) -> Scores:
