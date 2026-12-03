@@ -102,8 +102,10 @@ is for a mapping that builds and ranks badly.
   trade-off is a path that a later sample can break; the command only checks the samples it was given.
 - Also wrong when: component schemas hold the best score of the samples. The rule then picks the component schema, with or
   without the 97% sibling share. Measured: it does so on 13 of 24 single OpenAPI 3.0 specs. The unit rule's list of picks says
-  "operation" for OpenAPI 3.0 because the score is a mean over the samples and one of the two tuning samples has no
-  component schemas. Nothing is tuned for this case, and the rule is not changed for it.
+  "operation" for OpenAPI 3.0 because the score is a mean over the samples. One of the two tuning samples keeps most of its
+  content inline in its operations (9 component schemas against the other's 91), so that sample alone has the path item as
+  its best score (0.992); pooled, the path item scores 0.6455 against the operation's 0.6393, and the 97% share then picks
+  the operation. Nothing is tuned for this case, and the rule is not changed for it.
   Tell: the derived primary type is the schema definition, not the unit a reader asks about.
   Instead: give samples that inline their schemas beside the others, or set the primary unit type by hand. The trade-off
   is that a hand-set type is yours to keep right: no later derive run corrects it.
