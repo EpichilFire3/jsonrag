@@ -247,37 +247,85 @@
       "title": "FilterArgument",
       "type": "object"
     },
+    "IdProperty": {
+      "additionalProperties": false,
+      "description": "The unit is named by the values a JSONPath selects in it.",
+      "properties": {
+        "kind": {
+          "const": "id",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "description": "Its $ is the unit.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ],
+      "title": "IdProperty",
+      "type": "object"
+    },
     "InheritedContext": {
       "additionalProperties": false,
-      "description": "A list of an enclosing unit that also applies to a unit, copied ahead of the unit's own list.",
+      "description": "What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,\ncopied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes\nfrom its nearest ancestor that has one, as a Postman request takes its folder's auth.",
       "properties": {
         "unit_type": {
           "title": "Unit Type",
           "type": "string"
         },
         "ancestor": {
-          "description": "The enclosing unit's type.",
-          "title": "Ancestor",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The enclosing unit's type. Required in merge mode; in nearest mode, null lets an ancestor of any type give the value.",
+          "title": "Ancestor"
         },
         "key": {
-          "description": "The list's key, the same in both units.",
+          "description": "The ancestor's key, which in merge mode is the unit's key as well.",
           "title": "Key",
           "type": "string"
         },
         "identity": {
           "default": [],
-          "description": "An ancestor's item is not copied when an own item has the same values at these keys.",
+          "description": "Merge mode: an ancestor's item is not copied when an own item has the same values at these keys.",
           "items": {
             "type": "string"
           },
           "title": "Identity",
           "type": "array"
+        },
+        "mode": {
+          "default": "merge",
+          "enum": [
+            "merge",
+            "nearest"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "unit_path": {
+          "default": [],
+          "description": "Nearest mode: the member names from the unit's root to its own value, when that is not `key`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Unit Path",
+          "type": "array"
         }
       },
       "required": [
         "unit_type",
-        "ancestor",
         "key"
       ],
       "title": "InheritedContext",
@@ -324,6 +372,71 @@
         "kind"
       ],
       "title": "JsonPart",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "A relation between units that is not a `$ref`. Each value of the target that names a unit is an edge from the\nlinking unit, which is looked up in the link's own document.",
+      "properties": {
+        "path": {
+          "description": "Selects the nodes that hold the link.",
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Names the linking unit by a value of the holder; null is the unit around the holder."
+        },
+        "target": {
+          "$ref": "#/$defs/UnitName"
+        }
+      },
+      "required": [
+        "path",
+        "target"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "ListPosition": {
+      "additionalProperties": false,
+      "description": "The unit is named by its position in the list it sits in, from 0.",
+      "properties": {
+        "kind": {
+          "const": "position",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ListPosition",
+      "type": "object"
+    },
+    "MapKey": {
+      "additionalProperties": false,
+      "description": "The unit is named by the key it sits under in a name map.",
+      "properties": {
+        "kind": {
+          "const": "key",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "MapKey",
       "type": "object"
     },
     "MeasuredTools": {
@@ -452,6 +565,64 @@
         "by"
       ],
       "title": "TrimStep",
+      "type": "object"
+    },
+    "UnitName": {
+      "additionalProperties": false,
+      "description": "The values of a node that each name a unit of one type.",
+      "properties": {
+        "values": {
+          "description": "Selects the values in the node that holds the link; its $ is that node.",
+          "minLength": 1,
+          "title": "Values",
+          "type": "string"
+        },
+        "unit_type": {
+          "title": "Unit Type",
+          "type": "string"
+        },
+        "by": {
+          "discriminator": {
+            "mapping": {
+              "id": "#/$defs/IdProperty",
+              "key": "#/$defs/MapKey",
+              "position": "#/$defs/ListPosition"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdProperty"
+            },
+            {
+              "$ref": "#/$defs/MapKey"
+            },
+            {
+              "$ref": "#/$defs/ListPosition"
+            }
+          ],
+          "title": "By"
+        },
+        "prefix": {
+          "default": "",
+          "description": "Cut from the front of a value first; a value without it names no unit.",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "scope_depth": {
+          "default": 0,
+          "description": "The unit is looked for only under the first this many tokens of the holder's pointer; 0 is the whole document.",
+          "minimum": 0,
+          "title": "Scope Depth",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "values",
+        "unit_type",
+        "by"
+      ],
+      "title": "UnitName",
       "type": "object"
     },
     "UnitType": {
@@ -619,6 +790,14 @@
         "$ref": "#/$defs/InheritedContext"
       },
       "title": "Inherited Context",
+      "type": "array"
+    },
+    "links": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Link"
+      },
+      "title": "Links",
       "type": "array"
     },
     "document_card": {

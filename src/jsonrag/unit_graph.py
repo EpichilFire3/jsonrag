@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import unquote, urlparse
 
+from jsonpath import JSONPathMatch
 from pydantic import JsonValue
 
 from jsonrag.contracts import (
@@ -27,7 +28,18 @@ from jsonrag.contracts import (
 )
 from jsonrag.document import ParsedDocument
 from jsonrag.loader import NonJsonText
-from jsonrag.mapping import JSONPATH, DisplayNamePart, InheritedContext, LinePart, Mapping, NamePart
+from jsonrag.mapping import (
+    JSONPATH,
+    DisplayNamePart,
+    IdProperty,
+    InheritedContext,
+    LinePart,
+    ListPosition,
+    Mapping,
+    NamePart,
+    Naming,
+    UnitName,
+)
 from jsonrag.pointers import escape, follow_references, resolve, unescape
 from jsonrag.tokens import count_tokens
 
@@ -86,6 +98,13 @@ class _Ref:
     cycle: tuple[CycleFlag, ...] | None = None
 
 
+@dataclass
+class _Named:
+    pointer: str  # of the value
+    reference: str  # the value as written
+    unit: _Unit
+
+
 def build_graph(parsed: ParsedDocument, mapping: Mapping, classify: Classify) -> UnitGraph:
     """The units the mapping's unit types select, their leaves classified, their references as edges, and the
     diagnostics of what the document holds that a graph cannot follow."""
@@ -124,6 +143,7 @@ class _Build:
     def make_graph(self) -> UnitGraph:
         self.visit(self.document, None, "", "", is_opaque=False, is_name_map=False, is_root=True)
         self.link()
+        self.follow_links()
         return UnitGraph(
             document=self.name,
             sha256=self.parsed.sha256,
@@ -255,6 +275,83 @@ class _Build:
                 )
             )
 
+    def follow_links(self) -> None:
+        """Each link of the mapping as edges: for every holder node, from the linking unit to each unit a value names."""
+        owners = {unit.pointer: unit for unit in self.units}
+        indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]] = {}
+        for link in self.mapping.links:
+            for holder in JSONPATH.finditer(link.path, self.document):
+                holder_pointer = _join(holder.parts)
+                if link.source is None:
+                    around = _find_owner(owners, holder_pointer)
+                    if around is None:
+                        self.diagnose("link.no_unit", "warning", holder_pointer, "a link held outside every unit")
+                    linking = [around] if around else []
+                else:
+                    linking = [named.unit for named in self.read_names(link.source, holder, indexes)]
+                for target in self.read_names(link.target, holder, indexes):
+                    for source in linking:
+                        inside = target.pointer.startswith(f"{source.pointer}/")
+                        source.edges.append(
+                            Edge(
+                                type="name",
+                                source=self.identify(source),
+                                path=target.pointer[len(source.pointer) :] if inside else None,
+                                reference=target.reference,
+                                target=self.identify(target.unit),
+                            )
+                        )
+
+    def read_names(
+        self, naming: UnitName, holder: JSONPathMatch, indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]]
+    ) -> list[_Named]:
+        """The values of the holder that each name exactly one unit. A value that names none or several is a
+        diagnostic at its pointer, and names no unit."""
+        holder_pointer = _join(holder.parts)
+        if isinstance(holder.obj, dict | list):
+            values = [(match.parts, match.obj) for match in JSONPATH.finditer(naming.values, holder.obj)]
+        else:  # the path library reads a string as JSON text, so a holder that is a value is read by `$` alone
+            values = [((), holder.obj)] if naming.values == "$" else []
+        index = indexes.setdefault((naming.unit_type, naming.by), self.index_units(naming))
+        # The tokens of the holder's pointer that bound the lookup, each still escaped as in a unit's pointer.
+        scope = "".join(f"/{token}" for token in holder_pointer.split("/")[1 : 1 + naming.scope_depth])
+        found = []
+        for parts, value in values:
+            pointer = holder_pointer + _join(parts)
+            name = _write_name(naming, value)
+            named = [unit for unit in index.get(name, ()) if _is_under(unit.pointer, scope)] if name else []
+            if len(named) == 1:
+                found.append(_Named(pointer, str(value), named[0]))
+                continue
+            what = "names no unit" if not named else f"names {len(named)} units"
+            self.diagnose(
+                "link.unresolved" if not named else "link.ambiguous",
+                "warning",
+                pointer,
+                f"the value {value!r} {what} of type {naming.unit_type}",
+            )
+        return found
+
+    def index_units(self, naming: UnitName) -> dict[str, list[_Unit]]:
+        """The units of the type by the names the mapping gives them: an id the unit holds, the key it sits under in
+        a name map, or its position in a list."""
+        index: dict[str, list[_Unit]] = {}
+        for unit in self.units:
+            if unit.kind != naming.unit_type:
+                continue
+            parent, _, token = unit.pointer.rpartition("/")
+            around = resolve(self.document, parent) if unit.pointer else None
+            if isinstance(naming.by, IdProperty):
+                values = JSONPATH.findall(naming.by.path, resolve(self.document, unit.pointer))
+                names = [str(v) for v in values if isinstance(v, str | int) and not isinstance(v, bool)]
+            elif isinstance(naming.by, ListPosition):
+                names = [token] if isinstance(around, list) else []
+            else:
+                names = [unescape(token)] if isinstance(around, dict) else []
+            for name in dict.fromkeys(names):
+                index.setdefault(name, []).append(unit)
+        return index
+
     def find(self, ref: _Ref) -> str | None:
         """The id of the node the reference names, or None after diagnosing why it names none. Only a reference
         within this document is followed: a document built from a path or from text has no directory."""
@@ -304,12 +401,39 @@ class _Build:
     def list_inherited(self, unit: _Unit) -> tuple[InheritedValue, ...]:
         found: list[InheritedValue] = []
         for rule in self.mapping.inherited_context:
+            if rule.unit_type != unit.kind:
+                continue
+            if rule.mode == "nearest":
+                found.extend(self.inherit_nearest(rule, unit))
+                continue
             ancestor = unit.parent
             while ancestor and ancestor.kind != rule.ancestor:
                 ancestor = ancestor.parent
-            if rule.unit_type == unit.kind and ancestor:
+            if ancestor:
                 found.extend(self.inherit(rule, unit, ancestor))
         return tuple(found)
+
+    def inherit_nearest(self, rule: InheritedContext, unit: _Unit) -> list[InheritedValue]:
+        """The value of the nearest ancestor that has one, when the unit has none of its own. A null is no value."""
+        node: JsonValue = resolve(self.document, unit.pointer)
+        for name in rule.unit_path or (rule.key,):
+            node = node.get(name) if isinstance(node, dict) else None
+        if node is not None:
+            return []
+        ancestor = unit.parent
+        while ancestor and not (
+            rule.ancestor in (None, ancestor.kind)
+            and isinstance(shared := resolve(self.document, ancestor.pointer), dict)
+            and shared.get(rule.key) is not None
+        ):
+            ancestor = ancestor.parent
+        if ancestor is None:
+            return []
+        return [
+            InheritedValue(source=self.identify(ancestor), path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value)
+            for leaf in ancestor.leaves
+            if leaf.path.partition("/")[2].partition("/")[0] == escape(rule.key)
+        ]
 
     def inherit(self, rule: InheritedContext, unit: _Unit, ancestor: _Unit) -> list[InheritedValue]:
         """The ancestor's list that applies to the unit. A unit overrides an ancestor's item by declaring one with
@@ -376,6 +500,31 @@ class _Build:
         version = self.mapping.version
         found = JSONPATH.findall(version.path, self.document) if version else []
         return found[0] if found and isinstance(found[0], str) else json.dumps(found[0]) if found else ""
+
+
+def _join(parts: Sequence[str | int]) -> str:
+    return "".join(f"/{escape(str(part))}" for part in parts)
+
+
+def _is_under(pointer: str, root: str) -> bool:
+    return pointer == root or pointer.startswith(f"{root}/")
+
+
+def _find_owner(owners: dict[str, _Unit], pointer: str) -> _Unit | None:
+    """The innermost unit around a node, the node itself when it is a unit."""
+    while pointer and pointer not in owners:
+        pointer = pointer.rpartition("/")[0]
+    return owners.get(pointer)
+
+
+def _write_name(naming: UnitName, value: JsonValue) -> str | None:
+    """The text a value is looked up by, its prefix cut. A position is a whole number; the others are text or one."""
+    if isinstance(value, bool) or not isinstance(value, str | int):
+        return None
+    if isinstance(naming.by, ListPosition) and not isinstance(value, int):
+        return None
+    text = str(value)
+    return text[len(naming.prefix) :] if text.startswith(naming.prefix) else None
 
 
 def _find_strong_components(count: int, list_successors: Callable[[int], Sequence[int]]) -> list[list[int]]:
