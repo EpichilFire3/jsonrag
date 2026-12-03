@@ -38,6 +38,7 @@ from jsonrag.validation import (
     SkippedDocument,
     check_version,
     find_skipped,
+    read_fixes,
     validate,
 )
 from jsonrag.views import write_views
@@ -108,7 +109,8 @@ class Retriever:
         and for two documents of one name. Nothing is built then. A refusal for the metaschema holds every failure
         left, each with the fix it proposes or none. `fixes` are the proposed fixes, as the refusal gives them, that
         the caller approves: each is applied and recorded as a diagnostic, and FixRefused names one that matches
-        nothing, is not of the product's list or comes with strict.
+        nothing, is not of the product's list or comes with strict. In a set a fix names its document by the name the
+        set gives it, applies to that document only, and FixRefused names one whose document the set did not build.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
@@ -123,7 +125,7 @@ class Retriever:
             parsed, is_set = self._parse(document, caps)
         recognised, self.skipped = self._recognise(parsed)
         with _log_duration("validated the document"):
-            validated = self._validate(recognised, strict, fixes)
+            validated = self._validate(recognised, strict, fixes, is_set=is_set)
         parts, views = self._build(validated, is_set=is_set)
         self._set = DocumentSet(parts, self.skipped, is_set=is_set)
         self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
@@ -190,20 +192,33 @@ class Retriever:
         )
 
     def _validate(
-        self, recognised: list[ParsedDocument], strict: bool, fixes: Sequence[Fix | Mapping[str, JsonValue]]
+        self,
+        recognised: list[ParsedDocument],
+        strict: bool,
+        fixes: Sequence[Fix | Mapping[str, JsonValue]],
+        *,
+        is_set: bool,
     ) -> list[tuple[ParsedDocument, list[CoercionDiagnostic]]]:
-        """Each recognised document checked for its version, then validated and coerced. One refusal holds every
-        document that failed, so a caller sees the set's defects at once."""
+        """Each recognised document checked for its version, then validated and coerced, with the approved fixes that
+        name it. One refusal holds every document that failed, with the failures of all of them, so a caller sees the
+        set's defects at once. A document given alone gets every fix, as it always did."""
+        approved = (
+            read_fixes(fixes, [item.name for item in recognised], strict) if is_set else {recognised[0].name: fixes}
+        )
         validated, refusals = [], []
         for item in recognised:
             try:
                 check_version(item, self.adapter, type(self).__name__)
                 with _refuse_if_too_deep(DocumentRefused, item.name):
-                    validated.append((item, validate(item, self.metaschema, self.adapter, strict, fixes)))
+                    validated.append((item, validate(item, self.metaschema, self.adapter, strict, approved[item.name])))
             except DocumentRefused as refused:
                 refusals.append(refused)
+        if len(refusals) == 1:
+            raise refusals[0]
         if refusals:
-            raise refusals[0] if len(refusals) == 1 else DocumentRefused("\n".join(map(str, refusals)))
+            raise DocumentRefused(
+                "\n".join(map(str, refusals)), [failure for refused in refusals for failure in refused.failures]
+            )
         return validated
 
     def _build(

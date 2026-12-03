@@ -515,16 +515,29 @@ def _describe(failures: list[Failure]) -> str:
     )
 
 
-def _read_fix(item: Fix | Mapping[str, JsonValue], name: str, strict: bool) -> Fix:
+def _read_fix(item: Fix | Mapping[str, JsonValue], names: Sequence[str], strict: bool) -> Fix:
     try:
         fix = item if isinstance(item, Fix) else Fix.model_validate(item)
     except ModelError as error:
         raise FixRefused(item, f"is not a fix: {error}") from error
     if strict:
         raise FixRefused(fix, "cannot be applied with strict=True, which coerces and fixes nothing")
-    if fix.document != name:
-        raise FixRefused(fix, f"names a document that is not the one built, {name}")
+    if fix.document not in names:
+        built = f"the one built, {names[0]}" if len(names) == 1 else f"one of those built: {', '.join(names)}"
+        raise FixRefused(fix, f"names a document that is not {built}")
     return fix
+
+
+def read_fixes(
+    fixes: Sequence[Fix | Mapping[str, JsonValue]], names: Sequence[str], strict: bool
+) -> dict[str, list[Fix]]:
+    """The approved fixes of a set, each under the document it names. Raises FixRefused for a fix that is not of the
+    product's list, comes with `strict` or names a document the set did not build."""
+    grouped: dict[str, list[Fix]] = {name: [] for name in names}
+    for item in fixes:
+        fix = _read_fix(item, names, strict)
+        grouped[fix.document].append(fix)
+    return grouped
 
 
 def _diagnose(name: str, fix: Fix, original: Location, value: JsonValue) -> CoercionDiagnostic:
@@ -573,7 +586,7 @@ def validate(
     coerces nothing. A fix is applied only if it is one of the fixes the refusal would propose.
     """
     document, name = parsed.value, parsed.name
-    approved = [_read_fix(fix, name, strict) for fix in fixes]
+    approved = [_read_fix(fix, [name], strict) for fix in fixes]
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
     changed: dict[Location, str] = {}  # each changed place with the message of the error its first change answered
