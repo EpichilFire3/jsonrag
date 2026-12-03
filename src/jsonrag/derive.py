@@ -191,7 +191,7 @@ def _write_views(
     return {
         "name": (name,),
         "name_and_prose": (name, *(ValuesPart(kind="values", path=descend_path(key)) for key in keys)),
-        "unit": (name, JsonPart(kind="json")),
+        "unit": (JsonPart(kind="json"),),
     }
 
 
