@@ -98,14 +98,16 @@ def list_closest(wanted: str, candidates: Iterable[str]) -> list[str]:
 def read_declared(
     document: JsonValue, mapping: jsonrag_mapping.Mapping, units: Mapping[str, UnitRecord]
 ) -> list[tuple[str, str, str]]:
-    """The (name, value, unit) of each value a filter key the mapping declares reads from a primary unit: a token of
-    the unit's pointer, or the values a JSONPath selects in the unit."""
+    """The (name, value, unit) of each value a filter key the mapping declares reads from a unit of its primary type: a
+    token of the unit's pointer, or the values a JSONPath selects in the unit."""
     found = []
     for pointer, unit in units.items():
-        if unit.type != mapping.primary_unit_type:
+        if unit.type not in mapping.primary_unit_types:
             continue
         node = resolve(document, pointer)
         for name, argument in mapping.tools.filters.items():
+            if unit.type != (argument.unit_type or mapping.primary_unit_type):
+                continue
             part = argument.value
             if part.kind == "token":
                 values = [
