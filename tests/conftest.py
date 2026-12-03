@@ -74,16 +74,22 @@ guard with this machine's loopback let through, for tests served by the provider
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
 addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
 
+Importing a Python file codegen writes is shared by the codegen and retriever tests: `import_file` imports one for
+the length of a test and drops it from sys.modules after, and a fixture of a wider scope does the same through
+`importing_files`, entered with a MonkeyPatch it holds.
+
 A retriever built without an embedder ranks with bge-base and caches in the user's embedding cache.
 `fake_default_embedder` keeps both out of every test that is not marked `realdata`.
 
 The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
 """
 
+import contextlib
 import csv
 import ctypes
 import gc
 import hashlib
+import importlib
 import ipaddress
 import json
 import math
@@ -91,6 +97,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 from collections import deque
 from collections.abc import Callable
@@ -312,6 +319,38 @@ def off_loopback_refusal_fixture():
     """refuse_off_loopback, for a fixture of another scope than one test: call it with a MonkeyPatch it holds for as
     long as the guard should stand, and read the refused addresses from the list it returns."""
     return partial(refuse_connections, allows=is_on_loopback)
+
+
+@contextlib.contextmanager
+def importing_files(patch):
+    """Import Python files by their names, the way a caller with their directory on the path does: each directory is
+    put on the path through patch, and every module imported is dropped from sys.modules when the block ends."""
+    imported = []
+
+    def load(path):
+        patch.syspath_prepend(str(path.parent))
+        imported.append(path.stem)
+        return importlib.import_module(path.stem)
+
+    try:
+        yield load
+    finally:
+        for name in imported:
+            sys.modules.pop(name, None)
+
+
+@pytest.fixture
+def import_file(monkeypatch):
+    """Import a Python file by its name, the way a caller with its directory on the path does."""
+    with importing_files(monkeypatch) as load:
+        yield load
+
+
+@pytest.fixture(name="importing_files", scope="session")
+def importing_files_fixture():
+    """importing_files, for a fixture of another scope than one test: enter it with a MonkeyPatch the fixture holds for
+    as long as the modules should stay imported, and import with the function it gives."""
+    return importing_files
 
 
 _PREFIXES = {"document": "passage: ", "query": "query: "}

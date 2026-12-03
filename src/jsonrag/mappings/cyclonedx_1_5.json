@@ -1,0 +1,229 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "component": {
+      "path": "$..components[*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.purl"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "component",
+  "views": {
+    "short": [
+      {
+        "kind": "display_name",
+        "tokens": 34
+      },
+      {
+        "kind": "values",
+        "path": "$.name",
+        "prefix": "name: ",
+        "tokens": 15
+      },
+      {
+        "kind": "values",
+        "path": "$.group",
+        "prefix": "group: ",
+        "tokens": 13
+      }
+    ]
+  },
+  "links": [
+    {
+      "path": "$.dependencies[*]",
+      "source": {
+        "values": "$.ref",
+        "unit_type": "component",
+        "by": {
+          "kind": "id",
+          "path": "$['bom-ref']"
+        }
+      },
+      "target": {
+        "values": "$.dependsOn[*]",
+        "unit_type": "component",
+        "by": {
+          "kind": "id",
+          "path": "$['bom-ref']"
+        }
+      }
+    }
+  ],
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "bomFormat",
+        "path": "$.bomFormat"
+      },
+      {
+        "kind": "values",
+        "label": "specVersion",
+        "path": "$.specVersion"
+      },
+      {
+        "kind": "values",
+        "label": "serialNumber",
+        "path": "$.serialNumber"
+      },
+      {
+        "kind": "values",
+        "label": "metadata.timestamp",
+        "path": "$.metadata.timestamp"
+      },
+      {
+        "kind": "count",
+        "label": "component count",
+        "unit_type": "component"
+      },
+      {
+        "kind": "tally",
+        "label": "externalReferences.type",
+        "unit_type": "component",
+        "path": "$.externalReferences[*].type"
+      },
+      {
+        "kind": "tally",
+        "label": "hashes.alg",
+        "unit_type": "component",
+        "path": "$.hashes[*].alg"
+      },
+      {
+        "kind": "tally",
+        "label": "type",
+        "unit_type": "component",
+        "path": "$.type"
+      }
+    ],
+    "trim": [
+      {
+        "label": "type",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "hashes.alg",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "externalReferences.type",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name",
+      "tokens": 34
+    },
+    {
+      "kind": "values",
+      "path": "$.name",
+      "prefix": "name: ",
+      "tokens": 15
+    },
+    {
+      "kind": "values",
+      "path": "$.group",
+      "prefix": "group: ",
+      "tokens": 13
+    }
+  ],
+  "name_map_keys": [],
+  "filter_keys": [
+    "$schema",
+    "accessMode",
+    "aggregate",
+    "alg",
+    "algorithm",
+    "authenticated",
+    "bomFormat",
+    "encoding",
+    "field",
+    "flow",
+    "id",
+    "justification",
+    "kty",
+    "method",
+    "mode",
+    "modified",
+    "patch",
+    "persistent",
+    "phase",
+    "remote",
+    "scope",
+    "severity",
+    "state",
+    "status",
+    "technique",
+    "type",
+    "x-trust-boundary"
+  ],
+  "text_keys": [
+    "description",
+    "publisher"
+  ],
+  "recognition": {
+    "path": "$.bomFormat",
+    "pattern": "CycloneDX"
+  },
+  "tools": {
+    "find": "find_component",
+    "get": "get_component",
+    "filters": {
+      "alg": {
+        "description": "Only component units whose hashes.alg is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.hashes[*].alg"
+        }
+      },
+      "id": {
+        "description": "Only component units whose licenses.license.id is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.licenses[*].license.id"
+        }
+      },
+      "modified": {
+        "description": "Only component units whose modified is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.modified"
+        }
+      },
+      "scope": {
+        "description": "Only component units whose scope is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.scope"
+        }
+      },
+      "component_externalReferences_type": {
+        "description": "Only component units whose externalReferences.type is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.externalReferences[*].type"
+        }
+      },
+      "component_type": {
+        "description": "Only component units whose type is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.type"
+        }
+      }
+    }
+  }
+}

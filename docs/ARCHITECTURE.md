@@ -43,7 +43,7 @@ Modules are listed at module level, not file level.
   against any implementation; `mapping` the adapter mapping and the adapter manifest, the two JSON files a
   person writes, each a provisional data contract at 0.x; `adapter` the adapter (a mapping plus the methods
   that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
-  and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
+  and OAS 3.1, CycloneDX 1.5 and Kubernetes CRD v1 metaschemas (`metaschemas/`, with the Apache-2.0 notices, and the OAS 3.0 Schema Object as a root), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
   its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
   file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
@@ -75,8 +75,9 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
-  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
-  hand-written OpenAPI mappings and the Kubernetes CRD mapping; `schemas/` the exported JSON Schema of each
+  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5 and
+  Kubernetes CRD v1 beside theirs (Postman 2.1 and SARIF 2.1.0 have mappings and no bundled metaschema: the caller gives the file), and `mappings/` the three
+  hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean

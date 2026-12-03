@@ -1,0 +1,212 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "result": {
+      "path": "$.runs[*].results[*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.ruleId"
+        }
+      ]
+    },
+    "reporting_descriptor": {
+      "path": "$.runs[*]['tool','taxonomies']..['rules','taxa'][*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "result",
+  "further_primary_unit_types": [
+    "reporting_descriptor"
+  ],
+  "views": {
+    "short": [
+      {
+        "kind": "display_name",
+        "tokens": 6
+      },
+      {
+        "kind": "values",
+        "path": "$.helpUri",
+        "prefix": "helpUri: ",
+        "tokens": 17
+      },
+      {
+        "kind": "values",
+        "path": "$.id",
+        "prefix": "id: ",
+        "tokens": 6
+      },
+      {
+        "kind": "values",
+        "path": "$.name",
+        "prefix": "name: ",
+        "tokens": 22
+      },
+      {
+        "kind": "values",
+        "path": "$.ruleId",
+        "prefix": "ruleId: ",
+        "tokens": 9
+      }
+    ]
+  },
+  "links": [
+    {
+      "path": "$.runs[*].results[*]",
+      "target": {
+        "values": "$.ruleId",
+        "unit_type": "reporting_descriptor",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "scope_depth": 2
+      }
+    }
+  ],
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "$schema",
+        "path": "$['$schema']"
+      },
+      {
+        "kind": "values",
+        "label": "version",
+        "path": "$.version"
+      },
+      {
+        "kind": "count",
+        "label": "result count",
+        "unit_type": "result"
+      },
+      {
+        "kind": "count",
+        "label": "reporting_descriptor count",
+        "unit_type": "reporting_descriptor"
+      },
+      {
+        "kind": "tally",
+        "label": "result level",
+        "unit_type": "result",
+        "path": "$.level"
+      }
+    ],
+    "trim": [
+      {
+        "label": "result level",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name",
+      "tokens": 6
+    },
+    {
+      "kind": "values",
+      "path": "$.helpUri",
+      "prefix": "helpUri: ",
+      "tokens": 17
+    },
+    {
+      "kind": "values",
+      "path": "$.id",
+      "prefix": "id: ",
+      "tokens": 6
+    },
+    {
+      "kind": "values",
+      "path": "$.name",
+      "prefix": "name: ",
+      "tokens": 22
+    },
+    {
+      "kind": "values",
+      "path": "$.ruleId",
+      "prefix": "ruleId: ",
+      "tokens": 9
+    }
+  ],
+  "name_map_keys": [
+    "environmentVariables",
+    "finalState",
+    "fingerprints",
+    "globalMessageStrings",
+    "hashes",
+    "headers",
+    "immutableState",
+    "initialState",
+    "messageStrings",
+    "originalUriBaseIds",
+    "parameters",
+    "partialFingerprints",
+    "state"
+  ],
+  "filter_keys": [
+    "baselineState",
+    "columnKind",
+    "enabled",
+    "executionSuccessful",
+    "importance",
+    "isComprehensive",
+    "kind",
+    "level",
+    "noResponseReceived",
+    "status",
+    "version"
+  ],
+  "text_keys": [
+    "cwe/title",
+    "markdown",
+    "text"
+  ],
+  "recognition": {
+    "path": "$.version",
+    "pattern": "2\\.1\\.0"
+  },
+  "tools": {
+    "find": "find_unit",
+    "get": "get_unit",
+    "filters": {
+      "baselineState": {
+        "description": "Only result units whose baselineState is this value.",
+        "unit_type": "result",
+        "value": {
+          "kind": "values",
+          "path": "$.baselineState"
+        }
+      },
+      "kind": {
+        "description": "Only result units whose kind is this value.",
+        "unit_type": "result",
+        "value": {
+          "kind": "values",
+          "path": "$.kind"
+        }
+      },
+      "level": {
+        "description": "Only result units whose level is this value.",
+        "unit_type": "result",
+        "value": {
+          "kind": "values",
+          "path": "$.level"
+        }
+      }
+    }
+  }
+}
