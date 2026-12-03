@@ -29,7 +29,7 @@ from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
 from jsonrag.failures import FIX_KINDS, MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
 from jsonrag.mapping import JSONPATH
 from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
-from jsonrag.metaschema_validator import address, with_constant_forms
+from jsonrag.metaschema_validator import add_constant_forms, read_place
 
 
 class DocumentRefused(ValueError):
@@ -90,7 +90,7 @@ def _pointer(path: Location) -> str:
 
 def _validator(schema: dict[str, JsonValue]) -> Validator:
     base = validator_for(schema, default=Draft202012Validator)
-    return with_constant_forms(base)(schema, registry=bundled_registry())
+    return add_constant_forms(base)(schema, registry=bundled_registry())
 
 
 def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> None:
@@ -177,7 +177,7 @@ def _omissions(leaf: ValidationError, path: Location) -> list[_Change] | None:
     return [_Change((*path, key), value, "omitted", is_omission=True) for key, value in keys.items()]
 
 
-def _candidate_coercion(
+def _find_coercion(
     error: ValidationError, where: Location, boolean_text: dict[Location, str]
 ) -> tuple[ValidationError, list[_Change]] | None:
     """The first of the error's best underlying errors that has a candidate coercion, with its changes. At a oneOf
@@ -303,7 +303,7 @@ class _Occurrence:
     message: str
     is_fixable: bool
 
-    def raw(self) -> tuple[str, str, str]:
+    def to_key(self) -> tuple[str, str, str]:
         return self.place, json.dumps(self.value, default=str), self.message
 
 
@@ -331,12 +331,12 @@ def _scan(document: JsonValue, checks: list[_Check]) -> list[tuple[_Check, Valid
     return [(check, error) for check in checks for error in check.errors(document)]
 
 
-def _occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_Occurrence]:
+def _collect_occurrences(errors: list[tuple[_Check, ValidationError]]) -> list[_Occurrence]:
     """Every failure the errors hold: the best underlying errors of each, those at one place merged."""
     found: dict[tuple[Location, str], list[ValidationError]] = {}
     for check, error in errors:
         for leaf in _underlying(error):
-            key = ((*check.where, *leaf.absolute_path), address(leaf.absolute_schema_path))
+            key = ((*check.where, *leaf.absolute_path), read_place(leaf.absolute_schema_path))
             found.setdefault(key, []).append(leaf)
     return [_merge(path, place, leaves) for (path, place), leaves in found.items()]
 
@@ -345,14 +345,14 @@ def _matches(occurrence: _Occurrence, fix: Fix) -> bool:
     if (
         not occurrence.is_fixable
         or occurrence.place != fix.place
-        or occurrence.raw()[1] != json.dumps(fix.value, default=str)
+        or occurrence.to_key()[1] != json.dumps(fix.value, default=str)
     ):
         return False
     last = occurrence.path[-1]
     return last == fix.key if fix.kind == OMIT_KEY else isinstance(last, int)
 
 
-def _original(path: Location, removed: dict[Location, list[int]]) -> Location:
+def _locate_original(path: Location, removed: dict[Location, list[int]]) -> Location:
     """The path as written, from the path now: each item that was removed before the index shifted it down."""
     original: Location = ()
     for token in path:
@@ -374,10 +374,10 @@ def _omit_all(
     inside a oneOf), so it validates again until none is left."""
     done: list[tuple[Location, JsonValue]] = []
     while targets := sorted(
-        {each.path for each in _occurrences(_scan(document, checks)) if _matches(each, fix)}, reverse=True
+        {each.path for each in _collect_occurrences(_scan(document, checks)) if _matches(each, fix)}, reverse=True
     ):
         for path in targets:
-            original = _original(path, removed)
+            original = _locate_original(path, removed)
             done.append((original, _at(document, path)))
             del _at(document, path[:-1])[path[-1]]
             if isinstance(path[-1], int):
@@ -401,12 +401,12 @@ def _is_proposable(fix: Fix, document: JsonValue, checks: list[_Check], before: 
     """Whether omitting what the fix covers, in a copy, removes the failure and adds none."""
     copy = _copy(document)
     _omit_all(copy, checks, fix, {})
-    after = Counter(each.raw() for each in _occurrences(_scan(copy, checks)))
+    after = Counter(each.to_key() for each in _collect_occurrences(_scan(copy, checks)))
     own = (fix.place, json.dumps(fix.value, default=str))
     return all(key[:2] != own and count <= before[key] for key, count in after.items())
 
 
-def _author_wrote(
+def _recover_written(
     occurrence: _Occurrence,
     document: JsonValue,
     changed: dict[Location, str],
@@ -425,7 +425,7 @@ def _author_wrote(
     return value, occurrence.message.replace(repr(occurrence.value), repr(value))
 
 
-def _failures(
+def _build_failures(
     name: str,
     document: JsonValue,
     checks: list[_Check],
@@ -436,10 +436,10 @@ def _failures(
     touched = {change.path[:length] for change, _ in applied for length in range(len(change.path) + 1)}
     groups: dict[tuple[str, str, str], tuple[list[_Occurrence], JsonValue]] = {}
     for occurrence in occurrences:
-        value, message = _author_wrote(occurrence, document, changed, touched, applied)
+        value, message = _recover_written(occurrence, document, changed, touched, applied)
         key = (occurrence.place, json.dumps(value, default=str), message)
         groups.setdefault(key, ([], value))[0].append(occurrence)
-    before = Counter(each.raw() for each in occurrences)
+    before = Counter(each.to_key() for each in occurrences)
     failures = []
     for (place, _, message), (group, value) in groups.items():
         fix = _propose(name, place, group, touched)
@@ -499,7 +499,7 @@ def _diagnose(name: str, fix: Fix, original: Location, value: JsonValue) -> Coer
     )
 
 
-def _next_coercion(
+def _find_next_coercion(
     checks: list[_Check], document: JsonValue, boolean_text: dict[Location, str], changed: dict[Location, str]
 ) -> tuple[tuple[ValidationError, list[_Change]] | None, list[tuple[_Check, ValidationError]]]:
     """The first error, in the validator's order, with a coercion that does not touch a place already changed (a
@@ -508,7 +508,7 @@ def _next_coercion(
     left = []
     for check in checks:
         for error in check.errors(document):
-            candidate = _candidate_coercion(error, check.where, boolean_text)
+            candidate = _find_coercion(error, check.where, boolean_text)
             if candidate and not any(change.path in changed for change in candidate[1]):
                 return candidate, left
             left.append((check, error))
@@ -540,7 +540,7 @@ def validate(
     applied: list[tuple[_Change, int]] = []
     left = _scan(document, checks) if strict else []
     while not strict:
-        found, left = _next_coercion(checks, document, parsed.boolean_text, changed)
+        found, left = _find_next_coercion(checks, document, parsed.boolean_text, changed)
         if found is None:
             break
         reason, changes = found
@@ -548,8 +548,8 @@ def validate(
             applied.append((change, _apply(document, change)))
             changed[change.path] = reason.message
         diagnostics.extend(_diagnostic(name, change) for change in changes)
-    occurrences = _occurrences(left)
-    failures = _failures(name, document, checks, occurrences, changed, applied) if occurrences else []
+    occurrences = _collect_occurrences(left)
+    failures = _build_failures(name, document, checks, occurrences, changed, applied) if occurrences else []
     if approved:
         proposed = [failure.fix for failure in failures if failure.fix]
         if unmatched := next((fix for fix in approved if fix not in proposed), None):
@@ -559,8 +559,8 @@ def validate(
             diagnostics.extend(
                 _diagnose(name, fix, original, value) for original, value in _omit_all(document, checks, fix, removed)
             )
-        occurrences = _occurrences(_scan(document, checks))
-        failures = _failures(name, document, checks, occurrences, changed, applied) if occurrences else []
+        occurrences = _collect_occurrences(_scan(document, checks))
+        failures = _build_failures(name, document, checks, occurrences, changed, applied) if occurrences else []
     if failures:
         raise DocumentRefused(_describe(failures), failures)
     return diagnostics

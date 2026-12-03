@@ -3,7 +3,7 @@
 A oneOf or anyOf whose branches all fix one key to a constant (`properties.resourceType.const`) is checked against the
 branches the instance's constant names: every other branch fails on that key, so the verdict is the full check's, at
 the cost of one branch where a FHIR Bundle's entries would cost a hundred and fifty. And a `$ref` leaves a marker in
-the error's schema path, which `address` reads to name the place a failure is at.
+the error's schema path, which `read_place` reads to name the place a failure is at.
 """
 
 import json
@@ -25,7 +25,7 @@ class Via(str):
     """The `$ref` a schema path went through, which jsonschema leaves out of the path."""
 
 
-def _definition(reference: str) -> str:
+def _name_definition(reference: str) -> str:
     """The name a reference gives its target: the last token of its fragment, else its file's name."""
     url, fragment = urldefrag(reference)
     if fragment:
@@ -33,13 +33,13 @@ def _definition(reference: str) -> str:
     return urlsplit(url).path.rsplit("/", 1)[-1] or "$"
 
 
-def address(schema_path: Iterable[object]) -> str:
+def read_place(schema_path: Iterable[object]) -> str:
     """`<owner>.<key>` for the place a keyword of the schema path applies to: the owner is the definition entered by
     the last `$ref` (`$` from the root) and the keys are the properties named since."""
     owner, keys, is_naming = "$", [], False
     for token in schema_path:
         if isinstance(token, Via):
-            owner, keys, is_naming = _definition(token), [], False
+            owner, keys, is_naming = _name_definition(token), [], False
         elif is_naming:
             keys.append(str(token))
             is_naming = False
@@ -48,7 +48,7 @@ def address(schema_path: Iterable[object]) -> str:
     return ".".join([owner, *keys])
 
 
-def _constants(validator: Any, branch: object) -> dict[str, str] | None:
+def _read_constants(validator: Any, branch: object) -> dict[str, str] | None:
     """The key of each property the branch (a reference followed) fixes to a scalar, with the constant as JSON text."""
     for _ in range(_MAX_REF_CHAIN):
         if not isinstance(branch, dict) or "$ref" not in branch:
@@ -68,7 +68,7 @@ def _constants(validator: Any, branch: object) -> dict[str, str] | None:
 
 def _read_table(validator: Any, branches: list[object]) -> tuple[str, dict[str, list[int]]] | None:
     """The key every branch fixes, and for each constant the branches that fix it to that constant."""
-    fixed = [_constants(validator, branch) for branch in branches]
+    fixed = [_read_constants(validator, branch) for branch in branches]
     if len(branches) < 2 or any(each is None for each in fixed):
         return None
     common = set.intersection(*(set(each) for each in fixed if each is not None))
@@ -86,7 +86,7 @@ _EXTENDED: set[type] = set()
 _TABLES: dict[int, tuple[list[object], tuple[str, dict[str, list[int]]] | None]] = {}
 
 
-def _named_branches(validator: Any, branches: list[object], instance: object) -> list[int] | None:
+def _find_branches(validator: Any, branches: list[object], instance: object) -> list[int] | None:
     """The branches the instance's constant names, or None when it names none or the branches are not told apart."""
     if not isinstance(instance, dict):
         return None
@@ -103,13 +103,13 @@ def _named_branches(validator: Any, branches: list[object], instance: object) ->
 
 
 @cache
-def with_constant_forms(base: type[Validator]) -> type[Validator]:
+def add_constant_forms(base: type[Validator]) -> type[Validator]:
     one_of, any_of, ref = (base.VALIDATORS.get(name) for name in ("oneOf", "anyOf", "$ref"))
 
     def check_one_of(
         validator: Any, branches: list[object], instance: object, schema: object
     ) -> Iterable[ValidationError]:
-        named = _named_branches(validator, branches, instance)
+        named = _find_branches(validator, branches, instance)
         if named is None:
             yield from one_of(validator, branches, instance, schema)
             return
@@ -129,7 +129,7 @@ def with_constant_forms(base: type[Validator]) -> type[Validator]:
     def check_any_of(
         validator: Any, branches: list[object], instance: object, schema: object
     ) -> Iterable[ValidationError]:
-        named = _named_branches(validator, branches, instance)
+        named = _find_branches(validator, branches, instance)
         if named is None:
             yield from any_of(validator, branches, instance, schema)
             return
@@ -153,7 +153,7 @@ def with_constant_forms(base: type[Validator]) -> type[Validator]:
         dialect: Postman's definitions each state theirs, and the extensions would stop at the first reference."""
         changes.setdefault("schema", self.schema)
         chosen = validator_for(changes["schema"], default=type(self))
-        chosen = chosen if chosen in _EXTENDED else with_constant_forms(chosen)
+        chosen = chosen if chosen in _EXTENDED else add_constant_forms(chosen)
         for field in fields(type(self)):
             if field.init and field.alias not in changes:
                 changes[field.alias] = getattr(self, field.name)
