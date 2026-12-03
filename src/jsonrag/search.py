@@ -329,11 +329,12 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
     The walk goes backwards from the edges that land on or around a match: an edge is a pointer to the node that holds
     the reference (the unit's own plus the edge's path) and the node it names. What an edge's holder belongs to is a
     primary unit around it, an edge that lands on a node around it, or a primary unit that inherits it (a path's
-    parameters are its operations' own).
+    parameters are its operations' own). A match at or inside an item a primary unit inherits is reached by that unit.
     """
     owners = frozenset(primary)
     landings: list[tuple[str, str]] = []
     inherited: dict[str, list[str]] = {}
+    inheriting: dict[str, set[str]] = {}
     for pointer, unit in units.items():
         landings += [
             (edge.target.partition("#")[2], pointer + (edge.path or ""))
@@ -342,7 +343,9 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
         ]
         if pointer in owners:
             for value in unit.inherited:
-                inherited.setdefault(value.source.partition("#")[2] + value.path, []).append(pointer)
+                source = value.source.partition("#")[2]
+                inherited.setdefault(source + value.path, []).append(pointer)
+                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), set()).add(pointer)
     landings.sort()
     targets = [target for target, _ in landings]
     by_target: dict[str, list[str]] = {}
@@ -351,12 +354,13 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
 
     def reach_all(pointers: Sequence[str]) -> tuple[str, ...]:
         queue: deque[str] = deque()
+        found: set[str] = set()
         for pointer in pointers:
+            found.update(unit for above in list_prefixes(pointer) for unit in inheriting.get(above, ()))
             queue.extend(
                 site for _, site in landings[bisect_left(targets, f"{pointer}/") : bisect_left(targets, f"{pointer}0")]
             )
             queue.extend(site for above in list_prefixes(pointer) for site in by_target.get(above, ()))
-        found: set[str] = set()
         visited: set[str] = set()
         while queue:
             site = queue.popleft()
