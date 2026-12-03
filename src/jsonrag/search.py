@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from urllib.parse import unquote
 
 from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
+from jsonpath.segments import JSONPathRecursiveDescentSegment
+from jsonpath.selectors import NameSelector
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
@@ -223,6 +225,35 @@ def _find_pointer(match: JSONPathMatch) -> str:
     return pointer + "".join(f"/{escape(str(part))}" for part in reversed(below))
 
 
+def _list_members(node: JsonValue) -> Iterator[tuple[str | int, JsonValue]]:
+    if isinstance(node, list):
+        return enumerate(node)
+    return iter(node.items() if isinstance(node, dict) else ())
+
+
+def _find_named(document: JsonValue, name: str) -> list[str]:
+    """The pointers of the members called `name` at any depth of the document, in document order. A reference shows its
+    target's own places, which a walk of the whole document reaches anyway, and the revisit rule only drops repeats of a
+    place; the walk over the view costs 36 seconds on Stripe for the same places. Not recursive, so no depth refuses
+    it."""
+    found: list[str] = []
+    stack = [("", _list_members(document))]
+    while stack:
+        pointer, members = stack[-1]
+        for key, value in members:
+            is_container = isinstance(value, dict | list)
+            if is_container or key == name:
+                place = f"{pointer}/{escape(str(key))}"
+                if key == name:
+                    found.append(place)
+                if is_container:
+                    stack.append((place, _list_members(value)))
+                    break
+        else:
+            stack.pop()
+    return found
+
+
 def find_pointers(
     document: JsonValue,
     path: str,
@@ -239,6 +270,9 @@ def find_pointers(
         token = getattr(error, "token", None)
         position = len(path) if token is None or token.index < 0 else token.index
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
+    match compiled.segments:
+        case (JSONPathRecursiveDescentSegment(selectors=(NameSelector(name=name),)),):
+            return _find_named(document, name)
     view = _View(document, name_maps, units)
     root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
     if isinstance(root, str):  # the library would read a string as JSON text
