@@ -162,7 +162,9 @@ def test_address_selects_exactly_the_values_of_its_place(inventory, place, value
 def test_definitions_of_one_name_in_two_files_are_addressed_with_the_file_name_in_front(inventory):
     places = inventory.search_options().places["alg"]
     # The spec puts the file's name in front of the address and gives no other form; the stem is read as its first part.
-    assert sorted((address.split(".")[0], address.endswith("hash.alg"), count) for address, count in places.items()) == [
+    assert sorted(
+        (address.split(".")[0], address.endswith("hash.alg"), count) for address, count in places.items()
+    ) == [
         ("extra", True, 1),
         ("inventory", True, 2),
     ]
@@ -170,6 +172,15 @@ def test_definitions_of_one_name_in_two_files_are_addressed_with_the_file_name_i
 
 def test_search_options_list_the_places_of_a_key_with_several(inventory):
     assert inventory.search_options().places["type"] == {"component.type": 1, "externalReference.type": 2}
+
+
+def test_declared_filter_key_with_several_places_is_listed_with_its_places(bind_class, inventory_mapping):
+    inventory_mapping["filter_keys"] = ["type"]
+    retriever_class = bind_class(
+        {"inventory.schema.json": INVENTORY, "extra.schema.json": EXTRA}, inventory_mapping, "inventory.schema.json"
+    )
+    places = retriever_class(json.dumps(DOCUMENT)).search_options().places
+    assert places["type"] == {"component.type": 1, "externalReference.type": 2}
 
 
 def test_search_options_list_no_places_for_a_key_with_one(inventory):
@@ -212,8 +223,12 @@ def test_unknown_place_is_refused(inventory):
             ["/components/0/type", "/components/1/type", "/components/2/type"],
             id="enum-without-type",
         ),
-        pytest.param({"key": "approved", "datatype": "boolean"}, ["/components/0/approved"], id="constant-without-type"),
-        pytest.param({"key": "required", "datatype": "boolean"}, ["/components/0/required"], id="boolean-place-of-required"),
+        pytest.param(
+            {"key": "approved", "datatype": "boolean"}, ["/components/0/approved"], id="constant-without-type"
+        ),
+        pytest.param(
+            {"key": "required", "datatype": "boolean"}, ["/components/0/required"], id="boolean-place-of-required"
+        ),
         pytest.param(
             {"key": "required", "datatype": "array"}, ["/components/0/rules/0/required"], id="array-place-of-required"
         ),

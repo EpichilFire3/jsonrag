@@ -8,7 +8,7 @@ tests/retriever/test_view_text_limits.py reads them.
 
 import json
 
-from jsonrag.protocols import Embedder
+from matching_fixtures import RecordingEmbedder
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 SUPPLIED = {
@@ -32,34 +32,6 @@ DOCUMENT = {
 PARENT_NAME = {"kind": "values", "path": "$.supplier.parent.name", "prefix": "Parent: "}
 
 
-class RecordingEmbedder(Embedder):
-    """Another embedder, with the texts of every document embed call kept."""
-
-    def __init__(self, embedder):
-        self._embedder = embedder
-        self.texts = []
-
-    @property
-    def model(self):
-        return self._embedder.model
-
-    @property
-    def revision(self):
-        return self._embedder.revision
-
-    @property
-    def input_limit(self):
-        return self._embedder.input_limit
-
-    def count_tokens(self, texts, mode):
-        return self._embedder.count_tokens(texts, mode)
-
-    def embed(self, texts, mode):
-        if mode == "document":
-            self.texts.extend(texts)
-        return self._embedder.embed(texts, mode)
-
-
 def list_view_texts(bind_class, mapping, part, embedder, directory):
     """The view texts a build of DOCUMENT gives the embedder, under a mapping whose one view is the name and the part."""
     mapping["views"] = {"supplied": [{"kind": "display_name"}, part]}
@@ -67,7 +39,7 @@ def list_view_texts(bind_class, mapping, part, embedder, directory):
     bind_class({"supplied.schema.json": SUPPLIED}, mapping, "supplied.schema.json")(
         json.dumps(DOCUMENT), embedder=recorder, cache_directory=directory
     )
-    return recorder.texts
+    return recorder.list_texts("document")
 
 
 def test_view_part_that_follows_two_references_has_the_values_behind_the_second(

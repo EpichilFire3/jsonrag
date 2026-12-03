@@ -37,7 +37,10 @@ def holding(dialect, measure, **keys):
 
 TWO_COMPANIONS = {
     MAIN: holding(DRAFT_2020_12, {"$ref": "measures.schema.json#/$defs/measure"}),
-    "measures.schema.json": {"$schema": DRAFT_2020_12, "$defs": {"measure": {"$ref": "limits.schema.json#/$defs/limit"}}},
+    "measures.schema.json": {
+        "$schema": DRAFT_2020_12,
+        "$defs": {"measure": {"$ref": "limits.schema.json#/$defs/limit"}},
+    },
     "limits.schema.json": {"$schema": DRAFT_2020_12, "$defs": {"limit": {"type": "integer", "maximum": 10}}},
 }
 # A boolean exclusiveMinimum is valid in draft 4 alone.
@@ -81,7 +84,7 @@ URN_ID = {
 }
 # The companion declares neither a dialect nor an id, and its measure refers to its own limit. Against the companion the
 # reference reaches the maximum of 10; against the root file, which holds a limit of its own, that of 100.
-SAME_FILE_REFERENCE_IN_AN_UNDECLARED_COMPANION = {
+UNDECLARED_SAME_FILE_REF = {
     MAIN: holding(
         DRAFT_2020_12,
         {"$ref": "measures.schema.json#/$defs/measure"},
@@ -95,11 +98,13 @@ SAME_FILE_REFERENCE_IN_AN_UNDECLARED_COMPANION = {
 SPLIT_METASCHEMAS = [
     pytest.param(TWO_COMPANIONS, 10, 11, id="two-companions"),
     pytest.param(UNDECLARED_UNDER_DRAFT_4, 6, 5, id="companion-without-dialect-under-draft-4"),
-    pytest.param(UNDECLARED_UNDER_DRAFT_7, ["metre", 1], ["metre", "one"], id="companion-without-dialect-under-draft-7"),
+    pytest.param(
+        UNDECLARED_UNDER_DRAFT_7, ["metre", 1], ["metre", "one"], id="companion-without-dialect-under-draft-7"
+    ),
     pytest.param(NESTED_DRAFT_4_ID, 10, 11, id="nested-draft-4-id"),
     pytest.param(URN_ID, 10, 11, id="urn-id"),
     pytest.param(
-        SAME_FILE_REFERENCE_IN_AN_UNDECLARED_COMPANION,
+        UNDECLARED_SAME_FILE_REF,
         10,
         11,
         id="same-file-reference-in-a-companion-without-dialect-or-id",
@@ -107,13 +112,12 @@ SPLIT_METASCHEMAS = [
 ]
 
 
-def measured(measure):
-    return json.dumps({"components": [{"name": "ruler", "measure": measure}]})
-
-
 @pytest.mark.parametrize(("files", "accepted", "refused"), SPLIT_METASCHEMAS)
-def test_value_behind_a_local_reference_is_built(bind_class, inventory_mapping, no_hosted_endpoint, files, accepted, refused):
-    retriever = bind_class(files, inventory_mapping, MAIN)(measured(accepted))
+def test_value_behind_a_local_reference_is_built(
+    bind_class, inventory_mapping, no_hosted_endpoint, files, accepted, refused
+):
+    document = json.dumps({"components": [{"name": "ruler", "measure": accepted}]})
+    retriever = bind_class(files, inventory_mapping, MAIN)(document)
     assert retriever.get("/components/0/measure").value == accepted
 
 
@@ -122,8 +126,9 @@ def test_value_behind_a_local_reference_is_refused_as_at_codegen(
     bind_class, inventory_mapping, no_hosted_endpoint, files, accepted, refused
 ):
     retriever_class = bind_class(files, inventory_mapping, MAIN)
+    document = json.dumps({"components": [{"name": "ruler", "measure": refused}]})
     with pytest.raises(DocumentRefused):
-        retriever_class(measured(refused))
+        retriever_class(document)
 
 
 OLD_RESOURCE = {"$id": "https://inventory.example/old", "$schema": DRAFT_03, "type": "string"}
