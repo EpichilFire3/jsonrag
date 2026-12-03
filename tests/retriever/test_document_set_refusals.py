@@ -1,0 +1,235 @@
+"""What a set of documents refuses, and with which error (generalization spec, Failure 35, 36, 41 and 42, and the size
+rule of Behaviour 13).
+
+A broken recognised document, a file that does not parse and a document over a limit refuse the whole set, naming it;
+a set with nothing recognised, a name given twice and an empty list raise too. On a set, a pointer names its document.
+The fixes a refusal proposes are another ticket's contract and are not tested here.
+"""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from document_set_fixtures import (
+    build_recognising_class,
+    describe,
+    describe_kind,
+    write_bytes,
+    write_document,
+)
+
+from jsonrag.loader import DEFAULT_CAPS, CapError, LoadError
+from jsonrag.openapi_retrievers import OpenAPI30Retriever
+from jsonrag.validation import DocumentRefused
+
+OTHER_KIND = {"x-kind": "Orders", "count": 3}
+
+
+@pytest.fixture
+def specs(tmp_path, monkeypatch):
+    """The test's directory as the working directory, with an empty specs/ in it."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "specs").mkdir()
+
+
+@pytest.fixture(scope="module")
+def pets_retriever(tmp_path_factory):
+    """The class whose mapping recognises a document by `x-kind` being `Pets`."""
+    return build_recognising_class(tmp_path_factory.mktemp("recognising-mapping"))
+
+
+def list_missing(message, *parts):
+    """The parts a refusal's message leaves out."""
+    return [part for part in parts if part not in message]
+
+
+def write_pair():
+    return [
+        write_document("pets.json", describe("Pets", "/pets", "adoption desk")),
+        write_document("orders.json", describe("Orders", "/orders", "shipping desk")),
+    ]
+
+
+@pytest.mark.parametrize("method", ["get", "expand"])
+def test_pointer_without_a_document_name_states_the_form(specs, method):
+    retriever = OpenAPI30Retriever(write_pair())
+    with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
+        getattr(retriever, method)("/paths/~1pets/get")
+
+
+def test_name_the_set_does_not_hold_lists_the_five_closest_names(specs):
+    close = [f"pets{number}.json" for number in range(1, 6)]
+    documents = [write_document(name, describe("Pets", "/pets", "adoption desk")) for name in close]
+    documents.append(write_document("zebra-inventory-archive.json", describe("Zebras", "/zebras", "stable desk")))
+    retriever = OpenAPI30Retriever(documents)
+    with pytest.raises(ValueError) as refusal:
+        retriever.get("specs/pets.json#/paths/~1pets/get")
+    message = str(refusal.value)
+    closest = [f"specs/pets{number}.json" for number in range(1, 6)]
+    assert (list_missing(message, *closest), "zebra-inventory-archive" in message) == ([], False)
+
+
+def test_skipped_document_name_says_the_document_was_skipped(specs, pets_retriever):
+    documents = [
+        write_document("pets.json", describe_kind("Pets", "Pets", "/pets", "adoption desk")),
+        write_document("orders.json", OTHER_KIND),
+    ]
+    retriever = pets_retriever(documents)
+    with pytest.raises(ValueError, match="skipped") as refusal:
+        retriever.get("specs/orders.json#/count")
+    assert list_missing(str(refusal.value), "specs/orders.json") == []
+
+
+def test_set_with_no_recognised_document_is_refused_with_each_value_found(specs, pets_retriever):
+    documents = [
+        write_document("orders.json", OTHER_KIND),
+        write_document("carts.json", {"x-kind": "Carts", "count": 1}),
+    ]
+    with pytest.raises(DocumentRefused) as refusal:
+        pets_retriever(documents)
+    assert list_missing(str(refusal.value), "Orders", "Carts") == []
+
+
+@pytest.mark.parametrize(
+    "give",
+    [
+        pytest.param(lambda document: write_document("orders.json", document), id="path"),
+        pytest.param(json.dumps, id="text"),
+    ],
+)
+def test_unrecognised_document_alone_is_refused(specs, pets_retriever, give):
+    document = give(OTHER_KIND)
+    # The spec states the refusal for a document alone, and no wording for it.
+    with pytest.raises(DocumentRefused):
+        pets_retriever(document)
+
+
+def test_same_path_given_twice_raises_naming_it(specs):
+    path = write_document("pets.json", describe("Pets", "/pets", "adoption desk"))
+    with pytest.raises(ValueError, match=re.escape("specs/pets.json")):
+        OpenAPI30Retriever([path, Path("specs/pets.json")])
+
+
+def test_empty_list_raises_value_error():
+    with pytest.raises(ValueError):
+        OpenAPI30Retriever([])
+
+
+def test_broken_documents_of_a_set_are_all_listed_in_one_refusal(specs):
+    wrong_version = {**describe("Stores", "/stores", "adoption fair"), "openapi": "3.1.0"}
+    missing_responses = describe("Orders", "/orders", "shipping desk")
+    missing_responses["paths"]["/orders"]["get"] = {}
+    documents = [
+        write_document("pets.json", describe("Pets", "/pets", "adoption desk")),
+        write_document("wrong.json", wrong_version),
+        write_document("broken.json", missing_responses),
+    ]
+    with pytest.raises(DocumentRefused) as refusal:
+        OpenAPI30Retriever(documents)
+    named = ("specs/wrong.json", "3.1.0", "specs/broken.json", "'responses' is a required property")
+    assert list_missing(str(refusal.value), *named) == []
+
+
+def test_broken_recognised_document_refuses_a_recognising_set(specs, pets_retriever):
+    broken = {**describe_kind("Pets", "Stores", "/stores", "adoption fair"), "openapi": "3.1.0"}
+    documents = [
+        write_document("pets.json", describe_kind("Pets", "Pets", "/pets", "adoption desk")),
+        write_document("orders.json", OTHER_KIND),
+        write_document("broken.json", broken),
+    ]
+    with pytest.raises(DocumentRefused) as refusal:
+        pets_retriever(documents)
+    assert list_missing(str(refusal.value), "specs/broken.json", "3.1.0") == []
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        # Each would say it is of another kind, could it be read: nothing can be, so it is never skipped.
+        pytest.param("truncated.json", b'{"x-kind": "Orders", "info": {', id="json"),
+        pytest.param("unclosed.yaml", b"x-kind: Orders\npaths: {/pets: [\n", id="yaml"),
+    ],
+)
+def test_unparseable_file_refuses_the_set_naming_it(specs, pets_retriever, name, content):
+    documents = [
+        write_document("pets.json", describe_kind("Pets", "Pets", "/pets", "adoption desk")),
+        write_bytes(name, content),
+    ]
+    with pytest.raises(LoadError) as refusal:
+        pets_retriever(documents)
+    assert list_missing(str(refusal.value), name) == []
+
+
+def write_over_bytes():
+    """601 bytes: spaces after a JSON value are allowed, so the size is all a parser could refuse."""
+    return write_bytes("over.json", json.dumps(describe("Over", "/over", "over desk")).encode().ljust(601))
+
+
+def write_over_depth():
+    """Nested 30 deep under an extension, where the rest of the document is under 10 deep."""
+    document = json.dumps(describe("Over", "/over", "over desk"))
+    return write_bytes("over.json", (document[:-1] + ', "x-deep": ' + "[" * 30 + "]" * 30 + "}").encode())
+
+
+def write_over_aliases():
+    """Three alias expansions."""
+    text = "openapi: 3.0.3\ninfo: {title: Over, version: 1.0.0}\npaths: {}\nx-shared: &shared {owner: pets-team}\n"
+    return write_bytes("over.yaml", (text + "x-all:\n" + "  - *shared\n" * 3).encode())
+
+
+@pytest.mark.parametrize(
+    ("write_over", "arguments", "cap", "limit"),
+    [
+        pytest.param(write_over_bytes, {"max_bytes": 600}, "bytes", 600, id="bytes"),
+        pytest.param(write_over_depth, {"max_depth": 20}, "depth", 20, id="depth"),
+        pytest.param(write_over_aliases, {"max_aliases": 2}, "aliases", 2, id="aliases"),
+    ],
+)
+def test_limit_argument_applies_to_each_document_of_a_set(specs, write_over, arguments, cap, limit):
+    over = write_over()
+    documents = [write_document("pets.json", describe("Pets", "/pets", "adoption desk")), over]
+    with pytest.raises(CapError) as refusal:
+        OpenAPI30Retriever(documents, **arguments)
+    assert (refusal.value.cap, refusal.value.limit, list_missing(str(refusal.value), over.name)) == (cap, limit, [])
+
+
+def test_documents_at_the_byte_limit_build_though_the_set_is_over_it(specs):
+    documents = [
+        write_bytes("pets.json", json.dumps(describe("Pets", "/pets", "adoption desk")).encode().ljust(600)),
+        write_bytes("orders.json", json.dumps(describe("Orders", "/orders", "shipping desk")).encode().ljust(600)),
+    ]
+    hits = OpenAPI30Retriever(documents, max_bytes=600).search("desk")
+    assert {hit.pointer for hit in hits} == {
+        "specs/pets.json#/paths/~1pets/get",
+        "specs/orders.json#/paths/~1orders/get",
+    }
+
+
+def test_default_byte_cap_applies_to_each_document_of_a_set(specs):
+    large = json.dumps(describe("Large", "/large", "large desk")).encode().ljust(DEFAULT_CAPS.bytes + 1)
+    documents = [write_document("pets.json", describe("Pets", "/pets", "adoption desk")), write_bytes("large.json", large)]
+    with pytest.raises(CapError) as refusal:
+        OpenAPI30Retriever(documents)
+    assert (refusal.value.cap, refusal.value.limit) == ("bytes", DEFAULT_CAPS.bytes)
+
+
+def describe_many_operations(count):
+    operation = {"get": {"responses": {"200": {"description": "Pets"}}}}
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Many", "version": "1.0.0"},
+        "paths": {f"/{number}": operation for number in range(count)},
+    }
+
+
+def test_primary_units_are_counted_over_the_set(specs):
+    # Each document is under the unit cap; the two together are over it.
+    half = DEFAULT_CAPS.units // 2 + 1
+    documents = [
+        write_document("first.json", describe_many_operations(half)),
+        write_document("second.json", describe_many_operations(half)),
+    ]
+    with pytest.raises(CapError) as refusal:
+        OpenAPI30Retriever(documents)
+    assert (refusal.value.cap, refusal.value.limit) == ("units", DEFAULT_CAPS.units)
