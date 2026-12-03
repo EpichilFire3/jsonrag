@@ -15,13 +15,14 @@ from typing import Literal, NamedTuple, Protocol
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
 from jsonrag import pointers
+from jsonrag.aggregate import TOP_GROUPS, Aggregation, Statistics
 from jsonrag.contracts import Frozen
 from jsonrag.leaf_table import TOP_VALUES, ListedValues, SearchOptions
 from jsonrag.mapping import Mapping as AdapterMapping
 from jsonrag.matching import Index, order_best_first
 from jsonrag.render import Renderer, Result
 from jsonrag.search import SearchHit
-from jsonrag.search_arguments import SEARCH_SCHEMA
+from jsonrag.search_arguments import AGGREGATE_SCHEMA, SEARCH_SCHEMA
 from jsonrag.tokens import count_tokens
 
 LINES = 10  # results of find and search_text, P3's
@@ -67,6 +68,7 @@ class SchemaTools(Protocol):
     """The retriever's own methods the schema set calls."""
 
     def search_arguments(self, arguments: Mapping[str, JsonValue]) -> list[SearchHit]: ...
+    def aggregate_arguments(self, arguments: Mapping[str, JsonValue]) -> Aggregation: ...
     def get(self, pointer: str) -> Result: ...
     def expand(self, pointer: str, depth: int | None = None) -> Result: ...
     def list_values(self, key: str, prefix: str | None = None) -> ListedValues: ...
@@ -92,7 +94,7 @@ class _NoArguments(Frozen):
 
 
 class _Object(RootModel[dict[str, JsonValue]]):
-    """The arguments of search, whose own JSON Schema checks them."""
+    """The arguments of search or aggregate, whose own JSON Schema checks them."""
 
 
 class _Tool(NamedTuple):
@@ -233,6 +235,28 @@ def _write_values(listed: ListedValues) -> str:
     return "\n".join([*lines, f"distinct values: {listed.distinct}; occurrences of the rest: {listed.rest}"])
 
 
+def _write_statistics(lead: str, statistics: Statistics) -> list[str]:
+    sums = "no numbers" if statistics.sum is None else f"sum {statistics.sum}, mean {statistics.mean}"
+    lines = [f"{lead}values: {statistics.values}; not numbers: {statistics.not_numbers}; {sums}"]
+    return lines + [f"{lead}p{p.percentile}: {p.value} at {p.pointer}" for p in statistics.percentiles]
+
+
+def _write_aggregation(found: Aggregation) -> str:
+    lines = [f"units: {found.units}"]
+    if found.statistics is not None:
+        lines += _write_statistics("", found.statistics)
+    for group in found.groups:
+        lines.append(f"group {group.key}: {group.units} units")
+        if group.statistics is not None:
+            lines += _write_statistics("  ", group.statistics)
+    if found.groups or found.group_count:
+        lines.append(
+            f"groups: {found.group_count}; units in the groups left out: {found.units_left_out}; "
+            f"units with no group value: {found.units_without_group}"
+        )
+    return "\n".join(lines)
+
+
 def _write_options(options: SearchOptions) -> str:
     """The sorts, the datatypes and the declared keys, then the other keys by how often they occur, as many values and
     keys as fit OPTIONS_CAP tokens in that order, with the count of the ones left out. What is always written, a line
@@ -346,6 +370,20 @@ class Toolbox:
                 _write_search_schema(options),
                 _Object,
                 self._search,
+            ),
+            (
+                "aggregate",
+                (
+                    "Count the units a search of the same arguments would return, with no limit; with no keyword, "
+                    "jsonpath, filter or link, every primary unit. Give a value (a key of search_options) for the "
+                    "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
+                    "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
+                    f"group (a key) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                    "group values counts in both."
+                ),
+                _write_schema(AGGREGATE_SCHEMA),
+                _Object,
+                self._aggregate,
             ),
             (
                 "get",
@@ -493,6 +531,9 @@ class Toolbox:
 
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))
+
+    def _aggregate(self, arguments: dict[str, JsonValue]) -> str:
+        return _write_aggregation(self._answers.aggregate_arguments(arguments))
 
     def _list_values(self, arguments: dict[str, JsonValue]) -> str:
         prefix = arguments["prefix"]

@@ -65,6 +65,18 @@ class Match(NamedTuple):
     score: float = 0.0
 
 
+class Cell(NamedTuple):
+    """A scalar of a key: its place in document order, its pointer, the unit it belongs to, its JSON type, its value as
+    the table holds it (a boolean as 0 or 1) and its text."""
+
+    id: int
+    pointer: str
+    unit: str
+    json_type: str
+    value: int | float | str | None
+    text: str
+
+
 @dataclass(frozen=True)
 class ListedValues:
     """The most frequent values of a key with their counts, how many distinct values it has, and how many occurrences
@@ -329,6 +341,19 @@ class LeafTable:
                 where.append(f"l.value {operator} ?")
                 params.append(bound)
         return where, params
+
+    def read_values(self, key: str) -> list[Cell]:
+        """The scalars with the key, in document order: a key whose value is an array has the array's elements, and an
+        object or an array itself is no value. A declared key reads its own rows, whose unit is the unit's."""
+        table = "declared" if key in self.declared_keys else "leaves"
+        return [
+            Cell(*row)
+            for row in self._query(
+                "SELECT l.id, l.pointer, l.unit, l.json_type, l.value, l.text "
+                f"FROM {table} l WHERE l.key = ? AND l.json_type NOT IN ('object', 'array') ORDER BY l.id",
+                (key,),
+            )
+        ]
 
     def count_keys(self) -> list[tuple[object, ...]]:
         return self._query(

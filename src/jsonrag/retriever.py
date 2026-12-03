@@ -12,6 +12,7 @@ from pydantic import JsonValue
 
 from jsonrag import pointers
 from jsonrag.adapter import Adapter
+from jsonrag.aggregate import Aggregation
 from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimum
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import parse
@@ -24,7 +25,13 @@ from jsonrag.metaschema import read_key_types
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
-from jsonrag.search_arguments import SearchRefused, parse_arguments, read_arguments
+from jsonrag.search_arguments import (
+    SearchRefused,
+    parse_aggregate_arguments,
+    parse_arguments,
+    read_aggregate_arguments,
+    read_arguments,
+)
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
 from jsonrag.validation import CoercionDiagnostic, DocumentRefused, check_version, validate
@@ -210,6 +217,8 @@ class Retriever:
         scope: str = "both",
         jsonpath: str | None = None,
         filters: Sequence[Mapping[str, JsonValue]] = (),
+        links_to: str | None = None,
+        linked_from: str | None = None,
         within: str | None = None,
         sort: str | None = None,
         limit: int = 10,
@@ -217,14 +226,51 @@ class Retriever:
         """Direct search over the keys and values of the document. Each hit is a unit with what matched in it, as a pruned
         tree of at most 4,000 tokens; a unit is a hit when every argument given has a match in it. `scope` is "keys",
         "values" or "both"; a filter is a dictionary with a key and one of equals, in, range (min and max), prefix or
-        exists, or a datatype with or without a key; `sort` is "relevance" (the default with a keyword), "document"
+        exists, or a datatype with or without a key; `links_to` and `linked_from` are pointers, each standing for the unit
+        it is in, and keep the units that link to it and the units it links to, by the links the mapping declares;
+        `sort` is "relevance" (the default with a keyword), "document"
         (the default otherwise) or "name". Raises SearchRefused, naming the argument, for input it cannot honour; a
         valid search that matches nothing gives an empty list."""
-        return self._searcher.search(read_arguments(keyword, scope, jsonpath, filters, within, sort, limit))
+        return self._searcher.search(
+            read_arguments(keyword, scope, jsonpath, filters, links_to, linked_from, within, sort, limit)
+        )
 
     def search_arguments(self, arguments: Mapping[str, JsonValue]) -> list[SearchHit]:
         """The same search, its arguments as one dictionary checked against the JSON Schema of the search arguments."""
         return self._searcher.search(parse_arguments(arguments))
+
+    def aggregate(
+        self,
+        keyword: str | None = None,
+        *,
+        scope: str = "both",
+        jsonpath: str | None = None,
+        filters: Sequence[Mapping[str, JsonValue]] = (),
+        links_to: str | None = None,
+        linked_from: str | None = None,
+        within: str | None = None,
+        value: str | None = None,
+        group: str | None = None,
+        percentiles: Sequence[int | float] = (),
+    ) -> Aggregation:
+        """Counts over the units `search` would return for the same keyword, JSONPath, filters, links and `within`
+        with no limit; with none of the first four, every unit of the primary types, inside `within` when given. With a
+        `value` (a key of search options) it also gives how many values the units hold, their sum and mean over the
+        numbers, how many are no number, and each of the `percentiles` (0 to 100, nearest rank, over numbers or over
+        strings, as a value of the document with its pointer). With a `group` (a key too) it gives that for each of
+        the 20 groups with the most units, and the number of groups and of units left out; a unit with two group values
+        is in both. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
+        unknown key, a percentile outside 0 to 100 or without a value, and a percentile of a key that holds numbers
+        and strings in the units; a selection of no unit gives 0 units and no statistics."""
+        return self._searcher.aggregate(
+            read_aggregate_arguments(
+                keyword, scope, jsonpath, filters, links_to, linked_from, within, value, group, percentiles
+            )
+        )
+
+    def aggregate_arguments(self, arguments: Mapping[str, JsonValue]) -> Aggregation:
+        """The same aggregation, its arguments as one dictionary checked against their JSON Schema."""
+        return self._searcher.aggregate(parse_aggregate_arguments(arguments))
 
     def find_pointers(self, jsonpath: str) -> list[str]:
         """The pointers into the document of what an RFC 9535 JSONPath selects in its reference-transparent view: a
