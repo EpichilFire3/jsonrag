@@ -141,6 +141,25 @@ def test_member_whose_reference_ends_at_a_scalar_is_given_by_the_scalar_in_every
     assert [(path, find_pointers(document, path)) for path in paths] == [(path, ["/b"]) for path in paths]
 
 
+@pytest.mark.parametrize(
+    ("document", "pointers"),
+    [
+        pytest.param(
+            {"z0": 5, "a": {"name": {"$ref": "#/z0"}}, "b": {"name": 1}},
+            ["/z0", "/b/name"],
+            id="a-target-and-a-member",
+        ),
+        pytest.param(
+            {"x": 1, "y": 2, "a": {"name": {"$ref": "#/y"}}, "b": {"name": {"$ref": "#/x"}}},
+            ["/x", "/y"],
+            id="two-targets-met-in-the-other-order",
+        ),
+    ],
+)
+def test_name_path_gives_scalar_targets_in_document_order(document, pointers):
+    assert find_pointers(document, "$..name") == pointers
+
+
 def test_name_path_has_no_node_limit():
     # The limit every other path has is 2,000,000 nodes.
     assert find_pointers({"rest": [0] * 2_000_001, "name": 1}, "$..name") == ["/name"]

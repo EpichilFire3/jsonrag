@@ -1,5 +1,6 @@
 """A hit in an item that operations inherit from their path item names the operations that inherit it (core-promotion spec,
-requirement 77). An operation's own parameter of the same name and place replaces the path's.
+requirement 77). An operation's own parameter of the same name and place replaces the path's; a reference that does not
+resolve has neither, whatever is written beside it.
 """
 
 import json
@@ -37,6 +38,13 @@ ZOO = {
             "get": {"parameters": [declare("header", "Another place")], "responses": DONE},
             "put": {"parameters": [declare("query", "Its own")], "responses": DONE},
         },
+        "/ponds": {
+            "parameters": [declare("query", "One tapir")],
+            "get": {
+                "parameters": [{"$ref": "#/components/parameters/missing", "name": "limit", "in": "query"}],
+                "responses": DONE,
+            },
+        },
     },
 }
 
@@ -58,6 +66,12 @@ def zoo():
             "/paths/~1fields/parameters/0/description",
             "/paths/~1fields/get",
             id="same-name-in-another-place-does-not-replace-it",
+        ),
+        pytest.param(
+            "tapir",
+            "/paths/~1ponds/parameters/0/description",
+            "/paths/~1ponds/get",
+            id="reference-that-does-not-resolve-does-not-replace-it",
         ),
     ],
 )

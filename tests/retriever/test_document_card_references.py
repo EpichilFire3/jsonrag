@@ -56,6 +56,17 @@ def test_scheme_behind_a_reference_is_listed_as_its_target_is(schemes):
             "Auth: base (apiKey), key",
             id="no-leading-hash",
         ),
+        # A type beside a reference that is not followed is no detail of the scheme.
+        pytest.param(
+            {"base": KEY, "key": {**scheme("missing"), "type": "apiKey"}},
+            "Auth: base (apiKey), key",
+            id="does-not-resolve-with-a-type-beside-it",
+        ),
+        pytest.param(
+            {"base": KEY, "key": {"$ref": "/components/securitySchemes/base", "type": "http"}},
+            "Auth: base (apiKey), key",
+            id="no-leading-hash-with-a-type-beside-it",
+        ),
     ],
 )
 def test_scheme_whose_reference_ends_nowhere_is_listed_by_its_name_alone(schemes, auth_line):
