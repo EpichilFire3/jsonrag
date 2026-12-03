@@ -10,7 +10,6 @@ import pytest
 
 from jsonrag.loader import LoadError
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
-from jsonrag.validation import DocumentRefused
 
 BASE_DIALECT = "https://spec.openapis.org/oas/3.1/dialect/base"
 DATED_DIALECT = "https://spec.openapis.org/oas/3.1/dialect/2024-11-10"
@@ -61,9 +60,8 @@ def test_text_builds_as_str_or_bytes(text):
 def test_str_that_names_a_file_is_not_read_as_a_path(tmp_path):
     path = tmp_path / "pets.yaml"
     path.write_text(YAML_TEXT, encoding="utf-8")
-    # As a document the file's name is one YAML string. The spec does not say whether the loader or the version check
-    # refuses that.
-    with pytest.raises((LoadError, DocumentRefused)):
+    # As a document the file's name is one YAML string.
+    with pytest.raises(LoadError, match=r"pass Path\(\.\.\.\) for a file"):
         OpenAPI30Retriever(str(path))
 
 
