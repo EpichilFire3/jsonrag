@@ -3,8 +3,8 @@
 Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question: does the derive command, tuned on seven
 formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
 completely (FHIR, never seen by any rule or number)? It follows the spec `.epf3/spec/generalization.md` (body, requirements
-29 to 33, and Addendum 1, requirements 46 to 49). Every number below is quoted from a results file or from the ticket's
-ledger; the files are listed at the end. Nothing was tuned, re-derived or re-run to write this document, and no paid call
+29 to 33, and Addendum 1, requirements 46 to 49). Every number below is quoted from a results file, from the ticket's
+ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned, re-derived or re-run to write this document, and no paid call
 was made (USD 0.00).
 
 ## Verdict per format
@@ -13,16 +13,26 @@ was made (USD 0.00).
 | --- | --- | --- | --- |
 | Postman | 29 | PASS | derived as written 0.9125 against the hand-made reference 0.9175, recall@10, hybrid: -0.50 points, paired bootstrap 95% interval -3.00 to +1.50; margin 3 points |
 | FHIR | 31 and 49 | FAIL | share expressed and answered right 22.8% (667 of 2,931), below the 50% mark; the share expressed alone is 55.6% (see below); the ceiling is 46.4% |
-| SBOM (CycloneDX) | 30 | not available at this head | #139's result, not recorded on this branch |
-| SARIF | 30 | not available at this head | #139's result, not recorded on this branch |
-| CRDs | 30 | not available at this head | #139's result, not recorded on this branch |
+| SBOM (CycloneDX) | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 108/108) |
+| SARIF | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 100/100); links asked of a log with its rules written into a temporary copy |
+| CRDs | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 107/107); 157 of 200 visible at 8,000 tokens, 78.5%, with no margin |
 | OpenAPI | 33 | baseline | the format the twelve findings of `docs/FINDINGS.md` come from; not re-measured here |
 
-The three computed-answer formats of requirement 30 belong to ticket #139 (branch
-`feat/139-ship-postman-sbom-sarif-crd-mappings`), which ships the mappings they are asked of. #139 records its own results in
-its ledger, `/home/sahil/projects/json-rag/.epf3/implement/139.md`. This branch holds none of them and this report claims
-none of them; a reader who needs those three lines reads that ledger, or this report once #139 has merged and its figures
-are added.
+The SBOM, SARIF and CRD lines are #139's own measurements, not this ticket's: nothing on them was run, derived or re-run
+for this report. They are quoted from #139's done comment (`gh issue view 139`, merge 704d6bb of
+`feat/139-ship-postman-sbom-sarif-crd-mappings`) and its ledger, `/home/sahil/projects/json-rag/.epf3/implement/139.md`.
+Requirement 30's rule is "It passes when every answer is right", and each line is PASS by it.
+
+- The realdata tier at #139's final head 9dd32bd (`--realdata -m realdata` over the three realdata files of that ticket):
+  35 passed in 740 s.
+- The questions: 100 for each of SBOM, SARIF and CRDs, over lookup, filter, count, group, percentile and, where the format has
+  them, links (CRDs have none), with the gold from a script that imports nothing of the product; every answer right. The
+  ledger records the counts of its own scratch run of the same kinds of question, 108/108 for SBOM, 100/100 for SARIF and
+  107/107 for CRDs, and they are given here as recorded; the committed test at 9dd32bd asks 100 of each.
+- SARIF links are asked of a log with its rules written into a temporary copy, because no sample log holds rules.
+- The 200 CRD questions: 157 of 200 visible at 8,000 tokens, 78.5%, exactly the figure of the spec's Verification, with no
+  margin. The set is 10 CRDs, 10,227 field units. cert-manager's file of 46 documents holds 6 CRDs and lists the other 40 as
+  skipped.
 
 ## Postman (requirement 29)
 
@@ -38,6 +48,11 @@ query's gold requests among the top 10 units of `retrieve`), with the local embe
   harness before any arm ran: the derived mapping passes when its recall@10 is not more than 3 points below the reference.
   It passes on the point difference. The low end of the hybrid interval, -3.00, sits on the margin, so the interval does not
   clear the margin; a reader who wants it to would not call this a clear pass.
+- Head of the screens: the numbers of this section and of the findings table were measured before #139's source fix
+  854d8ee, which changed how render keeps a request written as a URL when auth is inherited (the render path of Postman
+  requests). The screens ran on this branch over `src` that is byte-identical to the frozen rule head 8d5320d and to a6f9588
+  (`git diff a6f9588 8d5320d -- src` is empty); the harness commit is 829383c. They were not re-run after the fix, because the
+  screen is about 60 minutes of local embedding. Every number is kept as measured.
 - The derived mapping was scored as written. No hand edit was made to it (the next section lists what a hand edit would be).
 - The reference is #137's hand-written mapping, written from the metaschema and the collections; #137's ledger records that
   no derive output was run or read by its author.
@@ -196,7 +211,10 @@ collections, above on 4, and nets -1 point; no collection points to a number to 
 carried to Postman: the collection title, the names of the enclosing units, the unit's own name and its pointer, put before
 each of the three view texts.
 
-Because no view number changed, `src/jsonrag/derive.py` was not touched: `git diff a6f9588 HEAD -- src` is empty.
+Because no view number changed, `src/jsonrag/derive.py` was not touched: at the head of the screens `git diff a6f9588 8d5320d -- src`
+is empty. After the sync with origin/development (merge abd66f4), `git diff 8d5320d HEAD -- 'src/jsonrag/derive*.py'` is
+empty: the derive source is the frozen rule head's. (`src` as a whole is no longer the same at HEAD: #139's mappings,
+metaschemas and fix 854d8ee came with the merge.)
 
 ## Requirement 47: where component schemas hold the best score
 
@@ -216,8 +234,8 @@ file's own numbers and does not re-run a measurement.
 The picks of the derive command on the seven tuned formats at the 97% (from `out.json`): Postman `item`; CycloneDX
 `component`; SARIF `result` and `reportingDescriptor`; OpenAPI 3.0 `Operation`, as a sibling; AsyncAPI 2.6 `message`;
 GitHub Actions `normalJob`; dbt `$.nodes.*`. They are unchanged by the Postman screen: no view number moved, and
-`src` is the same at this head as at a6f9588 (`git diff a6f9588 HEAD -- src` is empty; the merge of #138's final head,
-8d5320d, brought tests and the adapter guide only).
+`src` at the head of the screens is the same as at a6f9588 (`git diff a6f9588 8d5320d -- src` is empty; the merge of #138's
+final head, 8d5320d, brought tests and the adapter guide only).
 
 ## Look at these first
 
