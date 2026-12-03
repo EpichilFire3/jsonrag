@@ -3,14 +3,14 @@ about a recipe book, so nothing in them is an OpenAPI fact (core-promotion spec,
 
 A project lives in its own directory under the test's temporary directory, and the adapter modules a manifest
 names live in another, so "codegen writes nothing" is checked by comparing every file of the project before and
-after. A module a test imports by name is dropped from sys.modules when the test ends.
+after. A module a test imports by name, through the shared `import_file` of tests/conftest.py, is dropped from
+sys.modules when the test ends.
 
 `book_class` is the class codegen writes for the failing-book metaschema of failing_books.py, shared by the refusal,
 fix and constant-form tests.
 """
 
 import copy
-import importlib
 import json
 import shutil
 import sys
@@ -129,21 +129,6 @@ def product_manifest_copy(tmp_path):
     root.mkdir()
     shutil.copytree(PACKAGE / "mappings", root / "mappings")
     return Path(shutil.copy(PACKAGE / "openapi_retrievers.json", root))
-
-
-@pytest.fixture
-def import_file(monkeypatch):
-    """Import a Python file by its name, the way a caller with its directory on the path does."""
-    imported = []
-
-    def load(path):
-        monkeypatch.syspath_prepend(str(path.parent))
-        imported.append(path.stem)
-        return importlib.import_module(path.stem)
-
-    yield load
-    for name in imported:
-        sys.modules.pop(name, None)
 
 
 INVENTORY_MAPPING = {
