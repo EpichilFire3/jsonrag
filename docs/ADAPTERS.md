@@ -83,7 +83,10 @@ documents before declaring it a filter key.
   schema that declares it (`component.type`, not every `type`), so a key that several definitions declare differently
   keeps its values apart; an argument that takes a key also takes a place, and search options list the places of a key
   that has several. The filter keys you declare become search options and inlined enums (for fields with at most 20
-  distinct values); the rest are discoverable through `list_values`.
+  distinct values); the rest are discoverable through `list_values`. A declared key belongs to the unit, so a value
+  filter on it (equals, in, range, prefix, exists) meets the unit's root; a datatype filter on the same key reads the
+  value's own node and meets that node, and a declared key that has no node of its own (a token of the unit's pointer,
+  such as a method) meets nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
   checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
   it must resolve to a bundled metaschema or a readable local file. A metaschema may be split over local files: every
