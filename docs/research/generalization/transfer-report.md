@@ -1,0 +1,289 @@
+# What transfers: the generalization report (requirements 29 to 33, 46 to 49)
+
+Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question: does the derive command, tuned on seven
+formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
+completely (FHIR, never seen by any rule or number)? It follows the spec `.epf3/spec/generalization.md` (body, requirements
+29 to 33, and Addendum 1, requirements 46 to 49). Every number below is quoted from a results file or from the ticket's
+ledger; the files are listed at the end. Nothing was tuned, re-derived or re-run to write this document, and no paid call
+was made (USD 0.00).
+
+## Verdict per format
+
+| format | requirement | verdict | the number |
+| --- | --- | --- | --- |
+| Postman | 29 | PASS | derived as written 0.9125 against the hand-made reference 0.9175, recall@10, hybrid: -0.50 points, paired bootstrap 95% interval -3.00 to +1.50; margin 3 points |
+| FHIR | 31 and 49 | FAIL | share expressed and answered right 22.8% (667 of 2,931), below the 50% mark; the share expressed alone is 55.6% (see below); the ceiling is 46.4% |
+| SBOM (CycloneDX) | 30 | not available at this head | #139's result, not recorded on this branch |
+| SARIF | 30 | not available at this head | #139's result, not recorded on this branch |
+| CRDs | 30 | not available at this head | #139's result, not recorded on this branch |
+| OpenAPI | 33 | baseline | the format the twelve findings of `docs/FINDINGS.md` come from; not re-measured here |
+
+The three computed-answer formats of requirement 30 belong to ticket #139 (branch
+`feat/139-ship-postman-sbom-sarif-crd-mappings`), which ships the mappings they are asked of. #139 records its own results in
+its ledger, `/home/sahil/projects/json-rag/.epf3/implement/139.md`. This branch holds none of them and this report claims
+none of them; a reader who needs those three lines reads that ledger, or this report once #139 has merged and its figures
+are added.
+
+## Postman (requirement 29)
+
+The 200 queries of w-pm over its 20 collections, each ranked over its own collection, scored on recall@10 (the share of a
+query's gold requests among the top 10 units of `retrieve`), with the local embedder (BAAI/bge-base-en-v1.5), at no cost.
+
+| arm | hybrid | dense |
+| --- | --- | --- |
+| reference: the hand-made mapping, `eval/corpus/annotations/w-pm/hand_mapping.json` | 0.9175 | 0.9275 |
+| derived by `jsonrag.derive` from the 18 collections the metaschema accepts, scored as written | 0.9125 | 0.9175 |
+
+- Derived against reference: -0.50 points on hybrid (interval -3.00 to +1.50), -1.00 point on dense. The rule was fixed in the
+  harness before any arm ran: the derived mapping passes when its recall@10 is not more than 3 points below the reference.
+  It passes on the point difference. The low end of the hybrid interval, -3.00, sits on the margin, so the interval does not
+  clear the margin; a reader who wants it to would not call this a clear pass.
+- The derived mapping was scored as written. No hand edit was made to it (the next section lists what a hand edit would be).
+- The reference is #137's hand-written mapping, written from the metaschema and the collections; #137's ledger records that
+  no derive output was run or read by its author.
+- The two collections the metaschema refuses as written (Teamcenter and decodable) give no sample for the derive command and
+  are built, in both arms, with the fixes their refusal proposes (the screen log counts 2 fixes for Teamcenter and 1 for
+  decodable). These are fixes of the data, not of the mapping, and they are the fixes the spec's Verification section names
+  (one for one collection, two for the other). Both arms score all 200 queries.
+- The hand check: before the numbers were recorded, the 20 queries of smartgic and of thomasdarimont acme were re-scored by
+  hand from the screen's derived mapping and its embedding cache (the cache held the same 124 files before and after, so no
+  unit text was embedded again). That is 20 queries by 2 rankings = 40 scorings; each equalled its stored row to 1e-9. For
+  each query the file shows the gold pointer, the top 10 pointers and the hit. The two misses (pm-02-05, pm-02-07) are real
+  misses, with the gold outside the top 10; the gold of pm-02-05 was also resolved by hand from the annotation key in the raw
+  collection (item 1 of folder 4 of folder 0, a request). File:
+  `results/postman-transfer-handcheck.jsonl`.
+- A first run scored every query 0.0 on both arms: a harness fault (a result's pointer was cut at a `#` it does not hold).
+  It was found before any figure was read as a result, fixed in commit 829383c, and its rows were discarded. Every number in
+  this report is from the corrected harness.
+
+## FHIR (requirements 31 and 49)
+
+The derived FHIR mapping was made once, with the rule frozen at head 8d5320d, and used as the command wrote it
+(`results/fhir-derived.mapping.json`). The documents are one patient's Bundle each from the open MIMIC-IV-on-FHIR demo. The
+scripted test (`python -m jsonrag_eval.fhir_transfer`, a stub embedder, no model call) turns the 76 templates of
+FHIR-AgentBench into calls of `search` and `aggregate` and compares the answers with a gold computed by plain Python over the
+raw resources.
+
+| bucket | questions | share of 2,931 |
+| --- | --- | --- |
+| not expressed (the template needs a field the command never writes) | 1,301 | 44.4% |
+| not scripted (this script does not translate the template's form) | 670 | 22.9% |
+| refused (the core would not build the patient's Bundle) | 270 | 9.2% |
+| asked of the product | 690 | 23.5% |
+| of those, right | 667 | 22.8% |
+| of those, wrong | 23 | 0.8% |
+
+- Share expressed and answered right: 667 of 2,931 = 22.8%. The mark of requirement 49 is 50%. FAIL.
+- Share expressed: 55.6% (all but the 1,301 not-expressed, 1,630 of 2,931). It measures only how many questions the derived
+  mapping could in principle state, with no regard to whether the script translated them, the core built the document or the
+  answer was right. It is not the share requirement 49 sets the mark on, and it is not a pass: it sits beside the verdict so
+  that the two are not confused.
+- The ceiling: if every one of the 670 not-scripted questions were answered right, and the 23 wrong ones too, the share would
+  be (667 + 670 + 23) / 2,931 = 46.4%, still below 50%. The verdict holds whatever the not-scripted bucket would have shown.
+  The 670 are the script's gap, not the mapping's: they are templates whose form the script does not translate (415 for the
+  encounter-period templates, 179 for two selections or a computed series, 76 for maximum, minimum and average). The mapping
+  is not what failed to express them, so 22.8% is a floor on what the mapping can express and 46.4% is the most it could be.
+- The reasons for the 1,301 not-expressed (all "needs a link the command never writes"): the visit a value belongs to,
+  `Observation.encounter` (872 questions); the drug name, in the Medication that `MedicationRequest.medicationReference`
+  names (274; no Medication is in any patient's Bundle); the organism and microbiology result, Observations that reach their
+  Specimen by reference (104); the care unit, `Encounter.location.location` (51). The table per template is
+  `results/fhir-transfer-per-template.tsv`; per question, `results/fhir-transfer-per-question.tsv`.
+- The 23 wrong: T01 2, T06 3, T15 2, T27 16. T27 (a lab or chart value at a time) loses to ties at one time and to
+  `Quantity.value` of a lab also reading the reference-range bounds.
+- The gold of the script equals the benchmark's own answer in 381 of the 690 asked. The script's gold follows the FHIR
+  resources (a Specimen's collection time for a microbiology test, `MedicationRequest.authoredOn`, `effectiveDateTime`),
+  and "right" means right against that gold, not against the benchmark's answer.
+- What the derive command wrote: one unit type, `bundle_entry` at `$.entry[*]` (every resource type together), recognition
+  `resourceType = Bundle`, 7 closed filters (durationUnit, comparator, gender, resourceType, status, identifier.use,
+  name.use), one short view, no link, no inherited context, no component schema.
+
+## The agent run of requirement 32: not made
+
+Requirement 32 starts the paid run only when the share of requirement 31 is at least 50%. The share is 22.8%, so the run
+was not made. Spend: USD 0.00, against the USD 2 limit. No key was read, exported or printed.
+
+What was prepared and checked at no cost:
+
+- The sample: 300 of the 2,931 questions in proportion to their templates (74 templates), put in a random order before any run, seed 20261204
+  (`random.Random(seed)`: a per-template sample, then a shuffle). The ids are in `results/fhir-agent-sample.tsv`, and the
+  order of the file is the order of the run.
+- The harness, one command: `python -m jsonrag_eval.fhir_agent`. With OPENROUTER_API_KEY unset it raises an error naming the
+  variable; with a dummy value and `--count 0` it builds the client and sends nothing.
+- The stub run, 2 questions end to end (`--model stub --stub-cost 0 --count 2 --limit 2.00`, no key in the environment):
+  score 0.0000 over 2 answered questions of 2; spent USD 0.0000; each question made 1 tool call (`search_options`) and
+  answered `stub`.
+- The cost-limit check (`--stub-cost 0.4 --limit 1.00 --count 5`): score 0.0000 over 1 answered question of 5; spent USD 1.2000
+  of 1.00; stopped by the limit. The second question started at 0.80, below 1.00; its first reply took the spend to 1.20; the
+  loop stopped before another call; questions 3 to 5 never started and every reply's cost was counted.
+
+If the run is ever made (it would need the share to reach 50% first, which needs the hand edits below), the embedder of the
+run is the stub, because every view of the derived mapping is the entry's pointer and a ranking carries no information.
+
+## The mapping fields that needed hand edits
+
+### Postman
+
+None was made. The derived mapping was scored as written, and it passed. What it lacks or differs in against the hand-made
+reference, by reading both mappings:
+
+- Unit types. Both name the request node by the same path, `$..item[?@.request]`, and the folder node by `$..item[?@.item]`
+  (the derived names are `item` and `item_group`, the reference's `request` and `folder`). The reference adds a third,
+  `collection` at `$`, which the derived mapping has not.
+- Inherited context. The reference inherits the nearest `auth` down to a request (`inherited_context`, mode `nearest`). The
+  derived mapping has none.
+- Views. The reference writes three views by hand: terse (name, method, url), descriptive (the collection title from the root
+  document, name, method, url, the three description fields, the query keys with a prefix) and full (name and the unit's JSON
+  without `response`, `event` and two exporter ids). The derived views are `name`, `name_and_prose` (the name and the text found
+  at `$..content`, `$..body`, `$..description`, `$..raw`, `$..name`, `$..query`) and `unit` (the whole unit's JSON). They carry
+  no method and no collection title as such, and `unit` omits nothing.
+- Header and stub line. The reference's `render_header` and `stub_line` carry method and name (and the url); the derived
+  ones carry the name, and the stub line the first 20 words of `$..content`.
+- Document card. The reference has 7 fields with plain labels and a trim; the derived card has 22 fields (a value per
+  `info` key, a count and a tally per path found in the samples) and 13 trims.
+- Filter keys. The derived list has 10 (disabled, hostOnly, httpOnly, method, mode, secure, session, system, tunnel, type);
+  the reference has 6 (method, mode, type, disabled, listen, protocol). The derived list lacks `listen` and `protocol` and adds
+  six the reference does not list (hostOnly, httpOnly, secure, session, system, tunnel).
+- Text keys. The derived list is body, content, description, name, query, raw; the reference's is name, description, content,
+  raw, key, value. The derived mapping lacks `key` and `value`.
+- Version check. The reference has a `version` entry (the path `$.info.schema` and the pattern it accepts). No derived mapping
+  has one (requirements 10 and 48).
+- Tools. The derived tools are `find_item` and `get_item` with 13 closed-value filters; the reference's are `find_requests`
+  and `get_request` with one filter, `method`.
+
+None of these is a hand edit made for this test. They are the differences a reader would have to close to make the derived
+mapping equal to the reference; the measured gap between the two on the 200 queries is 0.50 points on hybrid.
+
+### FHIR
+
+None was made, by the rule of requirement 49. The fields the command never writes, which are the hand edits to list:
+
+- Links: `Observation.encounter` (to Encounter), `Observation.specimen` (to Specimen), `Observation.hasMember` and
+  `partOf`, `MedicationRequest.medicationReference` (to Medication), `Encounter.partOf`, `Encounter.location.location` (to
+  Location). Each is a reference the derive command never writes into a mapping.
+- A unit type for each resource type. The derived mapping has one, `bundle_entry`, with `resourceType` as a closed filter, so
+  an Observation and an Encounter are the same kind of unit.
+- Places that tell `Observation.valueQuantity.value` from `referenceRange.low.value` and `high.value`, and
+  `Encounter.period.start` from `Encounter.location.period.start`. The derive command names a place by its datatype
+  (`Quantity.value`, `Period.start`, `Coding.display`), so one place conflates a resource's own value with a range bound or a
+  nested period.
+
+## The findings of docs/FINDINGS.md, one by one (requirement 33)
+
+Tested on Postman, with the local embedder, at no cost. The rules were fixed before any arm ran: "X does not help" held when
+X is not more than 3 points above; a view number moves only when another number is at least 3 points above the derived one.
+
+| finding | status | evidence |
+| --- | --- | --- |
+| F1 truncating operation units to 512 tokens did not hurt | not tested | no truncation arm was run |
+| F2 finer schema units retrieve worse than schema-blind chunking | not tested | no leaf-unit or splitter arm was run |
+| F3 hybrid adds nothing over dense | held | derived: hybrid 0.9125 against dense 0.9175, -0.50 points (interval -2.50 to +1.00); reference: 0.9175 against 0.9275, -1.00 point (interval -3.00 to +1.00); hybrid is not above dense on either mapping |
+| F4 a breadcrumb does not help | held by the rule, with a note | hybrid 0.9375 against 0.9125, +2.50 points (interval -0.50 to +5.50); dense 0.9275 against 0.9175, +1.00 point (interval -2.00 to +4.00); both under 3 points, but the hybrid interval reaches above 3, so a larger gain is not excluded |
+| F5 filtering before retrieval lowers recall | not tested | no filter-first arm was run |
+| F6 the embedding model reorders the winning configuration | not tested | one embedder (bge-base-en-v1.5) |
+| F7 serialization format does not matter; references do | not tested | no assembly run |
+| F8 tools make the agent worse than injected context | not tested | the agent run was not made |
+| F9 the reply parser decides which agent design wins | not tested | the agent run was not made |
+| F10 on small specs retrieval ties pasting the whole spec | not tested | no whole-spec arm |
+| F11 pointers hurt a reader but help an agent | not tested | the agent run was not made |
+| F12 Claude's tokenizer counts about 1.58x o200k_base | not tested | no frontier-model call |
+
+The views of requirement 6, also tested on Postman: the short view alone, at 64, 128 and 32 tokens, against the three views the
+derive command writes. Hybrid 0.9025, 0.9025 and 0.8950 against 0.9125: -1.00, -1.00 and -1.75 points (intervals -4.25 to
++2.25, -4.25 to +2.25, -5.25 to +1.75). Dense 0.8850, 0.8825 and 0.8800 against 0.9175. No short-view number is above the
+three views, let alone 3 points above: the view numbers STAY. At 64 tokens the short view is below the three views on 5
+collections, above on 4, and nets -1 point; no collection points to a number to move. The breadcrumb arm is P1's long level
+carried to Postman: the collection title, the names of the enclosing units, the unit's own name and its pointer, put before
+each of the three view texts.
+
+Because no view number changed, `src/jsonrag/derive.py` was not touched: `git diff a6f9588 HEAD -- src` is empty.
+
+## Requirement 47: where component schemas hold the best score
+
+Measured count: on 13 of 24 single OpenAPI 3.0 specs the rule picks the component schema; on the other 11 the best score
+is the path item's and the operation is at 98.4% to 99.8% of it. Nothing is tuned for the 13.
+
+The check, made here from `/home/sahil/projects/json-rag/.epf3/oneshot/epic-132.band/single_specs.tsv` (read only; 24
+lines, four columns: the file, the best score, the type that holds it, and the operation's share of that best score): 13
+lines name `Schema` as the best type and 11 name `PathItem`. On the 11 PathItem lines the operation's share runs from 0.9844
+(conjur) to 0.9977 (codesearch.debian.net), which is 98.4% to 99.8%; every one is at or above the 97% of requirement 46, so on
+those 11 the rule picks the operation. On the 13 Schema lines the highest operation share is 0.837 (anchore), below 97%, and 2
+lines (driveactivity, entitlement.marketplace) record no operation at all; so the 97% does not move a Schema line either, and
+the component schema is what the rule picks, which is the case the adapter guide states as one where the rule is wrong. The
+file names no script that made it (the three scripts beside it make `out.json` and `window.json`); the check here reads the
+file's own numbers and does not re-run a measurement.
+
+The picks of the derive command on the seven tuned formats at the 97% (from `out.json`): Postman `item`; CycloneDX
+`component`; SARIF `result` and `reportingDescriptor`; OpenAPI 3.0 `Operation`, as a sibling; AsyncAPI 2.6 `message`;
+GitHub Actions `normalJob`; dbt `$.nodes.*`. They are unchanged by the Postman screen: no view number moved, and
+`src` is the same at this head as at a6f9588 (`git diff a6f9588 HEAD -- src` is empty; the merge of #138's final head,
+8d5320d, brought tests and the adapter guide only).
+
+## Look at these first
+
+1. The derive command conflates on FHIR. It writes one unit type for the whole Bundle (`bundle_entry`), and it names a place by
+   its datatype, so `Quantity.value`, `Period.start` and `Coding.display` are each one place for all resource types. That is
+   the first reason the FHIR share is low, and it is the first thing a later round would change.
+2. The core refuses 8 of the 94 patient Bundles: they hold more units than its cap of 13,524. Those 8 Bundles' questions
+   count as refused, not right (the refused bucket is 270 questions, 9.2%).
+3. One patient's Bundle fails validation under the derived mapping, though three others derived and validated: a string value
+   holding a no-break space that the FHIR schema's string pattern refuses. The refused bucket is those 9 Bundles' questions:
+   251 over the cap and 19 failing validation, 270 in all.
+4. The 670 not-scripted questions are the script's gap, not the mapping's: a script that translated the encounter-period
+   templates, the two-selection templates and the maximum, minimum and average templates would move them into the
+   expressed or the not-expressed bucket. Even if all of them were right, the share would be 46.4%.
+5. The Postman pass is by a point difference of -0.50, and the hybrid interval's low end is -3.00, on the margin. The
+   breadcrumb result (+2.50 on hybrid, interval to +5.50) is the one the margin leaves open.
+
+## Proposals, not filed
+
+The run's rulings file asks for no new tickets. These are listed here for the person who reads this report.
+
+1. Proposed, not filed: the derive command names places by datatype, so `Quantity.value`, `Period.start` and `Coding.display`
+   conflate on FHIR.
+2. Proposed, not filed: the core's units cap (13,524) refuses 8 of the 94 patient Bundles.
+3. Proposed, not filed: the one Bundle that fails validation under the derived mapping (a string pattern in the FHIR
+   schema that a real value breaks); the command should say so, or the mapping should not carry the pattern.
+4. Proposed, not filed: the embedding test of the heavy-setup CPU limit,
+   `tests/embedding/test_embedding_batches_by_length.py::test_each_row_is_the_vector_its_text_gets_embedded_alone[lengths-alternating-over-several-batches]`,
+   is intermittent (47.9 CPU seconds in a parallel run and 32.4 serially against a limit of 30 at the baseline; green earlier
+   the same day on the same code). It is a pre-existing failure and this ticket does not reach it (rulings, Part 2 item 1).
+
+## Commands and numbers
+
+Times are measured on this machine's CPU, which was strained and shared: the header line of `screen2.log` reads "load 18.3 on
+12 cores, 5.1 GB available". Times are therefore long, and a quiet machine would be shorter.
+
+- Postman screen (all six arms, through `epf3-slot --slots 1`):
+  `uv run --frozen python -m jsonrag_eval.postman_transfer --corpus <checkout>/eval/corpus/data --metaschema <probes>/probe/meta/postman.json --cache <cache dir> --output <results dir>`
+  (one command runs the six arms: reference, derived, derived-short-64, derived-short-128, derived-breadcrumb,
+  derived-short-32). In the corrected run, from `screen2.log`: reference 96 s, derived 1626 s, derived-short-64 69 s, derived-short-128
+  55 s, derived-breadcrumb 1829 s, derived-short-32 40 s. The reference arm of the first, discarded run took 2129 s of
+  embedding on the strained shared machine; its embedding cache was reused by the corrected run, which is why its reference
+  arm took 96 s.
+- Hand check: a scratch script re-scored 40 scorings on the derived arm from the screen's cache; 124 cache files before and
+  after.
+- Derive on FHIR, once, source head 8d5320dbdfc6a6f245d1d47a6104302c1a508e7a:
+  `uv run --frozen python -I -m jsonrag.derive <probes>/fhir/schema/fhir.schema.json docs/research/generalization/results/fhir-derived.mapping.json <3 patient Bundles>`
+  through `epf3-slot --slots 1`: exit 0, 33 s (22:19:20Z to 22:19:53Z), 7,909 bytes. Samples: the first 3 patient ids in sorted
+  order (a rule fixed before the run), with 1,946, 9,515 and 1,510 patient-linked resources. `git diff 8d5320d -- src/jsonrag/derive.py`
+  is empty after the derive.
+- Scripted FHIR test, through `epf3-slot --slots 1`:
+  `uv run --frozen python -I -m jsonrag_eval.fhir_transfer --zip <probes>/fhir/data/demo.zip --questions <probes>/fhir/q/qa.csv --metaschema <probes>/fhir/schema/fhir.schema.json --mapping docs/research/generalization/results/fhir-derived.mapping.json --work <scratch> --output <scratch> --shard 0/1`
+  then `--summarise`; 22:30Z to 22:50Z (about 20 minutes). Two earlier runs, at 22:28Z and 22:29Z, were killed by a script
+  fault (the gold of a Specimen's time, a missing display); no number of them is used. A refactor commit was re-checked on the
+  50 questions of shard 7/50: 0 buckets differ from the full run.
+- Agent harness, no cost: the 2-question stub run and the cost-limit check above.
+- Static and scoped checks of the three rounds: `ruff format --check eval/src/jsonrag_eval` (16 files already formatted) and
+  `ruff check` (all checks passed); a serial scoped pytest run of the files the radius selector named and the always-run
+  tests (round B: 44 passed in 1.86 s). No wide run.
+
+## Files
+
+- Harness: `eval/src/jsonrag_eval/postman_transfer.py`, `fhir_transfer.py`, `fhir_agent.py`, `agent_run.py`,
+  `scripted_questions.py`.
+- Results: `docs/research/generalization/results/` (`postman-transfer.md` with its comparisons, per-collection, per-query and
+  hand-check files and `postman-derived.mapping.json`; `fhir-derived.mapping.json`, `fhir-transfer-summary.txt`,
+  `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`). They hold ids, templates, counts
+  and reasons; no collection text and no patient row.
+- Measurements for requirement 47: `.epf3/oneshot/epic-132.band/` (single_specs.tsv, out.json, window.json and their scripts), not
+  committed.
