@@ -52,7 +52,8 @@ Modules are listed at module level, not file level.
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
-  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one), writes the
+  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, and the fields of a
+  component schema that nothing else uses, which `schema_fields` selects), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
   writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
@@ -61,16 +62,16 @@ Modules are listed at module level, not file level.
   from the cache but kept only in memory), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
-  not fit) into a `Context` that `retrieve` returns; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
+  not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
 groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `tools` the tool specs a
-  surface wraps (the measured set, P3's four tools under the mapping's names, and the schema set of search, get, expand, list_values and
+  surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
-  hand-written OpenAPI mappings; `schemas/` the exported JSON Schema of each
+  hand-written OpenAPI mappings and the Kubernetes CRD mapping; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean

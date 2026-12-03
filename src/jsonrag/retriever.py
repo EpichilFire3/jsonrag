@@ -114,6 +114,7 @@ class Retriever:
             self._ranking: Ranking = ranking
             self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
             self._primary = self._renderer.list_primary()
+            self._types = [self._renderer.units[pointer].type for pointer in self._primary]
             with _log_duration("wrote the view texts"):
                 views = [write_views(self._renderer, pointer) for pointer in self._primary]
             with _log_duration("rendered every primary unit"):
@@ -140,17 +141,26 @@ class Retriever:
             views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
         )
 
-    def retrieve(self, query: str, budget: int | None = None) -> Context:
+    def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
         ranking the retriever was built with. With no budget here or at construction the list is 8,000 tokens and the
         card sits outside it; with one it caps the whole text, results that do not fit become stubs and the
-        lowest-ranked are dropped when stubs for all of them do not fit. Raises ValueError for a budget below the card
-        plus the separator and the stub of the first-ranked result."""
+        lowest-ranked are dropped when stubs for all of them do not fit. Units of every primary type are ranked
+        together, or with `types` those of the types named only. Raises ValueError for a type that is not a primary
+        unit type of the mapping, and for a budget below the card plus the separator and the stub of the first-ranked
+        result. A type with no unit in the document ranks nothing."""
         budget = self._budget if budget is None else budget
-        ranked = [(self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP)]
+        among = None
+        if types is not None:
+            wanted = self.adapter.mapping.require_primary(types)
+            among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
+        ranked = [
+            (self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP, among)
+        ]
         if budget is not None and budget < (minimum := find_minimum(self._renderer, self._card_tokens, ranked)):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
-        return assemble(self._renderer, self.card, ranked, budget, is_large=len(self._primary) > SMALL_MAX_UNITS)
+        size = len(self._primary) if among is None else len(among)
+        return assemble(self._renderer, self.card, ranked, budget, is_large=size > SMALL_MAX_UNITS)
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
