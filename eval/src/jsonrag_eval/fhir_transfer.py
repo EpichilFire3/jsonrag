@@ -180,16 +180,20 @@ def classify(question: Question, mapping: Mapping) -> Plan:
     if question.table in ("admissions", "icustays") or "length" in text or "unit_count" in text:
         raise NotScripted("encounter periods: a Period.start key also matches the location periods inside the unit")
     family = FAMILIES[question.table]
-    fields: dict[str, object] = {
-        "family": family,
-        "labels": question.labels,
-        "route": question.route,
-        "compare": question.compare,
-        "nth": question.nth,
-        "window": question.window,
-    }
+
+    def plan(kind: Kind) -> Plan:
+        return Plan(
+            kind=kind,
+            family=family,
+            labels=question.labels,
+            route=question.route,
+            compare=question.compare,
+            nth=question.nth,
+            window=question.window,
+        )
+
     if question.table == "patients":
-        return Plan(kind="gender", **fields)  # type: ignore[arg-type]
+        return plan("gender")
     if re.search(r"\[sort\]|\[unit_average\]|change in|\[comparison\] than the|time_filter_exact2", text):
         raise NotScripted("two selections or a computed series")
     if "[agg_function]" in text:
@@ -210,7 +214,7 @@ def classify(question: Question, mapping: Mapping) -> Plan:
         raise NotScripted("answer form not translated")
     if kind in ("time", "value", "name") and question.nth is None:
         raise NotScripted("no first or last in the question")
-    return Plan(kind=kind, **fields)  # type: ignore[arg-type]
+    return plan(kind)
 
 
 class NotScripted(Exception):
