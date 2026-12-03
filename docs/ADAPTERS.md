@@ -71,9 +71,9 @@ The unit rule, in short. A candidate is an object form the metaschema declares t
 or that two or more sibling keys of one object declare alike (as `get` and `post` declare an operation), and that occurs
 at least twice within some sample. The forms of one place are one type, unless a form holds the nodes of another form of
 its place (a Postman folder holds requests): that form is a non-primary type of its own. A type's score is the mean over
-the samples of its share of the bytes and its share of the prose. A type that sibling keys declare is picked when it
-scores within 97% of the best (the object that holds those keys always scores a little more, by its own keys);
-otherwise the most numerous list or map member within 90% of the best is picked. Samples in which
+the samples of its share of the bytes and its share of the prose. A type that sibling keys declare is picked when its
+score is at least 97% of the best, the one with the best score if several do (the object that holds those keys always
+scores a little more, by its own keys); otherwise the most numerous list or map member within 90% of the best is picked. Samples in which
 the picked types hold under 10% of the bytes are pooled again and the rule repeats, which is how one metaschema gets
 several primary types, at different places. The 90%, the 97%, the 10% and the two halves are tuned on seven formats
 only (Postman 2.1, CycloneDX, SARIF, OpenAPI 3.0, AsyncAPI 2.6, GitHub Actions, dbt), never on the format you are
@@ -100,6 +100,13 @@ is for a mapping that builds and ranks badly.
   a descendant path over both keys, or stops when that selects other nodes. AsyncAPI: `$.components.messages[*]` misses a message written inline in a channel.
 - Instead: add the sample that shows the place and derive again, or edit the path (a longer or a descendant path). The
   trade-off is a path that a later sample can break; the command only checks the samples it was given.
+- Also wrong when: component schemas hold the best score of the samples. The rule then picks the component schema, with or
+  without the 97% sibling share. Measured: it does so on 13 of 24 single OpenAPI 3.0 specs. The unit rule's list of picks says
+  "operation" for OpenAPI 3.0 because the score is a mean over the samples and one of the two tuning samples has no
+  component schemas. Nothing is tuned for this case, and the rule is not changed for it.
+  Tell: the derived primary type is the schema definition, not the unit a reader asks about.
+  Instead: give samples that inline their schemas beside the others, or set the primary unit type by hand. The trade-off
+  is that a hand-set type is yours to keep right: no later derive run corrects it.
 
 **`unit_types[*].display_name`.**
 - Picks: the key when the unit sits in a name map, else the declared string present in at least 90% of the units whose
