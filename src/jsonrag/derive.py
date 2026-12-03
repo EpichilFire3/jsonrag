@@ -89,9 +89,12 @@ _BARE = Adapter(
 def _read_sample(path: Path, metaschema: dict[str, JsonValue]) -> Sample:
     name = str(path)
     try:
-        parsed = parse(path, _BARE.mapping)
+        documents = parse(path, _BARE.mapping)
     except (LoadError, CapError, OSError) as error:
         raise DeriveError(f"sample {name} cannot be read: {error}") from error
+    if len(documents) > 1:
+        raise DeriveError(f"sample {name} is a stream of {len(documents)} documents; a stream is not a sample")
+    (parsed,) = documents
     try:
         validate(parsed, metaschema, _BARE, strict=False)
     except DocumentRefused as error:
