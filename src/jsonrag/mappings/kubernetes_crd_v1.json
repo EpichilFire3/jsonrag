@@ -1,0 +1,33 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "crd_version": {
+      "path": "$.spec.versions[*]",
+      "display_name": [
+        {"kind": "values", "path": "$.spec.names.kind", "root": "document"},
+        {"kind": "values", "path": "$.name"}
+      ]
+    },
+    "field": {}
+  },
+  "primary_unit_type": "field",
+  "views": {
+    "name": [{"kind": "display_name"}]
+  },
+  "document_card": {
+    "fields": [
+      {"kind": "values", "label": "Kind", "path": "$.spec.names.kind"},
+      {"kind": "count", "label": "Fields", "unit_type": "field"}
+    ]
+  },
+  "render_header": [{"kind": "display_name"}],
+  "stub_line": [{"kind": "display_name"}],
+  "name_map_keys": ["properties"],
+  "filter_keys": ["type", "format", "enum", "required", "deprecated"],
+  "text_keys": ["description", "title"],
+  "component_schemas": {
+    "paths": ["$.spec.versions[*].schema.openAPIV3Schema"],
+    "field_units": "field"
+  },
+  "tools": {"find": "find_fields", "get": "get_field", "filters": {}}
+}
