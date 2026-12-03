@@ -10,22 +10,31 @@ own metaschema, mapping and retriever class; no code is shared by family.
 metaschema (the OAS 3.1 schema for an OpenAPI 3.1 document). Metaschemas have versions (OpenAPI 3.0, 3.1) and are written
 in a JSON Schema draft. Not a component schema.
 
+**Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
+values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
+value's datatype is the one its place declares. Not a pointer, which locates a node in a document.
+
+**Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
+declared types fill real documents; it never declares a datatype.
+
+**Document set.** Several documents of one metaschema that one retriever indexes together: a list of files or the
+documents of a YAML stream. A result names its document and its pointer.
+
 **Component schema.** A schema that lives inside a document, such as an entry of OpenAPI's `components/schemas` or
 Swagger 2.0's `definitions`. Never called a schema alone, and never a metaschema.
 
 **Adapter.** The knowledge a retriever needs about one metaschema: a mapping (unit types and the primary unit
 type, view recipes, inherited context, document card, render header and stub line, name-map keys, filter keys and leaf
 classes) plus methods that read it and that a subclass may override. A hand-written adapter's mapping is written by hand;
-a derived adapter's mapping is generated from its metaschema. A retriever class is a metaschema bound to an adapter, at
-codegen. Nothing outside an
-adapter contains family-specific rules.
+a derived adapter's mapping is generated from its metaschema and sample documents. A retriever class is a metaschema
+bound to an adapter, at codegen. Nothing outside an adapter contains family-specific rules.
 
 **Unit.** A subtree of a source document that the system treats as one retrievable thing, rooted at
 a node of a declared unit type (an operation, a component schema, a Postman request). Identified by
 document URI plus RFC 6901 JSON Pointer into the original document, never into a converted copy.
 
-**Primary unit type.** The unit type an adapter names as what retrieval ranks by default: the operation for OpenAPI, the
-request for Postman. Size-dependent rules (such as the list's division rule) count units of this type.
+**Primary unit type.** A unit type an adapter names as what retrieval ranks by default: the operation for OpenAPI, the
+request for Postman. A mapping can name several, ranked together. Size-dependent rules (such as the list's division rule) count units of this type.
 
 **Unit record.** The structured description of one unit: id, type, display name, version, parent and
 children, filterable values, text values and other values (each keyed by path relative to the unit
@@ -120,7 +129,7 @@ value sets and counts, the datatypes, and the sorts.
 count marker and references as inline stubs. Well-formed and hierarchical; several matches in one unit share one tree.
 
 **Adapter manifest.** The file listing the retriever classes a project needs: per entry, the class name, its metaschema
-and its mapping source (a hand-written mapping file, or "generate").
+and its mapping file, hand-written or derived.
 
 **Codegen.** The one step that reads an adapter manifest and writes a retriever class per entry. Binding happens here,
 never at runtime.
@@ -133,6 +142,12 @@ the expected type (the string "false" where a boolean belongs), or the omission 
 (it is not supposed to exist). A document whose only errors are coercible is built, each coercion recorded as a
 diagnostic; any other error refuses the document. Component schemas, where the metaschema is known to hold them, are
 validated as JSON Schemas under the same rule.
+
+**Link.** A reference a document makes without `$ref`: by an id, a name-map key or a position in a list. The mapping declares
+it, and it becomes an edge.
+
+**Fix.** A change the product proposes for a failure that is not coercible: the omission of an optional key or of a list item whose
+value is not allowed. The caller approves it for one build. Not a coercion, which runs without approval.
 
 **Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) that a
 retriever emits from its adapter and document, values inlined as enums only for fields with few distinct values, the rest discoverable through list_values. Two sets: measured (P3's
