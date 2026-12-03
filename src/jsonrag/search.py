@@ -217,6 +217,11 @@ def _find_pointer(match: JSONPathMatch) -> str:
         return node.obj.pointer
     first = below.pop()
     pointer = node.obj.pointer_of(first if isinstance(node.obj, _Dict) else int(first))
+    if not below and not isinstance(match.obj, dict | list):  # a reference that ends at a scalar shows only the scalar
+        member = resolve(node.obj.view.document, pointer)
+        chain = follow_references(node.obj.view.document, member) if isinstance(member, dict) else None
+        if chain is not None and chain[0] is not None:
+            return chain[0]
     return pointer + "".join(f"/{escape(str(part))}" for part in reversed(below))
 
 
