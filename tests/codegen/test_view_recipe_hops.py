@@ -6,9 +6,17 @@ the second reference. The view texts are read from a recording embedder, the ext
 tests/retriever/test_view_text_limits.py reads them.
 """
 
+import importlib.util
 import json
+from pathlib import Path
 
-from matching_fixtures import RecordingEmbedder
+# tests/retriever is on the path only when that directory was collected first, so the shared module is loaded by file.
+_SPEC = importlib.util.spec_from_file_location(
+    "retriever_matching_fixtures", Path(__file__).parent.parent / "retriever" / "matching_fixtures.py"
+)
+_MATCHING_FIXTURES = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_MATCHING_FIXTURES)
+RecordingEmbedder = _MATCHING_FIXTURES.RecordingEmbedder
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 SUPPLIED = {
