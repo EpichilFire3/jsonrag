@@ -284,17 +284,10 @@ def test_size_rule_counts_primary_units_over_the_set(specs):
     together = OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
     # Behaviour 13: the size rule counts 120 primary units over the set, not the 60 of either document. Under the
     # rule for few units the top result keeps its whole render (1,000 tokens of reference); under the rule for many
-    # units it gets an equal share of the 8,000-token list (800 tokens), so the reference is cut and marked omitted.
-    assert (alone.pointers[0], hello(1000) in alone.text, "$omitted" in alone.text) == (
-        "/paths/~1second/get",
-        True,
-        False,
-    )
-    assert (together.pointers[0], hello(1000) in together.text, "$omitted" in together.text) == (
-        "specs/second.json#/paths/~1second/get",
-        False,
-        True,
-    )
+    # units it gets an equal share of the 8,000-token list (800 tokens), so the 1,000-token reference is not shown
+    # whole. The spec states no marker for a reference cut by the share, so only the reference's text is observed.
+    assert (alone.pointers[0], hello(1000) in alone.text) == ("/paths/~1second/get", True)
+    assert (together.pointers[0], hello(1000) in together.text) == ("specs/second.json#/paths/~1second/get", False)
 
 
 def describe_crate_chain():
