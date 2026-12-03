@@ -34,8 +34,9 @@ class Part:
     table: LeafTable
     card: str
 
-    def locate(self, pointer: str) -> str:
-        """The RFC 6901 pointer, a `$ref`'s `#` fragment read as one, checked to name a node of the document."""
+    def locate(self, pointer: str, given: str | None = None) -> str:
+        """The RFC 6901 pointer, a `$ref`'s `#` fragment read as one, checked to name a node of the document. In a set
+        `given` is the id the caller wrote, which an error quotes with the document it looked in."""
         located = pointers.read_pointer(pointer)
         try:
             pointers.resolve(self.document, located)
@@ -56,7 +57,10 @@ class Part:
                 if omitted
                 else str(error)
             )
-            raise ValueError(f"pointer {pointer!r} names no node of the document: {reason}") from error
+            where = "the document" if given is None else f"the document {self.name!r}"
+            raise ValueError(
+                f"pointer {pointer if given is None else given!r} names no node of {where}: {reason}"
+            ) from error
         return located
 
 
@@ -113,7 +117,7 @@ class DocumentSet:
     def locate(self, text: str) -> tuple[Part, str]:
         """The part and the pointer of an id that names a node. Raises ValueError for any other."""
         part, pointer = self.read_id(text)
-        return part, part.locate(pointer)
+        return part, part.locate(pointer, text if self.is_set else None)
 
     def wrap(self, part: Part, result: Result) -> Result:
         """The result as the retriever returns it: its pointer and the references it left closed carry the document, in
