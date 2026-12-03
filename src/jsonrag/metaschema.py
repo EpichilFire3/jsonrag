@@ -2,8 +2,9 @@
 
 import json
 from collections.abc import Iterator
-from functools import cache
+from functools import cache, cached_property
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urldefrag, urljoin, urlsplit
 
 from attrs import evolve
@@ -12,9 +13,9 @@ from jsonschema.exceptions import SchemaError, ValidationError
 from jsonschema.validators import validator_for
 from jsonschema_specifications import REGISTRY
 from pydantic import JsonValue
-from referencing import Registry, Resource
+from referencing import Registry, Resource, Specification
 from referencing.exceptions import Unresolvable
-from referencing.jsonschema import DRAFT202012, Schema
+from referencing.jsonschema import DRAFT202012, Schema, specification_with
 
 _BUNDLED = Path(__file__).with_name("metaschemas")
 
@@ -31,7 +32,8 @@ def load_bundled() -> dict[str, dict[str, JsonValue]]:
 
 
 def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
-    """The bundled metaschema with this $id, else the file of this name, relative to directory."""
+    """The bundled metaschema with this $id, else the file of this name, relative to directory, which remembers where it
+    was read from (`Metaschema`)."""
     bundled = load_bundled()
     if schema := bundled.get(name.removesuffix("#")):
         return schema
@@ -49,14 +51,21 @@ def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
         raise MetaschemaError(f"{name!r} is nested deeper than the recursion limit") from error
     if not isinstance(schema, dict):
         raise MetaschemaError(f"{name!r} does not hold a JSON object")
-    return schema
+    return Metaschema(schema, name, directory)
 
 
-def _resource(schema: dict[str, JsonValue]) -> Resource[Schema]:
-    """The schema as a resource. referencing lists a list under dependencies (property names) as a subresource and
-    fails on it, and on any other subschema that is not an object or a boolean."""
-    dialect = schema.get("$schema", "")
-    specification = DRAFT202012.detect(schema) if isinstance(dialect, str) else DRAFT202012
+def read_specification(dialect: str | None) -> Specification[Schema]:
+    """The specification of a dialect; a dialect that is no draft of JSON Schema is read as 2020-12, which the
+    bundled metaschemas build on."""
+    return specification_with(dialect, default=DRAFT202012) if dialect else DRAFT202012
+
+
+def read_resource(schema: dict[str, JsonValue], dialect: str | None = None) -> Resource[Schema]:
+    """The schema as a resource, read under its own `$schema` and else under `dialect`. referencing lists a list under
+    dependencies (property names) as a subresource and fails on it, and on any other subschema that is not an object
+    or a boolean."""
+    own = schema.get("$schema", "")
+    specification = read_specification(dialect).detect(schema) if isinstance(own, str) else read_specification(dialect)
     subresources_of = specification.subresources_of
     return evolve(
         specification,
@@ -67,27 +76,84 @@ def _resource(schema: dict[str, JsonValue]) -> Resource[Schema]:
 @cache
 def bundled_registry() -> Registry[Schema]:
     """The drafts and the bundled metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
-    return REGISTRY.with_resources((uri, _resource(schema)) for uri, schema in load_bundled().items())
+    return REGISTRY.with_resources((uri, read_resource(schema)) for uri, schema in load_bundled().items())
+
+
+class Frame(NamedTuple):
+    """Where a schema sits for the references inside it: the base URI they resolve against, the file it is in (a path
+    from the metaschema's directory, which a reference to a file is read from) and the dialect that file is read under."""
+
+    base: str
+    file: str
+    dialect: str | None
+
+    def enter(self, schema: dict[str, JsonValue]) -> "Frame":
+        """The frame inside the schema: its own `$schema` replaces the dialect and its `$id` (`id` before draft 6) is
+        joined to the base. A relative one also moves the file, since it is relative to where the file was read from."""
+        own = schema.get("$schema")
+        dialect = own if isinstance(own, str) else self.dialect
+        identifier = (
+            read_resource(schema, dialect).id() if isinstance(schema.get("$id", schema.get("id")), str) else None
+        )
+        if not identifier:
+            return Frame(self.base, self.file, dialect)
+        is_relative = not urlsplit(identifier).scheme
+        return Frame(
+            urljoin(self.base, identifier), urljoin(self.file, identifier) if is_relative else self.file, dialect
+        )
+
+
+class Reading(NamedTuple):
+    """What reading a local metaschema's references found: a registry that resolves them, and every local file by its
+    path from the directory, the metaschema itself included."""
+
+    registry: Registry[Schema]
+    files: dict[str, dict[str, JsonValue]]
+    root: Frame
+
+
+class Metaschema(dict[str, JsonValue]):
+    """A metaschema read from a local file, and where it was read from, so that the files it references are found at
+    build as they were at codegen."""
+
+    def __init__(self, schema: dict[str, JsonValue], name: str, directory: Path) -> None:
+        super().__init__(schema)
+        self.name, self.directory = name, directory
+
+    @cached_property
+    def reading(self) -> Reading:
+        return read_references(self.name, self, self.directory)
 
 
 _DRAFT_3 = "http://json-schema.org/draft-03/schema"
 
 
 def _refuse_draft_3(schema: dict[str, JsonValue]) -> None:
-    """Raise MetaschemaError when the file declares JSON Schema draft 3, whose schema-holding keywords the walk lacks."""
-    dialect = schema.get("$schema")
-    if isinstance(dialect, str) and dialect.removesuffix("#") == _DRAFT_3:
-        raise MetaschemaError(f"declares the JSON Schema draft 3 dialect {dialect!r}, which codegen does not accept")
+    """Raise MetaschemaError when the file declares JSON Schema draft 3 anywhere in it, an embedded schema included: the
+    walk lacks its schema-holding keywords."""
+    pending: list[JsonValue] = [schema]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            dialect = node.get("$schema")
+            if isinstance(dialect, str) and dialect.removesuffix("#") == _DRAFT_3:
+                raise MetaschemaError(
+                    f"declares the JSON Schema draft 3 dialect {dialect!r}, which codegen does not accept"
+                )
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
 
 
-def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema]) -> None:
-    """Raise a jsonschema error when schema is not a valid JSON Schema under the dialect it declares."""
-    dialect = schema.get("$schema")
+def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema], inherited: str | None = None) -> None:
+    """Raise a jsonschema error when schema is not a valid JSON Schema under the dialect it declares, or else under the
+    one of the file that references it."""
+    dialect = schema.get("$schema", inherited)
     if dialect is None:
         Draft202012Validator.check_schema(schema)
     elif not isinstance(dialect, str):
         raise ValueError(f"$schema is not a string: {dialect!r}")
-    elif (draft := validator_for(schema, default=None)) is not None:  # pyright: ignore[reportArgumentType] - None is accepted
+    elif (draft := validator_for({"$schema": dialect}, default=None)) is not None:  # pyright: ignore[reportArgumentType] - None is accepted
         draft.check_schema(schema)
     elif meta := load_bundled().get(dialect.removesuffix("#")):
         for error in Draft202012Validator(meta, registry=registry).iter_errors(schema):
@@ -137,52 +203,65 @@ def _subschemas(schema: dict[str, JsonValue]) -> Iterator[dict[str, JsonValue]]:
             yield from (each for each in value.values() if isinstance(each, dict))
 
 
-def _check_references(name: str, schema: dict[str, JsonValue], directory: Path) -> None:
-    """Raise MetaschemaError for the first reference that is neither bundled nor a readable local file.
+def read_references(name: str, schema: dict[str, JsonValue], directory: Path) -> Reading:
+    """The registry that resolves every reference of a local metaschema, and the files it reads. Raises MetaschemaError
+    for the first reference that is neither bundled nor a readable local file.
 
-    A relative reference is a path from the file that makes it (RFC 3986, 5.1.3), so it is read from there. Every
-    local file reached is walked too, and so is every target of a reference, wherever it sits in its file.
+    A reference resolves against the base URI of the schema that holds it (the `$id` of the file, else the empty
+    base), and a reference to a file is read from the path that same reference gives from the referencing file
+    (RFC 3986, 5.1.3): the two differ when a file states an absolute `$id`, as CycloneDX's do. A file that declares no
+    dialect is read under the dialect of the file that references it. Every local file reached is walked too, and so is
+    every target of a reference, wherever it sits in its file.
     """
-    root = _resource(schema)
-    base = urljoin(name, root.id() or "")
-    registry = bundled_registry().with_resource(base, root)
+    root = Frame("", name, None).enter(schema)
+    registry = bundled_registry().with_resource(root.base, read_resource(schema))
     trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_bundled())
+    files = {name: schema}
+    frames = {root.base: root}
+    roots = {id(schema)}
     seen: set[tuple[str, str]] = set()
-    pending = [(schema, base)]
+    pending = [(schema, root)]
 
-    def resolve(reference: str, base: str) -> Schema:
+    def resolve(reference: str, frame: Frame) -> Schema:
         nonlocal registry
         try:
-            return registry.resolver(base_uri=base).lookup(reference).contents
+            return registry.resolver(base_uri=frame.base).lookup(reference).contents
         except Unresolvable as error:
-            uri = urldefrag(urljoin(base, reference)).url
-            if type(error) is not Unresolvable or urlsplit(uri).scheme:  # a missing resource, not a missing part of one
+            uri = urldefrag(urljoin(frame.base, reference)).url
+            path = urldefrag(reference).url
+            if (
+                type(error) is not Unresolvable or not path or urlsplit(path).scheme
+            ):  # a missing resource, not a missing part of one
                 raise
-            reached = load_metaschema(uri, directory)
+            file = urljoin(frame.file, path)
+            reached = load_metaschema(file, directory)
             try:
                 _refuse_draft_3(reached)
-                _check_dialect(reached, registry)
+                _check_dialect(reached, registry, frame.dialect)
             except MetaschemaError as failure:  # before ValueError, which it is
-                raise MetaschemaError(f"{uri!r} {failure}") from failure
+                raise MetaschemaError(f"{file!r} {failure}") from failure
             except (SchemaError, ValidationError) as failure:
                 raise MetaschemaError(
-                    f"{uri!r} is not a valid JSON Schema at {failure.json_path}: {failure.message}"
+                    f"{file!r} is not a valid JSON Schema at {failure.json_path}: {failure.message}"
                 ) from failure
             except ValueError as failure:
-                raise MetaschemaError(f"{uri!r} is not a valid JSON Schema: {failure}") from failure
-            registry = registry.with_resource(uri, _resource(reached))
-            return registry.resolver(base_uri=base).lookup(reference).contents
+                raise MetaschemaError(f"{file!r} is not a valid JSON Schema: {failure}") from failure
+            registry = registry.with_resource(uri, read_resource(reached, frame.dialect))
+            files[file] = reached
+            roots.add(id(reached))
+            frames[uri] = Frame("", file, frame.dialect).enter(reached)
+            return registry.resolver(base_uri=frame.base).lookup(reference).contents
 
     while pending:
-        node, base = pending.pop()
-        if isinstance(node.get("$id", node.get("id")), str):
-            base = urljoin(base, _resource(node).id() or "")
+        node, frame = pending.pop()
+        if id(node) not in roots:
+            frame = frame.enter(node)
         for key in _REFERENCES:
             reference = node.get(key)
             if not isinstance(reference, str):
                 continue
             try:
-                contents = resolve(reference, base)
+                contents = resolve(reference, frame)
             except Unresolvable as error:
                 where = "inside the file" if reference.startswith("#") else "neither bundled nor a readable local file"
                 raise MetaschemaError(f"references {reference!r}, which does not resolve: {where}") from error
@@ -192,12 +271,13 @@ def _check_references(name: str, schema: dict[str, JsonValue], directory: Path) 
                 # boolean or number or into a list by a word, and urllib out of a malformed URL
                 message = f"references {reference!r}, which does not resolve: it is not a location in a schema"
                 raise MetaschemaError(message) from error
-            target, fragment = urldefrag(urljoin(base, reference))
+            target, fragment = urldefrag(urljoin(frame.base, reference))
             if (target, fragment) not in seen and target.removesuffix("#") not in trusted:
                 seen.add((target, fragment))
                 if isinstance(contents, dict):
-                    pending.append((contents, target))
-        pending.extend((sub, base) for sub in _subschemas(node))
+                    pending.append((contents, frames.get(target, Frame(target, frame.file, frame.dialect))))
+        pending.extend((sub, frame) for sub in _subschemas(node))
+    return Reading(registry, files, root)
 
 
 def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: Path) -> None:
@@ -212,7 +292,7 @@ def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: P
     try:
         _refuse_draft_3(schema)
         _check_dialect(schema, registry)
-        _check_references(name, schema, directory)
+        read_references(name, schema, directory)
     except (SchemaError, ValidationError) as error:
         raise MetaschemaError(f"{name!r} is not a valid JSON Schema at {error.json_path}: {error.message}") from error
     except MetaschemaError as error:  # before ValueError, which it is
@@ -221,69 +301,3 @@ def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: P
         raise MetaschemaError(f"{name!r} is not a valid JSON Schema: {error}") from error
     except RecursionError as error:
         raise MetaschemaError(f"{name!r} is nested deeper than the recursion limit") from error
-
-
-def _follow_references(
-    registry: Registry[Schema], schema: dict[str, JsonValue], base: str
-) -> Iterator[tuple[dict[str, JsonValue], str]]:
-    """The schema each reference of this one names, with the base URI of its file. A reference the registry cannot
-    resolve names nothing: validation meets the same one and refuses the document."""
-    for key in _REFERENCES:
-        reference = schema.get(key)
-        if isinstance(reference, str):
-            try:
-                contents = registry.resolver(base_uri=base).lookup(reference).contents
-            except Unresolvable:
-                continue
-            if isinstance(contents, dict):
-                yield contents, urldefrag(urljoin(base, reference)).url
-
-
-def _read_base(schema: dict[str, JsonValue], base: str) -> str:
-    return urljoin(base, _resource(schema).id() or "") if isinstance(schema.get("$id", schema.get("id")), str) else base
-
-
-def read_key_types(metaschema: dict[str, JsonValue]) -> dict[str, tuple[str, ...]]:
-    """The JSON types the metaschema allows for each property name, over every schema that declares the property, in the
-    metaschema and in every bundled schema its references reach: a type or a list of types, those of what a reference
-    names, and those of any branch of an allOf, anyOf or oneOf. A name with no declared type is left out."""
-    base = _read_base(metaschema, "")
-    registry = bundled_registry().with_resource(base, _resource(metaschema))
-    found: dict[str, dict[str, None]] = {}
-    visited: set[int] = set()
-    pending = [(metaschema, base)]
-
-    def find_types(schema: dict[str, JsonValue], base: str, path: frozenset[int]) -> list[str]:
-        if id(schema) in path:
-            return []
-        base = _read_base(schema, base)
-        declared = schema.get("type")
-        types = (
-            [declared]
-            if isinstance(declared, str)
-            else [t for t in declared if isinstance(t, str)]
-            if isinstance(declared, list)
-            else []
-        )
-        along = path | {id(schema)}
-        for target, target_base in _follow_references(registry, schema, base):
-            types += find_types(target, target_base, along)
-        for word in ("allOf", "anyOf", "oneOf"):
-            branches = schema.get(word)
-            for branch in branches if isinstance(branches, list) else ():
-                types += find_types(branch, base, along) if isinstance(branch, dict) else []
-        return types
-
-    while pending:
-        schema, base = pending.pop()
-        if id(schema) in visited:
-            continue
-        visited.add(id(schema))
-        base = _read_base(schema, base)
-        properties = schema.get("properties")
-        for name, declaration in (properties if isinstance(properties, dict) else {}).items():
-            if isinstance(declaration, dict):
-                found.setdefault(name, {}).update(dict.fromkeys(find_types(declaration, base, frozenset())))
-        pending.extend((sub, base) for sub in _subschemas(schema))
-        pending.extend(_follow_references(registry, schema, base))
-    return {name: tuple(types) for name, types in found.items() if types}

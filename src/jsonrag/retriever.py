@@ -20,7 +20,7 @@ from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_clos
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
-from jsonrag.metaschema import read_key_types
+from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
@@ -116,16 +116,19 @@ class Retriever:
                 self._renderer.render_primary()
             components = self.adapter.mapping.component_schemas
             self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
+            schema_roots = frozenset(
+                "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                for path in (components.paths if components else ())
+                for match in JSONPATH.finditer(path, self.document)
+            )
+            with _log_duration("placed the values"):
+                placed = read_places(self.metaschema, self.document, components, schema_roots)
             self._table = LeafTable(
                 self.document,
                 units=frozenset(self._renderer.units),
                 name_maps=self._renderer.name_maps,
-                key_types=read_key_types(self.metaschema),
-                schema_roots=frozenset(
-                    "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
-                    for path in (components.paths if components else ())
-                    for match in JSONPATH.finditer(path, self.document)
-                ),
+                placed=placed,
+                schema_roots=schema_roots,
                 declared=self._declared,
             )
         if embedder is None:

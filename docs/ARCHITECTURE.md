@@ -45,7 +45,10 @@ Modules are listed at module level, not file level.
   that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
   and OAS 3.1 metaschemas (`metaschemas/`, with the OpenAPI Initiative's Apache-2.0 notice), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
-  its dialect, which is not draft 3, and every reference in it resolves to a bundled or local file); `codegen` the product's one command-line entry point, which
+  its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
+  file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
+  with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
+  that declares it, walked beside the metaschema; `codegen` the product's one command-line entry point, which
   writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
   equal what it writes; `retriever` the base of every generated class, whose constructor takes a path or the document's text, parses it
   (`document`: the loader's caps, and the text of each number or boolean kept, which the legacy loader drops), checks its
@@ -62,7 +65,7 @@ Modules are listed at module level, not file level.
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
   not fit) into a `Context` that `retrieve` returns; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
-row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
+row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
 groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `tools` the tool specs a

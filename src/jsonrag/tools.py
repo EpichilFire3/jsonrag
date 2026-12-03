@@ -83,7 +83,7 @@ class _Expand(Frozen):
 
 
 class _ListValues(Frozen):
-    key: str = Field(description="A key of search_options.")
+    key: str = Field(description="A key of search_options, or a place of one written <owner>.<key>.")
     prefix: str | None = Field(default=None, description="Only the values that start with it.")
 
 
@@ -240,6 +240,10 @@ def _write_options(options: SearchOptions) -> str:
     so the cap holds for any document."""
     first = [(f"datatypes ({name})", list(found), len(found), "") for name, found in options.datatypes.items() if found]
     first += [
+        (f"places of {key}", [f"{place} ({count})" for place, count in found.items()], len(found), "")
+        for key, found in options.places.items()
+    ]
+    first += [
         (
             f"filter key {key}",
             [f"{value} ({count})" for value, count in list(counts.items())[:TOP_VALUES]],
@@ -377,8 +381,9 @@ class Toolbox:
             (
                 "search_options",
                 (
-                    "List the filter keys with their values, the other keys by how often they occur, the datatypes and "
-                    "the sorts. A long list is cut; a keyword over keys finds a key left out."
+                    "List the filter keys with their values, the other keys by how often they occur, the places of a key "
+                    "that has several, the datatypes and the sorts. A long list is cut; a keyword over keys finds a key "
+                    "left out."
                 ),
                 _write_schema(_NoArguments.model_json_schema()),
                 _NoArguments,

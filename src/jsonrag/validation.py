@@ -24,7 +24,7 @@ from jsonrag.adapter import Adapter
 from jsonrag.contracts import Diagnostic
 from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
 from jsonrag.mapping import JSONPATH
-from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
+from jsonrag.metaschema import Metaschema, MetaschemaError, bundled_registry, load_bundled
 
 
 class DocumentRefused(ValueError):
@@ -74,7 +74,8 @@ def _pointer(path: Location) -> str:
 
 
 def _validator(schema: dict[str, JsonValue]) -> Validator:
-    return validator_for(schema, default=Draft202012Validator)(schema, registry=bundled_registry())
+    registry = schema.reading.registry if isinstance(schema, Metaschema) else bundled_registry()
+    return validator_for(schema, default=Draft202012Validator)(schema, registry=registry)
 
 
 def _refusal(name: str, path: Location, message: str) -> DocumentRefused:

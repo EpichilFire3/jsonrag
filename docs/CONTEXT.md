@@ -12,7 +12,9 @@ in a JSON Schema draft. Not a component schema.
 
 **Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
 values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
-value's datatype is the one its place declares. Not a pointer, which locates a node in a document.
+value's datatype is the one its place declares. A place is addressed as `<owner>.<key>`, the owner being the named
+definition that declares the key (`component.type`); an argument that takes a key also takes a place. Not a pointer, which
+locates a node in a document.
 
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
@@ -123,7 +125,7 @@ matches. A ranked primary unit in a Context is also a `Match` in code (`context.
 `retrieve`, not a node.
 
 **Search options.** What a retriever advertises for direct search over its document: the filter keys with their closed
-value sets and counts, the datatypes, and the sorts.
+value sets and counts, the datatypes, the places of each key that has several, and the sorts.
 
 **Pruned tree.** The form of a direct-search hit: the enclosing unit's root down to each match, siblings elided with a
 count marker and references as inline stubs. Well-formed and hierarchical; several matches in one unit share one tree.
