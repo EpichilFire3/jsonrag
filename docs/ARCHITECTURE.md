@@ -105,7 +105,11 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   proportion to the templates, the cost of every reply counted, no question
   started past the limit, the model injected); `scripted_questions` the
   scripted test's skeleton (a translated call per question, the share
-  expressed and right, a reason for each template not expressed); `schemas/` the
+  expressed and right, a reason for each template not expressed); `fhir_transfer`
+  the scripted FHIR test (the benchmark's templates as `aggregate` calls on the
+  derived mapping, a gold from the raw resources, a stub embedder, no model);
+  `fhir_agent` the one-command agent run over the same mapping (a fixed sample
+  file, a spend limit, the key from the environment only); `schemas/` the
   manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package

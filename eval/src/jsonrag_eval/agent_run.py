@@ -2,7 +2,7 @@
 sample of questions, one after another, until the questions or the money are gone.
 
 `sample_questions` fixes the sample and its order before the run, in proportion to the templates and from a seed that the
-report records. `run_agent` counts the cost of every reply, starts no question once the spend has reached the limit,
+report records. `run_agent` opens a toolbox for each question, counts the cost of every reply, starts no question once the spend has reached the limit,
 and reports the score over the questions it finished, with their number. The model is injected: a stub answers at no
 cost, and `connect` builds the pinned DeepSeek client from the key in the environment, which no line here prints or
 writes.
@@ -38,6 +38,10 @@ class Question(Frozen):
     id: str
     template: str
     text: str
+
+
+class Unbuildable(Exception):
+    """The product cannot be built over the question's document; the question is scored wrong, at no cost."""
 
 
 class AgentModel(Protocol):
@@ -94,18 +98,18 @@ def sample_questions(questions: Sequence[Question], count: int, seed: int) -> tu
     return tuple(chosen)
 
 
-def connect(workload: Workload, cache_directory: Path, cost_log: Path, limit: float) -> AgentModel:
+def connect(workload: Workload, cache_directory: Path, cost_log: Path, limit: float, model: str = MODEL) -> AgentModel:
     """The pinned model's client. The key is read from the environment and goes nowhere but the request header."""
     key = os.environ.get(KEY_NAME)
     if not key:
         raise OSError(f"the environment variable {KEY_NAME} is not set")
     factory = ClientFactory(workload, CostLog(cost_log, limit))
-    return factory.pinned_llm(api_key=key, model=MODEL, cache=ResponseCache(cache_directory), is_agent=True)
+    return factory.pinned_llm(api_key=key, model=model, cache=ResponseCache(cache_directory), is_agent=True)
 
 
 def run_agent(
     model: AgentModel,
-    toolbox: Toolbox,
+    open_toolbox: Callable[[Question], Toolbox],
     sample: Sequence[Question],
     grade: Callable[[Question, str], bool],
     *,
@@ -116,11 +120,6 @@ def run_agent(
     """The questions in order. Every reply's usage.cost is added to the spend before the next call; a reply without
     one raises MissingCost, since a run that cannot count its spend must not go on. A question in flight when the spend
     reaches the limit is dropped, not scored. The last reply can overshoot the limit by its own cost."""
-    specs = toolbox.tool_specs()
-    tools = [
-        ToolSpec(name=t.name, description=t.description, parameters=t.parameters)
-        for t in (*specs.measured, *specs.schema)
-    ]
     spent = 0.0
     rows: list[AnswerRow] = []
     is_stopped = False
@@ -128,6 +127,20 @@ def run_agent(
         if spent >= limit:
             is_stopped = True
             break
+        try:
+            toolbox = open_toolbox(question)
+        except Unbuildable:
+            row = AnswerRow(
+                question=question.id, template=question.template, answer=None, is_right=False, cost=0.0, tool_calls=0
+            )
+            rows.append(row)
+            on_row(row)
+            continue
+        specs = toolbox.tool_specs()
+        tools = [
+            ToolSpec(name=t.name, description=t.description, parameters=t.parameters)
+            for t in (*specs.measured, *specs.schema)
+        ]
         messages = [ChatMessage(role="system", content=SYSTEM), ChatMessage(role="user", content=question.text)]
         cost = 0.0
         used = 0
