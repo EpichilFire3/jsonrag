@@ -19,7 +19,7 @@ TAGS = [f"tag{number:02d}" for number in range(60)]
 FORMATS = [f"format{number:02d}" for number in range(40)]
 
 MEASURED = ["expand_ref", "find_operations", "get_operation", "search_text"]
-SCHEMA = ["expand", "get", "list_values", "search", "search_options"]
+SCHEMA = ["aggregate", "expand", "get", "list_values", "search", "search_options"]
 
 
 def build(tags=1, formats=1, notes=0):
@@ -119,7 +119,11 @@ def test_every_spec_describes_an_object_of_arguments(items, name):
         pytest.param("get_operation", {"id"}, id="get_operation"),
         pytest.param("expand_ref", {"pointer"}, id="expand_ref"),
         pytest.param("search_text", {"query"}, id="search_text"),
-        pytest.param("search", {"keyword", "scope", "jsonpath", "filters", "within", "sort", "limit"}, id="search"),
+        pytest.param(
+            "search",
+            {"keyword", "scope", "jsonpath", "filters", "within", "sort", "limit", "links_to", "linked_from"},
+            id="search",
+        ),
         pytest.param("get", {"pointer"}, id="get"),
         pytest.param("expand", {"pointer", "depth"}, id="expand"),
         pytest.param("list_values", {"key", "prefix"}, id="list_values"),
