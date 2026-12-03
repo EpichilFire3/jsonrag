@@ -177,12 +177,16 @@ def test_search_options_list_no_places_for_a_key_with_one(inventory):
 
 
 def test_filter_on_a_place_meets_only_the_values_of_that_place(inventory):
-    hits = inventory.search(filters=[{"key": "externalReference.type", "in": ["library", "vcs", "website"]}])
+    # The bare key `type` would also meet the three component types; the place meets only the external references'.
+    hits = inventory.search(filters=[{"key": "externalReference.type", "exists": True}])
     assert list_matches(hits) == [
         "/components/0/externalReferences/0/type",
         "/components/1/externalReferences/0/type",
         "/components/1/externalReferences/1/type",
     ]
+    # library is a value of component.type only, so it does not occur for this place.
+    with pytest.raises(SearchRefused, match="filters"):
+        inventory.search(filters=[{"key": "externalReference.type", "in": ["library"]}])
 
 
 def test_list_values_tool_takes_a_place(inventory):
