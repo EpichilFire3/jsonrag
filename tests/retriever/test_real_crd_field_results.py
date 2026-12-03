@@ -4,7 +4,8 @@ And the field units of the 10 CRDs of the Argo CD, cert-manager and Prometheus f
 and every field of ApplicationSet, which has no description anywhere.
 
 The CRDs are read from the crd-units experiment's workload in the main checkout, so the module runs in the real-data tier
-only (--realdata); a missing file fails the test that reads it. The expected description and type are read from the CRD
+only (--realdata); a missing file fails the test that reads it. The main checkout is the one tests/conftest.py already
+finds: the `corpus_directory` ini value it sets is eval/corpus/data under it, so no second lookup runs here. The expected description and type are read from the CRD
 as written. The embedder is a fake at the Embedder boundary: a view text that holds the start of spec.replicas's own
 description gets the query's vector and every other text another, so the dense ranking puts that field in the top 10
 without the real model (ledger ruling). The counts use the hash embedder.
@@ -15,7 +16,6 @@ the tool answers a unit and refuses any other id (ledger ruling).
 """
 
 import hashlib
-import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -40,18 +40,21 @@ CRD_METASCHEMA = {
 }
 
 REPLICAS = "/spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/replicas"
+WORKLOAD_DOCUMENTS = Path(".epf3") / "experiment" / "crd-units" / "workload" / "documents"
 
 
-def find_workload_documents():
-    """The crd-units workload's documents under the main checkout, the parent of git's common directory."""
-    common_dir = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=Path(__file__).parent,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    return Path(common_dir).parent / ".epf3" / "experiment" / "crd-units" / "workload" / "documents"
+@pytest.fixture(scope="module")
+def workload_documents(pytestconfig):
+    """The crd-units workload's documents under the main checkout. The `corpus_directory` ini value of
+    tests/conftest.py is eval/corpus/data under that checkout, empty when git could not say where it is; a test that
+    reads the workload fails without it, saying where it looked."""
+    corpus = pytestconfig.getini("corpus_directory")
+    if not corpus:
+        pytest.fail("git could not say where the main checkout is; the crd-units workload is read from it")
+    documents = Path(corpus).parents[2] / WORKLOAD_DOCUMENTS
+    if not documents.is_dir():
+        pytest.fail(f"no crd-units workload at {documents}; these tests read it and fail without it")
+    return documents
 
 
 def open_fragment(description):
@@ -88,10 +91,10 @@ class NeedleEmbedder(Embedder):
 
 
 @pytest.fixture(scope="module")
-def prometheus(tmp_path_factory):
+def prometheus(tmp_path_factory, workload_documents):
     """The Prometheus CRD built alone, the field results of one ranked list by unit pointer, and the descriptions read
     from the CRD as written."""
-    path = find_workload_documents() / "prometheuses_crd.yaml"
+    path = workload_documents / "prometheuses_crd.yaml"
     if not path.is_file():
         pytest.fail(f"no Prometheus CRD at {path}; these tests read it and fail without it")
     written = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -155,14 +158,10 @@ def read_definitions(documents):
     return definitions
 
 
-def escape(key):
-    """A key as an RFC 6901 reference token."""
-    return key.replace("~", "~0").replace("/", "~1")
-
-
-def list_fields(schema, pointer):
+def list_fields(schema, pointer, escape):
     """The pointer of every field below the schema at the pointer, in document order: each schema reached through
-    properties, items and additionalProperties, the schema itself left out (Behaviour 22)."""
+    properties, items and additionalProperties, the schema itself left out (Behaviour 22). `escape` is the RFC 6901
+    token oracle of the json_pointers fixture."""
     properties = schema.get("properties")
     children = [(f"{pointer}/properties/{escape(key)}", child) for key, child in (properties or {}).items()]
     children += [
@@ -171,16 +170,16 @@ def list_fields(schema, pointer):
     fields = []
     for child_pointer, child in children:
         if isinstance(child, dict):
-            fields += [child_pointer, *list_fields(child, child_pointer)]
+            fields += [child_pointer, *list_fields(child, child_pointer, escape)]
     return fields
 
 
-def list_definition_fields(definition):
+def list_definition_fields(definition, escape):
     """The fields of every version's schema of a CRD."""
     fields = []
     for position, version in enumerate(definition["spec"]["versions"]):
         root = f"/spec/versions/{position}/schema/openAPIV3Schema"
-        fields += list_fields(version["schema"]["openAPIV3Schema"], root)
+        fields += list_fields(version["schema"]["openAPIV3Schema"], root, escape)
     return fields
 
 
@@ -195,7 +194,7 @@ def read_get_call(retriever, mapping):
 
 
 @pytest.fixture(scope="module")
-def definition_fields(tmp_path_factory, make_hash_embedder):
+def definition_fields(tmp_path_factory, make_hash_embedder, workload_documents, json_pointers):
     """Each CRD of the three files built alone, by its name: its fields, and those of them the measured get answers as
     field units."""
     mapping = load_mapping(MAPPINGS / "kubernetes_crd_v1.json")
@@ -203,7 +202,7 @@ def definition_fields(tmp_path_factory, make_hash_embedder):
     retriever_class = type("DefinitionRetriever", (Retriever,), attributes)
     directory = tmp_path_factory.mktemp("crd-documents")
     found = {}
-    for definition in read_definitions(find_workload_documents()):
+    for definition in read_definitions(workload_documents):
         name = definition["metadata"]["name"]
         path = directory / f"{name}.yaml"
         path.write_text(yaml.safe_dump(definition, sort_keys=False, allow_unicode=True), encoding="utf-8")
@@ -211,7 +210,7 @@ def definition_fields(tmp_path_factory, make_hash_embedder):
             path, embedder=make_hash_embedder(), cache_directory=tmp_path_factory.mktemp("crd-embedding-cache")
         )
         tool, type_arguments = read_get_call(retriever, mapping)
-        fields = list_definition_fields(definition)
+        fields = list_definition_fields(definition, json_pointers.escape)
         units = [field for field in fields if not retriever.call_tool(tool, {"id": field, **type_arguments}).is_error]
         found[name] = SimpleNamespace(fields=fields, units=units)
     return found

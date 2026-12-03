@@ -4,7 +4,8 @@ the CRD mapping the package ships and a retriever's public calls.
 A field is a schema reached from the component schema's root, the root left out, through properties, items and
 additionalProperties. It is a unit when it has a description; when no field above it and none below it has one; or when
 it is a property in the first two levels and no field above it has one. A field result in a `retrieve` list shows the
-field's own keywords and its children's names; `get` on its pointer gives the whole subtree.
+field's own keywords and its children's names; `get` on its pointer gives the whole subtree. The one view a field
+unit is ranked by holds the same; it is read at the Embedder boundary, from the texts a recording hash embedder gets.
 
 The CRDs here are written by hand, a few fields each, and the retriever class is bound to a minimal metaschema written
 here (ledger ruling). The described schema has exactly ten field units, so a top 10 restricted to the field type holds all
@@ -105,7 +106,10 @@ BARE_SCHEMA = {
         "spec": {
             "type": "object",
             "properties": {
-                "generators": {"type": "array", "items": {"type": "object", "properties": {"list": {"type": "object"}}}},
+                "generators": {
+                    "type": "array",
+                    "items": {"type": "object", "properties": {"list": {"type": "object"}}},
+                },
                 "template": {"type": "object", "additionalProperties": {"type": "string"}},
             },
         },
@@ -230,6 +234,38 @@ def test_field_result_leaves_out_its_childrens_subtrees(widget_fields):
     text = widget_fields[SPEC].text
     inside = ("Number of replicas.", "Port number.", "A label value.", "boolean")
     assert [keyword for keyword in inside if keyword in text] == []
+
+
+SPEC_CHILDREN = ("replicas", "paused", "ports", "labels")
+# Below spec's children: a name further down (ports, its items, protocol) and keywords of the children's subtrees.
+SPEC_SUBTREE = ("protocol", "Number of replicas.", "Port number.", "A label value.", "boolean")
+
+
+def test_field_unit_view_holds_its_own_keywords_and_its_childrens_names_only(
+    crd_retriever_class, crd_mapping, make_hash_embedder, tmp_path
+):
+    embedded = []
+
+    class RecordingEmbedder(make_hash_embedder):
+        """The hash embedder, noting every document text it is given: each unit's view text."""
+
+        def embed(self, texts, mode):
+            if mode == "document":
+                embedded.extend(texts)
+            return super().embed(texts, mode)
+
+    retriever = crd_retriever_class(
+        write_crd("widgets", "Widget", WIDGET_SCHEMA), embedder=RecordingEmbedder(), cache_directory=tmp_path
+    )
+    retriever.retrieve("how many replicas", types=[crd_mapping.field_unit_type])
+    views = {
+        text
+        for text in embedded
+        if "The desired widget." in text
+        and all(child in text for child in SPEC_CHILDREN)
+        and not any(below in text for below in SPEC_SUBTREE)
+    }
+    assert len(views) == 1
 
 
 def test_get_on_a_field_pointer_gives_its_whole_subtree(widget):

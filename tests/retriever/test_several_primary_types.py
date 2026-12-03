@@ -5,6 +5,7 @@ and a type that is not primary is refused with the primary types listed.
 The metaschema and the mappings are a cookbook's, written here, so nothing in them is a fact of a real format. The
 cookbook has two primary unit types, recipe and technique, and one that is not primary, cook. Each recipe has a closed
 filter, cuisine, and each technique another, level. With four primary units, every one of them is in a top 10.
+One more mapping has the recipe as its one primary type and a filter argument named `type`, whose values are courses.
 
 The name of the type argument is read from the specs: it is the one argument get_unit takes that get_recipe, the get tool
 of the same cookbook with one primary type, does not (ledger ruling).
@@ -79,6 +80,17 @@ SEVERAL_TYPES_MAPPING = {
     },
 }
 
+# One primary type whose filter argument is named `type`: its value is a filter value of the recipes, not a unit type.
+TYPE_FILTER_MAPPING = {
+    **ONE_TYPE_MAPPING,
+    "filter_keys": ["cuisine", "level", "type"],
+    "tools": {
+        "find": "find_recipe",
+        "get": "get_recipe",
+        "filters": {"type": {"description": "The course.", "value": {"kind": "values", "path": "$.type"}}},
+    },
+}
+
 RECIPES = {
     "green-curry": {"summary": "A curry with basil and coconut.", "cuisine": "thai"},
     "risotto": {"summary": "Rice stirred slowly with stock.", "cuisine": "italian"},
@@ -91,6 +103,11 @@ COOKS = {"ana": {"summary": "Writes the weeknight dishes."}}
 
 COOKBOOK = {"title": "Weeknight cooking", "recipes": RECIPES, "techniques": TECHNIQUES, "cooks": COOKS}
 NO_TECHNIQUES = {"title": "Recipes only", "recipes": RECIPES, "techniques": {}, "cooks": COOKS}
+COURSED_RECIPES = {
+    "green-curry": {**RECIPES["green-curry"], "type": "main"},
+    "risotto": {**RECIPES["risotto"], "type": "side"},
+}
+COURSED_COOKBOOK = {**COOKBOOK, "recipes": COURSED_RECIPES}
 
 RECIPE_POINTERS = {"/recipes/green-curry", "/recipes/risotto"}
 TECHNIQUE_POINTERS = {"/techniques/braising", "/techniques/searing"}
@@ -216,6 +233,12 @@ def test_find_unit_takes_the_type_argument(cookbook, type_argument):
 
 def test_closed_filter_of_the_one_primary_type_is_a_find_argument(one_type):
     assert "cuisine" in list_arguments(find_spec(one_type, "find_recipe"))
+
+
+def test_filter_argument_named_type_of_the_one_primary_type_filters_its_units(mapping_directory):
+    retriever = bind(mapping_directory, "coursed", TYPE_FILTER_MAPPING)(json.dumps(COURSED_COOKBOOK))
+    text, is_error = retriever.call_tool("find_recipe", {"query": "slow cooking", "type": "side"})
+    assert (list_listed_keys(text), is_error) == (["risotto"], False)
 
 
 def test_closed_filters_of_every_primary_type_are_find_unit_arguments(cookbook):
