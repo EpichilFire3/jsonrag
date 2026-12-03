@@ -53,6 +53,8 @@ def write_line(
             text = ", ".join(
                 value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in found
             )
+            if part.words is not None:
+                text = " ".join(text.split()[: part.words])
             texts.append(part.prefix + text if text else "")
     return " ".join(text for text in texts if text)
 
