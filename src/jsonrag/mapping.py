@@ -7,6 +7,7 @@ generalization phase's Gate 2.
 
 import re
 from collections import Counter
+from collections.abc import Sequence
 from keyword import iskeyword
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -105,8 +106,18 @@ View = Annotated[tuple[ViewPart, ...], Field(min_length=1)]  # one part per line
 
 
 class UnitType(_Written):
-    path: JsonPath = Field(description="Selects the units of this type in the document as written.")
-    display_name: Name
+    path: JsonPath | None = Field(
+        default=None,
+        description="Selects the units of this type in the document as written. Null for the type of the fields of "
+        "a component schema (component_schemas.field_units), which the field rule selects and names.",
+    )
+    display_name: Name | None = None
+
+    @model_validator(mode="after")
+    def _check_selector(self) -> Self:
+        if (self.path is None) != (self.display_name is None):
+            raise ValueError("a unit type states a path and a display_name together, or neither")
+        return self
 
 
 class InheritedContext(_Written):
@@ -192,6 +203,11 @@ class ComponentSchemas(_Written):
     dialect: str | None = Field(
         default=None, description="The $id they are validated against; null when the metaschema checks them itself."
     )
+    field_units: str | None = Field(
+        default=None,
+        description="The unit type, which has no path, of the fields of these schemas: they are for a document whose "
+        "component schemas nothing else uses. Null when a schema is reached through the units that use it.",
+    )
 
 
 class DocumentVersion(_Written):
@@ -203,6 +219,7 @@ class DocumentVersion(_Written):
 
 class FilterArgument(_Written):
     description: str
+    unit_type: str | None = Field(default=None, description="The primary unit type it filters; null for the first.")
     value: NamePart = Field(description="The value of a unit that the argument is compared with.")
 
 
@@ -222,7 +239,13 @@ class Mapping(Contract):
     schema_version: str = "0.1.0"
     unit_types: dict[str, UnitType] = Field(min_length=1)
     primary_unit_type: str
-    views: dict[str, View] = Field(min_length=1, description="The texts a primary unit is ranked by.")
+    further_primary_unit_types: tuple[str, ...] = Field(
+        default=(), description="Primary unit types ranked together with the first, which keeps its place above."
+    )
+    views: dict[str, View] = Field(
+        min_length=1,
+        description="The texts a primary unit is ranked by. A field unit has the one view of the field rule instead.",
+    )
     inherited_context: tuple[InheritedContext, ...] = ()
     document_card: DocumentCard
     render_header: Line
@@ -234,14 +257,40 @@ class Mapping(Contract):
     version: DocumentVersion | None = Field(default=None, description="Null when no version is checked.")
     tools: MeasuredTools
 
+    @property
+    def primary_unit_types(self) -> tuple[str, ...]:
+        return (self.primary_unit_type, *self.further_primary_unit_types)
+
+    @property
+    def field_unit_type(self) -> str | None:
+        return self.component_schemas.field_units if self.component_schemas else None
+
+    def require_primary(self, asked: Sequence[str]) -> frozenset[str]:
+        """The types asked for, when each is a primary unit type. Raises ValueError listing the primary types."""
+        listing = f"the primary unit types are {', '.join(self.primary_unit_types)}"
+        if not asked:
+            raise ValueError(f"no unit type was asked for; {listing}")
+        if unknown := [name for name in asked if name not in self.primary_unit_types]:
+            raise ValueError(f"{', '.join(map(repr, unknown))} is not a primary unit type; {listing}")
+        return frozenset(asked)
+
     @model_validator(mode="after")
     def _check_unit_types(self) -> Self:
-        named = {self.primary_unit_type}
+        named = set(self.primary_unit_types)
+        if self.field_unit_type:
+            named.add(self.field_unit_type)
         for inherited in self.inherited_context:
             named |= {inherited.unit_type, inherited.ancestor}
         named |= {field.unit_type for field in self.document_card.fields if isinstance(field, CountField | TallyField)}
         if unknown := named - self.unit_types.keys():
             raise ValueError(f"not declared in unit_types: {', '.join(sorted(unknown))}")
+        if repeated := [name for name, count in Counter(self.primary_unit_types).items() if count > 1]:
+            raise ValueError(f"primary unit types named twice: {', '.join(repeated)}")
+        pathless = {name for name, unit_type in self.unit_types.items() if unit_type.path is None}
+        if pathless != ({self.field_unit_type} if self.field_unit_type else set()):
+            raise ValueError("exactly the unit type component_schemas.field_units has no path, and only that one")
+        if unknown := {a.unit_type for a in self.tools.filters.values() if a.unit_type} - set(self.primary_unit_types):
+            raise ValueError(f"a filter names a unit type that is not primary: {', '.join(sorted(unknown))}")
         return self
 
 
