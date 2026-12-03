@@ -317,7 +317,8 @@ mapping still applies. A caller binds them with a manifest of their own, the pat
 variable type in the other; a refused document is no sample). Hand edits:
 - `inherited_context`: `auth` in `nearest` mode, from the request's `auth`. The command writes no inheritance: it reads
   the metaschema's declared places and the samples, and neither says that a folder's or the collection's `auth` governs
-  the requests below it (the metaschema's description of `auth` says so in prose only).
+  the requests below it (the schema declares `auth` on each of them with no word about inheritance; Postman's own
+  documentation says it).
 - `unit_types.collection` (path `$`, not primary): the collection's own `auth` (16 of the 20 collections have one) is
   otherwise no ancestor of any unit. The command picks no unit for the root, which holds one object of its kind.
 - `recognition`: `$.info.schema` and the one published value. The metaschema constrains no root string to a constant or
