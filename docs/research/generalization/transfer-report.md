@@ -186,6 +186,7 @@ X is not more than 3 points above; a view number moves only when another number 
 | F10 on small specs retrieval ties pasting the whole spec | not tested | no whole-spec arm |
 | F11 pointers hurt a reader but help an agent | not tested | the agent run was not made |
 | F12 Claude's tokenizer counts about 1.58x o200k_base | not tested | no frontier-model call |
+| the views of requirement 6 (not an F-numbered finding of docs/FINDINGS.md) | held: the view numbers stay | the short view alone is not above the three views and not 3 points above: hybrid 0.9025, 0.9025 and 0.8950 against 0.9125 at 64, 128 and 32 tokens (-1.00, -1.00 and -1.75 points); dense 0.8850, 0.8825 and 0.8800 against 0.9175; details below |
 
 The views of requirement 6, also tested on Postman: the short view alone, at 64, 128 and 32 tokens, against the three views the
 derive command writes. Hybrid 0.9025, 0.9025 and 0.8950 against 0.9125: -1.00, -1.00 and -1.75 points (intervals -4.25 to
