@@ -112,10 +112,6 @@ def _floor_tokens(value: JsonValue) -> int:
     return _floor_scalar(value)
 
 
-def _name_reference(name: str, ref: str) -> str:
-    return f"{name}#{unquote(ref[1:])}" if ref.startswith("#") else ref
-
-
 def name_references(name: str, node: JsonValue) -> JsonValue:
     """The node as a set shows it: every local `$ref` and the target of every marker written `<document>#<pointer>`, the
     form a call takes. A document alone (no name) keeps the `#<fragment>` it was written with and the node itself."""
@@ -124,8 +120,8 @@ def name_references(name: str, node: JsonValue) -> JsonValue:
     if isinstance(node, list):
         return [name_references(name, item) for item in node]
     return {
-        key: _name_reference(name, item)
-        if (key in MARKERS or key == "$ref") and isinstance(item, str)
+        key: f"{name}#{unquote(item[1:])}"
+        if (key in MARKERS or key == "$ref") and isinstance(item, str) and item.startswith("#")
         else name_references(name, item)
         for key, item in node.items()
     }
