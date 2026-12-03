@@ -16,6 +16,7 @@ from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimu
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import parse
 from jsonrag.embedding_cache import FileEmbeddingCache
+from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_closest, read_declared
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
@@ -71,6 +72,7 @@ class Retriever:
         document: Path | str | bytes,
         *,
         strict: bool = False,
+        fixes: Sequence[Fix | Mapping[str, JsonValue]] = (),
         embedder: Embedder | None = None,
         cache_directory: Path | None = None,
         budget: int | None = None,
@@ -81,7 +83,9 @@ class Retriever:
         Raises LoadError or CapError for a document that cannot be parsed or is over a cap, and DocumentRefused for
         one of another version, one that is not an instance of the metaschema even after coercion, or one nested or
         chained by references too deep to walk; strict also refuses a document that needs coercion. Nothing is built
-        then.
+        then. A refusal for the metaschema holds every failure left, each with the fix it proposes or none. `fixes`
+        are the proposed fixes, as the refusal gives them, that the caller approves: each is applied and recorded as a
+        diagnostic, and FixRefused names one that matches nothing, is not of the product's list or comes with strict.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
@@ -96,7 +100,7 @@ class Retriever:
         check_version(parsed, self.adapter, type(self).__name__)
         with _refuse_if_too_deep(DocumentRefused, parsed.name):
             with _log_duration("validated the document"):
-                coercions = validate(parsed, self.metaschema, self.adapter, strict)
+                coercions = validate(parsed, self.metaschema, self.adapter, strict, fixes)
             self.document: JsonValue = parsed.value
             with _log_duration("formed the unit graph"):
                 self.graph: UnitGraph = self.adapter.build_graph(parsed)
@@ -187,13 +191,17 @@ class Retriever:
                     entry
                     for entry in self.diagnostics
                     if isinstance(entry, CoercionDiagnostic)
-                    and entry.code == "coercion.omitted"
+                    and entry.coerced == "omitted"
                     and located.startswith(entry.pointer)
                     and located[len(entry.pointer) :][:1] in ("", "/")
                 ),
                 None,
             )
-            reason = f"{omitted.pointer} was omitted by coercion: {omitted.message}" if omitted else str(error)
+            reason = (
+                f"{omitted.pointer} was omitted by {omitted.code.split('.')[0]}: {omitted.message}"
+                if omitted
+                else str(error)
+            )
             raise ValueError(f"pointer {pointer!r} names no node of the document: {reason}") from error
         return located
 

@@ -1,6 +1,6 @@
 """What a build refuses, and with which error (core-promotion spec, requirements 4, 5, 31, 32, 34, 45, 61 and 73).
 
-A refusal names the pointer and the message of the first error that stops the build; the messages are jsonschema's.
+A refusal names the pointer and the message of every failure that stops the build; the messages are jsonschema's.
 A document over a cap also lacks its info, which no coercion adds, so a build that validated it before applying the cap
 would raise the other error.
 """
@@ -151,13 +151,12 @@ def test_error_that_no_coercion_fits_is_refused(change_document, location, writt
     assert list_missing(str(refusal.value), pointer, message) == []
 
 
-def test_first_error_is_the_one_named(change_document):
+def test_every_error_is_named(change_document):
     text = json.dumps(change_document("3.0", {("info",): {"title": "Pets"}, OPERATION: {}}))
     with pytest.raises(DocumentRefused) as refusal:
         OpenAPI30Retriever(text)
-    # The metaschema lists info before paths, so the operation's missing responses are the later error.
     named = ("/info", "'version' is a required property", "'responses'")
-    assert list_missing(str(refusal.value), *named) == ["'responses'"]
+    assert list_missing(str(refusal.value), *named) == []
 
 
 def test_error_after_a_coercible_one_is_the_one_named(change_document):
