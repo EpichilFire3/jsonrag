@@ -334,11 +334,14 @@ class _Build:
         ]
 
     def read_identity_values(self, item: JsonValue, keys: tuple[str, ...]) -> tuple[str, ...] | None:
-        """The strings an item holds at the identity keys, local references followed; None when it lacks one."""
+        """The strings an item holds at the identity keys, local references followed; None when it lacks one, or when a
+        chain of them ends at one that does not resolve."""
         chain = follow_references(self.document, item)
         if chain is None or not isinstance(chain[1], dict):
             return None
         item = chain[1]
+        if isinstance(ref := item.get("$ref"), str) and ref.startswith("#"):
+            return None
         values = tuple(item.get(key) for key in keys)
         return (
             tuple(value for value in values if isinstance(value, str))

@@ -29,9 +29,13 @@ def format_text(value: object) -> str:
 
 def read_detail(field: EntriesField, entry: JsonValue, document: JsonValue) -> list[JsonValue]:
     """What the detail path finds in what the entry's chain of references ends at; nothing for a chain that leads back
-    to itself or ends at a scalar, which the path library would read as JSON text."""
+    to itself, ends at a scalar (which the path library would read as JSON text) or ends at a reference that is not
+    followed, whose sibling keys are not the target's."""
     chain = pointers.follow_references(document, entry)
-    return JSONPATH.findall(field.detail, chain[1]) if chain and isinstance(chain[1], dict | list) else []
+    end = chain[1] if chain else None
+    if isinstance(end, dict) and isinstance(end.get("$ref"), str):
+        return []
+    return JSONPATH.findall(field.detail, end) if isinstance(end, dict | list) else []
 
 
 def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[str]:
