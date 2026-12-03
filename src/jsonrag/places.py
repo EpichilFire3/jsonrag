@@ -9,7 +9,7 @@ the datatypes of every schema it satisfies at its place, and none where the meta
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple, cast
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
@@ -23,6 +23,8 @@ from referencing.jsonschema import DRAFT3, DRAFT4, DRAFT6, DRAFT7
 from jsonrag.mapping import ComponentSchemas
 from jsonrag.metaschema import (
     DEFINITIONS,
+    IN_MAP,
+    IN_VALUE_OR_LIST,
     REFERENCES,
     Frame,
     Metaschema,
@@ -30,10 +32,12 @@ from jsonrag.metaschema import (
     read_registry,
     read_specification,
 )
+from jsonrag.metaschema_validator import Via
 from jsonrag.pointers import escape, resolve, unescape
 
 SchemaDict = dict[str, JsonValue]
 _LEGACY = (DRAFT3, DRAFT4, DRAFT6, DRAFT7)  # whose `$ref` hides its siblings
+_OPEN = ("additionalProperties", "unevaluatedProperties")  # the schemas of keys no property names
 
 
 class Placed(NamedTuple):
@@ -120,6 +124,7 @@ class _Placer:
 
     def __init__(self, metaschema: Mapping[str, JsonValue]) -> None:
         self.root, self.registry = read_registry(metaschema if isinstance(metaschema, Metaschema) else dict(metaschema))
+        self.top = _Context(dict(metaschema), self.root, "$", (self.root.base,))
         files = list(metaschema.reading.files.values()) if isinstance(metaschema, Metaschema) else [dict(metaschema)]
         self.paths = metaschema.reading.paths if isinstance(metaschema, Metaschema) else {}
         names = Counter(
@@ -158,6 +163,37 @@ class _Placer:
         elif isinstance(node, list):
             for index, item in enumerate(node):
                 self.visit(item, f"{pointer}/{index}", self.find_items(effective, index), addresses)
+
+    def read_place(self, schema_path: Iterable[object]) -> str:
+        """The address of the place a keyword of the metaschema applies to, from the schema path of its failure: the
+        walk of `visit` down the path instead of down a document."""
+        here, keyed = self.top, ""
+        for token in schema_path:
+            schema = here.schema
+            if isinstance(token, Via):
+                word = next((word for word in REFERENCES if schema.get(word) == token), "")
+                here = (word and self.follow(here, word)) or here
+            elif keyed:
+                members = schema[keyed]
+                sub = (
+                    members.get(str(token))
+                    if isinstance(members, dict)
+                    else members[token]
+                    if isinstance(members, list) and isinstance(token, int)
+                    else None
+                )
+                if not isinstance(sub, dict):
+                    break
+                owner = {"properties": f"{here.owner}.{token}", "patternProperties": f"{here.owner}.*"}.get(
+                    keyed, here.owner
+                )
+                here, keyed = self.make(sub, here.frame, owner, here.scope), ""
+            elif token in IN_MAP or isinstance(schema.get(str(token)), list) and token in IN_VALUE_OR_LIST:
+                keyed = str(token)
+            elif token in IN_VALUE_OR_LIST and isinstance(sub := schema.get(str(token)), dict):
+                owner = f"{here.owner}.*" if token in _OPEN else here.owner
+                here = self.make(sub, here.frame, owner, here.scope)
+        return here.owner
 
     def find_members(self, effective: list[_Context], key: str) -> tuple[list[_Context], tuple[str, ...]]:
         """The contexts a member is checked against and the addresses of the properties that declare it."""
@@ -328,8 +364,14 @@ def read_places(
     dialect = load_bundled().get(components.dialect) if components is not None and components.dialect else None
     if dialect is not None:
         placer.overrides = {pointer: placer.make(dialect, Frame("", "", None), "$", ()) for pointer in roots}
-    placer.visit(document, "", [_Context(dict(metaschema), placer.root, "$", (placer.root.base,))], ())
+    placer.visit(document, "", [placer.top], ())
     for pointer, context in placer.overrides.items():
         if pointer not in placer.reached:
             placer.visit(resolve(document, pointer), pointer, [context], ())
     return placer.placed
+
+
+def make_place_reader(metaschema: Mapping[str, JsonValue]) -> Callable[[Iterable[object]], str]:
+    """The reader of the place a failure is at, from the schema path of its error, for a document checked against
+    this metaschema: the address `read_places` gives the same place."""
+    return _Placer(metaschema).read_place

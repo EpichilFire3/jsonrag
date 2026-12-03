@@ -2,15 +2,14 @@
 
 A oneOf or anyOf whose branches all fix one key to a constant (`properties.resourceType.const`) is checked against the
 branches the instance's constant names: every other branch fails on that key, so the verdict is the full check's, at
-the cost of one branch where a FHIR Bundle's entries would cost a hundred and fifty. And a `$ref` leaves a marker in
-the error's schema path, which `read_place` reads to name the place a failure is at.
+the cost of one branch where a FHIR Bundle's entries would cost a hundred and fifty. And a `$ref` or `$dynamicRef`
+leaves a marker in the error's schema path, which `places.make_place_reader` reads to name the place a failure is at.
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import cache
 from typing import Any
-from urllib.parse import urldefrag, urlsplit
 
 from attrs import fields
 from jsonschema import validators
@@ -22,30 +21,7 @@ _MAX_REF_CHAIN = 16
 
 
 class Via(str):
-    """The `$ref` a schema path went through, which jsonschema leaves out of the path."""
-
-
-def _name_definition(reference: str) -> str:
-    """The name a reference gives its target: the last token of its fragment, else its file's name."""
-    url, fragment = urldefrag(reference)
-    if fragment:
-        return fragment.rsplit("/", 1)[-1]
-    return urlsplit(url).path.rsplit("/", 1)[-1] or "$"
-
-
-def read_place(schema_path: Iterable[object]) -> str:
-    """`<owner>.<key>` for the place a keyword of the schema path applies to: the owner is the definition entered by
-    the last `$ref` (`$` from the root) and the keys are the properties named since."""
-    owner, keys, is_naming = "$", [], False
-    for token in schema_path:
-        if isinstance(token, Via):
-            owner, keys, is_naming = _name_definition(token), [], False
-        elif is_naming:
-            keys.append(str(token))
-            is_naming = False
-        elif token in ("properties", "patternProperties"):
-            is_naming = True
-    return ".".join([owner, *keys])
+    """The `$ref` or `$dynamicRef` a schema path went through, which jsonschema leaves out of the path."""
 
 
 def _read_constants(validator: Any, branch: object) -> dict[str, str] | None:
@@ -104,7 +80,7 @@ def _find_branches(validator: Any, branches: list[object], instance: object) -> 
 
 @cache
 def add_constant_forms(base: type[Validator]) -> type[Validator]:
-    one_of, any_of, ref = (base.VALIDATORS.get(name) for name in ("oneOf", "anyOf", "$ref"))
+    one_of, any_of = (base.VALIDATORS.get(name) for name in ("oneOf", "anyOf"))
 
     def check_one_of(
         validator: Any, branches: list[object], instance: object, schema: object
@@ -141,12 +117,18 @@ def add_constant_forms(base: type[Validator]) -> type[Validator]:
             failed.extend(errors)
         yield ValidationError(f"{instance!r} is not valid under any of the given schemas", context=failed)
 
-    def mark_ref(validator: Any, target: str, instance: object, schema: object) -> Iterable[ValidationError]:
-        for error in ref(validator, target, instance, schema):
-            error.schema_path.appendleft(Via(target))
-            yield error
+    def mark_reference(keyword: str) -> Callable[..., Iterable[ValidationError]]:
+        reference = base.VALIDATORS[keyword]
 
-    extended = validators.extend(base, {"oneOf": check_one_of, "anyOf": check_any_of, "$ref": mark_ref})
+        def mark(validator: Any, target: str, instance: object, schema: object) -> Iterable[ValidationError]:
+            for error in reference(validator, target, instance, schema):
+                error.schema_path.appendleft(Via(target))
+                yield error
+
+        return mark
+
+    marked = {word: mark_reference(word) for word in ("$ref", "$dynamicRef") if word in base.VALIDATORS}
+    extended = validators.extend(base, {"oneOf": check_one_of, "anyOf": check_any_of, **marked})
 
     def evolve(self: Any, **changes: Any) -> Validator:
         """jsonschema's evolve, which hands a subschema that states its own `$schema` to the plain class of that

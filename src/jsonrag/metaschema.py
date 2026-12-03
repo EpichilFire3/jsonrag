@@ -168,7 +168,7 @@ def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema], inh
 
 # The keywords of every draft that hold a subschema, a list of them or a map of them. Anything else is data or an
 # unknown keyword, and a $ref there is not a reference; a $ref into it is followed when it is made.
-_IN_VALUE_OR_LIST = (
+IN_VALUE_OR_LIST = (
     "additionalItems",
     "additionalProperties",
     "allOf",
@@ -187,19 +187,19 @@ _IN_VALUE_OR_LIST = (
     "unevaluatedProperties",
 )
 DEFINITIONS = ("$defs", "definitions")
-_IN_MAP = (*DEFINITIONS, "dependencies", "dependentSchemas", "patternProperties", "properties")
+IN_MAP = (*DEFINITIONS, "dependencies", "dependentSchemas", "patternProperties", "properties")
 REFERENCES = ("$ref", "$dynamicRef", "$recursiveRef")
 
 
 def _subschemas(schema: dict[str, JsonValue]) -> Iterator[dict[str, JsonValue]]:
     """The schema's subschemas by keyword. A list under dependencies holds property names, not a schema."""
-    for key in _IN_VALUE_OR_LIST:
+    for key in IN_VALUE_OR_LIST:
         value = schema.get(key)
         if isinstance(value, dict):
             yield value
         elif isinstance(value, list):
             yield from (each for each in value if isinstance(each, dict))
-    for key in _IN_MAP:
+    for key in IN_MAP:
         value = schema.get(key)
         if isinstance(value, dict):
             yield from (each for each in value.values() if isinstance(each, dict))
