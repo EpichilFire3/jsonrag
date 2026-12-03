@@ -24,6 +24,19 @@
           "default": null,
           "description": "The $id they are validated against; null when the metaschema checks them itself.",
           "title": "Dialect"
+        },
+        "field_units": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The unit type, which has no path, of the fields of these schemas: they are for a document whose component schemas nothing else uses. Null when a schema is reached through the units that use it.",
+          "title": "Field Units"
         }
       },
       "required": [
@@ -219,6 +232,19 @@
         "description": {
           "title": "Description",
           "type": "string"
+        },
+        "unit_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The primary unit type it filters; null for the first.",
+          "title": "Unit Type"
         },
         "value": {
           "description": "The value of a unit that the argument is compared with.",
@@ -480,38 +506,50 @@
       "additionalProperties": false,
       "properties": {
         "path": {
-          "description": "Selects the units of this type in the document as written.",
-          "minLength": 1,
-          "title": "Path",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Selects the units of this type in the document as written. Null for the type of the fields of a component schema (component_schemas.field_units), which the field rule selects and names.",
+          "title": "Path"
         },
         "display_name": {
-          "items": {
-            "discriminator": {
-              "mapping": {
-                "token": "#/$defs/TokenPart",
-                "values": "#/$defs/ValuesPart"
+          "anyOf": [
+            {
+              "items": {
+                "discriminator": {
+                  "mapping": {
+                    "token": "#/$defs/TokenPart",
+                    "values": "#/$defs/ValuesPart"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/TokenPart"
+                  },
+                  {
+                    "$ref": "#/$defs/ValuesPart"
+                  }
+                ]
               },
-              "propertyName": "kind"
+              "minItems": 1,
+              "type": "array"
             },
-            "oneOf": [
-              {
-                "$ref": "#/$defs/TokenPart"
-              },
-              {
-                "$ref": "#/$defs/ValuesPart"
-              }
-            ]
-          },
-          "minItems": 1,
-          "title": "Display Name",
-          "type": "array"
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
         }
       },
-      "required": [
-        "path",
-        "display_name"
-      ],
       "title": "UnitType",
       "type": "object"
     },
@@ -600,6 +638,15 @@
       "title": "Primary Unit Type",
       "type": "string"
     },
+    "further_primary_unit_types": {
+      "default": [],
+      "description": "Primary unit types ranked together with the first, which keeps its place above.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Further Primary Unit Types",
+      "type": "array"
+    },
     "views": {
       "additionalProperties": {
         "items": {
@@ -630,7 +677,7 @@
         "minItems": 1,
         "type": "array"
       },
-      "description": "The texts a primary unit is ranked by.",
+      "description": "The texts a primary unit is ranked by. A field unit has the one view of the field rule instead.",
       "minProperties": 1,
       "title": "Views",
       "type": "object"

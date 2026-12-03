@@ -45,13 +45,17 @@ class Part:
                     entry
                     for entry in self.diagnostics
                     if isinstance(entry, CoercionDiagnostic)
-                    and entry.code == "coercion.omitted"
+                    and entry.coerced == "omitted"
                     and located.startswith(entry.pointer)
                     and located[len(entry.pointer) :][:1] in ("", "/")
                 ),
                 None,
             )
-            reason = f"{omitted.pointer} was omitted by coercion: {omitted.message}" if omitted else str(error)
+            reason = (
+                f"{omitted.pointer} was omitted by {omitted.code.split('.')[0]}: {omitted.message}"
+                if omitted
+                else str(error)
+            )
             raise ValueError(f"pointer {pointer!r} names no node of the document: {reason}") from error
         return located
 
@@ -128,6 +132,15 @@ class DocumentSet:
     def share(self, pointer: str, tokens: int) -> Result | None:
         part, local = self.read_id(pointer)
         result = part.renderer.share(local, tokens)
+        return None if result is None else self.wrap(part, result)
+
+    def listed(self, pointer: str) -> Result:
+        part, local = self.read_id(pointer)
+        return self.wrap(part, part.renderer.listed(local))
+
+    def share_listed(self, pointer: str, tokens: int) -> Result | None:
+        part, local = self.read_id(pointer)
+        result = part.renderer.share_listed(local, tokens)
         return None if result is None else self.wrap(part, result)
 
     def stub(self, pointer: str) -> Stub:

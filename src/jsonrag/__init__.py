@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from jsonrag.context import Context, Match
+    from jsonrag.failures import Fix, FixRefused
     from jsonrag.loader import LoadError
     from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
     from jsonrag.protocols import Embedder
@@ -22,6 +23,8 @@ __all__ = [
     "Context",
     "DocumentRefused",
     "Embedder",
+    "Fix",
+    "FixRefused",
     "LoadError",
     "Match",
     "OpenAPI30Retriever",
@@ -37,6 +40,8 @@ _MODULES = {
     "Context": "context",
     "DocumentRefused": "validation",
     "Embedder": "protocols",
+    "Fix": "failures",
+    "FixRefused": "failures",
     "LoadError": "loader",
     "Match": "context",
     "OpenAPI30Retriever": "openapi_retrievers",

@@ -31,6 +31,8 @@ class Renderer(Protocol):
     def stub(self, pointer: str) -> Stub: ...
     def get(self, pointer: str) -> Result: ...
     def share(self, pointer: str, tokens: int) -> Result | None: ...
+    def listed(self, pointer: str) -> Result: ...
+    def share_listed(self, pointer: str, tokens: int) -> Result | None: ...
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,7 @@ def _assign_greedily(renderer: Renderer, pointers: Sequence[str], budget: int) -
     renders: list[Result | None] = []
     left = budget
     for position, pointer in enumerate(pointers):
-        result = renderer.get(pointer)
+        result = renderer.listed(pointer)
         if result.tokens + sum(stubs[position + 1 :]) > left or (result.is_pruned and left < CAP):
             renders.extend([None] * (len(pointers) - position))
             break
@@ -89,7 +91,7 @@ def _assign_equally(renderer: Renderer, pointers: Sequence[str], budget: int, is
     """Each result gets budget // count tokens; one whose unexpanded render is over its share is a stub (None). With
     a caller's budget (`is_limited`) a stub may be longer than its share, so renders become stubs from the
     lowest-ranked up until the list fits."""
-    renders = [renderer.share(pointer, budget // len(pointers)) for pointer in pointers]
+    renders = [renderer.share_listed(pointer, budget // len(pointers)) for pointer in pointers]
     stubs = [renderer.stub(pointer).tokens for pointer in pointers]
 
     def cost() -> int:

@@ -54,13 +54,13 @@ Read the metaschema with these questions. Each answer is a field of the mapping.
 | Question | What it usually looks like | Mapping field |
 |---|---|---|
 | What are the units? | Object definitions that recur under named maps or arrays, carry an identity, or are `$defs` targets | `unit_types` |
-| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind | `primary_unit_type` |
+| What is a question usually about? | The unit a user would name: an operation, a request, a resource kind. When a document holds two such kinds at different places (a SARIF log's results and rules), the others go in `further_primary_unit_types`: all are ranked together, `retrieve` takes a list of types to rank only those, and the measured tools become `find_unit` and `get_unit` with a type argument | `primary_unit_type`, `further_primary_unit_types` |
 | How is a unit named? | Method and path, an id, a type name, group/version/kind | each unit type's `display_name`, `render_header` |
 | What does a unit inherit? | Fields set on an ancestor that apply below it: path-level parameters, folder-level auth | `inherited_context` |
 | Which values are closed? | `enum`, `const`, booleans, identifier-like keys | `filter_keys` (values of leaf class F) |
 | Where is the prose? | `description`, `summary`, `title`, documentation fields | `text_keys` (required: the keys whose strings are leaf class T; any other value is V), `views` |
 | How do parts refer to each other? | `$ref`, names, ids | no field for references: a `$ref` navigates as its target. `name_map_keys` for maps whose keys are names, such as `properties` |
-| Does the document embed JSON Schema? | Payload or type definitions written as schemas | `component_schemas` (paths and dialect) |
+| Does the document embed JSON Schema? | Payload or type definitions written as schemas | `component_schemas` (paths and dialect). When nothing else in the document uses them, as in a Kubernetes CRD, `field_units` names a unit type with no path whose units are the schemas' fields: the described ones, and every field of a schema with no descriptions (`schema_fields.py`). A field's list render is its path, own keywords and children's names; `get` gives its subtree |
 | What summarises the document? | Top-level info, servers, auth, tag lists | `document_card` (fields and trim) |
 | Can a unit be huge? | Deep or widely shared definitions, cycles | nothing to write: the 4k cap, pruning and the revisit rule handle it |
 

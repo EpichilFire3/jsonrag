@@ -19,6 +19,7 @@ from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import ParsedDocument, parse
 from jsonrag.document_set import DocumentSet, Part
 from jsonrag.embedding_cache import FileEmbeddingCache
+from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, read_declared
 from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
@@ -82,6 +83,7 @@ class Retriever:
         document: Path | str | bytes | Sequence[Path | str | bytes],
         *,
         strict: bool = False,
+        fixes: Sequence[Fix | Mapping[str, JsonValue]] = (),
         embedder: Embedder | None = None,
         cache_directory: Path | None = None,
         budget: int | None = None,
@@ -103,7 +105,10 @@ class Retriever:
         one of another version, one that is not an instance of the metaschema even after coercion, one nested or
         chained by references too deep to walk, and a set of which no document is recognised; one refusal lists every
         refused document of a set. strict also refuses a document that needs coercion. ValueError for an empty list
-        and for two documents of one name. Nothing is built then.
+        and for two documents of one name. Nothing is built then. A refusal for the metaschema holds every failure
+        left, each with the fix it proposes or none. `fixes` are the proposed fixes, as the refusal gives them, that
+        the caller approves: each is applied and recorded as a diagnostic, and FixRefused names one that matches
+        nothing, is not of the product's list or comes with strict.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
@@ -118,7 +123,7 @@ class Retriever:
             parsed, is_set = self._parse(document, caps)
         recognised, self.skipped = self._recognise(parsed)
         with _log_duration("validated the document"):
-            validated = self._validate(recognised, strict)
+            validated = self._validate(recognised, strict, fixes)
         parts, views = self._build(validated, is_set=is_set)
         self._set = DocumentSet(parts, self.skipped, is_set=is_set)
         self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
@@ -130,6 +135,7 @@ class Retriever:
         self._budget = budget
         self._ranking: Ranking = ranking
         self._primary = self._set.primary
+        self._types = [self._set.units[pointer].type for pointer in self._primary]
         if not is_set:
             self._renderer = parts[0].renderer
         if embedder is None:
@@ -184,7 +190,7 @@ class Retriever:
         )
 
     def _validate(
-        self, recognised: list[ParsedDocument], strict: bool
+        self, recognised: list[ParsedDocument], strict: bool, fixes: Sequence[Fix | Mapping[str, JsonValue]]
     ) -> list[tuple[ParsedDocument, list[CoercionDiagnostic]]]:
         """Each recognised document checked for its version, then validated and coerced. One refusal holds every
         document that failed, so a caller sees the set's defects at once."""
@@ -193,7 +199,7 @@ class Retriever:
             try:
                 check_version(item, self.adapter, type(self).__name__)
                 with _refuse_if_too_deep(DocumentRefused, item.name):
-                    validated.append((item, validate(item, self.metaschema, self.adapter, strict)))
+                    validated.append((item, validate(item, self.metaschema, self.adapter, strict, fixes)))
             except DocumentRefused as refused:
                 refusals.append(refused)
         if refusals:
@@ -257,17 +263,26 @@ class Retriever:
             )
         return parts, views
 
-    def retrieve(self, query: str, budget: int | None = None) -> Context:
+    def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
         ranking the retriever was built with. With no budget here or at construction the list is 8,000 tokens and the
         card sits outside it; with one it caps the whole text, results that do not fit become stubs and the
-        lowest-ranked are dropped when stubs for all of them do not fit. Raises ValueError for a budget below the card
-        plus the separator and the stub of the first-ranked result."""
+        lowest-ranked are dropped when stubs for all of them do not fit. Units of every primary type are ranked
+        together, or with `types` those of the types named only. Raises ValueError for a type that is not a primary
+        unit type of the mapping, and for a budget below the card plus the separator and the stub of the first-ranked
+        result. A type with no unit in the document ranks nothing."""
         budget = self._budget if budget is None else budget
-        ranked = [(self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP)]
+        among = None
+        if types is not None:
+            wanted = self.adapter.mapping.require_primary(types)
+            among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
+        ranked = [
+            (self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP, among)
+        ]
         if budget is not None and budget < (minimum := find_minimum(self._set, self._card_tokens, ranked)):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
-        return assemble(self._set, self.card, ranked, budget, is_large=len(self._primary) > SMALL_MAX_UNITS)
+        size = len(self._primary) if among is None else len(among)
+        return assemble(self._set, self.card, ranked, budget, is_large=size > SMALL_MAX_UNITS)
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,

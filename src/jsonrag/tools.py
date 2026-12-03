@@ -29,6 +29,8 @@ OPTIONS_CAP = 4_000  # o200k_base tokens in the search_options tool's answer
 HITS_CAP = 8_000  # o200k_base tokens in the search tool's answer, the size of the default list
 MATCHES_SHOWN = 20  # pointers a search answer lists on its matches line and on its reached by line, each
 REFERENCE = "$ref"
+FIND_UNIT = "find_unit"  # the measured tools of a mapping with several primary unit types, which take the type
+GET_UNIT = "get_unit"
 Schema = dict[str, JsonValue]
 
 
@@ -288,28 +290,51 @@ class Toolbox:
         self._documents = documents
         self._index = index
         self._primary = documents.primary
-        self._primary_pointers = frozenset(self._primary)
         self._answers = answers
         self._admitted: dict[str, dict[str, set[str]]] = {name: {} for name in mapping.tools.filters}
         for name, value, pointer in documents.declared:
             self._admitted[name].setdefault(value.casefold(), set()).add(pointer)
-        self._unit = mapping.primary_unit_type
+        self._types = [documents.units[pointer].type for pointer in self._primary]
+        self._type_of = dict(zip(self._primary, self._types, strict=True))
+        self._is_several = len(mapping.primary_unit_types) > 1
+        self._unit = "unit" if self._is_several else mapping.primary_unit_type
+        self._find_name, self._get_name = (
+            (FIND_UNIT, GET_UNIT) if self._is_several else (mapping.tools.find, mapping.tools.get)
+        )
+
+    def _read_type(self, arguments: dict[str, JsonValue]) -> frozenset[str] | None:
+        """The type a call names, None when it names none. A type that is not a primary unit type is the call's error."""
+        asked = arguments.get("type") if self._is_several else None
+        if asked is None:
+            return None
+        try:
+            return self._mapping.require_primary([str(asked)])
+        except ValueError as refused:
+            raise ToolError(str(refused)) from refused
 
     @cached_property
     def _tools(self) -> dict[str, _Tool]:
         unit = self._unit
         plural = f"{unit}s"
         names = self._mapping.tools
+        listing = ", ".join(self._mapping.primary_unit_types)
+        type_argument = (
+            {"type": (str | None, Field(default=None, description=f"Only this type of unit: one of {listing}."))}
+            if self._is_several
+            else {}
+        )
         find = create_model(
             "Find",
             __base__=Frozen,
             query=(str, Field(description=f"What the {unit} does, in words.")),
+            **type_argument,
             **{name: (str | None, Field(default=None, description=f.description)) for name, f in names.filters.items()},
         )
         get = create_model(
             "Get",
             __base__=Frozen,
             id=(str, Field(description=f"{_article(unit).capitalize()} {unit} id from a list of {plural}.")),
+            **type_argument,
         )
         expand = create_model(
             "Expand",
@@ -318,8 +343,8 @@ class Toolbox:
         )
         search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
         measured = [
-            (names.find, f"Find the {plural} that match a description, best first.", find, self._find),
-            (names.get, f"Read one {unit}.", get, self._get),
+            (self._find_name, f"Find the {plural} that match a description, best first.", find, self._find),
+            (self._get_name, f"Read one {unit}.", get, self._get),
             ("expand_ref", f"Read one component that {_article(unit)} {unit} refers to.", expand, self._expand_ref),
             ("search_text", f"Find the {plural} whose text contains the given words.", search, self._search_text),
         ]
@@ -421,10 +446,12 @@ class Toolbox:
     def _find(self, arguments: dict[str, JsonValue]) -> str:
         """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given."""
         wanted = {name: str(value) for name, value in arguments.items() if name in self._admitted and value}
+        types = self._read_type(arguments)
         candidates = {
             position
             for position, pointer in enumerate(self._primary)
-            if all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
+            if (types is None or self._types[position] in types)
+            and all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
         }
         order = order_best_first(self._index.score_dense(str(arguments["query"]))) if candidates else []
         ranked = [position for position in order if position in candidates][:LINES]
@@ -443,12 +470,12 @@ class Toolbox:
 
     def _get(self, arguments: dict[str, JsonValue]) -> str:
         pointer = self._read_id(str(arguments["id"]))
-        if pointer not in self._primary_pointers:
-            names = self._mapping.tools
+        types = self._read_type(arguments)
+        if pointer not in self._type_of or types and self._type_of[pointer] not in types:
             example = f" such as {self._primary[0]}" if self._primary else ""
             raise ToolError(
-                f"there is no {self._unit} with id {arguments['id']}; an id is a JSON pointer{example}, "
-                f"and {names.find} and search_text list them"
+                f"there is no {arguments.get('type') or self._unit} with id {arguments['id']}; an id is a JSON "
+                f"pointer{example}, and {self._find_name} and search_text list them"
             )
         return self._documents.get(pointer).text
 

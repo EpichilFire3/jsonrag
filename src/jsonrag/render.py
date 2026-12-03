@@ -18,6 +18,7 @@ from pydantic import JsonValue
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import Mapping
 from jsonrag.pointers import escape, resolve
+from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
@@ -303,15 +304,46 @@ class Renderer:
         self.memo: dict[tuple[str, Policy, int], Result | None] = {}
         self.expansions: dict[tuple[str, int | None], Result] = {}
         self.components: dict[str, Result] = {}
+        self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
         self.stubs: dict[str, Stub] = {}
 
     def list_primary(self) -> list[str]:
-        return [pointer for pointer, unit in self.units.items() if unit.type == self.mapping.primary_unit_type]
+        types = self.mapping.primary_unit_types
+        return [pointer for pointer, unit in self.units.items() if unit.type in types]
 
     def render_primary(self) -> None:
         for pointer in self.list_primary():
-            self.get(pointer)
+            self.listed(pointer)
+
+    def read_field(self, pointer: str) -> dict[str, JsonValue] | None:
+        """The own keywords of a field unit and the names of its children, None for a unit of any other type."""
+        node = resolve(self.document, pointer)
+        return (
+            shallow(node)
+            if isinstance(node, dict) and self.units[pointer].type == self.mapping.field_unit_type
+            else None
+        )
+
+    def listed(self, pointer: str) -> Result:
+        """The unit's render in a ranked list: for a field the keywords it owns and its children's names, whose subtrees
+        are what `get` adds; for any other unit its default render."""
+        tree = self.read_field(pointer)
+        if tree is None:
+            return self.get(pointer)
+        if pointer not in self.listings:
+            header = self.read(pointer)[1]
+            result = self.render(pointer, header, tree)
+            self.listings[pointer] = result if result.tokens <= CAP else self.prune(pointer, header, tree)
+        return self.listings[pointer]
+
+    def share_listed(self, pointer: str, tokens: int) -> Result | None:
+        """The unit's render in an equal share of a ranked list, None when it is over the share and the list sends a
+        stub."""
+        if self.read_field(pointer) is None:
+            return self.share(pointer, tokens)
+        result = self.listed(pointer)
+        return result if result.tokens <= tokens else None
 
     def get(self, pointer: str) -> Result:
         key = (pointer, "default", CAP)

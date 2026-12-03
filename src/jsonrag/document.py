@@ -216,7 +216,7 @@ def _settle_document(
     if not isinstance(value, dict | list):
         hint = "" if isinstance(source, Path) else "; a str is the document's own text, so pass Path(...) for a file"
         raise LoadError(name, f"is a single value, not an object or an array{hint}")
-    units = sum(1 for unit in mapping.unit_types.values() for _ in JSONPATH.finditer(unit.path, value))
+    units = sum(1 for unit in mapping.unit_types.values() if unit.path for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
         raise CapError(name, "units", caps.units)
     return ParsedDocument(name, value, boolean_text, sha256)
