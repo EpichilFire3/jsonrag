@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 from pydantic import JsonValue
 
-from jsonrag.mapping import JSONPATH, NamePart, TokenPart, ValuesPart
+from jsonrag.mapping import JSONPATH, NamePart, PointerPart, TokenPart, ValuesPart
 from jsonrag.places import Placed, Shape
 from jsonrag.pointers import escape, resolve, unescape
 
@@ -277,9 +277,9 @@ def _quote(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def _read_display(each: _Type, samples: Sequence[Sample], label: str) -> tuple[NamePart, ...]:
+def _read_display(each: _Type, samples: Sequence[Sample]) -> tuple[NamePart, ...]:
     """The unit's key when it sits in a name map, else the declared string present in at least 90% of the units whose
-    values are the most distinct, else the last token of its pointer."""
+    values are the most distinct, else its pointer."""
     if each.is_map():
         return (TokenPart(kind="token", token=-1),)
     values: dict[str, list[str]] = defaultdict(list)
@@ -292,7 +292,7 @@ def _read_display(each: _Type, samples: Sequence[Sample], label: str) -> tuple[N
     best = max(enough, key=lambda key: (len(set(enough[key])), key), default=None)
     if best is not None and len(set(enough[best])) > 1:
         return (ValuesPart(kind="values", path=child_path(best)),)
-    return (TokenPart(kind="token", token=-1, prefix=f"{label} "),)
+    return (PointerPart(kind="pointer"),)
 
 
 def _select(path: str, document: JsonValue) -> set[str]:
@@ -380,7 +380,7 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
             f"no path selects the {name} units in every sample: the keys that hold them have nothing in common"
         )
     extra = read_extra(path)
-    if extra and path.endswith("[*]") and len(templates) > 1:
+    if extra and path.endswith("[*]"):
         shared = set.intersection(*(set(member.node) for member in each.members))
         excluded: set[str] = set()
         for index, pointer in extra:
@@ -436,7 +436,7 @@ def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
         UnitKind(
             names[id(each)],
             write_path(names[id(each)], each, samples),
-            _read_display(each, samples, names[id(each)]),
+            _read_display(each, samples),
             each in primary,
             each.members,
         )
@@ -448,7 +448,7 @@ def _tells_apart(each: _Type, samples: Sequence[Sample]) -> bool:
     """Whether a map key or a declared string differs between at least half of the type's sampled nodes."""
     if each.is_map():
         return True
-    display = _read_display(each, samples, "")
+    display = _read_display(each, samples)
     return isinstance(display[0], ValuesPart) and _count_distinct(each, display[0].path) * 2 >= len(each.members)
 
 

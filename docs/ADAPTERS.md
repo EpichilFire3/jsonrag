@@ -103,9 +103,9 @@ is for a mapping that builds and ranks badly.
 
 **`unit_types[*].display_name`.**
 - Picks: the key when the unit sits in a name map, else the declared string present in at least 90% of the units whose
-  values are the most distinct (CycloneDX's `purl`, Postman's `name`), else the last token of the unit's pointer.
-- Wrong when: the string is distinct but not what people call the unit, or no string qualifies and the pointer's last
-  token is an index. OpenAPI: `operationId` is picked where present, and the HTTP method and path that people ask by are
+  values are the most distinct (CycloneDX's `purl`, Postman's `name`), else the unit's whole JSON Pointer (a `pointer` part, which the mapping field `display_name` accepts beside `token` and `values`).
+- Wrong when: the string is distinct but not what people call the unit, or no string qualifies and the pointer is all
+  indices and generic keys. OpenAPI: `operationId` is picked where present, and the HTTP method and path that people ask by are
   not.
 - Tell: read the render headers of ten units. Instead: write token parts, as the OpenAPI mappings do (method, then
   path); the cost is a recipe that fits one shape of pointer.

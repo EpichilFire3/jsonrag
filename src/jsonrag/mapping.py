@@ -76,6 +76,13 @@ class TokenPart(_Written):
     prefix: str = ""
 
 
+class PointerPart(_Written):
+    """The unit's whole JSON Pointer, of any depth."""
+
+    kind: Literal["pointer"]
+    prefix: str = ""
+
+
 class ValuesPart(_Written):
     """Every value a JSONPath selects in the reference-transparent view, joined by a comma and a space."""
 
@@ -104,9 +111,9 @@ class JsonPart(_Written):
     )
 
 
-NamePart = Annotated[TokenPart | ValuesPart, Field(discriminator="kind")]
-LinePart = Annotated[DisplayNamePart | TokenPart | ValuesPart, Field(discriminator="kind")]
-ViewPart = Annotated[DisplayNamePart | TokenPart | ValuesPart | JsonPart, Field(discriminator="kind")]
+NamePart = Annotated[TokenPart | PointerPart | ValuesPart, Field(discriminator="kind")]
+LinePart = Annotated[DisplayNamePart | TokenPart | PointerPart | ValuesPart, Field(discriminator="kind")]
+ViewPart = Annotated[DisplayNamePart | TokenPart | PointerPart | ValuesPart | JsonPart, Field(discriminator="kind")]
 # The parts of a line are joined by a space. A part with no value is left out with its prefix.
 Name = Annotated[tuple[NamePart, ...], Field(min_length=1)]
 Line = Annotated[tuple[LinePart, ...], Field(min_length=1)]

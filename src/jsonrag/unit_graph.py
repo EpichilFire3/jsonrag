@@ -39,7 +39,7 @@ def write_line(
     parts: Sequence[LinePart | NamePart], *, display_name: str, pointer: str, node: JsonValue, document: JsonValue
 ) -> str:
     """The parts of a line that have a value, each with its prefix, joined by a space. A token is a key of the unit's
-    own pointer; a path is read from the unit's node, or from the document when the part says so."""
+    own pointer, a pointer part the whole of it; a path is read from the unit's node, or from the document when the part says so."""
     tokens = [unescape(token) for token in pointer.split("/")[1:]]
     texts = []
     for part in parts:
@@ -48,6 +48,8 @@ def write_line(
         elif part.kind == "token":
             text = tokens[part.token] if -len(tokens) <= part.token < len(tokens) else ""
             texts.append(part.prefix + (text.upper() if part.is_upper else text) if text else "")
+        elif part.kind == "pointer":
+            texts.append(part.prefix + pointer if pointer else "")
         else:
             found = JSONPATH.findall(part.path, document if part.root == "document" else node)
             text = ", ".join(
