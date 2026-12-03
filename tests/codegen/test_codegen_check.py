@@ -54,7 +54,6 @@ def test_check_command_passes_on_the_committed_product_classes(package_directory
 
 
 def test_committed_known_format_classes_equal_what_codegen_writes(package_directory):
-    # The second manifest the package ships (ticket #139): the bundled CycloneDX 1.5 and Kubernetes CRD v1 classes.
     assert is_stale(package_directory / "known_retrievers.json") is False
 
 
