@@ -15,6 +15,7 @@ from jsonrag.contracts import EmbeddingCacheEntry, InputMode
 from jsonrag.protocols import CacheKey, Embedder, EmbeddingCache, Vectors
 
 MANIFEST = "manifest.jsonl"
+PART = 256  # texts embedded, then put, together: each put is a shard file, and a build stopped part way keeps its parts
 
 
 def make_cache_key(embedder: Embedder, mode: InputMode, text: str) -> CacheKey:
@@ -154,12 +155,17 @@ class FileEmbeddingCache(EmbeddingCache):
 
 
 def embed_cached(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> Vectors:
-    """Only the texts the cache lacks reach the model, each once."""
+    """Only the texts the cache lacks reach the model, each once, in parts of at most PART texts that are put before the
+    next begins. The parts are cut from the texts by length, so that a model padding a batch to its longest text meets
+    texts of one size."""
     keys = [make_cache_key(embedder, mode, text) for text in texts]
     found = cache.get(keys)
     missing = {key: text for key, text, hit in zip(keys, texts, found, strict=True) if hit is None}
     if missing:
-        cache.put(list(missing), embedder.embed(list(missing.values()), mode))
+        ordered = sorted(missing, key=lambda key: len(missing[key]))
+        for start in range(0, len(ordered), PART):
+            part = ordered[start : start + PART]
+            cache.put(part, embedder.embed([missing[key] for key in part], mode))
         found = cache.get(keys)
     return np.stack(found) if found else np.zeros((0, 0), dtype=np.float32)
 
