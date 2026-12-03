@@ -26,7 +26,7 @@ from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.contracts import Diagnostic
 from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
-from jsonrag.failures import FIX_KINDS, MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
+from jsonrag.failures import MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
 from jsonrag.mapping import JSONPATH
 from jsonrag.metaschema import MetaschemaError, bundled_registry, load_bundled
 from jsonrag.metaschema_validator import add_constant_forms, read_place
@@ -493,8 +493,6 @@ def _read_fix(item: Fix | Mapping[str, JsonValue], name: str, strict: bool) -> F
         fix = item if isinstance(item, Fix) else Fix.model_validate(item)
     except ModelError as error:
         raise FixRefused(item, f"is not a fix: {error}") from error
-    if fix.kind not in FIX_KINDS:
-        raise FixRefused(fix, f"is not one of the product's fixes: {', '.join(FIX_KINDS)}")
     if strict:
         raise FixRefused(fix, "cannot be applied with strict=True, which coerces and fixes nothing")
     if fix.document != name:

@@ -4,13 +4,15 @@ caller approves.
 The kinds of fix are a fixed list written here. A fix never invents a value: it omits one.
 """
 
+from typing import Literal
+
 from pydantic import Field, JsonValue, model_validator
 
 from jsonrag.contracts import Frozen, Pointer
 
-OMIT_KEY = "omit-key"
-OMIT_ITEM = "omit-item"
-FIX_KINDS = (OMIT_KEY, OMIT_ITEM)
+OMIT_KEY: Literal["omit-key"] = "omit-key"
+OMIT_ITEM: Literal["omit-item"] = "omit-item"
+FixKind = Literal["omit-key", "omit-item"]
 
 MAX_POINTERS = 20
 
@@ -18,7 +20,7 @@ MAX_POINTERS = 20
 class Fix(Frozen):
     """One value at one place in one named document, to be omitted. It covers every occurrence of that value there."""
 
-    kind: str = Field(description=f"One of {', '.join(FIX_KINDS)}.")
+    kind: FixKind = Field(description="What the fix omits: a key, or a list item.")
     document: str
     place: str = Field(
         description="Where the metaschema declares the value: `<owner>.<key>`, or `$.<key>` from the root."
