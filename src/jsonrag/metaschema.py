@@ -105,11 +105,12 @@ class Frame(NamedTuple):
 
 class Reading(NamedTuple):
     """What reading a local metaschema's references found: a registry that resolves them, and every local file by its
-    path from the directory, the metaschema itself included."""
+    path from the directory, the metaschema itself included, with the path of each by the URI references reach it at."""
 
     registry: Registry[Schema]
     files: dict[str, dict[str, JsonValue]]
     root: Frame
+    paths: dict[str, str]
 
 
 class Metaschema(dict[str, JsonValue]):
@@ -217,6 +218,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
     registry = bundled_registry().with_resource(root.base, read_resource(schema))
     trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_bundled())
     files = {name: schema}
+    paths = {root.base: name}
     frames = {root.base: root}
     roots = {id(schema)}
     seen: set[tuple[str, str]] = set()
@@ -248,6 +250,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
                 raise MetaschemaError(f"{file!r} is not a valid JSON Schema: {failure}") from failure
             registry = registry.with_resource(uri, read_resource(reached, frame.dialect))
             files[file] = reached
+            paths[uri] = file
             roots.add(id(reached))
             frames[uri] = Frame("", file, frame.dialect).enter(reached)
             return registry.resolver(base_uri=frame.base).lookup(reference).contents
@@ -277,7 +280,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
                 if isinstance(contents, dict):
                     pending.append((contents, frames.get(target, Frame(target, frame.file, frame.dialect))))
         pending.extend((sub, frame) for sub in _subschemas(node))
-    return Reading(registry, files, root)
+    return Reading(registry, files, root, paths)
 
 
 def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: Path) -> None:

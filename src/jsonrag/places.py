@@ -115,10 +115,12 @@ class _Placer:
         if isinstance(metaschema, Metaschema):
             reading = metaschema.reading
             self.registry, self.root, files = reading.registry, reading.root, list(reading.files.values())
+            self.paths = reading.paths
         else:
             self.root = Frame("", "", None).enter(dict(metaschema))
             self.registry = bundled_registry().with_resource(self.root.base, read_resource(dict(metaschema)))
             files = [dict(metaschema)]
+            self.paths = {}
         names = Counter(name for file in files for key in _DEFINITIONS for name in _as_dict(file.get(key)))
         self.collisions = {name for name, count in names.items() if count > 1}
         self.placed: dict[str, Placed] = {}
@@ -249,13 +251,14 @@ class _Placer:
 
     def name_definition(self, uri: str, fragment: str) -> str:
         """The name of the definition a reference names, empty when it names none: the last key of a pointer into
-        definitions or $defs, or a whole file by its name without the extension."""
+        definitions or $defs, or a whole file by its name without the extension. A name that two files define gets
+        the name of the file it sits in, read from the URI only for a resource no file was read for."""
         if not fragment:
             return "$" if uri == self.root.base else Path(urlsplit(uri).path).stem or uri
         tokens = [unescape(unquote(token)) for token in fragment.split("/")[1:]] if fragment.startswith("/") else []
         if len(tokens) < 2 or tokens[-2] not in _DEFINITIONS:
             return ""
-        stem = Path(urlsplit(uri).path).stem
+        stem = Path(self.paths.get(uri) or urlsplit(uri).path).stem
         return f"{stem}.{tokens[-1]}" if tokens[-1] in self.collisions and stem else tokens[-1]
 
     def choose(self, node: JsonValue, options: list[_Context]) -> list[_Context]:
