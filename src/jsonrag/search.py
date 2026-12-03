@@ -237,15 +237,13 @@ def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> li
     pointer where its chain ends, and an x- value is opaque (a reference in it is plain data) and a name map's keys are
     names. The document is walked once: the walk over the view takes 36 seconds on Stripe, because every unit expands
     the components it reaches again. Not recursive, so no depth or node count refuses it."""
-    order = {"": 0}  # the document order of every object and array, and of each member given at its own place
+    order = {"": 0}  # the document order of every member: a scalar target of a reference is given by its own pointer
     given: list[str] = []
     stack = [("", document, _list_members(document), False, False)]
     while stack:
         pointer, node, members, is_name_map, is_opaque = stack[-1]
         for key, value in members:
             is_container = isinstance(value, dict | list)
-            if not (is_container or key == name):
-                continue
             place = f"{pointer}/{escape(str(key))}"
             is_value_opaque = is_opaque or (isinstance(key, str) and key.startswith("x-") and not is_name_map)
             is_value_map = isinstance(value, dict) and not is_value_opaque and key in name_maps and not is_name_map
@@ -267,7 +265,7 @@ def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> li
                 break
         else:
             stack.pop()
-    return sorted(dict.fromkeys(given), key=lambda found: order.get(found, len(order)))
+    return sorted(dict.fromkeys(given), key=order.__getitem__)
 
 
 def find_pointers(
