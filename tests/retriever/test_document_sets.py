@@ -19,8 +19,9 @@ from document_set_fixtures import (
     write_document,
     write_stream,
 )
+from matching_fixtures import QUERY, OrderEmbedder, fill, hello, read
 
-from jsonrag.openapi_retrievers import OpenAPI30Retriever
+from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
 O200K_BASE = tiktoken.get_encoding("o200k_base")
@@ -256,3 +257,125 @@ def test_set_card_is_trimmed_to_at_most_800_tokens(specs):
     card = OpenAPI30Retriever(documents).card
     # A card cut far below the cap, or to nothing, would also be under it.
     assert 0 < len(O200K_BASE.encode_ordinary(card)) <= 800
+
+
+def describe_second_row():
+    """60 operations. The first-ranked, /second, references a component of 1,000 tokens; the other 59 are small."""
+    document = {
+        "openapi": "3.0.3",
+        "info": {"title": "Second", "version": "1.0.0"},
+        "paths": {"/second": read("readSecond", "Read the second row", schema="Second")},
+        "components": {"schemas": {"Second": {"type": "string", "description": hello(1000)}}},
+    }
+    return fill(document, 60)
+
+
+def describe_stalls():
+    """60 small operations, none of them at a path of describe_second_row."""
+    paths = {f"/stall{number:03d}": read(f"readStall{number:03d}", f"Read stall {number:03d}") for number in range(60)}
+    return {"openapi": "3.0.3", "info": {"title": "Stalls", "version": "1.0.0"}, "paths": paths}
+
+
+def test_size_rule_counts_primary_units_over_the_set(specs):
+    first = write_document("second.json", describe_second_row())
+    stalls = write_document("stalls.json", describe_stalls())
+    embedder = OrderEmbedder(["/second"])
+    alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
+    together = OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
+    # Behaviour 13: the size rule counts 120 primary units over the set, not the 60 of either document. Under the
+    # rule for few units the top result keeps its whole render (1,000 tokens of reference); under the rule for many
+    # units it gets an equal share of the 8,000-token list (800 tokens), so the reference is cut and marked omitted.
+    assert (alone.pointers[0], hello(1000) in alone.text, "$omitted" in alone.text) == (
+        "/paths/~1second/get",
+        True,
+        False,
+    )
+    assert (together.pointers[0], hello(1000) in together.text, "$omitted" in together.text) == (
+        "specs/second.json#/paths/~1second/get",
+        False,
+        True,
+    )
+
+
+def describe_crate_chain():
+    """Crate references Box, Box Tag and Tag Maker; the last three hold 3,000 tokens each, so an expansion of Crate
+    stops at 4,000 tokens with the reference to Tag left as an `$omitted` marker."""
+
+    def linked(target, **keys):
+        return {"type": "object", **keys, "properties": {target.lower(): {"$ref": f"#/components/schemas/{target}"}}}
+
+    schemas = {
+        "Crate": linked("Box"),
+        "Box": linked("Tag", description=hello(3000)),
+        "Tag": linked("Maker", description=hello(3000)),
+        "Maker": {"type": "string", "description": hello(3000)},
+    }
+    return {**describe("Chain", "/chain", "chain desk"), "components": {"schemas": schemas}}
+
+
+def describe_folders():
+    """An operation whose response references a record of 5,000 tokens, which a default render leaves as a marker."""
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Folders", "version": "1.0.0"},
+        "paths": {"/folders": read("readFolder", "Read one folder", schema="Record")},
+        "components": {"schemas": {"Record": {"type": "string", "description": hello(5000)}}},
+    }
+
+
+def give_back(retriever, marker):
+    """What a caller does with a reference shown in a result: ask for its node by `get` and by the `expand_ref` tool."""
+    answer = retriever.call_tool("expand_ref", {"pointer": marker}, measured=True, schema=False)
+    return (retriever.get(marker).pointer, answer.is_error)
+
+
+def test_reference_left_closed_by_get_names_its_document_and_is_taken_back(specs):
+    documents = [write_document("folders.json", describe_folders()), write_document("stalls.json", describe_stalls())]
+    retriever = OpenAPI30Retriever(documents)
+    result = retriever.get("specs/folders.json#/paths/~1folders/get")
+    marker = "specs/folders.json#/components/schemas/Record"
+    # Behaviour 13: a reference of a set's result is `<document>#<pointer>`, as a call that takes a pointer takes it.
+    assert (result.stubs, marker in result.text, give_back(retriever, marker)) == ((marker,), True, (marker, False))
+
+
+def test_reference_omitted_by_expand_names_its_document_and_is_taken_back(specs):
+    documents = [write_document("chain.json", describe_crate_chain()), write_document("stalls.json", describe_stalls())]
+    retriever = OpenAPI30Retriever(documents)
+    result = retriever.expand("specs/chain.json#/components/schemas/Crate")
+    marker = "specs/chain.json#/components/schemas/Tag"
+    omitted = result.value["properties"]["box"]["properties"]["tag"]["$omitted"]
+    assert (omitted, result.stubs, marker in result.text, give_back(retriever, marker)) == (
+        marker,
+        (marker,),
+        True,
+        (marker, False),
+    )
+
+
+def test_reference_of_a_search_hit_names_its_document_and_is_taken_back(specs):
+    closed = {"$ref": "#/components/schemas/Address", "description": "Where the bill goes"}
+    schemas = {
+        "Person": {"properties": {"home": closed, "surname": {"type": "string"}}},
+        "Address": {"properties": {"street": {"type": "string"}}},
+    }
+    document = {**describe("People", "/people", "people desk"), "openapi": "3.1.0", "components": {"schemas": schemas}}
+    stalls = {**describe("Stalls", "/stalls", "stall desk"), "openapi": "3.1.0"}
+    retriever = OpenAPI31Retriever([write_document("people.json", document), write_document("stalls.json", stalls)])
+    (hit,) = retriever.search("bill")
+    marker = "specs/people.json#/components/schemas/Address"
+    assert (hit.pointer, hit.value["properties"]["home"]["$ref"], marker in hit.text, give_back(retriever, marker)) == (
+        "specs/people.json#/components/schemas/Person",
+        marker,
+        True,
+        (marker, False),
+    )
+
+
+def test_reference_with_no_document_name_is_refused_with_the_form_by_get_and_by_expand_ref(specs):
+    documents = [write_document("chain.json", describe_crate_chain()), write_document("stalls.json", describe_stalls())]
+    retriever = OpenAPI30Retriever(documents)
+    bare = "#/components/schemas/Tag"
+    with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
+        retriever.get(bare)
+    answer = retriever.call_tool("expand_ref", {"pointer": bare}, measured=True, schema=False)
+    assert (answer.is_error, "<document>#<pointer>" in answer.text) == (True, True)

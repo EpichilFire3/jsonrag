@@ -247,6 +247,32 @@ def test_document_of_a_stream_over_the_byte_limit_refuses_the_set_naming_the_str
 
 
 @pytest.mark.parametrize(
+    "first_size", [pytest.param(599, id="a-byte-under"), pytest.param(600, id="exactly-the-limit")]
+)
+def test_first_document_of_a_stream_at_or_under_the_byte_limit_builds(specs, first_size):
+    first = json.dumps(describe("Pets", "/pets", "adoption desk")).encode()
+    second = json.dumps(describe("Orders", "/orders", "shipping desk")).encode()
+    # The first document is first_size bytes counting its trailing newline; a document of exactly max_bytes is
+    # accepted alone, and Failure 42 gives each document of a stream the limit, not the file.
+    stream = write_bytes("pair.yaml", first.ljust(first_size - 1) + b"\n---\n" + second + b"\n")
+    hits = OpenAPI30Retriever(stream, max_bytes=600).search("desk")
+    assert {hit.pointer.rpartition("#")[2] for hit in hits} == {"/paths/~1pets/get", "/paths/~1orders/get"}
+
+
+def test_first_document_of_a_stream_one_byte_over_the_byte_limit_refuses_the_set_naming_the_stream(specs):
+    first = json.dumps(describe("Pets", "/pets", "adoption desk")).encode()
+    second = json.dumps(describe("Orders", "/orders", "shipping desk")).encode()
+    stream = write_bytes("pair.yaml", first.ljust(600) + b"\n---\n" + second + b"\n")
+    with pytest.raises(CapError) as refusal:
+        OpenAPI30Retriever(stream, max_bytes=600)
+    assert (refusal.value.cap, refusal.value.limit, list_missing(str(refusal.value), "specs/pair.yaml")) == (
+        "bytes",
+        600,
+        [],
+    )
+
+
+@pytest.mark.parametrize(
     ("tool", "pointer"),
     [
         pytest.param("get", "/paths/~1pets/get", id="get"),
