@@ -390,8 +390,7 @@ class LeafTable:
         places: dict[str, dict[str, int]] = {}
         for key, address, count in self._query(
             "SELECT l.key, p.address, COUNT(DISTINCT l.text) FROM places p JOIN leaves l ON l.id = p.row "
-            "WHERE l.key != '' AND l.key NOT IN (SELECT DISTINCT key FROM declared) "
-            "GROUP BY l.key, p.address ORDER BY l.key, COUNT(DISTINCT l.text) DESC, p.address"
+            "WHERE l.key != '' GROUP BY l.key, p.address ORDER BY l.key, COUNT(DISTINCT l.text) DESC, p.address"
         ):
             places.setdefault(str(key), {})[str(address)] = int(count)
         return SearchOptions(
