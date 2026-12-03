@@ -4,32 +4,30 @@ where the rule is wrong, with how to tell and the alternative." The measured cou
 specs".
 
 No source gives the guide's sentences, so only markers are read, in any case: the words component schemas, the count
-13 of 24, OpenAPI 3.0, wrong, how to tell and the alternative. They are read inside the guide's section on the primary
-unit types: every section whose heading names the primary unit type or types, up to the next heading of the same level
-or a higher one.
+13 of 24, OpenAPI 3.0, wrong, how to tell (or the guide's own label "Tell:") and the alternative. "Under the primary
+unit types" is a place in the guide, not a heading level: the guide's field entry whose bold label names
+`primary_unit_type`, a bold paragraph under "The mapping's fields, judged". It is read from that label up to the next
+bold field entry (a line that opens with a bold backticked label) or the next heading.
 """
 
 import re
 from pathlib import Path
 
 ADAPTER_GUIDE = Path(__file__).resolve().parents[2] / "docs" / "ADAPTERS.md"
-HEADING = re.compile(r"^(#+)\s+(.*)$")
-PRIMARY_UNIT_TYPES = re.compile(r"primary[ _]unit[ _]types?", re.IGNORECASE)
+HEADING = re.compile(r"^#+\s+")
+ENTRY_LABEL = re.compile(r"^\s*\*\*`")
 
 
 def read_primary_unit_type_sections():
-    """The text of every section of the guide whose heading names the primary unit types."""
+    """The text of the guide's field entry (or entries) whose bold label names primary_unit_type."""
     sections = []
     current = None
-    level = 0
     for line in ADAPTER_GUIDE.read_text(encoding="utf-8").splitlines():
-        heading = HEADING.match(line)
-        if heading and current is not None and len(heading.group(1)) <= level:
+        if current is not None and (HEADING.match(line) or ENTRY_LABEL.match(line)):
             sections.append("\n".join(current))
             current = None
-        if heading and current is None and PRIMARY_UNIT_TYPES.search(heading.group(2)):
+        if current is None and ENTRY_LABEL.match(line) and "primary_unit_type" in line:
             current = []
-            level = len(heading.group(1))
         if current is not None:
             current.append(line)
     if current is not None:
@@ -54,7 +52,7 @@ def test_primary_unit_types_section_gives_component_schemas_as_a_case_where_the_
 
 
 def test_primary_unit_types_section_says_how_to_tell():
-    assert re.search(r"\bhow\s+to\s+tell\b", read_primary_unit_type_sections(), re.IGNORECASE)
+    assert re.search(r"\bhow\s+to\s+tell\b|\bTell:", read_primary_unit_type_sections(), re.IGNORECASE)
 
 
 def test_primary_unit_types_section_gives_the_alternative():
