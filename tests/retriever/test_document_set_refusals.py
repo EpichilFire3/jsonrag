@@ -63,7 +63,8 @@ def test_name_the_set_does_not_hold_lists_the_five_closest_names(specs):
     documents = [write_document(name, describe("Pets", "/pets", "adoption desk")) for name in close]
     documents.append(write_document("zebra-inventory-archive.json", describe("Zebras", "/zebras", "stable desk")))
     retriever = OpenAPI30Retriever(documents)
-    with pytest.raises(ValueError) as refusal:
+    # Failure 41: the error carries the five closest names, so the closest of them is in it whatever its wording.
+    with pytest.raises(ValueError, match=re.escape("specs/pets1.json")) as refusal:
         retriever.get("specs/pets.json#/paths/~1pets/get")
     message = str(refusal.value)
     closest = [f"specs/pets{number}.json" for number in range(1, 6)]
@@ -112,7 +113,8 @@ def test_same_path_given_twice_raises_naming_it(specs):
 
 
 def test_empty_list_raises_value_error():
-    with pytest.raises(ValueError):
+    # Failure 36 says only "An empty list raises an error", no wording: the match asks only for a message that says something.
+    with pytest.raises(ValueError, match=r"\S"):
         OpenAPI30Retriever([])
 
 
@@ -208,7 +210,10 @@ def test_documents_at_the_byte_limit_build_though_the_set_is_over_it(specs):
 
 def test_default_byte_cap_applies_to_each_document_of_a_set(specs):
     large = json.dumps(describe("Large", "/large", "large desk")).encode().ljust(DEFAULT_CAPS.bytes + 1)
-    documents = [write_document("pets.json", describe("Pets", "/pets", "adoption desk")), write_bytes("large.json", large)]
+    documents = [
+        write_document("pets.json", describe("Pets", "/pets", "adoption desk")),
+        write_bytes("large.json", large),
+    ]
     with pytest.raises(CapError) as refusal:
         OpenAPI30Retriever(documents)
     assert (refusal.value.cap, refusal.value.limit) == ("bytes", DEFAULT_CAPS.bytes)

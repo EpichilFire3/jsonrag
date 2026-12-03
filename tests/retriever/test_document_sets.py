@@ -106,7 +106,7 @@ def test_find_pointers_answers_each_document_in_turn(specs):
 
 def test_search_within_a_document_name_keeps_to_that_document(specs):
     retriever = OpenAPI30Retriever(write_three())
-    hits = retriever.search("desk", within="specs/orders.json")
+    hits = retriever.search("desk", within="specs/orders.json#")
     assert {hit.pointer for hit in hits} == {"specs/orders.json#/paths/~1orders/get"}
 
 
