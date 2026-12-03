@@ -13,6 +13,7 @@ import pytest
 from jsonrag.search_arguments import SearchRefused
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
+OAS_3_1_DIALECT = "https://spec.openapis.org/oas/3.1/dialect/2024-11-10"
 STRING = {"type": "string"}
 
 INVENTORY = {
@@ -115,8 +116,9 @@ DOCUMENT = {
 
 @pytest.fixture
 def inventory(bind_class, inventory_mapping):
-    """The inventory built by a class bound to the two-file metaschema, its component schemas under draft 2020-12."""
-    inventory_mapping["component_schemas"] = {"paths": ["$.components[*].schema"], "dialect": DRAFT_2020_12}
+    """The inventory built by a class bound to the two-file metaschema, its component schemas under the bundled OAS 3.1
+    dialect (a component schema's dialect is the $id of a bundled metaschema)."""
+    inventory_mapping["component_schemas"] = {"paths": ["$.components[*].schema"], "dialect": OAS_3_1_DIALECT}
     retriever_class = bind_class(
         {"inventory.schema.json": INVENTORY, "extra.schema.json": EXTRA}, inventory_mapping, "inventory.schema.json"
     )
