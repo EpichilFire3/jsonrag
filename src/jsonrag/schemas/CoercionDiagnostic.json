@@ -3,7 +3,7 @@
     "JsonValue": {}
   },
   "additionalProperties": false,
-  "description": "A value converted, or a key omitted, to make a document an instance of its metaschema.",
+  "description": "A value converted, or a key or list item omitted, to make a document an instance of its metaschema: by one of\nthe two coercions, or by a fix the caller approved.",
   "properties": {
     "schema_version": {
       "default": "0.1.0",
@@ -43,7 +43,7 @@
     },
     "coerced": {
       "$ref": "#/$defs/JsonValue",
-      "description": "The value written in its place, or \"omitted\" for a key left out."
+      "description": "The value written in its place, or \"omitted\" for a key or list item left out."
     }
   },
   "required": [

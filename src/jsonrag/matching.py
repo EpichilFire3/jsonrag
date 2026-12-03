@@ -135,12 +135,15 @@ class Index:
         tokens = split_identifiers(query)
         return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
 
-    def rank(self, query: str, ranking: Ranking, limit: int) -> list[tuple[int, float]]:
+    def rank(
+        self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None
+    ) -> list[tuple[int, float]]:
         """The first `limit` segments as (position, rank score): the cosine under `dense`, the fused score under
-        `hybrid`."""
+        `hybrid`. With `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
         if not self._count:
             return []
-        scores = self.score_dense(query)
+        positions = np.arange(self._count) if among is None else np.unique(np.asarray(among, dtype=np.intp))
+        scores = self.score_dense(query)[positions]
         if ranking == "hybrid":
-            scores = fuse(scores, self.score_lexical(query))
-        return [(position, float(scores[position])) for position in order_best_first(scores)[:limit]]
+            scores = fuse(scores, self.score_lexical(query)[positions])
+        return [(int(positions[place]), float(scores[place])) for place in order_best_first(scores)[:limit]]
