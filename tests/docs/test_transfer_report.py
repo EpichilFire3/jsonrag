@@ -17,6 +17,9 @@ import pytest
 
 REPORT = Path(__file__).resolve().parents[2] / "docs" / "research" / "generalization" / "transfer-report.md"
 FORMAT_VERDICT = r"\b(pass|passes|passed|fail|fails|failed)\b"
+# The computed-answer formats of requirement 30 are #139's: the dispatch authority of this ticket (ledger, Round 1)
+# quotes "cite its results when they exist at your final head, and say "not available at this head" otherwise".
+CITED_VERDICT = r"\b(pass|passes|passed|fail|fails|failed)\b|\bnot available at this head\b"
 FINDING_VERDICT = r"\b(held|did not|not tested)\b"
 
 
@@ -30,18 +33,18 @@ def lines_naming(pattern):
 
 
 @pytest.mark.parametrize(
-    "name",
+    ("name", "verdict"),
     [
-        pytest.param(r"\bpostman\b", id="postman"),
-        pytest.param(r"\bfhir\b", id="fhir"),
-        pytest.param(r"\b(sbom|cyclonedx)\b", id="sbom"),
-        pytest.param(r"\bsarif\b", id="sarif"),
-        pytest.param(r"\bcrds?\b", id="crds"),
+        pytest.param(r"\bpostman\b", FORMAT_VERDICT, id="postman"),
+        pytest.param(r"\bfhir\b", FORMAT_VERDICT, id="fhir"),
+        pytest.param(r"\b(sbom|cyclonedx)\b", CITED_VERDICT, id="sbom"),
+        pytest.param(r"\bsarif\b", CITED_VERDICT, id="sarif"),
+        pytest.param(r"\bcrds?\b", CITED_VERDICT, id="crds"),
     ],
 )
-def test_report_states_pass_or_fail_on_the_line_of_each_format(name):
-    verdicts = [line for line in lines_naming(name) if re.search(FORMAT_VERDICT, line, re.IGNORECASE)]
-    assert verdicts != [], f"no line names {name} with pass or fail"
+def test_report_states_pass_or_fail_on_the_line_of_each_format(name, verdict):
+    verdicts = [line for line in lines_naming(name) if re.search(verdict, line, re.IGNORECASE)]
+    assert verdicts != [], f"no line names {name} with {verdict}"
 
 
 @pytest.mark.parametrize(
