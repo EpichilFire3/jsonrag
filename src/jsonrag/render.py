@@ -31,7 +31,7 @@ MARKERS = ("$circular", "$seen", "$omitted")
 UNQUOTED_RATIO = 0.75
 PREFIX = 40_000  # characters, about 10,000 tokens of JSON
 PREFIX_MARGIN = 8  # tokens: a cut can split one pretoken
-_ALNUM_RUNS = re.compile(r"[^\W_]+").findall
+_RUNS = re.compile(r"[^\s!-/:-@\[-`{-~]+").findall
 
 
 @dataclass(frozen=True)
@@ -84,10 +84,13 @@ class _Expansion(NamedTuple):
 
 
 def _floor_text(text: str) -> int:
-    """A lower bound of the o200k_base tokens in a string or key. The pre-tokenizer ends a token at the edge of a run
-    of letters or digits, so no token holds two runs, except that a contraction ('s, 't, 're, 've, 'm, 'll, 'd) joins
-    the run after an apostrophe to the run before it. A string with a run has at least one token."""
-    runs = len(_ALNUM_RUNS(text))
+    """A lower bound of the o200k_base tokens in a string or key. The pre-tokenizer ends a token at a space or an ASCII
+    punctuation mark, so no token holds characters from two runs between those, except that a contraction ('s, 't,
+    're, 've, 'm, 'll, 'd) joins the run after an apostrophe to the run before it. A run is cut only there, never at
+    another character: `\\w` stops at the combining marks of Thai, Devanagari and Arabic, which the tokenizer keeps
+    inside a word, and the runs it counted there were more than the tokens. A string with a run has at least one
+    token."""
+    runs = len(_RUNS(text))
     return max(runs - text.count("'"), 1) if runs else 0
 
 
