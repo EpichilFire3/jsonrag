@@ -68,10 +68,11 @@ class Constant(NamedTuple):
 
 class Keywords(NamedTuple):
     """The keys the metaschema declares closed (an enum, a constant or a boolean) and the keys it declares as name
-    maps (values declared, no names)."""
+    maps (values declared, no names), and the addresses of the closed places."""
 
     filters: tuple[str, ...]
     name_maps: tuple[str, ...]
+    closed: tuple[str, ...]
 
 
 class _Context(NamedTuple):
@@ -222,33 +223,42 @@ class _Placer:
     def read_keywords(self) -> Keywords:
         filters: set[str] = set()
         name_maps: set[str] = set()
-        seen: set[int] = set()
+        closed: set[str] = set()
+        seen: set[tuple[int, str]] = set()
         pending = [self.top]
         while pending:
             for each in self.reach(pending.pop()):
-                if id(each.schema) in seen:
+                if (id(each.schema), each.owner) in seen:
                     continue
-                seen.add(id(each.schema))
+                seen.add((id(each.schema), each.owner))
                 schema = each.schema
                 for key, sub in (
                     schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
                 ).items():
                     if not isinstance(sub, dict):
                         continue
-                    context = self.make(sub, each.frame, each.owner, each.scope)
+                    address = f"{each.owner}.{key}"
+                    context = self.make(sub, each.frame, address, each.scope)
                     shapes = [one.schema for one in self.reach(context)]
                     if any(_is_closed(shape) for shape in shapes):
                         filters.add(key)
+                        closed.add(address)
                     if any(_is_name_map(shape) for shape in shapes):
                         name_maps.add(key)
                     pending.append(context)
-                values = [schema.get(word) for word in ("items", "additionalProperties", "unevaluatedProperties")]
                 patterns = schema.get("patternProperties")
-                values += list(patterns.values()) if isinstance(patterns, dict) else []
                 pending += [
-                    self.make(sub, each.frame, each.owner, each.scope) for sub in values if isinstance(sub, dict)
+                    self.make(sub, each.frame, f"{each.owner}.*", each.scope)
+                    for sub in [
+                        schema.get("additionalProperties"),
+                        schema.get("unevaluatedProperties"),
+                        *(patterns.values() if isinstance(patterns, dict) else ()),
+                    ]
+                    if isinstance(sub, dict)
                 ]
-        return Keywords(tuple(sorted(filters)), tuple(sorted(name_maps)))
+                if isinstance(items := schema.get("items"), dict):
+                    pending.append(self.make(items, each.frame, each.owner, each.scope))
+        return Keywords(tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)))
 
     def read_constants(self, document: dict[str, JsonValue]) -> list[Constant]:
         found: dict[str, Constant] = {}

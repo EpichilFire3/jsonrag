@@ -2,10 +2,10 @@
 each type. Requirements 3 to 5 of the generalization spec; the metaschema decides the places and forms (`places`), the
 samples decide which are units.
 
-The two numbers of the rule are tuned on the seven formats of the spec's table and on no other.
+The four numbers of the rule (the 90% band, the 10% floor, the sibling band and the split halves) are tuned on the
+seven formats of the spec's table and on no other.
 """
 
-import json
 import re
 import statistics
 from bisect import bisect_left
@@ -19,6 +19,7 @@ from pydantic import JsonValue
 from jsonrag.mapping import JSONPATH, NamePart, PointerPart, TokenPart, ValuesPart
 from jsonrag.places import Placed, Shape
 from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.serialise import write
 
 BAND = 0.9  # a list or map member within this share of the best score may be picked instead of it
 LOW = 0.1  # a sample is left unexplained below this share of its bytes; a score below it ends the search
@@ -74,10 +75,6 @@ class UnitKind:
     members: list[Member]
 
 
-def _write_json(node: JsonValue) -> str:
-    return json.dumps(node, ensure_ascii=False, separators=(",", ":"))
-
-
 def _walk_strings(node: JsonValue, pointer: str = "", key: str = "") -> Iterator[tuple[str, str, str]]:
     """The strings under a node with their pointers and the nearest object key."""
     if isinstance(node, str):
@@ -120,7 +117,7 @@ def read_prose(samples: Sequence[Sample]) -> frozenset[str]:
         for _, chars, count in kept:
             sample.prose_chars.append(sample.prose_chars[-1] + chars)
             sample.prose_words.append(sample.prose_words[-1] + count)
-        sample.size = len(_write_json(sample.document))
+        sample.size = len(write(sample.document, "minified"))
     return frozenset(key for place in prose for key in keys[place])
 
 
@@ -130,14 +127,23 @@ def _ancestors(pointer: str) -> Iterator[str]:
         yield pointer
 
 
+class Stats(NamedTuple):
+    units: int
+    size: float  # the share of the sample's bytes
+    prose: float  # the share of its prose
+
+
+NO_STATS = Stats(0, 0.0, 0.0)
+
+
 @dataclass(eq=False)
 class _Type:
-    key: str  # the form that names the type: the one the union of a place's forms is rooted at
+    key: str  # the form the type is rooted at; only a tie-break when types are sorted, the name comes from elsewhere
     members: list[Member]
     by_sample: dict[int, list[Member]] = field(default_factory=lambda: defaultdict(list))
     is_split: bool = False
-    # Per sample: the units, the share of the bytes and the share of the prose; nested units of the type count once.
-    stats: dict[int, tuple[int, float, float]] = field(default_factory=dict)
+    # Per sample, over the units of the type; nested units of the type count once in the shares.
+    stats: dict[int, Stats] = field(default_factory=dict)
 
     def is_sibling(self) -> bool:
         return sum(bool(member.shape.siblings) for member in self.members) * 2 > len(self.members)
@@ -195,14 +201,14 @@ def _measure(each: _Type, samples: Sequence[Sample]) -> None:
         sample = samples[index]
         pointers = {member.pointer for member in members}
         tops = [member for member in members if not any(above in pointers for above in _ancestors(member.pointer))]
-        size = sum(len(_write_json(member.node)) for member in tops)
+        size = sum(len(write(member.node, "minified")) for member in tops)
         prose = sum(sample.read_prose(member.pointer, sample.prose_chars) for member in tops)
         total = max(1, sample.read_prose("", sample.prose_chars))
-        each.stats[index] = (len(members), size / max(1, sample.size), prose / total)
+        each.stats[index] = Stats(len(members), size / max(1, sample.size), prose / total)
 
 
 def _score(each: _Type, indices: Sequence[int]) -> float:
-    return sum(sum(each.stats.get(index, (0, 0.0, 0.0))[1:]) / 2 for index in indices) / len(indices)
+    return sum((stats.size + stats.prose) / 2 for index in indices if (stats := each.stats.get(index))) / len(indices)
 
 
 def _pick(types: list[_Type], count: int) -> list[_Type]:
@@ -214,7 +220,9 @@ def _pick(types: list[_Type], count: int) -> list[_Type]:
         candidates = [
             each
             for each in types
-            if not each.is_split and each not in picked and any(stats[0] >= 2 for stats in each.stats.values())
+            if not each.is_split
+            and each not in picked
+            and any(each.stats.get(index, NO_STATS).units >= 2 for index in left)
         ]
         if not candidates:
             break
@@ -227,9 +235,9 @@ def _pick(types: list[_Type], count: int) -> list[_Type]:
         picked.append(
             max(siblings, key=lambda each: scores[id(each)])
             if siblings
-            else max(band, key=lambda each: sum(stats[0] for stats in each.stats.values()))
+            else max(band, key=lambda each: sum(each.stats.get(index, NO_STATS).units for index in left))
         )
-        left = [index for index in left if sum(each.stats.get(index, (0, 0.0, 0.0))[1] for each in picked) < LOW]
+        left = [index for index in left if sum(each.stats.get(index, NO_STATS).size for each in picked) < LOW]
     return picked
 
 
@@ -267,10 +275,6 @@ def child_path(*keys: str) -> str:
     return "$" + "".join(
         f".{key}" if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key) else _quote(key).join(("[", "]")) for key in keys
     )
-
-
-def descend_path(key: str) -> str:
-    return "$.." + child_path(key)[1:].removeprefix(".")
 
 
 def _quote(text: str) -> str:
@@ -377,7 +381,8 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
     path = "$" + _render(next(iter(templates))) if len(templates) == 1 else _descend(templates)
     if path is None:
         raise DeriveError(
-            f"no path selects the {name} units in every sample: the keys that hold them have nothing in common"
+            f"no path selects the {name} units in every sample: the keys that hold them have nothing in common, "
+            f"starting in {samples[each.members[0].sample].name}"
         )
     extra = read_extra(path)
     if extra and path.endswith("[*]"):
@@ -404,7 +409,7 @@ def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
     types = _collect(samples)
     for each in types:
         _measure(each, samples)
-    if not any(stats[0] >= 2 for each in types for stats in each.stats.values()):
+    if not any(stats.units >= 2 for each in types for stats in each.stats.values()):
         raise DeriveError(
             "no candidate unit type occurs twice within any one sample, so no rule can pick the units: write the "
             "mapping by hand, following the adapter guide, docs/ADAPTERS.md"
@@ -449,8 +454,7 @@ def _tells_apart(each: _Type, samples: Sequence[Sample]) -> bool:
     if each.is_map():
         return True
     display = _read_display(each, samples)
-    return isinstance(display[0], ValuesPart) and _count_distinct(each, display[0].path) * 2 >= len(each.members)
-
-
-def _count_distinct(each: _Type, path: str) -> int:
-    return len({found for member in each.members for found in JSONPATH.findall(path, member.node)})
+    if not isinstance(display[0], ValuesPart):
+        return False
+    distinct = {found for member in each.members for found in JSONPATH.findall(display[0].path, member.node)}
+    return len(distinct) * 2 >= len(each.members)

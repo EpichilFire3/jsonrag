@@ -113,8 +113,10 @@ is for a mapping that builds and ranks badly.
 **`views`.**
 - Picks: for units with a median of at least 20 words of prose, three views (the name; the name and the prose; the unit as
   minified JSON); otherwise one short view of at most 64 tokens: the name, then keys with their values, without keys that
-  hold one value in at least 90% of the units. A mapping has one set of views for every primary type, so the median is
-  over all the units of all of them.
+  hold one value in at least 90% of the units. The cut is written into the mapping: the name and each key carry a
+  `tokens` limit, the most tokens they have in any sampled unit, and the limits with the line breaks add up to at most 64,
+  so a unit the samples did not hold is cut and never passes it. A mapping has one set of views for every primary type,
+  so the median is over all the units of all of them.
 - Wrong when: prose is spread over keys the rule does not list (it lists the six richest, by key at any depth), when one
   set of views fits one primary type and not the other (SARIF), or when the short view leaves out the key people search
   by. Postman: prose is a nested `request.description`.
@@ -126,7 +128,9 @@ is for a mapping that builds and ranks badly.
 - Picks: the header is the display name. The stub is the name and the first 20 words of the first prose key, or the short
   view when there is no prose view.
 - Wrong when: the stub says nothing that tells two units apart. Tell: read a ranked list's stubs. Instead: another key,
-  at the cost of a longer list.
+  at the cost of a longer list. Example: CycloneDX's header is a component's `purl`, and its stub adds `name` and
+  `group`, which tells two versions of one library apart; GitHub Actions' stub gives the job's `name` a limit of 36
+  tokens, the most any sampled job has.
 
 **`name_map_keys`.**
 - Picks: the keys whose objects the metaschema declares by their values and not their names (`properties`, `paths`).
@@ -150,16 +154,25 @@ is for a mapping that builds and ranks badly.
 
 **`document_card`.**
 - Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
-  each closed key of a primary type with at most 20 values, under the 800-token limit; the trim drops tally lines first.
+  each closed place of a primary type that the sampled units hold (a boolean, or one nested in the unit, such as Postman's
+  `request.method`, included) with at most 20 values, under the 800-token limit; the trim drops tally lines first.
 - Wrong when: a string is a long description that crowds the rest out (Postman's `info.description`), or the tally is of
-  a key nobody filters by. Tell: read the card. Instead: remove the field, or move it down the trim list.
+  a place nobody filters by (dbt's `config.docs.show`). Tell: read the card. Instead: remove the field, or move it down
+  the trim list; the cost is that the card no longer says which values a filter can take.
 
 **`tools`.**
 - Picks: `find_<type>` and `get_<type>` with one primary type, `find_unit` and `get_unit` with a type argument for
-  several; each closed key of a primary type is a filter argument (named by the type too when several types have the
-  key).
-- Wrong when: an argument is a key no one asks by. Tell: read the tool specs. Instead: remove it; the cost is the argument
-  is gone from the measured set (search by key and place still finds the value).
+  several; each closed place of a primary type is a filter argument, found by its address in the metaschema, nested
+  places included: a closed key the form declares is an argument even when no sample holds it, and a place nested in the
+  unit is one when a sampled unit holds it. The place is named by its last key (`method`), by the type too when several
+  types have that key, and by the keys down to it when one type has it twice (`item_request_method` and
+  `item_response_originalRequest_method`). A place below a name map member is left out: its path would hold a name.
+  Names are cut at 64 characters, and two places that still share a name stop the command.
+- Wrong when: an argument is a place no one asks by (dbt's `config.docs.show`), or a nested place is on no sampled unit
+  and so has no argument (a Postman request method that no sample holds, though the metaschema declares it). Tell: read
+  the tool specs. Instead: remove the argument, or write one with the path by hand; the cost of removing is that the
+  argument is gone from the measured set (search by key and place still finds the value), and of writing one a path that
+  is yours to keep true.
 
 **`version`, `recognition`.**
 - Picks: no version check. For recognition, a string at the root that the metaschema constrains to a constant (else an

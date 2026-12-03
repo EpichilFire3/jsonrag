@@ -13,26 +13,29 @@ import json
 import re
 import statistics
 import sys
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from pydantic import JsonValue, ValidationError
 
 from jsonrag.adapter import Adapter
+from jsonrag.codegen import describe_errors
 from jsonrag.derive_units import (
     DeriveError,
     Member,
     Sample,
     UnitKind,
     child_path,
-    descend_path,
     read_prose,
     read_units,
 )
 from jsonrag.document import parse
-from jsonrag.loader import CapError, LoadError
+from jsonrag.loader import LoadError
 from jsonrag.mapping import (
+    JSONPATH,
     CountField,
     DisplayNamePart,
     DocumentCard,
@@ -52,7 +55,7 @@ from jsonrag.mapping import (
 )
 from jsonrag.metaschema import MetaschemaError, check_local_metaschema, load_metaschema
 from jsonrag.places import read_constants, read_keywords, read_shapes
-from jsonrag.pointers import escape
+from jsonrag.pointers import escape, unescape
 from jsonrag.tokens import count_tokens
 from jsonrag.unit_graph import write_line
 from jsonrag.validation import DocumentRefused, validate
@@ -65,7 +68,6 @@ CONSTANT_SHARE = 0.9  # a place that holds one value in this share of the units 
 MAX_TALLY_VALUES = 20
 STUB_WORDS = 20
 MAX_PROSE_KEYS = 6
-UNITS_TIMED = 400  # the units of each type a short view is cut against
 
 # What a sample is parsed and validated under: a mapping with no component schemas and one unit, the document.
 _BARE = Adapter(
@@ -90,7 +92,7 @@ def _read_sample(path: Path, metaschema: dict[str, JsonValue]) -> Sample:
     name = str(path)
     try:
         documents = parse(path, _BARE.mapping)
-    except (LoadError, CapError, OSError) as error:
+    except (LoadError, OSError) as error:
         raise DeriveError(f"sample {name} cannot be read: {error}") from error
     if len(documents) > 1:
         raise DeriveError(f"sample {name} is a stream of {len(documents)} documents; a stream is not a sample")
@@ -103,14 +105,26 @@ def _read_sample(path: Path, metaschema: dict[str, JsonValue]) -> Sample:
     return Sample(name, parsed.value, shapes, placed)
 
 
-def _is_scalar(value: JsonValue) -> bool:
-    return isinstance(value, str | int | float | bool)
+class Unit(NamedTuple):
+    """A unit of a primary type in the samples, with its display name as the mapping will write it."""
+
+    kind: UnitKind
+    member: Member
+    name: str
 
 
-def _units(kinds: Sequence[UnitKind], samples: Sequence[Sample]) -> list[tuple[UnitKind, Member, str]]:
-    """Every unit of the primary types in the samples, with its display name as the mapping will write it."""
+class ClosedPlace(NamedTuple):
+    """A closed place a unit of a primary type can name: the keys down to it and the path to it from the unit."""
+
+    unit_type: str
+    keys: tuple[str, ...]
+    path: str
+
+
+def _units(kinds: Sequence[UnitKind], samples: Sequence[Sample]) -> list[Unit]:
+    """Every unit of the primary types in the samples."""
     return [
-        (
+        Unit(
             kind,
             member,
             write_line(
@@ -127,15 +141,14 @@ def _units(kinds: Sequence[UnitKind], samples: Sequence[Sample]) -> list[tuple[U
     ]
 
 
-def _write_short_view(
-    units: list[tuple[UnitKind, Member, str]], samples: Sequence[Sample]
-) -> tuple[DisplayNamePart | ValuesPart, ...]:
-    """The name, then keys with their values, without keys that hold one value in at least 90% of the units, as many as
-    keep every sampled unit within the cap."""
+def _write_short_view(units: list[Unit], samples: Sequence[Sample]) -> tuple[DisplayNamePart | ValuesPart, ...]:
+    """The name, then keys with their values, without keys that hold one value in at least 90% of the units, as many
+    as fit the cap. Every part is cut to the most tokens it has in a sampled unit, and those, with the line breaks
+    between them, add up to at most the cap: a unit the samples did not hold cannot pass it."""
     values: dict[str, list[JsonValue]] = {}
-    for _, member, _ in units:
-        for key, value in member.node.items():
-            if _is_scalar(value):
+    for unit in units:
+        for key, value in unit.member.node.items():
+            if isinstance(value, str | int | float | bool):
                 values.setdefault(key, []).append(value)
     constant = {
         key
@@ -146,54 +159,51 @@ def _write_short_view(
         (key for key in values if key not in constant),
         key=lambda key: (-len({json.dumps(v) for v in values[key]}), key),
     )
-    timed = [
-        (member, name)
-        for kind in dict.fromkeys(kind for kind, _, _ in units)
-        for member, name in [(m, n) for k, m, n in units if k is kind][:UNITS_TIMED]
-    ]
-    lines = [[name] for _, name in timed]
-    parts: list[DisplayNamePart | ValuesPart] = [DisplayNamePart(kind="display_name")]
+    used = min(max((count_tokens(unit.name) for unit in units), default=1), SHORT_VIEW_TOKENS)
+    parts: list[DisplayNamePart | ValuesPart] = [DisplayNamePart(kind="display_name", tokens=max(1, used))]
     for key in order:
+        if used + 2 > SHORT_VIEW_TOKENS:
+            break
         part = ValuesPart(kind="values", path=child_path(key), prefix=f"{key}: ")
-        added = [
-            line + [text]
-            if (
-                text := write_line(
+        widest = max(
+            count_tokens(
+                write_line(
                     [part],
                     display_name="",
-                    pointer=member.pointer,
-                    node=member.node,
-                    document=samples[member.sample].document,
+                    pointer=unit.member.pointer,
+                    node=unit.member.node,
+                    document=samples[unit.member.sample].document,
                 )
             )
-            else line
-            for (member, _), line in zip(timed, lines, strict=True)
-        ]
-        if max(count_tokens("\n".join(line)) for line in added) <= SHORT_VIEW_TOKENS:
-            parts.append(part)
-            lines = added
+            for unit in units
+        )
+        if used + 1 + widest <= SHORT_VIEW_TOKENS:
+            parts.append(part.model_copy(update={"tokens": max(1, widest)}))
+            used += 1 + widest
     return tuple(parts)
 
 
-def _write_views(
-    units: list[tuple[UnitKind, Member, str]], samples: Sequence[Sample], prose_keys: frozenset[str]
-) -> dict[str, View]:
+def _write_views(units: list[Unit], samples: Sequence[Sample], prose_keys: frozenset[str]) -> dict[str, View]:
     """One view per name, ranked by the unit's prose when the units have enough of it: the name; the name and the
     prose; the unit as minified JSON. Otherwise one short view. A mapping holds one set of views for every primary
     type, so the median is over the units of all of them."""
     words = [
-        samples[member.sample].read_prose(member.pointer, samples[member.sample].prose_words) for _, member, _ in units
+        samples[unit.member.sample].read_prose(unit.member.pointer, samples[unit.member.sample].prose_words)
+        for unit in units
     ]
     if not units or statistics.median(words) < PROSE_UNIT_WORDS:
         return {"short": _write_short_view(units, samples)}
     held: Counter[str] = Counter()
-    for _, member, _ in units:
-        held.update(_count_prose_keys(member.node, prose_keys))
+    for unit in units:
+        held.update(_count_prose_keys(unit.member.node, prose_keys))
     keys = [key for key, _ in sorted(held.items(), key=lambda item: (-item[1], item[0]))[:MAX_PROSE_KEYS]]
     name: ViewPart = DisplayNamePart(kind="display_name")
     return {
         "name": (name,),
-        "name_and_prose": (name, *(ValuesPart(kind="values", path=descend_path(key)) for key in keys)),
+        "name_and_prose": (
+            name,
+            *(ValuesPart(kind="values", path="$.." + child_path(key)[1:].removeprefix(".")) for key in keys),
+        ),
         "unit": (JsonPart(kind="json"),),
     }
 
@@ -212,14 +222,52 @@ def _count_prose_keys(node: JsonValue, prose_keys: frozenset[str]) -> Counter[st
     return found
 
 
-def _write_card(
-    kinds: Sequence[UnitKind],
-    samples: Sequence[Sample],
-    filters: frozenset[str],
-    units: list[tuple[UnitKind, Member, str]],
-) -> DocumentCard:
+def _read_closed(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: frozenset[str]) -> list[ClosedPlace]:
+    """The closed places each primary type's units can name, by the place's address: the closed keys of the forms its
+    units have, and the closed places the sampled units hold below them, each as the path from the unit."""
+    held = [
+        sorted(
+            (pointer, address)
+            for pointer, placed in sample.placed.items()
+            for address in placed.addresses
+            if address in closed
+        )
+        for sample in samples
+    ]
+    found: list[ClosedPlace] = []
+    for kind in (kind for kind in kinds if kind.is_primary):
+        places: dict[tuple[str, ...], str] = {}
+        for form in {member.shape.form for member in kind.members}:
+            for address in closed:
+                key = address.removeprefix(f"{form}.")
+                if address.startswith(f"{form}.") and "." not in key:
+                    places.setdefault((key,), child_path(key))
+        for member in kind.members:
+            below = held[member.sample]
+            shapes = samples[member.sample].shapes
+            for pointer, _ in below[
+                bisect_left(below, (f"{member.pointer}/",)) : bisect_left(below, (f"{member.pointer}0",))
+            ]:
+                steps = pointer[len(member.pointer) :].split("/")[1:]
+                inner = (f"{member.pointer}/{'/'.join(steps[:depth])}" for depth in range(1, len(steps)))
+                # A member of a name map is named by data, so no filter can name the places below it.
+                if any((shape := shapes.get(prefix)) and shape.place.endswith("{}") for prefix in inner):
+                    continue
+                tokens = [unescape(token) for token in steps]
+                keys = tuple(token for token in tokens if not token.isdigit())
+                path = "$" + "".join("[*]" if token.isdigit() else child_path(token)[1:] for token in tokens)
+                places.setdefault(keys, path)
+        found += [
+            ClosedPlace(kind.name, keys, path)
+            for keys, path in sorted(places.items())
+            if all(re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in keys)
+        ]
+    return found
+
+
+def _write_card(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: Sequence[ClosedPlace]) -> DocumentCard:
     """The strings at most one object deep outside any unit, the number of units of each primary type and a tally of
-    each closed filter with at most 20 values."""
+    each closed filter of a primary type with at most 20 values."""
     inside = {(member.sample, member.pointer) for kind in kinds for member in kind.members}
     seen: dict[str, tuple[tuple[str, ...], list[JsonValue]]] = {}
     for index, sample in enumerate(samples):
@@ -239,53 +287,57 @@ def _write_card(
     fields += [CountField(kind="count", label=f"{kind.name} count", unit_type=kind.name) for kind in primary]
     tallies: list[TallyField] = []
     for kind in primary:
-        found: dict[str, set[str]] = {}
-        for owner, member, _ in units:
-            if owner is kind:
-                for key, value in member.node.items():
-                    if key in filters and isinstance(value, str):
-                        found.setdefault(key, set()).add(value)
-        tallies += [
-            TallyField(
-                kind="tally",
-                label=key if len(primary) == 1 else f"{kind.name} {key}",
-                unit_type=kind.name,
-                path=child_path(key),
-            )
-            for key in sorted(found)
-            if len(found[key]) <= MAX_TALLY_VALUES
-        ]
+        for place in (place for place in closed if place.unit_type == kind.name):
+            found = [value for member in kind.members for value in JSONPATH.findall(place.path, member.node)]
+            if found and len({json.dumps(value) for value in found}) <= MAX_TALLY_VALUES:
+                label = ".".join(place.keys)
+                tallies.append(
+                    TallyField(
+                        kind="tally",
+                        label=label if len(primary) == 1 else f"{kind.name} {label}",
+                        unit_type=kind.name,
+                        path=place.path,
+                    )
+                )
     return DocumentCard(
         fields=(*fields, *tallies),
         trim=tuple(TrimStep(label=field.label, keep=0, by="item") for field in reversed(tallies)),
     )
 
 
-def _write_tools(primary: Sequence[UnitKind], filters: frozenset[str]) -> MeasuredTools:
+def _write_tools(primary: Sequence[UnitKind], closed: Sequence[ClosedPlace]) -> MeasuredTools:
     """`find_<type>` and `get_<type>` for one primary type; `find_unit` and `get_unit` with a type argument for several.
-    A closed key of a primary type is its filter argument, named by the type too when several types have it."""
-    keys = {
-        kind.name: sorted(
-            {
-                key
-                for member in kind.members
-                for key, value in member.node.items()
-                if key in filters and _is_scalar(value) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key)
-            }
+    A closed place of a primary type is its filter argument, named by its last key, by the type too when several
+    types have that key, and by the keys down to it when one type has it twice."""
+    several = len(primary) > 1
+    names: dict[ClosedPlace, str] = {}
+    left = list(closed)
+    for level in range(3):
+        wanted = {
+            place: [place.keys[-1], f"{place.unit_type}_{place.keys[-1]}", f"{place.unit_type}_{'_'.join(place.keys)}"][
+                level
+            ][:64]
+            for place in left
+            if level > 0 or not (several and place.keys[-1] == "type")
+        }
+        counts = Counter([*names.values(), *wanted.values()])
+        names |= {place: name for place, name in wanted.items() if counts[name] == 1}
+        left = [place for place in left if place not in names]
+    if left:
+        raise DeriveError(
+            f"the closed places {', '.join('.'.join(place.keys) for place in left)} of the {left[0].unit_type} units "
+            "cannot each have a filter argument name of their own: write the tools by hand, following the adapter "
+            "guide, docs/ADAPTERS.md"
         )
-        for kind in primary
+    arguments = {
+        name: FilterArgument(
+            description=f"Only {place.unit_type} units whose {'.'.join(place.keys)} is this value.",
+            unit_type=place.unit_type if several else None,
+            value=ValuesPart(kind="values", path=place.path),
+        )
+        for place, name in names.items()
     }
-    taken = Counter(key for found in keys.values() for key in found)
-    arguments: dict[str, FilterArgument] = {}
-    for kind in primary:
-        for key in keys[kind.name]:
-            name = key if taken[key] == 1 and not (key == "type" and len(primary) > 1) else f"{kind.name}_{key}"
-            arguments[name[:64]] = FilterArgument(
-                description=f"Only {kind.name} units whose {key} is this value.",
-                unit_type=kind.name if len(primary) > 1 else None,
-                value=ValuesPart(kind="values", path=child_path(key)),
-            )
-    find, get = (f"{verb}_{primary[0].name}" if len(primary) == 1 else f"{verb}_unit" for verb in ("find", "get"))
+    find, get = (f"{verb}_{primary[0].name}" if not several else f"{verb}_unit" for verb in ("find", "get"))
     return MeasuredTools(find=find[:64], get=get[:64], filters=arguments)
 
 
@@ -303,9 +355,9 @@ def _read_recognition(metaschema: dict[str, JsonValue], samples: Sequence[Sample
     return Recognition(path=child_path(shared[0].key), pattern=values)
 
 
-def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path], directory: Path | None = None) -> Mapping:
+def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mapping:
     """The mapping the rules give these samples under this metaschema. Raises DeriveError, naming the cause."""
-    directory = directory or Path.cwd()
+    directory = Path.cwd()
     try:
         metaschema = load_metaschema(metaschema_name, directory)
         check_local_metaschema(metaschema_name, metaschema, directory)
@@ -315,7 +367,7 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path], directory
     prose_keys = read_prose(samples)
     kinds = read_units(samples)
     keywords = read_keywords(metaschema)
-    filters = frozenset(keywords.filters)
+    closed = _read_closed(kinds, samples, frozenset(keywords.closed))
     units = _units(kinds, samples)
     primary = [kind for kind in kinds if kind.is_primary]
     stub: list[LinePart] = [DisplayNamePart(kind="display_name")]
@@ -333,14 +385,14 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path], directory
         primary_unit_type=primary[0].name,
         further_primary_unit_types=tuple(kind.name for kind in primary[1:]),
         views=views,
-        document_card=_write_card(kinds, samples, filters, units),
+        document_card=_write_card(kinds, samples, closed),
         render_header=(DisplayNamePart(kind="display_name"),),
         stub_line=tuple(stub),
         name_map_keys=keywords.name_maps,
         filter_keys=keywords.filters,
         text_keys=tuple(sorted(prose_keys)),
         recognition=_read_recognition(metaschema, samples),
-        tools=_write_tools(primary, filters),
+        tools=_write_tools(primary, closed),
     )
 
 
@@ -372,8 +424,12 @@ def main() -> None:
     arguments = parser.parse_args()
     try:
         write_mapping(arguments.metaschema, arguments.samples, arguments.mapping)
-    except (DeriveError, ValidationError) as error:
+    except DeriveError as error:
         sys.exit(f"derive stopped, nothing written: {error}")
+    except ValidationError as error:
+        sys.exit(
+            f"derive built a mapping that is not valid, which is a defect of derive; nothing written: {describe_errors(error)}"
+        )
 
 
 if __name__ == "__main__":
