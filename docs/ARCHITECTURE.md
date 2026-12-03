@@ -52,7 +52,7 @@ Modules are listed at module level, not file level.
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
-  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one), writes the
+  through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
   writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
@@ -65,8 +65,8 @@ Modules are listed at module level, not file level.
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema and payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
-groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap; `tools` the tool specs a
-  surface wraps (the measured set, P3's four tools under the mapping's names, and the schema set of search, get, expand, list_values and
+groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group; `tools` the tool specs a
+  surface wraps (the measured set, P3's four tools under the mapping's names, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, and `mappings/` the three
