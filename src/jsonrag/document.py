@@ -7,6 +7,7 @@ text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number o
 import base64
 import hashlib
 import json
+import mmap
 import re
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
@@ -182,8 +183,12 @@ def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
     if isinstance(source, Path):
         with source.open("rb") as file:
             raw = file.read(caps.bytes + 1)
-            if len(raw) > caps.bytes and _SEPARATOR.search(raw):
-                raw += file.read()
+            if len(raw) > caps.bytes:
+                # The first document may end anywhere up to the cap, comments before it not counted, so the whole file
+                # is searched for a separator, mapped so that a lone document costs no memory to refuse.
+                with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as whole:
+                    if _SEPARATOR.search(whole):
+                        raw += file.read()
             return source.name, raw
     if isinstance(source, str | bytes):
         try:
