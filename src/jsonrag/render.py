@@ -17,7 +17,7 @@ from pydantic import JsonValue
 
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import Mapping
-from jsonrag.pointers import escape, resolve
+from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
@@ -419,13 +419,34 @@ class Renderer:
     ) -> _Expansion | None:
         """The node with its references handled, None when that passes the node cap. With a `floor_cap` the walk is
         abandoned once its partial tree surely holds more tokens than that."""
+        is_name_map, is_opaque = self.find_context(pointer)
+        if is_opaque:
+            return _Expansion(node, False, 0)
         expander = _Expander(self.document, self.name_maps, self.unit_pointers, depth_limit, floor_cap)
         try:
-            return _Expansion(expander.expand(node, pointer), expander.has_omitted, expander.reach)
+            return _Expansion(
+                expander.expand(node, pointer, is_name_map=is_name_map), expander.has_omitted, expander.reach
+            )
         except _OverCap:
             return None
         except _Hopeless:
             return _Expansion(None, expander.has_omitted, expander.reach, is_hopeless=True)
+
+    def find_context(self, pointer: str) -> tuple[bool, bool]:
+        """Whether the node at the pointer is a name map, whose keys are names and not keywords, and whether it lies in an
+        x- value, which is data: how the walk of its parent reads it. A unit is read as a unit root always."""
+        node, is_name_map, is_opaque = self.document, False, False
+        if pointer in self.unit_pointers:
+            return False, False
+        for token in pointer.split("/")[1:]:
+            key = unescape(token)
+            if isinstance(node, list):
+                node, is_name_map = node[int(key)], False
+                continue
+            is_opaque = is_opaque or (key.startswith("x-") and not is_name_map)
+            is_name_map = key in self.name_maps and not is_name_map
+            node = node[key]
+        return is_name_map, is_opaque
 
     def is_over_cap(self, header: str, tree: JsonValue, cap: int = CAP) -> bool:
         """Whether the tree cannot fit the cap, judged from its minified text, which is much cheaper to write. A text
