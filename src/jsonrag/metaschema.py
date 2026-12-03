@@ -211,8 +211,9 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
     A reference resolves against the base URI of the schema that holds it (the `$id` of the file, else the empty
     base), and a reference to a file is read from the path that same reference gives from the referencing file
     (RFC 3986, 5.1.3): the two differ when a file states an absolute `$id`, as CycloneDX's do. A file that declares no
-    dialect is read under the dialect of the file that references it. Every local file reached is walked too, and so is
-    every target of a reference, wherever it sits in its file.
+    dialect is read under the dialect of the file that references it, and one that declares no `$id` takes the URI it
+    was reached at as the base of its own references. Every local file reached is walked too, and so is every target of
+    a reference, wherever it sits in its file.
     """
     root = Frame("", name, None).enter(schema)
     registry = bundled_registry().with_resource(root.base, read_resource(schema))
@@ -252,7 +253,8 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
             files[file] = reached
             paths[uri] = file
             roots.add(id(reached))
-            frames[uri] = Frame("", file, frame.dialect).enter(reached)
+            inside = Frame("", file, frame.dialect).enter(reached)
+            frames[uri] = inside if inside.base else inside._replace(base=uri)
             return registry.resolver(base_uri=frame.base).lookup(reference).contents
 
     while pending:
