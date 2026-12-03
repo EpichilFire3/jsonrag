@@ -3,7 +3,8 @@
 
 SBOM (linked_fixtures) names the linking unit by a value and the targets by an id property. LINT_REPORT names targets
 by a list position, a name-map key, and an id property behind a fixed prefix; its later results hold values that name
-no unit, or two.
+no unit, or two. SARIF_LOG has two runs whose results name a rule by its position in their own run's rules, which only
+a link's scope_depth tells apart.
 """
 
 import json
@@ -72,6 +73,49 @@ LINT_MAPPING = {
     "tools": {"find": "find_results", "get": "get_result", "filters": {}},
 }
 
+SARIF_LOG = {
+    "runs": [
+        {
+            "rules": [{"id": "A0"}, {"id": "A1"}],
+            "results": [{"message": "first run result", "ruleIndex": 1}],
+        },
+        {
+            "rules": [{"id": "B0"}, {"id": "B1"}],
+            "results": [{"message": "second run result", "ruleIndex": 0}],
+        },
+    ]
+}
+
+SARIF_RESULTS = [
+    pytest.param("/runs/0/results/0", ["/runs/0/rules/1"], id="first-run"),
+    pytest.param("/runs/1/results/0", ["/runs/1/rules/0"], id="second-run"),
+]
+
+
+def make_sarif_mapping(scope_depth=None):
+    """Results naming a rule by its position; scope_depth None leaves the field out, which is the default 0."""
+    target = {"values": "$.ruleIndex", "unit_type": "rule", "by": {"kind": "position"}}
+    if scope_depth is not None:
+        target["scope_depth"] = scope_depth
+    return {
+        "schema_version": "0.1.0",
+        "unit_types": {
+            "rule": {"path": "$.runs[*].rules[*]", "display_name": [{"kind": "values", "path": "$.id"}]},
+            "result": {"path": "$.runs[*].results[*]", "display_name": [{"kind": "values", "path": "$.message"}]},
+        },
+        "primary_unit_type": "result",
+        "views": {"terse": [{"kind": "display_name"}]},
+        "links": [{"path": "$.runs[*].results[*]", "target": target}],
+        "document_card": {"fields": [{"kind": "count", "label": "Results", "unit_type": "result"}]},
+        "render_header": [{"kind": "display_name"}],
+        "stub_line": [{"kind": "display_name"}],
+        "name_map_keys": [],
+        "filter_keys": [],
+        "text_keys": ["message"],
+        "tools": {"find": "find_results", "get": "get_result", "filters": {}},
+    }
+
+
 UNRESOLVED_RESULTS = [
     pytest.param("/results/3", id="value-without-the-prefix"),
     pytest.param("/results/4", id="id-no-unit-has"),
@@ -89,6 +133,21 @@ def sbom():
 @pytest.fixture(scope="module")
 def lint_report():
     return bind("LintRetriever", LINT_METASCHEMA, LINT_MAPPING)(json.dumps(LINT_REPORT))
+
+
+@pytest.fixture(scope="module")
+def scoped_sarif():
+    return bind("ScopedSarifRetriever", LINT_METASCHEMA, make_sarif_mapping(2))(json.dumps(SARIF_LOG))
+
+
+@pytest.fixture(scope="module")
+def unscoped_sarif():
+    return bind("SarifRetriever", LINT_METASCHEMA, make_sarif_mapping())(json.dumps(SARIF_LOG))
+
+
+def list_diagnosed_results(retriever):
+    """The /runs/<n>/results/<m> each diagnostic's pointer is at or under."""
+    return {"/".join(entry.pointer.split("/")[:5]) for entry in retriever.diagnostics}
 
 
 def list_diagnosed_holders(retriever):
@@ -155,6 +214,21 @@ def test_link_value_is_diagnosed_only_when_it_names_no_single_unit(lint_report, 
 @pytest.mark.parametrize("holder", UNRESOLVED_RESULTS)
 def test_link_value_naming_no_single_unit_has_no_edge(lint_report, holder):
     assert lint_report.search(linked_from=holder) == []
+
+
+@pytest.mark.parametrize(("holder", "targets"), SARIF_RESULTS)
+def test_scope_depth_looks_for_the_position_in_the_holders_own_run(scoped_sarif, holder, targets):
+    # UnitName.scope_depth: the unit is looked for only under the first 2 tokens of the holder's pointer (/runs/<n>).
+    assert (list_hits(scoped_sarif.search(linked_from=holder)), holder in list_diagnosed_results(scoped_sarif)) == (
+        targets,
+        False,
+    )
+
+
+@pytest.mark.parametrize("holder", ["/runs/0/results/0", "/runs/1/results/0"], ids=["first-run", "second-run"])
+def test_default_scope_depth_makes_a_position_in_two_runs_ambiguous(unscoped_sarif, holder):
+    # Default 0 is the whole document: the position names a rule in each run, two units, so a diagnostic and no edge.
+    assert (unscoped_sarif.search(linked_from=holder), holder in list_diagnosed_results(unscoped_sarif)) == ([], True)
 
 
 @pytest.mark.parametrize(

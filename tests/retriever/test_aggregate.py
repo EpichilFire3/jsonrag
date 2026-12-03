@@ -174,6 +174,69 @@ def test_unknown_key_is_refused_with_the_closest(sbom, arguments, name, closest)
     assert closest in str(refusal.value)
 
 
+def build_licence_catalogue():
+    """20 licences L00 to L19 of two components each, then three components whose licences are not all listed:
+
+    - "both-unlisted" has X1 and X2, which no other component has: one unit in two unlisted groups.
+    - "listed-and-unlisted" has L00 (then 3 units, still listed) and X3: shown, so not left out.
+    - "no-licence" has no licence: a unit without a group, not one left out.
+
+    The 20 listed groups are the L licences (2 or 3 units each, the X licences 1 each), and the groups number 23.
+    """
+    components = [
+        {"bom-ref": f"pkg:l{number:02d}", "name": f"l{number:02d}", "licence": f"L{number // 2:02d}"}
+        for number in range(40)
+    ]
+    components += [
+        {"bom-ref": "pkg:both-unlisted", "name": "both-unlisted", "licence": ["X1", "X2"]},
+        {"bom-ref": "pkg:listed-and-unlisted", "name": "listed-and-unlisted", "licence": ["L00", "X3"]},
+        {"bom-ref": "pkg:no-licence", "name": "no-licence"},
+    ]
+    return build_sbom({"components": components})
+
+
+def test_units_left_out_are_the_distinct_units_in_no_listed_group():
+    # Behaviour 26 with the ruling: a unit is left out when none of its groups is listed, once however many unlisted
+    # groups it is in. Only "both-unlisted" is: memberships of unlisted groups would give 3, units in any unlisted
+    # group 2, units not shown 2 (counting "no-licence").
+    aggregation = build_licence_catalogue().aggregate(group="licence")
+    keys = {group.key for group in aggregation.groups}
+    expected_keys = {f"L{number:02d}" for number in range(20)}
+    assert (keys, aggregation.group_count, aggregation.units_left_out) == (expected_keys, 23, 1)
+
+
+def test_place_of_a_value_sums_the_values_its_key_does(sbom):
+    # Behaviour 20: an argument that takes a key also takes a place. `size` is declared only by the `component`
+    # definition of SBOM_METASCHEMA, so the place `component.size` holds the same five values as the key.
+    assert read_statistics(sbom.aggregate(value="component.size")) == (5, 5, 0, 110, pytest.approx(22.0))
+
+
+def test_place_of_a_group_groups_the_units_its_key_does(sbom):
+    aggregation = sbom.aggregate(value="size", group="component.name")
+    groups = {group.key: (group.units, group.statistics.sum) for group in aggregation.groups}
+    assert groups == {
+        "openssl": (1, 40),
+        "curl": (1, 10),
+        "zlib": (1, 5),
+        "nginx": (1, 25),
+        "git": (1, 30),
+    }
+
+
+@pytest.mark.parametrize(
+    ("arguments", "name", "closest"),
+    [
+        pytest.param({"value": "component.sise"}, "value", "component.size", id="value-key-the-owner-does-not-declare"),
+        pytest.param({"group": "componant.name"}, "group", "component.name", id="group-owner-not-declared"),
+    ],
+)
+def test_unknown_place_is_refused_with_the_closest(sbom, arguments, name, closest):
+    # Failure 39: "an unknown key or place, with the five closest"; the place one edit away is among them.
+    with pytest.raises(SearchRefused, match=rf"\b{name}\b") as refusal:
+        sbom.aggregate(**arguments)
+    assert closest in str(refusal.value)
+
+
 def test_selection_of_no_unit_gives_zero_units_and_no_statistics(sbom):
     aggregation = sbom.aggregate(keyword="quagga", value="size", percentiles=[50])
     assert (aggregation.units, aggregation.statistics) == (0, None)
