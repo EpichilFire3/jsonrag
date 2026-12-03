@@ -112,10 +112,13 @@ class DocumentSet:
         return part, part.locate(pointer)
 
     def wrap(self, part: Part, result: Result) -> Result:
-        """The result as the retriever returns it: its pointer and the references it left closed carry the document."""
+        """The result as the retriever returns it: its pointer and the references it left closed carry the document, in
+        the decoded form a call takes back."""
         if not self.is_set:
             return result
-        stubs = tuple(f"{part.name}{stub}" if stub.startswith("#") else stub for stub in result.stubs)
+        stubs = tuple(
+            self.compose(part, pointers.read_pointer(stub)) if stub.startswith("#") else stub for stub in result.stubs
+        )
         return replace(result, pointer=self.compose(part, result.pointer), stubs=stubs)
 
     def get(self, pointer: str) -> Result:
