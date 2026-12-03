@@ -1,0 +1,41 @@
+# Written for the derive command (docs/ADAPTERS.md, Kubernetes CRD v1): a CRD with two versions, because no real CRD
+# of the three install files has two, and the derive rule needs a candidate that occurs twice in a sample. The versions
+# are the nodes of that candidate; the schemas are kept small.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: widgets.example.invalid
+spec:
+  group: example.invalid
+  names:
+    kind: Widget
+    listKind: WidgetList
+    plural: widgets
+    singular: widget
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: false
+      deprecated: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                size:
+                  type: integer
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                size:
+                  type: integer

@@ -1,9 +1,10 @@
 # Adapters: what they are, and how to write one
 
 Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused), the
-retriever core with direct search and the tool specs, and the derive command are built. The word `generate` in a manifest
-stays refused, and the refusal names the derive command. Sets of documents, aggregation and links are the generalization
-phase's too, and this guide names them only where a field depends on them. Terms are the glossary's (docs/CONTEXT.md).
+retriever core with direct search and the tool specs, the derive command and the four shipped mappings are built. The
+word `generate` in a manifest stays refused, and the refusal names the derive command. Sets of documents, aggregation
+and links are the generalization phase's too, and this guide names them only where a field depends on them. Terms are
+the glossary's (docs/CONTEXT.md).
 
 ## The idea
 
@@ -281,6 +282,89 @@ documents before declaring it a filter key.
   `$id` is a base like any other. The same files are read when the class validates a document, so what codegen accepts
   the build can use. JSON Schema draft 3, declared anywhere in the metaschema or a file it references, is refused,
   naming the dialect. A committed class that drifts from its manifest fails the check.
+
+## The shipped mappings
+
+Four mappings for formats other than OpenAPI ship in `src/jsonrag/mappings/`: Postman 2.1 (`postman_2_1.json`), CycloneDX 1.5
+(`cyclonedx_1_5.json`), SARIF 2.1.0 (`sarif_2_1_0.json`) and Kubernetes CRD v1 (`kubernetes_crd_v1.json`). Each is the
+output of the derive command, completed by hand where the command never writes (links, inheritance, component schemas) or
+writes what the guide above calls wrong. The lists below are every hand edit and why the command could not write it, so
+they show what the command cannot do. A derived file that is not in a list is as the command wrote it. Nothing outside a
+mapping or its metaschema names a format.
+
+A metaschema is bundled only where its licence allows redistribution (`src/jsonrag/metaschemas/NOTICE` names each
+licence and what was changed). CycloneDX 1.5 (Apache-2.0) and the Kubernetes CRD v1 definitions (Apache-2.0, pruned and
+rooted) are bundled, so `src/jsonrag/known_retrievers.json` names two classes, `CycloneDX15Retriever` and
+`KubernetesCRDV1Retriever`, and `known_retrievers.py` is what codegen writes from it (`--check` holds it to the
+manifest). The Postman 2.1 schema (the published `collection.json` carries no notice of its own) and the SARIF 2.1.0
+schema (the OASIS repository states only the OASIS IPR policy) are not bundled: the caller gives the file, and the
+mapping still applies. A caller binds them with a manifest of their own, the paths relative to it:
+
+```json
+{
+  "schema_version": "0.1.0",
+  "entries": [
+    {"class": "Postman21Retriever", "metaschema": "postman-collection-2.1.0.json", "mapping": "postman_2_1.json"},
+    {"class": "SARIF210Retriever", "metaschema": "sarif-schema-2.1.0.json", "mapping": "sarif_2_1_0.json"}
+  ]
+}
+```
+
+**Postman 2.1.** Derived with `python -m jsonrag.derive <the schema file> postman_2_1.json <the 18 collections that validate>`
+(two of the 20 are refused as written and need an approved fix: 27 variables of the type `default` in one, an `oauth2`
+variable type in the other; a refused document is no sample). Hand edits:
+- `inherited_context`: `auth` in `nearest` mode, from the request's `auth`. The command writes no inheritance: it reads
+  the metaschema's declared places and the samples, and neither says that a folder's or the collection's `auth` governs
+  the requests below it (the metaschema's description of `auth` says so in prose only).
+- `unit_types.collection` (path `$`, not primary): the collection's own `auth` (16 of the 20 collections have one) is
+  otherwise no ancestor of any unit. The command picks no unit for the root, which holds one object of its kind.
+- `recognition`: `$.info.schema` and the one published value. The metaschema constrains no root string to a constant or
+  an enum (the command found none), and a set cannot tell a collection from another file without one.
+
+**CycloneDX 1.5.** Derived with `python -m jsonrag.derive http://cyclonedx.org/schema/bom-1.5.schema.json cyclonedx_1_5.json
+cdx_keycloak.json cdx_juice.json`. Hand edits:
+- `unit_types.component.path`: `$..components[*]` for `$.components[*]`. The two samples hold no nested component, so the
+  command wrote the top-level path (the guide's CycloneDX case); a component may hold components.
+- `links`: `dependencies[*].dependsOn[*]` is an edge from the component its `ref` names to the component each value
+  names, both by `bom-ref`. The command writes no link; the metaschema types both as `refType`, a string, and says
+  nothing of what they name.
+
+**SARIF 2.1.0.** Derived with `python -m jsonrag.derive <the schema file> sarif_2_1_0.json sarif_tslint.json
+sarif_cwe.json`. Hand edits:
+- `unit_types.reporting_descriptor.path`: `$.runs[*]['tool','taxonomies']..['rules','taxa'][*]` for
+  `$.runs[*].taxonomies[*].taxa[*]`. Neither sample holds `tool.driver.rules` (one has no rules, the other only taxa),
+  so the command wrote the taxa path alone; a rule definition is the same declared form. The path stays inside `tool` and
+  `taxonomies`, so a long `results` list is not walked.
+- `links`: a result's `ruleId` is an edge to the reporting descriptor whose `id` it is, looked for inside the same run
+  (`scope_depth` 2). The command writes no link. A log that does not carry its rules gives one `link.unresolved`
+  diagnostic for each result, as the spec says; the build goes on.
+
+**Kubernetes CRD v1.** The command stops on the three install files (the unit rule picks the schema definition,
+`JSONSchemaProps`, whose path selects the same form at other places: the guide's component-schema case, which no hand
+edit before the command can avoid). It was derived with `python -m jsonrag.derive urn:kubernetes:crd:v1
+kubernetes_crd_v1.json docs/derive-samples/kubernetes-crd-two-versions.yaml`: a CRD written for the purpose, with the two
+versions no real CRD of the three files has. What the command wrote, then, is the CRD version as the only unit, and the
+edits make it what Behaviour 11 states:
+- `unit_types`: the version is renamed `crd_version` (the command names it after the metaschema definition,
+  `io_k8s_apiextensions_...`), its display name is the CRD's kind and the version's name, and `field` is new: the type with no
+  path whose units the field rule selects. `primary_unit_type` is `field`. The command writes no component schema, so it
+  knows no field.
+- `component_schemas`: the paths `$.spec.versions[*].schema.openAPIV3Schema`, the dialect (the OAS 3.0 Schema Object,
+  `oas-3.0-schema-object.json`, a root over the bundled OAS 3.0 schema's `Schema` definition) and `field_units`: the
+  fields are units, since nothing else in a CRD uses its schema. The command never writes a component schema.
+- `views`, `stub_line`: the name of the unit only, since a field unit has its own view and the version is not ranked
+  (the command's short view is the version's `name`, `storage` and `deprecated`).
+- `document_card`: the name of the CRD first, because a set's card shows each document's first line (the command wrote
+  `apiVersion`, which every CRD shares); the version tallies kept; a `Fields` count of the primary type instead of the
+  version count.
+- `tools`: `find_fields` and `get_field`, and no filter (the command's three filters are of the version, which is not
+  primary, and its names are cut at 64 characters from the metaschema definition's).
+- `text_keys` (`description`, `title`) and `filter_keys` (`type`, `format`, `enum`, `required` added): the samples hold
+  no prose, and the schemas inside a CRD are typed by the dialect, whose keywords are not the CRD metaschema's declared
+  places.
+
+The Argo CD, cert-manager and Prometheus files build as one set of 10 CRDs with 10,227 field units; cert-manager's own
+file holds its 6 CRDs and lists its 40 other documents as skipped.
 
 ## The reference adapters
 
