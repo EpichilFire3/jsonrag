@@ -7,16 +7,18 @@ text the author wrote (a YAML `version: 1.0` is the string "1.0"), so a number o
 import base64
 import hashlib
 import json
+import mmap
+import re
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import JsonValue
 from ruamel.yaml import YAML, YAMLError
 from ruamel.yaml.comments import TaggedScalar
 from ruamel.yaml.constructor import RoundTripConstructor
-from ruamel.yaml.nodes import ScalarNode
+from ruamel.yaml.nodes import Node, ScalarNode
 from ruamel.yaml.scalarbool import ScalarBoolean
 
 from jsonrag import loader
@@ -64,7 +66,19 @@ class ParsedDocument:
 
 
 class _Constructor(RoundTripConstructor):
-    """YAML 1.2's core schema has no timestamp, and JSON no date: a date stays the text it was written as."""
+    """YAML 1.2's core schema has no timestamp, and JSON no date: a date stays the text it was written as. Each
+    document's span in the text is kept, from its first token to its last, with the text, which the reader clears when
+    the stream ends."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.spans: list[tuple[int, int]] = []
+        self.text = ""
+
+    def construct_document(self, node: Node) -> Any:
+        self.text = self.loader.reader.buffer
+        self.spans.append((node.start_mark.index, node.end_mark.index))
+        return super().construct_document(node)
 
     def construct_source_int(self, node: ScalarNode) -> SourceInt:
         return SourceInt(int(super().construct_yaml_int(node)), node.value)
@@ -145,16 +159,44 @@ def _parse_json(raw: bytes) -> object:
     )
 
 
-def _parse_yaml(raw: bytes) -> object:
+# Past the byte cap a source is read on only when it plainly is a stream of documents, whose cap is each one's own:
+# a lone document over the cap is refused on the bytes read, before anything is parsed.
+_SEPARATOR_LINE = r"\n(---|\.\.\.)(?=\s|$)"
+_SEPARATOR = re.compile(_SEPARATOR_LINE.encode())
+_SEPARATOR_TEXT = re.compile(_SEPARATOR_LINE)
+
+
+def _parse_yaml(raw: bytes, is_measured: bool) -> list[tuple[object, int]]:
+    """Every document of the stream, in order: one for a file without `---` separators. With `is_measured` each comes
+    with its size in bytes, else with 0: only a source over the byte cap needs the sizes."""
     yaml = YAML(typ="rt")
     yaml.Constructor = _Constructor
-    return yaml.load(raw)
+    documents = list(yaml.load_all(raw))
+    if not is_measured:
+        return [(item, 0) for item in documents]
+    constructor = yaml.constructor
+    text = constructor.text.removesuffix("\0")  # the reader ends its buffer with a NUL
+
+    def measure(start: int, end: int) -> int:
+        # A document runs to the separator line that follows it, its trailing newline and whitespace counted, as the
+        # bytes of a document alone are: the node's own end falls before a flow mapping's padding.
+        following = _SEPARATOR_TEXT.search(text, max(end - 1, 0))
+        return len(text[start : following.start() + 1 if following else len(text)].encode())
+
+    return [(item, measure(start, end)) for item, (start, end) in zip(documents, constructor.spans, strict=True)]
 
 
-def _read(source: Path | str | bytes) -> tuple[str, bytes]:
+def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
     if isinstance(source, Path):
         with source.open("rb") as file:
-            return source.name, file.read(loader.DEFAULT_CAPS.bytes + 1)
+            raw = file.read(caps.bytes + 1)
+            if len(raw) > caps.bytes:
+                # The first document may end anywhere up to the cap, comments before it not counted, so the whole file
+                # is searched for a separator, mapped so that a lone document costs no memory to refuse.
+                with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as whole:
+                    if _SEPARATOR.search(whole):
+                        raw += file.read()
+            return source.name, raw
     if isinstance(source, str | bytes):
         try:
             return "document", source.encode() if isinstance(source, str) else source
@@ -165,30 +207,61 @@ def _read(source: Path | str | bytes) -> tuple[str, bytes]:
     )
 
 
-def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
-    """A file is parsed by its name (`.json` as JSON, anything else as YAML), text as JSON and then as YAML.
+def parse(
+    source: Path | str | bytes, mapping: Mapping, caps: loader.Caps = loader.DEFAULT_CAPS, *, label: str | None = None
+) -> list[ParsedDocument]:
+    """The documents of a source: a file is parsed by its name (`.json` as JSON, anything else as YAML), text as JSON
+    and then as YAML. A YAML stream gives one document for each of its parts, named by the source's name (`label` when
+    the caller gave one, else the path as given or "document") and the part's position, `name[1]`; any other source
+    gives one, named `label` or, as before, the file's name or "document".
 
     Raises LoadError for input that cannot be parsed, encoded or is not an object or an array, and CapError past the
-    loader's byte, depth, alias or unit-count cap, the unit count being the nodes the mapping's unit types select.
+    caps' byte, depth or alias count, or past its unit count, which is the nodes the mapping's unit types select; the
+    caps apply to each document of a stream; a source over the byte cap that is not a stream of documents is refused
+    unparsed.
     """
-    caps = loader.DEFAULT_CAPS
-    name, raw = _read(source)
-    if len(raw) > caps.bytes:
-        raise CapError(name, "bytes", caps.bytes)
+    name, raw = _read(source, caps)
+    if len(raw) > caps.bytes and not _SEPARATOR.search(raw):
+        raise CapError(name if label is None else label, "bytes", caps.bytes)
+    stream = str(source) if isinstance(source, Path) else name
+    name = name if label is None else label
     try:
         if isinstance(source, Path):
-            parsed = _parse_json(raw) if source.suffix == ".json" else _parse_yaml(raw)
+            parsed = (
+                [(_parse_json(raw), len(raw))] if source.suffix == ".json" else _parse_yaml(raw, len(raw) > caps.bytes)
+            )
         else:
             try:
-                parsed = _parse_json(raw)
+                parsed = [(_parse_json(raw), len(raw))]
             except ValueError:
-                parsed = _parse_yaml(raw)
+                parsed = _parse_yaml(raw, len(raw) > caps.bytes)
     except (ValueError, YAMLError) as error:
         raise LoadError(name, f"cannot be parsed: {error}") from error
     except RecursionError as error:
         # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(name, "depth", caps.depth) from error
-    value, boolean_text = _settle(parsed, name, caps)
+    sha256 = hashlib.sha256(raw).hexdigest()
+    # An empty part of a stream (a lone `---`, a part of comments) holds no document.
+    parts = [(position, item, size) for position, (item, size) in enumerate(parsed) if item is not None]
+    if len(parts) > 1:
+        stream = stream if label is None else label
+        names = [f"{stream}[{position}]" for position, _, _ in parts]
+    else:
+        names = [name]
+        parts = parts or [(0, None, 0)]
+    for part_name, (_, _, size) in zip(names, parts, strict=True):
+        if size > caps.bytes:
+            raise CapError(part_name, "bytes", caps.bytes)
+    return [
+        _settle_document(item, part_name, mapping, caps, sha256, source)
+        for part_name, (_, item, _) in zip(names, parts, strict=True)
+    ]
+
+
+def _settle_document(
+    item: object, name: str, mapping: Mapping, caps: loader.Caps, sha256: str, source: Path | str | bytes
+) -> ParsedDocument:
+    value, boolean_text = _settle(item, name, caps)
     # A bare string is what text that names a file parses to; the unit count and the version check would read it
     # as JSON text and raise a JSONDecodeError of their own.
     if not isinstance(value, dict | list):
@@ -197,4 +270,4 @@ def parse(source: Path | str | bytes, mapping: Mapping) -> ParsedDocument:
     units = sum(1 for unit in mapping.unit_types.values() if unit.path for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
         raise CapError(name, "units", caps.units)
-    return ParsedDocument(name, value, boolean_text, hashlib.sha256(raw).hexdigest())
+    return ParsedDocument(name, value, boolean_text, sha256)

@@ -14,14 +14,15 @@ from typing import Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
-from jsonrag import pointers
+from jsonrag.aggregate import TOP_GROUPS, Aggregation, Statistics
 from jsonrag.contracts import Frozen
+from jsonrag.document_set import DocumentSet
 from jsonrag.leaf_table import TOP_VALUES, ListedValues, SearchOptions
 from jsonrag.mapping import Mapping as AdapterMapping
 from jsonrag.matching import Index, order_best_first
-from jsonrag.render import Renderer, Result
+from jsonrag.render import Result
 from jsonrag.search import SearchHit
-from jsonrag.search_arguments import SEARCH_SCHEMA
+from jsonrag.search_arguments import AGGREGATE_SCHEMA, SEARCH_SCHEMA
 from jsonrag.tokens import count_tokens
 
 LINES = 10  # results of find and search_text, P3's
@@ -69,6 +70,7 @@ class SchemaTools(Protocol):
     """The retriever's own methods the schema set calls."""
 
     def search_arguments(self, arguments: Mapping[str, JsonValue]) -> list[SearchHit]: ...
+    def aggregate_arguments(self, arguments: Mapping[str, JsonValue]) -> Aggregation: ...
     def get(self, pointer: str) -> Result: ...
     def expand(self, pointer: str, depth: int | None = None) -> Result: ...
     def list_values(self, key: str, prefix: str | None = None) -> ListedValues: ...
@@ -94,7 +96,7 @@ class _NoArguments(Frozen):
 
 
 class _Object(RootModel[dict[str, JsonValue]]):
-    """The arguments of search, whose own JSON Schema checks them."""
+    """The arguments of search or aggregate, whose own JSON Schema checks them."""
 
 
 class _Tool(NamedTuple):
@@ -235,6 +237,28 @@ def _write_values(listed: ListedValues) -> str:
     return "\n".join([*lines, f"distinct values: {listed.distinct}; occurrences of the rest: {listed.rest}"])
 
 
+def _write_statistics(lead: str, statistics: Statistics) -> list[str]:
+    sums = "no numbers" if statistics.sum is None else f"sum {statistics.sum}, mean {statistics.mean}"
+    lines = [f"{lead}values: {statistics.values}; not numbers: {statistics.not_numbers}; {sums}"]
+    return lines + [f"{lead}p{p.percentile}: {p.value} at {p.pointer}" for p in statistics.percentiles]
+
+
+def _write_aggregation(found: Aggregation) -> str:
+    lines = [f"units: {found.units}"]
+    if found.statistics is not None:
+        lines += _write_statistics("", found.statistics)
+    for group in found.groups:
+        lines.append(f"group {group.key}: {group.units} units")
+        if group.statistics is not None:
+            lines += _write_statistics("  ", group.statistics)
+    if found.groups or found.group_count:
+        lines.append(
+            f"groups: {found.group_count}; units in the groups left out: {found.units_left_out}; "
+            f"units with no group value: {found.units_without_group}"
+        )
+    return "\n".join(lines)
+
+
 def _write_options(options: SearchOptions) -> str:
     """The sorts, the datatypes and the declared keys, then the keys that have several places and the other keys by how
     often they occur, as many values, places lines and keys as fit OPTIONS_CAP tokens in that order, with the count of
@@ -293,30 +317,20 @@ def _write_options(options: SearchOptions) -> str:
 
 
 class Toolbox:
-    """The specs and the calls of one retriever. The measured tools rank with `index` over the primary units listed in
-    `primary`, and filter them by the values `declared` holds, as (argument name, value, unit pointer) rows."""
+    """The specs and the calls of one retriever. The measured tools rank with `index` over the primary units of
+    `documents`, and filter them by the values it declares, as (argument name, value, unit id) rows."""
 
-    def __init__(
-        self,
-        mapping: AdapterMapping,
-        document: JsonValue,
-        renderer: Renderer,
-        index: Index,
-        primary: Sequence[str],
-        declared: Sequence[tuple[str, str, str]],
-        answers: SchemaTools,
-    ) -> None:
+    def __init__(self, mapping: AdapterMapping, documents: DocumentSet, index: Index, answers: SchemaTools) -> None:
         self._mapping = mapping
-        self._document = document
-        self._renderer = renderer
+        self._documents = documents
         self._index = index
-        self._primary = primary
+        self._primary = documents.primary
         self._answers = answers
         self._admitted: dict[str, dict[str, set[str]]] = {name: {} for name in mapping.tools.filters}
-        for name, value, pointer in declared:
+        for name, value, pointer in documents.declared:
             self._admitted[name].setdefault(value.casefold(), set()).add(pointer)
-        self._types = [renderer.units[pointer].type for pointer in primary]
-        self._type_of = dict(zip(primary, self._types, strict=True))
+        self._types = [documents.units[pointer].type for pointer in self._primary]
+        self._type_of = dict(zip(self._primary, self._types, strict=True))
         self._is_several = len(mapping.primary_unit_types) > 1
         self._unit = "unit" if self._is_several else mapping.primary_unit_type
         self._find_name, self._get_name = (
@@ -375,13 +389,27 @@ class Toolbox:
                 "search",
                 (
                     "Search the keys and values of the document. A hit is a part of it with what matched, as a pruned tree. "
-                    "Give a keyword, a jsonpath or a filter; every argument given must match in a hit. A filter tests a "
+                    "Give a keyword, a jsonpath, a filter or a link; every argument given must match in a hit. A filter tests a "
                     "key's value (equals, in, range with min and max, prefix, exists) or a datatype. search_options and "
                     "list_values say which keys and datatypes exist."
                 ),
                 _write_search_schema(options),
                 _Object,
                 self._search,
+            ),
+            (
+                "aggregate",
+                (
+                    "Count the units a search of the same arguments would return, with no limit; with no keyword, "
+                    "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
+                    "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
+                    "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
+                    f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                    "group values counts in both groups; a unit is left out only when none of its groups is listed."
+                ),
+                _write_schema(AGGREGATE_SCHEMA),
+                _Object,
+                self._aggregate,
             ),
             (
                 "get",
@@ -488,10 +516,10 @@ class Toolbox:
 
     def _write_stub(self, position: int) -> str:
         pointer = self._primary[position]
-        return f"{pointer} {self._renderer.stub(pointer).text}"
+        return f"{pointer} {self._documents.stub(pointer).text}"
 
     def _get(self, arguments: dict[str, JsonValue]) -> str:
-        pointer = pointers.read_pointer(str(arguments["id"]))
+        pointer = self._read_id(str(arguments["id"]))
         types = self._read_type(arguments)
         if pointer not in self._type_of or types and self._type_of[pointer] not in types:
             example = f" such as {self._primary[0]}" if self._primary else ""
@@ -499,39 +527,30 @@ class Toolbox:
                 f"there is no {arguments.get('type') or self._unit} with id {arguments['id']}; an id is a JSON "
                 f"pointer{example}, and {self._find_name} and search_text list them"
             )
-        return self._renderer.get(pointer).text
+        return self._documents.get(pointer).text
 
-    @cached_property
-    def _components(self) -> frozenset[str]:
-        """The pointers the document's references point at, which is what a $ref or an $omitted marker names."""
-        found: set[str] = set()
-        pending = [self._document]
-        while pending:
-            node = pending.pop()
-            if isinstance(node, dict):
-                reference = node.get(REFERENCE)
-                if isinstance(reference, str) and reference.startswith("#"):
-                    found.add(pointers.read_pointer(reference))
-                pending.extend(node.values())
-            elif isinstance(node, list):
-                pending.extend(node)
-        return frozenset(found)
+    def _read_id(self, given: str) -> str:
+        try:
+            return self._documents.read_pointer(given)
+        except ValueError as refused:
+            raise ToolError(str(refused)) from refused
 
     def _expand_ref(self, arguments: dict[str, JsonValue]) -> str:
         """One component as the retriever expands it. Only what a reference points at is answered: any other pointer
         would hand back the whole document or a unit's own render."""
         given = str(arguments["pointer"])
-        pointer = pointers.read_pointer(given)
-        if pointer not in self._components:
+        pointer = self._read_id(given)
+        if pointer not in self._documents.components:
             raise ToolError(f"the pointer {given} is not a component {_article(self._unit)} {self._unit} refers to")
-        try:
-            pointers.resolve(self._document, pointer)
-        except LookupError as missing:
-            raise ToolError(f"the pointer {given} does not resolve") from missing
-        return self._renderer.expand_component(pointer).text
+        if not self._documents.is_resolved(pointer):
+            raise ToolError(f"the pointer {given} does not resolve")
+        return self._documents.expand_component(pointer).text
 
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))
+
+    def _aggregate(self, arguments: dict[str, JsonValue]) -> str:
+        return _write_aggregation(self._answers.aggregate_arguments(arguments))
 
     def _list_values(self, arguments: dict[str, JsonValue]) -> str:
         prefix = arguments["prefix"]

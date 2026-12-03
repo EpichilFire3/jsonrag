@@ -35,6 +35,10 @@ class Adapter:
         version = self.mapping.version
         return version is None or re.fullmatch(version.accepts, declared) is not None
 
+    def recognises(self, found: str) -> bool:
+        recognition = self.mapping.recognition
+        return recognition is None or re.fullmatch(recognition.pattern, found) is not None
+
 
 class AdapterDump(Frozen):
     """An adapter as data, so that two adapters for one metaschema compare as a diff of two files."""

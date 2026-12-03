@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import cache, cached_property
@@ -12,23 +13,40 @@ from pydantic import JsonValue
 
 from jsonrag import pointers
 from jsonrag.adapter import Adapter
+from jsonrag.aggregate import Aggregation
+from jsonrag.card import write_set_card
 from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimum
 from jsonrag.contracts import Diagnostic, UnitGraph
-from jsonrag.document import parse
+from jsonrag.document import ParsedDocument, parse
+from jsonrag.document_set import DocumentSet, Part
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.failures import Fix
-from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, list_closest, read_declared
+from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, read_declared
+from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
-from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
-from jsonrag.search_arguments import SearchRefused, parse_arguments, read_arguments
+from jsonrag.search import SearchHit
+from jsonrag.search_arguments import (
+    parse_aggregate_arguments,
+    parse_arguments,
+    read_aggregate_arguments,
+    read_arguments,
+)
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
-from jsonrag.validation import CoercionDiagnostic, DocumentRefused, check_version, validate
+from jsonrag.validation import (
+    CoercionDiagnostic,
+    DocumentRefused,
+    SkippedDocument,
+    check_version,
+    find_skipped,
+    read_fixes,
+    validate,
+)
 from jsonrag.views import write_views
 
 logger = logging.getLogger(__name__)
@@ -69,7 +87,7 @@ class Retriever:
 
     def __init__(
         self,
-        document: Path | str | bytes,
+        document: Path | str | bytes | Sequence[Path | str | bytes],
         *,
         strict: bool = False,
         fixes: Sequence[Fix | Mapping[str, JsonValue]] = (),
@@ -77,15 +95,28 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking = "hybrid",
+        max_bytes: int = DEFAULT_CAPS.bytes,
+        max_depth: int = DEFAULT_CAPS.depth,
+        max_aliases: int = DEFAULT_CAPS.aliases,
     ) -> None:
-        """Build from a path, which names a JSON or YAML file, or from the document's own text.
+        """Build from a path, which names a JSON or YAML file, from the document's own text, or from a set: a list
+        whose items are each of those. A YAML stream of several documents is a set too, and so is a list of one.
+
+        A document given alone behaves as it always did. In a set one index ranks every document's units, a document
+        is named by its path as given (a document of a stream by its position too, `path[1]`; text by its position in
+        the list), and an id, a result and a hit carry `<document>#<pointer>`. The mapping may say how a document is
+        recognised: in a set the others are skipped, and listed on `skipped`. `max_bytes`, `max_depth` and
+        `max_aliases` cap each document of a set.
 
         Raises LoadError or CapError for a document that cannot be parsed or is over a cap, and DocumentRefused for
-        one of another version, one that is not an instance of the metaschema even after coercion, or one nested or
-        chained by references too deep to walk; strict also refuses a document that needs coercion. Nothing is built
-        then. A refusal for the metaschema holds every failure left, each with the fix it proposes or none. `fixes`
-        are the proposed fixes, as the refusal gives them, that the caller approves: each is applied and recorded as a
-        diagnostic, and FixRefused names one that matches nothing, is not of the product's list or comes with strict.
+        one of another version, one that is not an instance of the metaschema even after coercion, one nested or
+        chained by references too deep to walk, and a set of which no document is recognised; one refusal lists every
+        refused document of a set. strict also refuses a document that needs coercion. ValueError for an empty list
+        and for two documents of one name. Nothing is built then. A refusal for the metaschema holds every failure
+        left, each with the fix it proposes or none. `fixes` are the proposed fixes, as the refusal gives them, that
+        the caller approves: each is applied and recorded as a diagnostic, and FixRefused names one that matches
+        nothing, is not of the product's list or comes with strict. In a set a fix names its document by the name the
+        set gives it, applies to that document only, and FixRefused names one whose document the set did not build.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
@@ -95,47 +126,26 @@ class Retriever:
         """
         if ranking not in get_args(Ranking):
             raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
+        caps = Caps(bytes=max_bytes, depth=max_depth, units=DEFAULT_CAPS.units, aliases=max_aliases)
         with _log_duration("parsed the document"):
-            parsed = parse(document, self.adapter.mapping)
-        check_version(parsed, self.adapter, type(self).__name__)
-        with _refuse_if_too_deep(DocumentRefused, parsed.name):
-            with _log_duration("validated the document"):
-                coercions = validate(parsed, self.metaschema, self.adapter, strict, fixes)
-            self.document: JsonValue = parsed.value
-            with _log_duration("formed the unit graph"):
-                self.graph: UnitGraph = self.adapter.build_graph(parsed)
-            self.diagnostics: list[Diagnostic] = [*coercions, *self.graph.diagnostics]
-            with _log_duration("wrote the document card"):
-                self.card: str = self.adapter.write_card(self.graph, self.document)
-            self._card_tokens = count_tokens(self.card)
-            if budget is not None and budget < self._card_tokens:
-                raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
-            self._budget = budget
-            self._ranking: Ranking = ranking
-            self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
-            self._primary = self._renderer.list_primary()
-            self._types = [self._renderer.units[pointer].type for pointer in self._primary]
-            with _log_duration("wrote the view texts"):
-                views = [write_views(self._renderer, pointer) for pointer in self._primary]
-            with _log_duration("rendered every primary unit"):
-                self._renderer.render_primary()
-            components = self.adapter.mapping.component_schemas
-            self._declared = read_declared(self.document, self.adapter.mapping, self._renderer.units)
-            schema_roots = frozenset(
-                "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
-                for path in (components.paths if components else ())
-                for match in JSONPATH.finditer(path, self.document)
-            )
-            with _log_duration("placed the values"):
-                placed = read_places(self.metaschema, self.document, components, schema_roots)
-            self._table = LeafTable(
-                self.document,
-                units=frozenset(self._renderer.units),
-                name_maps=self._renderer.name_maps,
-                placed=placed,
-                schema_roots=schema_roots,
-                declared=self._declared,
-            )
+            parsed, is_set = self._parse(document, caps)
+        recognised, self.skipped = self._recognise(parsed)
+        with _log_duration("validated the document"):
+            validated = self._validate(recognised, strict, fixes, is_set=is_set)
+        parts, views = self._build(validated, is_set=is_set)
+        self._set = DocumentSet(parts, self.skipped, is_set=is_set)
+        self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
+        self.document: JsonValue = {part.name: part.document for part in parts} if is_set else parts[0].document
+        self.card: str = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
+        self._card_tokens = count_tokens(self.card)
+        if budget is not None and budget < self._card_tokens:
+            raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
+        self._budget = budget
+        self._ranking: Ranking = ranking
+        self._primary = self._set.primary
+        self._types = [self._set.units[pointer].type for pointer in self._primary]
+        if not is_set:
+            self._renderer = parts[0].renderer
         if embedder is None:
             with _log_duration("loaded the embedder"):
                 embedder = load_default_embedder()
@@ -143,6 +153,139 @@ class Retriever:
         self._index = Index(
             views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
         )
+
+    @property
+    def graph(self) -> UnitGraph:
+        """The unit graph of a document given alone; a set has one for each document."""
+        if self._set.is_set:
+            raise AttributeError("a set has one unit graph for each document")
+        return self._set.parts[0].graph
+
+    def _parse(
+        self, document: Path | str | bytes | Sequence[Path | str | bytes], caps: Caps
+    ) -> tuple[list[ParsedDocument], bool]:
+        """The documents given and whether they are a set. Two of one name are refused: a result could not say which."""
+        is_single = not isinstance(document, Sequence) or isinstance(document, str | bytes)
+        sources = [document] if is_single else list(document)
+        if not sources:
+            raise ValueError("a set needs at least one document, and the list is empty")
+        parsed: list[ParsedDocument] = []
+        for position, source in enumerate(sources):
+            label = None if is_single else str(source) if isinstance(source, Path) else str(position)
+            parsed += parse(source, self.adapter.mapping, caps, label=label)
+        repeated = [name for name, count in Counter(item.name for item in parsed).items() if count > 1]
+        if repeated:
+            raise ValueError(
+                f"two documents are named {', '.join(map(repr, repeated))}: a document's name must be its own"
+            )
+        return parsed, not is_single or len(parsed) > 1
+
+    def _recognise(self, parsed: list[ParsedDocument]) -> tuple[list[ParsedDocument], tuple[SkippedDocument, ...]]:
+        found = [(item, find_skipped(item, self.adapter)) for item in parsed]
+        skipped = tuple(entry for _, entry in found if entry is not None)
+        recognised = [item for item, entry in found if entry is None]
+        if recognised:
+            return recognised, skipped
+        recognition = self.adapter.mapping.recognition
+        assert recognition is not None, "a mapping without recognition recognises every document"
+        listing = "; ".join(
+            f"{entry.name} holds {entry.found!r}" if entry.found is not None else f"{entry.name} holds nothing"
+            for entry in skipped
+        )
+        raise DocumentRefused(
+            f"{type(self).__name__} recognises a document by {recognition.path} matching {recognition.pattern!r}, "
+            f"and no document does: {listing}"
+        )
+
+    def _validate(
+        self,
+        recognised: list[ParsedDocument],
+        strict: bool,
+        fixes: Sequence[Fix | Mapping[str, JsonValue]],
+        *,
+        is_set: bool,
+    ) -> list[tuple[ParsedDocument, list[CoercionDiagnostic]]]:
+        """Each recognised document checked for its version, then validated and coerced, with the approved fixes that
+        name it. One refusal holds every document that failed, with the failures of all of them, so a caller sees the
+        set's defects at once. A document given alone gets every fix, as it always did."""
+        approved = (
+            read_fixes(fixes, [item.name for item in recognised], strict) if is_set else {recognised[0].name: fixes}
+        )
+        validated, refusals = [], []
+        for item in recognised:
+            try:
+                check_version(item, self.adapter, type(self).__name__)
+                with _refuse_if_too_deep(DocumentRefused, item.name):
+                    validated.append((item, validate(item, self.metaschema, self.adapter, strict, approved[item.name])))
+            except DocumentRefused as refused:
+                refusals.append(refused)
+        if len(refusals) == 1:
+            raise refusals[0]
+        if refusals:
+            raise DocumentRefused(
+                "\n".join(map(str, refusals)), [failure for refused in refusals for failure in refused.failures]
+            )
+        return validated
+
+    def _build(
+        self, validated: list[tuple[ParsedDocument, list[CoercionDiagnostic]]], *, is_set: bool
+    ) -> tuple[list[Part], list[tuple[str, ...]]]:
+        """The graph, card, renders, views and leaf table of each document, phase by phase over all of them."""
+        mapping = self.adapter.mapping
+        graphs: list[UnitGraph] = []
+        with _log_duration("formed the unit graph"):
+            for item, _ in validated:
+                with _refuse_if_too_deep(DocumentRefused, item.name):
+                    graphs.append(self.adapter.build_graph(item))
+        with _log_duration("wrote the document card"):
+            cards = [self.adapter.write_card(graph, item.value) for graph, (item, _) in zip(graphs, validated)]
+        renderers = [
+            Renderer(item.value, graph, mapping, item.name if is_set else "")
+            for graph, (item, _) in zip(graphs, validated)
+        ]
+        views: list[tuple[str, ...]] = []
+        with _log_duration("wrote the view texts"):
+            for renderer, (item, _) in zip(renderers, validated):
+                with _refuse_if_too_deep(DocumentRefused, item.name):
+                    views += [write_views(renderer, pointer) for pointer in renderer.list_primary()]
+        with _log_duration("rendered every primary unit"):
+            for renderer, (item, _) in zip(renderers, validated):
+                with _refuse_if_too_deep(DocumentRefused, item.name):
+                    renderer.render_primary()
+        parts = []
+        components = mapping.component_schemas
+        for graph, card, renderer, (item, coercions) in zip(graphs, cards, renderers, validated):
+            with _refuse_if_too_deep(DocumentRefused, item.name):
+                declared = read_declared(item.value, mapping, renderer.units)
+                schema_roots = frozenset(
+                    "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                    for path in (components.paths if components else ())
+                    for match in JSONPATH.finditer(path, item.value)
+                )
+                with _log_duration("placed the values"):
+                    placed = read_places(self.metaschema, item.value, components, schema_roots)
+                table = LeafTable(
+                    item.value,
+                    units=frozenset(renderer.units),
+                    name_maps=renderer.name_maps,
+                    placed=placed,
+                    schema_roots=schema_roots,
+                    declared=declared,
+                )
+            parts.append(
+                Part(
+                    item.name,
+                    item.value,
+                    graph,
+                    [*coercions, *graph.diagnostics],
+                    renderer,
+                    renderer.list_primary(),
+                    declared,
+                    table,
+                    card,
+                )
+            )
+        return parts, views
 
     def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
@@ -160,18 +303,19 @@ class Retriever:
         ranked = [
             (self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP, among)
         ]
-        if budget is not None and budget < (minimum := find_minimum(self._renderer, self._card_tokens, ranked)):
+        if budget is not None and budget < (minimum := find_minimum(self._set, self._card_tokens, ranked)):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
         size = len(self._primary) if among is None else len(among)
-        return assemble(self._renderer, self.card, ranked, budget, is_large=size > SMALL_MAX_UNITS)
+        return assemble(self._set, self.card, ranked, budget, is_large=size > SMALL_MAX_UNITS)
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
-        rendered when first asked for. Raises ValueError for a pointer that names no node, or whose node is nested or
-        chained by references too deep to walk."""
-        located = self._locate(pointer)
+        rendered when first asked for. In a set the pointer is `<document>#<pointer>`. Raises ValueError for a pointer
+        that names no node, or whose node is nested or chained by references too deep to walk, and in a set for a
+        pointer with no document name or whose document the set does not hold."""
+        part, located = self._set.locate(pointer)
         with _refuse_if_too_deep(ValueError, f"pointer {pointer!r}"):
-            return self._renderer.get(located)
+            return self._set.wrap(part, part.renderer.get(located))
 
     def expand(self, pointer: str, depth: int | None = None) -> Result:
         """The deepest expansion of the node that fits 4,000 tokens, each reference beyond it an `$omitted` stub;
@@ -179,50 +323,9 @@ class Retriever:
         names no node or one nested or chained by references too deep to walk, and for a negative depth."""
         if depth is not None and depth < 0:
             raise ValueError(f"depth must be at least 0, not {depth}")
-        located = self._locate(pointer)
+        part, located = self._set.locate(pointer)
         with _refuse_if_too_deep(ValueError, f"pointer {pointer!r}"):
-            return self._renderer.expand(located, depth)
-
-    def _locate(self, pointer: str) -> str:
-        """The RFC 6901 pointer, a `$ref`'s `#` fragment read as one, checked to name a node of the document."""
-        located = pointers.read_pointer(pointer)
-        try:
-            pointers.resolve(self.document, located)
-        except LookupError as error:
-            omitted = next(
-                (
-                    entry
-                    for entry in self.diagnostics
-                    if isinstance(entry, CoercionDiagnostic)
-                    and entry.coerced == "omitted"
-                    and located.startswith(entry.pointer)
-                    and located[len(entry.pointer) :][:1] in ("", "/")
-                ),
-                None,
-            )
-            reason = (
-                f"{omitted.pointer} was omitted by {omitted.code.split('.')[0]}: {omitted.message}"
-                if omitted
-                else str(error)
-            )
-            raise ValueError(f"pointer {pointer!r} names no node of the document: {reason}") from error
-        return located
-
-    @cached_property
-    def _searcher(self) -> Searcher:
-        units = self._renderer.units
-        return Searcher(
-            Source(
-                self.document,
-                self._table,
-                units,
-                self._primary,
-                self._renderer.name_maps,
-                lambda unit: self._renderer.read(unit)[1],
-                self._locate,
-                make_reach(units, self._primary),
-            )
-        )
+            return self._set.wrap(part, part.renderer.expand(located, depth))
 
     def search(
         self,
@@ -231,6 +334,8 @@ class Retriever:
         scope: str = "both",
         jsonpath: str | None = None,
         filters: Sequence[Mapping[str, JsonValue]] = (),
+        links_to: str | None = None,
+        linked_from: str | None = None,
         within: str | None = None,
         sort: str | None = None,
         limit: int = 10,
@@ -238,50 +343,81 @@ class Retriever:
         """Direct search over the keys and values of the document. Each hit is a unit with what matched in it, as a pruned
         tree of at most 4,000 tokens; a unit is a hit when every argument given has a match in it. `scope` is "keys",
         "values" or "both"; a filter is a dictionary with a key and one of equals, in, range (min and max), prefix or
-        exists, or a datatype with or without a key; `sort` is "relevance" (the default with a keyword), "document"
+        exists, or a datatype with or without a key; `links_to` and `linked_from` are pointers, each standing for the unit
+        it is in, and keep the units that link to it and the units it links to, by the links the mapping declares;
+        `sort` is "relevance" (the default with a keyword), "document"
         (the default otherwise) or "name". Raises SearchRefused, naming the argument, for input it cannot honour; a
-        valid search that matches nothing gives an empty list."""
-        return self._searcher.search(read_arguments(keyword, scope, jsonpath, filters, within, sort, limit))
+        valid search that matches nothing gives an empty list. Over a set the hits of every document come in one list,
+        and `within`, `links_to` and `linked_from` name a document too, as `<document>#<pointer>`."""
+        return self._set.search(
+            read_arguments(keyword, scope, jsonpath, filters, links_to, linked_from, within, sort, limit)
+        )
 
     def search_arguments(self, arguments: Mapping[str, JsonValue]) -> list[SearchHit]:
         """The same search, its arguments as one dictionary checked against the JSON Schema of the search arguments."""
-        return self._searcher.search(parse_arguments(arguments))
+        return self._set.search(parse_arguments(arguments))
+
+    def aggregate(
+        self,
+        keyword: str | None = None,
+        *,
+        scope: str = "both",
+        jsonpath: str | None = None,
+        filters: Sequence[Mapping[str, JsonValue]] = (),
+        links_to: str | None = None,
+        linked_from: str | None = None,
+        within: str | None = None,
+        value: str | None = None,
+        group: str | None = None,
+        percentiles: Sequence[int | float] = (),
+    ) -> Aggregation:
+        """Counts over the units `search` would return for the same keyword, JSONPath, filters, links and `within`
+        with no limit; with none of the first four, every unit of the primary types, inside `within` when given. With a
+        `value` (a key of search options, or a place of one) it also gives how many values the units hold, their sum and mean over the
+        numbers, how many are no number, and each of the `percentiles` (0 to 100, nearest rank, over numbers or over
+        strings, as a value of the document with its pointer). With a `group` (a key or a place too) it gives that for each of
+        the 20 groups with the most units, and the number of groups and of units left out, those in no listed group; a
+        unit with two group values is in both groups. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
+        unknown key, a percentile outside 0 to 100 or without a value, and a percentile of a key that holds numbers
+        and strings in the units; a selection of no unit gives 0 units and no statistics. Over a set it counts the units of
+        every document, and a percentile's pointer is `<document>#<pointer>`."""
+        return self._set.aggregate(
+            read_aggregate_arguments(
+                keyword, scope, jsonpath, filters, links_to, linked_from, within, value, group, percentiles
+            )
+        )
+
+    def aggregate_arguments(self, arguments: Mapping[str, JsonValue]) -> Aggregation:
+        """The same aggregation, its arguments as one dictionary checked against their JSON Schema."""
+        return self._set.aggregate(parse_aggregate_arguments(arguments))
 
     def find_pointers(self, jsonpath: str) -> list[str]:
         """The pointers into the document of what an RFC 9535 JSONPath selects in its reference-transparent view: a
         `$ref` navigates as its target, which gives the target's own pointer, and a target already followed in the
         unit ends the walk. A path of the form `$..name` has no such rule and no node limit, and answers in document
         order. Raises SearchRefused for a path that does not parse, one that passes 2,000,000 nodes and one whose descent
-        is too deep for the path library to follow (never for that form)."""
-        return find_pointers(
-            self.document, jsonpath, name_maps=self._renderer.name_maps, units=frozenset(self._renderer.units)
-        )
+        is too deep for the path library to follow (never for that form). Over a set, each document's answer in turn."""
+        return self._set.find_pointers(jsonpath)
 
     def search_options(self) -> SearchOptions:
         """The filter keys the adapter declares with their values and counts, every other key with its number of
         distinct scalar values, the datatypes present in each vocabulary and the sorts."""
-        return self._searcher.options
+        return self._set.options
 
     def list_values(self, key: str, prefix: str | None = None) -> ListedValues:
         """The key's 20 most frequent values with their counts, how many distinct values it has and how many
         occurrences the rest account for. Raises SearchRefused for a key absent from search options."""
-        if key not in self._searcher.keys:
-            raise SearchRefused(
-                f"key: {key!r} is not a key of search options; the closest are {list_closest(key, self._searcher.keys)}"
-            )
-        return self._table.list_values(key, prefix)
+        return self._set.list_values(key, prefix)
 
     @cached_property
     def _toolbox(self) -> Toolbox:
-        return Toolbox(
-            self.adapter.mapping, self.document, self._renderer, self._index, self._primary, self._declared, self
-        )
+        return Toolbox(self.adapter.mapping, self._set, self._index, self)
 
     def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs:
         """The tool specs a surface wraps: the default preset (hybrid), the reply reader it assumes (the repair
         parser, `jsonrag.repair.read_reply`) and the two sets, each left empty when its flag is False. The measured set
-        is P3's four tools under the mapping's names; the schema set is search, get, expand, list_values and
-        search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
+        is P3's four tools under the mapping's names; the schema set is search, aggregate, get, expand, list_values
+        and search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
         return self._toolbox.specs(measured=measured, schema=schema)
 
     def call_tool(

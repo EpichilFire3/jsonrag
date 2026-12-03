@@ -136,14 +136,82 @@ class UnitType(_Written):
 
 
 class InheritedContext(_Written):
-    """A list of an enclosing unit that also applies to a unit, copied ahead of the unit's own list."""
+    """What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,
+    copied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes
+    from its nearest ancestor that has one."""
 
     unit_type: str
-    ancestor: str = Field(description="The enclosing unit's type.")
-    key: str = Field(description="The list's key, the same in both units.")
-    identity: tuple[str, ...] = Field(
-        default=(), description="An ancestor's item is not copied when an own item has the same values at these keys."
+    ancestor: str | None = Field(
+        default=None,
+        description="The enclosing unit's type. Required in merge mode; in nearest mode, null lets an ancestor of any type give the value.",
     )
+    key: str = Field(description="The ancestor's key, which in merge mode is the unit's key as well.")
+    identity: tuple[str, ...] = Field(
+        default=(),
+        description="Merge mode: an ancestor's item is not copied when an own item has the same values at these keys.",
+    )
+    mode: Literal["merge", "nearest"] = "merge"
+    unit_path: tuple[str, ...] = Field(
+        default=(),
+        description="Nearest mode: the member names from the unit's root to its own value, when that is not `key`.",
+    )
+
+    @model_validator(mode="after")
+    def _check_mode(self) -> Self:
+        if self.mode == "merge" and (self.ancestor is None or self.unit_path):
+            raise ValueError("merge mode needs an ancestor and takes no unit_path")
+        if self.mode == "nearest" and self.identity:
+            raise ValueError("nearest mode takes no identity")
+        return self
+
+
+class IdProperty(_Written):
+    """The unit is named by the values a JSONPath selects in it."""
+
+    kind: Literal["id"]
+    path: JsonPath = Field(description="Its $ is the unit.")
+
+
+class MapKey(_Written):
+    """The unit is named by the key it sits under in a name map."""
+
+    kind: Literal["key"]
+
+
+class ListPosition(_Written):
+    """The unit is named by its position in the list it sits in, from 0."""
+
+    kind: Literal["position"]
+
+
+Naming = Annotated[IdProperty | MapKey | ListPosition, Field(discriminator="kind")]
+
+
+class UnitName(_Written):
+    """The values of a node that each name a unit of one type."""
+
+    values: JsonPath = Field(description="Selects the values in the node that holds the link; its $ is that node.")
+    unit_type: str
+    by: Naming
+    prefix: str = Field(
+        default="", description="Cut from the front of a value first; a value without it names no unit."
+    )
+    scope_depth: StrictInt = Field(
+        default=0,
+        ge=0,
+        description="The unit is looked for only under the first this many tokens of the holder's pointer; 0 is the whole document.",
+    )
+
+
+class Link(_Written):
+    """A relation between units that is not a `$ref`. Each value of the target that names a unit is an edge from the
+    linking unit, which is looked up in the link's own document."""
+
+    path: JsonPath = Field(description="Selects the nodes that hold the link.")
+    source: UnitName | None = Field(
+        default=None, description="Names the linking unit by a value of the holder; null is the unit around the holder."
+    )
+    target: UnitName
 
 
 class ValuesField(_Written):
@@ -269,6 +337,7 @@ class Mapping(Contract):
         description="The texts a primary unit is ranked by. A field unit has the one view of the field rule instead.",
     )
     inherited_context: tuple[InheritedContext, ...] = ()
+    links: tuple[Link, ...] = ()
     document_card: DocumentCard
     render_header: Line
     stub_line: Line
@@ -305,7 +374,9 @@ class Mapping(Contract):
         if self.field_unit_type:
             named.add(self.field_unit_type)
         for inherited in self.inherited_context:
-            named |= {inherited.unit_type, inherited.ancestor}
+            named |= {inherited.unit_type, *([inherited.ancestor] if inherited.ancestor else [])}
+        for link in self.links:
+            named |= {link.target.unit_type, *([link.source.unit_type] if link.source else [])}
         named |= {field.unit_type for field in self.document_card.fields if isinstance(field, CountField | TallyField)}
         if unknown := named - self.unit_types.keys():
             raise ValueError(f"not declared in unit_types: {', '.join(sorted(unknown))}")

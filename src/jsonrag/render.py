@@ -16,7 +16,7 @@ from urllib.parse import unquote
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitGraph, UnitRecord
-from jsonrag.mapping import Mapping
+from jsonrag.mapping import InheritedContext, Mapping
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
@@ -110,6 +110,21 @@ def _floor_tokens(value: JsonValue) -> int:
     if isinstance(value, list):
         return sum(map(_floor_tokens, value))
     return _floor_scalar(value)
+
+
+def name_references(name: str, node: JsonValue) -> JsonValue:
+    """The node as a set shows it: every local `$ref` and the target of every marker written `<document>#<pointer>`, the
+    form a call takes. A document alone (no name) keeps the `#<fragment>` it was written with and the node itself."""
+    if not name or not isinstance(node, dict | list):
+        return node
+    if isinstance(node, list):
+        return [name_references(name, item) for item in node]
+    return {
+        key: f"{name}#{unquote(item[1:])}"
+        if (key in MARKERS or key == "$ref") and isinstance(item, str) and item.startswith("#")
+        else name_references(name, item)
+        for key, item in node.items()
+    }
 
 
 class _Expander:
@@ -291,9 +306,11 @@ class Renderer:
     pass that fits the cap when that is over it, or a pruned tree when no pass fits; expand takes the passes alone,
     to a depth when one is given."""
 
-    def __init__(self, document: JsonValue, graph: UnitGraph, mapping: Mapping) -> None:
+    def __init__(self, document: JsonValue, graph: UnitGraph, mapping: Mapping, name: str = "") -> None:
+        """`name` is the document's, which a set puts before the `#` of the header of a node that is no unit."""
         self.document = document
         self.mapping = mapping
+        self.name = name
         self.units: dict[str, UnitRecord] = {unit.id.partition("#")[2]: unit for unit in graph.units}
         self.name_maps = frozenset(mapping.name_map_keys)
         self.unit_pointers = frozenset(self.units)
@@ -412,7 +429,7 @@ class Renderer:
         pass fits."""
         if pointer not in self.components:
             node, _ = self.read(pointer)
-            self.components[pointer] = self.budget(pointer, f"#{pointer}", node, None, is_from_zero=False)
+            self.components[pointer] = self.budget(pointer, f"{self.name}#{pointer}", node, None, is_from_zero=False)
         return self.components[pointer]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
@@ -421,7 +438,7 @@ class Renderer:
         raw = resolve(self.document, pointer)
         unit = self.units.get(pointer)
         if unit is None:
-            return raw, f"#{pointer}"
+            return raw, f"{self.name}#{pointer}"
         header = write_line(
             self.mapping.render_header,
             display_name=unit.display_name,
@@ -435,6 +452,9 @@ class Renderer:
         for rule in self.mapping.inherited_context:
             if rule.unit_type != unit.type or not isinstance(node, dict):
                 continue
+            if rule.mode == "nearest":
+                node = self.copy_nearest(rule, unit, node)
+                continue
             items = dict.fromkeys(
                 (value.source.partition("#")[2], "/".join(value.path.split("/")[:3]))
                 for value in unit.inherited
@@ -445,6 +465,26 @@ class Renderer:
                 own = node.get(rule.key, [])
                 node = {**node, rule.key: [*values, *(own if isinstance(own, list) else [own])]}
         return node
+
+    def copy_nearest(
+        self, rule: InheritedContext, unit: UnitRecord, node: dict[str, JsonValue]
+    ) -> dict[str, JsonValue]:
+        """The node with the value its nearest ancestor gave it, set where the unit would hold its own."""
+        sources = {value.source for value in unit.inherited if value.path.split("/")[1:2] == [escape(rule.key)]}
+        if not sources:
+            return node
+        (source,) = sources
+        given = resolve(self.document, f"{source.partition('#')[2]}/{escape(rule.key)}")
+        names = rule.unit_path or (rule.key,)
+        copy = dict(node)
+        holder = copy
+        for name in names[:-1]:
+            member = holder.get(name)
+            inner = dict(member) if isinstance(member, dict) else {}
+            holder[name] = inner
+            holder = inner
+        holder[names[-1]] = given
+        return copy
 
     def expand_tree(
         self, node: JsonValue, pointer: str, depth_limit: int | None, floor_cap: int | None = None
@@ -491,6 +531,9 @@ class Renderer:
         return count_tokens(text) > limit
 
     def render(self, pointer: str, header: str, tree: JsonValue, is_pruned: bool = False) -> Result:
+        """Every text the renderer returns, and what the cap is judged on: a set's references are written with their
+        document here and nowhere else, so that a render's tokens are those of the text a call gets."""
+        tree = name_references(self.name, tree)
         text = f"{header}\n{write(tree)}"
         return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
 
@@ -580,7 +623,7 @@ class Renderer:
             return shells[0]
 
         def fits(tree: JsonValue) -> bool:
-            return count_tokens(f"{header}\n{write(tree)}") <= CAP
+            return self.render(pointer, header, tree).tokens <= CAP
 
         fitting, failing = 0, None
         step = 1
@@ -608,7 +651,7 @@ class Renderer:
                 tree = build_tree(fitting + 1, cut)
         if tree is None:  # not even the root's shell fits beside the header
             tree = build_tree(1)
-            cut = self.cut(header, lambda text: count_tokens(f"{text}\n{write(tree)}") <= CAP, is_forced=True)
+            cut = self.cut(header, lambda text: self.render(pointer, text, tree).tokens <= CAP, is_forced=True)
             assert cut is not None, "a cut header and the root's shell fit the cap"
             header = cut
         return self.render(pointer, header, tree, is_pruned=True)

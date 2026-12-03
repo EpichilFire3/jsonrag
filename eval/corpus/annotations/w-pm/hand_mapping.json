@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "collection": {
+      "path": "$",
+      "display_name": [{"kind": "values", "path": "$.info.name"}]
+    },
+    "folder": {
+      "path": "$..item[?@.item]",
+      "display_name": [{"kind": "values", "path": "$.name"}]
+    },
+    "request": {
+      "path": "$..item[?@.request]",
+      "display_name": [{"kind": "values", "path": "$.name"}]
+    }
+  },
+  "primary_unit_type": "request",
+  "views": {
+    "terse": [
+      {"kind": "display_name"},
+      {"kind": "values", "path": "$.request.method"},
+      {"kind": "values", "path": "$.request.url.raw"}
+    ],
+    "descriptive": [
+      {"kind": "values", "path": "$.info.name", "root": "document"},
+      {"kind": "display_name"},
+      {"kind": "values", "path": "$.request.method"},
+      {"kind": "values", "path": "$.request.url.raw"},
+      {"kind": "values", "path": "$.description"},
+      {"kind": "values", "path": "$.request.description"},
+      {"kind": "values", "path": "$.request.description.content"},
+      {"kind": "values", "path": "$.request.url.query[*].key", "prefix": "query: "}
+    ],
+    "full": [
+      {"kind": "display_name"},
+      {"kind": "json", "omit": ["$.response", "$.event"], "omit_keys": ["_postman_id", "_exporter_id"]}
+    ]
+  },
+  "inherited_context": [
+    {"unit_type": "request", "key": "auth", "mode": "nearest", "unit_path": ["request", "auth"]}
+  ],
+  "document_card": {
+    "fields": [
+      {"kind": "values", "label": "Title", "path": "$.info.name"},
+      {"kind": "values", "label": "Description", "path": "$.info.description"},
+      {"kind": "values", "label": "Auth", "path": "$.auth.type"},
+      {"kind": "values", "label": "Variables", "path": "$.variable[*].key"},
+      {"kind": "count", "label": "Folders", "unit_type": "folder"},
+      {"kind": "count", "label": "Requests", "unit_type": "request"},
+      {"kind": "tally", "label": "Methods", "unit_type": "request", "path": "$.request.method"}
+    ],
+    "trim": [{"label": "Variables", "keep": 0, "by": "item"}, {"label": "Description", "keep": 0, "by": "all"}]
+  },
+  "render_header": [{"kind": "values", "path": "$.request.method"}, {"kind": "display_name"}],
+  "stub_line": [
+    {"kind": "values", "path": "$.request.method"},
+    {"kind": "display_name"},
+    {"kind": "values", "path": "$.request.url.raw"}
+  ],
+  "name_map_keys": [],
+  "filter_keys": ["method", "mode", "type", "disabled", "listen", "protocol"],
+  "text_keys": ["name", "description", "content", "raw", "key", "value"],
+  "version": {"path": "$.info.schema", "accepts": "https://schema\\.getpostman\\.com/json/collection/v2\\.1\\.0/collection\\.json"},
+  "tools": {
+    "find": "find_requests",
+    "get": "get_request",
+    "filters": {
+      "method": {"description": "Only requests with this HTTP method.", "value": {"kind": "values", "path": "$.request.method"}}
+    }
+  }
+}
