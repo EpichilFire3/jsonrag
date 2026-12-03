@@ -1,0 +1,363 @@
+{
+  "unit_types": {
+    "bundle_entry": {
+      "path": "$.entry[*]",
+      "display_name": [
+        {
+          "kind": "pointer"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "bundle_entry",
+  "views": {
+    "short": [
+      {
+        "kind": "display_name",
+        "tokens": 5
+      }
+    ]
+  },
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "resourceType",
+        "path": "$.resourceType"
+      },
+      {
+        "kind": "values",
+        "label": "type",
+        "path": "$.type"
+      },
+      {
+        "kind": "count",
+        "label": "bundle_entry count",
+        "unit_type": "bundle_entry"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.dosageInstruction.timing.repeat.durationUnit",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.dosageInstruction[*].timing.repeat.durationUnit"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.extension.valueQuantity.comparator",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.extension[*].valueQuantity.comparator"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.gender",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.gender"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.identifier.use",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.identifier[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.name.use",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.name[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.resourceType",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.resourceType"
+      },
+      {
+        "kind": "tally",
+        "label": "resource.status",
+        "unit_type": "bundle_entry",
+        "path": "$.resource.status"
+      }
+    ],
+    "trim": [
+      {
+        "label": "resource.status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.resourceType",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.name.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.identifier.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.gender",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.extension.valueQuantity.comparator",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "resource.dosageInstruction.timing.repeat.durationUnit",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name",
+      "tokens": 5
+    }
+  ],
+  "name_map_keys": [],
+  "filter_keys": [
+    "abstract",
+    "action",
+    "active",
+    "actual",
+    "actuality",
+    "affectsState",
+    "allDay",
+    "allergenicIndicator",
+    "allowed",
+    "allowedBoolean",
+    "alternate",
+    "answerBoolean",
+    "appliesToAll",
+    "appointmentRequired",
+    "asNeededBoolean",
+    "assurance",
+    "authorizationRequired",
+    "autocreate",
+    "autodelete",
+    "base",
+    "cardinalityBehavior",
+    "caseSensitive",
+    "category",
+    "code",
+    "codeSearch",
+    "color",
+    "comparator",
+    "compositional",
+    "conditionalCreate",
+    "conditionalDelete",
+    "conditionalRead",
+    "conditionalUpdate",
+    "content",
+    "contextType",
+    "contributedToDeath",
+    "cors",
+    "criticality",
+    "deceasedBoolean",
+    "defaultValueBoolean",
+    "deleted",
+    "derivation",
+    "detailBoolean",
+    "direction",
+    "doNotPerform",
+    "durationUnit",
+    "enableBehavior",
+    "encodeRequestUrl",
+    "entryType",
+    "equivalence",
+    "estimatedAge",
+    "exact",
+    "exampleBoolean",
+    "exclude",
+    "excluded",
+    "experimental",
+    "exposureState",
+    "eye",
+    "fhirVersion",
+    "fixedBoolean",
+    "focal",
+    "gender",
+    "generation",
+    "groupMeasure",
+    "groupingBehavior",
+    "hierarchical",
+    "hierarchyMeaning",
+    "immutable",
+    "inactive",
+    "incomplete",
+    "inforce",
+    "initialSelected",
+    "initiatorActive",
+    "instance",
+    "intent",
+    "isActive",
+    "isDefault",
+    "isDefining",
+    "isDerived",
+    "isModifier",
+    "isSubpotent",
+    "isSummary",
+    "kind",
+    "language",
+    "license",
+    "lifecycleStatus",
+    "listMode",
+    "lockedDate",
+    "meaning",
+    "method",
+    "mode",
+    "multipleAnd",
+    "multipleBirthBoolean",
+    "multipleOr",
+    "multipleResultsAllowed",
+    "mustSupport",
+    "navigationLinks",
+    "needsMap",
+    "onHold",
+    "op",
+    "operationalStatus",
+    "operator",
+    "orderable",
+    "ordered",
+    "orientation",
+    "outcome",
+    "overbooked",
+    "paging",
+    "participantEffectiveGroupMeasure",
+    "patternBoolean",
+    "pause",
+    "periodUnit",
+    "precheckBehavior",
+    "preference",
+    "preferred",
+    "primarySource",
+    "productCategory",
+    "readHistory",
+    "readOnly",
+    "receiverActive",
+    "relationship",
+    "relationtype",
+    "repeats",
+    "reported",
+    "reportedBoolean",
+    "requestMethod",
+    "requestor",
+    "required",
+    "requiredBehavior",
+    "resourceType",
+    "response",
+    "responseRequired",
+    "responsible",
+    "result",
+    "role",
+    "rule",
+    "rules",
+    "scale",
+    "search",
+    "searchType",
+    "selectionBehavior",
+    "severity",
+    "sliceIsConstraining",
+    "state",
+    "status",
+    "strand",
+    "strength",
+    "studyEffectiveGroupMeasure",
+    "subrogation",
+    "subsumption",
+    "system",
+    "transform",
+    "translation",
+    "translations",
+    "type",
+    "typeMode",
+    "updateCreate",
+    "use",
+    "userSelected",
+    "validated",
+    "valueBoolean",
+    "variableType",
+    "verified",
+    "versionNeeded",
+    "versioning",
+    "warningOnly",
+    "wasSubstituted",
+    "xpathUsage"
+  ],
+  "text_keys": [
+    "text"
+  ],
+  "recognition": {
+    "path": "$.resourceType",
+    "pattern": "Bundle"
+  },
+  "tools": {
+    "find": "find_bundle_entry",
+    "get": "get_bundle_entry",
+    "filters": {
+      "durationUnit": {
+        "description": "Only bundle_entry units whose resource.dosageInstruction.timing.repeat.durationUnit is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.dosageInstruction[*].timing.repeat.durationUnit"
+        }
+      },
+      "comparator": {
+        "description": "Only bundle_entry units whose resource.extension.valueQuantity.comparator is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.extension[*].valueQuantity.comparator"
+        }
+      },
+      "gender": {
+        "description": "Only bundle_entry units whose resource.gender is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.gender"
+        }
+      },
+      "resourceType": {
+        "description": "Only bundle_entry units whose resource.resourceType is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.resourceType"
+        }
+      },
+      "status": {
+        "description": "Only bundle_entry units whose resource.status is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.status"
+        }
+      },
+      "bundle_entry_resource_identifier_use": {
+        "description": "Only bundle_entry units whose resource.identifier.use is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.identifier[*].use"
+        }
+      },
+      "bundle_entry_resource_name_use": {
+        "description": "Only bundle_entry units whose resource.name.use is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.resource.name[*].use"
+        }
+      }
+    }
+  },
+  "schema_version": "0.1.0"
+}

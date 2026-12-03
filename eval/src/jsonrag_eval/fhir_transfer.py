@@ -491,7 +491,7 @@ def summarise(rows: Sequence[dict[str, str | bool]], questions: Sequence[Questio
         file.write("id\ttemplate\tbucket\tkind\n")
         for question in questions:
             row = bucket[question.id]
-            file.write(f"{question.id}\t{question.template}\t{row['bucket']}\t{row.get('kind', '')}\n")
+            file.write(f"{question.id}\t{question.template}\t{row['bucket']}\t{row.get('kind') or '-'}\n")
     names: Sequence[str] = ("not expressed", "not scripted", "refused", "right", "wrong")
     by_template: dict[str, Counter[str]] = defaultdict(Counter)
     reasons: dict[str, Counter[str]] = defaultdict(Counter)
@@ -510,7 +510,7 @@ def summarise(rows: Sequence[dict[str, str | bool]], questions: Sequence[Questio
             file.write(
                 f"{name}\t{sum(counts.values())}\t"
                 + "\t".join(str(counts[n]) for n in names)
-                + f"\t{why}\t{template_text[name][:140]}\n"
+                + f"\t{why}\t{template_text[name][:140].rstrip()}\n"
             )
     total = Counter(str(row["bucket"]) for row in bucket.values())
     expressed = len(questions) - total["not expressed"]

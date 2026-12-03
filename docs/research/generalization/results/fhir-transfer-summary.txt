@@ -1,0 +1,19 @@
+FHIR transfer, scripted test (requirements 31 and 49). Numbers only; the per-question and per-template tables sit beside this file.
+
+derive command (run once, never repeated), source head 8d5320dbdfc6a6f245d1d47a6104302c1a508e7a (src/jsonrag/derive.py unchanged since a6f9588):
+  python -m jsonrag.derive <fhir.schema.json, FHIR R4 JSON schema> docs/research/generalization/results/fhir-derived.mapping.json <3 patient Bundles>
+  samples: the first 3 patient ids in sorted order, each one patient's Bundle (type collection) of the patient-linked resources of the MIMIC-IV-on-FHIR demo 2.1.0
+  output: none; exit 0 in 33 s; the mapping was written: one unit type bundle_entry at $.entry[*] (every resource type together), recognition resourceType = Bundle,
+  7 closed filters (durationUnit, comparator, gender, resourceType, status, identifier.use, name.use), no link, no inherited context, no component schema, one short view.
+
+scripted test: python -m jsonrag_eval.fhir_transfer (stub embedder, no model call), 2,931 questions, 76 templates, 94 patients
+  one retriever per patient's Bundle; the core refuses the Bundles over its units cap (13,524) and one Bundle that fails validation under the derived mapping's metaschema
+  not expressed (needs a link the command never writes)   1301  44.4%
+  not scripted (this script does not translate the form)   670  22.9%
+  refused (the core would not build the patient's Bundle)   270   9.2%
+  asked of the product                                      690  23.5%   right 667, wrong 23 (96.7% of those asked)
+  share expressed (all but 'not expressed')                 55.6%
+  share expressed and answered right                        22.8% (667 / 2931)
+  ceiling: if every not-scripted question were answered right, the share would be (667 + 670 + 23) / 2931 = 46.4%, below the 50% mark
+  gold of the script equals the benchmark's own answer in 381 of the 690 asked (the gold follows the FHIR resources: a Specimen's collection time for a microbiology test, MedicationRequest.authoredOn, effectiveDateTime)
+  verdict: below the 50% mark of requirement 49, so no paid agent run is due (requirement 32).
