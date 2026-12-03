@@ -27,19 +27,11 @@ def format_text(value: object) -> str:
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-def follow_references(entry: JsonValue, document: JsonValue) -> JsonValue | None:
-    """The entry, or what its chain of references ends at; None for a reference that does not resolve or leads back to
-    one it has followed."""
-    seen: set[str] = set()
-    while isinstance(entry, dict) and isinstance(reference := entry.get("$ref"), str):
-        if reference in seen:
-            return None
-        seen.add(reference)
-        try:
-            entry = pointers.resolve(document, pointers.read_pointer(reference))
-        except LookupError:
-            return None
-    return entry
+def read_detail(field: EntriesField, entry: JsonValue, document: JsonValue) -> list[JsonValue]:
+    """What the detail path finds in what the entry's chain of references ends at; nothing for a chain that leads back
+    to itself or ends at a scalar, which the path library would read as JSON text."""
+    chain = pointers.follow_references(document, entry)
+    return JSONPATH.findall(field.detail, chain[1]) if chain and isinstance(chain[1], dict | list) else []
 
 
 def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[str]:
@@ -53,9 +45,7 @@ def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[
     if isinstance(field, EntriesField):
         found = JSONPATH.findall(field.path, document)
         entries = found[0] if found and isinstance(found[0], dict) else {}
-        details = {
-            name: JSONPATH.findall(field.detail, follow_references(entry, document)) for name, entry in entries.items()
-        }
+        details = {name: read_detail(field, entry, document) for name, entry in entries.items()}
         return [f"{name} ({format_text(detail[0])})" if detail else name for name, detail in details.items()]
     if isinstance(field, TallyField):
         counts: Counter[str] = Counter()

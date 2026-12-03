@@ -10,7 +10,6 @@ from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from urllib.parse import unquote
 
 from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
 from jsonpath.segments import JSONPathRecursiveDescentSegment
@@ -20,7 +19,7 @@ from pydantic import JsonValue
 from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
 from jsonrag.matching import split_words
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
 from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
 from jsonrag.serialise import write
@@ -54,19 +53,6 @@ SQLITE_INTEGERS = range(-(2**63), 2**63)
 
 class _OverLimit(Exception):
     pass
-
-
-def _read_reference(document: JsonValue, value: dict[str, JsonValue]) -> tuple[str, str, JsonValue] | None:
-    """The `$ref` as written, the pointer it names and the node there, for an object that holds a local reference that
-    resolves; None for any other object, which is plain data."""
-    ref = value.get("$ref")
-    if not isinstance(ref, str) or not ref.startswith("#"):
-        return None
-    target = unquote(ref[1:])
-    try:
-        return ref, target, resolve(document, target)
-    except LookupError:
-        return None
 
 
 class _View:
@@ -103,7 +89,7 @@ class _View:
             seen = {}
         if isinstance(value, list):
             return _List(self, value, pointer, seen, trail, is_via_ref)
-        reference = None if is_name_map else _read_reference(self.document, value)
+        reference = None if is_name_map else read_reference(self.document, value)
         if reference is None:
             return _Dict(self, value, pointer, seen, trail, is_via_ref, is_name_map=is_name_map)
         ref, target, node = reference
@@ -240,20 +226,6 @@ def _list_members(node: JsonValue) -> Iterator[tuple[str | int, JsonValue]]:
     return iter(node.items() if isinstance(node, dict) else ())
 
 
-def _find_end(document: JsonValue, value: dict[str, JsonValue]) -> str | None:
-    """The pointer where the chain of references that `value` starts ends, when it ends at an object or an array; None
-    for a value that is not a reference, one that does not resolve, and a chain that leads back to a reference it has
-    followed."""
-    followed: set[str] = set()
-    end = None
-    while isinstance(value, dict) and (reference := _read_reference(document, value)) is not None:
-        _, end, value = reference
-        if end in followed:
-            return None
-        followed.add(end)
-    return end if isinstance(value, dict | list) else None
-
-
 def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> list[str]:
     """The pointers of the members called `name` at any depth of the document, each once, in the document order of the
     pointers. As in the view, a reference that navigates is not a member and a member whose value is one is given by the
@@ -277,14 +249,14 @@ def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> li
                 key == "$ref"
                 and isinstance(node, dict)
                 and not (is_name_map or is_opaque)
-                and _read_reference(document, node) is not None
+                and read_reference(document, node) is not None
             ):
-                end = (
-                    _find_end(document, value)
+                chain = (
+                    follow_references(document, value)
                     if isinstance(value, dict) and not is_value_opaque and not is_value_map
                     else None
                 )
-                given.append(place if end is None else end)
+                given.append(place if chain is None or chain[0] is None else chain[0])
             if is_container:
                 stack.append((place, value, _list_members(value), is_value_map, is_value_opaque))
                 break
