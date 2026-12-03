@@ -425,7 +425,7 @@ class Toolbox:
         except (
             RecursionError,
             OverflowError,
-        ) as unreadable:  # a value nested too deep, or an integer past sqlite's 64 bits
+        ) as unreadable:  # a value nested too deep
             return _refuse(name, str(unreadable))
 
     def _find(self, arguments: dict[str, JsonValue]) -> str:

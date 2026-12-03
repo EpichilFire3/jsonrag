@@ -229,7 +229,9 @@ class Retriever:
     def find_pointers(self, jsonpath: str) -> list[str]:
         """The pointers into the document of what an RFC 9535 JSONPath selects in its reference-transparent view: a
         `$ref` navigates as its target, which gives the target's own pointer, and a target already followed in the
-        unit ends the walk. Raises SearchRefused for a path that does not parse or passes 2,000,000 nodes."""
+        unit ends the walk. A path of the form `$..name` has no such rule and no node limit, and answers in document
+        order. Raises SearchRefused for a path that does not parse, one that passes 2,000,000 nodes and one whose descent
+        is too deep for the path library to follow (never for that form)."""
         return find_pointers(
             self.document, jsonpath, name_maps=self._renderer.name_maps, units=frozenset(self._renderer.units)
         )

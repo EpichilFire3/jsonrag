@@ -279,7 +279,9 @@ def find_pointers(
 ) -> list[str]:
     """The pointers into the document of what the JSONPath selects in its reference-transparent view, in the order
     found and without repeats. A reference whose target is on the way down, or was followed already in the unit this
-    evaluation is in, ends the walk there. Raises SearchRefused for a path that does not parse or an evaluation over the node limit."""
+    evaluation is in, ends the walk there. A path of the form `$..name` is the exception: it has no revisit rule and no
+    node limit, and answers in the document order of the pointers. Raises SearchRefused for a path that does not parse,
+    an evaluation over the node limit and a descent too deep for the path library to follow (never for that form)."""
     try:
         compiled = ENVIRONMENT.compile(path)
     except JSONPathError as error:
@@ -305,7 +307,8 @@ def find_pointers(
 class SearchHit:
     """A unit with what matched in it, as a pruned tree. `pointer` is the unit's root, where the tree starts; `matches`
     are the matched pointers, complete whatever the tree shows; `reached_by` is None for a hit in a primary unit and
-    otherwise the primary units that reach the hit's unit through reference edges."""
+    otherwise the primary units that reach the hit's unit through reference edges, and those that inherit the item the
+    hit is at or in."""
 
     pointer: str
     matches: tuple[str, ...]
