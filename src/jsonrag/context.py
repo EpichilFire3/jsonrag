@@ -5,12 +5,14 @@ the stubs and the budget rules of the core-promotion spec (requirements 14, 36, 
 imports an experiment.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from pydantic import JsonValue
 
-from jsonrag.render import CAP, Renderer, Result
+from jsonrag.contracts import UnitRecord
+from jsonrag.render import CAP, Result, Stub
 from jsonrag.tokens import count_tokens
 
 TOP = 10  # results in a Context, P1's operating point
@@ -18,6 +20,19 @@ SMALL_MAX_UNITS = 100  # primary units up to which the list is rank-greedy, abov
 LIST_BUDGET = 8_000  # o200k_base tokens of the list when the caller gives no budget; the card sits outside it
 CARD_SEPARATOR = "\n\n"
 ENTRY_SEPARATOR = "\n"
+
+
+class Renderer(Protocol):
+    """What a Context asks of the renders: those of one document, or of a set under its `<document>#<pointer>` ids."""
+
+    @property
+    def units(self) -> Mapping[str, UnitRecord]: ...
+
+    def stub(self, pointer: str) -> Stub: ...
+    def get(self, pointer: str) -> Result: ...
+    def share(self, pointer: str, tokens: int) -> Result | None: ...
+    def listed(self, pointer: str) -> Result: ...
+    def share_listed(self, pointer: str, tokens: int) -> Result | None: ...
 
 
 @dataclass(frozen=True)

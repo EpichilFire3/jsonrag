@@ -8,10 +8,10 @@ another node's and is not read.
 
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
-from jsonrag.leaf_table import Cell, LeafTable
+from jsonrag.leaf_table import Cell
 from jsonrag.search_arguments import SearchRefused
 
 TOP_GROUPS = 20  # the groups an answer lists, the ones with the most units
@@ -63,14 +63,20 @@ class Aggregation:
 
 
 def summarise(
-    table: LeafTable, units: Sequence[str], value: str | None, group: str | None, percentiles: Sequence[int | float]
+    read_values: Callable[[str], Sequence[Cell]],
+    units: Sequence[str],
+    value: str | None,
+    group: str | None,
+    percentiles: Sequence[int | float],
 ) -> Aggregation:
-    """Raises SearchRefused when a percentile is asked of a key that holds both numbers and strings in the units."""
+    """`read_values` gives the cells of a key in document order, their pointers and units in the form a call takes, and
+    their ids in one order over all of them: ties between equal values go by it. Raises SearchRefused when a percentile
+    is asked of a key that holds both numbers and strings in the units."""
     if not units:
         return Aggregation(0, None)
     selected = frozenset(units)
     cells: dict[str, list[Cell]] = defaultdict(list)
-    for cell in table.read_values(value) if value is not None else ():
+    for cell in read_values(value) if value is not None else ():
         if cell.unit in selected:
             cells[cell.unit].append(cell)
     numbers = sum(cell.json_type in NUMBER_TYPES for found in cells.values() for cell in found)
@@ -87,7 +93,7 @@ def summarise(
     if group is None:
         return Aggregation(len(selected), read_statistics(units))
     owners: dict[str, dict[str, None]] = defaultdict(dict)  # each unit once under each value of the group key
-    for cell in table.read_values(group):
+    for cell in read_values(group):
         if cell.unit in selected:
             owners[cell.text][cell.unit] = None
     ranked = sorted(owners.items(), key=lambda item: (-len(item[1]), item[0]))

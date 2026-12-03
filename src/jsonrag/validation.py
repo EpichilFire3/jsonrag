@@ -99,6 +99,12 @@ def _validator(schema: dict[str, JsonValue]) -> Validator:
     return add_constant_forms(base)(schema, registry=read_registry(schema)[1])
 
 
+def _read_text(found: object) -> str:
+    """The text the author wrote: a string's value, or a number's source text."""
+    text = found.text if isinstance(found, SourceInt | SourceFloat) else found
+    return text if isinstance(text, str) else json.dumps(found)
+
+
 def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> None:
     """Raise DocumentRefused naming the declared and the accepted version. The pattern is matched against the text
     the author wrote: a string's value, or a number's source text."""
@@ -106,16 +112,32 @@ def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> 
     if version is None:
         return
     found = JSONPATH.findall(version.path, parsed.value)
-    declared = found[0] if found else None
-    text = declared.text if isinstance(declared, SourceInt | SourceFloat) else declared
-    if not isinstance(text, str):
-        text = json.dumps(declared)
+    text = _read_text(found[0] if found else None)
     if found and adapter.accepts_version(text):
         return
     stated = f"declares the version {text}" if found else "states no version"
     raise DocumentRefused(
         f"{parsed.name}: {stated} at {version.path}, and {class_name} accepts only {version.accepts!r}"
     )
+
+
+@dataclass(frozen=True)
+class SkippedDocument:
+    """A document of a set that the class does not recognise, with the text found where the mapping looks (None when
+    that place holds nothing)."""
+
+    name: str
+    found: str | None
+
+
+def find_skipped(parsed: ParsedDocument, adapter: Adapter) -> SkippedDocument | None:
+    """None for a document the mapping recognises, which is every document when it states no recognition."""
+    recognition = adapter.mapping.recognition
+    if recognition is None:
+        return None
+    found = JSONPATH.findall(recognition.path, parsed.value)
+    text = _read_text(found[0]) if found else None
+    return None if text is not None and adapter.recognises(text) else SkippedDocument(parsed.name, text)
 
 
 def _convert(value: object, expected: object, text: str | None = None) -> JsonValue:
@@ -496,16 +518,29 @@ def _describe(failures: list[Failure]) -> str:
     )
 
 
-def _read_fix(item: Fix | Mapping[str, JsonValue], name: str, strict: bool) -> Fix:
+def _read_fix(item: Fix | Mapping[str, JsonValue], names: Sequence[str], strict: bool) -> Fix:
     try:
         fix = item if isinstance(item, Fix) else Fix.model_validate(item)
     except ModelError as error:
         raise FixRefused(item, f"is not a fix: {error}") from error
     if strict:
         raise FixRefused(fix, "cannot be applied with strict=True, which coerces and fixes nothing")
-    if fix.document != name:
-        raise FixRefused(fix, f"names a document that is not the one built, {name}")
+    if fix.document not in names:
+        built = f"the one built, {names[0]}" if len(names) == 1 else f"one of those built: {', '.join(names)}"
+        raise FixRefused(fix, f"names a document that is not {built}")
     return fix
+
+
+def read_fixes(
+    fixes: Sequence[Fix | Mapping[str, JsonValue]], names: Sequence[str], strict: bool
+) -> dict[str, list[Fix]]:
+    """The approved fixes of a set, each under the document it names. Raises FixRefused for a fix that is not of the
+    product's list, comes with `strict` or names a document the set did not build."""
+    grouped: dict[str, list[Fix]] = {name: [] for name in names}
+    for item in fixes:
+        fix = _read_fix(item, names, strict)
+        grouped[fix.document].append(fix)
+    return grouped
 
 
 def _diagnose(name: str, fix: Fix, original: Location, value: JsonValue) -> CoercionDiagnostic:
@@ -554,7 +589,7 @@ def validate(
     coerces nothing. A fix is applied only if it is one of the fixes the refusal would propose.
     """
     document, name = parsed.value, parsed.name
-    approved = [_read_fix(fix, name, strict) for fix in fixes]
+    approved = [_read_fix(fix, [name], strict) for fix in fixes]
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
     changed: dict[Location, str] = {}  # each changed place with the message of the error its first change answered

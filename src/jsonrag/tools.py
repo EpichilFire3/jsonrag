@@ -14,13 +14,13 @@ from typing import Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
-from jsonrag import pointers
 from jsonrag.aggregate import TOP_GROUPS, Aggregation, Statistics
 from jsonrag.contracts import Frozen
+from jsonrag.document_set import DocumentSet
 from jsonrag.leaf_table import TOP_VALUES, ListedValues, SearchOptions
 from jsonrag.mapping import Mapping as AdapterMapping
 from jsonrag.matching import Index, order_best_first
-from jsonrag.render import Renderer, Result
+from jsonrag.render import Result
 from jsonrag.search import SearchHit
 from jsonrag.search_arguments import AGGREGATE_SCHEMA, SEARCH_SCHEMA
 from jsonrag.tokens import count_tokens
@@ -317,30 +317,20 @@ def _write_options(options: SearchOptions) -> str:
 
 
 class Toolbox:
-    """The specs and the calls of one retriever. The measured tools rank with `index` over the primary units listed in
-    `primary`, and filter them by the values `declared` holds, as (argument name, value, unit pointer) rows."""
+    """The specs and the calls of one retriever. The measured tools rank with `index` over the primary units of
+    `documents`, and filter them by the values it declares, as (argument name, value, unit id) rows."""
 
-    def __init__(
-        self,
-        mapping: AdapterMapping,
-        document: JsonValue,
-        renderer: Renderer,
-        index: Index,
-        primary: Sequence[str],
-        declared: Sequence[tuple[str, str, str]],
-        answers: SchemaTools,
-    ) -> None:
+    def __init__(self, mapping: AdapterMapping, documents: DocumentSet, index: Index, answers: SchemaTools) -> None:
         self._mapping = mapping
-        self._document = document
-        self._renderer = renderer
+        self._documents = documents
         self._index = index
-        self._primary = primary
+        self._primary = documents.primary
         self._answers = answers
         self._admitted: dict[str, dict[str, set[str]]] = {name: {} for name in mapping.tools.filters}
-        for name, value, pointer in declared:
+        for name, value, pointer in documents.declared:
             self._admitted[name].setdefault(value.casefold(), set()).add(pointer)
-        self._types = [renderer.units[pointer].type for pointer in primary]
-        self._type_of = dict(zip(primary, self._types, strict=True))
+        self._types = [documents.units[pointer].type for pointer in self._primary]
+        self._type_of = dict(zip(self._primary, self._types, strict=True))
         self._is_several = len(mapping.primary_unit_types) > 1
         self._unit = "unit" if self._is_several else mapping.primary_unit_type
         self._find_name, self._get_name = (
@@ -526,10 +516,10 @@ class Toolbox:
 
     def _write_stub(self, position: int) -> str:
         pointer = self._primary[position]
-        return f"{pointer} {self._renderer.stub(pointer).text}"
+        return f"{pointer} {self._documents.stub(pointer).text}"
 
     def _get(self, arguments: dict[str, JsonValue]) -> str:
-        pointer = pointers.read_pointer(str(arguments["id"]))
+        pointer = self._read_id(str(arguments["id"]))
         types = self._read_type(arguments)
         if pointer not in self._type_of or types and self._type_of[pointer] not in types:
             example = f" such as {self._primary[0]}" if self._primary else ""
@@ -537,36 +527,24 @@ class Toolbox:
                 f"there is no {arguments.get('type') or self._unit} with id {arguments['id']}; an id is a JSON "
                 f"pointer{example}, and {self._find_name} and search_text list them"
             )
-        return self._renderer.get(pointer).text
+        return self._documents.get(pointer).text
 
-    @cached_property
-    def _components(self) -> frozenset[str]:
-        """The pointers the document's references point at, which is what a $ref or an $omitted marker names."""
-        found: set[str] = set()
-        pending = [self._document]
-        while pending:
-            node = pending.pop()
-            if isinstance(node, dict):
-                reference = node.get(REFERENCE)
-                if isinstance(reference, str) and reference.startswith("#"):
-                    found.add(pointers.read_pointer(reference))
-                pending.extend(node.values())
-            elif isinstance(node, list):
-                pending.extend(node)
-        return frozenset(found)
+    def _read_id(self, given: str) -> str:
+        try:
+            return self._documents.read_pointer(given)
+        except ValueError as refused:
+            raise ToolError(str(refused)) from refused
 
     def _expand_ref(self, arguments: dict[str, JsonValue]) -> str:
         """One component as the retriever expands it. Only what a reference points at is answered: any other pointer
         would hand back the whole document or a unit's own render."""
         given = str(arguments["pointer"])
-        pointer = pointers.read_pointer(given)
-        if pointer not in self._components:
+        pointer = self._read_id(given)
+        if pointer not in self._documents.components:
             raise ToolError(f"the pointer {given} is not a component {_article(self._unit)} {self._unit} refers to")
-        try:
-            pointers.resolve(self._document, pointer)
-        except LookupError as missing:
-            raise ToolError(f"the pointer {given} does not resolve") from missing
-        return self._renderer.expand_component(pointer).text
+        if not self._documents.is_resolved(pointer):
+            raise ToolError(f"the pointer {given} does not resolve")
+        return self._documents.expand_component(pointer).text
 
     def _search(self, arguments: dict[str, JsonValue]) -> str:
         return _write_hits(self._answers.search_arguments(arguments))

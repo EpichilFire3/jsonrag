@@ -18,10 +18,10 @@ from pydantic import JsonValue
 
 from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import UnitRecord
-from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
+from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, follow_references, is_within, read_reference, resolve, unescape
-from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
+from jsonrag.render import CAP, NODE_CAP, Renderer, name_references, walk_breadth_first
 from jsonrag.search_arguments import (
     AggregateArguments,
     Filter,
@@ -340,6 +340,7 @@ class Source:
     write_header: Callable[[str], str]
     locate: Callable[[str], str]
     reach: Callable[[Sequence[str]], tuple[str, ...]] | None
+    name: str = ""  # the document's, in a set: its hits show their references as `<document>#<pointer>`
 
 
 def list_prefixes(pointer: str) -> list[str]:
@@ -403,9 +404,12 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
 
 
 class Searcher:
-    def __init__(self, source: Source) -> None:
+    def __init__(self, source: Source, vocabulary: LeafTable | TableSet | None = None) -> None:
+        """`vocabulary` is what the arguments are checked against: the source's table, or for one document of a set the
+        tables of them all, since a key or value another document holds is a valid argument that matches nothing here."""
         self.source = source
         self.table = source.table
+        self.vocabulary = vocabulary or source.table
         # The primary units under each unit that holds some, in document order (requirement 55).
         self.holds: dict[str, list[str]] = {}
         for pointer in source.primary:
@@ -415,8 +419,8 @@ class Searcher:
                 parent = source.units[parent.partition("#")[2]].parent
         self.primary = frozenset(source.primary)
         self.is_value = not source.units
-        self.options = self.table.read_options()
-        self.keys = {*self.options.declared, *self.options.keys, *self.table.addresses}
+        self.options = self.vocabulary.read_options()
+        self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
         # The units each unit links to and is linked from, by the edges the mapping's links wrote.
         self.linked_from: dict[str, list[str]] = {}
         self.links_to: dict[str, list[str]] = {}
@@ -446,11 +450,15 @@ class Searcher:
 
     def aggregate(self, arguments: AggregateArguments) -> Aggregation:
         """The summary of a value over the units a search of the same arguments would return without its limit."""
+        self.check_keys(arguments)
+        units = [unit for unit, _, _ in self.select(arguments)]
+        return summarise(self.table.read_values, units, arguments.value, arguments.group, arguments.percentiles)
+
+    def check_keys(self, arguments: AggregateArguments) -> None:
+        """Raises SearchRefused for a value or a group that is not a key of search options."""
         for name, key in (("value", arguments.value), ("group", arguments.group)):
             if key is not None:
                 self._check_key(name, key)
-        units = [unit for unit, _, _ in self.select(arguments)]
-        return summarise(self.table, units, arguments.value, arguments.group, arguments.percentiles)
 
     def select(self, arguments: Selection) -> list[tuple[str, list[Match], float]]:
         """The units every argument given has a match in, each with its matches and best keyword score, in no order. With
@@ -548,9 +556,9 @@ class Searcher:
                     f"{name}.{argument}: {number} is outside the signed 64-bit integers the table holds"
                 )
         wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
-        absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
+        absent = [value for value in wanted if not self.vocabulary.occurs(str(condition.key), value)]
         if absent:
-            frequent = self.table.count_values(str(condition.key))[:CANDIDATES]
+            frequent = self.vocabulary.count_values(str(condition.key))[:CANDIDATES]
             closest = list_closest(" ".join(map(str, absent)), [value for value, _ in frequent])
             raise SearchRefused(
                 f"{name}.{'equals' if condition.equals is not None else 'in'}: {absent!r} does not occur for the key "
@@ -579,7 +587,7 @@ class Searcher:
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if is_within(match.pointer, unit) else unit for match in matches]
-        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit))
+        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit), self.source.name)
         tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
         text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
         return SearchHit(
@@ -600,10 +608,11 @@ class _Pruner:
     """The pruned tree of one unit: the route to every match first, the matched strings cut as far as that needs, then
     the contents of matched objects and arrays breadth first, all under the cap in unquoted notation with the header."""
 
-    def __init__(self, document: JsonValue, root: str, header: str) -> None:
+    def __init__(self, document: JsonValue, root: str, header: str, name: str = "") -> None:
         self.base = resolve(document, root)
         self.root = root
         self.header = header
+        self.name = name
 
     def prune(self, targets: Sequence[str]) -> tuple[JsonValue, bool]:
         """The tree and whether the cap cost it a route, a cut string or contents."""
@@ -749,7 +758,7 @@ class _Pruner:
                 return [*items, {"$elided": len(node) - len(items)}] if len(items) < len(node) else items
             return cuts.get(path, node)
 
-        return shape(self.base, ())
+        return name_references(self.name, shape(self.base, ()))
 
 
 def _prepare_cut(text: str) -> tuple[int, Callable[[int], str]]:
