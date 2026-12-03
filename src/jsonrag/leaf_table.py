@@ -9,9 +9,11 @@ import json
 import logging
 import sqlite3
 import time
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
+from functools import cached_property
 from typing import NamedTuple
 
 from pydantic import JsonValue
@@ -336,6 +338,15 @@ class LeafTable:
             "AND key NOT IN (SELECT DISTINCT key FROM declared) GROUP BY key ORDER BY COUNT(*) DESC, key"
         )
 
+    def count_key_texts(self) -> list[tuple[str, str | None, int]]:
+        """Each key with each text it holds (None for an object or an array) and how often, so that tables merge."""
+        return [
+            (str(key), None if text is None else str(text), int(count))
+            for key, text, count in self._query(
+                "SELECT key, text, COUNT(*) FROM leaves WHERE key != '' GROUP BY key, text"
+            )
+        ]
+
     def occurs(self, key: str, value: Scalar) -> bool:
         where, params = self._write_condition(Filter.model_construct(equals=value))
         table = "declared" if key in self.declared_keys else "leaves"
@@ -358,13 +369,66 @@ class LeafTable:
         top = counts[:TOP_VALUES]
         return ListedValues(tuple(top), len(counts), sum(count for _, count in counts[TOP_VALUES:]))
 
-    def read_options(self) -> SearchOptions:
-        declared = {name: dict(self.count_values(name)) for name in sorted(self.declared_keys)}
+    def list_datatypes(self) -> dict[str, tuple[str, ...]]:
+        """The datatypes present in each vocabulary, in order."""
         datatypes: dict[str, list[str]] = {"metaschema": [], "payload": []}
         for vocabulary, datatype in self._query("SELECT DISTINCT vocabulary, datatype FROM datatypes ORDER BY 2"):
             datatypes[str(vocabulary)].append(str(datatype))
+        return {vocabulary: tuple(found) for vocabulary, found in datatypes.items()}
+
+    def read_options(self) -> SearchOptions:
+        declared = {name: dict(self.count_values(name)) for name in sorted(self.declared_keys)}
         return SearchOptions(
             declared=declared,
             keys={str(key): int(count) for key, count in self.count_keys()},
-            datatypes={vocabulary: tuple(found) for vocabulary, found in datatypes.items()},
+            datatypes=self.list_datatypes(),
         )
+
+
+class TableSet:
+    """The vocabulary of the leaf tables of a set of documents taken together, with the methods of one table that
+    direct search and the options ask. A key a mapping declares is read from the declared rows of every table that has
+    them, and from none of the others."""
+
+    def __init__(self, tables: Sequence[LeafTable]) -> None:
+        self.tables = tables
+        self.declared_keys = frozenset(key for table in tables for key in table.declared_keys)
+
+    def _read(self, key: str) -> list[LeafTable]:
+        return [table for table in self.tables if key not in self.declared_keys or key in table.declared_keys]
+
+    def occurs(self, key: str, value: Scalar) -> bool:
+        return any(table.occurs(key, value) for table in self._read(key))
+
+    def count_values(self, key: str, prefix: str | None = None) -> list[tuple[str, int]]:
+        counts: Counter[str] = Counter()
+        for table in self._read(key):
+            counts.update(dict(table.count_values(key, prefix)))
+        return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+    def list_values(self, key: str, prefix: str | None = None) -> ListedValues:
+        counts = self.count_values(key, prefix)
+        return ListedValues(tuple(counts[:TOP_VALUES]), len(counts), sum(count for _, count in counts[TOP_VALUES:]))
+
+    @cached_property
+    def _options(self) -> SearchOptions:
+        texts: dict[str, set[str]] = {}
+        occurrences: Counter[str] = Counter()
+        datatypes: dict[str, set[str]] = {"metaschema": set(), "payload": set()}
+        for table in self.tables:
+            for key, text, count in table.count_key_texts():
+                if key not in self.declared_keys:
+                    texts.setdefault(key, set()).update([] if text is None else [text])
+                    occurrences[key] += count
+            for vocabulary, found in table.list_datatypes().items():
+                datatypes[vocabulary].update(found)
+        order = sorted(texts, key=lambda key: (-occurrences[key], key))
+        return SearchOptions(
+            declared={name: dict(self.count_values(name)) for name in sorted(self.declared_keys)},
+            keys={key: len(texts[key]) for key in order},
+            datatypes={vocabulary: tuple(sorted(found)) for vocabulary, found in datatypes.items()},
+        )
+
+    def read_options(self) -> SearchOptions:
+        """Read once: every document's searcher asks for it."""
+        return self._options

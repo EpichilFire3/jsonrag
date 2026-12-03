@@ -81,6 +81,12 @@ def _refusal(name: str, path: Location, message: str) -> DocumentRefused:
     return DocumentRefused(f"{name}#{_pointer(path)}: {message}")
 
 
+def _read_text(found: object) -> str:
+    """The text the author wrote: a string's value, or a number's source text."""
+    text = found.text if isinstance(found, SourceInt | SourceFloat) else found
+    return text if isinstance(text, str) else json.dumps(found)
+
+
 def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> None:
     """Raise DocumentRefused naming the declared and the accepted version. The pattern is matched against the text
     the author wrote: a string's value, or a number's source text."""
@@ -88,16 +94,32 @@ def check_version(parsed: ParsedDocument, adapter: Adapter, class_name: str) -> 
     if version is None:
         return
     found = JSONPATH.findall(version.path, parsed.value)
-    declared = found[0] if found else None
-    text = declared.text if isinstance(declared, SourceInt | SourceFloat) else declared
-    if not isinstance(text, str):
-        text = json.dumps(declared)
+    text = _read_text(found[0] if found else None)
     if found and adapter.accepts_version(text):
         return
     stated = f"declares the version {text}" if found else "states no version"
     raise DocumentRefused(
         f"{parsed.name}: {stated} at {version.path}, and {class_name} accepts only {version.accepts!r}"
     )
+
+
+@dataclass(frozen=True)
+class SkippedDocument:
+    """A document of a set that the class does not recognise, with the text found where the mapping looks (None when
+    that place holds nothing)."""
+
+    name: str
+    found: str | None
+
+
+def find_skipped(parsed: ParsedDocument, adapter: Adapter) -> SkippedDocument | None:
+    """None for a document the mapping recognises, which is every document when it states no recognition."""
+    recognition = adapter.mapping.recognition
+    if recognition is None:
+        return None
+    found = JSONPATH.findall(recognition.path, parsed.value)
+    text = _read_text(found[0]) if found else None
+    return None if text is not None and adapter.recognises(text) else SkippedDocument(parsed.name, text)
 
 
 def _convert(value: object, expected: object, text: str | None = None) -> JsonValue:

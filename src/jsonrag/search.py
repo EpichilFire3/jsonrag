@@ -17,7 +17,7 @@ from jsonpath.selectors import NameSelector
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
-from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
+from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
@@ -395,9 +395,12 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
 
 
 class Searcher:
-    def __init__(self, source: Source) -> None:
+    def __init__(self, source: Source, vocabulary: LeafTable | TableSet | None = None) -> None:
+        """`vocabulary` is what the arguments are checked against: the source's table, or for one document of a set the
+        tables of them all, since a key or value another document holds is a valid argument that matches nothing here."""
         self.source = source
         self.table = source.table
+        self.vocabulary = vocabulary or source.table
         # The primary units under each unit that holds some, in document order (requirement 55).
         self.holds: dict[str, list[str]] = {}
         for pointer in source.primary:
@@ -407,7 +410,7 @@ class Searcher:
                 parent = source.units[parent.partition("#")[2]].parent
         self.primary = frozenset(source.primary)
         self.is_value = not source.units
-        self.options = self.table.read_options()
+        self.options = self.vocabulary.read_options()
         self.keys = {*self.options.declared, *self.options.keys}
         self.datatypes = {datatype for found in self.options.datatypes.values() for datatype in found}
 
@@ -490,9 +493,9 @@ class Searcher:
                     f"{name}.{argument}: {number} is outside the signed 64-bit integers the table holds"
                 )
         wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
-        absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
+        absent = [value for value in wanted if not self.vocabulary.occurs(str(condition.key), value)]
         if absent:
-            frequent = self.table.count_values(str(condition.key))[:CANDIDATES]
+            frequent = self.vocabulary.count_values(str(condition.key))[:CANDIDATES]
             closest = list_closest(" ".join(map(str, absent)), [value for value, _ in frequent])
             raise SearchRefused(
                 f"{name}.{'equals' if condition.equals is not None else 'in'}: {absent!r} does not occur for the key "

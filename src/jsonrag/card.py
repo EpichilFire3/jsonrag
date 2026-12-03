@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from collections.abc import Sequence
 
 from pydantic import JsonValue
 
@@ -89,5 +90,19 @@ def write_card(card: DocumentCard, graph: UnitGraph, document: JsonValue) -> str
             del items[step.label][step.keep :]
         while step.by == "item" and len(items[step.label]) > step.keep and count_tokens(render()) > MAX_TOKENS:
             items[step.label].pop()
+    text = render()
+    return text if count_tokens(text) <= MAX_TOKENS else _truncate(text)
+
+
+def write_set_card(cards: Sequence[tuple[str, str]]) -> str:
+    """The number of documents, then a line for each: its name and the first line of its own card. Over MAX_TOKENS the
+    lines are dropped from the last, one at a time, then the text is cut, as in any card."""
+    lines = [f"- {name}: {card.partition(chr(10))[0]}" for name, card in cards]
+
+    def render() -> str:
+        return "\n".join([f"documents: {len(cards)}", *lines])
+
+    while lines and count_tokens(render()) > MAX_TOKENS:
+        lines.pop()
     text = render()
     return text if count_tokens(text) <= MAX_TOKENS else _truncate(text)

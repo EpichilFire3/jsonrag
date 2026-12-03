@@ -290,9 +290,11 @@ class Renderer:
     pass that fits the cap when that is over it, or a pruned tree when no pass fits; expand takes the passes alone,
     to a depth when one is given."""
 
-    def __init__(self, document: JsonValue, graph: UnitGraph, mapping: Mapping) -> None:
+    def __init__(self, document: JsonValue, graph: UnitGraph, mapping: Mapping, name: str = "") -> None:
+        """`name` is the document's, which a set puts before the `#` of the header of a node that is no unit."""
         self.document = document
         self.mapping = mapping
+        self.name = name
         self.units: dict[str, UnitRecord] = {unit.id.partition("#")[2]: unit for unit in graph.units}
         self.name_maps = frozenset(mapping.name_map_keys)
         self.unit_pointers = frozenset(self.units)
@@ -380,7 +382,7 @@ class Renderer:
         pass fits."""
         if pointer not in self.components:
             node, _ = self.read(pointer)
-            self.components[pointer] = self.budget(pointer, f"#{pointer}", node, None, is_from_zero=False)
+            self.components[pointer] = self.budget(pointer, f"{self.name}#{pointer}", node, None, is_from_zero=False)
         return self.components[pointer]
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
@@ -389,7 +391,7 @@ class Renderer:
         raw = resolve(self.document, pointer)
         unit = self.units.get(pointer)
         if unit is None:
-            return raw, f"#{pointer}"
+            return raw, f"{self.name}#{pointer}"
         header = write_line(
             self.mapping.render_header,
             display_name=unit.display_name,
