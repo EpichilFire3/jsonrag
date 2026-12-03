@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 from computed_answer_gold import find_leaf_unit_field
+from proposed_fixes import list_proposed_fixes
 from shipped_fixtures import (
     COLLECTION_SUFFIX,
     POSTMAN_COLLECTIONS,
@@ -48,11 +49,9 @@ def main_checkout(corpus_root):
 
 
 @pytest.fixture(scope="module")
-def caller_classes(main_checkout, tmp_path_factory):
-    with pytest.MonkeyPatch.context() as patch:
-        classes = bind_caller_classes(main_checkout, tmp_path_factory.mktemp("caller-project"), patch)
-        yield classes
-        classes.forget()
+def caller_classes(main_checkout, tmp_path_factory, importing_files):
+    with pytest.MonkeyPatch.context() as patch, importing_files(patch) as load:
+        yield bind_caller_classes(main_checkout, tmp_path_factory.mktemp("caller-project"), load)
 
 
 @pytest.fixture(scope="module")
@@ -68,10 +67,6 @@ def build(tmp_path_factory, make_hash_embedder):
 
 def list_collections(main_checkout):
     return sorted((main_checkout / POSTMAN_COLLECTIONS).glob(f"*{COLLECTION_SUFFIX}"))
-
-
-def list_proposed_fixes(refusal):
-    return [failure.fix for failure in refusal.failures if failure.fix is not None]
 
 
 def test_shipped_postman_mapping_builds_18_collections_and_refuses_the_two_named(build, caller_classes, main_checkout):

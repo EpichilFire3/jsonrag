@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from failing_books import ALLOWED_TYPES, list_mappings, read_applications
+from proposed_fixes import list_proposed_fixes
 
 from jsonrag.codegen import write_retrievers
 from jsonrag.validation import DocumentRefused
@@ -77,11 +78,6 @@ def list_variable_type_failures(refusal):
         for failure in refusal.failures
         if failure.value == "default" and any(is_variable_type(pointer) for pointer in failure.pointers)
     ]
-
-
-def list_proposed_fixes(refusal):
-    """Every fix the refusal proposes."""
-    return [failure.fix for failure in refusal.failures if failure.fix is not None]
 
 
 def test_two_of_the_20_collections_are_refused_and_the_other_18_build(build, collections_directory):

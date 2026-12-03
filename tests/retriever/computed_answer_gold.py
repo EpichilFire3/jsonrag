@@ -27,7 +27,6 @@ Rulings the gold rests on (each is in the ledger with its cost):
 import json
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any
 
 PERCENTILES = [0, 50, 100]
 QUESTIONS_PER_FORMAT = 100
@@ -35,37 +34,68 @@ RESULTS = "$.runs[*].results[*]"
 DRIVER_RULES = "$.runs[*].tool.driver.rules[*]"
 COMPONENTS = "$.components[*]"
 
+Scalar = str | int | float | bool
+Json = Scalar | None | list["Json"] | dict[str, "Json"]
+
+
+@dataclass(frozen=True)
+class Pointers:
+    """A search's answer: the sorted distinct pointers of its hits."""
+
+    pointers: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Units:
+    """An aggregation's answer read as its `units`."""
+
+    units: int
+
+
+@dataclass(frozen=True)
+class Grouping:
+    """An aggregation's answer read as its groups: units by group value, and each unit's set of group values."""
+
+    counts: Counter[str]
+    unit_values: tuple[frozenset[str], ...]
+
+
+@dataclass(frozen=True)
+class Statistics:
+    """An aggregation's answer read as how many values the units hold and each percentile's value."""
+
+    values: int
+    percentiles: tuple[tuple[int, Scalar], ...]
+
+
+@dataclass(frozen=True)
+class Listed:
+    """list_values's answer: each value's occurrences, by the value's JSON text."""
+
+    counts: Counter[str]
+
+
+Gold = Pointers | Units | Grouping | Statistics | Listed
+
 
 @dataclass(frozen=True)
 class Question:
-    """One question: the document it is asked of, the call and its keyword arguments, how its answer is read and the
-    answer the raw file gives.
-
-    `read` is one of:
-    - "pointers": the sorted distinct pointers of a search's hits; gold is that list.
-    - "units": an aggregation's `units`; gold is an int.
-    - "groups": an aggregation's groups; gold is a Grouping.
-    - "statistics": an aggregation's value count and percentiles; gold is (count, [(percentile, value), ...]).
-    - "listed": list_values; gold is a Counter of json.dumps(value) to its occurrences.
-    """
+    """One question: the document it is asked of, the call and its keyword arguments, and the answer the raw file gives,
+    whose type says how the call's answer is read."""
 
     kind: str
     document: str
     call: str
-    arguments: dict
-    read: str
-    gold: Any
+    arguments: dict[str, Json]
+    gold: Gold
 
     def describe(self):
         return f"{self.kind} {self.document} {self.call}({json.dumps(self.arguments, sort_keys=True)})"
 
 
-@dataclass(frozen=True)
-class Grouping:
-    """The group counts the raw file gives: units by group value, and each unit's set of group values."""
-
-    counts: Counter
-    unit_values: tuple
+def statistics_of(values):
+    """The Statistics of a list of values: their count and their percentiles by nearest rank."""
+    return Statistics(values=len(values), percentiles=tuple(nearest_rank(values)))
 
 
 def nearest_rank(values, percentiles=PERCENTILES):
@@ -111,9 +141,6 @@ def interleave(*pools):
     return merged
 
 
-# CycloneDX 1.5
-
-
 def list_component_pointers(document):
     """Each component's bom-ref with its pointer: the metadata component and every component of a `components` list at
     any depth below the root."""
@@ -142,7 +169,7 @@ def sbom_questions(label, document, size):
         for position, component in enumerate(document.get("components") or [])
         if isinstance(component, dict)
     ]
-    fixed = [Question("count", label, "aggregate", {"jsonpath": COMPONENTS}, "units", len(top))]
+    fixed = [Question("count", label, "aggregate", {"jsonpath": COMPONENTS}, Units(len(top)))]
     types = Counter(component["type"] for _, component in top if isinstance(component.get("type"), str))
     fixed += [
         Question(
@@ -150,8 +177,7 @@ def sbom_questions(label, document, size):
             label,
             "aggregate",
             {"jsonpath": COMPONENTS, "filters": [{"key": "component.type", "equals": value}]},
-            "units",
-            types[value],
+            Units(types[value]),
         )
         for value in sorted(types)
     ]
@@ -161,7 +187,6 @@ def sbom_questions(label, document, size):
             label,
             "aggregate",
             {"jsonpath": COMPONENTS, "group": "component.type"},
-            "groups",
             grouping([{component["type"]} if isinstance(component.get("type"), str) else set() for _, component in top]),
         )
     )
@@ -173,12 +198,11 @@ def sbom_questions(label, document, size):
                 label,
                 "aggregate",
                 {"jsonpath": COMPONENTS, "value": "component.version", "percentiles": PERCENTILES},
-                "statistics",
-                (len(versions), nearest_rank(versions)),
+                statistics_of(versions),
             )
         )
     fixed += [
-        Question("count", label, "list_values", {"key": key}, "listed", count_key_values(document, key))
+        Question("count", label, "list_values", {"key": key}, Listed(count_key_values(document, key)))
         for key in ("type", "bom-ref", "purl")
     ]
     fixed += sbom_link_questions(label, document, top)
@@ -186,13 +210,13 @@ def sbom_questions(label, document, size):
     names = count_key_values(document, "name")
     by_reference = [
         Question("lookup", label, "search", {"filters": [{"key": "bom-ref", "equals": component["bom-ref"]}]},
-                 "pointers", [pointer])
+                 Pointers((pointer,)))
         for pointer, component in top
         if isinstance(component.get("bom-ref"), str) and bom_refs[json.dumps(component["bom-ref"])] == 1
     ]
     by_name = [
         Question("lookup", label, "search", {"filters": [{"key": "name", "equals": component["name"]}]},
-                 "pointers", [pointer])
+                 Pointers((pointer,)))
         for pointer, component in top
         if isinstance(component.get("name"), str) and names[json.dumps(component["name"])] == 1
     ]
@@ -212,19 +236,16 @@ def sbom_link_questions(label, document, top, per_direction=5):
         linkers = [entry.get("ref") for entry in dependencies if reference in (entry.get("dependsOn") or [])]
         if linkers and all(linker in pointers for linker in linkers):
             linking_to.append(
-                Question("links", label, "aggregate", {"links_to": pointer}, "units",
-                         len({pointers[linker] for linker in linkers}))
+                Question("links", label, "aggregate", {"links_to": pointer},
+                         Units(len({pointers[linker] for linker in linkers})))
             )
         targets = depends_on.get(reference) or []
         if targets and all(target in pointers for target in targets):
             linked_from.append(
-                Question("links", label, "aggregate", {"linked_from": pointer}, "units",
-                         len({pointers[target] for target in targets}))
+                Question("links", label, "aggregate", {"linked_from": pointer},
+                         Units(len({pointers[target] for target in targets})))
             )
     return linking_to[:per_direction] + linked_from[:per_direction]
-
-
-# SARIF 2.1.0
 
 
 def list_results(document):
@@ -264,13 +285,13 @@ def sarif_questions(label, document, size):
     """`size` questions about one SARIF log."""
     results = list_results(document)
     rules = list_driver_rules(document)
-    fixed = [Question("count", label, "aggregate", {"jsonpath": RESULTS}, "units", len(results))]
+    fixed = [Question("count", label, "aggregate", {"jsonpath": RESULTS}, Units(len(results)))]
     if rules:
-        fixed.append(Question("count", label, "aggregate", {"jsonpath": DRIVER_RULES}, "units", len(rules)))
+        fixed.append(Question("count", label, "aggregate", {"jsonpath": DRIVER_RULES}, Units(len(rules))))
     rule_ids = Counter(result["ruleId"] for _, result in results if isinstance(result.get("ruleId"), str))
     levels = Counter(result["level"] for _, result in results if isinstance(result.get("level"), str))
     fixed += [
-        Question("filter", label, "aggregate", {"filters": [{"key": "ruleId", "equals": value}]}, "units", count)
+        Question("filter", label, "aggregate", {"filters": [{"key": "ruleId", "equals": value}]}, Units(count))
         for value, count in sorted(rule_ids.items(), key=lambda item: (-item[1], item[0]))[:10]
     ]
     fixed += [
@@ -279,8 +300,7 @@ def sarif_questions(label, document, size):
             label,
             "aggregate",
             {"jsonpath": RESULTS, "filters": [{"key": "level", "equals": value}]},
-            "units",
-            levels[value],
+            Units(levels[value]),
         )
         for value in sorted(levels)
     ]
@@ -291,7 +311,6 @@ def sarif_questions(label, document, size):
             label,
             "aggregate",
             {"jsonpath": RESULTS, "group": key},
-            "groups",
             grouping([{result[key]} if isinstance(result.get(key), str) else set() for _, result in results]),
         )
         for key in ("ruleId", "level")
@@ -305,12 +324,11 @@ def sarif_questions(label, document, size):
                 label,
                 "aggregate",
                 {"jsonpath": RESULTS, "value": "ruleId", "percentiles": PERCENTILES},
-                "statistics",
-                (len(values), nearest_rank(values)),
+                statistics_of(values),
             )
         )
     fixed += [
-        Question("count", label, "list_values", {"key": key}, "listed", count_key_values(document, key))
+        Question("count", label, "list_values", {"key": key}, Listed(count_key_values(document, key)))
         for key in ("ruleId", "level", "uri")
         if count_key_values(document, key)
     ]
@@ -318,19 +336,19 @@ def sarif_questions(label, document, size):
     ids = count_key_values(document, "id")
     texts = count_key_values(document, "text")
     by_rule = [
-        Question("lookup", label, "search", {"filters": [{"key": "id", "equals": rule["id"]}]}, "pointers", [pointer])
+        Question("lookup", label, "search", {"filters": [{"key": "id", "equals": rule["id"]}]}, Pointers((pointer,)))
         for pointer, rule in rules
         if isinstance(rule.get("id"), str) and ids[json.dumps(rule["id"])] == 1
     ]
     # A taxonomy-only log has no result or rule: its units are the taxa, reporting descriptors like the rules.
     by_taxon = [
-        Question("lookup", label, "search", {"filters": [{"key": "id", "equals": taxon["id"]}]}, "pointers", [pointer])
+        Question("lookup", label, "search", {"filters": [{"key": "id", "equals": taxon["id"]}]}, Pointers((pointer,)))
         for pointer, taxon in list_taxa(document)
         if isinstance(taxon.get("id"), str) and ids[json.dumps(taxon["id"])] == 1
     ]
     by_message = [
         Question("lookup", label, "search", {"filters": [{"key": "text", "equals": result["message"]["text"]}]},
-                 "pointers", [pointer])
+                 Pointers((pointer,)))
         for pointer, result in results
         if isinstance((result.get("message") or {}).get("text"), str)
         and texts[json.dumps(result["message"]["text"])] == 1
@@ -414,18 +432,16 @@ def sarif_link_questions(label, results, rules, descriptor_ids, per_direction=5)
         linkers = [result_pointer for result_pointer, result in results if result.get("ruleId") == rule_id]
         if linkers:
             linking_to.append(
-                Question("links", label, "aggregate", {"jsonpath": RESULTS, "links_to": pointer}, "units", len(linkers))
+                Question("links", label, "aggregate", {"jsonpath": RESULTS, "links_to": pointer}, Units(len(linkers)))
             )
     linked_from = [
-        Question("links", label, "search", {"jsonpath": DRIVER_RULES, "linked_from": pointer}, "pointers",
-                 [unique[result["ruleId"]]])
+        Question("links", label, "search", {"jsonpath": DRIVER_RULES, "linked_from": pointer},
+                 Pointers((unique[result["ruleId"]],)))
         for pointer, result in results
         if result.get("ruleId") in unique
     ]
     return linking_to[:per_direction] + linked_from[:per_direction]
 
-
-# Kubernetes CRD v1
 
 CHILD_KEYS = ("properties", "items", "additionalProperties")
 
@@ -575,8 +591,8 @@ def crd_questions(named_definitions, size):
         for root, fields in [version for version in versions if version is not None]:
             within = f"{name}#{root}"
             fixed.append(
-                Question("count", name, "aggregate", {"within": within}, "units",
-                         sum(1 for field in fields if field.is_unit))
+                Question("count", name, "aggregate", {"within": within},
+                         Units(sum(1 for field in fields if field.is_unit)))
             )
         if versions[0] is None:
             continue
@@ -585,19 +601,19 @@ def crd_questions(named_definitions, size):
         types = unit_values(fields, "type")
         fixed += [
             Question("filter", name, "aggregate", {"within": within, "filters": [{"key": "type", "equals": value}]},
-                     "units", sum(1 for held in types.values() if value in held))
+                     Units(sum(1 for held in types.values() if value in held)))
             for value in ("string", "integer", "boolean")
         ]
         fixed.append(
-            Question("group", name, "aggregate", {"within": within, "group": "type"}, "groups",
+            Question("group", name, "aggregate", {"within": within, "group": "type"},
                      grouping(list(types.values())))
         )
         formats = [value for held in [own_values(field.node, "format", []) for field in fields] for value in held]
         if formats:
             fixed.append(
                 Question("percentile", name, "aggregate",
-                         {"within": within, "value": "format", "percentiles": PERCENTILES}, "statistics",
-                         (len(formats), nearest_rank(formats)))
+                         {"within": within, "value": "format", "percentiles": PERCENTILES},
+                         statistics_of(formats))
             )
         every_field += [(name, field) for field in fields]
         # A lookup at a field that has unit fields below it answers with those units (requirement 55), so it leaves the
@@ -609,10 +625,10 @@ def crd_questions(named_definitions, size):
         counted = Counter()
         for definition in definitions:
             count_key_values(definition, key, counted)
-        fixed.append(Question("count", "set", "list_values", {"key": key}, "listed", counted))
+        fixed.append(Question("count", "set", "list_values", {"key": key}, Listed(counted)))
     paths = Counter(field.jsonpath for _, field in every_field)
     lookups = [
-        Question("lookup", name, "search", {"jsonpath": field.jsonpath}, "pointers", [f"{name}#{field.owner.pointer}"])
+        Question("lookup", name, "search", {"jsonpath": field.jsonpath}, Pointers((f"{name}#{field.owner.pointer}",)))
         for name, field in interleave(*lookup_pools)
         if paths[field.jsonpath] == 1
     ]

@@ -8,10 +8,8 @@ manifest in a temporary project names a copy of each with the mapping file the p
 two classes. CycloneDX 1.5 and Kubernetes CRD v1 are the bundled classes.
 """
 
-import importlib
 import json
 import shutil
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -89,10 +87,10 @@ def read_definitions(main_checkout):
     return [document for path in workload_paths(main_checkout) for document in read_stream(path) if is_definition(document)]
 
 
-def bind_caller_classes(main_checkout, directory, patch):
+def bind_caller_classes(main_checkout, directory, load):
     """Codegen's classes for the caller's Postman and SARIF metaschemas with the shipped mappings, as `postman` and
-    `sarif`. `patch` holds the import path for as long as the caller keeps it; the module is dropped from sys.modules
-    when the caller calls the returned `forget`."""
+    `sarif`. `load` imports the module codegen writes: the function of the shared `importing_files` (tests/conftest.py),
+    which drops it from sys.modules when its block ends."""
     (directory / "postman.schema.json").write_text(read_file(main_checkout / POSTMAN_METASCHEMA), encoding="utf-8")
     (directory / "sarif.schema.json").write_text(read_file(main_checkout / SARIF_METASCHEMA), encoding="utf-8")
     shutil.copy(MAPPINGS / "postman_2_1.json", directory / "postman_2_1.json")
@@ -103,12 +101,5 @@ def bind_caller_classes(main_checkout, directory, patch):
     ]
     manifest = directory / "caller_retrievers.json"
     manifest.write_text(json.dumps({"schema_version": "0.1.0", "entries": entries}), encoding="utf-8")
-    module_path = write_retrievers(manifest)
-    patch.syspath_prepend(str(module_path.parent))
-    importlib.invalidate_caches()
-    module = importlib.import_module(module_path.stem)
-    return SimpleNamespace(
-        postman=module.CallerPostmanRetriever,
-        sarif=module.CallerSarifRetriever,
-        forget=lambda: sys.modules.pop(module_path.stem, None),
-    )
+    module = load(write_retrievers(manifest))
+    return SimpleNamespace(postman=module.CallerPostmanRetriever, sarif=module.CallerSarifRetriever)

@@ -16,6 +16,11 @@ import json
 import pytest
 from computed_answer_gold import (
     QUESTIONS_PER_FORMAT,
+    Grouping,
+    Listed,
+    Pointers,
+    Statistics,
+    Units,
     crd_questions,
     sarif_set_questions,
     sbom_questions,
@@ -57,11 +62,9 @@ def build(tmp_path_factory, make_hash_embedder):
 
 
 @pytest.fixture(scope="module")
-def sarif_class(main_checkout, tmp_path_factory):
-    with pytest.MonkeyPatch.context() as patch:
-        classes = bind_caller_classes(main_checkout, tmp_path_factory.mktemp("caller-project"), patch)
-        yield classes.sarif
-        classes.forget()
+def sarif_class(main_checkout, tmp_path_factory, importing_files):
+    with pytest.MonkeyPatch.context() as patch, importing_files(patch) as load:
+        yield bind_caller_classes(main_checkout, tmp_path_factory.mktemp("caller-project"), load).sarif
 
 
 @pytest.fixture(scope="module")
@@ -147,20 +150,27 @@ def read_listed(listed, gold):
     )
 
 
+def read_statistics(aggregation, gold):
+    """Whether the value count and each percentile's value are what the raw file gives."""
+    statistics = aggregation.statistics
+    if statistics is None:
+        return False
+    found = tuple(sorted((entry.percentile, entry.value) for entry in statistics.percentiles))
+    return (statistics.values, found) == (gold.values, gold.percentiles)
+
+
 def is_right(question, answer):
-    if question.read == "pointers":
-        return sorted({hit.pointer for hit in answer}) == question.gold
-    if question.read == "units":
-        return answer.units == question.gold
-    if question.read == "groups":
-        return read_groups(answer, question.gold)
-    if question.read == "statistics":
-        statistics = answer.statistics
-        found = None
-        if statistics is not None:
-            found = (statistics.values, sorted((entry.percentile, entry.value) for entry in statistics.percentiles))
-        return found == question.gold
-    return read_listed(answer, question.gold)
+    match question.gold:
+        case Pointers(pointers=pointers):
+            return tuple(sorted({hit.pointer for hit in answer})) == pointers
+        case Units(units=units):
+            return answer.units == units
+        case Grouping() as gold:
+            return read_groups(answer, gold)
+        case Statistics() as gold:
+            return read_statistics(answer, gold)
+        case Listed(counts=counts):
+            return read_listed(answer, counts)
 
 
 def list_wrong(asked):
