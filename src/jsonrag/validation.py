@@ -192,12 +192,39 @@ def _candidate(
     return None
 
 
-def _apply(document: JsonValue, change: _Change) -> None:
+def _apply(document: JsonValue, change: _Change) -> int:
+    """Make the change. For an omitted key, the position it had in its object, which `_written` puts it back at."""
     parent = _at(document, change.path[:-1])
-    if change.is_omission:
-        del parent[change.path[-1]]
-    else:
+    if not change.is_omission:
         parent[change.path[-1]] = change.coerced
+        return 0
+    position = list(parent).index(change.path[-1])
+    del parent[change.path[-1]]
+    return position
+
+
+def _copy(node: JsonValue) -> JsonValue:
+    """The objects and arrays of the node copied; a scalar is shared (copy.deepcopy cannot copy a SourceInt)."""
+    if isinstance(node, dict):
+        return {key: _copy(value) for key, value in node.items()}
+    return [_copy(item) for item in node] if isinstance(node, list) else node
+
+
+def _written(document: JsonValue, path: Location, applied: list[tuple[_Change, int]]) -> JsonValue:
+    """A copy of the node at the path as the author wrote it: the changes made below it undone, the last first."""
+    node = _copy(_at(document, path))
+    for change, position in reversed(applied):
+        if change.path[: len(path)] != path or len(change.path) == len(path):
+            continue
+        parent = _at(node, change.path[len(path) : -1])
+        if not change.is_omission:
+            parent[change.path[-1]] = change.original
+            continue
+        members = list(parent.items())
+        members.insert(position, (change.path[-1], change.original))
+        parent.clear()
+        parent.update(members)
+    return node
 
 
 def _diagnostic(name: str, change: _Change) -> CoercionDiagnostic:
@@ -241,24 +268,33 @@ def validate(
     The first remaining error is taken each time, in the validator's order, so one oneOf with three defects is
     coerced from its best underlying error three times. An error that is not coercible refuses the document. So does
     one whose location was already changed: its candidate did not remove it, and no combination of candidates is
-    tried. The pass that finds no error is the whole-document validation of the coerced document.
+    tried. A refusal at a changed location, or at a place around one, quotes the value as the author wrote it. The pass
+    that finds no error is the whole-document validation of the coerced document.
     """
     document, name = parsed.value, parsed.name
     checks = _checks(document, metaschema, adapter)
     diagnostics: list[CoercionDiagnostic] = []
-    changed: set[Location] = set()
+    changed: dict[Location, str] = {}  # each changed place with the message of the error its first change answered
+    applied: list[tuple[_Change, int]] = []
     while found := next(((check, error) for check in checks for error in check.errors(document)), None):
         check, error = found
         candidate = _candidate(error, check.where, parsed.boolean_text)
         if candidate is None:
             reason = best_match([error])
             assert reason is not None
-            raise _refusal(name, (*check.where, *reason.absolute_path), reason.message)
+            path = (*check.where, *reason.absolute_path)
+            message = changed.get(path, reason.message)
+            if path not in changed and any(change.path[: len(path)] == path for change, _ in applied):
+                # jsonschema writes the instance it refuses in its message, with the tried values in it
+                message = message.replace(repr(reason.instance), repr(_written(document, path, applied)))
+            raise _refusal(name, path, message)
         reason, changes = candidate
-        if strict or any(change.path in changed for change in changes):
+        if strict:
             raise _refusal(name, changes[0].path, reason.message)
+        if (repeated := next((change.path for change in changes if change.path in changed), None)) is not None:
+            raise _refusal(name, repeated, changed[repeated])
         for change in changes:
-            _apply(document, change)
-            changed.add(change.path)
+            applied.append((change, _apply(document, change)))
+            changed[change.path] = reason.message
         diagnostics.extend(_diagnostic(name, change) for change in changes)
     return diagnostics

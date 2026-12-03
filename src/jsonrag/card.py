@@ -27,6 +27,17 @@ def format_text(value: object) -> str:
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
+def read_detail(field: EntriesField, entry: JsonValue, document: JsonValue) -> list[JsonValue]:
+    """What the detail path finds in what the entry's chain of references ends at; nothing for a chain that leads back
+    to itself, ends at a scalar (which the path library would read as JSON text) or ends at a reference that is not
+    followed, whose sibling keys are not the target's."""
+    chain = pointers.follow_references(document, entry)
+    end = chain[1] if chain else None
+    if isinstance(end, dict) and isinstance(end.get("$ref"), str):
+        return []
+    return JSONPATH.findall(field.detail, end) if isinstance(end, dict | list) else []
+
+
 def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[str]:
     """What a field lists, in the order the trim drops them from the end."""
     if isinstance(field, ValuesField):
@@ -38,7 +49,7 @@ def list_items(field: CardField, graph: UnitGraph, document: JsonValue) -> list[
     if isinstance(field, EntriesField):
         found = JSONPATH.findall(field.path, document)
         entries = found[0] if found and isinstance(found[0], dict) else {}
-        details = {name: JSONPATH.findall(field.detail, entry) for name, entry in entries.items()}
+        details = {name: read_detail(field, entry, document) for name, entry in entries.items()}
         return [f"{name} ({format_text(detail[0])})" if detail else name for name, detail in details.items()]
     if isinstance(field, TallyField):
         counts: Counter[str] = Counter()

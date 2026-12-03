@@ -93,9 +93,25 @@ backend inside it.
 **Default matching.** How a retriever answers a query with no tools: hybrid ranking of primary units (dense multi-view
 fused with bm25-ident), assembled into a context. The priority path.
 
+**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity) or
+`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default. A constructor argument.
+Not the rank score, which is the number the ranking gives a unit.
+
+**Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
+its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
+
+**Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders: a unit gets 0.75 / (60 + its dense rank) plus
+0.25 / (60 + its bm25-ident rank), ranks from 1, and a list gives a unit a term only when it scores it (bm25-ident scores
+only the units that share a token with the query). At weight 0.5 it is P1's equal-weight reciprocal rank fusion.
+
 **Direct search.** The structured search a caller or agent uses when default matching is off or the need is unrelated to
 the query: keyword, path and typed-value search over the keys and values of the document at any depth, and reference
 expansion. Its hits are pruned trees.
+
+**Match.** A node, given by its RFC 6901 pointer, that one argument of a direct search met: a keyword hit in a key or value, a
+JSONPath selection, or a node a filter accepts. A unit with a match for every argument is a hit, and the hit lists its
+matches. A ranked primary unit in a Context is also a `Match` in code (`context.Match`): there it is one result of
+`retrieve`, not a node.
 
 **Search options.** What a retriever advertises for direct search over its document: the filter keys with their closed
 value sets and counts, the datatypes, and the sorts.
@@ -142,6 +158,17 @@ is empty.
 **Extracted filter.** A constraint the rule tier pulls out of the query text itself (method words, tag
 names, enum values, path fragments). It can be wrong, so when it leaves no candidate the query reruns
 without it. Not an explicit filter.
+
+**Stub.** The one-line stand-in of a unit (its display name, pointer and the mapping's stub line) that a Context writes for a
+result that does not fit its share or the budget left. A result written as one is marked as a stub, and `get` still returns
+the unit's default render. Not a reference stub.
+
+**Reference stub.** The marker a render writes in place of a reference it does not inline: `$circular`, `$seen` or
+`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion.
+
+**Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
+document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
+its share is a stub; from the cap up, the share is the default render.
 
 **Reference policy.** How assembly treats a `$ref` when it renders an operation: left as a pointer, inlined,
 or inlined up to a token budget.

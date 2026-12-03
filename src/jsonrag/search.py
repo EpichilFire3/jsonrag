@@ -10,16 +10,17 @@ from bisect import bisect_left
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from urllib.parse import unquote
 
 from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
+from jsonpath.segments import JSONPathRecursiveDescentSegment
+from jsonpath.selectors import NameSelector
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
 from jsonrag.matching import split_words
-from jsonrag.pointers import escape, resolve, unescape
-from jsonrag.render import CAP, NODE_CAP, walk_breadth_first
+from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
+from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
 from jsonrag.search_arguments import Filter, SearchArguments, SearchRefused, read_arguments
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
@@ -45,6 +46,9 @@ ENVIRONMENT = JSONPathEnvironment(strict=True)
 # the nesting of the schemas it passes through adds to it).
 ENVIRONMENT.max_recursion_depth = 900
 ENVIRONMENT.match_class = _Match
+
+
+SQLITE_INTEGERS = range(-(2**63), 2**63)
 
 
 class _OverLimit(Exception):
@@ -85,14 +89,10 @@ class _View:
             seen = {}
         if isinstance(value, list):
             return _List(self, value, pointer, seen, trail, is_via_ref)
-        ref = value.get("$ref")
-        if is_name_map or not isinstance(ref, str) or not ref.startswith("#"):
+        reference = None if is_name_map else read_reference(self.document, value)
+        if reference is None:
             return _Dict(self, value, pointer, seen, trail, is_via_ref, is_name_map=is_name_map)
-        target = unquote(ref[1:])
-        try:
-            node = resolve(self.document, target)
-        except LookupError:
-            return _Dict(self, value, pointer, seen, trail, is_via_ref)
+        ref, target, node = reference
         if target in trail or seen.setdefault(target, pointer) != pointer:
             marker = {"$circular" if target in trail else "$seen": ref}
             return _Dict(self, marker, pointer, seen, trail, is_via_ref, is_marker=True)
@@ -217,7 +217,55 @@ def _find_pointer(match: JSONPathMatch) -> str:
         return node.obj.pointer
     first = below.pop()
     pointer = node.obj.pointer_of(first if isinstance(node.obj, _Dict) else int(first))
+    if not below and not isinstance(match.obj, dict | list):  # a reference that ends at a scalar shows only the scalar
+        member = resolve(node.obj.view.document, pointer)
+        chain = follow_references(node.obj.view.document, member) if isinstance(member, dict) else None
+        if chain is not None and chain[0] is not None:
+            return chain[0]
     return pointer + "".join(f"/{escape(str(part))}" for part in reversed(below))
+
+
+def _list_members(node: JsonValue) -> Iterator[tuple[str | int, JsonValue]]:
+    if isinstance(node, list):
+        return enumerate(node)
+    return iter(node.items() if isinstance(node, dict) else ())
+
+
+def _find_named(document: JsonValue, name: str, name_maps: frozenset[str]) -> list[str]:
+    """The pointers of the members called `name` at any depth of the document, each once, in the document order of the
+    pointers. As in the view, a reference that navigates is not a member and a member whose value is one is given by the
+    pointer where its chain ends, and an x- value is opaque (a reference in it is plain data) and a name map's keys are
+    names. The document is walked once: the walk over the view takes 36 seconds on Stripe, because every unit expands
+    the components it reaches again. Not recursive, so no depth or node count refuses it."""
+    order = {"": 0}  # the document order of every member: a scalar target of a reference is given by its own pointer
+    given: list[str] = []
+    stack = [("", document, _list_members(document), False, False)]
+    while stack:
+        pointer, node, members, is_name_map, is_opaque = stack[-1]
+        for key, value in members:
+            is_container = isinstance(value, dict | list)
+            place = f"{pointer}/{escape(str(key))}"
+            is_value_opaque = is_opaque or (isinstance(key, str) and key.startswith("x-") and not is_name_map)
+            is_value_map = isinstance(value, dict) and not is_value_opaque and key in name_maps and not is_name_map
+            order.setdefault(place, len(order))
+            if key == name and not (
+                key == "$ref"
+                and isinstance(node, dict)
+                and not (is_name_map or is_opaque)
+                and read_reference(document, node) is not None
+            ):
+                chain = (
+                    follow_references(document, value)
+                    if isinstance(value, dict) and not is_value_opaque and not is_value_map
+                    else None
+                )
+                given.append(place if chain is None or chain[0] is None else chain[0])
+            if is_container:
+                stack.append((place, value, _list_members(value), is_value_map, is_value_opaque))
+                break
+        else:
+            stack.pop()
+    return sorted(dict.fromkeys(given), key=order.__getitem__)
 
 
 def find_pointers(
@@ -229,26 +277,36 @@ def find_pointers(
 ) -> list[str]:
     """The pointers into the document of what the JSONPath selects in its reference-transparent view, in the order
     found and without repeats. A reference whose target is on the way down, or was followed already in the unit this
-    evaluation is in, ends the walk there. Raises SearchRefused for a path that does not parse or an evaluation over the node limit."""
+    evaluation is in, ends the walk there. A path of the form `$..name` is the exception: it has no revisit rule and no
+    node limit, and answers in the document order of the pointers. Raises SearchRefused for a path that does not parse,
+    an evaluation over the node limit and a descent too deep for the path library to follow (never for that form)."""
     try:
         compiled = ENVIRONMENT.compile(path)
     except JSONPathError as error:
         token = getattr(error, "token", None)
         position = len(path) if token is None or token.index < 0 else token.index
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
+    match compiled.segments:
+        case (JSONPathRecursiveDescentSegment(selectors=(NameSelector(name=name),)),):
+            return _find_named(document, name, name_maps)
     view = _View(document, name_maps, units)
     root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
+    if isinstance(root, str):  # the library would read a string as JSON text
+        return [] if compiled.segments else [""]
     try:
         return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
     except _OverLimit:
         raise SearchRefused(f"jsonpath: {path!r} passes the limit of {NODE_CAP:,} nodes; narrow it") from None
+    except RecursionError as error:  # the library's own limit on a descent is one of these
+        raise SearchRefused(f"jsonpath: {path!r} descends deeper than the path library can follow") from error
 
 
 @dataclass(frozen=True)
 class SearchHit:
     """A unit with what matched in it, as a pruned tree. `pointer` is the unit's root, where the tree starts; `matches`
     are the matched pointers, complete whatever the tree shows; `reached_by` is None for a hit in a primary unit and
-    otherwise the primary units that reach the hit's unit through reference edges."""
+    otherwise the primary units that reach the hit's unit through reference edges, and those that inherit the item the
+    hit is at or in."""
 
     pointer: str
     matches: tuple[str, ...]
@@ -288,11 +346,12 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
     The walk goes backwards from the edges that land on or around a match: an edge is a pointer to the node that holds
     the reference (the unit's own plus the edge's path) and the node it names. What an edge's holder belongs to is a
     primary unit around it, an edge that lands on a node around it, or a primary unit that inherits it (a path's
-    parameters are its operations' own).
+    parameters are its operations' own). A match at or inside an item a primary unit inherits is reached by that unit.
     """
     owners = frozenset(primary)
     landings: list[tuple[str, str]] = []
     inherited: dict[str, list[str]] = {}
+    inheriting: dict[str, set[str]] = {}
     for pointer, unit in units.items():
         landings += [
             (edge.target.partition("#")[2], pointer + (edge.path or ""))
@@ -301,7 +360,9 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
         ]
         if pointer in owners:
             for value in unit.inherited:
-                inherited.setdefault(value.source.partition("#")[2] + value.path, []).append(pointer)
+                source = value.source.partition("#")[2]
+                inherited.setdefault(source + value.path, []).append(pointer)
+                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), set()).add(pointer)
     landings.sort()
     targets = [target for target, _ in landings]
     by_target: dict[str, list[str]] = {}
@@ -310,12 +371,13 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
 
     def reach_all(pointers: Sequence[str]) -> tuple[str, ...]:
         queue: deque[str] = deque()
+        found: set[str] = set()
         for pointer in pointers:
+            found.update(unit for above in list_prefixes(pointer) for unit in inheriting.get(above, ()))
             queue.extend(
                 site for _, site in landings[bisect_left(targets, f"{pointer}/") : bisect_left(targets, f"{pointer}0")]
             )
             queue.extend(site for above in list_prefixes(pointer) for site in by_target.get(above, ()))
-        found: set[str] = set()
         visited: set[str] = set()
         while queue:
             site = queue.popleft()
@@ -416,6 +478,17 @@ class Searcher:
                 f"{name}.datatype: {condition.datatype!r} is not a datatype of search options; "
                 f"the closest are {list_closest(condition.datatype, self.datatypes)}"
             )
+        bounds = condition.range
+        for argument, number in (
+            ("equals", condition.equals),
+            *(("in", value) for value in condition.in_ or []),
+            ("range.min", bounds and bounds.min),
+            ("range.max", bounds and bounds.max),
+        ):
+            if isinstance(number, int) and not isinstance(number, bool) and number not in SQLITE_INTEGERS:
+                raise SearchRefused(
+                    f"{name}.{argument}: {number} is outside the signed 64-bit integers the table holds"
+                )
         wanted = [condition.equals] if condition.equals is not None else condition.in_ or []
         absent = [value for value in wanted if not self.table.occurs(str(condition.key), value)]
         if absent:
@@ -448,9 +521,9 @@ class Searcher:
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
-        header = self.source.write_header(unit)
-        tree, is_pruned = _Pruner(self.source.document, unit, header).prune(list(dict.fromkeys(targets)))
-        text = f"{header}\n{write(tree)}" if header else write(tree)
+        pruner = _Pruner(self.source.document, unit, self.source.write_header(unit))
+        tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
+        text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
         return SearchHit(
             pointer=unit,
             matches=tuple(match.pointer for match in matches),
@@ -504,7 +577,12 @@ class _Pruner:
         kept = self._find_prefix(routes, attempt)
         level = self._find_level(routes[:kept], attempt, longest)
         tree = attempt(routes[:kept], level or 0)
-        return (self._build([], {}) if tree is None else tree), True
+        if tree is None:  # not even the unit's shell fits beside the header, which is then cut as a long string is
+            tree = self._build([], {})
+            cut = Renderer.cut(self.header, lambda text: count_tokens(f"{text}\n{write(tree)}") <= CAP, is_forced=True)
+            assert cut is not None, "a cut header and the unit's shell fit the cap"
+            self.header = cut
+        return tree, True
 
     @staticmethod
     def _find_level(

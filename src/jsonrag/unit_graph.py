@@ -28,7 +28,7 @@ from jsonrag.contracts import (
 from jsonrag.document import ParsedDocument
 from jsonrag.loader import NonJsonText
 from jsonrag.mapping import JSONPATH, DisplayNamePart, InheritedContext, LinePart, Mapping, NamePart
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, follow_references, resolve, unescape
 from jsonrag.tokens import count_tokens
 
 Classify = Callable[[str, Leaf], LeafClass]
@@ -334,17 +334,13 @@ class _Build:
         ]
 
     def read_identity_values(self, item: JsonValue, keys: tuple[str, ...]) -> tuple[str, ...] | None:
-        """The strings an item holds at the identity keys, local references followed; None when it lacks one."""
-        seen: set[str] = set()
-        while isinstance(item, dict) and isinstance(ref := item.get("$ref"), str) and ref.startswith("#"):
-            if ref in seen:
-                return None
-            seen.add(ref)
-            try:
-                item = resolve(self.document, unquote(ref[1:]))
-            except LookupError:
-                return None
-        if not isinstance(item, dict):
+        """The strings an item holds at the identity keys, local references followed; None when it lacks one, or when a
+        chain of them ends at one that does not resolve."""
+        chain = follow_references(self.document, item)
+        if chain is None or not isinstance(chain[1], dict):
+            return None
+        item = chain[1]
+        if isinstance(ref := item.get("$ref"), str) and ref.startswith("#"):
             return None
         values = tuple(item.get(key) for key in keys)
         return (
