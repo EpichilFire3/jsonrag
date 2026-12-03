@@ -186,8 +186,9 @@ _IN_VALUE_OR_LIST = (
     "unevaluatedItems",
     "unevaluatedProperties",
 )
-_IN_MAP = ("$defs", "definitions", "dependencies", "dependentSchemas", "patternProperties", "properties")
-_REFERENCES = ("$ref", "$dynamicRef", "$recursiveRef")
+DEFINITIONS = ("$defs", "definitions")
+_IN_MAP = (*DEFINITIONS, "dependencies", "dependentSchemas", "patternProperties", "properties")
+REFERENCES = ("$ref", "$dynamicRef", "$recursiveRef")
 
 
 def _subschemas(schema: dict[str, JsonValue]) -> Iterator[dict[str, JsonValue]]:
@@ -204,6 +205,20 @@ def _subschemas(schema: dict[str, JsonValue]) -> Iterator[dict[str, JsonValue]]:
             yield from (each for each in value.values() if isinstance(each, dict))
 
 
+def open_registry(schema: dict[str, JsonValue], name: str = "") -> tuple[Frame, Registry[Schema]]:
+    """The frame of a metaschema's root, from its `$id`, and the bundled registry with the metaschema added at it."""
+    root = Frame("", name, None).enter(schema)
+    return root, bundled_registry().with_resource(root.base, read_resource(schema))
+
+
+def read_registry(schema: dict[str, JsonValue]) -> tuple[Frame, Registry[Schema]]:
+    """The root frame and the registry that resolve the references of a metaschema: what reading a local one found,
+    and for a bundled one the bundled registry."""
+    if isinstance(schema, Metaschema):
+        return schema.reading.root, schema.reading.registry
+    return open_registry(schema)
+
+
 def read_references(name: str, schema: dict[str, JsonValue], directory: Path) -> Reading:
     """The registry that resolves every reference of a local metaschema, and the files it reads. Raises MetaschemaError
     for the first reference that is neither bundled nor a readable local file.
@@ -215,8 +230,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
     was reached at as the base of its own references. Every local file reached is walked too, and so is every target of
     a reference, wherever it sits in its file.
     """
-    root = Frame("", name, None).enter(schema)
-    registry = bundled_registry().with_resource(root.base, read_resource(schema))
+    root, registry = open_registry(schema, name)
     trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_bundled())
     files = {name: schema}
     paths = {root.base: name}
@@ -261,7 +275,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
         node, frame = pending.pop()
         if id(node) not in roots:
             frame = frame.enter(node)
-        for key in _REFERENCES:
+        for key in REFERENCES:
             reference = node.get(key)
             if not isinstance(reference, str):
                 continue

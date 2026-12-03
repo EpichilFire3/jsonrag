@@ -22,18 +22,17 @@ from referencing.jsonschema import DRAFT3, DRAFT4, DRAFT6, DRAFT7
 
 from jsonrag.mapping import ComponentSchemas
 from jsonrag.metaschema import (
+    DEFINITIONS,
+    REFERENCES,
     Frame,
     Metaschema,
-    bundled_registry,
     load_bundled,
-    read_resource,
+    read_registry,
     read_specification,
 )
 from jsonrag.pointers import escape, resolve, unescape
 
-Schema = dict[str, JsonValue]
-_REFERENCES = ("$ref", "$dynamicRef", "$recursiveRef")
-_DEFINITIONS = ("definitions", "$defs")
+SchemaDict = dict[str, JsonValue]
 _LEGACY = (DRAFT3, DRAFT4, DRAFT6, DRAFT7)  # whose `$ref` hides its siblings
 
 
@@ -47,13 +46,21 @@ class Placed(NamedTuple):
 class _Context(NamedTuple):
     """A schema a value is checked against, the frame inside it and the owner of the keys it declares."""
 
-    schema: Schema
+    schema: SchemaDict
     frame: Frame
     owner: str
     scope: tuple[str, ...]  # the bases of the resources entered on the way, outermost first: where $dynamicRef looks
 
 
-def _json_type(value: JsonValue) -> str:
+class _Target(NamedTuple):
+    """What a reference names: the schema, the URI of its resource and the name of the definition it is."""
+
+    contents: SchemaDict
+    uri: str
+    name: str
+
+
+def _read_json_type(value: JsonValue) -> str:
     if isinstance(value, bool):
         return "boolean"
     if isinstance(value, int):
@@ -90,7 +97,7 @@ def _is_type(node: JsonValue, name: str) -> bool:
     return True
 
 
-def _declared_types(schema: Schema) -> list[str]:
+def _read_declared_types(schema: SchemaDict) -> list[str]:
     """The JSON types a schema states: its type, else those of its constant or of its enum."""
     declared = schema.get("type")
     if isinstance(declared, str):
@@ -98,12 +105,12 @@ def _declared_types(schema: Schema) -> list[str]:
     if isinstance(declared, list):
         return [name for name in declared if isinstance(name, str)]
     if "const" in schema:
-        return [_json_type(schema["const"])]
+        return [_read_json_type(schema["const"])]
     values = schema.get("enum")
-    return list(dict.fromkeys(map(_json_type, values))) if isinstance(values, list) else []
+    return list(dict.fromkeys(map(_read_json_type, values))) if isinstance(values, list) else []
 
 
-def _subschemas(schema: Schema, key: str) -> list[Schema]:
+def _read_branches(schema: SchemaDict, key: str) -> list[SchemaDict]:
     value = schema.get(key)
     return [each for each in value if isinstance(each, dict)] if isinstance(value, list) else []
 
@@ -112,25 +119,25 @@ class _Placer:
     """The walk that gives every value of one document its places."""
 
     def __init__(self, metaschema: Mapping[str, JsonValue]) -> None:
-        if isinstance(metaschema, Metaschema):
-            reading = metaschema.reading
-            self.registry, self.root, files = reading.registry, reading.root, list(reading.files.values())
-            self.paths = reading.paths
-        else:
-            self.root = Frame("", "", None).enter(dict(metaschema))
-            self.registry = bundled_registry().with_resource(self.root.base, read_resource(dict(metaschema)))
-            files = [dict(metaschema)]
-            self.paths = {}
-        names = Counter(name for file in files for key in _DEFINITIONS for name in _as_dict(file.get(key)))
+        self.root, self.registry = read_registry(metaschema if isinstance(metaschema, Metaschema) else dict(metaschema))
+        files = list(metaschema.reading.files.values()) if isinstance(metaschema, Metaschema) else [dict(metaschema)]
+        self.paths = metaschema.reading.paths if isinstance(metaschema, Metaschema) else {}
+        names = Counter(
+            name
+            for file in files
+            for key in DEFINITIONS
+            if isinstance(defined := file.get(key), dict)
+            for name in defined
+        )
         self.collisions = {name for name, count in names.items() if count > 1}
         self.placed: dict[str, Placed] = {}
         self.overrides: dict[str, _Context] = {}
         self.reached: set[str] = set()
         self.interned: dict[Placed, Placed] = {}
         self.valid: dict[tuple[int, int], bool] = {}
-        self.targets: dict[tuple[str, str], tuple[Schema, str, str] | None] = {}
+        self.targets: dict[tuple[str, str], _Target | None] = {}
 
-    def make(self, schema: Schema, outside: Frame, owner: str, scope: tuple[str, ...]) -> _Context:
+    def make(self, schema: SchemaDict, outside: Frame, owner: str, scope: tuple[str, ...]) -> _Context:
         inside = outside.enter(schema)
         return _Context(schema, inside, owner, scope if inside.base in scope else (*scope, inside.base))
 
@@ -139,7 +146,7 @@ class _Placer:
             contexts = [self.overrides[pointer]]
             self.reached.add(pointer)
         effective = self.expand(contexts, node)
-        datatypes = tuple(dict.fromkeys(name for each in effective for name in _declared_types(each.schema)))
+        datatypes = tuple(dict.fromkeys(name for each in effective for name in _read_declared_types(each.schema)))
         if addresses or datatypes:
             placed = Placed(addresses, datatypes)
             self.placed[pointer] = self.interned.setdefault(placed, placed)
@@ -158,14 +165,13 @@ class _Placer:
         addresses: list[str] = []
         for each in effective:
             schema = each.schema
-            properties, patterns = _as_dict(schema.get("properties")), _as_dict(schema.get("patternProperties"))
-            declared = properties.get(key)
-            is_matched = key in properties
-            if is_matched:
+            properties, patterns = schema.get("properties"), schema.get("patternProperties")
+            is_matched = isinstance(properties, dict) and key in properties
+            if isinstance(properties, dict) and is_matched:
                 addresses.append(f"{each.owner}.{key}")
-                if isinstance(declared, dict):
-                    found.append(self.make(declared, each.frame, f"{each.owner}.{key}", each.scope))
-            for pattern, sub in patterns.items():
+                if isinstance(properties[key], dict):
+                    found.append(self.make(properties[key], each.frame, f"{each.owner}.{key}", each.scope))
+            for pattern, sub in patterns.items() if isinstance(patterns, dict) else ():
                 if isinstance(sub, dict) and re.search(pattern, key):
                     is_matched = True
                     found.append(self.make(sub, each.frame, f"{each.owner}.*", each.scope))
@@ -202,13 +208,13 @@ class _Placer:
             found[id(each.schema), each.owner] = each
             schema, frame = each.schema, each.frame
             is_hidden = "$ref" in schema and read_specification(frame.dialect).detect(schema) in _LEGACY
-            following = [self.follow(each, key) for key in _REFERENCES if isinstance(schema.get(key), str)]
+            following = [self.follow(each, key) for key in REFERENCES if isinstance(schema.get(key), str)]
             pending.extend(reversed([target for target in following if target is not None]))
             if is_hidden:
                 continue
-            branches = [self.make(sub, frame, each.owner, each.scope) for sub in _subschemas(schema, "allOf")]
+            branches = [self.make(sub, frame, each.owner, each.scope) for sub in _read_branches(schema, "allOf")]
             for word in ("anyOf", "oneOf"):
-                options = [self.make(sub, frame, each.owner, each.scope) for sub in _subschemas(schema, word)]
+                options = [self.make(sub, frame, each.owner, each.scope) for sub in _read_branches(schema, word)]
                 branches += self.choose(node, options)
             condition = schema.get("if")
             if isinstance(condition, dict):
@@ -228,16 +234,15 @@ class _Placer:
             # Draft 2020-12: the outermost resource of the way that has the anchor of this name takes the reference.
             for outer in source.scope:
                 found = self.find_target(outer, reference)
-                if found is not None and found[0].get("$dynamicAnchor") == reference[1:]:
+                if found is not None and found.contents.get("$dynamicAnchor") == reference[1:]:
                     target = found
                     break
         if target is None:
             return None
-        contents, uri, name = target
-        outside = Frame(uri, source.frame.file, source.frame.dialect)
-        return self.make(contents, outside, name or source.owner, source.scope)
+        outside = Frame(target.uri, source.frame.file, source.frame.dialect)
+        return self.make(target.contents, outside, target.name or source.owner, source.scope)
 
-    def find_target(self, base: str, reference: str) -> tuple[Schema, str, str] | None:
+    def find_target(self, base: str, reference: str) -> _Target | None:
         if (base, reference) not in self.targets:
             try:
                 contents = self.registry.resolver(base_uri=base).lookup(reference).contents
@@ -245,7 +250,7 @@ class _Placer:
                 contents = None
             uri, fragment = urldefrag(urljoin(base, reference))
             self.targets[base, reference] = (
-                (contents, uri, self.name_definition(uri, fragment)) if isinstance(contents, dict) else None
+                _Target(contents, uri, self.name_definition(uri, fragment)) if isinstance(contents, dict) else None
             )
         return self.targets[base, reference]
 
@@ -256,7 +261,7 @@ class _Placer:
         if not fragment:
             return "$" if uri == self.root.base else Path(urlsplit(uri).path).stem or uri
         tokens = [unescape(unquote(token)) for token in fragment.split("/")[1:]] if fragment.startswith("/") else []
-        if len(tokens) < 2 or tokens[-2] not in _DEFINITIONS:
+        if len(tokens) < 2 or tokens[-2] not in DEFINITIONS:
             return ""
         stem = Path(self.paths.get(uri) or urlsplit(uri).path).stem
         return f"{stem}.{tokens[-1]}" if tokens[-1] in self.collisions and stem else tokens[-1]
@@ -267,10 +272,10 @@ class _Placer:
         when more than one branch is left."""
         if len(options) <= 1:
             return options
-        left = [each for each in options if self.could(node, each.schema, each.frame, 4)]
+        left = [each for each in options if self.can_satisfy(node, each.schema, each.frame, 4)]
         return left if len(left) == 1 else [each for each in left or options if self.holds(node, each)]
 
-    def could(self, node: JsonValue, schema: Schema, frame: Frame, depth: int) -> bool:
+    def can_satisfy(self, node: JsonValue, schema: SchemaDict, frame: Frame, depth: int) -> bool:
         """False only when the schema surely rejects the node, judged from the schema's own keywords."""
         declared = schema.get("type")
         names = [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else []
@@ -285,24 +290,20 @@ class _Placer:
             required = schema.get("required")
             if isinstance(required, list) and any(isinstance(name, str) and name not in node for name in required):
                 return False
-            if schema.get("additionalProperties") is False and self.has_extra_key(node, schema):
+            properties, patterns = schema.get("properties") or {}, schema.get("patternProperties") or {}
+            if schema.get("additionalProperties") is False and any(
+                key not in properties and not any(re.search(pattern, key) for pattern in patterns) for key in node
+            ):
                 return False
         if depth == 0:
             return True
         if isinstance(schema.get("$ref"), str):
             target = self.find_target(frame.base, str(schema["$ref"]))
-            if target is not None and not self.could(
-                node, target[0], Frame(target[1], frame.file, frame.dialect), depth - 1
+            if target is not None and not self.can_satisfy(
+                node, target.contents, Frame(target.uri, frame.file, frame.dialect), depth - 1
             ):
                 return False
-        return all(
-            self.could(node, sub, frame, depth - 1) for sub in _subschemas(schema, "allOf") if isinstance(sub, dict)
-        )
-
-    @staticmethod
-    def has_extra_key(node: dict[str, JsonValue], schema: Schema) -> bool:
-        properties, patterns = _as_dict(schema.get("properties")), _as_dict(schema.get("patternProperties"))
-        return any(key not in properties and not any(re.search(pattern, key) for pattern in patterns) for key in node)
+        return all(self.can_satisfy(node, sub, frame, depth - 1) for sub in _read_branches(schema, "allOf"))
 
     def holds(self, node: JsonValue, each: _Context) -> bool:
         """Whether the node is valid under the schema, by the validator."""
@@ -315,10 +316,6 @@ class _Placer:
             errors = cast(Draft202012Validator, validator).descend(node, each.schema, resolver=resolver)
             self.valid[key] = next(errors, None) is None
         return self.valid[key]
-
-
-def _as_dict(value: JsonValue) -> dict[str, JsonValue]:
-    return value if isinstance(value, dict) else {}
 
 
 def read_places(
