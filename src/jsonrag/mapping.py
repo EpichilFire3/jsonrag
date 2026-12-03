@@ -128,7 +128,7 @@ class UnitType(_Written):
 class InheritedContext(_Written):
     """What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,
     copied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes
-    from its nearest ancestor that has one, as a Postman request takes its folder's auth."""
+    from its nearest ancestor that has one."""
 
     unit_type: str
     ancestor: str | None = Field(

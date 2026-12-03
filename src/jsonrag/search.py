@@ -20,7 +20,7 @@ from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, list_closest
 from jsonrag.matching import split_words
-from jsonrag.pointers import escape, follow_references, read_reference, resolve, unescape
+from jsonrag.pointers import escape, follow_references, is_within, read_reference, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, Renderer, walk_breadth_first
 from jsonrag.search_arguments import (
     AggregateArguments,
@@ -472,13 +472,13 @@ class Searcher:
         ):
             if pointer is not None:
                 found.append(self._find_linked(name, pointer, index))
-        found = [[m for m in matches if within is None or _is_within(m.pointer, within)] for matches in found]
+        found = [[m for m in matches if within is None or is_within(m.pointer, within)] for matches in found]
         if not found:
             rows = self.table.rows
             return [
                 (unit, [Match(rows[unit][0], unit, unit)], 0.0)
                 for unit in self.source.primary
-                if within is None or _is_within(unit, within)
+                if within is None or is_within(unit, within)
             ]
         return self._collect(found, exact)
 
@@ -494,9 +494,8 @@ class Searcher:
             located = self.source.locate(pointer)
         except ValueError as error:
             raise SearchRefused(f"{name}: {error}") from error
-        unit = next((above for above in reversed(list_prefixes(located)) if above in self.source.units), None)
         rows = self.table.rows
-        linked = dict.fromkeys(index.get(unit, ())) if unit is not None else {}
+        linked = dict.fromkeys(index.get(rows[located][1], ()))
         return sorted((Match(rows[other][0], other, other) for other in linked), key=lambda m: m.id)
 
     def _find_path(self, path: str) -> list[Match]:
@@ -579,7 +578,7 @@ class Searcher:
         ]
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
-        targets = [match.pointer if _is_within(match.pointer, unit) else unit for match in matches]
+        targets = [match.pointer if is_within(match.pointer, unit) else unit for match in matches]
         pruner = _Pruner(self.source.document, unit, self.source.write_header(unit))
         tree, is_pruned = pruner.prune(list(dict.fromkeys(targets)))
         text = f"{pruner.header}\n{write(tree)}" if pruner.header else write(tree)
@@ -595,10 +594,6 @@ class Searcher:
             else self.source.reach([match.pointer for match in matches]),
             score=score,
         )
-
-
-def _is_within(pointer: str, root: str) -> bool:
-    return pointer == root or pointer.startswith(f"{root}/")
 
 
 class _Pruner:

@@ -279,8 +279,8 @@ class Retriever:
         `value` (a key of search options, or a place of one) it also gives how many values the units hold, their sum and mean over the
         numbers, how many are no number, and each of the `percentiles` (0 to 100, nearest rank, over numbers or over
         strings, as a value of the document with its pointer). With a `group` (a key or a place too) it gives that for each of
-        the 20 groups with the most units, and the number of groups and of units left out; a unit with two group values
-        is in both. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
+        the 20 groups with the most units, and the number of groups and of units left out, those in no listed group; a
+        unit with two group values is in both groups. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
         unknown key, a percentile outside 0 to 100 or without a value, and a percentile of a key that holds numbers
         and strings in the units; a selection of no unit gives 0 units and no statistics."""
         return self._searcher.aggregate(

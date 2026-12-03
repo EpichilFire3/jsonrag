@@ -8,7 +8,7 @@ another node's and is not read.
 
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from jsonrag.leaf_table import Cell, LeafTable
@@ -49,8 +49,10 @@ class Group:
 @dataclass(frozen=True)
 class Aggregation:
     """The units selected, their statistics when a value was asked, and with a group the TOP_GROUPS groups with the most
-    units, the number of groups, the units that are in groups not listed and the units that have no value of the group's
-    key. A unit with two group values is in both groups, so the groups' units can add up to more than `units`."""
+    units, the number of groups, the units left out and the units that have no value of the group's key. A unit is left
+    out when it is in no listed group, and counts once however many unlisted groups it is in; a unit in a listed group
+    and an unlisted one is shown. A unit with two group values is in both groups, so the groups' units can add up to
+    more than `units`."""
 
     units: int
     statistics: Statistics | None
@@ -79,31 +81,26 @@ def summarise(
             "a percentile needs one kind"
         )
 
-    def summary(members: Sequence[str]) -> Statistics | None:
+    def read_statistics(members: Iterable[str]) -> Statistics | None:
         return None if value is None else _write_statistics([c for unit in members for c in cells[unit]], percentiles)
 
     if group is None:
-        return Aggregation(len(selected), summary(units))
-    owners = _list_owners(table.read_values(group), selected)
+        return Aggregation(len(selected), read_statistics(units))
+    owners: dict[str, dict[str, None]] = defaultdict(dict)  # each unit once under each value of the group key
+    for cell in table.read_values(group):
+        if cell.unit in selected:
+            owners[cell.text][cell.unit] = None
     ranked = sorted(owners.items(), key=lambda item: (-len(item[1]), item[0]))
+    listed = {unit for _, members in ranked[:TOP_GROUPS] for unit in members}
     grouped = {unit for members in owners.values() for unit in members}
     return Aggregation(
         len(selected),
-        summary(units),
-        tuple(Group(name, len(members), summary(members)) for name, members in ranked[:TOP_GROUPS]),
+        read_statistics(units),
+        tuple(Group(name, len(members), read_statistics(members)) for name, members in ranked[:TOP_GROUPS]),
         len(ranked),
-        sum(len(members) for _, members in ranked[TOP_GROUPS:]),
+        len(grouped - listed),
         len(selected - grouped),
     )
-
-
-def _list_owners(cells: Sequence[Cell], selected: frozenset[str]) -> dict[str, list[str]]:
-    """The selected units under each value of a key, each unit once per value."""
-    found: dict[str, dict[str, None]] = defaultdict(dict)
-    for cell in cells:
-        if cell.unit in selected:
-            found[cell.text][cell.unit] = None
-    return {name: list(members) for name, members in found.items()}
 
 
 def _write_statistics(cells: Sequence[Cell], percentiles: Sequence[int | float]) -> Statistics:

@@ -40,7 +40,7 @@ from jsonrag.mapping import (
     Naming,
     UnitName,
 )
-from jsonrag.pointers import escape, follow_references, resolve, unescape
+from jsonrag.pointers import escape, follow_references, is_within, resolve, unescape
 from jsonrag.schema_fields import list_field_units
 from jsonrag.tokens import count_tokens
 
@@ -127,7 +127,7 @@ class _Build:
         for kind, unit_type in mapping.unit_types.items():
             if unit_type.path is not None:
                 for match in JSONPATH.finditer(unit_type.path, self.document):
-                    self.selected.setdefault("".join(f"/{escape(str(part))}" for part in match.parts), kind)
+                    self.selected.setdefault(_join(match.parts), kind)
         # The fields of a component schema that nothing else uses are units of the type the mapping names; the field
         # rule selects them, and each is named by its enclosing unit and its path of field names.
         self.field_paths: dict[str, str] = {}
@@ -135,7 +135,7 @@ class _Build:
         if components and components.field_units:
             for path in components.paths:
                 for match in JSONPATH.finditer(path, self.document):
-                    root = "".join(f"/{escape(str(part))}" for part in match.parts)
+                    root = _join(match.parts)
                     self.field_paths |= list_field_units(resolve(self.document, root), root)
             self.selected |= dict.fromkeys(self.field_paths, components.field_units)
         # An x- member is no unit where it would hold the units of another type: a path item, never a component. The
@@ -298,7 +298,10 @@ class _Build:
             for holder in JSONPATH.finditer(link.path, self.document):
                 holder_pointer = _join(holder.parts)
                 if link.source is None:
-                    around = _find_owner(owners, holder_pointer)
+                    pointer = holder_pointer
+                    while pointer and pointer not in owners:
+                        pointer = pointer.rpartition("/")[0]
+                    around = owners.get(pointer)
                     if around is None:
                         self.diagnose("link.no_unit", "warning", holder_pointer, "a link held outside every unit")
                     linking = [around] if around else []
@@ -327,14 +330,16 @@ class _Build:
             values = [(match.parts, match.obj) for match in JSONPATH.finditer(naming.values, holder.obj)]
         else:  # the path library reads a string as JSON text, so a holder that is a value is read by `$` alone
             values = [((), holder.obj)] if naming.values == "$" else []
-        index = indexes.setdefault((naming.unit_type, naming.by), self.index_units(naming))
+        if (naming.unit_type, naming.by) not in indexes:
+            indexes[naming.unit_type, naming.by] = self.index_units(naming)
+        index = indexes[naming.unit_type, naming.by]
         # The tokens of the holder's pointer that bound the lookup, each still escaped as in a unit's pointer.
         scope = "".join(f"/{token}" for token in holder_pointer.split("/")[1 : 1 + naming.scope_depth])
         found = []
         for parts, value in values:
             pointer = holder_pointer + _join(parts)
             name = _write_name(naming, value)
-            named = [unit for unit in index.get(name, ()) if _is_under(unit.pointer, scope)] if name else []
+            named = [unit for unit in index.get(name, ()) if is_within(unit.pointer, scope)] if name else []
             if len(named) == 1:
                 found.append(_Named(pointer, str(value), named[0]))
                 continue
@@ -519,17 +524,6 @@ class _Build:
 
 def _join(parts: Sequence[str | int]) -> str:
     return "".join(f"/{escape(str(part))}" for part in parts)
-
-
-def _is_under(pointer: str, root: str) -> bool:
-    return pointer == root or pointer.startswith(f"{root}/")
-
-
-def _find_owner(owners: dict[str, _Unit], pointer: str) -> _Unit | None:
-    """The innermost unit around a node, the node itself when it is a unit."""
-    while pointer and pointer not in owners:
-        pointer = pointer.rpartition("/")[0]
-    return owners.get(pointer)
 
 
 def _write_name(naming: UnitName, value: JsonValue) -> str | None:

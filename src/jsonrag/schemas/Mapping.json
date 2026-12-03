@@ -298,7 +298,7 @@
     },
     "InheritedContext": {
       "additionalProperties": false,
-      "description": "What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,\ncopied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes\nfrom its nearest ancestor that has one, as a Postman request takes its folder's auth.",
+      "description": "What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,\ncopied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes\nfrom its nearest ancestor that has one.",
       "properties": {
         "unit_type": {
           "title": "Unit Type",

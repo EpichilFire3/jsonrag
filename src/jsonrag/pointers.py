@@ -17,6 +17,11 @@ def unescape(token: str) -> str:
     return token.replace("~1", "/").replace("~0", "~")
 
 
+def is_within(pointer: str, root: str) -> bool:
+    """Whether the pointer is the root or names a node inside it."""
+    return pointer == root or pointer.startswith(f"{root}/")
+
+
 def read_pointer(text: str) -> str:
     """The RFC 6901 pointer of an argument: the text itself, or for a `#`-prefixed reference as written its URI-encoded
     fragment decoded."""

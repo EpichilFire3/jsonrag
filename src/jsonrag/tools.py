@@ -399,7 +399,7 @@ class Toolbox:
                 "search",
                 (
                     "Search the keys and values of the document. A hit is a part of it with what matched, as a pruned tree. "
-                    "Give a keyword, a jsonpath or a filter; every argument given must match in a hit. A filter tests a "
+                    "Give a keyword, a jsonpath, a filter or a link; every argument given must match in a hit. A filter tests a "
                     "key's value (equals, in, range with min and max, prefix, exists) or a datatype. search_options and "
                     "list_values say which keys and datatypes exist."
                 ),
@@ -415,7 +415,7 @@ class Toolbox:
                     "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
                     "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
                     f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
-                    "group values counts in both."
+                    "group values counts in both groups; a unit is left out only when none of its groups is listed."
                 ),
                 _write_schema(AGGREGATE_SCHEMA),
                 _Object,
