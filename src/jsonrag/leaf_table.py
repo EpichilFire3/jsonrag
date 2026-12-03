@@ -13,7 +13,6 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import get_close_matches
-from functools import cached_property
 from typing import NamedTuple
 
 from pydantic import JsonValue
@@ -393,6 +392,7 @@ class TableSet:
     def __init__(self, tables: Sequence[LeafTable]) -> None:
         self.tables = tables
         self.declared_keys = frozenset(key for table in tables for key in table.declared_keys)
+        self._options: SearchOptions | None = None
 
     def _read(self, key: str) -> list[LeafTable]:
         return [table for table in self.tables if key not in self.declared_keys or key in table.declared_keys]
@@ -410,8 +410,13 @@ class TableSet:
         counts = self.count_values(key, prefix)
         return ListedValues(tuple(counts[:TOP_VALUES]), len(counts), sum(count for _, count in counts[TOP_VALUES:]))
 
-    @cached_property
-    def _options(self) -> SearchOptions:
+    def read_options(self) -> SearchOptions:
+        """Read once: the searcher of every document asks for it."""
+        if self._options is None:
+            self._options = self._count_options()
+        return self._options
+
+    def _count_options(self) -> SearchOptions:
         texts: dict[str, set[str]] = {}
         occurrences: Counter[str] = Counter()
         datatypes: dict[str, set[str]] = {"metaschema": set(), "payload": set()}
@@ -428,7 +433,3 @@ class TableSet:
             keys={key: len(texts[key]) for key in order},
             datatypes={vocabulary: tuple(sorted(found)) for vocabulary, found in datatypes.items()},
         )
-
-    def read_options(self) -> SearchOptions:
-        """Read once: every document's searcher asks for it."""
-        return self._options

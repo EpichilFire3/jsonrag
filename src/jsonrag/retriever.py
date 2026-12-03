@@ -142,14 +142,10 @@ class Retriever:
 
     @property
     def graph(self) -> UnitGraph:
-        """The unit graph of a document given alone; a set has one for each document, in `graphs`."""
+        """The unit graph of a document given alone; a set has one for each document."""
         if self._set.is_set:
-            raise AttributeError("a set has one unit graph for each document: read `graphs`")
+            raise AttributeError("a set has one unit graph for each document")
         return self._set.parts[0].graph
-
-    @property
-    def graphs(self) -> dict[str, UnitGraph]:
-        return {part.name: part.graph for part in self._set.parts}
 
     def _parse(
         self, document: Path | str | bytes | Sequence[Path | str | bytes], caps: Caps
