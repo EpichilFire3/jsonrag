@@ -52,7 +52,8 @@ def _log_duration(phase: str) -> Iterator[None]:
 @contextmanager
 def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[None]:
     """A RecursionError inside the block is a document whose nesting, or whose chain of references, the walks cannot
-    follow: the stack is the limit, and the walks are recursive on purpose."""
+    follow: the stack is the limit, and the walks are recursive on purpose. Only the walks of a document go inside it:
+    an error the caller's embedder raises is not one."""
     try:
         yield
     except RecursionError as error:
@@ -109,15 +110,8 @@ class Retriever:
             self._ranking: Ranking = ranking
             self._renderer = Renderer(self.document, self.graph, self.adapter.mapping)
             self._primary = self._renderer.list_primary()
-            if embedder is None:
-                with _log_duration("loaded the embedder"):
-                    embedder = load_default_embedder()
-            is_cached = bool(embedder.model and embedder.revision)
             with _log_duration("wrote the view texts"):
                 views = [write_views(self._renderer, pointer) for pointer in self._primary]
-            self._index = Index(
-                views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
-            )
             with _log_duration("rendered every primary unit"):
                 self._renderer.render_primary()
             components = self.adapter.mapping.component_schemas
@@ -134,6 +128,13 @@ class Retriever:
                 ),
                 declared=self._declared,
             )
+        if embedder is None:
+            with _log_duration("loaded the embedder"):
+                embedder = load_default_embedder()
+        is_cached = bool(embedder.model and embedder.revision)
+        self._index = Index(
+            views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
+        )
 
     def retrieve(self, query: str, budget: int | None = None) -> Context:
         """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
