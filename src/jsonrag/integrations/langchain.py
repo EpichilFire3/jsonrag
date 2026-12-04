@@ -40,7 +40,8 @@ HINT = "A summary of the document and the parts most likely to matter for the ta
 TOOLS_HINT = " You have tools to look up other parts."
 LIMIT_MESSAGE = "No more tool calls will be answered. Reply with your answer now."
 UNREAD: tuple[Reading, ...] = ("unparseable", "prose only", "no reply")
-# The Contexts a middleware keeps for the turns in progress; the oldest goes first, so a server never holds one per turn.
+# The Contexts a middleware keeps for the turns in progress. A turn's entry is dropped when its run ends; the bound, with
+# the least recently used going first, only guards a server against runs that never end.
 KEPT_TURNS = 128
 
 _LOCKS: weakref.WeakKeyDictionary[Any, threading.Lock] = weakref.WeakKeyDictionary()
@@ -168,6 +169,11 @@ def _list_turn_answers(messages: Sequence[AnyMessage], names: frozenset[str]) ->
     return [message for message in since if isinstance(message, ToolMessage) and message.name in names]
 
 
+def _make_turn_key(message: AnyMessage) -> tuple[str | None, str]:
+    """What identifies a turn's kept Context: the latest human message's id and text."""
+    return message.id, _read_text(message)
+
+
 class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
     """Makes an agent of a built retriever: pass it as middleware to LangChain's `create_agent`.
 
@@ -207,6 +213,7 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
         self.tools = retriever_tools(retriever, schema=schema) if preset == "hybrid" else []
         self._names = frozenset(tool.name for tool in self.tools)
         self._contexts: OrderedDict[tuple[str | None, str], str] = OrderedDict()
+        self._contexts_lock = threading.Lock()
 
     def read_query(self, message: HumanMessage) -> str:
         """What is searched for a human message: its text. Override it to rewrite a follow-up before it is searched;
@@ -216,9 +223,11 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
     def _fetch_context_text(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
         """The Context (or, when the gate says no, the document card) of the message, asked and retrieved once per
         message: later model calls of the turn reuse it. Blocks, so a caller runs it in a thread under `ainvoke`."""
-        key = (message.id, _read_text(message))
-        if key in self._contexts:
-            return self._contexts[key]
+        key = _make_turn_key(message)
+        with self._contexts_lock:
+            if key in self._contexts:
+                self._contexts.move_to_end(key)
+                return self._contexts[key]
         try:
             is_wanted = bool(self.gate(messages))
         except Exception:
@@ -226,17 +235,19 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
             is_wanted = True
         if is_wanted:
             extra = {} if self.types is None else {"types": self.types}
+            query = self.read_query(message)
             with get_retriever_lock(self.retriever):
-                context = self.retriever.retrieve(self.read_query(message), self.budget, **extra)
+                context = self.retriever.retrieve(query, self.budget, **extra)
             text, tokens = context.text, context.tokens
         else:
             text = self.retriever.card
             tokens = count_tokens(text)
         logger.debug("The retrieval gate answered %s; the Context is %d tokens", is_wanted, tokens)
         if message.id is not None:
-            self._contexts[key] = text
-            if len(self._contexts) > KEPT_TURNS:
-                self._contexts.popitem(last=False)
+            with self._contexts_lock:
+                self._contexts[key] = text
+                if len(self._contexts) > KEPT_TURNS:
+                    self._contexts.popitem(last=False)
         return text
 
     def _withdraw_tools(self, request: ModelRequest[None]) -> ModelRequest[None]:
@@ -319,8 +330,12 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
         return self._answer_over_limit(request) or await handler(request)
 
     def after_agent(self, state: RetrieverState, runtime: Runtime[None]) -> dict[str, Any] | None:
-        """With a reply key, both entries of every turn: `jsonrag_reply` is None when the final reply gave no object, so
-        a checkpointed conversation never keeps an earlier turn's object beside this turn's label."""
+        """Drops the turn's kept Context, as the run is over. With a reply key, adds both entries of every turn:
+        `jsonrag_reply` is None when the final reply gave no object, so a checkpointed conversation never keeps an earlier
+        turn's object beside this turn's label."""
+        if (index := _find_human_index(state["messages"])) >= 0:
+            with self._contexts_lock:
+                self._contexts.pop(_make_turn_key(state["messages"][index]), None)
         if self.reply_key is None:
             return None
         last = state["messages"][-1] if state["messages"] else None
