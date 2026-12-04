@@ -152,7 +152,9 @@ def test_reuse_file_assigns_a_licence_to_every_top_level_directory():
         pytest.param("docs/ARCHITECTURE", ".md", "CC-BY-4.0", id="architecture-document"),
         pytest.param("docs/ADAPTERS", ".md", "CC-BY-4.0", id="adapter-guide"),
         pytest.param("docs/research/generalization/transfer-report", ".md", "CC-BY-4.0", id="transfer-report"),
-        pytest.param("docs/research/json-rag/core-benchmark", ".md", "CC-BY-4.0", id="document-beside-the-paper-drafts"),
+        pytest.param(
+            "docs/research/json-rag/core-benchmark", ".md", "CC-BY-4.0", id="document-beside-the-paper-drafts"
+        ),
         pytest.param("docs/experiments/", ".md", "CC-BY-4.0", id="experiment-summary-pages"),
         pytest.param("docs/experiments/", ".zip", "MIT", id="experiment-tests-archive"),
         pytest.param(
