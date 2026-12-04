@@ -1,4 +1,4 @@
-"""The scripted FHIR test of the generalization spec (requirements 31, 49 and 60 to 62): the 2,931 questions of
+"""The scripted FHIR test of the generalization spec (requirements 31, 49 and 60 to 62, 71): the 2,931 questions of
 FHIR-AgentBench (76 templates) turned into calls of `search` and `aggregate` on the mapping `jsonrag.derive` wrote, as
 it wrote it, and compared with the benchmark's own answer. No model is called and the embedder is a stub that ranks
 nothing: every call is a filter.
@@ -7,7 +7,10 @@ nothing: every call is a filter.
         --mapping fhir-derived.mapping.json --work DIR --output DIR [--max-units N] [--shard I/N]
 
 Every argument of `search` and `aggregate` is used, a JSONPath included, and the result of one call goes into the next
-(the Encounter a question names is found by one call and its observations by the next). Each question lands in one of
+(the Encounter a question names is found by one call and its observations by the next). Every value the script uses
+comes from the result of such a call, never from the document itself (requirement 71); the script puts values in order,
+chooses the first, last or nth, compares two and subtracts one from another, and each row says whether its answer needed
+that. The document is read for the gold only, a check of the selection that no answer is taken from. Each question lands in one of
 five groups. `right` and `wrong` compare the product's answer with the benchmark's own answer, read by one rule
 (`is_answer`, the rule the agent run of requirement 32 grades by). `refused` is a patient's Bundle the core would not
 build. `not expressed` has a reason that names one of three things: a field of the mapping no argument stands in for, a
@@ -45,7 +48,6 @@ from pydantic import JsonValue
 
 from jsonrag.loader import LoadError
 from jsonrag.mapping import load_mapping
-from jsonrag.pointers import resolve
 from jsonrag.protocols import InputMode
 from jsonrag.retriever import Retriever
 from jsonrag.search_arguments import SearchRefused
@@ -67,13 +69,21 @@ class Family:
     profile: str
     time: str
     has_value: bool = True
+    value_path: str = (
+        "valueQuantity.value"  # in the resource, one path, which `Quantity.value` also holds with other paths
+    )
 
 
 FAMILIES = {
     "chartevents": Family("mimic-observation-chartevents", "effectiveDateTime"),
     "labevents": Family("mimic-observation-labevents", "effectiveDateTime"),
     "outputevents": Family("mimic-observation-outputevents", "effectiveDateTime"),
-    "prescriptions": Family("mimic-medication-request", "authoredOn", has_value=False),
+    "prescriptions": Family(
+        "mimic-medication-request",
+        "authoredOn",
+        has_value=False,
+        value_path="dosageInstruction[0].doseAndRate[0].doseQuantity.value",
+    ),
     "microbiologyevents": Family("mimic-specimen", "collectedDateTime", has_value=False),
     "procedures_icd": Family("mimic-procedure", "performedDateTime", has_value=False),
     "diagnoses_icd": Family("mimic-condition", "", has_value=False),
@@ -90,7 +100,10 @@ def template_ids(rows: Sequence[dict[str, str]]) -> dict[str, str]:
 
 def read_labels(sql: str) -> tuple[str, ...]:
     found = re.findall(r"(?:label|long_title|spec_type_desc) (?:=|IN) (\([^)]*\)|'[^']*')", sql)
-    return tuple(dict.fromkeys(re.findall(r"'([^']*)'", " ".join(found))))
+    drugs = re.findall(r"prescriptions\.drug (?:=|IN) (\((?:\s*'(?:[^']|'')*'\s*,?)+\)|'(?:[^']|'')*')", sql)
+    return tuple(dict.fromkeys(re.findall(r"'([^']*)'", " ".join(found)))) or tuple(
+        dict.fromkeys(name.replace("''", "'") for name in re.findall(r"'((?:[^']|'')*)'", " ".join(drugs)))
+    )
 
 
 def sql_time(expression: str) -> str:
@@ -160,6 +173,7 @@ class Plan:
     agg: str | None = None
     sort: str | None = None
     operator: str | None = None
+    drugs: tuple[str, ...] = ()  # the drug names a prescription question names
     stay: str = "hosp"  # a visit question: the kind of Encounter, hosp or icu
     field: str = ""  # a visit question: start, end, type, length or list
     admitted_from: str | None = None
@@ -212,6 +226,9 @@ def read_questions(path: Path) -> list[Question]:
             str(place[key]) for key in ("spec_name", "procedure_name", "diagnosis_name") if key in place
         )
         admitted = re.search(r"admission_location = '([^']*)'", row["proc_query"])
+        route = re.search(
+            r"prescriptions\.route = '([^']*)'", row["proc_query"]
+        )  # the SQL's case, not the placeholder's
         questions.append(
             Question(
                 id=row["question_id"],
@@ -220,7 +237,7 @@ def read_questions(path: Path) -> list[Question]:
                 table=row["main_table_name"],
                 text=text,
                 labels=labels,
-                route=place.get("drug_route"),
+                route=route[1] if route else place.get("drug_route"),
                 compare=(compare["sql"], float(place["vital_value"])) if compare and "vital_value" in place else None,
                 picks=read_picks(times, row["proc_query"]),
                 agg=ops["agg_function"]["sql"] if "agg_function" in ops else None,
@@ -266,11 +283,6 @@ def classify(question: Question, present: Present) -> Plan:
             "a record that is not in the patient's document: the care unit is the name of a Location, which names "
             "no patient, so no Bundle holds one"
         )
-    if ("drug_name" in text or "name of the drug" in text) and "Medication" not in present.types:
-        raise NotExpressed(
-            "a record that is not in the patient's document: a drug's name is in a Medication, which names no "
-            "patient, so no Bundle holds one"
-        )
     is_current = bool(re.search(r"\bcurrent(ly)?\b", text)) or any(
         pick.visit and pick.visit[1] == "current" for pick in question.picks
     )
@@ -289,17 +301,20 @@ def classify(question: Question, present: Present) -> Plan:
     family = FAMILIES[question.table]
     picks = question.picks or (Pick(None, None, None),)
 
+    drugs = question.labels if question.table == "prescriptions" else ()
+
     def plan(kind: Kind) -> Plan:
         return Plan(
             kind,
             family,
-            question.labels,
+            () if drugs else question.labels,
             question.route,
             question.compare,
             picks,
             question.agg,
             question.sort,
             question.operator,
+            drugs=drugs,
         )
 
     if question.table == "patients":
@@ -326,9 +341,9 @@ def classify(question: Question, present: Present) -> Plan:
         kind = "time"
     elif "total" in text:
         kind = "total"
-    elif "name of the specimen" in text:
+    elif "name of the specimen" in text or "name of the drug" in text:
         kind = "name"
-    elif "measured" in text and family.has_value:
+    elif text.startswith("What was the dose of") or ("measured" in text and family.has_value):
         kind = "value"
     else:
         raise NotScripted("answer form not translated")
@@ -483,17 +498,17 @@ def moment(resource: dict[str, JsonValue], family: Family) -> str:
     return found[0] if found else ""
 
 
-def texts(node: JsonValue, key: str) -> list[str]:
-    """Every string a key holds anywhere in the resource."""
+def find_values(node: JsonValue, key: str) -> list[JsonValue]:
+    """Every value a key holds anywhere in the node, the first one found in each branch."""
     if isinstance(node, dict):
-        return [
-            item
-            for name, child in node.items()
-            for item in ([child] if name == key and isinstance(child, str) else texts(child, key))
-        ]
+        return [item for name, child in node.items() for item in ([child] if name == key else find_values(child, key))]
     if isinstance(node, list):
-        return [item for child in node for item in texts(child, key)]
+        return [item for child in node for item in find_values(child, key)]
     return []
+
+
+def texts(node: JsonValue, key: str) -> list[str]:
+    return [item for item in find_values(node, key) if isinstance(item, str)]
 
 
 def number(resource: dict[str, JsonValue]) -> float | None:
@@ -548,12 +563,22 @@ class StubEmbedder:
 
 
 ENCOUNTER_SYSTEM = "http://mimic.mit.edu/fhir/mimic/identifier/encounter-"
+NAME_SYSTEM = "http://mimic.mit.edu/fhir/mimic/CodeSystem/mimic-medication-name"
 Arguments = dict[str, JsonValue]
 EMPTY: dict[str, object] = {"exists": False, "count": 0, "total": None}
 
 
 class Empty(Exception):
-    """The visit a selection names is not in the document, so the selection holds no unit."""
+    """The visit or the drug a selection names is not in the document, so the selection holds no unit."""
+
+
+@dataclass(frozen=True)
+class Reply:
+    """What a plan answers, and whether the script itself put values in order, chose one, compared two or subtracted
+    one from another to get it (requirement 71), which no single call gives."""
+
+    value: object
+    is_scripted: bool = False
 
 
 def filters(plan: Plan, pick: Pick, extra: Sequence[dict[str, JsonValue]] = ()) -> list[dict[str, JsonValue]]:
@@ -574,24 +599,27 @@ def filters(plan: Plan, pick: Pick, extra: Sequence[dict[str, JsonValue]] = ()) 
     return found + list(extra)
 
 
-def read_resource(built: Retriever, pointer: str) -> dict[str, JsonValue]:
-    entry = resolve(built.document, pointer)
-    assert isinstance(entry, dict) and isinstance(entry["resource"], dict)
-    return entry["resource"]
-
-
 def quote(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def read_encounters(built: Retriever, condition: str) -> list[dict[str, JsonValue]]:
-    """The Encounters a JSONPath condition selects, each read at the pointer the call gives."""
-    path = f"$.entry[?@.resource.resourceType=='Encounter' && {condition}]"
-    return [read_resource(built, pointer) for pointer in built.find_pointers(path)]
+def path(condition: str | None, tail: str = "") -> str:
+    """The JSONPath of what `tail` selects in the entries a condition holds for, else in every entry."""
+    return f"$.entry[{'?' + condition if condition else '*'}]{tail}"
 
 
-def read_stays(built: Retriever, stay: str) -> list[dict[str, JsonValue]]:
-    return read_encounters(built, f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + stay)}")
+def read_hits(built: Retriever, jsonpath: str, held: Sequence[dict[str, JsonValue]] = ()) -> list[JsonValue]:
+    """What a search shows of each unit it returns: the pruned tree of what the JSONPath selected in it."""
+    units = built.aggregate(jsonpath=jsonpath, filters=held).units
+    return [hit.value for hit in built.search(jsonpath=jsonpath, filters=held, limit=units)] if units else []
+
+
+def read_stays(built: Retriever, stay: str, extra: str = "") -> list[dict[str, JsonValue]]:
+    """The visits of a kind (hosp, icu or ed) that an extra condition (`" && ..."`) holds for: their id, period, priority
+    and partOf, as a search shows them."""
+    condition = f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + stay)}{extra}"
+    trees = read_hits(built, path(condition, ".resource['id','period','partOf','priority']"))
+    return [each for tree in trees for each in find_values(tree, "resource") if isinstance(each, dict)]
 
 
 def read_period(encounter: dict[str, JsonValue], end: str) -> str:
@@ -631,24 +659,74 @@ def read_scope(built: Retriever, visit: tuple[str, str]) -> str:
     )
 
 
+def read_without_absent(built: Retriever, jsonpath: str, held: Sequence[dict[str, JsonValue]]) -> list[JsonValue]:
+    """`read_hits`, where a filter value the document does not hold is refused by name, which is read as no unit."""
+    try:
+        return read_hits(built, jsonpath, held)
+    except SearchRefused as refusal:
+        if "does not occur" not in str(refusal):
+            raise
+        return []
+
+
+def read_request_ids(built: Retriever, names: Sequence[str]) -> list[str]:
+    """The ids of the prescriptions that bear one of these drug names: a prescription holds its name in its own coding
+    or not at all, and then the dispense or the administration that refers to it holds it."""
+    found: set[str] = set()
+    for name in names:
+        by_name = {"key": "Coding.code", "equals": name}
+        own = {"key": "profile", "equals": PROFILES + "mimic-medication-request"}
+        for tail, held in (
+            (".resource.authorizingPrescription..reference", [by_name]),
+            (".resource.request..reference", [by_name]),
+            (".resource.id", [by_name, own]),
+        ):
+            trees = read_without_absent(built, path(None, tail), held)
+            found |= {
+                str(each).removeprefix("MedicationRequest/")
+                for tree in trees
+                for key in ("reference", "id")
+                for each in find_values(tree, key)
+            }
+    return sorted(found)
+
+
+def read_drug_names(built: Retriever, arguments: Arguments, condition: str | None) -> list[str]:
+    """The drug names of the selected prescriptions, each from the prescription itself or else from the dispense or the
+    administration that refers to it (one call for each, since a list of references one of which the document does not
+    hold is refused)."""
+    trees = read_hits(built, path(condition, ".resource.id"), read_filters(arguments))
+    ids = [str(each) for tree in trees for each in find_values(tree, "id")]
+    coding = path(None, f".resource.medicationCodeableConcept.coding[?@.system=={quote(NAME_SYSTEM)}].code")
+    names: set[str] = set()
+    for each in ids:
+        for key, value in (("MedicationRequest.id", each), ("reference", f"MedicationRequest/{each}")):
+            found = read_without_absent(built, coding, [{"key": key, "equals": value}])
+            names |= {str(name) for tree in found for name in find_values(tree, "code")}
+    return sorted(names)
+
+
+def read_filters(arguments: Arguments) -> list[dict[str, JsonValue]]:
+    held = arguments["filters"]
+    assert isinstance(held, list)
+    return [each for each in held if isinstance(each, dict)]
+
+
 def select(built: Retriever, plan: Plan, pick: Pick) -> tuple[Arguments, str | None]:
     """The arguments that select a pick's units, and the visit's condition when it has one, for a call made after it."""
-    arguments: Arguments = {"filters": filters(plan, pick)}
+    ids = read_request_ids(built, plan.drugs) if plan.drugs else []
+    if plan.drugs and not ids:
+        raise Empty
+    arguments: Arguments = {"filters": filters(plan, pick, [{"key": "MedicationRequest.id", "in": ids}] if ids else [])}
     if not pick.visit:
         return arguments, None
     condition = read_scope(built, pick.visit)
-    arguments["jsonpath"] = f"$.entry[?{condition}]"
+    arguments["jsonpath"] = path(condition)
     return arguments, condition
 
 
 def narrow(arguments: Arguments, *extra: dict[str, JsonValue]) -> Arguments:
-    held = arguments["filters"]
-    assert isinstance(held, list)
-    return {**arguments, "filters": [*held, *extra]}
-
-
-def nearest(ranked: Sequence[object], percent: float) -> object:
-    return ranked[max(1, math.ceil(percent * len(ranked) / 100)) - 1]
+    return {**arguments, "filters": [*read_filters(arguments), *extra]}
 
 
 def rank_percent(units: int, nth: tuple[bool, int]) -> float:
@@ -656,48 +734,60 @@ def rank_percent(units: int, nth: tuple[bool, int]) -> float:
     return (units - skip - 0.5 if is_last else skip + 0.5) / units * 100
 
 
-def read_rows(built: Retriever, plan: Plan, arguments: Arguments, condition: str | None) -> list[tuple[str, float]]:
-    """The (time, value) of each selected unit's own `valueQuantity.value`, by a JSONPath that names that one path: the
-    place `Quantity.value` also holds the bounds of a reference range, and a call by place reads all of them."""
-    units = built.aggregate(**arguments).units
-    path = f"$.entry[{'?' + condition if condition else '*'}].resource.valueQuantity.value"
-    hits = built.search(jsonpath=path, filters=arguments["filters"], limit=max(units, 1))
-    rows = []
-    for hit in hits:
-        for match in hit.matches:
-            if match.endswith("/resource/valueQuantity/value"):
-                time = resolve(built.document, f"{hit.pointer}/resource/{plan.family.time}")
-                rows.append((str(time), float(resolve(built.document, match))))
-    return rows
+@dataclass(frozen=True)
+class Values:
+    """What the values of the selected units come to."""
+
+    count: int
+    total: float | None
+    mean: float | None
+    low: float | None
+    high: float | None
 
 
-def answer_rows(plan: Plan, pick: Pick, rows: list[tuple[str, float]], kind: str) -> object:
-    """What the aggregate calls answer of a pick, from the values of one path."""
-    values = [value for _, value in rows]
-    if kind == "total":
-        return float(sum(values)) if values else None
-    if not values:
-        return None
-    if kind == "agg":
-        return {"MAX": max(values), "MIN": min(values)}.get(plan.agg or "", sum(values) / len(values))
-    if kind == "extreme":
-        target = max(values) if plan.sort == "max" else min(values)
-        times = sorted(time for time, value in rows if value == target)
-        return normalise(times[0] if pick.nth and not pick.nth[0] else times[-1])
-    if pick.nth is None or len(rows) <= pick.nth[1]:
-        return None
-    time = nearest(sorted(time for time, _ in rows), rank_percent(len(rows), pick.nth))
-    at = [value for found, value in rows if found == time]
-    return sum(at) / len(at)
+def read_values(
+    built: Retriever, plan: Plan, arguments: Arguments, condition: str | None, *, is_one_path: bool
+) -> Values:
+    """The numbers of the selected units, by one call of `aggregate` over the place `Quantity.value`, which also holds
+    the bounds of a reference range, or (`is_one_path`) from what a search shows of the one path that is the unit's own
+    value, the script adding them up."""
+    if is_one_path:
+        trees = read_hits(built, path(condition, f".resource.{plan.family.value_path}"), read_filters(arguments))
+        found = [float(each) for tree in trees for each in find_values(tree, "value") if isinstance(each, int | float)]
+        mean = sum(found) / len(found) if found else None
+        return Values(
+            len(found), sum(found) if found else None, mean, min(found, default=None), max(found, default=None)
+        )
+    stats = built.aggregate(**arguments, value="Quantity.value", percentiles=[0, 100]).statistics
+    if stats is None:
+        return Values(0, None, None, None, None)
+    edges = {each.percentile: each.value for each in stats.percentiles}
+    low, high = edges.get(0), edges.get(100)
+    return Values(
+        stats.values - stats.not_numbers,
+        stats.sum,
+        stats.mean,
+        float(low) if isinstance(low, int | float) else None,
+        float(high) if isinstance(high, int | float) else None,
+    )
+
+
+def narrow_to_value(
+    arguments: Arguments, plan: Plan, condition: str | None, edge: float, *, is_one_path: bool
+) -> Arguments:
+    """The units that hold the value, by the place or (`is_one_path`) by the one path."""
+    if not is_one_path:
+        return narrow(arguments, {"key": "Quantity.value", "equals": edge})
+    held = f"@.resource.{plan.family.value_path}=={json.dumps(edge)}"
+    return {**arguments, "jsonpath": path(f"({condition}) && {held}" if condition else held)}
 
 
 def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path: bool = False) -> object:
     """The plan's answer over one pick, as calls of `aggregate` on the built retriever. A rank is a percentile of a
-    count. A filter value that the document does not hold is refused by name, which is read as no unit."""
+    count. A filter value that the document does not hold is refused by name, which is read as no unit. `is_one_path`
+    makes the same calls but reads the values of one path, where the first ask reads a place."""
     try:
         arguments, condition = select(built, plan, pick)
-        if is_one_path and kind in ("total", "agg", "value", "extreme"):
-            return answer_rows(plan, pick, read_rows(built, plan, arguments, condition), kind)
         units = built.aggregate(**arguments).units
     except Empty:
         return EMPTY.get(kind)
@@ -712,19 +802,16 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     if kind == "gender":
         groups = built.aggregate(**arguments, group="gender").groups
         return groups[0].key if groups else None
-    if kind == "total":
-        sums = built.aggregate(**arguments, value="Quantity.value").statistics
-        return float(sums.sum) if sums and sums.sum is not None else None
-    if kind == "agg":
-        stats = built.aggregate(**arguments, value="Quantity.value", percentiles=[0 if plan.agg == "MIN" else 100])
-        if stats.statistics is None or not stats.statistics.values:
+    if kind in ("total", "agg", "extreme"):
+        values = read_values(built, plan, arguments, condition, is_one_path=is_one_path)
+        if not values.count:
             return None
-        return stats.statistics.mean if plan.agg == "AVG" else stats.statistics.percentiles[0].value
-    if kind == "extreme":
-        edge = built.aggregate(**arguments, value="Quantity.value", percentiles=[100 if plan.sort == "max" else 0])
-        if edge.statistics is None or not edge.statistics.percentiles:
-            return None
-        at = narrow(arguments, {"key": "Quantity.value", "equals": edge.statistics.percentiles[0].value})
+        if kind == "total":
+            return float(values.total or 0)
+        if kind == "agg":
+            return values.mean if plan.agg == "AVG" else values.low if plan.agg == "MIN" else values.high
+        edge = values.high if plan.sort == "max" else values.low
+        at = narrow_to_value(arguments, plan, condition, edge or 0.0, is_one_path=is_one_path)
         times = built.aggregate(**at, value=plan.family.time, percentiles=[0 if pick.nth and not pick.nth[0] else 100])
         return normalise(times.statistics.percentiles[0].value) if times.statistics else None
     if pick.nth is None or units <= pick.nth[1]:
@@ -737,15 +824,17 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         return normalise(ranked)
     at = narrow(arguments, {"key": time, "equals": ranked})
     if kind == "name":
+        if plan.family == FAMILIES["prescriptions"]:
+            return read_drug_names(built, at, condition)
         groups = built.aggregate(**at, group="Coding.display").groups
         return groups[0].key if groups else None
-    mean = built.aggregate(**at, value="Quantity.value").statistics
-    return mean.mean if mean else None
+    return read_values(built, plan, at, condition, is_one_path=is_one_path).mean
 
 
-def read_visits(built: Retriever, plan: Plan, pick: Pick) -> list[dict[str, JsonValue]]:
-    """The Encounters of the plan's kind that start in the window (and, for an emergency admission, name the source)."""
-    parts = [f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + plan.stay)}"]
+def read_visits(plan: Plan, pick: Pick) -> str:
+    """The extra condition that selects the Encounters of the plan's kind that start in the window (and, for an emergency
+    admission, name the source)."""
+    parts = []
     if pick.window:
         parts += [
             f"@.resource.period.start >= {quote(pick.window[0])}",
@@ -753,45 +842,54 @@ def read_visits(built: Retriever, plan: Plan, pick: Pick) -> list[dict[str, Json
         ]
     if plan.admitted_from:
         parts.append(f"@.resource.hospitalization.admitSource.coding[0].code=={quote(plan.admitted_from)}")
-    return read_encounters(built, " && ".join(parts))
+    return "".join(f" && {part}" for part in parts)
 
 
-def ask_visit(built: Retriever, plan: Plan) -> object:
+def ask_visit(built: Retriever, plan: Plan) -> Reply:
     """A question about the hospital or the ICU stay: an Encounter found by a JSONPath on its own `period`, which the
-    place `Period.start` cannot name (it is also the start of every location period inside the Encounter)."""
+    place `Period.start` cannot name (it is also the start of every location period inside the Encounter). The visits are
+    counted by `aggregate`; their times and priority are what a search shows of them, and the script orders them."""
     pick = plan.picks[0]
-    visits = read_visits(built, plan, pick)
-    if plan.field == "count":
-        return len(visits)
-    if plan.field == "exists":
-        return bool(visits)
+    extra = read_visits(plan, pick)
+    if plan.field in ("count", "exists"):
+        condition = f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + plan.stay)}{extra}"
+        units = built.aggregate(jsonpath=path(condition)).units
+        return Reply(units if plan.field == "count" else units > 0)
+    visits = read_stays(built, plan.stay, extra)
     if plan.field == "list":
-        return [normalise(read_period(each, "start")) for each in visits]
+        return Reply([normalise(read_period(each, "start")) for each in visits])
     key = "end" if plan.field == "end" else "start"
     ordered = sorted(visits, key=lambda each: read_period(each, key))
     if pick.nth is None or len(ordered) <= pick.nth[1]:
-        return None
+        return Reply(None, is_scripted=True)
     chosen = (ordered[::-1] if pick.nth[0] else ordered)[pick.nth[1]]
     if plan.field == "type":
         priority = chosen.get("priority")
         coding = priority["coding"][0] if isinstance(priority, dict) else {}
-        return coding.get("display")
+        return Reply(coding.get("display"), is_scripted=True)
     if plan.field == "length":
         begin, finish = (datetime.fromisoformat(read_period(chosen, name)) for name in ("start", "end"))
-        return (finish - begin).total_seconds() / 86400
-    return normalise(read_period(chosen, key))
+        return Reply((finish - begin).total_seconds() / 86400, is_scripted=True)
+    return Reply(normalise(read_period(chosen, key)), is_scripted=True)
 
 
-def ask(built: Retriever, plan: Plan, *, is_one_path: bool = False) -> object:
-    """The plan as calls on the built retriever; a change or a comparison asks two values, each by the plan's own call."""
+def ask(built: Retriever, plan: Plan, *, is_one_path: bool = False) -> Reply:
+    """The plan as calls on the built retriever; a change or a comparison asks two values, each by the plan's own call,
+    and the script subtracts or compares them. A pick in a visit chooses the visit from the visits a search shows."""
     if plan.kind == "visit":
         return ask_visit(built, plan)
     if plan.kind in ("change", "compare"):
         first, second = (ask_pick(built, plan, pick, "value", is_one_path=is_one_path) for pick in plan.picks)
         if not isinstance(first, int | float) or not isinstance(second, int | float):
-            return None
-        return first - second if plan.kind == "change" else (first > second if plan.operator == ">" else first < second)
-    return ask_pick(built, plan, plan.picks[0], plan.kind, is_one_path=is_one_path)
+            return Reply(None, is_scripted=True)
+        answer = (
+            first - second if plan.kind == "change" else (first > second if plan.operator == ">" else first < second)
+        )
+        return Reply(answer, is_scripted=True)
+    return Reply(
+        ask_pick(built, plan, plan.picks[0], plan.kind, is_one_path=is_one_path),
+        is_scripted=any(each.visit for each in plan.picks),
+    )
 
 
 def bundle(resources: Sequence[dict[str, JsonValue]], path: Path) -> Path:
@@ -840,10 +938,12 @@ def run(
                 }
             continue
         for question, plan in planned:
-            is_plain = plan.kind != "visit" and not any(pick.visit for pick in plan.picks)
-            expected = gold(resources, plan) if is_plain and plan.kind in GOLD_KINDS else None
+            # the gold selects by a display, which a drug's name is not
+            has_gold = plan.kind in GOLD_KINDS and plan.family != FAMILIES["prescriptions"]
+            has_gold = has_gold and plan.kind != "visit" and not any(pick.visit for pick in plan.picks)
+            expected = gold(resources, plan) if has_gold else None
             try:
-                product = ask(built, plan)
+                reply = ask(built, plan)
             except ValueError as error:  # a call the core refuses is a wrong answer, with its message
                 yield {
                     "id": question.id,
@@ -856,19 +956,22 @@ def run(
             row: dict[str, str | bool] = {
                 "id": question.id,
                 "template": question.template,
-                "bucket": "right" if is_answer(question.answer, str(product)) else "wrong",
+                "bucket": "right" if is_answer(question.answer, str(reply.value)) else "wrong",
                 "reason": "",
                 "kind": plan.kind,
+                "is_scripted": reply.is_scripted,
             }
-            if plan.kind in GOLD_KINDS and is_plain:
-                row["is_script_gold"] = is_same(product, expected)
+            if has_gold:
+                row["is_script_gold"] = is_same(reply.value, expected)
                 row["gold_is_benchmark"] = agrees(expected, question.answer)
             if row["bucket"] == "wrong" and plan.kind in READS_QUANTITIES:
                 try:
-                    again = ask(built, plan, is_one_path=True)
-                    row["is_right_on_one_path"] = is_answer(question.answer, str(again))
-                except ValueError:
+                    row["is_right_on_one_path"] = is_answer(
+                        question.answer, str(ask(built, plan, is_one_path=True).value)
+                    )
+                except ValueError as error:  # a re-ask the core refuses is not right, and says why
                     row["is_right_on_one_path"] = False
+                    row["one_path_error"] = str(error)[:120]
             yield row
         (work / f"{patient}.json").unlink()
 
@@ -920,13 +1023,18 @@ def summarise(rows: Sequence[dict[str, str | bool]], questions: Sequence[Questio
     gold = [row for row in bucket.values() if "is_script_gold" in row]
     on_gold = sum(bool(row["is_script_gold"]) for row in gold)
     joined = sum(bool(row.get("is_right_on_one_path")) for row in bucket.values())
+    again = [row for row in bucket.values() if "is_right_on_one_path" in row]
+    refused_again = [row for row in again if "one_path_error" in row]
+    right = [row for row in bucket.values() if row["bucket"] == "right"]
+    scripted = [row for row in right if row.get("is_scripted")]
     ceiling = total["right"] + total["wrong"] + total["not translated"]
     lines += [
         f"share expressed (not 'not expressed') {expressed / len(questions):.4f}",
         f"share expressed and answered right, against the benchmark's own answer {total['right'] / len(questions):.4f}",
         f"right of the {len(asked)} asked, against the benchmark's own answer {total['right'] / max(1, len(asked)):.4f}",
         f"ceiling if every not-translated question were right {ceiling / len(questions):.4f}",
-        f"wrong answers that are right when the same call takes the values of one path only {joined}",
+        f"wrong answers right when the same call takes one path only {joined} (of {len(again)} asked again, {len(refused_again)} raised)",
+        f"right answers that needed the script to order, choose, compare or subtract {len(scripted)} of {len(right)}",
         f"beside it: of the {len(gold)} asked with a gold from the raw resources, the product gives it in {on_gold}",
     ]
     agree = [row for row in bucket.values() if "gold_is_benchmark" in row]
