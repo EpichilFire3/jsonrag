@@ -2,8 +2,8 @@
 
 Phase 1 follow-up, November 2026. Record:
 [`experiments/phase_1/P1-embed-followup/`](../../experiments/phase_1/P1-embed-followup/) (the verdict is `verdict.md`,
-the consolidated write-up `RECORD.md`, the decision `DECISION.md`; every file is pinned by sha256 in `PROVENANCE.md`).
-It follows [P1-retrieval](p1-retrieval.md).
+the consolidated write-up `RECORD.md`, the decision `DECISION.md`; `PROVENANCE.md` lists a sha256 for 33 files: those
+under `harness/` and `arms/` and the top-level files, not the per-query and log files under `results/`). It follows [P1-retrieval](p1-retrieval.md).
 
 ## Question
 

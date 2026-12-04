@@ -1,7 +1,8 @@
 # P0-embed-screen: does the embedding model change which chunk unit wins?
 
 Phase 0, November 2026. Record: [`experiments/phase_0/P0-embed-screen/`](../../experiments/phase_0/P0-embed-screen/)
-(verdict in `verdict.md`, the Gate 2 decision in `DECISION.md`, every file pinned by sha256 in `PROVENANCE.md`).
+(verdict in `verdict.md`, the Gate 2 decision in `DECISION.md`; `PROVENANCE.md` lists a sha256 for each of the other 34
+files, not for `DECISION.md`).
 
 ## Question
 

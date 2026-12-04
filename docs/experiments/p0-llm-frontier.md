@@ -1,7 +1,8 @@
 # P0-llm-frontier: does a frontier model agree with the carried open models?
 
 Phase 0, November 2026. Record: [`experiments/phase_0/P0-llm-frontier/`](../../experiments/phase_0/P0-llm-frontier/)
-(verdict in `verdict.md`, decision in `DECISION.md`, every file pinned by sha256 in `PROVENANCE.md`).
+(verdict in `verdict.md`, decision in `DECISION.md`; `PROVENANCE.md` lists a sha256 for each of the other 24 files, not
+for `DECISION.md`).
 
 ## Question
 
@@ -12,8 +13,8 @@ respond to the same two assembly choices the same way, or would the later phases
 
 One pass of the same 200 calls on the same harness as the screen: 40 W-GURU tasks under five renders, reasoning off,
 default sampling. The first attempt with Claude Sonnet 5.5 ended at no cost because OpenRouter makes its reasoning
-mandatory; the card was revised to Sonnet 5 and approved again. The metrics and the rule are the screen's: C1 (stub minus
-pointers) and C2 (compact minus pretty), against the carried DeepSeek and Gemma rows, with a 3-point margin.
+mandatory; the card was revised to Sonnet 5 and approved again. The metrics and the rule are the screen's: C1 (the
+record's "stub", the full inlining of every local reference, minus pointers) and C2 (compact minus pretty), against the carried DeepSeek and Gemma rows, with a 3-point margin.
 
 ## Result
 

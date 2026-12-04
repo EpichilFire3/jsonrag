@@ -20,7 +20,8 @@ text-embedding-3-large vectors ([P1-embed-followup](p1-embed-followup.md)); list
 ([P2-assembly](p2-assembly.md)). A screen of 150 tasks (75 on W-GURU, 75 on W-BIG) ran on DeepSeek V4.1 Flash and
 gpt-oss-20b to eliminate cells; a converge stage of 200 tasks (100 and 100) ran the survivors on DeepSeek, Gemma 4 31B and
 gpt-oss-20b. Tasks were drawn once and frozen before the run, and success is read from a grader on the final reply.
-Logged spend: USD 2.40 of an USD 8.50 cap.
+Spend: USD 2.40 in the cost log against an USD 8.50 cap, plus USD 0.67 for the Gemma calls, which were billed to a
+separate key outside that log (the hybrid follow-up added USD 0.39 logged and USD 0.66 on that key).
 
 ## Result
 
@@ -43,7 +44,10 @@ W-REST queries were eligible as agent tasks.
 
 ## What it changed
 
-The integration that ships follows the layout P3 measured: the Context is placed before the task in the user message,
-the default preset is hybrid (the Context plus the four measured tools), the reply is read through the repair parser, and
-tool calls are capped at 15 per turn. A quoted P3 score carries its limits: it measured OpenAPI descriptions, in P3's own
-loop, with a different wording of the hint.
+In the product, P3 settled the default agent preset as hybrid (`preset="hybrid"` in `tools.py`: the Context plus the
+measured tools), gave the measured tools their specifications there, and supplied the repair parser,
+`jsonrag.repair.read_reply`, a copy of the experiment's reader. The layout P3 measured, for the LangChain integration
+to carry, is the Context placed before the task in the user message and a limit on tool calls (15 per task in the
+experiment, 8 in its analysis). The reply is read with the repair parser only when the caller names a
+reply key; with none, nothing is read. A quoted P3 score carries its limits: it measured OpenAPI descriptions, in P3's own loop, with a different
+wording of the hint.
