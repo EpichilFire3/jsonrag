@@ -275,8 +275,9 @@ def read_present(patients: Path) -> Present:
     return Present(frozenset(types), frozenset(open_visit))
 
 
-def classify(question: Question, present: Present) -> Plan:
-    """The plan of a question. Raises NotExpressed, with a reason of one of the three kinds, or NotScripted."""
+def refuse_unexpressed(question: Question, present: Present) -> None:
+    """Raises NotExpressed when the question needs a record the patient's document lacks or a function the product does
+    not have."""
     text = question.text
     if (question.table == "transfers" or "careunit" in text) and "Location" not in present.types:
         raise NotExpressed(
@@ -296,6 +297,12 @@ def classify(question: Question, present: Present) -> Plan:
             "a function the product does not have: a group by calendar day, month or year, which the group of "
             "`aggregate` (the distinct values of a key) cannot make"
         )
+
+
+def classify(question: Question, present: Present) -> Plan:
+    """The plan of a question. Raises NotExpressed, with a reason of one of the three kinds, or NotScripted."""
+    refuse_unexpressed(question, present)
+    text = question.text
     if question.table in ("admissions", "icustays"):
         return classify_visit(question)
     family = FAMILIES[question.table]
