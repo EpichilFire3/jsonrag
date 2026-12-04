@@ -44,13 +44,13 @@ import numpy as np
 from pydantic import JsonValue
 
 from jsonrag.loader import LoadError
-from jsonrag.mapping import Mapping, load_mapping
+from jsonrag.mapping import load_mapping
 from jsonrag.pointers import resolve
 from jsonrag.protocols import InputMode
 from jsonrag.retriever import Retriever
 from jsonrag.search_arguments import SearchRefused
 from jsonrag.validation import DocumentRefused
-from jsonrag_eval.scripted_questions import NotExpressed, make_class, require_fields
+from jsonrag_eval.scripted_questions import NotExpressed, make_class
 
 PROFILES = "http://mimic.mit.edu/fhir/mimic/StructureDefinition/"
 Bucket = Literal["not expressed", "not translated", "refused", "right", "wrong"]
@@ -256,15 +256,6 @@ def read_present(patients: Path) -> Present:
             if resource["resourceType"] == "Encounter" and not (isinstance(period, dict) and period.get("end")):
                 open_visit.add(path.stem)
     return Present(frozenset(types), frozenset(open_visit))
-
-
-def needs_links(mapping: Mapping, why: str) -> None:
-    """The field a question needs is a link: NotExpressed while the mapping holds none, else the question is not translated."""
-    try:
-        require_fields(mapping, "links")
-    except NotExpressed as refusal:
-        raise NotExpressed(f"{refusal}: {why}") from refusal
-    raise NotScripted(f"links are declared and this script does not read them: {why}")
 
 
 def classify(question: Question, present: Present) -> Plan:
@@ -818,7 +809,6 @@ READS_QUANTITIES = ("total", "agg", "value", "extreme", "change", "compare")
 
 def run(
     questions: Sequence[Question],
-    mapping: Mapping,
     cls: type[Retriever],
     patients: Path,
     work: Path,
@@ -973,8 +963,7 @@ def main() -> None:
     if not patients.exists():
         patients.mkdir(parents=True)
         split_demo(arguments.zip, patients)
-    mapping = load_mapping(arguments.mapping)
-    cls = make_class(arguments.metaschema, mapping)
+    cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
     index, count = map(int, arguments.shard.split("/"))
     every = read_questions(arguments.questions)
     mine = set(sorted({question.patient for question in every})[index::count])
@@ -982,7 +971,7 @@ def main() -> None:
     arguments.output.mkdir(parents=True, exist_ok=True)
     present = read_present(patients)
     with (arguments.output / f"rows.{index}.jsonl").open("a") as out:
-        for row in run(questions, mapping, cls, patients, arguments.work, present, arguments.max_units):
+        for row in run(questions, cls, patients, arguments.work, present, arguments.max_units):
             out.write(json.dumps(row) + "\n")
             out.flush()
 
