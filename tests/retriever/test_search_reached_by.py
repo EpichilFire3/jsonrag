@@ -1,5 +1,4 @@
-"""A hit outside every operation names the operations that reach it, and no other, whatever the references pass through
-(core-promotion spec, requirement 21).
+"""A hit outside every operation names the operations that reach it, and no other, whatever the references pass through.
 
 In DEPOT each of two operations has a shared request body of its own, and each body refers to a schema of its own. The
 path /crates/{id} gives both its operations one shared parameter, which refers to a third schema.

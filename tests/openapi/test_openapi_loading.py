@@ -3,8 +3,7 @@ line and column kept, so a unit record built from YAML carries the position of i
 built from JSON a null position; unparseable input refused naming the document; a YAML value with no
 JSON form kept as its string form with a `yaml.not_json` warning, the document not refused; caps on
 bytes, nesting depth, unit count and YAML alias expansions refused with a typed error naming the
-document and the cap, the alias cap defaulting to 10,000 (.spec/p1-harness-core.md, requirements 1,
-33 and 34; ticket criteria 1 and 9).
+document and the cap, the alias cap defaulting to 10,000.
 
 Positions are 1-based. A unit's root is the value under its key, so a block mapping's position is
 its first nested key's, not the key that names the unit; the spec card's is the document's first

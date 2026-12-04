@@ -1,8 +1,8 @@
-"""The real-data tier (.epf3/spec/test-suite-debloat.md, requirements 1, 2, 4 and 20), run in-process by pytest's own
-plugin tester over a sample module holding one test of each combination of the tier's marker and another marker.
+"""The real-data tier, run in-process by pytest's own plugin tester over a sample module holding one test of each
+combination of the tier's marker and another marker.
 
-A `realdata` test that a run selects is reported deselected and never executes, whichever way it was selected; the sample's
-real-data tests fail when they run, so a test that ran shows as a failure, not as a missing pass."""
+Without `--realdata`, a `realdata` test is reported deselected and never executes, whichever way it was selected;
+the sample's real-data tests fail when they run, so a test that ran shows as a failure, not as a missing pass."""
 
 import pytest
 

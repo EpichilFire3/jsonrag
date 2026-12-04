@@ -2,8 +2,7 @@
 definitions included), reusable parameter and reusable response plus one spec card; ids that are
 the document URI plus an RFC 6901 pointer into the original document, with the display name apart;
 empty containers kept as leaves; path-level parameters and servers inherited by operations under
-OpenAPI's override rule; and the family's key sets read as data (.spec/p1-harness-core.md, requirements 2 to 6; ticket criteria 2, 3
-and 4).
+OpenAPI's override rule; and the family's key sets read as data.
 
 Leaf classes follow the key sets the adapter serves: a leaf whose nearest object key is a filterable
 key is held in `filterable` with class F, an embeddable key in `text` with class T, any other key in

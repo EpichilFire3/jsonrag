@@ -1,5 +1,4 @@
-"""Shared by the LangChain integration's tests: a stand-in retriever, a fake chat model and two small OpenAPI documents
-(MVP spec, Technical constraints).
+"""Shared by the LangChain integration's tests: a stand-in retriever, a fake chat model and two small OpenAPI documents.
 
 The stand-in has the four members an integration may reach and no other, tool names and argument names that no shipped
 retriever has, and pointers of the form `<document>#<pointer>`. It hands out copies of its specs, so a test compares

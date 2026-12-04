@@ -1,11 +1,10 @@
 """recursive-json is stock LangChain RecursiveJsonSplitter with convert_lists on, a maximum chunk size of W
 o200k_base tokens and LangChain's own minimum chunk size for that maximum. No pass re-cuts its chunks, and
-chunks over W are counted for the runner to report (orchestrator ruling R18a, amending criterion 2). Each
-chunk becomes a hit covering the minimal set of pointers its key paths cover, every pointer resolving (RFC
-6901) in the original document. A top-level list is split as LangChain splits it with convert_lists on, as
-an object keyed by index; a scalar or null document has no keys to split at and is refused. It reads no
-unit graph, and every hit validates against the hit data contract
-(.spec/p1-retrieval-build.md, Behaviour 3 and 8; ticket criteria 2, 4, 5, 6 and 7).
+chunks over W are left whole and counted for the runner to report. Each chunk becomes a hit covering the
+minimal set of pointers its key paths cover, every pointer resolving (RFC 6901) in the original document. A
+top-level list is split as LangChain splits it with convert_lists on, as an object keyed by index; a scalar
+or null document has no keys to split at and is refused. It reads no unit graph, and every hit validates
+against the hit data contract.
 
 A chunk's size is the o200k_base count of its hit's text, the text the model receives. Each long text is n
 words of "hello", n o200k_base tokens whatever the JSON around it; key names and punctuation are bounded,
@@ -186,7 +185,7 @@ def test_recursive_json_refuses_a_scalar_or_null_document(document):
 
 
 def test_recursive_json_chunks_a_plain_document_no_unit_graph_describes():
-    # Criterion 6: split_recursive_json takes only a name, the parsed document and a size, and no unit graph
-    # can be built from this document, nor is one passed.
+    # split_recursive_json takes only a name, the parsed document and a size, and no unit graph can be built
+    # from this document, nor is one passed.
     hits = split_recursive_json("inventory.json", INVENTORY, MAXIMUM)
     assert sorted(sorted(hit.pointers) for hit in hits) == [["/entries/0"], ["/entries/1", "/kind"]]

@@ -1,11 +1,10 @@
-"""A 200 reply whose first choice carries no message is an error payload (.spec/p2-assembly-card.md,
-Addendum 2 Failure 54; ticket #72 criterion 3). It is retried under requirement 35, for up to 8 attempts,
-and the cost of each billed attempt is logged exactly once, so these attempts count toward the spend cap
-(the orchestrator's ruling reads criterion 3's "at most once" as requirement 54's "exactly once").
+"""A 200 reply whose first choice carries no message is an error payload, not an answer. It is retried like any
+other transient failure, for up to 8 attempts, and the cost of each billed attempt is logged exactly once, so
+these attempts count toward the spend cap.
 
-"Carries no message" is the first choice's message key absent or null (ledger ruling 6); an empty message
-object and an empty choices list are not settled by the spec and are not cases here. Each message-less
-reply is billed: it carries usage.cost, as a provider that charged for the attempt sends it.
+"Carries no message" is the first choice's message key absent or null; an empty message object and an empty
+choices list are not cases here. Each message-less reply is billed: it carries usage.cost, as a provider that
+charged for the attempt sends it.
 
 Answers come from the provider stub in tests/conftest.py, scripted per attempt, and the cost log is read
 back as the tab-separated file it is published as, by its header's columns. Costs are binary-exact.

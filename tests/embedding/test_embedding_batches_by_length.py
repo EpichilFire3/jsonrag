@@ -1,16 +1,16 @@
 """The local embedder embeds its texts in batches of similar length and gives the rows back in the order the texts were
-given (ticket #127, CORE-08; core-promotion spec, Technical constraints, the cold-cache build budget).
+given. A batch is padded to its longest text, so texts of similar length share a batch with little padding to embed.
 
 The seam is LocalEmbedder.embed. The batches the model sees are read at the onnxruntime session, the third-party
 boundary: a recorder passes every call on to the real session, so the vectors stay real. A text's length is its count of
-tokens, the unit the ticket measures in: the ones in its attention mask row.
+tokens: the ones in its attention mask row.
 
 Every length is hand-derived from the model's WordPiece tokenizer: each word, single letter and number below 100 used
 here is one token, and [CLS] and [SEP] add two. The three kinds of text are 6, 13 and 23 tokens long, and the 6-token
 kind has more characters than the 13-token kind, so an order by characters is not an order by length. There are 15 of
 each, 45 texts in all: more than one batch of the embedder's 32 and no more than that needs, since every text is also
-embedded alone (generalization spec, Addendum 2, Behaviour 65). The texts after the first 32 are 13, of all three kinds in
-the order given, so batches taken in that order overlap in length.
+embedded alone. The texts after the first 32 are 13, of all three kinds in the order given, so batches taken in that
+order overlap in length.
 """
 
 from itertools import pairwise
@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-# The ticket's bound for a row to equal the vector its text gets alone.
+# The largest difference per value at which a row still counts as the vector its text gets alone.
 SAME_VECTOR = 1e-5
 
 # Short and long texts alternate, as a build's view texts do.

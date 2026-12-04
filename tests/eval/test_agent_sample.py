@@ -1,10 +1,9 @@
 """The sample of the agent run: 300 questions in proportion to their templates, in an order fixed from a seed before the
-run, written as ids and read back unchanged so the order never moves after a paid call (generalization spec,
-Behaviour 32; ticket criterion 5).
+run, written as ids and read back unchanged so the order never moves after a paid call.
 
 Each template gets its share of the count; the floors are taken first and the largest remainders take the leftover. The
 shares below are worked by hand from the template sizes. Question texts carry a marker so the sample file can be read for
-any text it should not hold. read_sample takes no count: it draws the 300 of Behaviour 32 (ledger ruling).
+any text it should not hold. read_sample takes no count: it always draws 300.
 """
 
 from collections import Counter

@@ -1,6 +1,5 @@
-"""Each attempt of a pinned call has a wall-clock deadline (.spec/p2-assembly-card.md, Addendum 8 requirement 71,
-Failure 39; implementer ruling: an attempt past its deadline is a transport error, retried, and after 8 attempts the
-run pauses).
+"""Each attempt of a pinned call has a wall-clock deadline. An attempt past its deadline counts as a transport error:
+it is retried, and after 8 such attempts the run pauses.
 
 A reply that trickles in cannot hold an attempt open without end. The trickling reply here comes from the shared
 loopback wire-fault endpoint (tests/wire_faults.py, built through the `faulty_endpoint` fixture): it answers 200 with a
@@ -26,7 +25,7 @@ OPEN_WORKLOAD = "w-guru"
 DEEPSEEK = "deepseek/deepseek-v4.1-flash"
 QUESTION = [ChatMessage(role="user", content="Which operation lists the pets?")]
 SHORT_DEADLINE = 0.1
-# Requirement 39: a call that fails on every attempt makes 8 of them.
+# A call that fails on every attempt makes 8 of them.
 ATTEMPTS = 8
 TRICKLE_HEAD = (
     b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1000000000000\r\nConnection: close\r\n\r\n"

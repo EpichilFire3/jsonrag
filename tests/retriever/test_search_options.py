@@ -1,5 +1,4 @@
-"""Search options and list_values say what a document offers direct search (core-promotion spec, requirements 23, 25, 40,
-50, 57, 63 and 66)."""
+"""Search options and list_values say what a document offers direct search."""
 
 import json
 
@@ -80,7 +79,7 @@ def test_declared_key_is_not_among_the_document_keys(office):
 
 
 def test_datatypes_of_both_vocabularies_are_listed(office):
-    # No source names the two vocabularies' keys; the payload one is the one that holds a format.
+    # The test does not rely on the two vocabularies' names: the payload one is the one that holds a format.
     metaschema, payload = sorted(office.search_options().datatypes.values(), key=lambda types: "int64" in types)
     assert sorted(payload) == ["date", "int64", "integer", "string"]
     assert ({"array", "boolean", "object", "string"} <= set(metaschema), "date" in metaschema) == (True, False)

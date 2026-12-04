@@ -1,8 +1,7 @@
 """The embedding cache's one on-disk format, which the local embedder, the HTTP embedder and the GPU
 cache filler all write: numpy shards plus one JSONL manifest per model revision, each manifest line
 an embedding cache entry carrying that contract's schema_version, in a directory outside version
-control that the cache is given and writes nothing outside of (.spec/p1-harness-core.md,
-requirement 18; ticket criterion 6).
+control that the cache is given and writes nothing outside of.
 
 A revision's manifest and shards share one directory, so a manifest line's shard is read from the
 manifest's own directory. A directory inside a git checkout that does not ignore it is under version

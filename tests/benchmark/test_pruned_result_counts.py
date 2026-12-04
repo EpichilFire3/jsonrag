@@ -1,10 +1,10 @@
-"""How many results of a list are pruned to their cap (core-promotion spec, Verification and Addendum 2).
+"""How many results of a list are pruned to their cap.
 
 The seam is count_pruned of scripts/benchmark.py. A text of n words of "hello" is n o200k_base tokens. With no budget
-the list budget is 8,000 tokens (requirement 13), and the results go in rank order, each up to its cap (requirement 14).
-A result over the 4,000-token cap is pruned only when its share, or the budget left, is at least that cap (requirement
-48); otherwise it is sent as a stub. So the case of two pruned results ranks two over-cap units alone: the first spends
-the cap, and the 4,000 tokens left are still at least the cap.
+the list budget is 8,000 tokens, and the results go in rank order, each up to its cap. A result over the 4,000-token cap
+is pruned only when its share, or the budget left, is at least that cap; otherwise it is sent as a stub. So the case of
+two pruned results ranks two over-cap units alone: the first spends the cap, and the 4,000 tokens left are still at
+least the cap.
 """
 
 import pytest

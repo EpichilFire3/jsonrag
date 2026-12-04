@@ -1,5 +1,4 @@
-"""A document whose only errors are coercible is built, and each coercion is a diagnostic (core-promotion spec,
-requirements 4, 5, 6, 40, 44 and 45).
+"""A document whose only errors are coercible is built, and each coercion is a diagnostic.
 
 The two coercions are a lossless conversion to the type the metaschema expects and the omission of a key it does not
 allow. Pointers address the document as its author wrote it.

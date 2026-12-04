@@ -1,16 +1,15 @@
 """What a run writes when it ends. A scratch run writes no result table, manifest or verdict, from
 any tree. A recorded run writes the result tables of the cells that finished and its manifest,
 whether it completed, was partial or was stopped, and never a verdict file: VERDICT.md is written
-after the R analysis, by the P1 member, and only for a complete run (.spec/p1-harness-core.md,
-requirements 24, 25, 40 and 42; .spec/p1-retrieval-build.md, requirement 14 and Data flow step 9;
-ticket #34).
+after the R analysis, by the experiment's own package, and only for a complete run.
 
 A scratch run is finished without a permit. A recorded run is finished with a RunPermit built here,
-because check_recordable refuses every repository while the frozen tier is at 0.x.
+so these tests exercise finish_run alone; the start check that grants a permit is tested in
+tests/runs/test_recorded_run_gate.py.
 
-The spec names no file, so what a run wrote is found by content anywhere under its directory: a
-table by its text, the manifest as whatever RunManifest's reader accepts. A verdict file is found
-by name: any file under the directory whose name contains "verdict", in any case.
+No file name is fixed for a table or a manifest, so what a run wrote is found by content
+anywhere under its directory: a table by its text, the manifest as whatever RunManifest's reader
+accepts. A verdict file is found by name: any file under the directory whose name contains "verdict", in any case.
 """
 
 from operator import methodcaller

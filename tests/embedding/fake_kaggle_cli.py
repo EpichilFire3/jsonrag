@@ -1,5 +1,4 @@
-"""A stand-in for the Kaggle command line, the GPU cache filler's one external boundary
-(.spec/p1-harness-core.md, requirement 27).
+"""A stand-in for the Kaggle command line, the GPU cache filler's one external boundary.
 
 A test builds the filler with `cli=(sys.executable, <this file>, <kaggle root>)`, and the filler
 appends the Kaggle arguments after that prefix. <kaggle root> is a directory in the test's temporary

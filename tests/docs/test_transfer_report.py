@@ -1,13 +1,10 @@
 """The transfer report, docs/research/generalization/transfer-report.md: pass or fail for each format, one line each,
-the mapping fields that needed hand edits, and for each OpenAPI finding whether it held, did not, or was not tested
-(generalization spec, Behaviour 29 to 33 and Addendum 1 requirements 47 and 49; ticket criteria 1, 4 and 6, and the
-Demo: "five formats, one line each, and the list of findings").
+the mapping fields that needed hand edits, and for each OpenAPI finding whether it held, did not, or was not tested.
 
-No source gives the report's words. What is read is the markers the ticket and the spec name, in any case: the five
-formats (Postman, FHIR, SBOM or CycloneDX, SARIF, CRDs; ledger ruling), the verdict words pass and fail, the finding
-verdicts the ticket quotes (held, did not, not tested), the three re-tested findings by their subject (hybrid,
-breadcrumb, views), hand edits, recall@10, the 2,931 questions and component schemas. The numbers the report gives are
-measured by the real-data runs and are not read.
+The report is free to choose its words. What is read is markers, in any case: the five formats (Postman, FHIR, SBOM or
+CycloneDX, SARIF, CRDs), the verdict words pass and fail, the finding verdicts (held, did not, not tested), the three
+re-tested findings by their subject (hybrid, breadcrumb, views), hand edits, recall@10, the 2,931 questions and
+component schemas. The numbers the report gives are measured by the real-data runs and are not read.
 """
 
 import re
@@ -17,8 +14,7 @@ import pytest
 
 REPORT = Path(__file__).resolve().parents[2] / "docs" / "research" / "generalization" / "transfer-report.md"
 FORMAT_VERDICT = r"\b(pass|passes|passed|fail|fails|failed)\b"
-# The computed-answer formats of requirement 30 are #139's: the dispatch authority of this ticket (ledger, Round 1)
-# quotes "cite its results when they exist at your final head, and say "not available at this head" otherwise".
+# The line of SBOM, SARIF or CRDs gives a verdict, or says "not available at this head" when it has no result.
 CITED_VERDICT = r"\b(pass|passes|passed|fail|fails|failed)\b|\bnot available at this head\b"
 FINDING_VERDICT = r"\b(held|did not|not tested)\b"
 

@@ -1,6 +1,5 @@
-"""Shared by the run-control tests (.epf3/spec/p3-agent-card.md, requirements 37, 40, 41, 46, 47 and 51; Addendum 1,
-requirement 70): a clock the test sets, the drift check's arrangement, the injected run-start checks and one long
-step.
+"""Shared by the run-control tests: a clock the test sets, the drift check's arrangement, the injected run-start
+checks and one long step.
 
 The clock reads whatever the test last set, in seconds, so no test waits for time to pass. The stage limits, the
 preflight and the run-start checks take it through their `clock` keyword, the one boundary of time the surface
@@ -10,7 +9,7 @@ The drift check's arrangement is a 3-large embedder at the endpoint's name and a
 directory. The embedder is the external boundary (jsonrag.protocols.Embedder): it answers each text with the row the
 test gives as the re-embedding, so the test decides which texts moved. The cache is the product's own
 FileEmbeddingCache, filled through its public put under make_cache_key with the rows the test gives as cached. Its
-revision is "openrouter-api", the name the card says the cache key carries in place of an immutable revision.
+revision is "openrouter-api", the name the cache key carries in place of an immutable revision.
 """
 
 from types import SimpleNamespace

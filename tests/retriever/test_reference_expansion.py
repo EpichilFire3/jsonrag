@@ -1,4 +1,4 @@
-"""How a walk over references expands them: the revisit rule (core-promotion spec, requirements 8 and 39).
+"""How a walk over references expands them: the revisit rule.
 
 A target is inlined once per unit. A reference back to a target on the current path is marked $circular, one to a target
 inlined elsewhere $seen, and one the walk does not follow is left as written.

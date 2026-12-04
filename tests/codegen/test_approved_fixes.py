@@ -1,6 +1,5 @@
 """The caller passes the fixes they approve to the constructor, which applies those and no others, records each
-application as a diagnostic, and refuses with whatever failures are left; a bad fix raises FixRefused naming it
-(generalization spec, behaviour 16 and 17, failure 37).
+application as a diagnostic, and refuses with whatever failures are left; a bad fix raises FixRefused naming it.
 
 A fix is always one a refusal proposed, so its kind is the product's own; the test that needs a kind outside the list
 copies a proposed fix as a mapping with another kind, so the constructor is what refuses it.

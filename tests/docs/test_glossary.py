@@ -1,6 +1,5 @@
-"""The glossary, docs/CONTEXT.md, has an entry for each term of the code that ticket #130 names (core-promotion spec,
-Addendum 11, Verification). An entry is written `**Term.** text`. No source gives the words of an entry, so only its
-presence and that it has a text are read.
+"""The glossary, docs/CONTEXT.md, has one entry for each of the retriever's terms listed below. An entry is written
+`**Term.** text`. An entry is free to choose its words, so only its presence and that it has a text are read.
 """
 
 import re

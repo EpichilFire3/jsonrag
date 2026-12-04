@@ -1,8 +1,8 @@
 """Small OpenAPI 3.0 documents for the document-set tests, the files that hold them, and a class whose mapping
-recognises its documents (generalization spec, Behaviour 13 and 14).
+recognises its documents.
 
 A test makes the test's directory its working directory, so a file written here is given as `specs/<name>`, which is
-also the name the spec gives it: its path as the caller gave it.
+also the document's name in the set: its path as the caller gave it.
 
 The recognising class is the OpenAPI 3.0 class with the OpenAPI 3.0 mapping file plus a recognition, `x-kind` being
 `Pets`, so nothing in it names another format. A document of another kind is not an OpenAPI document at all, as a

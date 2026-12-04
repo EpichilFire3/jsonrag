@@ -1,5 +1,5 @@
 """Two limits of the view texts that are kept on purpose: the embedder, not the retriever, cuts a long text, and a parameter
-referenced outside the component sections is named like any other (core-promotion spec, requirement 83).
+referenced outside the component sections is named like any other.
 
 The texts are read from a recording embedder, the external boundary. Each view text holds a line of its operation's method
 and path.

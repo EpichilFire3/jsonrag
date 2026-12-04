@@ -5,7 +5,7 @@ A test changes the valid document at the places it is about, so every error in i
 is given as the keys and indexes that lead to it.
 
 Only the coercions are read from a retriever's diagnostics, because the unit graph's own diagnostics are in the same
-list (core-promotion spec, requirement 6).
+list.
 """
 
 import copy

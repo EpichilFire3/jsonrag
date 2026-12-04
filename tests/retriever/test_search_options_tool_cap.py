@@ -1,5 +1,5 @@
-"""The search_options tool's answer is at most 4,000 o200k_base tokens whichever part of it is long (core-promotion spec,
-requirement 70), and the sorts are still in it. A long list of ordinary keys is in test_schema_tool_options.py.
+"""The search_options tool's answer is at most 4,000 o200k_base tokens whichever part of it is long, and the sorts are
+still in it. A long list of ordinary keys is in test_schema_tool_options.py.
 
 Each word "hello" is one token, so either list written whole is over 5,000.
 """

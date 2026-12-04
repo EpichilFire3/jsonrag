@@ -1,6 +1,6 @@
-"""What the benchmark's report says of each workload, from counts given by hand (core-promotion spec, Verification and
-Addenda 1 and 2): the results pruned to their cap and the lists that hold one, and for W-SOC direct search's recall@10
-beside default matching and bm25-default, reported and not gated.
+"""What the benchmark's report says of each workload, from counts given by hand: the results pruned to their cap and the
+lists that hold one, and for W-SOC direct search's recall@10 beside default matching and bm25-default, reported and not
+gated.
 """
 
 import re

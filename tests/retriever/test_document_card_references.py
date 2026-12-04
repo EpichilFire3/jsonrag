@@ -1,8 +1,8 @@
-"""The document card reads a security scheme through its reference (core-promotion spec, requirement 81).
+"""The document card reads a security scheme through its reference.
 
 A scheme behind a reference is listed as the same scheme written in its place is. One whose reference ends nowhere is
-listed by its name alone, with no type after it. P3's card writes such a scheme with a type of None, so the card here
-differs from it by design (requirement 81 narrows requirement 15), and the Auth line is given as a literal.
+listed by its name alone, with no type after it. The agent experiment's card writes such a scheme with a type of None,
+so the card here differs from it by design, and the Auth line is given as a literal.
 """
 
 import json
@@ -50,7 +50,7 @@ def test_scheme_behind_a_reference_is_listed_as_its_target_is(schemes):
             "Auth: login, spare, base (apiKey)",
             id="leads-back",
         ),
-        # Only a reference that starts with # is one within the document (requirement 8).
+        # Only a reference that starts with # is one within the document.
         pytest.param(
             {"base": KEY, "key": {"$ref": "/components/securitySchemes/base"}},
             "Auth: base (apiKey), key",

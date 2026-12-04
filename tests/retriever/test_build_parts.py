@@ -1,5 +1,5 @@
-"""A build embeds its view texts in parts of at most 256 and writes each part to the vector cache before the next, so a build
-that is stopped loses one part (core-promotion spec, requirement 79).
+"""A build embeds its view texts in parts of at most 256 and writes each part to the vector cache before the next, so a
+build that is stopped loses one part.
 
 The embedder is the external boundary. One that raises part way through stands for a build that was stopped. 200 operations
 have three view texts each, which is at least three parts.

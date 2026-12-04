@@ -1,8 +1,8 @@
-"""A retriever loaded from a saved build answers every public call as the one that was saved, and loading builds nothing
-(MVP spec, Behaviour 20).
+"""A retriever loaded from a saved build answers every public call as the one that was saved, and loading builds
+nothing.
 
-The spec makes the saved retriever the oracle of the loaded one, so each case compares the two answers, and names a text
-the answer must hold, taken from the document, so two empty answers do not pass. The cases are one per public call, and
+The saved retriever is the oracle of the loaded one, so each case compares the two answers, and names a text the answer
+must hold, taken from the document, so two empty answers do not pass. The cases are one per public call, and
 a second of a call only where its arguments read another saved structure.
 
 The sets are of the bundled CRD class (an install stream with a document of another kind, which is skipped, and a file)
@@ -405,7 +405,7 @@ def test_load_refuses_a_budget_below_the_card_naming_its_tokens(saved_pets):
 
 
 def test_new_process_gets_the_same_context_from_the_file(saved_pets, tmp_path):
-    # The ticket's Demo.
+    # The new process is given the saved file and an empty cache directory, not the document.
     arguments = [str(Path(__file__).parent), str(saved_pets.path), str(tmp_path)]
     completed = subprocess.run(
         [sys.executable, "-c", LOAD_IN_A_NEW_PROCESS, *arguments], capture_output=True, text=True, check=False

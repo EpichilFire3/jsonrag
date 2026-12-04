@@ -1,6 +1,6 @@
-"""The hybrid ranking is weighted reciprocal rank fusion (core-promotion spec, requirements 11 and 42): a segment's score is
-0.75 / (60 + its dense rank) plus 0.25 / (60 + its bm25-ident rank), ranks from 1, and a segment that shares no token with
-the query takes no bm25-ident term. 60 is P1's constant.
+"""The hybrid ranking is weighted reciprocal rank fusion: a segment's score is 0.75 / (60 + its dense rank) plus
+0.25 / (60 + its bm25-ident rank), ranks from 1, and a segment that shares no token with the query takes no bm25-ident
+term. 60 is the constant of the retrieval experiment, whose own hybrid retriever the last test compares with.
 
 Five operations have both ranks known by hand. The embedder ranks them alder, birch, cedar, dogwood, elm. Every view has
 the same number of tokens in each operation, and the three query words are each in one operation's summary, so term

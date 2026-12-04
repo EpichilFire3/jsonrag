@@ -1,6 +1,6 @@
 """The behaviour contracts: typing.Protocol classes in two tiers, the retriever's inputs, the
 family-agnostic partition strategy, hits a baseline chunker emits directly, and the embedder's
-default asynchronous embed (.spec/p1-harness-core.md, requirements 12, 13 and 14)."""
+default asynchronous embed."""
 
 import asyncio
 import inspect

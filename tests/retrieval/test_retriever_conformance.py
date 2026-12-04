@@ -1,6 +1,5 @@
-"""Every variant passes the product package's conformance suite for its contract
-(.spec/p1-retrieval-build.md, Behaviour 8): each of the four retrievers passes the retriever suite
-(ticket criterion 9), over segments and over chunk hits.
+"""Every variant passes the product package's conformance suite for its contract: each of the four
+retrievers passes the retriever suite, over segments and over chunk hits.
 
 The suite indexes the sample entries, some holding a filterable value the others lack, and ranks
 them for each query over all, some and no candidates and under that value as each kind of filter

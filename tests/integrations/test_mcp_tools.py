@@ -1,5 +1,4 @@
-"""What a client of the MCP server sees: the tools, the answers of their calls and the instructions (MVP spec, Behaviour
-24 and 25, Failure 46, Addendum 1 requirements 57 and 60).
+"""What a client of the MCP server sees: the tools, the answers of their calls and the instructions.
 
 Each case goes through the SDK's own client, connected in this process to the server's list-tools and call-tool
 handlers.

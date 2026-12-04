@@ -1,7 +1,7 @@
 """How the MCP server starts: a load or a build by the content of its second argument, its flags, its usage text, and
-the starts it refuses (MVP spec, Behaviour 23 and 24, Failure 47 and 48, Addendum 1 requirement 58).
+the starts it refuses.
 
-The spec fixes what a line or an error says and not its wording, so a case looks for the spec's own words alone. The
+The tests check what a line or an error says and not its wording, so a case looks for a few key words alone. The
 document is PETS of tests/retriever/saved_build_fixtures.py: its default list is over 400 tokens.
 """
 

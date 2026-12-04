@@ -1,18 +1,18 @@
-"""A field of the real Prometheus CRD as `retrieve` ranks it (generalization spec, Behaviour 22): `spec.replicas` shows its
-path, type and description and not the rest of the CRD, and `get` on its pointer gives its subtree under the render cap.
-And the field units of the 10 CRDs of the Argo CD, cert-manager and Prometheus files, each CRD built alone: 10,227 in all,
-and every field of ApplicationSet, which has no description anywhere.
+"""A field of the real Prometheus CRD as `retrieve` ranks it: `spec.replicas` shows its path, type and description and
+not the rest of the CRD, and `get` on its pointer gives its subtree under the render cap. And the field units of the 10
+CRDs of the Argo CD, cert-manager and Prometheus files, each CRD built alone: 10,227 in all, and every field of
+ApplicationSet, which has no description anywhere.
 
 The CRDs are read from the crd-units experiment's workload in the main checkout, so the module runs in the real-data tier
 only (--realdata); a missing file fails the test that reads it. The main checkout is the one tests/conftest.py already
-finds: the `corpus_directory` ini value it sets is eval/corpus/data under it, so no second lookup runs here. The expected description and type are read from the CRD
-as written. The embedder is a fake at the Embedder boundary: a view text that holds the start of spec.replicas's own
-description gets the query's vector and every other text another, so the dense ranking puts that field in the top 10
-without the real model (ledger ruling). The counts use the hash embedder.
+finds: the `corpus_directory` ini value it sets is eval/corpus/data under it, so no second lookup runs here. The
+expected description and type are read from the CRD as written. The embedder is a fake at the Embedder boundary: a view
+text that holds the start of spec.replicas's own description gets the query's vector and every other text another, so
+the dense ranking puts that field in the top 10 without the real model. The counts use the hash embedder.
 
-A field unit is counted through the measured get tool: each field of Behaviour 22 (a schema reached from the component
-schema's root, the root left out, through properties, items and additionalProperties) is asked for by its pointer, and
-the tool answers a unit and refuses any other id (ledger ruling).
+A field unit is counted through the measured get tool: each field (a schema reached from the component schema's root,
+the root left out, through properties, items and additionalProperties) is asked for by its pointer, and the tool
+answers a unit and refuses any other id.
 """
 
 import hashlib
@@ -160,7 +160,7 @@ def read_definitions(documents):
 
 def list_fields(schema, pointer, escape):
     """The pointer of every field below the schema at the pointer, in document order: each schema reached through
-    properties, items and additionalProperties, the schema itself left out (Behaviour 22). `escape` is the RFC 6901
+    properties, items and additionalProperties, the schema itself left out. `escape` is the RFC 6901
     token oracle of the json_pointers fixture."""
     properties = schema.get("properties")
     children = [(f"{pointer}/properties/{escape(key)}", child) for key, child in (properties or {}).items()]
@@ -185,7 +185,7 @@ def list_definition_fields(definition, escape):
 
 def read_get_call(retriever, mapping):
     """The measured get tool's name and the arguments beside the id that ask it for a field unit: with one primary type
-    the mapping's get tool, with several `get_unit` and its type argument (Behaviour 9)."""
+    the mapping's get tool, with several `get_unit` and its type argument."""
     if len(mapping.primary_unit_types) == 1:
         return mapping.tools.get, {}
     (spec,) = [spec for spec in retriever.tool_specs(schema=False).measured if spec.name == "get_unit"]

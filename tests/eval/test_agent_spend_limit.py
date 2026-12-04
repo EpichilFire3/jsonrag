@@ -1,12 +1,10 @@
 """The spend-capped agent run: the questions in order, every reply's cost added to the spend, no question started once
-the spend has reached the limit, and a score over the questions answered (generalization spec, Behaviour 32; ticket
-criterion 5: "the run stops at USD 2 of spend").
+the spend has reached the limit, and a score over the questions answered. The limit here is USD 2.
 
 The model is the external boundary (the AgentModel protocol): a stub that answers every call at once, with no tool call,
 at the cost it was built with. The toolbox is the product's own retriever over a small OpenAPI document, built with the
 hash embedder the root conftest puts in place of the default. Every question's text is its id, so a row names its
-question either way. Whether the question whose reply reaches the limit is scored is not asserted: the run's two
-descriptions of it disagree (ledger ruling).
+question either way. No test asserts whether the question whose reply reaches the limit is itself scored.
 """
 
 import json

@@ -1,4 +1,4 @@
-"""Direct search and default matching split identifiers the same way (core-promotion spec, requirements 9 and 17).
+"""Direct search and default matching split identifiers the same way.
 
 split_words fills the leaf table's keyword index and split_identifiers the bm25-ident index. Both give lower-case words
 of two or more characters, English stopwords dropped.

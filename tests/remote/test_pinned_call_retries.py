@@ -1,6 +1,5 @@
-"""Which answers a pinned stage 2b call retries, how many attempts it makes, and when the run pauses
-(.spec/p2-assembly-card.md, Failure 35 and 39; ticket #64 criteria 4 to 6). A model reply that arrives is
-never retried, whatever it contains. A transport error, an error status or an error payload is not a reply:
+"""Which answers a pinned call retries, how many attempts it makes, and when the run pauses. A model reply that
+arrives is never retried, whatever it contains. A transport error, an error status or an error payload is not a reply:
 it is retried for up to 8 attempts and is never scored as a miss. A call that uses all 8 attempts, or a pinned
 provider that is down, pauses the run, and the provider is never switched.
 
@@ -8,10 +7,9 @@ Answers come from the provider stub in tests/conftest.py, scripted per attempt; 
 come from the shared loopback endpoint in tests/wire_faults.py, built through the `faulty_endpoint` fixture,
 which misbehaves per connection and counts each connection as one attempt. Every client is built
 with a zero backoff base, so no test waits; the backoff schedule is asserted in
-tests/remote/test_pinned_backoff_waits.py. Addendum 2 Failure 53 narrows the retried statuses to 408, 409,
-425, 429 and 5xx (ticket #72 criterion 2); any other status fails the call at once, which
-tests/remote/test_pinned_refused_statuses.py asserts. A 200 that is not JSON carries no model reply and is
-retried as a transport error (ruling 5).
+tests/remote/test_pinned_backoff_waits.py. The retried statuses are 408, 409, 425, 429 and 5xx; any other
+status fails the call at once, which tests/remote/test_pinned_refused_statuses.py asserts. A 200 that is not
+JSON carries no model reply and is retried as a transport error.
 """
 
 import json

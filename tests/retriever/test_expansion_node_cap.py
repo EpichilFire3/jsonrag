@@ -1,4 +1,4 @@
-"""A pass over the node cap ends the passes, and the last pass that fitted is returned (core-promotion spec, requirement 83).
+"""A pass over the node cap ends the passes, and the last pass that fitted is returned.
 What is returned when no pass fitted is in test_default_renders.py.
 """
 

@@ -1,7 +1,6 @@
-"""The class the MCP server is started with, by a bare name or as `module:Class` (MVP spec, Behaviour 23, Failure 48,
-Addendum 1 requirement 55).
+"""The class the MCP server is started with, by a bare name or as `module:Class`.
 
-The spec fixes what a refusal names and not its wording, so a case looks for the names alone.
+The tests check what a refusal names and not its wording, so a case looks for the names alone.
 """
 
 import importlib

@@ -1,8 +1,7 @@
 """The embedding cache reads a revision's manifest once, not on every lookup, keeps what it read
-current as entries are put, and refuses a manifest that fails validation as it always has: an entry at
-another major contract version, or at any 0.x version, is refused with both versions named, and an
-entry that breaks the embedding cache entry contract is refused too (ticket #76;
-.spec/p1-harness-core.md, requirements 10, 11, 18, 45 and 46).
+current as entries are put, and refuses a manifest that fails validation: an entry at another major
+contract version, or at any 0.x version, is refused with both versions named, and an entry that breaks
+the embedding cache entry contract is refused too.
 
 "Parsed once" is observed at the cache itself. After the first lookup the test overwrites the manifest
 with as many bytes of nonsense as it held and gives it back its access and modification times; a cache
@@ -14,15 +13,15 @@ The refusal tests write their manifest by hand, in the layout FileEmbeddingCache
 slash in it; each line is an embedding cache entry with all seven fields. A put would leave the entry
 in any index the cache keeps for the directory, and the hand-edited line would never be met.
 
-Keys are built by hand from requirement 18's definition, with the published sha256 digests of the
-texts' UTF-8 bytes. Every vector is a literal row whose values are exact in float32.
+Keys are built by hand from the model id, the model revision, the input mode and the published sha256
+digests of the texts' UTF-8 bytes. Every vector is a literal row whose values are exact in float32.
 
-Other writers write this one format too (requirement 18), and behaviour stays the same (ticket #76), so a
-manifest another writer replaces wholesale after the cache's first read is read as it now stands by the
-same instance: served when it is valid, refused when it is not. A replacement that changes the size keeps
-the original access and modification times, and one of the same size is given a modification time one
-second later, so each case changes one thing a reader can see and nothing sleeps. A manifest whose last
-line has no newline is read whole: the line is served when valid and refused when not.
+Other writers write this one format too, so a manifest another writer replaces wholesale after the cache's
+first read is read as it stands after the replacement by the same instance: served when it is valid,
+refused when it is not. A replacement that changes the size keeps the original access and modification
+times, and one of the same size is given a modification time one second later, so each case changes one
+thing a reader can see and nothing sleeps. A manifest whose last line has no newline is read whole: the
+line is served when valid and refused when not.
 """
 
 import json
@@ -68,8 +67,8 @@ SECOND_ROWS = {"hello": [-1.0, 0.0, 0.0], "abc": [0.0, 0.0, -1.0]}
 
 class _TableEmbedder(Embedder):
     """An experiment-variant embedder at REVISION_A: the table's row for each document text, and a record
-    of every call's texts, because requirement 18 states "no model call is made" as behaviour. A text
-    outside the table is an error. aembed is the contract's default."""
+    of every call's texts, because making no model call for a cached text is the behaviour under test. A
+    text outside the table is an error. aembed is the contract's default."""
 
     def __init__(self, rows: dict[str, list[float]]) -> None:
         self._rows = rows

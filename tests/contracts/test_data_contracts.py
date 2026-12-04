@@ -1,5 +1,5 @@
 """Every data contract is a frozen pydantic v2 model, and each package lists its data contracts so
-their schemas are exported and checked (.spec/p1-harness-core.md, requirements 10 and 11)."""
+their schemas are exported and checked."""
 
 import pytest
 from pydantic import BaseModel, ValidationError

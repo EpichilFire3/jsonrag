@@ -1,4 +1,4 @@
-"""What the three hand-written OpenAPI mappings declare (core-promotion spec, requirements 11, 27 and 29).
+"""What the three hand-written OpenAPI mappings declare.
 
 A mapping's JSONPaths are run on one small document per version and compared by what they select, because one path has
 several spellings. The documents hold no reference, so the document as written is its own reference-transparent view.
@@ -37,7 +37,7 @@ SWAGGER_2_0 = SimpleNamespace(
     servers=["api.example.com", "/v1"],
     methods=["delete", "get", "head", "options", "patch", "post", "put"],
     create_pet={"operationId": "createPet", "parameters": [DRY_RUN, BODY_PARAMETER]},
-    # A Swagger 2.0 body parameter is not a requestBody, so the full view keeps it (P1's text drops only requestBody).
+    # A Swagger 2.0 body parameter is not a requestBody, so the full view, which drops only requestBody, keeps it.
     full_view_omits=[],
     security_schemes={"key": API_KEY},
     schemas={"Pet": PET},

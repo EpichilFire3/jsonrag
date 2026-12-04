@@ -1,7 +1,6 @@
 """The share of the crd-units experiment's 200 questions whose field is visible at 8,000 tokens, over the Argo CD,
-cert-manager and Prometheus files built as one set by the bundled CRD class: at least 78.5% (generalization spec,
-Verification: "Over the 200 questions of the crd-units experiment the right field is visible at 8,000 tokens in at
-least 78.5%"; ticket #139 criterion 5). 78.5% of 200 questions is 157.
+cert-manager and Prometheus files built as one set by the bundled CRD class: at least 78.5%, which is 157 of the 200
+questions.
 
 The questions (questions.jsonl) and their gold (fields.jsonl, same ids and order) are the experiment's, read by absolute
 path from the main checkout, as are the three documents; nothing is written there. Each question is asked through
@@ -26,7 +25,7 @@ pytestmark = pytest.mark.realdata
 
 WORKLOAD = (".epf3", "experiment", "crd-units", "workload")
 QUESTION_COUNT = 200
-# Verification: at least 78.5% of the 200 questions, 157 of them.
+# At least 78.5% of the 200 questions, 157 of them.
 VISIBLE_AT_LEAST = 157
 
 

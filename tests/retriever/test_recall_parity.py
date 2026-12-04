@@ -1,10 +1,10 @@
-"""Default matching keeps the recall the experiments recorded, in the real-data tier (core-promotion spec, Verification and
-Addendum 1): recall@10 within 0.5 points of each recorded figure.
+"""Default matching keeps the recall the experiments recorded, in the real-data tier: recall@10 within 0.5 points of
+each recorded figure.
 
-Every vector comes from the embedding cache, document and query alike. For 3-large, each document text is first cut to the
-model's input limit in cl100k_base tokens, the strings P1 embedded. The embedder passed names the model and revision a
-figure was recorded under and refuses to embed, so a text the cache lacks fails the figure, saying how many are missing,
-and is never embedded. No network connection is allowed.
+Every vector comes from the embedding cache, document and query alike. For 3-large, each document text is first cut to
+the model's input limit in cl100k_base tokens, as the experiment cut the strings it embedded. The embedder passed names
+the model and revision a figure was recorded under and refuses to embed, so a text the cache lacks fails the figure,
+saying how many are missing, and is never embedded. No network connection is allowed.
 
 The view texts are the product's: each document is built once, over the hash embedder, and the texts that build embedded
 are grouped by the operation each names in its "<METHOD> <path>" line. The operations are in the order the retriever
@@ -126,8 +126,9 @@ def load_workload(corpus_root, build_corpus_document, make_hash_embedder, json_p
 
 
 def clip_to_limit(text, limit):
-    """The text cut to the model's input limit in cl100k_base tokens, as P1 embedded it. A decoded cut can re-encode
-    longer than the cut, so the cut backs off by 8 tokens at a time until the text re-encodes within the limit."""
+    """The text cut to the model's input limit in cl100k_base tokens, as the experiment embedded it. A decoded cut can
+    re-encode longer than the cut, so the cut backs off by 8 tokens at a time until the text re-encodes within the
+    limit."""
     encoding = tiktoken.get_encoding("cl100k_base")
     tokens = encoding.encode(text, disallowed_special=())
     if len(tokens) <= limit:

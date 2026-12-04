@@ -1,4 +1,4 @@
-"""The tests call no hosted endpoint (ticket criterion 10). conftest.py's no_hosted_endpoint guard
+"""The tests call no hosted endpoint. conftest.py's no_hosted_endpoint guard
 runs around every test in this directory and refuses each IPv4 and IPv6 connection, so a retriever or
 embedder that reached a hosted endpoint fails the test that made it reach. This test shows the guard
 refuses. 192.0.2.1 is a documentation address, routed nowhere; the timeout bounds the test if the

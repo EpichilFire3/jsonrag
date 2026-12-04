@@ -1,5 +1,5 @@
-"""Links a mapping declares that are not `$ref`, as edges of the unit graph that search filters by in both directions
-(generalization spec, Behaviour 23 and 24, Failure 38 and 41 for `links_to` and `linked_from`).
+"""Links a mapping declares that are not `$ref`, as edges of the unit graph that search filters by in both directions,
+with `links_to` and `linked_from`. A value that names no single unit is a diagnostic and no edge.
 
 SBOM (linked_fixtures) names the linking unit by a value and the targets by an id property. LINT_REPORT names targets
 by a list position, a name-map key, and an id property behind a fixed prefix; its later results hold values that name
@@ -207,7 +207,7 @@ def test_link_names_its_target_by_the_declared_form(request, retriever_name, sou
     ],
 )
 def test_link_value_is_diagnosed_only_when_it_names_no_single_unit(lint_report, holder, is_diagnosed):
-    # The spec does not say whether the pointer is the holder's or the value's.
+    # A diagnostic's pointer may be the holder's or the value's, so only its holder is compared.
     assert (holder in list_diagnosed_holders(lint_report)) is is_diagnosed
 
 
@@ -245,7 +245,7 @@ def test_pointer_inside_a_unit_stands_for_that_unit(sbom, arguments, expected):
 
 @pytest.mark.parametrize("argument", ["links_to", "linked_from"])
 def test_link_pointer_naming_no_node_raises_the_error_of_get(sbom, argument):
-    # The spec's oracle is get's own error for the same pointer, so get is called for it.
+    # The refusal holds the message get gives for the same pointer, so get is called for it.
     pointer = "/components/9"
     with pytest.raises(ValueError, match=r"\S") as from_get:
         sbom.get(pointer)

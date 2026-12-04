@@ -1,5 +1,4 @@
-"""The metaschema vocabulary holds the JSON types each OpenAPI version's metaschema declares for a key (core-promotion
-spec, requirements 19, 23 and 63).
+"""The metaschema vocabulary holds the JSON types each OpenAPI version's metaschema declares for a key.
 
 No component schema here has a boolean or an integer field, so either datatype can only come from the metaschema.
 """
@@ -25,7 +24,7 @@ DEPRECATED = {("paths", "/pets", "get", "deprecated"): True}
 @EVERY_VERSION
 def test_boolean_is_listed_among_the_metaschema_datatypes(change_document, version, retriever_class):
     options = retriever_class(json.dumps(change_document(version, DEPRECATED))).search_options()
-    # No source names the two vocabularies' keys; only the metaschema one can hold a boolean here.
+    # The test does not rely on the two vocabularies' names: only the metaschema one can hold a boolean here.
     assert ["boolean" in types for types in options.datatypes.values()].count(True) == 1
 
 

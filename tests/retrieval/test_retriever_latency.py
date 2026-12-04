@@ -1,6 +1,5 @@
-"""Each query's latency is recorded so p50 and p95 can be reported (.spec/p1-retrieval-build.md,
-Behaviour 6; ticket criterion 8), by Timed, a retriever that records each query's wall-clock latency
-in seconds around any of the four levels.
+"""Each query's latency is recorded so p50 and p95 can be reported, by Timed, a retriever that records
+each query's wall-clock latency in seconds around any of the four levels.
 
 The clock Timed reads is not part of its surface, so the percentile test places known latencies in
 the recorded list. The 21 values sit on plateaus: the 9th to 13th smallest are 0.01 and the two

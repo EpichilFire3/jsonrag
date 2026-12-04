@@ -1,5 +1,5 @@
 """Inherited context in nearest mode: a unit without its own value takes the one of its nearest ancestor that has it, as a
-Postman request takes its folder's auth (generalization spec, Behaviour 25), read through the hand-written Postman mapping.
+Postman request takes its folder's auth, read through the hand-written Postman mapping.
 
 The Postman metaschema is not in the repository, so the retriever is bound to a permissive one. Each auth holds a word
 found nowhere else, so a request's text shows whose auth it carries.

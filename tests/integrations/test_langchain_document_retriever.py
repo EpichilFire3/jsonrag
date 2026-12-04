@@ -1,6 +1,6 @@
-"""The LangChain retriever over a built retriever: its Documents, its card and its budget (MVP spec, Behaviour 14).
+"""The LangChain retriever over a built retriever: its Documents, its card and its budget.
 
-The spec says what a Document's metadata holds and not under which keys, so the tests compare the values a key holds
+The tests check what a Document's metadata holds and not under which keys, so they compare the values a key holds
 over the Documents, whatever the key is called.
 """
 

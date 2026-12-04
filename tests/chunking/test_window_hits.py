@@ -1,8 +1,7 @@
 """window-512 cuts consecutive windows of a fixed number of o200k_base tokens from the minified document and
 emits one hit per window, covering the minimal set of pointers of the leaves the window touches, computed
 with the evaluation package's shared locator. It reads no unit graph, and every hit it emits validates
-against the hit data contract (.spec/p1-retrieval-build.md, Behaviour 3 and 8; ticket criteria 3, 5, 6
-and 7).
+against the hit data contract.
 
 The straddle documents and the inventory document have their keys sorted at every level. Each long text is
 300 words of "hello": o200k_base reads the first word as one token and each later " hello" as one more, so
@@ -13,9 +12,9 @@ second. It touches the last three leaves of the first operation (or list member)
 next. The first one keeps a leaf before its long text that the window does not touch, so it is not wholly
 covered, and the deepest node containing the window is /paths/~1alerts, /paths, or /entries.
 
-Criterion 6: cut_windows takes only a name, the parsed document and a size. The inventory document is a
-plain dict that no adapter describes, so no unit graph can be built from it, and none is passed; the
-chunker still cuts it into windows with their minimal covered sets.
+cut_windows takes only a name, the parsed document and a size. The inventory document is a plain dict
+that no adapter describes, so no unit graph can be built from it, and none is passed; the chunker still cuts
+it into windows with their minimal covered sets.
 
 The edge documents of edge_documents.py are checked, with the hand documents, in tests/partitions/test_hit_invariants.py.
 """

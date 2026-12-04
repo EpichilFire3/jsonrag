@@ -1,5 +1,5 @@
-"""All four retrievers rank chunk hits as they rank segments: 6 of the card's 22 index builds are
-chunks (.spec/p1-retrieval-build.md, Behaviour 6; ticket criterion 6).
+"""All four retrievers rank chunk hits as they rank segments, because an index may be built over chunks of
+a document as well as over its segments.
 
 A chunk reaches a retriever as an entry with one embedded text, its filterable values supplied by
 its producer (jsonrag.provisional.Entry), here none. The window-512 chunks are consecutive windows of

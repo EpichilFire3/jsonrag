@@ -1,9 +1,9 @@
-"""The adapter guide, docs/ADAPTERS.md, lists the hand edits of each shipped mapping (generalization spec, Behaviour 11:
-"Each is the output of the derive command with every hand edit listed"; ticket #139 criterion 2).
+"""The adapter guide, docs/ADAPTERS.md, lists the hand edits of each shipped mapping: a shipped mapping is the output of
+the derive command with the edits the guide lists.
 
-No source gives the guide's words, so only markers the ticket and the surface name are read, in any case: the phrase
-"hand edit" the ticket uses, and the file name of each shipped mapping. Whether each edit states why the derive command
-could not write it has no marker, and is not asserted (ledger ruling).
+The guide is free to choose its words, so only markers are read, in any case: the phrase "hand edit", and the file name
+of each shipped mapping. Whether each edit states why the derive command could not write it has no fixed marker, and is
+not asserted.
 """
 
 import re

@@ -1,7 +1,6 @@
-"""Which operations direct search finds for a query's text, and their recall@10 (core-promotion spec, Verification and
-Addenda 2, 3 and 5): the hits are walked in rank order, a hit outside every operation counts the operations that reach it
-in document order, a path match counts the operations under the path, an operation counts once, and recall is taken over
-the first 10.
+"""Which operations direct search finds for a query's text, and their recall@10: the hits are walked in rank order, a
+hit outside every operation counts the operations that reach it in document order, a path match counts the operations
+under the path, an operation counts once, and recall is taken over the first 10.
 
 The seams are list_direct_operations and recall_of of scripts/benchmark.py, over documents written here.
 """
@@ -108,7 +107,7 @@ def test_path_match_counts_every_operation_under_the_path(find_operations):
             "/members": {"get": operation("readMembers")},
         }
     )
-    # The spec gives two operations of one path match no order.
+    # The two operations of one path match may come in either order.
     assert sorted(find_operations({"library.json": library}, "warehouse")) == in_library(
         "/paths/~1warehouse/get", "/paths/~1warehouse/post"
     )

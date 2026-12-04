@@ -1,9 +1,9 @@
 """Which objects of the samples the derive command makes units, of what type, by what name, and the path that selects
-each type (generalization spec, Behaviour 3 to 5; ticket criterion 1 on small inputs).
+each type.
 
-Every metaschema and sample is written here and is no real format. Each case sits far from the numbers the spec lets the
-rule tune (the 90%, the 10% and the two halves), so a tuned rule picks the same types (ledger ruling): the share each
-case turns on is near 0 or near 1. The rule's results are read from the mapping file the command writes, and a path is
+Every metaschema and sample is written here and is no real format. Each case sits far from the rule's tunable numbers
+(the 90%, the 10% and the two halves), so a rule with slightly other numbers picks the same types: the share each case
+turns on is near 0 or near 1. The rule's results are read from the mapping file the command writes, and a path is
 checked through the class codegen writes for that file, by the pointers its public find_pointers gives in each sample.
 Every derive runs with every network connection refused.
 """

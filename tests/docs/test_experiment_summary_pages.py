@@ -1,9 +1,10 @@
-"""Each experiment with a committed record has one summary page outside the experiment directories, docs/experiments/<name>.md
-(.epf3/spec/mvp.md, Behaviour 33; ticket criterion 4).
+"""Each experiment with a committed record has one summary page outside the experiment directories,
+docs/experiments/<name>.md.
 
-No source gives the pages' words. What is read is the words the ticket names the parts by (question, design, result,
-product) or, for the change, the heading "What it changed", in any case; a figure after the first mention of the result, written as a decimal, a percentage or a count out of
-a total; and a relative link that leads into the experiment's record. Whether a figure is the record's own is not read."""
+The pages are free to choose their words. What is read is the word for each part (question, design, result, product) or,
+for the change, the heading "What it changed", in any case; a figure after the first mention of the result, written as a
+decimal, a percentage or a count out of a total; and a relative link that leads into the experiment's record. Whether a
+figure is the record's own is not read."""
 
 import re
 from pathlib import Path

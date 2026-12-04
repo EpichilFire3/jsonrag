@@ -1,5 +1,5 @@
 """Which JSON Schema dialects an OAS 3.1 document may state, for itself and for one of its schemas, under the product's
-modified schema-base (core-promotion spec, requirements 61 and 73; generalization spec, Behaviour 51 and 52).
+modified schema-base.
 
 An error is identified by its location in the document, as the keys and indexes that lead to it. The registry holds
 the downloaded files alone, so a reference to anything else raises instead of being fetched.

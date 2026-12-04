@@ -1,7 +1,6 @@
-"""The three graph partitions live in the card's experiment code, not in the product package, and implement
-the provisional partition strategy contract they import from the product package
-(.spec/p1-retrieval-build.md, Technical constraints: "Variant code imports the product package's contracts and
-lives outside the product package until promoted"; ticket criterion 10).
+"""The three graph partitions live in the experiment's code, not in the product package, and implement the
+provisional partition strategy contract they import from the product package: variant code imports the
+product package's contracts and lives outside that package until it is promoted.
 
 The experiment code is the p1_retrieval workspace package; the product package is jsonrag, and
 PartitionStrategy is in its provisional tier, jsonrag.provisional. The contract is a typing.Protocol that is

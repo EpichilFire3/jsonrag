@@ -1,5 +1,5 @@
-"""What the saved-build tests share (MVP spec, Behaviour 18 to 22, Failure 44 and 45): an embedder of any model and
-revision, a small OpenAPI document, and the reading and rewriting of a saved build's parts.
+"""What the saved-build tests share: an embedder of any model and revision, a small OpenAPI document, and the reading
+and rewriting of a saved build's parts.
 
 A saved build is read here with zipfile, json and hashlib alone, never with the product, so a slip of its writer cannot
 be shared by its reader. `rewrite` makes the damaged and the altered files: with `rehash` the manifest's sha256 of each

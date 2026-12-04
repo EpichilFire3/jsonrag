@@ -4,8 +4,8 @@ over figures given by hand, with a reader of its tables.
 scripts/ is not a package, so the script is loaded by its path. Nothing here measures a build or reads the corpus: a test
 gives the report its figures by hand, or opens a scope over documents it wrote itself.
 
-The spec fixes no heading, column or number format of the report, so the reader returns every row of every table with its
-header, and a test looks for the rows that name what it asks about.
+No test depends on a heading, column or number format of the report, so the reader returns every row of every table with
+its header, and a test looks for the rows that name what it asks about.
 """
 
 import importlib.util

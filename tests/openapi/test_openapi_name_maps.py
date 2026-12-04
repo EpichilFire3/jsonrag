@@ -1,6 +1,5 @@
 """Name maps and references: inside a mapping keyed by names (a schema's properties,
-patternProperties or $defs, or the components' schemas), a key is a name, not a keyword
-(.spec/p1-harness-core.md, requirements 7 and 8).
+patternProperties or $defs, or the components' schemas), a key is a name, not a keyword.
 
 - A property whose name is itself a name-map keyword (properties, schemas, definitions, $defs) is a
   schema like any other, so a `$ref` inside it is a reference: a ref edge, held in no value map.

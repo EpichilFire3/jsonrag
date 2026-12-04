@@ -1,5 +1,5 @@
-"""The adapter guide, docs/ADAPTERS.md, says that draft 3 is refused (ticket #131's criterion from #121, taken over by
-#133). No source gives the guide's words, so only the dialect's name is read, in any case and spelling of its number."""
+"""The adapter guide, docs/ADAPTERS.md, says that draft 3 is refused. The guide is free to choose its words, so only
+the dialect's name is read, in any case and spelling of its number."""
 
 import re
 from pathlib import Path

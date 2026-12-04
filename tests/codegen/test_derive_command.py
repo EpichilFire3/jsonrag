@@ -1,12 +1,12 @@
 """The derive command as a caller meets it: it writes a mapping file, the same bytes for the same input, never over a
-file, and it stops, writes nothing and names the cause for each failure the spec lists; codegen refuses `generate` and
-names the command (generalization spec, Behaviour 1, Failure 34; ticket criteria 3, 6 and 7).
+file, and it stops, writes nothing and names the cause when the metaschema or a sample cannot be used or no unit type
+is found; codegen refuses `generate` and names the command.
 
-The spec fixes what a refusal names and not its wording, so a message is searched for the failing part: the dialect,
-the failing keyword's value, the reference, the sample's file name, or the advice to write the mapping by hand with the
-adapter guide. The command is `python -m jsonrag.derive <metaschema> <mapping file> <sample>...`; "names this command"
-is read as naming `jsonrag.derive` (ledger ruling). Every derive in this process runs with every network connection
-refused; the command runs in a child process.
+What a refusal names matters and its wording does not, so a message is searched for the failing part: the dialect, the
+failing keyword's value, the reference, the sample's file name, or the advice to write the mapping by hand with the
+adapter guide. The command is `python -m jsonrag.derive <metaschema> <mapping file> <sample>...`, and codegen's refusal
+of `generate` names it as `jsonrag.derive`. Every derive in this process runs with every network connection refused;
+the command runs in a child process.
 """
 
 import re

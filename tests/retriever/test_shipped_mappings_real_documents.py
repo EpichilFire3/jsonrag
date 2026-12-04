@@ -1,12 +1,12 @@
-"""The four shipped mappings build real documents of their formats and answer retrieve, search, get and aggregate
-(generalization spec, Behaviour 11, requirement 14, Verification; ticket #139 criteria 1 and 6), in the real-data tier.
+"""The four shipped mappings build real documents of their formats and answer retrieve, search, get and aggregate, in
+the real-data tier.
 
 The documents: the 20 Postman collections (two refused as written, built with the fixes their refusal proposes), two
-SBOMs, two SARIF logs, and the three Kubernetes files as one set of 10 CRDs and 10,227 field units (Verification). The
-Postman and SARIF classes are bound to the caller's metaschema files, which the package does not bundle (criterion 6);
-the test also checks that no bundled file is either of them. Expected counts are read from the raw files with code that
-imports nothing of the product, or are the spec's own figures. Every build passes the hash embedder and a temporary
-cache, so no model loads. These tests run only with --realdata.
+SBOMs, two SARIF logs, and the three Kubernetes files as one set of 10 CRDs and 10,227 field units. The Postman and
+SARIF classes are bound to the caller's metaschema files, which the package does not bundle because their licences
+forbid redistribution; the test also checks that no bundled file is either of them. Expected counts are read from the
+raw files with code that imports nothing of the product, or are literals written here. Every build passes the hash
+embedder and a temporary cache, so no model loads. These tests run only with --realdata.
 """
 
 import json
@@ -88,8 +88,8 @@ def test_refused_collection_builds_with_shipped_mapping_once_its_fixes_are_appro
     with pytest.raises(DocumentRefused) as refusal:
         build(caller_classes.postman, path)
     retriever = build(caller_classes.postman, path, fixes=list_proposed_fixes(refusal.value))
-    # The units under the top-level items are the request items, folders walked (requirement 55: a folder holding
-    # primary units counts in each of them).
+    # The units under the top-level items are the request items, folders walked: a folder holding primary units counts
+    # in each of them.
     assert retriever.aggregate(jsonpath="$.item[*]").units == count_request_items(read_json(path)["item"])
 
 
@@ -119,14 +119,13 @@ def test_crd_set_of_the_three_files_holds_ten_crds(crd_set):
 
 
 def test_crd_set_of_the_three_files_holds_10227_field_units(crd_set):
-    # Verification: "build as one set that holds their 10 CRDs and 10,227 field units"; with no selection aggregate
-    # counts every unit of the primary types, and the field is the CRD mapping's only one.
+    # With no selection aggregate counts every unit of the primary types, and the field is the CRD mapping's only one.
     assert crd_set.aggregate().units == 10_227
 
 
 def test_crd_set_lists_every_other_document_of_the_three_files_as_skipped(crd_set, main_checkout):
-    # Requirement 14: "it holds every CRD of the file and lists every other document as skipped". Ruling: an empty
-    # document of a stream is no document, so it is not counted.
+    # The set holds every CRD of the files and lists every other document as skipped. An empty document of a stream is
+    # no document, so it is not counted.
     others = [
         document
         for path in workload_paths(main_checkout)
@@ -149,7 +148,7 @@ def first_with_results(main_checkout):
 @pytest.fixture(scope="module")
 def representatives(build, caller_classes, main_checkout, crd_set):
     """One built retriever per format, with a place the test searches, the hits expected there, the aggregation it asks
-    and the count expected, read from the raw files or the spec."""
+    and the count expected, read from the raw files or written as a literal."""
     collection = next(path for path in list_collections(main_checkout) if path.name not in REFUSED_COLLECTIONS)
     sbom = main_checkout / SBOMS[0]
     sarif_path, sarif_log = first_with_results(main_checkout)
@@ -157,8 +156,8 @@ def representatives(build, caller_classes, main_checkout, crd_set):
     request_position = first_request_position(items)
     if request_position is None:
         pytest.fail(f"{collection.name} holds no request item")
-    # A folder holding request items counts in each of them (requirement 55), so the search is at a request item, which
-    # is a hit itself; the aggregation counts the request items under the top-level items, folders walked.
+    # A folder holding request items counts in each of them, so the search is at a request item, which is a hit itself;
+    # the aggregation counts the request items under the top-level items, folders walked.
     request_path = "".join(f".item[{position}]" for position in request_position)
     request_pointer = "".join(f"/item/{position}" for position in request_position)
     crd_path, crd_pointer = find_leaf_unit_field(read_definitions(main_checkout))
@@ -184,7 +183,7 @@ def representatives(build, caller_classes, main_checkout, crd_set):
             aggregate={"jsonpath": "$.runs[*].results[*]"},
             units=sum(len(run.get("results") or []) for run in sarif_log["runs"]),
         ),
-        # A field unit that holds no other field unit is a hit itself (requirement 55); its place is unique in the set.
+        # A field unit that holds no other field unit is a hit itself; its place is unique in the set.
         "crd": SimpleNamespace(
             retriever=crd_set,
             jsonpath=crd_path,

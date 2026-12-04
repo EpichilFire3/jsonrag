@@ -1,9 +1,9 @@
 """Every value has its place and the datatypes that place declares, and every argument that takes a key also takes a
-place written <owner>.<key> (generalization spec, Behaviour 19 and 20, Failure 43).
+place written <owner>.<key>.
 
 The inventory is a small metaschema shaped like a software bill of materials: a component and an external reference
-both have a `type`, with different values. Three libraries stand in for 903. A second file of the metaschema defines a
-`hash` under the same name as the first file does. Nothing in it is a real format.
+both have a `type`, with different values. Three libraries stand in for the hundreds a real one lists. A second file of
+the metaschema defines a `hash` under the same name as the first file does. Nothing in it is a real format.
 """
 
 import json
@@ -161,7 +161,7 @@ def test_address_selects_exactly_the_values_of_its_place(inventory, place, value
 
 def test_definitions_of_one_name_in_two_files_are_addressed_with_the_file_name_in_front(inventory):
     places = inventory.search_options().places["alg"]
-    # The spec puts the file's name in front of the address and gives no other form; the stem is read as its first part.
+    # The address starts with the file's name and ends with the place; what lies between them is not checked.
     assert sorted(
         (address.split(".")[0], address.endswith("hash.alg"), count) for address, count in places.items()
     ) == [

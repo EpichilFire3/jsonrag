@@ -1,5 +1,5 @@
 """`aggregate` counts units only: a match that lies in no unit but the document's root adds no unit and no value, and
-`search` still shows it at the root (generalization spec, Addendum 2, Behaviour 59; ticket criterion 11).
+`search` still shows it at the root.
 
 The documents use the SBOM metaschema and mapping of linked_fixtures. Two components have the licence MIT, and the document
 itself states MIT, a size and a licence of no component beside its components, outside every unit.

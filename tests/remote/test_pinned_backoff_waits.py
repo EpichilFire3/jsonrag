@@ -1,16 +1,15 @@
-"""The waits between a pinned stage 2b call's attempts (.spec/p2-assembly-card.md, Failure 35, backoff "as
-in phase 0"; ticket #72 criterion 4). Phase 0's waits double from the base and stop doubling at 120 seconds;
-the 120 s bound is a ceiling, so each wait is the base times 2 ** (k - 1), held at 120 s once that passes it
-(ledger ruling 1). A call that fails seven times waits seven times, once before each of attempts 2 to 8.
+"""The waits between a pinned call's attempts. They double from the base, and 120 seconds is a ceiling: the k-th
+wait is the base times 2 ** (k - 1), held at 120 s once that passes it. A call that fails seven times waits seven
+times, once before each of attempts 2 to 8.
 
-Every kind of transient failure is retried with that backoff (Failure 35, narrowed by Addendum 2 Failure 53):
-transport errors, statuses 408, 409, 425, 429 and 5xx, and error payloads, a 200 whose first choice carries no
-message included (Failure 54). A refused status is not retried, so it adds no wait.
+Every kind of transient failure is retried with that backoff: transport errors, statuses 408, 409, 425, 429 and
+5xx, and error payloads, a 200 whose first choice carries no message included. A refused status is not retried,
+so it adds no wait.
 
 The clock is the external boundary here: jsonrag.remote waits through its time module, which is replaced for
-one test to record each wait, so no test waits and each wait is a literal. Nothing else is replaced: phase 0's
-harness waits "time.sleep(delay); delay = min(delay * 2, 120)" with no random factor, so the pinned waits are
-the exact schedule, and a random factor on any wait fails the equality (ledger ruling 2, now the assertion).
+one test to record each wait, so no test waits and each wait is a literal. Nothing else is replaced: a pinned
+call sleeps for the delay and then doubles it, with no random factor, so the recorded waits are the exact
+schedule, and a random factor on any wait fails the equality.
 Every base below is a power-of-two multiple of 1/8, so each wait is exact in binary floating point and the
 schedule is compared with ==. Answers come from the provider stub in tests/conftest.py; transport faults from
 the wire-fault endpoint in tests/wire_faults.py, through the `faulty_endpoint` fixture.

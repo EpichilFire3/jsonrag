@@ -1,6 +1,5 @@
 """A document that breaks its metaschema is refused with every failure, grouped by place, value and message, each with
-its count, its first 20 pointers, the value as written, what the metaschema allows and one proposed fix or none
-(generalization spec, behaviour 15 and 16).
+its count, its first 20 pointers, the value as written, what the metaschema allows and one proposed fix or none.
 
 The class is the one codegen writes for the recipe-book metaschema in failing_books.py; the pantry's 27 items of type
 `default` stand in for the Postman collection's 27 variables.

@@ -1,19 +1,18 @@
 """The leaf partition emits one segment per leaf of every unit, carrying its RFC 9535 Normalized Path; each
 leaf segment's hit covers that leaf's pointer; and each leaf segment names its owning operation, or none when
-the leaf lies outside every /paths/<path>/<method> subtree (.spec/p1-retrieval-build.md, Behaviour 3; ticket
-criterion 7; orchestrator rulings R1, R22a and R22f).
+the leaf lies outside every /paths/<path>/<method> subtree.
 
 A leaf is a scalar or an empty container a unit holds, the $ref strings that became edges included. Every
 leaf of a document is held by exactly one unit; the path-level values an operation inherits are copies, not
 leaves of their own, so a path-level parameter's leaves are one segment each, owned by no operation.
 
-A leaf segment's hit text is its Normalized Path, ": ", and its value, a string written as itself (ruling
-T2). The Normalized Path is $ then one bracketed step per token: a member name single-quoted, with ' and \\
+A leaf segment's hit text is its Normalized Path, ": ", and its value, a string written as itself.
+The Normalized Path is $ then one bracketed step per token: a member name single-quoted, with ' and \\
 escaped by a backslash, BS FF LF CR HT written \\b \\f \\n \\r \\t, the other control characters below U+0020
 as \\u00xx in lower-case hex, and everything else (DEL, double quote, ~, /, non-ASCII) as itself; an array
 index bare. The document tells an index from a member named by digits. How a value that is not a string is
-written is not given, so those rows check the "<Normalized Path>: " prefix only (A3). Segment.leaf's own form
-is not in the surface, so the path is read from the hit text (ruling T3).
+written is not under test, so those rows check the "<Normalized Path>: " prefix only. The path is read from
+the hit text, not from Segment.leaf, whose form is not under test either.
 
 Each hit is matched to its leaf by the one document leaf its pointers cover (conftest.py's leaf_of), which
 holds whether a minimal set names a leaf that is the only member of its parent by the leaf or by the parent.

@@ -1,5 +1,5 @@
 """A reference in a search hit stays closed, as the `$ref` was written with its sibling keys, when the match is one of
-those keys (core-promotion spec, requirement 71)."""
+those keys."""
 
 import json
 

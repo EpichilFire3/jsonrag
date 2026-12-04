@@ -1,5 +1,5 @@
-"""The command that downloads the metaschemas of the shipped classes once (generalization spec, Addendum 2, Behaviour 50 to
-52, Failure 67; ticket criteria 2 and 3).
+"""The command that downloads the metaschemas of the shipped classes once: it fetches only what is missing or changed,
+keeps only a file with the pinned sha256, and reports each failure and goes on.
 
 The internet is a stand-in at `urllib.request.urlopen` (metaschema_homes.py) and every test fills a directory of its own.
 The published bytes of a file the product does not edit are read from this machine's directory, which the command filled;
@@ -119,7 +119,7 @@ def find_failure(outcomes, entry):
 
 
 def test_every_address_is_https_and_a_github_one_names_a_commit():
-    # Behaviour 50: "a fixed address over HTTPS (a file on GitHub from a fixed commit)".
+    # A file on GitHub is fetched from a fixed commit, because a branch's address serves another file after a push.
     loose = [
         entry.url
         for entry in FILES

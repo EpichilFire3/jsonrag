@@ -1,5 +1,5 @@
-"""JSONPath and search run over any JSON value in place of the document, as one unit whose pointers are into that value
-(core-promotion spec, requirements 24, 53, 60 and 71)."""
+"""JSONPath and search run over any JSON value in place of the document, as one unit whose pointers are into that
+value."""
 
 import json
 

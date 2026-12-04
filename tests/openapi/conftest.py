@@ -2,10 +2,10 @@
 way it enters the adapter, the OpenAPI documents of the built corpus, and the graph property checks
 run over the golden documents and the corpus.
 
-The five documents under golden/ are the ones .spec/p1-harness-core.md requirement 29 lists: a
-Petstore-shaped 2.0 document, a Petstore-shaped 3.0 document with one operation declaring
-`security: []` and one response with `schema: {}`, a 3.1 document with type arrays, a Stripe-style
-cyclic subset and a document with a dangling reference. None is copied from a third party.
+There are five documents under golden/: a Petstore-shaped 2.0 document, a Petstore-shaped 3.0 document
+with one operation declaring `security: []` and one response with `schema: {}`, a 3.1 document with type
+arrays, a Stripe-style cyclic subset and a document with a dangling reference. None is copied from a
+third party.
 
 A document enters the adapter through the loader, named by its path relative to a root directory;
 that relative path is its uri and the document part of every unit id. Loading and building that way is
@@ -14,14 +14,13 @@ tests/conftest.py's build_loaded fixture.
 The built corpus is the directory the repo-wide conftest finds (the `corpus_directory` ini value),
 and it is built and verified when its VALIDATION.json exists. The corpus property module is
 collected only then; otherwise the run's summary names the missing file and the module left out, so
-its tests neither pass vacuously nor fail (requirement 44). A test that takes `corpus_document` runs
-once per OpenAPI document of the built corpus (requirement 30: the whole built corpus), as
-(workload, path relative to the workload directory).
+its tests neither pass vacuously nor fail. A test that takes `corpus_document` runs once per OpenAPI
+document of the whole built corpus, as (workload, path relative to the workload directory).
 
-The property checks (requirement 30) use this file's own RFC 6901 resolver and tests/conftest.py's key
-escape and leaf walk (the json_pointers fixture), never the product's. A leaf is a scalar or an empty object or array of the original document (requirement 3).
-A unit holds a leaf as a value keyed by its path relative to the unit root or, for a string `$ref`,
-as a ref edge whose path is the `$ref` member's, relative to the unit root. Inherited values copy
+The property checks use this file's own RFC 6901 resolver and tests/conftest.py's key escape and leaf walk
+(the json_pointers fixture), never the product's. A leaf is a scalar or an empty object or array of the
+original document. A unit holds a leaf as a value keyed by its path relative to the unit root or, for a
+string `$ref`, as a ref edge whose path is the `$ref` member's, relative to the unit root. Inherited values copy
 their source's leaves and are not counted as held. "Every edge target exists" checks structural
 targets against the graph's unit ids and reference targets in the same document against that
 document; a target in another document is not checked.
@@ -210,7 +209,7 @@ def error_diagnostics(graph):
 
 # A unit's size: the o200k_base count (tiktoken's encode_ordinary) of its own content as minified
 # JSON, keys in document order, where its own content is its subtree with each child unit's key and
-# value removed from the mapping holding it; a mapping the cut empties stays {} (requirement 5).
+# value removed from the mapping holding it; a mapping the cut empties stays {}.
 
 
 @cache
@@ -249,8 +248,8 @@ def corpus_documents(corpus_root):
 
 @pytest.fixture(scope="session")
 def graph_properties(json_pointers):
-    """The requirement 30 property checks, each returning the violations it finds, with the pointer
-    helpers they share. The leaf walk and the key escape are tests/conftest.py's."""
+    """The graph property checks, each returning the violations it finds, with the pointer helpers they
+    share. The leaf walk and the key escape are tests/conftest.py's."""
     return SimpleNamespace(
         methods=METHODS,
         pointer_of=pointer_of,

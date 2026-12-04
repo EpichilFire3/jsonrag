@@ -1,14 +1,13 @@
-"""Criterion 3 over enum values that are not strings (.spec/p1-retrieval-build.md, Behaviour 7; ticket
-criterion 3, as the first ship review settled it): an operation may hold integer, float and boolean enum
-values. A query naming such a value as text (3, 2.5, true, false) extracts a constraint whose value keeps
-the held type: the int 3, not "3"; True, not "true". The filter then admits the operation holding it. The
-shared constraint definition is type-strict (orchestrator ruling R11c), so a constraint of the wrong
-type would admit nothing and the query would rerun. True is not 1, so naming true does not admit the
-operation holding the integer 1, and naming 1 does not admit the one holding true.
+"""The filter extracts enum values that are not strings: an operation may hold integer, float and boolean
+enum values. A query naming such a value as text (3, 2.5, true, false) extracts a constraint whose value
+keeps the held type: the int 3, not "3"; True, not "true". The filter then admits the operation holding
+it. The shared constraint definition is type-strict, so a constraint of the wrong type would admit nothing
+and the query would rerun. True is not 1, so naming true does not admit the operation holding the integer
+1, and naming 1 does not admit the one holding true.
 
 Extracted constraints are read as (type, value) pairs. Their keys are not read, as in
-test_rule_filter_extraction.py. Matching ignores case and takes whole tokens only (R20c). The float is
-compared approximately; 2.5 is the held value passed through, so any tolerance holds it.
+test_rule_filter_extraction.py. Matching ignores case and takes whole tokens only. The float is compared
+approximately; 2.5 is the held value passed through, so any tolerance holds it.
 
 The kennel document has four operations and no tag. Each holds one kind of enum:
 
