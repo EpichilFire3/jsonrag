@@ -8,8 +8,7 @@ Case budget (`cartesian-params`): at collection a test function with more than 1
 cases arose. `@pytest.mark.spec_combinations("<spec item>", ...)` on the function raises its budget by one per named
 item; it never exempts the function, and a marker naming nothing counts as absent.
 
-CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` and `p1` tiers fails past 30 CPU
-seconds, the process and its finished child processes together; teardown is not measured. A module- or
+CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` tier fails past 30 CPU seconds, the process and its finished child processes together; teardown is not measured. A module- or
 session-scoped fixture's build is measured on its own, and every non-exempt test that requests it fails, whichever
 test triggered the build, so the result does not depend on run order or on how xdist splits the tests. The limit is off
 while the run measures coverage (pytest-cov active): tracing multiplies CPU time, so it would measure the tracer.
@@ -38,11 +37,7 @@ def pytest_configure(config):
 
 def is_exempt_from_cpu_limit(item):
     is_measuring_coverage = item.config.pluginmanager.get_plugin("_cov") is not None
-    return (
-        is_measuring_coverage
-        or item.get_closest_marker("realdata") is not None
-        or item.get_closest_marker("p1") is not None
-    )
+    return is_measuring_coverage or item.get_closest_marker("realdata") is not None
 
 
 def fail_if_corpus_unmarked(item):
@@ -66,7 +61,7 @@ def fail_heavy_shared_build(item):
             pytest.fail(
                 f"heavy-setup: the shared fixture {name} ({definitions[-1].scope} scope) used {used:.1f} CPU seconds "
                 f"to build, over the {CPU_LIMIT_SECONDS:g} second limit, and {item.nodeid} requests it. Build a "
-                "smaller one, or move the tests that need it to the realdata or p1 tier "
+                "smaller one, or move the tests that need it to the realdata tier "
                 "(docs/MISTAKES.md, heavy-setup).",
                 pytrace=False,
             )
@@ -81,7 +76,7 @@ def limit_cpu(item, phase):
         pytest.fail(
             f"heavy-setup: the {phase} phase of {item.nodeid} used {used:.1f} CPU seconds, over the "
             f"{CPU_LIMIT_SECONDS:g} second limit. Build a smaller fixture or share the build, or move the test to "
-            "the realdata or p1 tier (docs/MISTAKES.md, heavy-setup).",
+            "the realdata tier (docs/MISTAKES.md, heavy-setup).",
             pytrace=False,
         )
 
