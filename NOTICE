@@ -19,10 +19,10 @@ Paper drafts: all rights reserved, for now
   The four paper drafts (docs/research/json-rag/paper.md, claims.md, matrix.md and experiments.md) are readable by
   anyone, and all rights in them are reserved for now (LICENSES/LicenseRef-Paper-Drafts.txt). So are the cards of the
   three phase 0 experiments (experiments/phase_0/P0-embed-screen/card.md, P0-llm-screen/card.md and
-  P0-llm-frontier/card.md), which repeat most of experiments.md; the other records of those experiments stay under
-  CC BY 4.0. The reservation only keeps the paper free for a venue and guards against misuse. Anyone who wants to quote,
-  reuse or build on the drafts or the cards should ask, and will very likely be told yes. Short quotations are allowed
-  without asking, with the credit "Sahil Shah" and a link to https://github.com/EpichilFire3/json-rag.
+  P0-llm-frontier/card.md), most of each of which repeats experiments.md; the other records of those experiments stay
+  under CC BY 4.0. The reservation only keeps the paper free for a venue and guards against misuse. Anyone who wants
+  to quote, reuse or build on the drafts or the cards should ask, and will very likely be told yes. Short quotations
+  are allowed without asking, with the credit "Sahil Shah" and a link to https://github.com/EpichilFire3/json-rag.
 
 Third-party material
   - The 76 question templates of FHIR-AgentBench (arXiv:2509.19319), quoted in three tables of the recorded results of

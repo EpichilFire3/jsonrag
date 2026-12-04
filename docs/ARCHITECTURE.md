@@ -389,7 +389,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 - `docs/CONTEXT.md`: the glossary.
 - `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
   text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
-  CC BY 4.0 for annotations, results and docs, and the four paper drafts all rights reserved); no file carries a header.
+  CC BY 4.0 for annotations, results and docs, and the four paper drafts and the three phase 0 `card.md` files all
+  rights reserved); no file carries a header.
   `tests/docs/test_repository_licences.py` checks them.
 
 ## Boundaries and entry points
