@@ -5,7 +5,7 @@ over the Documents, whatever the key is called.
 """
 
 import pytest
-from langchain_fixtures import CARD, StandInRetriever, build_result, write_pets_and_orders
+from langchain_fixtures import CARD, ORDERS, PETS, StandInRetriever, build_result, enter_specs, write_document
 
 from jsonrag.integrations.langchain import DocumentRetriever
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
@@ -78,7 +78,8 @@ def test_every_query_retrieves(query):
 
 
 def test_pointers_of_a_document_set_are_in_the_metadata_unchanged(tmp_path, monkeypatch):
-    built = OpenAPI30Retriever(write_pets_and_orders(tmp_path, monkeypatch))
+    enter_specs(tmp_path, monkeypatch)
+    built = OpenAPI30Retriever([write_document("pets.json", PETS), write_document("orders.json", ORDERS)])
     documents = DocumentRetriever(built).invoke("adoption desk")
     # Two operations in all, so both are results; which ranks first is the retriever's to say.
     columns = [sorted(column) for column in list_metadata_columns(documents) if isinstance(column[0], list)]

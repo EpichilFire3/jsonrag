@@ -1,5 +1,5 @@
-"""Shared by the LangChain integration's tests: a stand-in retriever, a fake chat model and a small OpenAPI document (MVP
-spec, Technical constraints).
+"""Shared by the LangChain integration's tests: a stand-in retriever, a fake chat model and two small OpenAPI documents
+(MVP spec, Technical constraints).
 
 The stand-in has the four members an integration may reach and no other, tool names and argument names that no shipped
 retriever has, and pointers of the form `<document>#<pointer>`. It hands out copies of its specs, so a test compares
@@ -7,6 +7,7 @@ with the ones written here even when the integration changes what it was given.
 """
 
 import copy
+import importlib.util
 import json
 from pathlib import Path
 
@@ -18,6 +19,19 @@ from pydantic import Field
 
 from jsonrag.context import Context, Match
 from jsonrag.tools import ToolAnswer, ToolSpec, ToolSpecs
+
+# tests/retriever is on the path only when that directory was collected first, so the shared module is loaded by file.
+_SPEC = importlib.util.spec_from_file_location(
+    "retriever_document_set_fixtures", Path(__file__).parent.parent / "retriever" / "document_set_fixtures.py"
+)
+_DOCUMENT_SET_FIXTURES = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_DOCUMENT_SET_FIXTURES)
+enter_specs = _DOCUMENT_SET_FIXTURES.enter_specs
+write_document = _DOCUMENT_SET_FIXTURES.write_document
+
+# Only the first holds "adoption".
+PETS = _DOCUMENT_SET_FIXTURES.describe("Pets", "/pets", "adoption desk")
+ORDERS = _DOCUMENT_SET_FIXTURES.describe("Orders", "/orders", "shipping desk")
 
 CARD = "Reef atlas: 2 documents, 3 reefs"
 
@@ -116,20 +130,3 @@ class ScriptedChatModel(BaseChatModel):
         self.received.append(list(messages))
         self.offered.append(kwargs.get("tools", []))
         return ChatResult(generations=[ChatGeneration(message=reply)])
-
-
-def describe(title, path, summary):
-    """A valid OpenAPI 3.0 document with one GET operation at path."""
-    operation = {"summary": summary, "responses": {"200": {"description": "ok"}}}
-    return {"openapi": "3.0.3", "info": {"title": title, "version": "1.0.0"}, "paths": {path: {"get": operation}}}
-
-
-def write_pets_and_orders(tmp_path, monkeypatch):
-    """Two documents as files given relative to the test's directory, so their names are `specs/pets.json` and
-    `specs/orders.json`. Only the first holds "adoption"."""
-    monkeypatch.chdir(tmp_path)
-    directory = tmp_path / "specs"
-    directory.mkdir()
-    (directory / "pets.json").write_text(json.dumps(describe("Pets", "/pets", "adoption desk")), encoding="utf-8")
-    (directory / "orders.json").write_text(json.dumps(describe("Orders", "/orders", "shipping desk")), encoding="utf-8")
-    return [Path("specs") / "pets.json", Path("specs") / "orders.json"]

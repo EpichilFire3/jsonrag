@@ -2,6 +2,7 @@
 spec, Behaviour 10 and 11, Failure 41 and 43).
 """
 
+import asyncio
 import copy
 import json
 
@@ -11,10 +12,12 @@ from langchain_core.messages import AIMessage
 from langchain_fixtures import (
     AGGREGATE,
     FIND_UNIT,
+    ORDERS,
+    PETS,
     ScriptedChatModel,
     StandInRetriever,
-    describe,
-    write_pets_and_orders,
+    enter_specs,
+    write_document,
 )
 
 from jsonrag.integrations.langchain import retriever_tools
@@ -26,7 +29,7 @@ CALL_ID = "call-7"
 
 @pytest.fixture(scope="module")
 def pets():
-    return OpenAPI30Retriever(json.dumps(describe("Pets", "/pets", "adoption desk")))
+    return OpenAPI30Retriever(json.dumps(PETS))
 
 
 def call(tools, name, arguments):
@@ -84,6 +87,14 @@ def test_arguments_reach_the_retriever_as_the_model_sent_them(arguments):
     assert json.loads(message.content)["arguments"] == arguments
 
 
+def test_async_call_passes_the_arguments_as_the_model_sent_them():
+    # A number for a string, and keys that name a parameter somewhere between the model and call_tool.
+    arguments = {"query": 5, "config": "wide", "run_manager": "wide"}
+    (tool,) = retriever_tools(StandInRetriever())
+    message = asyncio.run(tool.arun(copy.deepcopy(arguments), tool_call_id=CALL_ID))
+    assert json.loads(message.content) == {"name": "find_unit", "arguments": arguments}
+
+
 @pytest.mark.parametrize(
     ("name", "arguments"),
     [
@@ -110,6 +121,13 @@ def test_name_the_retriever_does_not_know_is_an_error_message():
     retriever = StandInRetriever(answers={"find_unit": ToolAnswer(text, True)})
     message = call(retriever_tools(retriever), "find_unit", {"query": "coral"})
     assert (message.content, message.status) == (text, "error")
+
+
+def test_error_answer_of_an_async_call_is_an_error_message():
+    text = "No reef is named Atlantis"
+    (tool,) = retriever_tools(StandInRetriever(answers={"find_unit": ToolAnswer(text, True)}))
+    message = asyncio.run(tool.arun({"query": "Atlantis"}, tool_call_id=CALL_ID))
+    assert (message.content, message.status, message.tool_call_id) == (text, "error", CALL_ID)
 
 
 @pytest.mark.parametrize(
@@ -139,6 +157,7 @@ def test_agent_run_goes_on_after_an_error_answer():
 
 
 def test_pointers_of_a_document_set_are_in_the_tool_message_unchanged(tmp_path, monkeypatch):
-    retriever = OpenAPI30Retriever(write_pets_and_orders(tmp_path, monkeypatch))
+    enter_specs(tmp_path, monkeypatch)
+    retriever = OpenAPI30Retriever([write_document("pets.json", PETS), write_document("orders.json", ORDERS)])
     message = call(retriever_tools(retriever, schema=True), "search", {"keyword": "adoption"})
     assert ("specs/pets.json#/paths/~1pets/get" in message.content, message.status) == (True, "success")
