@@ -1,0 +1,285 @@
+"""The repository's licences: LICENSE, NOTICE, LICENSES, REUSE.toml, the licence files the package metadata names, and the
+committed texts about them (mvp spec, Behaviour 30, 31, 32 and 35, and Addendum 1 requirement 50; ticket criteria 1 to 8).
+
+The MIT text is written out below from its published form. REUSE.toml is read by its published format (reuse.software,
+version 3.3): an annotation's path is a glob or a list of globs, `*` stops at a slash and `**` does not, and the last
+annotation that matches a file decides its licence. No source gives the words of the notice or of the corpus README's
+paragraph, so what is read there is the words the ticket names, in any case. The licence field of the package metadata is
+tests/contracts/test_package_licence.py's.
+"""
+
+import re
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTICE = ROOT / "NOTICE"
+ADDRESS = "https://github.com/EpichilFire3/json-rag"
+CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
+
+MIT_BODY = (
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated "
+    'documentation files (the "Software"), to deal in the Software without restriction, including without limitation '
+    "the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and "
+    "to permit persons to whom the Software is furnished to do so, subject to the following conditions: "
+    "The above copyright notice and this permission notice shall be included in all copies or substantial portions of "
+    "the Software. "
+    'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO '
+    "THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE "
+    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF "
+    "CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS "
+    "IN THE SOFTWARE."
+)
+
+# The licence is said to be open: "not (yet) chosen", the equivalents the ledger's ruling names, and the wording of the
+# five stale texts ("no licence chosen yet", "has not chosen a licence", "until it does, no licence is granted", "Not
+# chosen yet"). "no licence" alone is not read: the corpus records say it of other projects' documents.
+NOT_CHOSEN = (
+    r"licen[cs]e\b[^.]{0,80}\b(not (yet )?(been )?(chosen|decided)|yet to be chosen|none (yet )?granted)\b"
+    r"|\bno licen[cs]e (yet|chosen|is chosen|has been chosen)\b"
+    r"|\bnot (yet )?chosen (a|the|its) licen[cs]e\b"
+    r"|\buntil it does, no licen[cs]e\b"
+    r"|\bnot chosen yet\b"
+)
+
+
+def collapse(text):
+    """The text on one line: line breaks, and the comment and quote marks that start a wrapped line, become one space."""
+    return re.sub(r"[\s#>*]+", " ", text)
+
+
+def read_collapsed(path):
+    return collapse(path.read_text(encoding="utf-8"))
+
+
+def read_licence_body(path):
+    """A licence file's text without its title and its copyright line, on one line."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    body = " ".join(line for line in lines if not line.strip().lower().startswith("copyright (c)"))
+    return " ".join(body.split()).removeprefix("MIT License ")
+
+
+def list_tracked_files():
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [path for path in listed.stdout.split("\0") if path]
+
+
+def find_tracked_text_files(pattern, *pathspecs):
+    """The tracked text files with a line that matches the pattern, in any case. git grep exits 1 when there are none."""
+    command = ["git", "grep", "-I", "-l", "-i", "-z", "-E", pattern, "--", *pathspecs]
+    found = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    assert found.returncode in (0, 1), found.stderr
+    return [path for path in found.stdout.split("\0") if path]
+
+
+def as_list(value):
+    return [value] if isinstance(value, str) else value
+
+
+def read_annotations():
+    """Each annotation of REUSE.toml, in order: the expression its globs make, and its licence expressions."""
+    annotations = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))["annotations"]
+    return [
+        (
+            "|".join(
+                re.escape(glob).replace(r"\*\*", ".*").replace(r"\*", "[^/]*") for glob in as_list(annotation["path"])
+            ),
+            as_list(annotation["SPDX-License-Identifier"]),
+        )
+        for annotation in annotations
+    ]
+
+
+def find_licences(path, annotations):
+    """The licence expressions of the last annotation that matches the path; none when no annotation does."""
+    matching = [licences for globs, licences in annotations if re.fullmatch(globs, path)]
+    return matching[-1] if matching else []
+
+
+def read_package_licence_files():
+    """The files the licence-files globs of the package metadata match, per glob."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    return {glob: sorted(ROOT.glob(glob)) for glob in project["license-files"]}
+
+
+@pytest.mark.parametrize("name", ["LICENSE", "LICENSES/MIT.txt"])
+def test_mit_licence_text_is_unmodified(name):
+    assert read_licence_body(ROOT / name) == MIT_BODY
+
+
+def test_licence_copyright_line_names_the_holder_followed_by_the_repository_address():
+    lines = (ROOT / "LICENSE").read_text(encoding="utf-8").splitlines()
+    stated = [line.strip() for line in lines if line.strip().lower().startswith("copyright")]
+    assert len(stated) == 1, stated
+    assert re.fullmatch(rf"Copyright \(c\) 2026 Sahil Shah\W+{re.escape(ADDRESS)}\W*", stated[0]), stated[0]
+
+
+def test_package_licence_files_name_the_mit_text():
+    matched = [path for paths in read_package_licence_files().values() for path in paths]
+    assert MIT_BODY in [read_licence_body(path) for path in matched], matched
+
+
+def test_package_licence_files_each_name_a_committed_file():
+    unmatched = [glob for glob, paths in read_package_licence_files().items() if not paths]
+    assert unmatched == []
+
+
+def test_package_licence_files_name_no_apache_text():
+    matched = [path.name for paths in read_package_licence_files().values() for path in paths]
+    assert [name for name in matched if "apache" in name.lower()] == []
+
+
+def test_repository_holds_one_reuse_file_at_its_root():
+    assert [path for path in list_tracked_files() if Path(path).name == "REUSE.toml"] == ["REUSE.toml"]
+
+
+def test_reuse_file_assigns_a_licence_to_every_top_level_directory():
+    annotations = read_annotations()
+    tracked = [path for path in list_tracked_files() if "/" in path]
+    licensed = {path.split("/")[0] for path in tracked if find_licences(path, annotations)}
+    assert {path.split("/")[0] for path in tracked} - licensed == set()
+
+
+@pytest.mark.parametrize(
+    ("directory", "suffix", "licence"),
+    [
+        pytest.param("src/", ".py", "MIT", id="product-code"),
+        pytest.param("scripts/", ".py", "MIT", id="scripts"),
+        pytest.param("eval/corpus/annotations/", "", "CC-BY-4.0", id="annotations"),
+        pytest.param("docs/ARCHITECTURE", ".md", "CC-BY-4.0", id="architecture-document"),
+        pytest.param("docs/ADAPTERS", ".md", "CC-BY-4.0", id="adapter-guide"),
+        pytest.param("docs/research/generalization/transfer-report", ".md", "CC-BY-4.0", id="transfer-report"),
+        pytest.param("docs/research/json-rag/experiments", ".md", "CC-BY-4.0", id="document-beside-the-paper-draft"),
+        pytest.param(
+            "docs/research/generalization/results/fhir-transfer-per-template",
+            ".tsv",
+            "CC-BY-4.0",
+            id="results-table-quoting-fhir-agentbench",
+        ),
+    ],
+)
+def test_reuse_file_puts_each_kind_of_file_under_its_licence(directory, suffix, licence):
+    annotations = read_annotations()
+    files = [path for path in list_tracked_files() if path.startswith(directory) and path.endswith(suffix)]
+    assert {tuple(find_licences(path, annotations)) for path in files} == {(licence,)}
+
+
+def test_reuse_file_puts_the_paper_draft_under_no_open_licence():
+    """All rights are reserved, which no SPDX licence says: REUSE's name for such terms starts with LicenseRef-."""
+    licences = find_licences("docs/research/json-rag/paper.md", read_annotations())
+    assert [licence.startswith("LicenseRef-") for licence in licences] == [True], licences
+
+
+def test_licences_directory_holds_the_text_of_each_licence_in_use():
+    expressions = [expression for _, licences in read_annotations() for expression in licences]
+    named = {name for expression in expressions for name in re.findall(r"[\w.+-]+", expression)}
+    in_use = named - {"AND", "OR", "WITH"}
+    texts = {path.stem for path in (ROOT / "LICENSES").glob("*.txt") if path.read_text(encoding="utf-8").strip()}
+    assert in_use - texts == set()
+
+
+def test_cc_by_text_is_the_attribution_4_0_licence():
+    assert "Attribution 4.0 International" in read_collapsed(ROOT / "LICENSES" / "CC-BY-4.0.txt")
+
+
+def test_experiments_hold_no_licence_file():
+    names = r"(LICENSE.*|REUSE\.toml|.*\.license)"
+    tracked = [path for path in list_tracked_files() if path.startswith("experiments/")]
+    assert [path for path in tracked if re.fullmatch(names, Path(path).name)] == []
+
+
+def test_no_code_file_carries_a_licence_header():
+    assert find_tracked_text_files("^# *SPDX-License-Identifier", "*.py", "*.sh") == []
+
+
+def test_notice_gives_the_credit_with_the_link():
+    assert re.search(rf"Sahil Shah.{{0,200}}{re.escape(ADDRESS)}", read_collapsed(NOTICE), re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        pytest.param(CC_BY, id="cc-by-4.0"),
+        pytest.param(r"\bcredit", id="credit"),
+        pytest.param(r"\bannotations\b", id="annotations"),
+        pytest.param(r"\bresults\b", id="committed-results"),
+        pytest.param(r"\bdocumentation\b", id="documentation"),
+    ],
+)
+def test_notice_states_what_the_credit_is_asked_for(marker):
+    assert re.search(marker, read_collapsed(NOTICE), re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        pytest.param(r"\bpaper\b", id="paper"),
+        pytest.param(r"\ball rights\b", id="all-rights"),
+        pytest.param(r"\breserved\b", id="reserved"),
+        pytest.param(r"\bvenue\b", id="venue"),
+        pytest.param(r"\bmisuse\b", id="misuse"),
+        pytest.param(r"\bask\b", id="ask"),
+        pytest.param(r"\bvery likely\b", id="very-likely"),
+        pytest.param(r"\btold yes\b", id="told-yes"),
+        pytest.param(r"\bshort quotations\b", id="short-quotations"),
+        pytest.param(r"\bwithout asking\b", id="without-asking"),
+    ],
+)
+def test_notice_states_the_reservation_on_the_paper_drafts(marker):
+    assert re.search(marker, read_collapsed(NOTICE), re.IGNORECASE)
+
+
+def test_notice_credits_fhir_agentbench_under_cc_by():
+    near = rf"FHIR-AgentBench.{{0,400}}{CC_BY}|{CC_BY}.{{0,400}}FHIR-AgentBench"
+    assert re.search(near, read_collapsed(NOTICE), re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    "markers",
+    [
+        pytest.param(
+            (
+                "FHIR-AgentBench",
+                "arXiv:2509.19319",
+                "CC-BY-4.0",
+                "fhir-transfer-per-template.tsv",
+                "76 question templates",
+            ),
+            id="fhir-agentbench",
+        ),
+        pytest.param(("MIMIC-IV-on-FHIR demo", "2.1.0", "ODbL-1.0"), id="mimic-iv-on-fhir"),
+        pytest.param(("Postman collections", "eval/corpus/sources.lock.json"), id="postman-collections"),
+    ],
+)
+def test_transfer_results_notice_keeps_each_third_party(markers):
+    notice = read_collapsed(ROOT / "docs" / "research" / "generalization" / "results" / "NOTICE")
+    assert [marker for marker in markers if marker.lower() not in notice.lower()] == []
+
+
+def test_no_committed_text_says_the_licence_is_not_chosen():
+    outside = (".", ":!experiments", ":!.experiment", ":!tests")
+    texts = {path: read_collapsed(ROOT / path) for path in find_tracked_text_files("licen[cs]e", *outside)}
+    stale = {path: re.search(NOT_CHOSEN, text, re.IGNORECASE) for path, text in texts.items()}
+    assert {path: match.group() for path, match in stale.items() if match} == {}
+
+
+def test_corpus_readme_explains_the_spotify_and_tmdb_files_in_one_paragraph():
+    markers = (
+        r"\bSpotify\b",
+        r"\bTMDB\b",
+        r"\bmusic\b",
+        r"\bfilms?\b",
+        r"\buser data\b",
+        r"\bexcerpts\b",
+        r"\bhosted\b",
+        r"\bdata collection\b",
+        r"\bscores\b",
+        r"\brepository\b",
+    )
+    readme = (ROOT / "eval" / "corpus" / "README.md").read_text(encoding="utf-8")
+    paragraphs = [collapse(paragraph) for paragraph in re.split(r"\n\s*\n", readme)]
+    stating = [text for text in paragraphs if all(re.search(marker, text, re.IGNORECASE) for marker in markers)]
+    assert len(stating) == 1, f"{len(stating)} paragraphs hold all of {markers}"
