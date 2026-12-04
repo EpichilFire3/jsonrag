@@ -74,9 +74,6 @@ def names(message, word):
     return re.search(rf"(?<![a-z]){word}", message, re.IGNORECASE) is not None
 
 
-# Stale files.
-
-
 def test_file_of_another_format_version_is_refused_naming_the_format(saved, copy, refuse):
     assert names(refuse(change_manifest(saved, copy, format_version=2)), "format")
 
@@ -116,9 +113,6 @@ def test_file_of_another_embedder_than_the_default_is_refused_when_none_is_passe
         OpenAPI30Retriever.load(saved)
 
 
-# Damaged files.
-
-
 @pytest.mark.parametrize("part", [MANIFEST, *PARTS])
 def test_file_with_a_part_missing_is_refused_naming_it(saved, copy, refuse, part):
     assert part in refuse(rewrite(saved, copy, {part: None}, rehash=False))
@@ -147,6 +141,7 @@ def test_file_with_a_byte_changed_on_disk_is_refused_naming_the_part(saved, copy
         pytest.param("views.json", b"[", id="json-cut-short"),
         pytest.param("documents/0/graph.json", b"[", id="json-of-a-document-cut-short"),
         pytest.param("vectors.npy", b"not an array", id="no-npy"),
+        pytest.param("vectors.npy", b"", id="empty-npy"),
         pytest.param("documents/0/leaves.sqlite", b"not a database" * 100, id="no-sqlite-image"),
     ],
 )
@@ -169,9 +164,6 @@ def test_file_that_is_no_whole_zip_is_refused(saved, copy, refuse, kept):
     # No part can be named, since the list of a zip's parts is at its end.
     copy.write_bytes(saved.read_bytes()[:kept])
     assert refuse(copy).strip() != ""
-
-
-# No code of the file runs.
 
 
 class MakesDirectory:

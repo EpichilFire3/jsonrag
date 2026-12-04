@@ -1,5 +1,5 @@
 """The file `save` writes: its parts, its manifest, and what it leaves at the target when it is stopped or refused (MVP
-spec, Behaviour 18, 19 and 21, Addendum 1 requirement 52, Failure 44).
+spec, Behaviour 18, 19 and 21, Addendum 1 requirement 52, Addendum 5 requirement 66, Failure 44).
 
 The layout of the parts is the one the module docstring of `jsonrag.saved_build` fixes, since the spec leaves it to the
 build. A stopped save is a real one: a child process whose files may not grow past 64 KiB saves a build of over 200 KB,
@@ -33,8 +33,10 @@ from saved_build_fixtures import (
     read_manifest,
     read_parts,
 )
+from test_matching_build import EmbedOnly
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
+from jsonrag.saved_build import SavedBuildRefused
 from jsonrag.validation import DocumentRefused
 
 SHARED_PARTS = {"manifest.json", "card.txt", "diagnostics.json", "views.json", "vectors.npy"}
@@ -100,9 +102,6 @@ def save(document, path, **arguments):
     return read_manifest(path)
 
 
-# The parts.
-
-
 def test_saved_build_of_one_document_has_the_parts_of_the_layout(pets):
     assert set(read_parts(pets.path)) == SHARED_PARTS | FIRST_DOCUMENT
 
@@ -161,9 +160,6 @@ def test_file_saved_after_a_query_is_the_file_saved_before_it(tmp_path, call, ar
     getattr(retriever, call)(**arguments)
     retriever.save(tmp_path / "after")
     assert read_parts(tmp_path / "after") == read_parts(tmp_path / "before")
-
-
-# The manifest.
 
 
 def test_manifest_records_format_version_1_and_the_package_version(pets):
@@ -240,9 +236,6 @@ def test_manifest_records_the_approved_fixes(specs, tmp_path):
     assert [(fix["document"], fix["value"]) for fix in manifest["build"]["fixes"]] == [("specs/pets.json", "maybe")]
 
 
-# The target.
-
-
 def test_save_takes_the_path_as_text(pets, tmp_path):
     pets.retriever.save(str(tmp_path / "saved"))
     assert read_parts(tmp_path / "saved") == read_parts(pets.path)
@@ -267,6 +260,23 @@ def test_save_to_an_existing_directory_is_refused_and_leaves_it_empty(pets, tmp_
     with pytest.raises(FileExistsError):
         pets.retriever.save(target)
     assert list(target.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("embedder", "missing"),
+    [
+        pytest.param(NamedEmbedder(model=None), ["model"], id="no-model"),
+        pytest.param(NamedEmbedder(revision=None), ["revision"], id="no-revision"),
+        pytest.param(EmbedOnly(), ["model", "revision"], id="neither"),
+    ],
+)
+def test_save_without_an_embedder_identity_is_refused_naming_what_is_missing(tmp_path, embedder, missing):
+    retriever = OpenAPI30Retriever(PETS_TEXT, embedder=embedder)
+    with pytest.raises(SavedBuildRefused) as refusal:
+        retriever.save(tmp_path / "saved")
+    message = str(refusal.value).replace(str(tmp_path), "").lower()
+    assert [word for word in ("model", "revision") if word in message] == missing
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(

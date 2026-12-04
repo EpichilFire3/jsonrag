@@ -34,6 +34,7 @@ from saved_build_fixtures import (
     read_parts,
     rewrite,
 )
+from test_depth_refusals import describe, link
 from test_several_primary_types import COOKBOOK, NO_TECHNIQUES, SEVERAL_TYPES_MAPPING, bind
 
 from jsonrag.known_retrievers import CycloneDX15Retriever, KubernetesCRDV1Retriever
@@ -293,7 +294,14 @@ def test_file_saved_by_a_loaded_retriever_has_the_parts_it_was_loaded_from(pets,
     assert read_parts(tmp_path / "again") == read_parts(pets.path)
 
 
-# Loading: what is read and what is never derived.
+def test_loaded_retriever_answers_for_a_render_nested_about_200_containers_deep(tmp_path):
+    # Each of the 100 schemas is a property of the one before, two containers a schema once the references are inlined.
+    schemas = {f"Link{number}": {"type": "object", "properties": {"next": link(number + 1)}} for number in range(99)}
+    schemas["Link99"] = {"type": "string", "description": "The last link"}
+    pair = build_and_load(OpenAPI30Retriever, tmp_path, json.dumps(describe("3.0.3", schemas, answer=link(0))))
+    answers = [ask_both(pair, call, {"pointer": "/paths/~1chains/get"}) for call in ("get", "expand")]
+    assert [loaded for loaded, _ in answers] == [built for _, built in answers]
+    assert ["The last link" in loaded.text for loaded, _ in answers] == [True, True]
 
 
 @pytest.fixture(scope="module")
@@ -310,7 +318,7 @@ def saved_pets(tmp_path_factory):
 def recorded(saved_pets, tmp_path):
     """A retriever loaded with a recording embedder and an empty cache, and that embedder."""
     embedder = RecordingEmbedder(NamedEmbedder())
-    loaded = OpenAPI30Retriever.load(saved_pets.path,embedder=embedder, cache_directory=tmp_path / "empty")
+    loaded = OpenAPI30Retriever.load(saved_pets.path, embedder=embedder, cache_directory=tmp_path / "empty")
     return SimpleNamespace(loaded=loaded, embedder=embedder)
 
 
@@ -365,9 +373,6 @@ def test_load_reads_the_part_rather_than_deriving_it(saved_pets, tmp_path, part,
 def test_load_reads_the_card_rather_than_writing_it(saved_pets, tmp_path):
     changed = rewrite(saved_pets.path, tmp_path / "changed", {"card.txt": b"A card of another hand"}, rehash=True)
     assert OpenAPI30Retriever.load(changed, **saved_pets.arguments).card == "A card of another hand"
-
-
-# What load takes.
 
 
 def test_load_takes_the_path_as_text(saved_pets):
