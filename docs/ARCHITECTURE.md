@@ -390,8 +390,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
-  written for this work (queries, gold labels, fixtures; no licence
-  chosen yet, third-party notices in `annotations/NOTICE`). The built
+  written for this work (queries, gold labels, fixtures; CC BY 4.0,
+  third-party notices in `annotations/NOTICE`). The built
   corpus goes to `eval/corpus/data/`, which is gitignored.
 - `experiments/phase_<n>/<card>/`: one directory per experiment card,
   exactly as it ran: the approved card, the harness, the arm
@@ -402,6 +402,11 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 - `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
   the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
+- `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
+  text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
+  CC BY 4.0 for annotations, results and docs, and the four paper drafts and the three phase 0 `card.md` files all
+  rights reserved); no file carries a header.
+  `tests/docs/test_repository_licences.py` checks them.
 
 ## Boundaries and entry points
 
