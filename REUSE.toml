@@ -1,6 +1,6 @@
 version = 1
 
-# One licence per directory, by path (REUSE 3.2). Later entries override earlier ones, so each directory's entry
+# One licence per directory, by path (REUSE 3.3). Later entries override earlier ones, so each directory's entry
 # follows the general one it narrows. No file carries its own licence header, and the experiment directories, which
 # are pinned by checksum, gain no file: the experiments are split by extension in two entries here instead.
 
@@ -9,7 +9,6 @@ path = "**"
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "MIT"
 
-# Documentation, annotations and recorded results
 [[annotations]]
 path = ["docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
@@ -28,7 +27,7 @@ SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-r
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
-path = ["experiments/**/*.py", "experiments/**/*.sh", "experiments/**/pyproject.toml", "experiments/**/.gitignore", "experiments/**/.gitattributes"]
+path = ["experiments/**/*.py", "experiments/**/*.R", "experiments/**/*.sh", "experiments/**/pyproject.toml", "experiments/**/.gitignore", "experiments/**/.gitattributes"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "MIT"
 

@@ -2,8 +2,7 @@ Recorded results of the generalization transfer test (docs/research/generalizati
 
 The files in this directory hold numbers, identifiers and mappings that the json-rag project produced. They are
 under CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag (see the root NOTICE).
-This file lists the third-party sources some of them refer to or quote, whose notices apply to that material whatever
-the project chooses.
+This file lists the third-party sources some of them refer to or quote, whose notices apply to that material.
 
 FHIR-AgentBench (arXiv:2509.19319). Its questions are under the Creative Commons Attribution 4.0 International
 licence (CC-BY-4.0), the licence of the benchmark's repository.

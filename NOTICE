@@ -22,8 +22,8 @@ Paper drafts: all rights reserved, for now
   https://github.com/EpichilFire3/json-rag.
 
 Third-party material
-  - The 76 question templates of FHIR-AgentBench (arXiv:2509.19319), quoted in one table of the recorded results of the
-    transfer test, stay under CC BY 4.0, with the benchmark credited.
+  - The 76 question templates of FHIR-AgentBench (arXiv:2509.19319), quoted in three tables of the recorded results of
+    the transfer test, stay under CC BY 4.0, with the benchmark credited.
   - The notices beside the recorded results of the transfer test (docs/research/generalization/results/NOTICE) and
     those of the annotations derived from MIT-licensed sources (eval/corpus/annotations/NOTICE) stay with their files.
   - The documents of the evaluation corpus are fetched from their pinned sources into a directory that is not committed
