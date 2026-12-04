@@ -27,7 +27,7 @@ import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
 
@@ -40,7 +40,7 @@ from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable
 from jsonrag.mapping import Mapping
 from jsonrag.protocols import Embedder, Vectors
-from jsonrag.render import Renderer
+from jsonrag.render import PrimaryRenders, Renderer
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
 FORMAT_VERSION = 1
@@ -49,6 +49,7 @@ CARD = "card.txt"
 DIAGNOSTICS = "diagnostics.json"
 VIEWS = "views.json"
 VECTORS = "vectors.npy"
+RENDERS = TypeAdapter(PrimaryRenders)
 EPOCH = (1980, 1, 1, 0, 0, 0)  # the zip's earliest date: the same build always writes the same bytes
 
 
@@ -102,12 +103,6 @@ class _Meta(Frozen):
     declared: tuple[tuple[str, str, str], ...]
 
 
-class _Renders(Frozen):
-    listed: dict[str, dict[str, object]]
-    default: dict[str, dict[str, object]]
-    walks: dict[str, tuple[int, int | None]]
-
-
 @dataclass(frozen=True)
 class SavedBuild:
     """What a retriever holds that a saved build carries, in the form the retriever has it."""
@@ -145,7 +140,7 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
         parts |= {
             f"documents/{number}/document.json": _write_json(part.document),
             f"documents/{number}/graph.json": _write_json(part.graph.model_dump()),
-            f"documents/{number}/renders.json": _write_json(part.renderer.dump_primary()),
+            f"documents/{number}/renders.json": _write_json(asdict(part.renderer.dump_primary())),
             f"documents/{number}/meta.json": _write_json(meta.model_dump()),
             f"documents/{number}/leaves.sqlite": part.table.to_bytes(),
         }
@@ -251,9 +246,14 @@ def _read_vectors(data: bytes) -> Vectors:
     return np.load(io.BytesIO(data), allow_pickle=False)
 
 
+# Python's json reads the parts that can hold a render or an `original`, then pydantic checks what it parsed: save writes
+# with json, and pydantic's own parser stops at 200 nested containers, which a render that inlines $refs can pass.
+def _read_diagnostics(data: bytes) -> _Diagnostics:
+    return _Diagnostics.model_validate(json.loads(data))
+
+
 def _restore_renders(renderer: Renderer, data: bytes) -> None:
-    renders = _Renders.model_validate_json(data)
-    renderer.restore_primary(renders.listed, renders.default, renders.walks)
+    renderer.restore_primary(RENDERS.validate_python(json.loads(data)))
 
 
 def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder) -> SavedBuild:
@@ -268,7 +268,7 @@ def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embed
         manifest = _read_manifest(archive)
         _refuse_if_stale(manifest, mapping, metaschema, embedder)
         blobs = {part.name: _read_part(archive, part) for part in manifest.parts}
-    diagnostics = _parse(blobs, DIAGNOSTICS, _Diagnostics.model_validate_json)
+    diagnostics = _parse(blobs, DIAGNOSTICS, _read_diagnostics)
     views = _parse(blobs, VIEWS, TypeAdapter(list[tuple[str, ...]]).validate_json)
     vectors = _parse(blobs, VECTORS, _read_vectors)
     if len(vectors) != sum(map(len, views)):
