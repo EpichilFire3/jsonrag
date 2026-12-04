@@ -30,7 +30,7 @@ from langgraph.types import Command
 from pydantic import JsonValue, SkipValidation
 
 from jsonrag.context import Context
-from jsonrag.repair import Reading, read_reply
+from jsonrag.repair import FENCE, Reading, read_reply
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, ToolSpecs
 
@@ -326,7 +326,11 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
         last = state["messages"][-1] if state["messages"] else None
         reply = last.text or None if isinstance(last, AIMessage) else None
         text, reading = read_reply(reply, self.reply_key)
-        return {"jsonrag_reply": None if reading in UNREAD else json.loads(text), "jsonrag_reading": reading}
+        if reading in UNREAD:
+            return {"jsonrag_reply": None, "jsonrag_reading": reading}
+        # "as sent" returns the reply with its fence, which the parser only stripped to test it.
+        fenced = FENCE.match(text.strip())
+        return {"jsonrag_reply": json.loads(fenced.group(1) if fenced else text), "jsonrag_reading": reading}
 
     async def aafter_agent(self, state: RetrieverState, runtime: Runtime[None]) -> dict[str, Any] | None:
         return self.after_agent(state, runtime)
