@@ -167,6 +167,27 @@ def cut_manifest(saved, directory):
     return saved_builds.rewrite(saved, directory / "pets", {saved_builds.MANIFEST: b"{"}, rehash=False)
 
 
+def overwrite_directory(saved, directory, position, content):
+    """A copy whose central directory has the content at the position. The end-of-archive record, the file's last 22
+    bytes, is left as it is; its last 6 bytes are where the directory starts, in 4, and the length of a comment."""
+    whole = bytearray(saved.read_bytes())
+    start = int.from_bytes(whole[-6:-2], "little")
+    assert whole[start : start + 4] == b"PK\x01\x02"
+    whole[start + position : start + position + len(content)] = content
+    path = directory / "pets"
+    path.write_bytes(whole)
+    return path
+
+
+def spoil_the_first_entrys_signature(saved, directory):
+    return overwrite_directory(saved, directory, 0, bytes(4))
+
+
+def spoil_the_first_entrys_version(saved, directory):
+    # Bytes 6 and 7 of an entry are the version of the zip format needed to read it; 25.5 does not exist.
+    return overwrite_directory(saved, directory, 6, b"\xff")
+
+
 def leave_out_the_info(saved, directory):
     return write_text(directory / "pets.json", '{"openapi": "3.0.3", "paths": {}}')
 
@@ -180,6 +201,12 @@ def name_no_file(saved, directory):
     [
         pytest.param(change_format, OpenAPI30Retriever.load, SavedBuildRefused, id="stale-saved-build"),
         pytest.param(cut_manifest, OpenAPI30Retriever.load, SavedBuildRefused, id="unreadable-manifest"),
+        pytest.param(
+            spoil_the_first_entrys_signature, OpenAPI30Retriever.load, SavedBuildRefused, id="damaged-zip-directory"
+        ),
+        pytest.param(
+            spoil_the_first_entrys_version, OpenAPI30Retriever.load, SavedBuildRefused, id="zip-entry-of-no-version"
+        ),
         pytest.param(leave_out_the_info, OpenAPI30Retriever, DocumentRefused, id="invalid-document"),
         pytest.param(name_no_file, OpenAPI30Retriever, FileNotFoundError, id="no-such-file"),
     ],
@@ -223,6 +250,24 @@ def test_server_does_not_start_with_a_name_that_does_not_resolve(desk):
     assert (completed.returncode != 0, "ReefRetriever" in completed.stderr, completed.stdout) == (True, True, ""), (
         completed.stderr
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "places"),
+    [
+        pytest.param(
+            "ReefRetriever",
+            ["jsonrag|OpenAPI30Retriever", "bundled|known_retrievers|CycloneDX15Retriever"],
+            id="bare-name",
+        ),
+        pytest.param("no_such_reef_module:ReefRetriever", ["no_such_reef_module"], id="module-and-class"),
+    ],
+)
+def test_name_that_does_not_resolve_ends_the_run_with_one_line_that_says_where_it_was_looked_for(desk, name, places):
+    completed = run_server(name, "pets.json", cwd=desk.directory)
+    lines = completed.stderr.splitlines()
+    missing = [place for place in ["ReefRetriever", *places] if re.search(place, lines[-1], re.IGNORECASE) is None]
+    assert (completed.returncode != 0, len(lines), missing) == (True, 1, []), completed.stderr
 
 
 def test_server_does_not_start_on_a_refused_saved_build(desk, tmp_path, monkeypatch, import_file):
