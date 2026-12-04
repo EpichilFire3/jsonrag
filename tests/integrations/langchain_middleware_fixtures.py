@@ -103,9 +103,7 @@ def run_async(agent, messages, config=None):
     return asyncio.run(agent.ainvoke({"messages": messages}, config))
 
 
-run_both_ways = pytest.mark.parametrize(
-    "run", [pytest.param(run_sync, id="sync"), pytest.param(run_async, id="async")]
-)
+run_both_ways = pytest.mark.parametrize("run", [pytest.param(run_sync, id="sync"), pytest.param(run_async, id="async")])
 
 
 def request_calls(*calls):

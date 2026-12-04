@@ -39,8 +39,10 @@ def test_first_model_call_gets_the_prompt_with_the_hint_and_the_message_with_its
     assert [(message.type, message.text) for message in model.received[0]] == [
         (
             "system",
-            "Be brief. A summary of the document and the parts most likely to matter for the task are given with the "
-            "task. You have tools to look up other parts.",
+            (
+                "Be brief. A summary of the document and the parts most likely to matter for the task are given with "
+                "the task. You have tools to look up other parts."
+            ),
         ),
         (
             "human",
@@ -148,13 +150,16 @@ def test_bare_string_among_the_blocks_is_not_dropped():
 
 def test_overridden_reading_of_the_query_is_what_is_searched():
     class FollowUpMiddleware(RetrieverMiddleware):
-        def read_query(self, message):
-            return f"gardens, after: {message.text}"
+        def read_query(self, messages, message):
+            return f"{messages[0].text} then {message.text}"
 
+    retriever = ReefRetriever()
     model = ScriptedChatModel(replies=[AIMessage("In the lagoon.")])
-    run_sync(build_agent(model, ReefRetriever(), middleware_class=FollowUpMiddleware), [("user", "And those?")])
-    assert model.received[0][-1].text == (
-        "Reef atlas: 2 documents, 3 reefs\n\nReefs for: gardens, after: And those?\n\nTask: And those?"
+    chat = [("user", "Where are the walls?"), ("assistant", "At the edge."), ("user", "And those?")]
+    run_sync(build_agent(model, retriever, middleware_class=FollowUpMiddleware), chat)
+    assert (model.received[0][-1].text, retriever.asked) == (
+        "Reef atlas: 2 documents, 3 reefs\n\nReefs for: Where are the walls? then And those?\n\nTask: And those?",
+        [("Where are the walls? then And those?", None, {})],
     )
 
 
@@ -324,6 +329,7 @@ def test_agents_on_one_retriever_do_not_overlap_in_it():
     ("run", "reply", "value", "label"),
     [
         pytest.param(run_sync, '{"requests": [4]}', {"requests": [4]}, "as sent", id="as-sent"),
+        pytest.param(run_sync, '```json\n{"requests": [4]}\n```', {"requests": [4]}, "as sent", id="one-code-fence"),
         pytest.param(run_sync, '{"requests": [4]', {"requests": [4]}, "closed", id="missing-bracket"),
         pytest.param(run_async, '{"requests": [4]', {"requests": [4]}, "closed", id="missing-bracket-async"),
         pytest.param(run_sync, "I need the reef's number first.", None, "prose only", id="prose"),
