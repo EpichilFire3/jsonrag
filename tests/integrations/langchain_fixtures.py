@@ -8,6 +8,7 @@ with the ones written here even when the integration changes what it was given.
 
 import copy
 import json
+from pathlib import Path
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
@@ -131,4 +132,4 @@ def write_pets_and_orders(tmp_path, monkeypatch):
     directory.mkdir()
     (directory / "pets.json").write_text(json.dumps(describe("Pets", "/pets", "adoption desk")), encoding="utf-8")
     (directory / "orders.json").write_text(json.dumps(describe("Orders", "/orders", "shipping desk")), encoding="utf-8")
-    return ["specs/pets.json", "specs/orders.json"]
+    return [Path("specs") / "pets.json", Path("specs") / "orders.json"]
