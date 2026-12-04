@@ -13,7 +13,7 @@ import random
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from pydantic import JsonValue
 
@@ -107,6 +107,60 @@ def connect(workload: Workload, cache_directory: Path, cost_log: Path, limit: fl
     return factory.pinned_llm(api_key=key, model=model, cache=ResponseCache(cache_directory), is_agent=True)
 
 
+class _Conversation(NamedTuple):
+    answer: str | None
+    cost: float
+    used: int
+    spent: float
+    is_stopped: bool
+
+
+def _converse(model: AgentModel, toolbox: Toolbox, question: Question, spent: float, limit: float) -> _Conversation:
+    """One question's exchange with the model until it answers, runs out of tool calls or the spend reaches the limit.
+    `spent` is the run's spend before it, and comes back with this question's cost added reply by reply."""
+    specs = toolbox.tool_specs()
+    tools = [
+        ToolSpec(name=t.name, description=t.description, parameters=t.parameters)
+        for t in (*specs.measured, *specs.schema)
+    ]
+    messages = [ChatMessage(role="system", content=SYSTEM), ChatMessage(role="user", content=question.text)]
+    cost = 0.0
+    used = 0
+    answer: str | None = None
+    is_over = False
+    is_stopped = False
+    while True:
+        if spent >= limit:
+            is_stopped = True
+            break
+        try:
+            reply = model.call(messages, "", tools)
+        except SpendCapReached:
+            is_stopped = True
+            break
+        if reply.usage is None or reply.usage.cost is None:
+            raise MissingCost(f"the reply to {question.id} carries no cost")
+        cost += reply.usage.cost
+        spent += reply.usage.cost
+        if not reply.tool_calls:
+            answer = reply.content
+            break
+        if is_over:
+            break
+        messages.append(ChatMessage(role="assistant", content=reply.content, tool_calls=reply.tool_calls))
+        for call in reply.tool_calls:
+            if used == TOOL_CALL_LIMIT:
+                text = LIMIT_MESSAGE
+            else:
+                text = toolbox.call_tool(call.name, call.arguments).text
+                used += 1
+            messages.append(ChatMessage(role="tool", content=text, tool_call_id=call.id))
+        if used == TOOL_CALL_LIMIT and not is_over:
+            messages.append(ChatMessage(role="user", content=LIMIT_MESSAGE))
+        is_over = used == TOOL_CALL_LIMIT
+    return _Conversation(answer, cost, used, spent, is_stopped)
+
+
 def run_agent(
     model: AgentModel,
     open_toolbox: Callable[[Question], Toolbox],
@@ -136,54 +190,18 @@ def run_agent(
             rows.append(row)
             on_row(row)
             continue
-        specs = toolbox.tool_specs()
-        tools = [
-            ToolSpec(name=t.name, description=t.description, parameters=t.parameters)
-            for t in (*specs.measured, *specs.schema)
-        ]
-        messages = [ChatMessage(role="system", content=SYSTEM), ChatMessage(role="user", content=question.text)]
-        cost = 0.0
-        used = 0
-        answer: str | None = None
-        is_over = False
-        while True:
-            if spent >= limit:
-                is_stopped = True
-                break
-            try:
-                reply = model.call(messages, "", tools)
-            except SpendCapReached:
-                is_stopped = True
-                break
-            if reply.usage is None or reply.usage.cost is None:
-                raise MissingCost(f"the reply to {question.id} carries no cost")
-            cost += reply.usage.cost
-            spent += reply.usage.cost
-            if not reply.tool_calls:
-                answer = reply.content
-                break
-            if is_over:
-                break
-            messages.append(ChatMessage(role="assistant", content=reply.content, tool_calls=reply.tool_calls))
-            for call in reply.tool_calls:
-                if used == TOOL_CALL_LIMIT:
-                    text = LIMIT_MESSAGE
-                else:
-                    text = toolbox.call_tool(call.name, call.arguments).text
-                    used += 1
-                messages.append(ChatMessage(role="tool", content=text, tool_call_id=call.id))
-            if used == TOOL_CALL_LIMIT and not is_over:
-                messages.append(ChatMessage(role="user", content=LIMIT_MESSAGE))
-            is_over = used == TOOL_CALL_LIMIT
-        if is_stopped:
+        talk = _converse(model, toolbox, question, spent, limit)
+        spent = talk.spent
+        if talk.is_stopped:
+            is_stopped = True
             break
         row = AnswerRow(
             question=question.id,
             template=question.template,
-            answer=answer,
-            is_right=answer is not None and grade(question, answer),
-            cost=cost,
-            tool_calls=used,
+            answer=talk.answer,
+            is_right=talk.answer is not None and grade(question, talk.answer),
+            cost=talk.cost,
+            tool_calls=talk.used,
         )
         rows.append(row)
         on_row(row)
