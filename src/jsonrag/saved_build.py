@@ -23,6 +23,7 @@ import io
 import json
 import os
 import sqlite3
+import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable, Sequence
@@ -168,9 +169,10 @@ def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: obj
         parts=tuple(Record(name=name, sha256=hashlib.sha256(data).hexdigest()) for name, data in parts.items()),
         build=saved.arguments,
     )
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    temporary = Path(name)
     try:
-        with temporary.open("xb") as file, zipfile.ZipFile(file, "w", zipfile.ZIP_STORED) as archive:
+        with os.fdopen(handle, "wb") as file, zipfile.ZipFile(file, "w", zipfile.ZIP_STORED) as archive:
             for name, data in {MANIFEST: _write_json(manifest.model_dump()), **parts}.items():
                 archive.writestr(zipfile.ZipInfo(name, EPOCH), data)
         temporary.replace(path)
