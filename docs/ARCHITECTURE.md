@@ -110,8 +110,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   proportion to the templates, the cost of every reply counted, no question
   started past the limit, the model injected); `scripted_questions` what
   the two transfer tests share (the error for a question the retriever
-  cannot ask, the check of the mapping fields a derived mapping never writes,
-  and the retriever class built from a metaschema and a mapping); `fhir_transfer`
+  cannot ask, and the retriever class built from a metaschema and a mapping); `fhir_transfer`
   the scripted FHIR test (the benchmark's templates as calls of `search` and `aggregate` on the
   derived mapping, every argument and a JSONPath included, one call's result in the next, every value from the results of
   those calls and never from the document, which the script may only order, count, compare and subtract; five groups of answers
