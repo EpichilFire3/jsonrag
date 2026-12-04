@@ -27,8 +27,8 @@ and directory conftests get them through fixtures, as they get read_version. Loa
 enters the adapter (the loader, named by its path relative to a root, then the adapter) is shared the same
 way, as build_loaded.
 
-Temporary git repositories, run directories and run endings are shared by the run tests and the
-retrieval experiment's verdict tests, which both finish a recorded run.
+Temporary git repositories, run directories and run endings are shared by the run tests (tests/runs),
+which check when a recorded run may start and what a finished run writes.
 
 The run gate reads git in the repository it is given, and a recorded run reads the corpus checksum
 list there, so each test builds its own repository through git itself: an integration branch named
@@ -41,25 +41,24 @@ settings, the clock, nor a repository above the test reaches a result.
 A ToyRepository method arranges one working tree, one HEAD position or one broken repository; the
 tests choose among them in their parametrize tables.
 
-The provider stub is shared by the remote-client tests and the card runner tests, which point the
-embedding re-check at it. It stands in for the one external service the clients call: an
-OpenAI-compatible provider on 127.0.0.1 at a free port, laid out like OpenRouter's API, whose root is
-/api/v1 with /embeddings, /chat/completions and /credits beneath it. No test reaches a hosted endpoint
-and none reads a real keys file. A test scripts the answers it needs, in order, per endpoint, each in
-the full shape the provider sends; every request the stub receives is recorded, so a test can assert that
-nothing was sent or how many attempts reached the provider. An unscripted embeddings request is answered
-with one deterministic unit-length vector per input text, so the embedder conformance suite can run
-against the stub; any other unscripted request is answered 404 and fails the test that made it.
-`provider_stub` serves for one test; a fixture of another scope builds its own through
-`make_provider_stub`.
+The provider stub is shared by the remote-client tests (tests/remote). It stands in for the one
+external service the clients call: an OpenAI-compatible provider on 127.0.0.1 at a free port, laid out
+like OpenRouter's API, whose root is /api/v1 with /embeddings, /chat/completions and /credits beneath
+it. No test reaches a hosted endpoint and none reads a real keys file. A test scripts the answers it
+needs, in order, per endpoint, each in the full shape the provider sends; every request the stub
+receives is recorded, so a test can assert that nothing was sent or how many attempts reached the
+provider. An unscripted embeddings request is answered with one deterministic unit-length vector per
+input text, so the embedder conformance suite can run against the stub; any other unscripted request is
+answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of another
+scope builds its own through `make_provider_stub`.
 
-The stub can also stand in for OpenRouter for several models at once, as the gates of the assembly
-experiment need: a standing answer per requested model (a whole completion naming the model and the
-provider a test sets, its content chosen by the request's last user turn, or a refusal sent every time),
-OpenRouter's endpoint listing for a model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing
-credits balance. A scripted answer still goes first; a standing answer serves what no script does.
-A test that scripts a reply itself builds its body with `build_completion_body`, and reads what a cost log
-holds with `read_logged_costs`.
+The stub can also stand in for OpenRouter for several models at once. It then holds a standing answer
+per requested model (a whole completion naming the model and the provider a test sets, its content
+chosen by the request's last user turn, or a refusal sent every time), OpenRouter's endpoint listing
+for a model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing credits balance. A scripted
+answer still goes first; a standing answer serves what no script does. A test that scripts a reply
+itself builds its body with `build_completion_body`, and reads what a cost log holds with
+`read_logged_costs`.
 
 The wire-fault endpoint is shared by the remote-client tests that need a fault the provider stub cannot
 make: a connection dropped or reset, or a reply cut short. It lives in tests/wire_faults.py, beside this
