@@ -84,7 +84,9 @@ def workload_paths(main_checkout):
 
 def read_definitions(main_checkout):
     """The CustomResourceDefinition documents of the three workload files, in file order."""
-    return [document for path in workload_paths(main_checkout) for document in read_stream(path) if is_definition(document)]
+    return [
+        document for path in workload_paths(main_checkout) for document in read_stream(path) if is_definition(document)
+    ]
 
 
 def bind_caller_classes(main_checkout, directory, load):

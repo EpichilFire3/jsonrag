@@ -28,9 +28,9 @@ from shipped_fixtures import (
     count_request_items,
     first_request_position,
     is_definition,
+    read_definitions,
     read_json,
     read_stream,
-    read_definitions,
     workload_paths,
 )
 

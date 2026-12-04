@@ -187,7 +187,9 @@ def sbom_questions(label, document, size):
             label,
             "aggregate",
             {"jsonpath": COMPONENTS, "group": "component.type"},
-            grouping([{component["type"]} if isinstance(component.get("type"), str) else set() for _, component in top]),
+            grouping(
+                [{component["type"]} if isinstance(component.get("type"), str) else set() for _, component in top]
+            ),
         )
     )
     versions = [component["version"] for _, component in top if isinstance(component.get("version"), str)]
@@ -209,14 +211,20 @@ def sbom_questions(label, document, size):
     bom_refs = count_key_values(document, "bom-ref")
     names = count_key_values(document, "name")
     by_reference = [
-        Question("lookup", label, "search", {"filters": [{"key": "bom-ref", "equals": component["bom-ref"]}]},
-                 Pointers((pointer,)))
+        Question(
+            "lookup",
+            label,
+            "search",
+            {"filters": [{"key": "bom-ref", "equals": component["bom-ref"]}]},
+            Pointers((pointer,)),
+        )
         for pointer, component in top
         if isinstance(component.get("bom-ref"), str) and bom_refs[json.dumps(component["bom-ref"])] == 1
     ]
     by_name = [
-        Question("lookup", label, "search", {"filters": [{"key": "name", "equals": component["name"]}]},
-                 Pointers((pointer,)))
+        Question(
+            "lookup", label, "search", {"filters": [{"key": "name", "equals": component["name"]}]}, Pointers((pointer,))
+        )
         for pointer, component in top
         if isinstance(component.get("name"), str) and names[json.dumps(component["name"])] == 1
     ]
@@ -236,14 +244,24 @@ def sbom_link_questions(label, document, top, per_direction=5):
         linkers = [entry.get("ref") for entry in dependencies if reference in (entry.get("dependsOn") or [])]
         if linkers and all(linker in pointers for linker in linkers):
             linking_to.append(
-                Question("links", label, "aggregate", {"links_to": pointer},
-                         Units(len({pointers[linker] for linker in linkers})))
+                Question(
+                    "links",
+                    label,
+                    "aggregate",
+                    {"links_to": pointer},
+                    Units(len({pointers[linker] for linker in linkers})),
+                )
             )
         targets = depends_on.get(reference) or []
         if targets and all(target in pointers for target in targets):
             linked_from.append(
-                Question("links", label, "aggregate", {"linked_from": pointer},
-                         Units(len({pointers[target] for target in targets})))
+                Question(
+                    "links",
+                    label,
+                    "aggregate",
+                    {"linked_from": pointer},
+                    Units(len({pointers[target] for target in targets})),
+                )
             )
     return linking_to[:per_direction] + linked_from[:per_direction]
 
@@ -347,8 +365,13 @@ def sarif_questions(label, document, size):
         if isinstance(taxon.get("id"), str) and ids[json.dumps(taxon["id"])] == 1
     ]
     by_message = [
-        Question("lookup", label, "search", {"filters": [{"key": "text", "equals": result["message"]["text"]}]},
-                 Pointers((pointer,)))
+        Question(
+            "lookup",
+            label,
+            "search",
+            {"filters": [{"key": "text", "equals": result["message"]["text"]}]},
+            Pointers((pointer,)),
+        )
         for pointer, result in results
         if isinstance((result.get("message") or {}).get("text"), str)
         and texts[json.dumps(result["message"]["text"])] == 1
@@ -435,8 +458,13 @@ def sarif_link_questions(label, results, rules, descriptor_ids, per_direction=5)
                 Question("links", label, "aggregate", {"jsonpath": RESULTS, "links_to": pointer}, Units(len(linkers)))
             )
     linked_from = [
-        Question("links", label, "search", {"jsonpath": DRIVER_RULES, "linked_from": pointer},
-                 Pointers((unique[result["ruleId"]],)))
+        Question(
+            "links",
+            label,
+            "search",
+            {"jsonpath": DRIVER_RULES, "linked_from": pointer},
+            Pointers((unique[result["ruleId"]],)),
+        )
         for pointer, result in results
         if result.get("ruleId") in unique
     ]
@@ -591,8 +619,9 @@ def crd_questions(named_definitions, size):
         for root, fields in [version for version in versions if version is not None]:
             within = f"{name}#{root}"
             fixed.append(
-                Question("count", name, "aggregate", {"within": within},
-                         Units(sum(1 for field in fields if field.is_unit)))
+                Question(
+                    "count", name, "aggregate", {"within": within}, Units(sum(1 for field in fields if field.is_unit))
+                )
             )
         if versions[0] is None:
             continue
@@ -600,20 +629,28 @@ def crd_questions(named_definitions, size):
         within = f"{name}#{root}"
         types = unit_values(fields, "type")
         fixed += [
-            Question("filter", name, "aggregate", {"within": within, "filters": [{"key": "type", "equals": value}]},
-                     Units(sum(1 for held in types.values() if value in held)))
+            Question(
+                "filter",
+                name,
+                "aggregate",
+                {"within": within, "filters": [{"key": "type", "equals": value}]},
+                Units(sum(1 for held in types.values() if value in held)),
+            )
             for value in ("string", "integer", "boolean")
         ]
         fixed.append(
-            Question("group", name, "aggregate", {"within": within, "group": "type"},
-                     grouping(list(types.values())))
+            Question("group", name, "aggregate", {"within": within, "group": "type"}, grouping(list(types.values())))
         )
         formats = [value for held in [own_values(field.node, "format", []) for field in fields] for value in held]
         if formats:
             fixed.append(
-                Question("percentile", name, "aggregate",
-                         {"within": within, "value": "format", "percentiles": PERCENTILES},
-                         statistics_of(formats))
+                Question(
+                    "percentile",
+                    name,
+                    "aggregate",
+                    {"within": within, "value": "format", "percentiles": PERCENTILES},
+                    statistics_of(formats),
+                )
             )
         every_field += [(name, field) for field in fields]
         # A lookup at a field that has unit fields below it answers with those units (requirement 55), so it leaves the
