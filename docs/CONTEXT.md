@@ -158,6 +158,20 @@ four tools) and schema (the precise tools). Surfaces such as LangChain and MCP w
 **Preset.** A named agent configuration a surface offers: implicit (the context, no tools) or hybrid (the context plus
 the measured tool specs). Hybrid is the default, under the repair parser.
 
+**Surface.** Any way a caller reaches a retriever: the Python API or an integration.
+
+**Integration.** A surface for one framework or protocol, shipped under `jsonrag.integrations` (LangChain, MCP). It wraps
+`retrieve`, `tool_specs` and `call_tool` and names no tool, argument or unit type itself.
+
+**Repair parser.** The reader of a model's reply (`read_reply`): it finds the JSON object the reply holds in five steps, each
+tried only when the one before fails, and says how it read it. It never raises.
+
+**Retrieval gate.** The check an integration runs on a user message before it retrieves: whether the message needs the
+document at all. Until an experiment picks one, the gate always says yes.
+
+**Saved build.** One file holding everything a retriever built from its documents, from which the same retriever is loaded
+without building. Not a store: there is no database.
+
 **Index.** The immutable structure a retriever builds from one document: its unit graph, its segments, and the retrieval
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
