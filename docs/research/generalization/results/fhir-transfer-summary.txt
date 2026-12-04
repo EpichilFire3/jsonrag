@@ -7,13 +7,16 @@ derive command (run once, never repeated), source head 8d5320dbdfc6a6f245d1d47a6
   7 closed filters (durationUnit, comparator, gender, resourceType, status, identifier.use, name.use), no link, no inherited context, no component schema, one short view.
 
 scripted test: python -m jsonrag_eval.fhir_transfer (stub embedder, no model call), 2,931 questions, 76 templates, 94 patients
-  one retriever per patient's Bundle; the core refuses the Bundles over its units cap (13,524) and one Bundle that fails validation under the derived mapping's metaschema
-  not expressed (needs a link the command never writes)   1301  44.4%
-  not scripted (this script does not translate the form)   670  22.9%
-  refused (the core would not build the patient's Bundle)   270   9.2%
-  asked of the product                                      690  23.5%   right 667, wrong 23 (96.7% of those asked)
-  share expressed (all but 'not expressed')                 55.6%
-  share expressed and answered right                        22.8% (667 / 2931)
-  ceiling: if every not-scripted question were answered right, the share would be (667 + 670 + 23) / 2931 = 46.4%, below the 50% mark
-  gold of the script equals the benchmark's own answer in 381 of the 690 asked (the gold follows the FHIR resources: a Specimen's collection time for a microbiology test, MedicationRequest.authoredOn, effectiveDateTime)
-  verdict: below the 50% mark of requirement 49, so no paid agent run is due (requirement 32).
+  second run, at head 05be85e (00:02Z to 00:21Z), over the same frozen mapping. The first run (22:30Z: not expressed 1301, not scripted 670, right 667 of 2931 = 22.8%
+  against the script's own gold) misread three forms of the time filter and is replaced; no rule was chosen by its effect on the share.
+  one retriever per patient's Bundle; the core refuses the Bundles over its units cap (13,524: 17 Bundles) and one Bundle that fails validation under the derived mapping's metaschema
+  not expressed (needs a field the command never writes)   1635  55.8%   (visit link 800, drug name 284, visit Period.start place 241, Encounter.partOf 151, organism/result 108, care unit 51)
+  not scripted (this script does not translate the form)    264   9.0%   (two selections or a computed series 186, maximum/minimum/average 78)
+  refused (the core would not build the patient's Bundle)   292  10.0%   (272 over the cap, 20 failing validation)
+  asked of the product                                      740  25.2%   right 539, wrong 201 (72.8% of those asked), against the benchmark's own answer
+  share expressed (all but 'not expressed')                 44.2%
+  share expressed and answered right                        18.4% (539 / 2931), against the benchmark's own answer (the is_answer rule of the agent run)
+  beside it: the product's answer is the script's own gold in 709 of the 740 asked, 24.2% of 2931
+  ceiling: if every not-scripted question were answered right, the share would be (539 + 264 + 201) / 2931 = 34.3%, below the 50% mark
+  script gold agrees with the benchmark's own answer in 447 of 739 asked (the gold follows the FHIR resources: a Specimen's collection time for a microbiology test, MedicationRequest.authoredOn, effectiveDateTime)
+  verdict: below the 50% mark of requirement 49, so no paid agent run is due (requirement 32). USD 0.00 spent; no key read.
