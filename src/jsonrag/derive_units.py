@@ -228,6 +228,20 @@ class Repetition(NamedTuple):
     candidates: tuple[Candidate, ...]
 
 
+def describe_candidates(repetitions: Sequence[Repetition]) -> str:
+    """The candidates of each repetition of the rule as the command prints them, best score first."""
+    blocks = []
+    for repetition in repetitions:
+        width = max(len(candidate.name) for candidate in repetition.candidates)
+        rows = [
+            f"  {candidate.name:<{width}}  score {candidate.score:.4f}  share of the best {candidate.share:.1%}  "
+            f"units {candidate.units}  {'picked' if candidate.is_picked else 'not picked'}"
+            for candidate in repetition.candidates
+        ]
+        blocks.append("\n".join([f"Primary unit type candidates over {', '.join(repetition.samples)}:", *rows]))
+    return "\n\n".join(blocks)
+
+
 MOST_LISTED = 10  # the candidates a repetition lists, besides every picked one
 
 
@@ -271,6 +285,8 @@ def _pick(types: list[_Type], samples: Sequence[Sample]) -> tuple[list[_Type], l
         scores = {id(each): _score(each, left) for each in candidates}
         best = max(scores.values())
         if best < LOW:
+            if not picked:
+                repetitions.append(_list_candidates(candidates, picked, left, samples))
             break
         siblings = [each for each in candidates if each.is_sibling() and scores[id(each)] >= SIBLING_BAND * best]
         band = [each for each in candidates if scores[id(each)] >= BAND * best and not each.is_sibling()]
@@ -506,8 +522,9 @@ def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[li
         primary, repetitions = _pick(types, samples)
     if not primary:
         raise DeriveError(
-            f"no candidate unit type holds {LOW:.0%} of the bytes and prose of a sample: write the mapping by hand, "
-            "following the adapter guide, docs/ADAPTERS.md"
+            f"no candidate unit type holds {LOW:.0%} of the bytes and prose of a sample: name the primary unit type "
+            f"with --primary-type, or write the mapping by hand, following the adapter guide, docs/ADAPTERS.md\n"
+            + describe_candidates(repetitions)
         )
     kinds = list(primary)
     enclosing = {
@@ -526,16 +543,19 @@ def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[li
         if each.is_split or holds and _tells_apart(each, samples):
             kinds.append(each)
     names = _name_types(kinds)
-    units = [
-        UnitKind(
-            names[id(each)],
-            write_path(names[id(each)], each, samples),
-            _read_display(each, samples),
-            each in primary,
-            each.members,
-        )
-        for each in kinds
-    ]
+    try:
+        units = [
+            UnitKind(
+                names[id(each)],
+                write_path(names[id(each)], each, samples),
+                _read_display(each, samples),
+                each in primary,
+                each.members,
+            )
+            for each in kinds
+        ]
+    except DeriveError as error:  # the author needs the list to name a type whose path is right
+        raise DeriveError(f"{error}\n{describe_candidates(repetitions)}") from error
     return units, repetitions
 
 

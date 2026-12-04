@@ -31,6 +31,7 @@ from jsonrag.derive_units import (
     Sample,
     UnitKind,
     child_path,
+    describe_candidates,
     read_prose,
     read_units,
 )
@@ -356,20 +357,6 @@ def _read_recognition(metaschema: dict[str, JsonValue], samples: Sequence[Sample
         return None
     values = "|".join(re.escape(value) for value in shared[0].values)
     return Recognition(path=child_path(shared[0].key), pattern=values)
-
-
-def describe_candidates(repetitions: Sequence[Repetition]) -> str:
-    """The candidates of each repetition of the rule as the command prints them, best score first."""
-    blocks = []
-    for repetition in repetitions:
-        width = max(len(candidate.name) for candidate in repetition.candidates)
-        rows = [
-            f"  {candidate.name:<{width}}  score {candidate.score:.4f}  share of the best {candidate.share:.1%}  "
-            f"units {candidate.units}  {'picked' if candidate.is_picked else 'not picked'}"
-            for candidate in repetition.candidates
-        ]
-        blocks.append("\n".join([f"Primary unit type candidates over {', '.join(repetition.samples)}:", *rows]))
-    return "\n\n".join(blocks)
 
 
 def derive_mapping(
