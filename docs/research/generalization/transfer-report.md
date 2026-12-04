@@ -24,7 +24,7 @@ the breadcrumb result, and the drug questions). The first scripted result, 18.4%
 
 The SBOM, SARIF and CRD lines are #139's own measurements, not this ticket's: nothing on them was run, derived or re-run
 for this report. They are quoted from #139's done comment (`gh issue view 139`, merge 704d6bb of
-`feat/139-ship-postman-sbom-sarif-crd-mappings`) and its ledger, `/home/sahil/projects/json-rag/.epf3/implement/139.md`.
+`feat/139-ship-postman-sbom-sarif-crd-mappings`) and its ledger, `.epf3/implement/139.md`.
 Requirement 30's rule is "It passes when every answer is right", and each line is PASS by it.
 
 - The realdata tier at #139's final head 9dd32bd (`--realdata -m realdata` over the three realdata files of that ticket):
@@ -371,7 +371,7 @@ metaschemas and fix 854d8ee came with the merge.)
 Measured count: on 13 of 24 single OpenAPI 3.0 specs the rule picks the component schema; on the other 11 the best score
 is the path item's and the operation is at 98.4% to 99.8% of it. Nothing is tuned for the 13.
 
-The check, made here from `/home/sahil/projects/json-rag/.epf3/oneshot/epic-132.band/single_specs.tsv` (read only; 24
+The check, made here from `.epf3/oneshot/epic-132.band/single_specs.tsv` (read only; 24
 lines, four columns: the file, the best score, the type that holds it, and the operation's share of that best score): 13
 lines name `Schema` as the best type and 11 name `PathItem`. On the 11 PathItem lines the operation's share runs from 0.9844
 (conjur) to 0.9977 (codesearch.debian.net), which is 98.4% to 99.8%; every one is at or above the 97% of requirement 46, so on

@@ -8,7 +8,7 @@ figure is one run; none was repeated.
 
 Earlier run (2026-12-02, code head 60457b9, before CORE-08): the cold-cache builds took 1826.6 s for github_api (over its 900 s) and 896.2 s for stripe (3.8 s under). The embedder now sorts its texts by token count before it batches them, so a batch is padded to texts of similar length: the embedding phase fell from 1809.95 s to 738.45 s for github_api and from 837.04 s to 247.84 s for stripe, and the other rows are within 25 ms or 1 s of that run, except stripe's peak memory, 2.32 GB then and 1.94 GB now.
 
-Run 2026-12-02 23:04 UTC (x86_64, Python 3.12.16), corpus /home/sahil/projects/json-rag/eval/corpus/data. Embedder for the budgets: BAAI/bge-base-en-v1.5 at a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, on the CPU.
+Run 2026-12-02 23:04 UTC (x86_64, Python 3.12.16), corpus eval/corpus/data. Embedder for the budgets: BAAI/bge-base-en-v1.5 at a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, on the CPU.
 
 ## Scale budgets
 

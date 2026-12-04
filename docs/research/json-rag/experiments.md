@@ -278,7 +278,7 @@ Notes that bear on validity:
 
 Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Hosted services
 for the rest (check current limits and prices before each run; they change often). Credentials are
-in /home/sahil/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
+in ~/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
 OPENROUTER_API_KEY. There is no Gemini key.
 
 - Public does not mean licensed, and many hosted endpoints log or train on inputs. So the Spotify
@@ -563,7 +563,7 @@ The environment factor L, frontier bucket only, on the same two contrasts as P0-
 ## Arms
 
 - control: the carried pair's P0-llm-screen measurements, read (not re-run) from
-  /home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
+  .experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
   runs/medium.tsv (Gemma).
 - naive: none separate.
 - frontier: anthropic/claude-sonnet-5 through OpenRouter, `provider: {"data_collection": "deny"}`,
@@ -577,7 +577,7 @@ Cells: 40 tasks x 5 calls (4 renders + the stub-minified A/A repeat) = 200 calls
 
 ## Held fixed
 
-The harness, copied verbatim from /home/sahil/projects/json-rag/.experiment/P0-llm-screen at its tag
+The harness, copied verbatim from .experiment/P0-llm-screen at its tag
 `harness-lock` (`git archive harness-lock harness/`), including tasks.json (sha256 must match the
 source), the prompt template, the renders and the grader. New files may be added beside the copy
 (arms/frontier/arm.json, a spend-cap launcher, the agree/diverge comparison) but no copied file
