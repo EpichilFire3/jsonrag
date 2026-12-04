@@ -1,4 +1,4 @@
-"""The usage text of the two demo scripts (MVP spec, Addendum 1 requirement 54).
+"""The usage text of the two demo scripts: the download of the metaschemas comes before the run of the script.
 
 The usage text is the script's module docstring. scripts/ is not a package, so it is read by path and nothing is run.
 """

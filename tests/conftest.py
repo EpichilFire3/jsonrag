@@ -765,10 +765,12 @@ def count_words_and_special_tokens(text: str) -> int:
 
 
 class ProviderStub:
-    """An OpenAI-compatible provider on a free loopback port. base_url is its API root."""
+    """An OpenAI-compatible provider on a free loopback port. base_url is its API root. `user_agents` has the
+    User-Agent header of each request, None for a request without one."""
 
     def __init__(self) -> None:
         self.received: list[Received] = []
+        self.user_agents: list[str | None] = []
         self._scripts: dict[str, deque[Answer]] = {endpoint: deque() for endpoint in ENDPOINTS.values()}
         self._models: dict[str, Callable[[dict], Answer]] = {}
         self._listings: dict[str, str] = {}
@@ -1049,6 +1051,7 @@ def _handler_for(stub: ProviderStub):
 
         def _reply(self, method: str) -> None:
             length = int(self.headers.get("Content-Length") or 0)
+            stub.user_agents.append(self.headers.get("User-Agent"))
             answer = stub.respond(method, self.path, self.rfile.read(length))
             encoded = answer.body.encode()
             self.send_response(answer.status)

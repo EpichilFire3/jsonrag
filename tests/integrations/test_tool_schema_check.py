@@ -1,22 +1,39 @@
-"""The check of the tool schemas on a tool-calling API, through the evaluation package's client factory (MVP spec, Behaviour
-15, Failure 43; ticket criterion 4).
+"""The check of the tool schemas on a tool-calling API, through the evaluation package's client factory.
 
-The API is the provider stub of tests/conftest.py, reached as a local model. What Groq's and Gemini's free tiers answer is
-a recorded run on the ticket, not a test.
+The API is the provider stub of tests/conftest.py. One request of the check reaches it as a local model; a run of the
+whole script reaches it through a stand-in for `urllib.request.urlopen`, which forwards every chat completion request
+there and serves a document of a few lines at the address of Stripe's description. No test shows what Groq's and
+Gemini's free tiers answer: that takes a run of the script with real keys.
 """
 
+import importlib.util
 import json
+import runpy
+import sys
 import time
+import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from langchain_fixtures import AGGREGATE, FIND_UNIT, StandInRetriever
+from langchain_fixtures import AGGREGATE, FIND_UNIT, PETS, StandInRetriever
 
 from jsonrag.remote import ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
 from jsonrag_eval.spend import CostLog
 
+# tests/codegen is on the path only when that directory was collected first, so the shared module is loaded by file.
+_SPEC = importlib.util.spec_from_file_location(
+    "codegen_metaschema_homes", Path(__file__).parent.parent / "codegen" / "metaschema_homes.py"
+)
+_METASCHEMA_HOMES = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_METASCHEMA_HOMES)
+StandInInternet = _METASCHEMA_HOMES.StandInInternet
+
 SCRIPT = Path(__file__).parents[2] / "scripts" / "check_tool_schemas.py"
+STRIPE_DESCRIPTION = (
+    "https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json"
+)
 
 
 @pytest.fixture
@@ -69,3 +86,64 @@ def test_failure_that_judges_no_schema_is_no_answer_in_the_words_of_the_provider
     provider_stub.refuse_model(llm_arguments["model"], status, json.dumps(refusal))
     told = try_both_sets()
     assert ("no answer" in told, "rejected" in told, words in told) == (True, False, True), told
+
+
+@pytest.fixture
+def run_check(tmp_path, monkeypatch, capsys, provider_stub, refuse_off_loopback):
+    """Run the script with a key in each variable given and in no other. Returns what it printed, with the line it
+    exited with, and the addresses it asked for."""
+    open_address = urllib.request.urlopen
+    internet = StandInInternet({STRIPE_DESCRIPTION: json.dumps(PETS).encode()})
+
+    def answer(request, *arguments, **options):
+        address = request if isinstance(request, str) else request.full_url
+        if not address.endswith("/chat/completions"):
+            return internet(request, *arguments, **options)
+        internet.requested.append(address)
+        forwarded = urllib.request.Request(
+            f"{provider_stub.base_url}/chat/completions", data=request.data, headers=dict(request.header_items())
+        )
+        return open_address(forwarded, *arguments, **options)
+
+    def run(*variables):
+        for variable in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+            monkeypatch.delenv(variable, raising=False)
+        for variable in variables:
+            monkeypatch.setenv(variable, "stub-key")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(urllib.request, "urlopen", answer)
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT)])
+        last_line = ""
+        try:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        except SystemExit as ended:
+            # The interpreter prints a text given to sys.exit.
+            last_line = ended.code if isinstance(ended.code, str) else ""
+        captured = capsys.readouterr()
+        return SimpleNamespace(printed=captured.out + captured.err + last_line, requested=internet.requested)
+
+    return run
+
+
+def test_script_without_a_key_ends_with_one_line_naming_both_variables_before_any_download(run_check):
+    ran = run_check()
+    named = [variable for variable in ("GROQ_API_KEY", "GEMINI_API_KEY") if variable in ran.printed]
+    assert (len(ran.printed.splitlines()), named, ran.requested) == (1, ["GROQ_API_KEY", "GEMINI_API_KEY"], [])
+
+
+@pytest.mark.parametrize(
+    ("variable", "model", "other"),
+    [
+        pytest.param("GROQ_API_KEY", "openai/gpt-oss-20b", "gemini", id="groq-alone"),
+        pytest.param("GEMINI_API_KEY", "gemini-2.5-flash", "groq", id="gemini-alone"),
+    ],
+)
+def test_script_with_one_key_checks_that_api_and_names_the_other_as_skipped(
+    provider_stub, run_check, variable, model, other
+):
+    provider_stub.answer_model(model, provider="stub")
+    ran = run_check(variable)
+    told = [line for line in ran.printed.lower().splitlines() if "skipped" in line]
+    skipped = [api for api in ("groq", "gemini") if any(api in line for line in told)]
+    checked = {request["model"] for request in provider_stub.read_chat_requests()}
+    assert (skipped, checked) == ([other], {model}), ran.printed

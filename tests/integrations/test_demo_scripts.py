@@ -1,4 +1,4 @@
-"""The two demo scripts, run as a command line runs them (MVP spec, Behaviour 15, Addendum 1 requirement 54).
+"""The two demo scripts, run as a command line runs them.
 
 The doubles stand at the two third-party boundaries: the internet at `urllib.request.urlopen`, which serves a document
 of a few lines at the demo's pinned address and nothing else, and LangChain's `init_chat_model`, which knows one model
@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 import langchain.chat_models
 import pytest
+import tiktoken
 from langchain_core.messages import AIMessage
 from langchain_fixtures import PETS, ScriptedChatModel
 from langchain_middleware_fixtures import list_offered_names
@@ -43,8 +44,18 @@ SBOM = {
     "components": [{"type": "library", "name": "zlib", "version": "1.3.1"}],
 }
 
-# The plan prompt of the P3 agent experiment (experiments/phase_3/P3-agent/src/p3_agent/cells.py), written out.
-P3_PLAN_PROMPT = (
+# Twelve operations of a little over 300 tokens each: ten of them, the most a Context holds, are over 2,500 tokens and
+# under the 8,000 a retriever allows when it is given no budget.
+LONG_PETS = {
+    **PETS,
+    "paths": {
+        f"/pets{number}": {"get": {**PETS["paths"]["/pets"]["get"], "description": " ".join(["hello"] * 300)}}
+        for number in range(12)
+    },
+}
+
+# The plan prompt of the agent experiment, written out.
+PLAN_PROMPT = (
     "You turn a task about an API into the HTTP requests that carry it out. When you are done, reply with only a JSON "
     'object of the form {"requests": [{"method": ..., "path": ..., "params": {"path_params": {...}, "query": {...}, '
     '"headers": {...}, "cookies": {...}}, "body": {...}}, ...]}, one request for each operation the task needs, with '
@@ -129,7 +140,7 @@ def test_demo_does_not_download_the_metaschemas(run_demo, demo):
     ],
 )
 def test_demo_gives_the_named_model_the_hint_the_context_and_the_tools(run_demo, demo, retriever_class, held):
-    # The same three reach the model in both demos: "Nothing in the integration differs between the two scripts."
+    # Both demos use the integration in the same way, so the same three reach the model.
     ran = run_demo(demo, "Done.")
     (received,) = ran.model.received
     system, human = received
@@ -143,10 +154,23 @@ def test_demo_gives_the_named_model_the_hint_the_context_and_the_tools(run_demo,
     ) == (True, True, True, [sorted(spec.name for spec in own)])
 
 
-def test_stripe_demo_runs_its_task_with_the_plan_prompt_of_p3(run_demo):
+@pytest.mark.parametrize(
+    "flags", [pytest.param([], id="measured-set-alone"), pytest.param(["--schema"], id="both-sets")]
+)
+def test_stripe_demo_sends_a_context_of_at_most_2500_tokens(run_demo, flags):
+    # A free tier refuses a request over its tokens a minute. A retriever counts a Context in o200k_base tokens.
+    ran = run_demo(STRIPE_PLAN._replace(document=LONG_PETS), "Done.", *flags)
+    context, task = ran.model.received[0][-1].text.rsplit("\n\nTask: ", 1)
+    without_budget = OpenAPI30Retriever(json.dumps(LONG_PETS)).retrieve(task)
+    sent = len(tiktoken.get_encoding("o200k_base").encode_ordinary(context))
+    assert without_budget.tokens > 2_500
+    assert sent <= 2_500
+
+
+def test_stripe_demo_runs_its_task_with_the_plan_prompt_of_the_agent_experiment(run_demo):
     ran = run_demo(STRIPE_PLAN, "Done.")
     system = ran.model.received[0][0]
-    assert (system.type, system.text[: len(P3_PLAN_PROMPT)]) == ("system", P3_PLAN_PROMPT)
+    assert (system.type, system.text[: len(PLAN_PROMPT)]) == ("system", PLAN_PROMPT)
 
 
 @pytest.mark.parametrize(
@@ -164,7 +188,7 @@ def test_stripe_demo_runs_its_task_with_the_plan_prompt_of_p3(run_demo):
     ],
 )
 def test_stripe_demo_prints_the_plan_with_the_label_of_its_reading(run_demo, reply, label):
-    # The spec gives no layout of the plan, so white space is left out.
+    # The plan may be printed in any layout, so white space is left out.
     ran = run_demo(STRIPE_PLAN, reply)
     plan = '{"method":"POST","path":"/v1/charges"}'
     assert (plan in "".join(ran.output.split()), label in ran.output) == (True, True), ran.output
@@ -208,6 +232,6 @@ def test_sbom_demo_prints_the_answer_and_no_reading_of_it(run_demo):
 
 
 def test_sbom_demo_asks_its_question_without_a_plan_prompt(run_demo):
-    # `requests` is the key of P3's plan, which its prompt names.
+    # `requests` is the key of the plan, which the plan prompt names.
     ran = run_demo(SBOM_QUESTION, "Done.")
     assert [message.type for message in ran.model.received[0] if "requests" in message.text] == []
