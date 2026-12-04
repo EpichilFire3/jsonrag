@@ -82,7 +82,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
   Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
   hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
-  data contract.
+  data contract; `integrations/langchain` the LangChain tools of a built retriever (`retriever_tools`, one per tool spec, with the arguments passed to `call_tool` as the model sent them) and `DocumentRetriever`, installed with the extra `jsonrag[langchain]`.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract, and no
@@ -384,6 +384,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   analysis output, the verdict and the user's decision. `PROVENANCE.md`
   gives the source commit and a sha256 for every file.
   `experiments/phase_0/README.md` indexes phase 0.
+- `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
+  the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
 - `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
   text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
@@ -428,6 +430,8 @@ from the environment; no package declares the Kaggle tooling.
   OpenAPI versions, and the adapter is the only family-aware code.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
+- An integration reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and its document card, and holds no tool,
+  argument or unit type name; importing `jsonrag` alone loads no LangChain module.
 - A recorded run starts only from a clean tree at a commit reachable from
   `development` with every frozen-tier contract at 1.0 or later; a scratch
   run writes no results and no verdict.
@@ -463,25 +467,26 @@ Terms are defined once, in `docs/CONTEXT.md`.
   `prek run --all-files`.
 - Evaluation corpus: `uv run eval/corpus/fetch.py`, then `build.py`,
   then `verify.py`.
+- Extras: `jsonrag[langchain]` requires `langchain>=1.5`; the dev group carries it too.
 - Workspace: `uv sync` installs both packages and the dev group; `uv run
   pytest` runs the suite from the repo root (`tests/`).
 - Running the suite: it runs in parallel under pytest-xdist, through the
   machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
-  -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
-  finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
-  carry `p1` and run in the full suite, not the wide run. Tests that read the
-  real corpus or load the real embedding model carry `realdata` and are deselected in every run unless it
-  passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
-  markers come from the plugin `tests/tiers.py`. Three checks in the plugin
+  -p no:cacheprovider -ra`. The tests of the three finished experiments are
+  not in the tree: they are archived in `docs/experiments/experiment-tests.zip`.
+  Tests that read the real corpus or load the real embedding model carry
+  `realdata` and are deselected in every run unless it passes `--realdata`;
+  `--realdata -m realdata` runs that tier alone. The marker comes from the
+  plugin `tests/tiers.py`. Three checks in the plugin
   `tests/suite_checks.py` keep the suite from regrowing: a test that requests
   the real corpus without `realdata` fails at setup (`real-data-in-gate`), a
   test function over 16 cases fails collection unless a `spec_combinations`
   marker names each added combination's spec item (`cartesian-params`), and a
-  setup or call phase outside the `realdata` and `p1` tiers over 30 CPU
+  setup or call phase outside the `realdata` tier over 30 CPU
   seconds, a shared fixture's build included, fails (`heavy-setup`); the
   entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so the
-  limit is off while pytest-cov measures coverage; the merge gate's wide
-  run never does. A fixture whose value
+  limit is off while pytest-cov measures coverage; the suite
+  command above never measures it. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
   A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
