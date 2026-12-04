@@ -2,6 +2,7 @@
 same input.
 
 python -m jsonrag.derive <metaschema> <mapping file> <sample>...    write the mapping, never over a file
+    --primary-type <name or path>      the candidates are printed either way; name them to override the rule
 
 The samples decide the unit types, names, views and card (`derive_units`); the metaschema alone decides the closed
 filters, the name maps and what recognises a document. The command writes no link, no inheritance and no version check.
@@ -26,6 +27,7 @@ from jsonrag.codegen import describe_errors
 from jsonrag.derive_units import (
     DeriveError,
     Member,
+    Repetition,
     Sample,
     UnitKind,
     child_path,
@@ -356,8 +358,28 @@ def _read_recognition(metaschema: dict[str, JsonValue], samples: Sequence[Sample
     return Recognition(path=child_path(shared[0].key), pattern=values)
 
 
-def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mapping:
+def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str] = ()) -> Mapping:
     """The mapping the rules give these samples under this metaschema. Raises DeriveError, naming the cause."""
+    return _derive(metaschema_name, sample_paths, primary_types)[0]
+
+
+def describe_candidates(repetitions: Sequence[Repetition]) -> str:
+    """The candidates of each repetition of the rule as the command prints them, best score first."""
+    blocks = []
+    for repetition in repetitions:
+        width = max(len(candidate.name) for candidate in repetition.candidates)
+        rows = [
+            f"  {candidate.name:<{width}}  score {candidate.score:.4f}  share of the best {candidate.share:.1%}  "
+            f"units {candidate.units}  {'picked' if candidate.is_picked else 'not picked'}"
+            for candidate in repetition.candidates
+        ]
+        blocks.append("\n".join([f"Primary unit type candidates over {', '.join(repetition.samples)}:", *rows]))
+    return "\n\n".join(blocks)
+
+
+def _derive(
+    metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str]
+) -> tuple[Mapping, list[Repetition]]:
     directory = Path.cwd()
     try:
         metaschema = load_metaschema(metaschema_name, directory)
@@ -366,7 +388,7 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mappin
         raise DeriveError(f"metaschema {error}") from error
     samples = [_read_sample(path, metaschema) for path in sample_paths]
     prose_keys = read_prose(samples)
-    kinds = read_units(samples)
+    kinds, repetitions = read_units(samples, primary_types)
     keywords = read_keywords(metaschema)
     closed = _read_closed(kinds, samples, frozenset(keywords.closed))
     units = _units(kinds, samples)
@@ -394,14 +416,17 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mappin
         text_keys=tuple(sorted(prose_keys)),
         recognition=_read_recognition(metaschema, samples),
         tools=_write_tools(primary, closed),
-    )
+    ), repetitions
 
 
-def write_mapping(metaschema_name: str, sample_paths: Sequence[Path], output: Path) -> Path:
-    """Write the derived mapping to a path that holds no file. Raises DeriveError, writing nothing."""
+def write_mapping(
+    metaschema_name: str, sample_paths: Sequence[Path], output: Path, primary_types: Sequence[str] = ()
+) -> Path:
+    """Write the derived mapping to a path that holds no file, and print the candidates for the primary unit type. The
+    candidates change nothing in the file. Raises DeriveError, writing nothing."""
     if output.exists():
         raise DeriveError(f"{output} already holds a file; the command never overwrites one, so it is left unchanged")
-    mapping = derive_mapping(metaschema_name, sample_paths)
+    mapping, repetitions = _derive(metaschema_name, sample_paths, primary_types)
     text = json.dumps(
         mapping.model_dump(mode="json", exclude_defaults=True) | {"schema_version": mapping.schema_version},
         indent=2,
@@ -414,6 +439,7 @@ def write_mapping(metaschema_name: str, sample_paths: Sequence[Path], output: Pa
         raise DeriveError(f"{output} already holds a file; the command never overwrites one") from error
     except OSError as error:
         raise DeriveError(f"{output}: {error.strerror}") from error
+    print(describe_candidates(repetitions))
     return output
 
 
@@ -422,9 +448,16 @@ def main() -> None:
     parser.add_argument("metaschema", help="the $id of a bundled metaschema, or a local JSON Schema file")
     parser.add_argument("mapping", type=Path, help="the mapping file to write; it must not exist")
     parser.add_argument("samples", type=Path, nargs="+", help="sample documents of the metaschema")
+    parser.add_argument(
+        "--primary-type",
+        action="append",
+        default=[],
+        metavar="NAME_OR_PATH",
+        help="a candidate's name or the JSONPath of its units; given several times, they are the primary types in order",
+    )
     arguments = parser.parse_args()
     try:
-        write_mapping(arguments.metaschema, arguments.samples, arguments.mapping)
+        write_mapping(arguments.metaschema, arguments.samples, arguments.mapping, arguments.primary_type)
     except DeriveError as error:
         sys.exit(f"derive stopped, nothing written: {error}")
     except ValidationError as error:

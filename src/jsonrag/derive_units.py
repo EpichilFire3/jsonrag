@@ -211,19 +211,61 @@ def _score(each: _Type, indices: Sequence[int]) -> float:
     return sum((stats.size + stats.prose) / 2 for index in indices if (stats := each.stats.get(index))) / len(indices)
 
 
-def _pick(types: list[_Type], count: int) -> list[_Type]:
+class Candidate(NamedTuple):
+    """A candidate for a primary unit type as the command prints it: over the samples of one repetition of the rule."""
+
+    name: str
+    score: float
+    share: float  # of the best candidate's score
+    units: int
+    is_picked: bool
+
+
+class Repetition(NamedTuple):
+    """One repetition of the rule: the samples it looked at and its candidates, best score first."""
+
+    samples: tuple[str, ...]
+    candidates: tuple[Candidate, ...]
+
+
+MOST_LISTED = 10  # the candidates a repetition lists, besides every picked one
+
+
+def _is_candidate(each: _Type, left: Sequence[int]) -> bool:
+    return not each.is_split and any(each.stats.get(index, NO_STATS).units >= 2 for index in left)
+
+
+def _list_candidates(
+    candidates: list[_Type], picked: Sequence[_Type], left: Sequence[int], samples: Sequence[Sample]
+) -> Repetition:
+    scores = {id(each): _score(each, left) for each in candidates}
+    best = max(scores.values())
+    ranked = sorted(candidates, key=lambda each: (-scores[id(each)], each.key))
+    listed = [each for position, each in enumerate(ranked) if position < MOST_LISTED or each in picked]
+    return Repetition(
+        tuple(samples[index].name for index in left),
+        tuple(
+            Candidate(
+                read_candidate_name(each),
+                scores[id(each)],
+                scores[id(each)] / best if best else 0.0,
+                sum(each.stats.get(index, NO_STATS).units for index in left),
+                each in picked,
+            )
+            for each in listed
+        ),
+    )
+
+
+def _pick(types: list[_Type], samples: Sequence[Sample]) -> tuple[list[_Type], list[Repetition]]:
     """The primary types, by the spec's rule: the best score, or among those within BAND of it the most numerous list
-    or map member, unless the best is one that sibling keys declare; then the samples they leave unexplained again."""
+    or map member, unless the best is one that sibling keys declare; then the samples they leave unexplained again.
+    With the candidates of each repetition."""
     picked: list[_Type] = []
-    left = list(range(count))
+    repetitions: list[Repetition] = []
+    left = list(range(len(samples)))
     while left:
-        candidates = [
-            each
-            for each in types
-            if not each.is_split
-            and each not in picked
-            and any(each.stats.get(index, NO_STATS).units >= 2 for index in left)
-        ]
+        candidates = [each for each in types if each not in picked and _is_candidate(each, left)]
         if not candidates:
             break
         scores = {id(each): _score(each, left) for each in candidates}
@@ -232,13 +274,51 @@ def _pick(types: list[_Type], count: int) -> list[_Type]:
             break
         siblings = [each for each in candidates if each.is_sibling() and scores[id(each)] >= SIBLING_BAND * best]
         band = [each for each in candidates if scores[id(each)] >= BAND * best and not each.is_sibling()]
-        picked.append(
+        chosen = (
             max(siblings, key=lambda each: scores[id(each)])
             if siblings
             else max(band, key=lambda each: sum(each.stats.get(index, NO_STATS).units for index in left))
         )
+        repetitions.append(_list_candidates(candidates, [chosen], left, samples))
+        picked.append(chosen)
         left = [index for index in left if sum(each.stats.get(index, NO_STATS).size for each in picked) < LOW]
-    return picked
+    return picked, repetitions
+
+
+def read_candidate_name(each: _Type) -> str:
+    """The name the type has alone: the definition its units share, else the key that holds them."""
+    shared = set.intersection(*(set(member.shape.definitions) for member in each.members))
+    base = next((name for name in each.members[0].shape.definitions if name in shared), "")
+    return _snake(base or _holder(each.members[0])) or "unit"
+
+
+def _resolve_named(names: Sequence[str], types: list[_Type], samples: Sequence[Sample]) -> list[_Type]:
+    """The candidates the caller named, each by its name or by the path that selects its units. Raises DeriveError,
+    listing the candidates with their paths, for a name that is no candidate or is two, and for one candidate named
+    twice."""
+    candidates = [each for each in types if _is_candidate(each, range(len(samples)))]
+    chosen: list[_Type] = []
+    for name in names:
+        found = [each for each in candidates if read_candidate_name(each) == name]
+        paths: dict[int, str] = {}
+        if len(found) != 1:
+            for each in candidates:
+                try:
+                    paths[id(each)] = write_path(read_candidate_name(each), each, samples)
+                except DeriveError as error:
+                    paths[id(each)] = f"no path: {error}"
+            found = found or [each for each in candidates if paths[id(each)] == name]
+        if len(found) != 1:
+            shown = found or candidates
+            reason = "is not a candidate" if not found else "names more than one candidate: give the path of one"
+            listing = "".join(f"\n  {read_candidate_name(each)}  {paths[id(each)]}" for each in shown)
+            raise DeriveError(
+                f"the primary unit type {name!r} {reason}; the candidates, with their paths, are:{listing}"
+            )
+        if found[0] in chosen:
+            raise DeriveError(f"the primary unit type {name!r} names a candidate that is already named")
+        chosen.append(found[0])
+    return chosen
 
 
 def _snake(text: str) -> str:
@@ -256,9 +336,7 @@ def _name_types(kinds: list[_Type]) -> dict[int, str]:
     each get the key that holds them in front."""
     names: dict[int, str] = {}
     for each in kinds:
-        shared = set.intersection(*(set(member.shape.definitions) for member in each.members))
-        base = next((name for name in each.members[0].shape.definitions if name in shared), "")
-        names[id(each)] = _snake(base or _holder(each.members[0])) or "unit"
+        names[id(each)] = read_candidate_name(each)
     counts = Counter(names.values())
     for each in kinds:
         if counts[names[id(each)]] > 1:
@@ -404,8 +482,10 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
     return path
 
 
-def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
-    """The unit types of the samples, primary first. Raises DeriveError when no candidate occurs twice in a sample."""
+def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[list[UnitKind], list[Repetition]]:
+    """The unit types of the samples, primary first, with the candidates of each repetition of the rule. The primary
+    types are the `named` candidates, in order, when any are named, and the rule picks none; the one list is then over
+    all samples. Raises DeriveError when no candidate occurs twice in a sample, or a name is not one candidate's."""
     types = _collect(samples)
     for each in types:
         _measure(each, samples)
@@ -414,7 +494,12 @@ def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
             "no candidate unit type occurs twice within any one sample, so no rule can pick the units: write the "
             "mapping by hand, following the adapter guide, docs/ADAPTERS.md"
         )
-    primary = _pick(types, len(samples))
+    if named:
+        primary = _resolve_named(named, types, samples)
+        candidates = [each for each in types if _is_candidate(each, range(len(samples)))]
+        repetitions = [_list_candidates(candidates, primary, range(len(samples)), samples)]
+    else:
+        primary, repetitions = _pick(types, samples)
     if not primary:
         raise DeriveError(
             f"no candidate unit type holds {LOW:.0%} of the bytes and prose of a sample: write the mapping by hand, "
@@ -437,7 +522,7 @@ def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
         if each.is_split or holds and _tells_apart(each, samples):
             kinds.append(each)
     names = _name_types(kinds)
-    return [
+    units = [
         UnitKind(
             names[id(each)],
             write_path(names[id(each)], each, samples),
@@ -447,6 +532,7 @@ def read_units(samples: Sequence[Sample]) -> list[UnitKind]:
         )
         for each in kinds
     ]
+    return units, repetitions
 
 
 def _tells_apart(each: _Type, samples: Sequence[Sample]) -> bool:
