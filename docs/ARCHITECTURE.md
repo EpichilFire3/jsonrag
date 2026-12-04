@@ -65,10 +65,10 @@ Modules are listed at module level, not file level.
   component schema that nothing else uses, which `schema_fields` selects, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
-  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
+  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, a build that embeds more than 256 texts also logs one WARNING and an INFO line per part, and the build prints nothing); and ranks and answers a query: `views` writes each
   primary unit's view texts from the mapping's recipes (the strings P1 embedded), `matching` embeds them through the vector
   cache (bge-base by default, only the texts the cache lacks reach the embedder, 256 to a shard; a query's vector is read
-  from the cache but kept only in memory), indexes them in bm25-ident and ranks by the
+  from the cache but kept only in memory, in a table of the last 256 queries that a lock guards: the one state of a retriever's calls stated safe to share), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
   not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
