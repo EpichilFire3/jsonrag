@@ -308,7 +308,8 @@ def _write_card(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: Se
 def _write_tools(primary: Sequence[UnitKind], closed: Sequence[ClosedPlace]) -> MeasuredTools:
     """`find_<type>` and `get_<type>` for one primary type; `find_unit` and `get_unit` with a type argument for several.
     A closed place of a primary type is its filter argument, named by its last key, by the type too when several
-    types have that key, and by the keys down to it when one type has it twice."""
+    types have that key (or the key is `query`, the find tool's own argument), and by the keys down to it when one
+    type has it twice."""
     several = len(primary) > 1
     names: dict[ClosedPlace, str] = {}
     left = list(closed)
@@ -318,7 +319,7 @@ def _write_tools(primary: Sequence[UnitKind], closed: Sequence[ClosedPlace]) -> 
                 level
             ][:64]
             for place in left
-            if level > 0 or not (several and place.keys[-1] == "type")
+            if level > 0 or not (place.keys[-1] == "query" or several and place.keys[-1] == "type")
         }
         counts = Counter([*names.values(), *wanted.values()])
         names |= {place: name for place, name in wanted.items() if counts[name] == 1}
