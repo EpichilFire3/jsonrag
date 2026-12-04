@@ -98,7 +98,20 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   (`ClientFactory.pinned_llm`), with the P3 agent settings (max_tokens 4,096), tool calls and the off-pin pause; `filler` the GPU cache filler,
   which passes the routing guard, embeds open content on a Kaggle GPU with
   the local embedder on the CUDA provider, and puts the vectors into the
-  shared cache once a 200-text sample agrees with the CPU; `schemas/` the
+  shared cache once a 200-text sample agrees with the CPU; `postman_transfer`
+  the real-data Postman transfer test (recall@10 of the hand-written and the
+  derived mapping over the 200 queries, then hybrid against dense, a breadcrumb
+  against none and the derive command's view numbers, all with the local
+  embedder); `agent_run` the spend-capped agent run (a seeded sample in
+  proportion to the templates, the cost of every reply counted, no question
+  started past the limit, the model injected); `scripted_questions` what
+  the two transfer tests share (the error for a question the retriever
+  cannot ask, the check of the mapping fields a derived mapping never writes,
+  and the retriever class built from a metaschema and a mapping); `fhir_transfer`
+  the scripted FHIR test (the benchmark's templates as `aggregate` calls on the
+  derived mapping, a gold from the raw resources, a stub embedder, no model);
+  `fhir_agent` the one-command agent run over the same mapping (a fixed sample
+  file, a spend limit, the key from the environment only); `schemas/` the
   manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package

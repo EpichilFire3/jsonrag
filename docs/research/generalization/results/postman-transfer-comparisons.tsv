@@ -1,0 +1,9 @@
+comparison	first	second	first_recall	second_recall	difference_points	ci_low	ci_high	verdict
+derived against reference (requirement 29)	derived.hybrid	reference.hybrid	0.9125	0.9175	-0.50	-3.00	+1.50	pass
+hybrid against dense, derived (F3)	derived.hybrid	derived.dense	0.9125	0.9175	-0.50	-2.50	+1.00	held
+hybrid against dense, reference (F3)	reference.hybrid	reference.dense	0.9175	0.9275	-1.00	-3.00	+1.00	held
+breadcrumb against none, hybrid (F4)	derived-breadcrumb.hybrid	derived.hybrid	0.9375	0.9125	+2.50	-0.50	+5.50	held
+breadcrumb against none, dense (F4)	derived-breadcrumb.dense	derived.dense	0.9275	0.9175	+1.00	-2.00	+4.00	held
+short view 64 against three views	derived-short-64.hybrid	derived.hybrid	0.9025	0.9125	-1.00	-4.25	+2.25	stays
+short view 128 against three views	derived-short-128.hybrid	derived.hybrid	0.9025	0.9125	-1.00	-4.25	+2.25	stays
+short view 32 against three views	derived-short-32.hybrid	derived.hybrid	0.8950	0.9125	-1.75	-5.25	+1.75	stays

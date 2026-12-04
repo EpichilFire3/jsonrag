@@ -1,0 +1,392 @@
+{
+  "unit_types": {
+    "item": {
+      "path": "$..item[?@.request]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.name"
+        }
+      ]
+    },
+    "item_group": {
+      "path": "$..item[?@.item]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.name"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "item",
+  "views": {
+    "name": [
+      {
+        "kind": "display_name"
+      }
+    ],
+    "name_and_prose": [
+      {
+        "kind": "display_name"
+      },
+      {
+        "kind": "values",
+        "path": "$..content"
+      },
+      {
+        "kind": "values",
+        "path": "$..body"
+      },
+      {
+        "kind": "values",
+        "path": "$..description"
+      },
+      {
+        "kind": "values",
+        "path": "$..raw"
+      },
+      {
+        "kind": "values",
+        "path": "$..name"
+      },
+      {
+        "kind": "values",
+        "path": "$..query"
+      }
+    ],
+    "unit": [
+      {
+        "kind": "json"
+      }
+    ]
+  },
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "info.name",
+        "path": "$.info.name"
+      },
+      {
+        "kind": "values",
+        "label": "info.version",
+        "path": "$.info.version"
+      },
+      {
+        "kind": "values",
+        "label": "info.schema",
+        "path": "$.info.schema"
+      },
+      {
+        "kind": "values",
+        "label": "auth.type",
+        "path": "$.auth.type"
+      },
+      {
+        "kind": "values",
+        "label": "info._postman_id",
+        "path": "$.info._postman_id"
+      },
+      {
+        "kind": "values",
+        "label": "info._exporter_id",
+        "path": "$.info._exporter_id"
+      },
+      {
+        "kind": "values",
+        "label": "info._collection_link",
+        "path": "$.info._collection_link"
+      },
+      {
+        "kind": "values",
+        "label": "_.postman_id",
+        "path": "$._.postman_id"
+      },
+      {
+        "kind": "count",
+        "label": "item count",
+        "unit_type": "item"
+      },
+      {
+        "kind": "tally",
+        "label": "request.auth.type",
+        "unit_type": "item",
+        "path": "$.request.auth.type"
+      },
+      {
+        "kind": "tally",
+        "label": "request.body.formdata.type",
+        "unit_type": "item",
+        "path": "$.request.body.formdata[*].type"
+      },
+      {
+        "kind": "tally",
+        "label": "request.body.mode",
+        "unit_type": "item",
+        "path": "$.request.body.mode"
+      },
+      {
+        "kind": "tally",
+        "label": "request.body.urlencoded.disabled",
+        "unit_type": "item",
+        "path": "$.request.body.urlencoded[*].disabled"
+      },
+      {
+        "kind": "tally",
+        "label": "request.header.disabled",
+        "unit_type": "item",
+        "path": "$.request.header[*].disabled"
+      },
+      {
+        "kind": "tally",
+        "label": "request.method",
+        "unit_type": "item",
+        "path": "$.request.method"
+      },
+      {
+        "kind": "tally",
+        "label": "request.url.query.disabled",
+        "unit_type": "item",
+        "path": "$.request.url.query[*].disabled"
+      },
+      {
+        "kind": "tally",
+        "label": "request.url.variable.disabled",
+        "unit_type": "item",
+        "path": "$.request.url.variable[*].disabled"
+      },
+      {
+        "kind": "tally",
+        "label": "request.url.variable.type",
+        "unit_type": "item",
+        "path": "$.request.url.variable[*].type"
+      },
+      {
+        "kind": "tally",
+        "label": "response.originalRequest.body.mode",
+        "unit_type": "item",
+        "path": "$.response[*].originalRequest.body.mode"
+      },
+      {
+        "kind": "tally",
+        "label": "response.originalRequest.header.disabled",
+        "unit_type": "item",
+        "path": "$.response[*].originalRequest.header[*].disabled"
+      },
+      {
+        "kind": "tally",
+        "label": "response.originalRequest.method",
+        "unit_type": "item",
+        "path": "$.response[*].originalRequest.method"
+      },
+      {
+        "kind": "tally",
+        "label": "response.originalRequest.url.query.disabled",
+        "unit_type": "item",
+        "path": "$.response[*].originalRequest.url.query[*].disabled"
+      }
+    ],
+    "trim": [
+      {
+        "label": "response.originalRequest.url.query.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "response.originalRequest.method",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "response.originalRequest.header.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "response.originalRequest.body.mode",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.url.variable.type",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.url.variable.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.url.query.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.method",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.header.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.body.urlencoded.disabled",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.body.mode",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.body.formdata.type",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "request.auth.type",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name"
+    },
+    {
+      "kind": "values",
+      "path": "$..content",
+      "words": 20
+    }
+  ],
+  "name_map_keys": [],
+  "filter_keys": [
+    "disabled",
+    "hostOnly",
+    "httpOnly",
+    "method",
+    "mode",
+    "secure",
+    "session",
+    "system",
+    "tunnel",
+    "type"
+  ],
+  "text_keys": [
+    "body",
+    "content",
+    "description",
+    "name",
+    "query",
+    "raw"
+  ],
+  "tools": {
+    "find": "find_item",
+    "get": "get_item",
+    "filters": {
+      "item_request_auth_type": {
+        "description": "Only item units whose request.auth.type is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.auth.type"
+        }
+      },
+      "item_request_body_formdata_type": {
+        "description": "Only item units whose request.body.formdata.type is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.body.formdata[*].type"
+        }
+      },
+      "item_request_body_mode": {
+        "description": "Only item units whose request.body.mode is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.body.mode"
+        }
+      },
+      "item_request_body_urlencoded_disabled": {
+        "description": "Only item units whose request.body.urlencoded.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.body.urlencoded[*].disabled"
+        }
+      },
+      "item_request_header_disabled": {
+        "description": "Only item units whose request.header.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.header[*].disabled"
+        }
+      },
+      "item_request_method": {
+        "description": "Only item units whose request.method is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.method"
+        }
+      },
+      "item_request_url_query_disabled": {
+        "description": "Only item units whose request.url.query.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.url.query[*].disabled"
+        }
+      },
+      "item_request_url_variable_disabled": {
+        "description": "Only item units whose request.url.variable.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.url.variable[*].disabled"
+        }
+      },
+      "item_request_url_variable_type": {
+        "description": "Only item units whose request.url.variable.type is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.request.url.variable[*].type"
+        }
+      },
+      "item_response_originalRequest_body_mode": {
+        "description": "Only item units whose response.originalRequest.body.mode is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.response[*].originalRequest.body.mode"
+        }
+      },
+      "item_response_originalRequest_header_disabled": {
+        "description": "Only item units whose response.originalRequest.header.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.response[*].originalRequest.header[*].disabled"
+        }
+      },
+      "item_response_originalRequest_method": {
+        "description": "Only item units whose response.originalRequest.method is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.response[*].originalRequest.method"
+        }
+      },
+      "item_response_originalRequest_url_query_disabled": {
+        "description": "Only item units whose response.originalRequest.url.query.disabled is this value.",
+        "value": {
+          "kind": "values",
+          "path": "$.response[*].originalRequest.url.query[*].disabled"
+        }
+      }
+    }
+  },
+  "schema_version": "0.1.0"
+}
