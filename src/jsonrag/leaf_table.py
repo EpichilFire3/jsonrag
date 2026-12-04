@@ -141,23 +141,31 @@ def read_declared(
     return found
 
 
-def _read_node(node: JsonValue) -> tuple[str, object, str | None, str]:
-    """The JSON type of a node, its stored value (None for an object, an array and null), its text and the text its
-    words are split from."""
+class _Read(NamedTuple):
+    """What the table keeps of a node: its JSON type, its stored value (None for an object, an array and null), its
+    text (None for an object and an array) and the text its words are split from (empty for null too)."""
+
+    json_type: str
+    value: int | float | str | None
+    text: str | None
+    word_source: str
+
+
+def _read_node(node: JsonValue) -> _Read:
     if isinstance(node, dict | list):
-        return "object" if isinstance(node, dict) else "array", None, None, ""
+        return _Read("object" if isinstance(node, dict) else "array", None, None, "")
     if node is None:
-        return "null", None, "null", ""
+        return _Read("null", None, "null", "")
     if isinstance(node, bool):
         text = "true" if node else "false"
-        return "boolean", int(node), text, text
+        return _Read("boolean", int(node), text, text)
     if isinstance(node, int):
         text = str(int(node))
-        return "integer", int(node) if -(2**63) <= node < 2**63 else float(node), text, text
+        return _Read("integer", int(node) if -(2**63) <= node < 2**63 else float(node), text, text)
     if isinstance(node, float):
         text = json.dumps(float(node))
-        return "number", float(node), text, text
-    return "string", str(node), str(node), str(node)
+        return _Read("number", float(node), text, text)
+    return _Read("string", str(node), str(node), str(node))
 
 
 class _Fill:
@@ -201,9 +209,9 @@ class _Fill:
         is_schema = is_schema or pointer in self.schema_roots
         row = len(self.leaves)
         self.rows[pointer] = (row, unit)
-        json_type, value, text, words = _read_node(node)
-        self.leaves.append((row, pointer, path, key, value, json_type, text, parent, unit))
-        self.terms.append((row, " ".join(split_words(key)), " ".join(split_words(words))))
+        read = _read_node(node)
+        self.leaves.append((row, pointer, path, key, read.value, read.json_type, read.text, parent, unit))
+        self.terms.append((row, " ".join(split_words(key)), " ".join(split_words(read.word_source))))
         self.keys.add(key)
         if not is_named:
             found = self.placed.get(pointer, Placed((), ()))
