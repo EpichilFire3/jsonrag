@@ -429,7 +429,7 @@ def write_mapping(
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag.derive", description="Derive a mapping from samples.")
-    parser.add_argument("metaschema", help="the $id of a bundled metaschema, or a local JSON Schema file")
+    parser.add_argument("metaschema", help="the $id of a known metaschema, or a local JSON Schema file")
     parser.add_argument("mapping", type=Path, help="the mapping file to write; it must not exist")
     parser.add_argument("samples", type=Path, nargs="+", help="sample documents of the metaschema")
     parser.add_argument(

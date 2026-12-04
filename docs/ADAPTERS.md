@@ -33,8 +33,8 @@ adapter manifest  ->  codegen  ->  generated retriever class  ->  Class(document
  mapping source)        mappings, writes)    metaschema + adapter)   index, render)
 ```
 
-Binding happens at codegen, never at runtime. A manifest entry names the class, its metaschema (a bundled `$id` or a
-local file; nothing is fetched) and its mapping source: a hand-written mapping file, or `generate`. Today `generate` is
+Binding happens at codegen, never at runtime. A manifest entry names the class, its metaschema (a known `$id`, one of the table in "The shipped
+mappings", or a local file; nothing is fetched) and its mapping source: a hand-written mapping file, or `generate`. Today `generate` is
 refused; deriving a mapping from a metaschema is the generalization phase. When it lands, a hand-written mapping and a
 generated one for the same metaschema compare as a diff of two files, which is the point: we hand-write a few to
 validate the approach, and let codegen cover the rest.
@@ -63,7 +63,7 @@ datatypes, the closed filters and the name maps. The command writes no link, no 
 sample is never a source of a datatype.
 
 It stops, writes nothing and names the cause when the metaschema is not a valid JSON Schema of draft 4 or later or
-references something neither bundled nor local; when a sample does not validate after coercion (give it a sample that
+references something that is neither a known `$id` nor a local file; when a sample does not validate after coercion (give it a sample that
 does, or fix it as a retriever's caller would, with an approved fix); when no candidate type occurs twice within any one
 sample (write the mapping by hand, from this guide); and when a path it wrote would select other nodes than the type's
 (it names the sample and the type; the units are then not selectable by one JSONPath, so write the path by hand).
@@ -283,7 +283,7 @@ documents before declaring it a filter key.
   such as a method) meets nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
   checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
-  it must resolve to a bundled metaschema or a readable local file. A metaschema may be split over local files: every
+  it must resolve to a known `$id` or a readable local file. A metaschema may be split over local files: every
   file it references is checked too, a file that declares no dialect is read under the dialect of the file that
   references it, a relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
   `$id` is a base like any other. The same files are read when the class validates a document, so what codegen accepts
@@ -335,9 +335,10 @@ package: it names the Schema definition of the OpenAPI 3.0 schema as a root, for
 The package's own licence field is `MIT`; none of the Apache-2.0 files is in the package, so it carries no Apache-2.0 notice.
 The SARIF file is stricter than the copy the first tests used; the shipped mapping and its tests run under it.
 
-The known `$id`s are the four classes of `src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `KubernetesCRDV1Retriever`,
-`Postman21Retriever` and `SARIF210Retriever`; `known_retrievers.py` is what codegen writes from it (`--check` holds it to the
-manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
+The known `$id`s are the ones in the table above, and no others: a manifest or the derive command that names one whose files
+are not downloaded is refused with the command to run. The classes the package ships over four of them are in
+`src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `KubernetesCRDV1Retriever`, `Postman21Retriever` and
+`SARIF210Retriever`; `known_retrievers.py` is what codegen writes from it (`--check` holds it to the manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
 
 **Postman 2.1.** Derived with `python -m jsonrag.derive <the schema file> postman_2_1.json <the 18 collections that validate>`
 (two of the 20 are refused as written and need an approved fix: 27 variables of the type `default` in one, an `oauth2`
@@ -380,7 +381,7 @@ edits make it what Behaviour 11 states:
   path whose units the field rule selects. `primary_unit_type` is `field`. The command writes no component schema, so it
   knows no field.
 - `component_schemas`: the paths `$.spec.versions[*].schema.openAPIV3Schema`, the dialect (the OAS 3.0 Schema Object,
-  `oas-3.0-schema-object.json`, a root over the bundled OAS 3.0 schema's `Schema` definition) and `field_units`: the
+  `oas-3.0-schema-object.json`, a root over the downloaded OAS 3.0 schema's `Schema` definition) and `field_units`: the
   fields are units, since nothing else in a CRD uses its schema. The command never writes a component schema.
 - `views`, `stub_line`: the name of the unit only, since a field unit has its own view and the version is not ranked
   (the command's short view is the version's `name`, `storage` and `deprecated`).

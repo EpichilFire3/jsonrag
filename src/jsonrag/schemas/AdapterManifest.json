@@ -9,7 +9,7 @@
           "type": "string"
         },
         "metaschema": {
-          "description": "The $id of a bundled metaschema, or a JSON file relative to the manifest.",
+          "description": "The $id of a known metaschema (docs/ADAPTERS.md lists them), or a JSON file relative to the manifest.",
           "minLength": 1,
           "title": "Metaschema",
           "type": "string"

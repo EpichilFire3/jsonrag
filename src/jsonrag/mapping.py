@@ -414,7 +414,8 @@ class ManifestEntry(_Written):
         str, StringConstraints(pattern=r"^[A-Z][A-Za-z0-9_]*$"), AfterValidator(_check_class_name)
     ] = Field(alias="class")
     metaschema: str = Field(
-        min_length=1, description="The $id of a bundled metaschema, or a JSON file relative to the manifest."
+        min_length=1,
+        description="The $id of a known metaschema (docs/ADAPTERS.md lists them), or a JSON file relative to the manifest.",
     )
     mapping: str = Field(min_length=1, description='A mapping file relative to the manifest, or "generate".')
     adapter: Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$")] | None = Field(
