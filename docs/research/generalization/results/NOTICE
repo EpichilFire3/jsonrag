@@ -1,9 +1,8 @@
 Recorded results of the generalization transfer test (docs/research/generalization/transfer-report.md).
 
-The files in this directory hold numbers, identifiers and mappings that the json-rag project produced. The
-project has not chosen a licence for them; until it does, no licence is granted for them. This file lists the
-third-party sources some of them refer to or quote, whose notices apply to that material whatever the project
-chooses.
+The files in this directory hold numbers, identifiers and mappings that the json-rag project produced. They are
+under CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag (see the root NOTICE).
+This file lists the third-party sources some of them refer to or quote, whose notices apply to that material.
 
 FHIR-AgentBench (arXiv:2509.19319). Its questions are under the Creative Commons Attribution 4.0 International
 licence (CC-BY-4.0), the licence of the benchmark's repository.
@@ -13,8 +12,12 @@ licence (CC-BY-4.0), the licence of the benchmark's repository.
     They hold no question text, no answer and no gold query.
 
 MIMIC-IV-on-FHIR demo, version 2.1.0, under the Open Database License 1.0 (ODbL-1.0).
-  - No patient record, and no value of one, is in this directory. The scripted test read the demo from a local
-    copy; fhir-transfer-summary.txt and the tables give counts only.
+  - No patient record is in this directory. The `reasons` column of the three per-template tables
+    (fhir-transfer-per-template.tsv, fhir-rerun-default-limit-per-template.tsv and
+    fhir-rerun-raised-limit-per-template.tsv) quotes the refusal messages of the scripted test, and those quote one
+    value of the demo, the clinical term "Mitral stenosis". That term stays under the demo's licence, ODbL-1.0, and
+    is not covered by the CC BY 4.0 grant above. The scripted test read the demo from a local copy;
+    fhir-transfer-summary.txt and the rest of the tables give counts only.
   - fhir-derived.mapping.json was written by the derive command from the FHIR R4 JSON schema and three patients'
     Bundles of the demo. It holds paths, names and the values the schema declares, and none of the patients' values.
 

@@ -14,9 +14,11 @@ the tuning would not carry over. So: does the winning unit depend on the embeddi
 
 Four embedding models, each scoring the three units on two workloads: bge-small-en-v1.5 (control), nomic-embed-text-v1.5
 (long context), jina-embeddings-v2-base-code (code aware) and OpenAI's text-embedding-3-large (frontier). W-GURU is 500
-queries over openly licensed API descriptions; W-REST is 157 queries over the Spotify and TMDB descriptions, which were
-embedded locally and never uploaded. Measure: recall@10, with a paired bootstrap interval. The rule, fixed before the
-run: the result is stable when no model flips the order of two units by more than 3 points.
+queries over openly licensed API descriptions; W-REST is 157 queries over the Spotify and TMDB descriptions, whose
+text was cut into pieces and embedded locally by the three open models and, for text-embedding-3-large, through a
+hosted service (OpenRouter, routed to OpenAI) with data collection turned off. Measure: recall@10, with a paired
+bootstrap interval. The rule, fixed before the run: the result is stable when no model flips the order of two units by
+more than 3 points.
 
 ## Result
 
