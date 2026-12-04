@@ -61,6 +61,7 @@ BUDGETS = (
     ("retrieve p95, cold memo", "at most 1 s", 1.0),
     ("Peak memory", "at most 3 GB", 3 * GIGABYTE),
 )
+LOAD_TARGET = 5.0  # seconds, the embedder's load included
 BIG_DOCUMENTS = ("github_api.github.com.json", "stripe_spec3.json")
 DECLARED_VERSION = re.compile(r"""^["']?(?:swagger|openapi)["']?\s*:\s*["']?(\d+\.\d+)""", re.MULTILINE)
 RETRIEVERS = {"2.0": Swagger20Retriever, "3.0": OpenAPI30Retriever, "3.1": OpenAPI31Retriever}
@@ -143,6 +144,9 @@ class Measured:
     retrieve_queries: int
     retrieve_p95_seconds: float
     peak_bytes: int
+    loaded: Build | None = None
+    save_seconds: float | None = None
+    saved_bytes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -166,8 +170,9 @@ def compute_p95(seconds: Sequence[float]) -> float:
 
 
 def measure_document(path: Path, corpus: Path) -> Measured:
-    """In this process: the model loaded, a cold build, a warm build, then the timed queries on the warm retriever. The
-    cold and the warm figure each carry the model's load, which a process of its own pays once."""
+    """In this process: the model loaded, a cold build, a warm build, then the timed queries on the warm retriever, then
+    its save and a load of the file. The cold, the warm and the load figure each carry the model's load, which a process
+    of its own pays once. Peak memory is read before the save and the load, so it stays the build's and the queries'."""
     log = PhaseLog()
     logger = logging.getLogger("jsonrag")
     logger.addHandler(log)
@@ -203,16 +208,32 @@ def measure_document(path: Path, corpus: Path) -> Measured:
             started = time.perf_counter()
             retriever.retrieve(query)
             retrieval.append(time.perf_counter() - started)
+        peak_bytes = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+        target = Path(directory) / "saved-build.zip"
+        started = time.perf_counter()
+        retriever.save(target)
+        save_seconds = time.perf_counter() - started
+        saved_bytes = target.stat().st_size
+        operations = len(retriever._primary)
+        del retriever, renderer, eager
+        gc.collect()
+        log.phases.clear()
+        started = time.perf_counter()
+        retriever_class.load(target, embedder=embedder, cache_directory=Path(directory))
+        loaded = Build(time.perf_counter() - started + load.seconds, (load, *log.phases))
     return Measured(
         path.name,
-        len(retriever._primary),
+        operations,
         builds[0],
         builds[1],
         len(ranking),
         compute_p95(ranking),
         len(retrieval),
         compute_p95(retrieval),
-        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
+        peak_bytes,
+        loaded,
+        save_seconds,
+        saved_bytes,
     )
 
 
@@ -237,7 +258,8 @@ def run_worker(path: Path, corpus: Path) -> Measured | Failed:
         data = json.loads(result.read_text(encoding="utf-8"))
     builds = {
         key: Build(data[key]["seconds"], tuple(Phase(**phase) for phase in data[key]["phases"]))
-        for key in ("cold", "warm")
+        for key in ("cold", "warm", "loaded")
+        if data.get(key)
     }
     return Measured(**{**data, **builds})
 
@@ -515,6 +537,35 @@ def write_budget_table(results: Sequence[Measured | Failed]) -> list[str]:
     return lines
 
 
+def write_load_table(results: Sequence[Measured | Failed]) -> list[str]:
+    measured = [result for result in results if isinstance(result, Measured) and result.loaded]
+    if not measured:
+        return []
+    lines = [
+        "| Saved build | Target | " + " | ".join(result.document for result in measured) + " |",
+        "|---|---|" + "---|" * len(measured),
+        f"| Load, the embedder's load included | at most {LOAD_TARGET:.0f} s | "
+        + " | ".join(
+            f"{result.loaded.seconds:.1f} s ({'within' if result.loaded.seconds <= LOAD_TARGET else 'OVER'})"
+            for result in measured
+        )
+        + " |",
+        "| Build with cached vectors, measured again | | "
+        + " | ".join(f"{r.warm.seconds:.1f} s" for r in measured)
+        + " |",
+        "| Save | | " + " | ".join(f"{r.save_seconds:.1f} s" for r in measured) + " |",
+        "| File | | " + " | ".join(f"{r.saved_bytes / 1024**2:.1f} MB" for r in measured) + " |",
+        "",
+        (
+            "Load is the time `Class.load(path)` takes in the document's process after its warm build, with bge-base "
+            "already loaded by the script (its load time, the first phase row, is added). The build with cached "
+            "vectors is the warm build of the budgets above, from this run. Reported, not gated: no test asserts a time."
+        ),
+        "",
+    ]
+    return lines
+
+
 def write_phase_tables(results: Sequence[Measured | Failed]) -> list[str]:
     lines = []
     for result in results:
@@ -595,6 +646,7 @@ def write_report(
         "to ranking, odd to retrieve), so no timed query's vector is in the cache and the query's embedding is in "
         f"each time. Queries per document, ranking and retrieve: {'; '.join(f'{a} and {b}' for a, b in halves)}. p95 is "
         "the nearest rank.\n" + RANKING_NOTES,
+        *(["## Saved build load", "", *write_load_table(results)] if write_load_table(results) else []),
         "## Where a build's time goes",
         "",
         (

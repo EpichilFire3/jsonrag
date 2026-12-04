@@ -90,3 +90,23 @@ recall@10 of the gold operations over the same queries. Direct search: a keyword
 | hybrid | bge-small, equal weight 0.5 / 0.5 | 0.806 over 550 queries | 0.806 |
 | dense | bge-small | 0.691 over 550 queries | 0.691 |
 | bm25-default alone | no model; terse text, long breadcrumb (P1's cell) | 0.831 over 550 queries | 0.831 |
+
+
+## Saved build load
+
+Measured 2026-12-04 at the head of branch feat/146-saved-build-load, by the steps of `measure_document` that the script gained
+for this section (a warm build over the shared cache with cached vectors only, `retriever.save`, then `Class.load` of the file with
+bge-base loaded from disk), run alone for each document by a scratch driver and not by the full script: the sections above are
+the 2026-12-02 run's and were not measured again. The warm build is measured again beside the load; the 2026-12-02 figures (15.1 s
+and 58.8 s) were measured before the retriever took sets of documents. On this run the warm builds took longer than those, so the
+ratio to the load is the figure to read. A load of each file was also compared with a fresh build on 6 queries per document: each
+Context was equal.
+
+| Saved build | Target | github_api | stripe |
+|---|---|---|---|
+| Load, the embedder's load included | at most 5 s | 3.0 s (within) | 1.7 s (within) |
+| Build with cached vectors, measured again | | 28.8 s | 84.1 s |
+| Save | | 1.2 s | 0.6 s |
+| File | | 203.8 MB | 131.2 MB |
+
+Both loads include the embedder's own load (1.1 s and 1.0 s, with the model file in the system's cache). The rest is reading the file (github_api 1.1 s, stripe 0.5 s) and indexing the view texts in bm25-ident (github_api 0.8 s, stripe 0.1 s). Most of each file is the leaf table's database image. An earlier run of the same load, before bm25-ident was tokenised with `split_words` and the leaf table's pointer lookup was made lazy, took 5.8 s for github_api and 3.7 s for stripe, with the model file not yet in the system's cache.
