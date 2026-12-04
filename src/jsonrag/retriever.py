@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import cache, cached_property
 from pathlib import Path
-from typing import ClassVar, get_args
+from typing import ClassVar, Self, get_args
 
 from pydantic import JsonValue
 
@@ -29,6 +29,7 @@ from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
+from jsonrag.saved_build import BuildArguments, SavedBuild, read_build, write_build
 from jsonrag.search import SearchHit
 from jsonrag.search_arguments import (
     parse_aggregate_arguments,
@@ -79,6 +80,18 @@ def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[Non
         raise refusal(f"{subject}: its nesting or a chain of its references is too deep to walk") from error
 
 
+def _require_ranking(ranking: str) -> None:
+    if ranking not in get_args(Ranking):
+        raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
+
+
+def _open_cache(embedder: Embedder, cache_directory: Path | None) -> FileEmbeddingCache | None:
+    """The vector cache of an embedder that declares a model and revision, else None: its vectors are not cached."""
+    return (
+        FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if embedder.model and embedder.revision else None
+    )
+
+
 class Retriever:
     """Codegen binds each subclass to one metaschema and one adapter; nothing binds them at runtime."""
 
@@ -126,22 +139,48 @@ class Retriever:
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid" or "dense".
         """
-        if ranking not in get_args(Ranking):
-            raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
+        _require_ranking(ranking)
         if max_units < 1:
             raise ValueError(f"max_units must be at least 1, not {max_units}")
         caps = Caps(bytes=max_bytes, depth=max_depth, units=max_units, aliases=max_aliases)
         with _log_duration("parsed the document"):
             parsed, is_set = self._parse(document, caps)
-        recognised, self.skipped = self._recognise(parsed)
+        recognised, skipped = self._recognise(parsed)
         with _log_duration("validated the document"):
             validated = self._validate(recognised, strict, fixes, is_set=is_set)
+        self._arguments = BuildArguments(
+            strict=strict,
+            fixes=tuple(fix if isinstance(fix, Fix) else Fix.model_validate(fix) for fix in fixes),
+            max_bytes=max_bytes,
+            max_depth=max_depth,
+            max_aliases=max_aliases,
+            max_units=max_units,
+        )
         parts, views = self._build(validated, is_set=is_set)
-        self._set = DocumentSet(parts, self.skipped, is_set=is_set)
+        card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
+        self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking)
+        if embedder is None:
+            with _log_duration("loaded the embedder"):
+                embedder = load_default_embedder()
+        self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
+
+    def _assemble(
+        self,
+        parts: Sequence[Part],
+        skipped: tuple[SkippedDocument, ...],
+        card: str,
+        *,
+        is_set: bool,
+        budget: int | None,
+        ranking: Ranking,
+    ) -> None:
+        """What a retriever holds besides its index and its build arguments, from its built or loaded parts."""
+        self.skipped = skipped
+        self._set = DocumentSet(parts, skipped, is_set=is_set)
         self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
         self.document: JsonValue = {part.name: part.document for part in parts} if is_set else parts[0].document
-        self.card: str = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
-        self._card_tokens = count_tokens(self.card)
+        self.card: str = card
+        self._card_tokens = count_tokens(card)
         if budget is not None and budget < self._card_tokens:
             raise ValueError(f"budget {budget} is below the document card's {self._card_tokens} tokens")
         self._budget = budget
@@ -150,13 +189,53 @@ class Retriever:
         self._types = [self._set.units[pointer].type for pointer in self._primary]
         if not is_set:
             self._renderer = parts[0].renderer
+
+    def save(self, path: Path | str) -> None:
+        """Writes the saved build: one zip, stored without compression, of plain parts (the layout is in
+        `jsonrag.saved_build`), holding what the build filled (the documents, their unit graphs, default renders and leaf
+        tables, the view texts and their vectors, the card, the skipped documents and the diagnostics) and the
+        manifest that says what it was made from. What queries have filled since, shares, expansions and stubs, is not
+        saved. Raises FileExistsError for a path that exists, leaving the file there as it is, and SavedBuildRefused,
+        writing nothing, for an embedder that declares no model or no revision. The file is written beside `path` and
+        renamed, so a save that stops leaves nothing at `path`."""
+        saved = SavedBuild(
+            self._set.parts,
+            self._set.is_set,
+            self.skipped,
+            self.card,
+            self._index.views,
+            self._index.vectors,
+            self._arguments,
+        )
+        write_build(Path(path), saved, self.adapter.mapping, self.metaschema, self._index.embedder)
+
+    @classmethod
+    def load(
+        cls,
+        path: Path | str,
+        *,
+        embedder: Embedder | None = None,
+        cache_directory: Path | None = None,
+        budget: int | None = None,
+        ranking: Ranking = "hybrid",
+    ) -> Self:
+        """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
+        list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
+        table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given;
+        `cache_directory`, `budget` and `ranking` are the constructor's. Raises SavedBuildRefused, naming what differs
+        or the part, for a file whose format version, `jsonrag` version, this class's mapping or metaschema hash, or
+        embedder model or revision is not this side's, and for a missing, unreadable or altered part."""
+        _require_ranking(ranking)
         if embedder is None:
             with _log_duration("loaded the embedder"):
                 embedder = load_default_embedder()
-        is_cached = bool(embedder.model and embedder.revision)
-        self._index = Index(
-            views, embedder, FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if is_cached else None
-        )
+        with _log_duration("read the saved build"):
+            saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
+        retriever = cls.__new__(cls)
+        retriever._arguments = saved.arguments
+        retriever._assemble(saved.parts, saved.skipped, saved.card, is_set=saved.is_set, budget=budget, ranking=ranking)
+        retriever._index = Index(saved.views, embedder, _open_cache(embedder, cache_directory), saved.vectors)
+        return retriever
 
     @property
     def graph(self) -> UnitGraph:

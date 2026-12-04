@@ -73,6 +73,9 @@ def measure(benchmark_script):
             retrieve_queries=100,
             retrieve_p95_seconds=figures["retrieve"],
             peak_bytes=figures["peak"],
+            loaded=benchmark_script.Build(seconds=4.5, phases=phases),
+            save_seconds=2.5,
+            saved_bytes=250_000_000,
         )
 
     return build

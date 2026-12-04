@@ -78,7 +78,21 @@ against their JSON Schema, and `search` runs a JSONPath over a lazy reference-tr
 groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
   surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
-  parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
+  parser, P3's five-step reading of a reply with the caller's key; `saved_build` the saved build, which `Retriever.save(path)` writes and
+  `Class.load(path)` reads without building: one zip, stored without compression, of plain parts (JSON, text, `.npy`, SQLite bytes; never a
+  pickle, so a load runs no code of the file). The parts, by name: `manifest.json` (format version 1, the `jsonrag` version, the sha256 of the
+  class's mapping and of its metaschema, both computed at save, the embedder's model and revision, each document's name and the sha256 of its
+  source, every other part's name and sha256, and the build's arguments: strict, the approved fixes and the byte, depth, alias and unit
+  limits); `card.txt` (the retriever's document card); `diagnostics.json` (the skipped documents and each document's diagnostics in build
+  order); `views.json` (the view texts of every primary unit, one list per unit, in the set's order) and `vectors.npy` (their normalised
+  vectors, one row per text in that order); and for each document, under `documents/<n>/` with n its position in the set: `document.json`
+  (the coerced document), `graph.json` (its unit graph and links), `renders.json` (the default renders the build filled, with their walks;
+  the shares, expansions and stubs that queries made are never saved), `meta.json` (its own card and its declared filter values) and
+  `leaves.sqlite` (its leaf table, the database image). The lexical index over the view texts and the list of primary units are
+  recomputed from saved parts at load. A load reads the manifest first and refuses, naming what differs, a file whose format version,
+  `jsonrag` version (any change below 1.0), mapping hash, metaschema hash, or embedder model or revision is not the loading side's, and
+  refuses, naming the part, one with a missing or unreadable part or a part whose sha256 is not the manifest's (`SavedBuildRefused`). A save
+  writes beside the target under a temporary name and renames, and refuses a target that exists; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
   Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
   hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
@@ -368,7 +382,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   github_api and stripe with bge-base, each in a process of its own, and writes a markdown report and a JSON file of
   each scale budget against its measured value, where a build's time goes (read from the DEBUG duration lines a build
   logs), the results pruned to their cap per workload, and direct search on W-SOC beside the default matching figures.
-  It reads cached vectors for the parity counts and never writes the shared cache.
+  It reads cached vectors for the parity counts and never writes the shared cache. Each document's process also saves the warm
+  retriever and times a load of the file, the embedder's load included, against 5 seconds, and reports it beside the warm build.
 - `scripts/demo_stripe_plan.py` and `scripts/demo_sbom_question.py`: the two demos of the LangChain integration, each
   taking a LangChain model string. The first fetches Stripe's OpenAPI description from a pinned commit, builds a
   retriever, runs one task with P3's plan prompt and the reply key `requests` (`--schema` adds the schema set) and prints
@@ -381,8 +396,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
-  written for this work (queries, gold labels, fixtures; no licence
-  chosen yet, third-party notices in `annotations/NOTICE`). The built
+  written for this work (queries, gold labels, fixtures; CC BY 4.0,
+  third-party notices in `annotations/NOTICE`). The built
   corpus goes to `eval/corpus/data/`, which is gitignored.
 - `experiments/phase_<n>/<card>/`: one directory per experiment card,
   exactly as it ran: the approved card, the harness, the arm
@@ -393,6 +408,11 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 - `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
   the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
+- `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
+  text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
+  CC BY 4.0 for annotations, results and docs, and the four paper drafts and the three phase 0 `card.md` files all
+  rights reserved); no file carries a header.
+  `tests/docs/test_repository_licences.py` checks them.
 
 ## Boundaries and entry points
 

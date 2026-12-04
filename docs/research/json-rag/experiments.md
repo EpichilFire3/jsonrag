@@ -294,6 +294,9 @@ OPENROUTER_API_KEY. There is no Gemini key.
   environment variable), for open embedding models. GPU and internet in a kernel need a
   phone-verified account; an unverified account's kernel runs silently on CPU with no network.
   Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.
+  (Correction, 2026-12-04: the first experiment, the phase 0 embedding screen (P0-embed-screen, 2026-11-09), cut the
+  text of both the Spotify and the TMDB files into pieces and embedded it through a hosted service with data collection
+  turned off.)
 
 ---
 
@@ -358,6 +361,8 @@ rates are reported at 512 and 2,048 tokens per (model, partition).
 - W-REST: embedded locally on CPU, because the Spotify and TMDB specs never leave this machine
   (94 operations; about 97 minutes for the three models at the measured throughput). This may run in
   parallel with the Kaggle job.
+  (Correction, 2026-12-04: the first experiment, the phase 0 embedding screen (P0-embed-screen, 2026-11-09), cut the
+  text of both files into pieces and embedded it through a hosted service with data collection turned off.)
 - Equivalence check: a 200-unit W-GURU sample is embedded both locally and on Kaggle with the same
   model revision and pooling; per-unit cosine similarity must be at least 0.999 (fp16 versus fp32
   tolerance), or the run stops and reports it.
