@@ -112,8 +112,10 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   the two transfer tests share (the error for a question the retriever
   cannot ask, the check of the mapping fields a derived mapping never writes,
   and the retriever class built from a metaschema and a mapping); `fhir_transfer`
-  the scripted FHIR test (the benchmark's templates as `aggregate` calls on the
-  derived mapping, a gold from the raw resources, a stub embedder, no model);
+  the scripted FHIR test (the benchmark's templates as calls of `search` and `aggregate` on the
+  derived mapping, every argument and a JSONPath included, one call's result in the next; five groups of answers
+  (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
+  run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
   file, a spend limit, the key from the environment only); `schemas/` the
   manifest's exported JSON Schema.
