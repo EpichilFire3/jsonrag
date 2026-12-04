@@ -324,7 +324,8 @@ def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embed
     metaschema or embedder is not the loading side's, and for a missing, unreadable or altered part."""
     try:
         archive = zipfile.ZipFile(path)
-    except zipfile.BadZipFile as error:
+    # NotImplementedError: an entry whose needed zip version this reader does not know, found while the directory is read.
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
     with archive:
         manifest = _read_manifest(archive)
