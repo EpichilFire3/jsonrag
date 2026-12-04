@@ -64,6 +64,10 @@ def resolve_class(name: str) -> type[Retriever]:
     What importing a class raises of its own (a shipped class whose metaschema is not downloaded) is not caught."""
     module, is_qualified, attribute = name.partition(":")
     if is_qualified:
+        if not module or module.startswith("."):
+            raise ClassNotResolved(
+                f"cannot resolve {name!r}: {module!r} is not an absolute module name to import; name it module:Class"
+            )
         try:
             imported = import_module(module)
         except ModuleNotFoundError as error:
@@ -73,11 +77,12 @@ def resolve_class(name: str) -> type[Retriever]:
         if not hasattr(imported, attribute):
             raise ClassNotResolved(f"cannot resolve {name!r}: module {module!r} has no name {attribute!r}")
         return _require_retriever(name, getattr(imported, attribute))
-    exported = _exported()
-    if name in exported:
-        return exported[name]
+    # Only the named class is imported, so the error of another class's metaschema never ends this start.
+    if name in jsonrag.__all__:
+        return _require_retriever(name, getattr(jsonrag, name))
     if name in BUNDLED:
         return _require_retriever(name, getattr(import_module("jsonrag.known_retrievers"), name))
+    exported = _exported()
     raise ClassNotResolved(
         f"cannot resolve {name!r}: looked among the classes jsonrag exports ({', '.join(exported)}) and the bundled "
         f"ones ({', '.join(BUNDLED)}); a class of your own is named module:Class"
