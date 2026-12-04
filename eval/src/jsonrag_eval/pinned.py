@@ -1,5 +1,5 @@
-"""What every pinned request carries: the one endpoint each model is pinned to, the fixed sampling settings (the agent
-loop's add a reply cap), the on-disk response cache a paused run resumes from, and the pause itself."""
+"""What every pinned request carries: the one endpoint each model is pinned to, the fixed sampling settings (with a
+larger reply cap for the agent loop), the on-disk response cache a paused run resumes from, and the pause itself."""
 
 import fcntl
 import gzip
