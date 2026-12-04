@@ -82,7 +82,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
   Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
   hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
-  data contract.
+  data contract; `integrations/langchain` the LangChain tools of a built retriever (`retriever_tools`, one per tool spec, with the arguments passed to `call_tool` as the model sent them) and `DocumentRetriever`, installed with the extra `jsonrag[langchain]`.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract, and no
@@ -426,6 +426,8 @@ from the environment; no package declares the Kaggle tooling.
   OpenAPI versions, and the adapter is the only family-aware code.
 - The product package never imports the evaluation package, and no gold
   loader, corpus path or GPU tooling lives in it.
+- An integration reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and its document card, and holds no tool,
+  argument or unit type name; importing `jsonrag` alone loads no LangChain module.
 - A recorded run starts only from a clean tree at a commit reachable from
   `development` with every frozen-tier contract at 1.0 or later; a scratch
   run writes no results and no verdict.
@@ -461,6 +463,7 @@ Terms are defined once, in `docs/CONTEXT.md`.
   `prek run --all-files`.
 - Evaluation corpus: `uv run eval/corpus/fetch.py`, then `build.py`,
   then `verify.py`.
+- Extras: `jsonrag[langchain]` requires `langchain>=1.5`; the dev group carries it too.
 - Workspace: `uv sync` installs both packages and the dev group; `uv run
   pytest` runs the suite from the repo root (`tests/`).
 - Running the suite: it runs in parallel under pytest-xdist, through the
