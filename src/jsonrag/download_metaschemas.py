@@ -9,6 +9,7 @@ and the edited file's sha256 is pinned too. Nothing else in the package reads th
 """
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -121,7 +122,8 @@ def _download_one(directory: Path, entry: MetaschemaFile) -> Outcome:
         if found != entry.sha256:
             return Outcome(entry, f"edited has the sha256 {found}, not the pinned {entry.sha256}")
         _write_whole(directory / entry.name, content)
-    except (OSError, ValueError, KeyError) as error:  # URLError and HTTPError are OSErrors; a bad edit is a KeyError
+    # URLError and HTTPError are OSErrors; a body cut off (IncompleteRead) and a bad status line are not
+    except (OSError, http.client.HTTPException, ValueError) as error:
         return Outcome(entry, f"{type(error).__name__}: {error}")
     return Outcome(entry, None, is_downloaded=True)
 
