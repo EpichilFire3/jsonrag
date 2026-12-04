@@ -9,7 +9,7 @@ unquoted notation.
 import re
 from collections import deque
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Literal, NamedTuple
 from urllib.parse import unquote
 
@@ -47,6 +47,14 @@ class Result:
     value: JsonValue
     is_pruned: bool
     stubs: tuple[str, ...]
+
+
+def _dump_result(result: Result) -> dict[str, JsonValue]:
+    return {field.name: getattr(result, field.name) for field in fields(Result)}
+
+
+def _restore_result(data: dict[str, object]) -> Result:
+    return Result(**{**data, "stubs": tuple(data["stubs"])})
 
 
 Policy = Literal["default", "share"]
@@ -330,6 +338,34 @@ class Renderer:
     def render_primary(self) -> None:
         for pointer in self.list_primary():
             self.listed(pointer)
+
+    def dump_primary(self) -> dict[str, JsonValue]:
+        """What `render_primary` filled, as JSON: a field unit's list render under `listed`, any other unit's default
+        render under `default` with its walk. A `get` or `expand` of a primary unit a query asked for, a share and a
+        stub are not in it: a build leaves them to be written when first asked for."""
+        listed, default, walks = {}, {}, {}
+        for pointer in self.list_primary():
+            if self.read_field(pointer) is not None:
+                listed[pointer] = _dump_result(self.listings[pointer])
+                continue
+            default[pointer] = _dump_result(self.get(pointer))
+            if pointer in self.walks:
+                walks[pointer] = [*self.walks[pointer]]
+        return {"listed": listed, "default": default, "walks": walks}
+
+    def restore_primary(
+        self,
+        listed: dict[str, dict[str, object]],
+        default: dict[str, dict[str, object]],
+        walks: dict[str, tuple[int, int | None]],
+    ) -> None:
+        """Fill what `dump_primary` wrote, so that no unit is rendered again."""
+        for pointer, result in listed.items():
+            self.listings[pointer] = _restore_result(result)
+        for pointer, result in default.items():
+            self.memo[pointer, "default", CAP] = _restore_result(result)
+        for pointer, (reach, tokens) in walks.items():
+            self.walks[pointer] = _Walk(reach, tokens)
 
     def read_field(self, pointer: str) -> dict[str, JsonValue] | None:
         """The own keywords of a field unit and the names of its children, None for a unit of any other type."""

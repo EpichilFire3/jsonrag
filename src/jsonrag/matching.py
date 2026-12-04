@@ -72,31 +72,43 @@ def fuse(dense: Scores, lexical: Scores, weight: float = DENSE_WEIGHT) -> Scores
 class Index:
     """The dense and the bm25-ident index over the view texts of segments, one entry per view text."""
 
-    def __init__(self, views: Sequence[Sequence[str]], embedder: Embedder, cache: EmbeddingCache | None) -> None:
+    def __init__(
+        self,
+        views: Sequence[Sequence[str]],
+        embedder: Embedder,
+        cache: EmbeddingCache | None,
+        vectors: Vectors | None = None,
+    ) -> None:
         """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
-        the embedder; with no cache every text does."""
-        self._embedder = embedder
+        the embedder; with no cache every text does. `vectors` are the normalised ones of an earlier Index over the
+        same views (`self.vectors`): nothing is embedded then."""
+        self.views = views
+        self.embedder = embedder
         self._cache = cache
         self._queries: OrderedDict[str, Vectors] = OrderedDict()
         self._count = len(views)
         self._owner = np.repeat(np.arange(len(views)), [len(texts) for texts in views])
+        self.vectors: Vectors = np.empty((0, 0), dtype=np.float32)
         if not views:
             return
         texts = [text for segment in views for text in segment]
-        started = time.perf_counter()
-        vectors = self._embed(texts)
-        self._vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-        logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
+        if vectors is None:
+            started = time.perf_counter()
+            vectors = self._embed(texts)
+            self.vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+            logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
+        else:
+            self.vectors = vectors
         started = time.perf_counter()
         self._lexical = bm25s.BM25()
-        self._lexical.index([split_identifiers(text) for text in texts], show_progress=False)
+        self._lexical.index([split_words(text) for text in texts], show_progress=False)
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
     def _embed(self, texts: Sequence[str]) -> Vectors:
         return (
-            self._embedder.embed(texts, "document")
+            self.embedder.embed(texts, "document")
             if self._cache is None
-            else embed_cached(self._embedder, self._cache, texts, "document")
+            else embed_cached(self.embedder, self._cache, texts, "document")
         )
 
     def _embed_query(self, query: str) -> Vectors:
@@ -108,9 +120,9 @@ class Index:
             return self._queries[query]
         vector = None
         if self._cache is not None:
-            (vector,) = self._cache.get([make_cache_key(self._embedder, "query", query)])
+            (vector,) = self._cache.get([make_cache_key(self.embedder, "query", query)])
         if vector is None:
-            (vector,) = self._embedder.embed([query], "query")
+            (vector,) = self.embedder.embed([query], "query")
         self._queries[query] = vector
         if len(self._queries) > QUERIES_KEPT:
             self._queries.popitem(last=False)
@@ -126,7 +138,7 @@ class Index:
         if not self._count:
             return np.zeros(0)
         vector = self._embed_query(query)
-        return self._take_best_view(self._vectors @ (vector / np.linalg.norm(vector)))
+        return self._take_best_view(self.vectors @ (vector / np.linalg.norm(vector)))
 
     def score_lexical(self, query: str) -> Scores:
         """Each segment's best view's bm25 score; 0 for a segment that shares no token with the query."""
