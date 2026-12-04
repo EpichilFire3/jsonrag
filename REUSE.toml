@@ -26,7 +26,6 @@ path = "eval/corpus/annotations/w-rest/gold_corrections.json"
 SPDX-FileCopyrightText = ["2026 Sahil Shah https://github.com/EpichilFire3/json-rag", "2023 Yifan Song"]
 SPDX-License-Identifier = "CC-BY-4.0 AND MIT"
 
-# The experiments: the records are CC BY 4.0, the harness code and scripts are MIT
 [[annotations]]
 path = "experiments/**"
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
@@ -37,8 +36,14 @@ path = ["experiments/**/*.py", "experiments/**/*.R", "experiments/**/*.sh", "exp
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "MIT"
 
-# The paper drafts (the paper and its three companions): readable, all rights reserved for now
 [[annotations]]
 path = ["docs/research/json-rag/paper.md", "docs/research/json-rag/claims.md", "docs/research/json-rag/matrix.md", "docs/research/json-rag/experiments.md"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
+
+# The cards of the three phase 0 experiments repeat most of experiments.md, so they are reserved like the drafts; the
+# entry follows the experiments' entries so that it wins
+[[annotations]]
+path = ["experiments/phase_0/P0-embed-screen/card.md", "experiments/phase_0/P0-llm-screen/card.md", "experiments/phase_0/P0-llm-frontier/card.md"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
