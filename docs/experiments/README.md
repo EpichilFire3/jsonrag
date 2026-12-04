@@ -1,9 +1,10 @@
 # The experiments
 
 The work behind the design choices was run as recorded experiments. Each record lives in its own directory under
-`experiments/` exactly as it ran, and is never edited: the files of phase 0 and of P1-embed-followup are pinned by the
-sha256 lists in their `PROVENANCE.md`. The pages here say what each experiment asked, how it was run, what it found and
-what it changed in the product, in a page's length, and link to the untouched record.
+`experiments/` exactly as it ran, and is never edited. The `PROVENANCE.md` of the three phase 0 records and of P1-embed-followup
+carries a sha256 list of the files it names; each page says which files that is. The pages here say what each
+experiment asked, how it was run, what it found and what it changed in the product, in a page's length, and link to the
+untouched record.
 
 | experiment | question in one line |
 |---|---|
@@ -25,13 +26,20 @@ removed from the test tree, so that the suite covers the product and its evaluat
 `tests/p2_assembly/` and `tests/p3_agent/`), as they stood at commit `63c4d901d53d880708969d27ad111cb4c8675295`. Git
 history holds them too.
 
-To run them, unpack the archive at the root of a checkout of that commit, then run the three directories:
+To run them, work from the checkout that holds the zip (this repository at the commit that added it, or later). Unpack
+the archive into a separate git worktree of that same commit, where the three directories are absent, run them there,
+and delete the worktree afterwards, so the unpacked directories never join a run of the suite:
 
 ```
-unzip docs/experiments/experiment-tests.zip -d .
-uv run pytest tests/p1_retrieval tests/p2_assembly tests/p3_agent
+git worktree add --detach ../jsonrag-archived-tests HEAD
+unzip docs/experiments/experiment-tests.zip -d ../jsonrag-archived-tests
+cd ../jsonrag-archived-tests
+uv run --frozen pytest tests/p1_retrieval tests/p2_assembly tests/p3_agent
+cd - && git worktree remove --force ../jsonrag-archived-tests
 ```
 
-The tests use the shared fixtures of `tests/conftest.py` as that commit has them and import the experiment packages
-(`p1-retrieval`, `p2-assembly`, `p3-agent`), which stay in the workspace; a later checkout may have changed either. Delete
-the unpacked directories afterwards, or they join every later run of the suite.
+The tests use the shared fixtures of `tests/conftest.py` as the worktree has them and import the experiment packages
+(`p1-retrieval`, `p2-assembly`, `p3-agent`), which stay in the workspace; a later commit may have changed either. If
+they fail for that reason, use the commit they were archived at: it still tracks the three directories, so
+`git worktree add --detach ../jsonrag-archived-tests 63c4d901d53d880708969d27ad111cb4c8675295` and the `uv run` line
+above are enough there, with no unzip.
