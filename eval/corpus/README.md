@@ -119,6 +119,11 @@ query). Six upstream gold calls did not match the spec and are corrected (`annot
 4 had stray whitespace; `GET /track/{id}` -> `GET /tracks/{id}` (rest-spotify-040);
 `GET /person/{movie_id}/movie_credits` -> `GET /person/{person_id}/movie_credits` (rest-tmdb-099).
 
+The OpenAPI description files of Spotify and TMDB, two public API descriptions, were used as documents to retrieve over
+and nothing else: no music, film or user data was used. Excerpts of them were embedded through a hosted embedding
+service with data collection turned off, and only scores were published. No text of either file is in this repository;
+`fetch.py` downloads them.
+
 ## w-soc: SOCBench-D
 
 The DOI copy (10.21227/vdm4-k186, IEEE DataPort) needs a login and an IEEE DataPort subscription, so it was not
@@ -302,10 +307,10 @@ validation (above). No query has been validated by a human.
 
 ## Licence of the annotations
 
-Not chosen yet. The annotations this project authored (queries, query metadata, sampling and licence records, auth
-fixtures, gold corrections) will take a licence when the repository's code licence is chosen; until then none is
-granted. Files derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and
-those notices travel with the files.
+CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag. This covers the annotations
+this project authored (queries, query metadata, sampling and licence records, auth fixtures, gold corrections). Files
+derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and those notices travel
+with the files.
 
 ## Validation
 

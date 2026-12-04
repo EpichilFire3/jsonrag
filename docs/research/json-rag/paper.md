@@ -1760,7 +1760,7 @@ commits on 2026-11-09. This table records licences; it is not legal advice.
 | W-BIG | github.com/github/rest-api-description [137] | 2f8f80e4 | MIT | GitHub | keep the MIT notice |
 | W-BIG | github.com/kubernetes/kubernetes, api/openapi-spec [137] | 324e2833 | Apache-2.0 | The Kubernetes Authors | include the Apache-2.0 text |
 | W-PM | 20 Postman collections from the vendors' or authors' own repositories | per collection | MIT, Apache-2.0, BSD-3-Clause or UPL-1.0, per collection (one is MIT text under an "Apache 2.0" heading) | each vendor or author | keep each notice; the Twitter API v2 collection embeds real public tweets and is never sent to a service that may train on inputs |
-| W-GURU and W-PM queries, gold labels, effective-auth fixtures | written for this work by an AI agent (Claude) | n/a | not chosen yet (none granted) | the project | disclose AI authorship; not human-validated |
+| W-GURU and W-PM queries, gold labels, effective-auth fixtures | written for this work by an AI agent (Claude) | n/a | CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag | the project | disclose AI authorship; not human-validated |
 
 Models and libraries used by the experiments are all openly licensed: bge-small-en-v1.5 and bge-m3
 (MIT); nomic-embed-text-v1.5 and jina-embeddings-v2-base-code (Apache-2.0); the Qwen2.5-7B-Instruct
