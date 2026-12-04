@@ -13,7 +13,6 @@ import zipfile
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
 
 import anyio
 import anyio.to_thread
@@ -21,6 +20,7 @@ from mcp import types
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
+from pydantic import JsonValue
 
 import jsonrag
 from jsonrag.retriever import Retriever
@@ -30,7 +30,6 @@ from jsonrag.tools import ToolAnswer
 RETRIEVE = "retrieve"
 BUNDLED = ("CycloneDX15Retriever", "KubernetesCRDV1Retriever", "Postman21Retriever", "SARIF210Retriever")
 FIRST = f"Call `{RETRIEVE}` first, with the question as its query: it returns the parts of the document most likely to matter."
-# A client may give up on a server that is slow to answer its first message, and a build takes 15 seconds to 13 minutes.
 USAGE = (
     "Serves one retriever. <Class> is a bare name, looked up among the classes jsonrag exports and the bundled ones, or "
     "module:Class, which is imported. The second argument is told apart by its content: a zip that holds a manifest is "
@@ -42,15 +41,6 @@ USAGE = (
 
 class ClassNotResolved(LookupError):
     """The class the caller named is not one the server can start with."""
-
-
-def _exported() -> dict[str, type[Retriever]]:
-    found = {name: getattr(jsonrag, name) for name in jsonrag.__all__}
-    return {
-        name: each
-        for name, each in found.items()
-        if isinstance(each, type) and issubclass(each, Retriever) and each is not Retriever
-    }
 
 
 def _require_retriever(name: str, found: object) -> type[Retriever]:
@@ -82,10 +72,9 @@ def resolve_class(name: str) -> type[Retriever]:
         return _require_retriever(name, getattr(jsonrag, name))
     if name in BUNDLED:
         return _require_retriever(name, getattr(import_module("jsonrag.known_retrievers"), name))
-    exported = _exported()
     raise ClassNotResolved(
-        f"cannot resolve {name!r}: looked among the classes jsonrag exports ({', '.join(exported)}) and the bundled "
-        f"ones ({', '.join(BUNDLED)}); a class of your own is named module:Class"
+        f"cannot resolve {name!r}: looked among the names jsonrag exports (jsonrag.__all__) and the bundled classes "
+        f"({', '.join(BUNDLED)}); a class of your own is named module:Class"
     )
 
 
@@ -93,8 +82,11 @@ def is_saved_build(path: str) -> bool:
     """By content, never by extension: a zip that holds a manifest."""
     if not zipfile.is_zipfile(path):
         return False
-    with zipfile.ZipFile(path) as archive:
-        return MANIFEST in archive.namelist()
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return MANIFEST in archive.namelist()
+    except zipfile.BadZipFile:
+        return True  # a zip whose directory is damaged can only be a saved build gone wrong: the load words the refusal
 
 
 def start_retriever(cls: type[Retriever], source: str, budget: int | None) -> Retriever:
@@ -132,7 +124,7 @@ def build_server(retriever: Retriever, *, schema_tools: bool = False) -> Server:
     ]
     lock = threading.Lock()
 
-    def answer_call(name: str, arguments: dict[str, Any]) -> ToolAnswer:
+    def answer_call(name: str, arguments: dict[str, JsonValue]) -> ToolAnswer:
         with lock:
             if name != RETRIEVE:
                 return retriever.call_tool(name, arguments, measured=True, schema=schema_tools)
@@ -176,7 +168,11 @@ def main() -> None:
     parser.add_argument("--schema-tools", action="store_true", help="offer the schema set of tools too")
     parser.add_argument("--budget", type=int, help="the token budget of every Context the server returns")
     arguments = parser.parse_args()
-    retriever = start_retriever(resolve_class(arguments.cls), arguments.source, arguments.budget)
+    try:
+        cls = resolve_class(arguments.cls)
+    except ClassNotResolved as error:
+        sys.exit(str(error))
+    retriever = start_retriever(cls, arguments.source, arguments.budget)
     anyio.run(serve, build_server(retriever, schema_tools=arguments.schema_tools))
 
 
