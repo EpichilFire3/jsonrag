@@ -168,7 +168,7 @@ def test_teardown_is_not_measured(heavy_teardown):
     result.stdout.fnmatch_lines(["*heavy-setup: the call phase of *test_child_process_burns* used * CPU seconds*"])
 
 
-def test_the_cpu_limit_fails_every_test_outside_the_tiers_that_requests_a_heavy_shared_fixture(pytester, low_cpu_limit):
+def test_the_cpu_limit_fails_every_test_outside_the_tier_that_requests_a_heavy_shared_fixture(pytester, low_cpu_limit):
     pytester.makepyfile(
         BURN
         + """
@@ -178,7 +178,7 @@ import pytest
 def heavy_build():
     burn(0.3)
 
-@pytest.mark.p1
+@pytest.mark.realdata
 def test_exempt_test_builds_it(heavy_build):
     pass
 
@@ -186,7 +186,7 @@ def test_a_later_test_shares_the_build(heavy_build):
     pass
 """
     )
-    result = pytester.runpytest_inprocess()
+    result = pytester.runpytest_inprocess("--realdata")
     result.assert_outcomes(passed=1, errors=1)
     result.stdout.fnmatch_lines(["*heavy-setup: the shared fixture heavy_build (module scope) used * CPU seconds*"])
 
@@ -206,7 +206,7 @@ from build_once import build_once
 def heavy_build(tmp_path_factory):
     return build_once(tmp_path_factory, "heavy", lambda: burn(0.3))
 
-@pytest.mark.p1
+@pytest.mark.realdata
 def test_exempt_test_builds_it(heavy_build):
     pass
 
@@ -215,7 +215,7 @@ def test_unmarked_test_loads_it(heavy_build):
 """
     )
     basetemp = f"--basetemp={pytester.path / 'shared' / 'base'}"
-    pytester.runpytest_inprocess(basetemp, "-m", "p1").assert_outcomes(passed=1)
-    result = pytester.runpytest_inprocess(basetemp, "-m", "not p1")
+    pytester.runpytest_inprocess(basetemp, "--realdata", "-m", "realdata").assert_outcomes(passed=1)
+    result = pytester.runpytest_inprocess(basetemp)
     result.assert_outcomes(errors=1)
     result.stdout.fnmatch_lines(["*heavy-setup: the shared fixture heavy_build (session scope) used * CPU seconds*"])
