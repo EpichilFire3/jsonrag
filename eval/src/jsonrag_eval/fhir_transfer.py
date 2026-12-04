@@ -1,7 +1,8 @@
 """The scripted FHIR test of the generalization spec (requirements 31 and 49): the 2,931 questions of FHIR-AgentBench
 (76 templates) turned into calls of `search` and `aggregate` on the mapping `jsonrag.derive` wrote, as it wrote it, and
-compared with a gold computed from the raw MIMIC-IV-on-FHIR resources by plain Python that does not use the product.
-No model is called and the embedder is a stub that ranks nothing: every call is a filter.
+compared with the benchmark's own answer, and beside it with a gold computed from the raw MIMIC-IV-on-FHIR resources by
+plain Python that does not use the product. No model is called and the embedder is a stub that ranks nothing: every
+call is a filter.
 
     uv run python -m jsonrag_eval.fhir_transfer --zip demo.zip --questions qa.csv --metaschema fhir.schema.json \
         --mapping fhir-derived.mapping.json --work DIR --output DIR [--shard I/N]
@@ -9,7 +10,9 @@ No model is called and the embedder is a stub that ranks nothing: every call is 
 Each question lands in one bucket. `not expressed` needs a field the derive command never writes (a link): the reason
 names it. `not scripted` is a question the mapping could ask that this script does not translate yet, and the reason
 names the form. `refused` is a patient's Bundle the core would not build. `right` and `wrong` compare the product's
-answer with the gold. Rows hold ids, buckets and numbers only: no question text and no patient data.
+answer with the benchmark's own answer, read by one rule (`is_answer`, the rule the agent run of requirement 32 grades
+by); a row also says whether the product's answer is the script's gold, a check of the selection. Rows hold ids,
+buckets and numbers only: no question text and no patient data.
 """
 
 import argparse
@@ -20,9 +23,11 @@ import io
 import json
 import math
 import re
+import sqlite3
 import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -30,15 +35,13 @@ from typing import Literal
 import numpy as np
 from pydantic import JsonValue
 
-from jsonrag.adapter import Adapter
 from jsonrag.loader import LoadError
 from jsonrag.mapping import Mapping, load_mapping
-from jsonrag.metaschema import load_metaschema
 from jsonrag.protocols import InputMode
 from jsonrag.retriever import Retriever
 from jsonrag.search_arguments import SearchRefused
 from jsonrag.validation import DocumentRefused
-from jsonrag_eval.scripted_questions import NotExpressed, require_fields
+from jsonrag_eval.scripted_questions import NotExpressed, make_class, require_fields
 
 PROFILES = "http://mimic.mit.edu/fhir/mimic/StructureDefinition/"
 Bucket = Literal["not expressed", "not scripted", "refused", "right", "wrong"]
@@ -106,10 +109,28 @@ def read_labels(sql: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(re.findall(r"'([^']*)'", " ".join(found))))
 
 
+def sql_time(expression: str) -> str:
+    """An ISO time, by the SQLite date functions the benchmark's own SQL is written in."""
+    with closing(sqlite3.connect(":memory:")) as database:
+        return str(database.execute(f"SELECT {expression}").fetchone()[0]).replace(" ", "T")
+
+
 def read_window(sql: str) -> tuple[str, str] | None:
-    """The calendar window of a strftime filter as the first and last prefix of an ISO time it holds."""
+    """The time filter of a question as the first and last prefix of an ISO time it holds, read as its SQL states it:
+    a calendar bound (`strftime`), a relative bound (`datetime(x) >= datetime(base, '-N unit')`), the unit of a base
+    (`datetime(x, 'start of unit') = datetime(base, 'start of unit', '-N unit')`) and, in a year or a month, a month or a day of it."""
     low, high = "", "~"
+    unit = re.search(r"datetime\([\w.]+,'start of (\w+)'\) = (datetime\('[^']*','start of \w+','[^']*'\))", sql)
+    if unit:
+        low, high = sql_time(unit[2]), sql_time(f"datetime({unit[2]},'+1 {unit[1]}')")
+    since = re.search(r"datetime\([\w.]+\) >= (datetime\('[^']*','[^']*'\))", sql)
+    if since:
+        low = sql_time(since[1])
     for fmt, operator, text in re.findall(r"strftime\('(%[^']*)',[^)]*\) (>=|<=|=) '([^']*)'", sql):
+        if fmt in ("%m", "%m-%d", "%d"):  # a month or a day of the year or the month the base names
+            low = f"{low[: 7 if fmt == '%d' else 4]}-{text}"
+            high = low + "~"
+            continue
         if operator in (">=", "="):
             low = max(low, text.replace(" ", "T"))
         if operator in ("<=", "="):
@@ -130,7 +151,7 @@ def read_questions(path: Path) -> list[Question]:
         exact = times.get("time_filter_exact1", {}).get("nlq", "")
         glob = times.get("time_filter_global1", {})
         sql = glob.get("sql", "")
-        scope = "none" if not sql else "calendar" if "strftime" in sql and "ORDER BY" not in sql else "visit"
+        scope = "visit" if re.search(r"ORDER BY|IS (NOT )?NULL", sql) else "calendar" if sql else "none"
         compare = ops.get("comparison")
         text = row["template"]
         labels = read_labels(row["proc_query"]) or tuple(
@@ -164,6 +185,21 @@ def needs_links(mapping: Mapping, why: str) -> None:
     raise NotScripted(f"links are declared and this script does not read them: {why}")
 
 
+def encounter_periods(question: Question, mapping: Mapping) -> None:
+    """A question about the admission or the unit stay is about an Encounter, which the derived mapping cannot tell
+    from the encounters of the other kinds and the periods of the units inside it: always NotExpressed, naming the
+    field it needs (requirement 49)."""
+    text = question.text.lower()
+    if "current" in text:
+        needs_links(mapping, "the current visit is reached from a value by Encounter.period.end absent and a reference")
+    if "icu" in text or "emergency room" in text or question.table == "icustays":
+        needs_links(mapping, "an ICU or emergency stay differs from a hospital visit by Encounter.partOf, a reference")
+    raise NotExpressed(
+        "needs a place for the visit's own Period.start and Period.end: a Period.start key also matches the location "
+        "periods inside the unit"
+    )
+
+
 def classify(question: Question, mapping: Mapping) -> Plan:
     """The plan of a question. Raises NotExpressed (a field the mapping lacks) or NotScripted."""
     text = question.text
@@ -178,7 +214,7 @@ def classify(question: Question, mapping: Mapping) -> Plan:
     ):
         needs_links(mapping, "organism and result are Observations that reach the specimen by a reference")
     if question.table in ("admissions", "icustays") or "length" in text or "unit_count" in text:
-        raise NotScripted("encounter periods: a Period.start key also matches the location periods inside the unit")
+        encounter_periods(question, mapping)
     family = FAMILIES[question.table]
 
     def plan(kind: Kind) -> Plan:
@@ -233,8 +269,36 @@ def is_same(product: object, gold: object) -> bool:
     return product == gold
 
 
+def atoms(gold: str) -> list[object]:
+    """The values of a benchmark answer, a list of rows."""
+    rows = ast.literal_eval(gold)
+    return [value for row in rows for value in (row if isinstance(row, list | tuple) else [row])]
+
+
+def is_answer(gold: str, reply: str) -> bool:
+    """Every value of the benchmark's answer is in the reply: a number within 1e-2 of a number written there, a string as
+    written (a time to the minute, T or space), 1 and 0 as yes and no."""
+    text = re.sub(r"(?<=\d)t(?=\d)", " ", reply.lower())
+    numbers = [float(found) for found in re.findall(r"-?\d+\.?\d*", reply)]
+    for value in atoms(gold):
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            has_yes = bool(re.search(r"\b(yes|true)\b", text))
+            has_no = bool(re.search(r"\b(no|false)\b", text))
+            if value in (0, 1) and (has_yes or has_no) and (has_yes if value == 1 else has_no):
+                continue
+            if not any(math.isclose(found, float(value), rel_tol=1e-2, abs_tol=1e-2) for found in numbers):
+                return False
+        elif isinstance(value, str):
+            wanted = value.lower()[:16] if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d", value) else value.lower()
+            if wanted not in text:
+                return False
+        else:
+            return False
+    return True
+
+
 def agrees(expected: object, benchmark: str) -> bool:
-    """Whether the gold of the script is the benchmark's own answer, read loosely: a side check of the gold, not a score."""
+    """Whether the gold of the script is the benchmark's own answer, read loosely: a check of the selection, not a score."""
     if isinstance(expected, bool):
         return expected == bool(re.search(r"\b1\b|True", benchmark))
     if isinstance(expected, int | float):
@@ -407,24 +471,15 @@ def ask(built: Retriever, plan: Plan) -> object:
     time = plan.family.time
     stats = built.aggregate(filters=base, value=time, percentiles=[rank]).statistics
     assert stats is not None
-    moment = stats.percentiles[0].value
+    ranked = stats.percentiles[0].value
     if plan.kind == "time":
-        return normalise(moment)
-    at = filters(plan, [{"key": time, "equals": moment}])
+        return normalise(ranked)
+    at = filters(plan, [{"key": time, "equals": ranked}])
     if plan.kind == "name":
         groups = built.aggregate(filters=at, group="Coding.display").groups
         return groups[0].key if groups else None
     mean = built.aggregate(filters=at, value="Quantity.value").statistics
     return mean.mean if mean else None
-
-
-def make_class(metaschema: Path, mapping: Mapping) -> type[Retriever]:
-    class FhirRetriever(Retriever):
-        pass
-
-    FhirRetriever.metaschema = load_metaschema(str(metaschema), Path.cwd())
-    FhirRetriever.adapter = Adapter(mapping)
-    return FhirRetriever
 
 
 def bundle(resources: Sequence[dict[str, JsonValue]], path: Path) -> Path:
@@ -465,13 +520,13 @@ def run(
             expected = gold(resources, plan)
             try:
                 product = ask(built, plan)
-                bucket = "right" if is_same(product, expected) else "wrong"
                 yield {
                     "id": question.id,
                     "template": question.template,
-                    "bucket": bucket,
+                    "bucket": "right" if is_answer(question.answer, str(product)) else "wrong",
                     "reason": "",
                     "kind": plan.kind,
+                    "is_script_gold": is_same(product, expected),
                     "gold_is_benchmark": agrees(expected, question.answer),
                 }
             except ValueError as error:  # a call the core refuses is a wrong answer, with its message
@@ -481,6 +536,7 @@ def run(
                     "bucket": "wrong",
                     "reason": str(error)[:120],
                     "kind": plan.kind,
+                    "is_script_gold": False,
                 }
         (work / f"{patient}.json").unlink()
 
@@ -492,10 +548,11 @@ def summarise(rows: Sequence[dict[str, str | bool]], questions: Sequence[Questio
     bucket = {str(row["id"]): row for row in rows}
     template_text = {question.template: question.text for question in questions}
     with (output / "fhir-transfer-per-question.tsv").open("w") as file:
-        file.write("id\ttemplate\tbucket\tkind\n")
+        file.write("id\ttemplate\tbucket\tkind\tis_script_gold\n")
         for question in questions:
             row = bucket[question.id]
-            file.write(f"{question.id}\t{question.template}\t{row['bucket']}\t{row.get('kind') or '-'}\n")
+            is_gold = "-" if "is_script_gold" not in row else int(bool(row["is_script_gold"]))
+            file.write(f"{question.id}\t{question.template}\t{row['bucket']}\t{row.get('kind') or '-'}\t{is_gold}\n")
     names: Sequence[str] = ("not expressed", "not scripted", "refused", "right", "wrong")
     by_template: dict[str, Counter[str]] = defaultdict(Counter)
     reasons: dict[str, Counter[str]] = defaultdict(Counter)
@@ -519,16 +576,19 @@ def summarise(rows: Sequence[dict[str, str | bool]], questions: Sequence[Questio
     total = Counter(str(row["bucket"]) for row in bucket.values())
     expressed = len(questions) - total["not expressed"]
     lines = [f"questions {len(questions)}"] + [f"{name} {total[name]}" for name in names]
+    asked = [row for row in bucket.values() if "is_script_gold" in row]
+    on_gold = sum(bool(row["is_script_gold"]) for row in asked)
+    ceiling = total["right"] + total["wrong"] + total["not scripted"]
     lines += [
         f"share expressed (not 'not expressed') {expressed / len(questions):.4f}",
-        f"share answered right {total['right'] / len(questions):.4f}",
+        f"share expressed and answered right, against the benchmark's own answer {total['right'] / len(questions):.4f}",
+        f"right of the {len(asked)} asked of the product, against the benchmark's own answer {total['right'] / max(1, len(asked)):.4f}",
+        f"ceiling if every not-scripted question were right ({total['right']} + {total['wrong']} + {total['not scripted']}) / {len(questions)} = {ceiling / len(questions):.4f}",
+        f"beside it: the product's answer is the script's own gold in {on_gold} of {len(asked)} asked, {on_gold / len(questions):.4f} of the questions",
     ]
+    agree = [row for row in bucket.values() if "gold_is_benchmark" in row]
     lines.append(
-        f"right of the {total['right'] + total['wrong']} the script asked the product {total['right'] / max(1, total['right'] + total['wrong']):.4f}"
-    )
-    gold = [row for row in bucket.values() if "gold_is_benchmark" in row]
-    lines.append(
-        f"gold agrees with the benchmark's own answer in {sum(bool(row['gold_is_benchmark']) for row in gold)} of {len(gold)} asked"
+        f"script gold agrees with the benchmark's own answer in {sum(bool(row['gold_is_benchmark']) for row in agree)} of {len(agree)} asked"
     )
     return "\n".join(lines)
 

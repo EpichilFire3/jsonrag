@@ -12,11 +12,8 @@ must appear in the agent's reply. The command prints the score over the question
 """
 
 import argparse
-import ast
 import csv
 import json
-import math
-import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -36,8 +33,9 @@ from jsonrag_eval.agent_run import (
     sample_questions,
 )
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.fhir_transfer import StubEmbedder, bundle, make_class, read_resources, split_demo, template_ids
+from jsonrag_eval.fhir_transfer import StubEmbedder, bundle, is_answer, read_resources, split_demo, template_ids
 from jsonrag_eval.pinned import Completion, ToolCall, Usage
+from jsonrag_eval.scripted_questions import make_class
 
 SAMPLE_SIZE = 300
 HEADER = "position\tid\ttemplate\n"
@@ -57,34 +55,6 @@ class StubModel:
             return Completion(content="stub", model="stub", provider=None, usage=usage)
         call = ToolCall(id=f"stub-{self.calls}", name="search_options", arguments="{}")
         return Completion(content="", model="stub", provider=None, usage=usage, tool_calls=(call,))
-
-
-def atoms(gold: str) -> list[object]:
-    """The values of a benchmark answer, a list of rows."""
-    rows = ast.literal_eval(gold)
-    return [value for row in rows for value in (row if isinstance(row, list | tuple) else [row])]
-
-
-def is_answer(gold: str, reply: str) -> bool:
-    """Every value of the benchmark's answer is in the reply: a number within 1e-2 of a number written there, a string as
-    written (a time to the minute, T or space), 1 and 0 as yes and no."""
-    text = re.sub(r"(?<=\d)t(?=\d)", " ", reply.lower())
-    numbers = [float(found) for found in re.findall(r"-?\d+\.?\d*", reply)]
-    for value in atoms(gold):
-        if isinstance(value, int | float) and not isinstance(value, bool):
-            has_yes = bool(re.search(r"\b(yes|true)\b", text))
-            has_no = bool(re.search(r"\b(no|false)\b", text))
-            if value in (0, 1) and (has_yes or has_no) and (has_yes if value == 1 else has_no):
-                continue
-            if not any(math.isclose(found, float(value), rel_tol=1e-2, abs_tol=1e-2) for found in numbers):
-                return False
-        elif isinstance(value, str):
-            wanted = value.lower()[:16] if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d", value) else value.lower()
-            if wanted not in text:
-                return False
-        else:
-            return False
-    return True
 
 
 def read_sample(path: Path, questions: Sequence[Question], seed: int) -> tuple[Question, ...]:
