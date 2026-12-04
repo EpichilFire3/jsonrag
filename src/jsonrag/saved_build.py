@@ -22,27 +22,24 @@ import hashlib
 import io
 import json
 import os
-import re
 import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
-from typing import cast
 
 import numpy as np
-from pydantic import JsonValue, TypeAdapter
+from pydantic import TypeAdapter
 
 from jsonrag.contracts import Diagnostic, Frozen, UnitGraph
-from jsonrag.document import SourceFloat, SourceInt, parse_json
 from jsonrag.document_set import Part
 from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable
 from jsonrag.mapping import Mapping
 from jsonrag.protocols import Embedder, Vectors
-from jsonrag.render import PrimaryRenders, Renderer, Result
+from jsonrag.render import PrimaryRenders, Renderer
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
 FORMAT_VERSION = 1
@@ -122,60 +119,9 @@ def _hash_json(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-_INTEGER_TEXT = re.compile(r"-?(0|[1-9][0-9]*)")
-_FLOAT_TEXT = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)|NaN|-?Infinity")
-
-
-class _Piece(str):
-    """Text `_write_json` writes as it is."""
-
-
-def _number(value: SourceInt | SourceFloat) -> str:
-    """The number as the author wrote it when that is JSON of the same kind (5.0 stays 5.0, 1e3 stays 1e3, an integer
-    past 2**53 stays exact), else as Python writes it: a YAML `0x1F` or `1_000` is no JSON."""
-    if isinstance(value, SourceInt):
-        return value.text if _INTEGER_TEXT.fullmatch(value.text) else json.dumps(int(value))
-    return value.text if _FLOAT_TEXT.fullmatch(value.text) else json.dumps(float(value))
-
-
 def _write_json(value: object) -> bytes:
-    """`json.dumps` with ASCII only, a lone surrogate in a document being a legal JSON string that cannot be encoded as
-    UTF-8, and with the text of every `SourceInt` and `SourceFloat`, which `json.dumps` writes as Python's repr of the
-    number. It walks with its own stack: a render that inlines $refs can nest past the recursion limit."""
-    written: list[str] = []
-    stack: list[object] = [value]
-    while stack:
-        item = stack.pop()
-        if isinstance(item, _Piece):
-            written.append(item)
-        elif isinstance(item, SourceInt | SourceFloat):
-            written.append(_number(item))
-        elif isinstance(item, dict):
-            pieces: list[object] = [_Piece("{")]
-            for index, (key, member) in enumerate(item.items()):
-                pieces += [_Piece(f"{',' if index else ''}{json.dumps(key)}:"), member]
-            stack += reversed([*pieces, _Piece("}")])
-        elif isinstance(item, list | tuple):
-            pieces = [_Piece("[")]
-            for index, member in enumerate(item):
-                pieces += [_Piece(","), member] if index else [member]
-            stack += reversed([*pieces, _Piece("]")])
-        else:
-            written.append(json.dumps(item))
-    return "".join(written).encode()
-
-
-def _renders_json(renders: PrimaryRenders) -> dict[str, object]:
-    """The renders as dicts: `dataclasses.asdict` deep-copies every value, and a SourceInt cannot be copied."""
-    return {
-        "listed": {pointer: _result_json(result) for pointer, result in renders.listed.items()},
-        "default": {pointer: _result_json(result) for pointer, result in renders.default.items()},
-        "walks": renders.walks,
-    }
-
-
-def _result_json(result: Result) -> dict[str, object]:
-    return {field.name: getattr(result, field.name) for field in fields(result)}
+    # ASCII only: a lone surrogate in a document is a legal JSON string and cannot be encoded as UTF-8.
+    return json.dumps(value, separators=(",", ":")).encode()
 
 
 def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
@@ -190,10 +136,17 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
     }
     for number, part in enumerate(saved.parts):
         meta = _Meta(card=part.card, declared=tuple(part.declared))
+        # Plain dicts, not `dataclasses.asdict`: it deep-copies every value, and a SourceInt cannot be copied.
+        renders = part.renderer.dump_primary()
+        renders_json = {
+            "listed": {pointer: vars(result) for pointer, result in renders.listed.items()},
+            "default": {pointer: vars(result) for pointer, result in renders.default.items()},
+            "walks": renders.walks,
+        }
         parts |= {
             f"documents/{number}/document.json": _write_json(part.document),
             f"documents/{number}/graph.json": _write_json(part.graph.model_dump()),
-            f"documents/{number}/renders.json": _write_json(_renders_json(part.renderer.dump_primary())),
+            f"documents/{number}/renders.json": _write_json(renders_json),
             f"documents/{number}/meta.json": _write_json(meta.model_dump()),
             f"documents/{number}/leaves.sqlite": part.table.to_bytes(),
         }
@@ -310,12 +263,8 @@ def _read_diagnostics(data: bytes) -> _Diagnostics:
     return _Diagnostics.model_validate(json.loads(data))
 
 
-def _read_document(data: bytes) -> JsonValue:
-    return cast(JsonValue, parse_json(data))
-
-
 def _restore_renders(renderer: Renderer, data: bytes) -> None:
-    renderer.restore_primary(RENDERS.validate_python(parse_json(data)))
+    renderer.restore_primary(RENDERS.validate_python(json.loads(data)))
 
 
 def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder) -> SavedBuild:
@@ -325,7 +274,7 @@ def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embed
     try:
         archive = zipfile.ZipFile(path)
     # NotImplementedError: an entry whose needed zip version this reader does not know, found while the directory is read.
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError) as error:
+    except (zipfile.BadZipFile, NotImplementedError) as error:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
     with archive:
         manifest = _read_manifest(archive)
@@ -341,7 +290,7 @@ def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embed
     parts = []
     for number, record in enumerate(manifest.documents):
         prefix = f"documents/{number}/"
-        document = _parse(blobs, f"{prefix}document.json", _read_document)
+        document = _parse(blobs, f"{prefix}document.json", json.loads)
         graph = _parse(blobs, f"{prefix}graph.json", UnitGraph.model_validate_json)
         graph.attach(document, graph.sha256)
         meta = _parse(blobs, f"{prefix}meta.json", _Meta.model_validate_json)

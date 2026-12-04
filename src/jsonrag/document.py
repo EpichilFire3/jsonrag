@@ -152,7 +152,7 @@ def _key(key: object) -> str:
     return plain if isinstance(plain, str) else json.dumps(plain)
 
 
-def parse_json(raw: bytes) -> object:
+def _parse_json(raw: bytes) -> object:
     # NaN, Infinity and -Infinity are numbers to Python's parser and to YAML's `.nan`: they keep the author's text.
     return json.loads(
         raw,
@@ -235,11 +235,11 @@ def parse(
     try:
         if isinstance(source, Path):
             parsed = (
-                [(parse_json(raw), len(raw))] if source.suffix == ".json" else _parse_yaml(raw, len(raw) > caps.bytes)
+                [(_parse_json(raw), len(raw))] if source.suffix == ".json" else _parse_yaml(raw, len(raw) > caps.bytes)
             )
         else:
             try:
-                parsed = [(parse_json(raw), len(raw))]
+                parsed = [(_parse_json(raw), len(raw))]
             except ValueError:
                 parsed = _parse_yaml(raw, len(raw) > caps.bytes)
     except (ValueError, YAMLError) as error:

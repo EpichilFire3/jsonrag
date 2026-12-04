@@ -85,7 +85,7 @@ def is_saved_build(path: str) -> bool:
     try:
         with zipfile.ZipFile(path) as archive:
             return MANIFEST in archive.namelist()
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError):
+    except (zipfile.BadZipFile, NotImplementedError):
         return True  # a zip whose directory is damaged can only be a saved build gone wrong: the load words the refusal
 
 
