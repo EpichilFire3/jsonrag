@@ -4,7 +4,7 @@ Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question:
 formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
 completely (FHIR, never seen by any rule or number)? It follows the spec `.epf3/spec/generalization.md` (body, requirements
 29 to 33, and Addendum 1, requirements 46 to 49). Every number below is quoted from a results file, from the ticket's
-ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned, re-derived or re-run to write this document, and no paid call
+ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned or re-derived to write this document, and the only run of a harness for it is the second, confirming run of the scripted FHIR test (see the FHIR section); no paid call
 was made (USD 0.00).
 
 ## Verdict per format
@@ -12,7 +12,7 @@ was made (USD 0.00).
 | format | requirement | verdict | the number |
 | --- | --- | --- | --- |
 | Postman | 29 | PASS | derived as written 0.9125 against the hand-made reference 0.9175, recall@10, hybrid: -0.50 points, paired bootstrap 95% interval -3.00 to +1.50; margin 3 points |
-| FHIR | 31 and 49 | FAIL | share expressed and answered right 22.8% (667 of 2,931), below the 50% mark; the share expressed alone is 55.6% (see below); the ceiling is 46.4% |
+| FHIR | 31 and 49 | FAIL | share expressed and answered right, against the benchmark's own answer, 18.4% (539 of 2,931), below the 50% mark; against the script's own gold 24.2% (709 of 2,931); the share expressed alone is 44.2% (see below); the ceiling is 34.3% |
 | SBOM (CycloneDX) | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 108/108) |
 | SARIF | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 100/100); links asked of a log with its rules written into a temporary copy |
 | CRDs | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 107/107); 157 of 200 visible at 8,000 tokens, 78.5%, with no margin |
@@ -76,45 +76,64 @@ query's gold requests among the top 10 units of `retrieve`), with the local embe
 The derived FHIR mapping was made once, with the rule frozen at head 8d5320d, and used as the command wrote it
 (`results/fhir-derived.mapping.json`). The documents are one patient's Bundle each from the open MIMIC-IV-on-FHIR demo. The
 scripted test (`python -m jsonrag_eval.fhir_transfer`, a stub embedder, no model call) turns the 76 templates of
-FHIR-AgentBench into calls of `search` and `aggregate` and compares the answers with a gold computed by plain Python over the
-raw resources.
+FHIR-AgentBench into calls of `search` and `aggregate` and compares the answers with the benchmark's own answer (read by one
+rule, `is_answer`, the rule the agent run of requirement 32 grades by) and, beside it, with a gold computed by plain Python
+over the raw resources, which checks the selection.
+
+This is the second run of the script. The first (22:30Z, 22.8% right, 667 of 2,931) misread three forms of the benchmark's
+time filter ('today', 'last month' and 'last year' were filed as needing a visit link; 'since N days, months or years ago'
+lost its lower bound; 'in 09/this year' gave a window no time falls in), scored only against the script's own gold, and filed
+415 questions about the admission and the ICU stay as not scripted although they need fields the command never writes. The
+script was corrected to read the benchmark's own SQL and answers and run once more over the same frozen mapping; nothing was
+chosen by its effect on the share, and the first run's numbers are replaced by the ones below.
 
 | bucket | questions | share of 2,931 |
 | --- | --- | --- |
-| not expressed (the template needs a field the command never writes) | 1,301 | 44.4% |
-| not scripted (this script does not translate the template's form) | 670 | 22.9% |
-| refused (the core would not build the patient's Bundle) | 270 | 9.2% |
-| asked of the product | 690 | 23.5% |
-| of those, right | 667 | 22.8% |
-| of those, wrong | 23 | 0.8% |
+| not expressed (the template needs a field the command never writes) | 1,635 | 55.8% |
+| not scripted (this script does not translate the template's form) | 264 | 9.0% |
+| refused (the core would not build the patient's Bundle) | 292 | 10.0% |
+| asked of the product | 740 | 25.2% |
+| of those, right (against the benchmark's own answer) | 539 | 18.4% |
+| of those, wrong | 201 | 6.9% |
 
-- Share expressed and answered right: 667 of 2,931 = 22.8%. The mark of requirement 49 is 50%. FAIL.
-- Share expressed: 55.6% (all but the 1,301 not-expressed, 1,630 of 2,931). It measures only how many questions the derived
+- Share expressed and answered right: 539 of 2,931 = 18.4%, against the benchmark's own answer (requirement 31: the answers
+  are compared with the gold, and the gold of a benchmark is its own answer). The mark of requirement 49 is 50%. FAIL.
+- Beside it, against the script's own gold (the plain-Python selection over the FHIR resources): the product's answer is that
+  gold in 709 of the 740 asked, 24.2% of the 2,931. The two differ by 170 questions (172 where the product agrees with the
+  FHIR resources and the benchmark's answer is another, 2 the other way): the benchmark's answers come from MIMIC-IV tables, and the script's
+  gold follows the FHIR resources (a Specimen's collection time for a microbiology test, `MedicationRequest.authoredOn`,
+  `effectiveDateTime`). The script's gold agrees with the benchmark's own answer in 447 of 739 asked (one asked row has no
+  gold, a call the core refused). Neither figure reaches the mark.
+- Share expressed: 44.2% (all but the 1,635 not-expressed, 1,296 of 2,931). It measures only how many questions the derived
   mapping could in principle state, with no regard to whether the script translated them, the core built the document or the
   answer was right. It is not the share requirement 49 sets the mark on, and it is not a pass: it sits beside the verdict so
   that the two are not confused.
-- The ceiling: if every one of the 670 not-scripted questions were answered right, and the 23 wrong ones too, the share would
-  be (667 + 670 + 23) / 2,931 = 46.4%, still below 50%. The verdict holds whatever the not-scripted bucket would have shown.
-  The 670 are the script's gap, not the mapping's: they are templates whose form the script does not translate (415 for the
-  encounter-period templates, 179 for two selections or a computed series, 76 for maximum, minimum and average). The mapping
-  is not what failed to express them, so 22.8% is a floor on what the mapping can express and 46.4% is the most it could be.
-- The reasons for the 1,301 not-expressed (all "needs a link the command never writes"): the visit a value belongs to,
-  `Observation.encounter` (872 questions); the drug name, in the Medication that `MedicationRequest.medicationReference`
-  names (274; no Medication is in any patient's Bundle); the organism and microbiology result, Observations that reach their
-  Specimen by reference (104); the care unit, `Encounter.location.location` (51). The table per template is
-  `results/fhir-transfer-per-template.tsv`; per question, `results/fhir-transfer-per-question.tsv`.
-- The 23 wrong: T01 2, T06 3, T15 2, T27 16. T27 (a lab or chart value at a time) loses to ties at one time and to
-  `Quantity.value` of a lab also reading the reference-range bounds.
-- The gold of the script equals the benchmark's own answer in 381 of the 690 asked. The script's gold follows the FHIR
-  resources (a Specimen's collection time for a microbiology test, `MedicationRequest.authoredOn`, `effectiveDateTime`),
-  and "right" means right against that gold, not against the benchmark's answer.
+- The ceiling: if every one of the 264 not-scripted questions were answered right, and the 201 wrong ones too, the share would
+  be (539 + 264 + 201) / 2,931 = 34.3%, still below 50%. The 264 are what the mapping could ask and the script does not
+  translate (186 for two selections or a computed series, 78 for maximum, minimum and average). The 1,635 not-expressed are
+  not the script's gap: each needs a field the command never writes, so they cannot be counted as answerable without the hand
+  edits listed below, and the verdict is for the mapping as the command wrote it. With the 292 refused (the core would not
+  build the Bundle) also out, the share could not reach 50% by any answer the script can give to the questions it asks.
+- The reasons for the 1,635 not-expressed (each names the field the command never writes): the visit link,
+  `Observation.encounter` (800 questions: 715 for a value that belongs to a visit and 85 for the current visit, which is the
+  Encounter whose `period.end` is absent); the drug name, in the Medication that `MedicationRequest.medicationReference`
+  names (284; no Medication is in any patient's Bundle); the place for the visit's own `Period.start` and `Period.end`, a
+  `Period.start` key also matching the location periods inside the unit (241: the admission, discharge, length of stay and
+  hospital visit templates); `Encounter.partOf`, which tells an ICU or emergency stay from a hospital visit (151);
+  the organism and microbiology result, Observations that reach their Specimen by reference (108); the care unit,
+  `Encounter.location.location` (51). The table per template is `results/fhir-transfer-per-template.tsv`; per question,
+  `results/fhir-transfer-per-question.tsv`.
+- The 201 wrong are mostly where the product's answer is the script's gold and the benchmark's answer is another (172 of the
+  201): T05 39, T18 36, T15 33, T33 25, T08 18 (prescription times and counts of drugs, specimen names and times, output
+  volumes). The other 29 are where the product differs from the gold: T27 22, a lab or chart value at a time that loses to
+  ties at one time and to `Quantity.value` of a lab also reading the reference-range bounds, T06 3, T01 2 and T15 2.
 - What the derive command wrote: one unit type, `bundle_entry` at `$.entry[*]` (every resource type together), recognition
   `resourceType = Bundle`, 7 closed filters (durationUnit, comparator, gender, resourceType, status, identifier.use,
   name.use), one short view, no link, no inherited context, no component schema.
 
 ## The agent run of requirement 32: not made
 
-Requirement 32 starts the paid run only when the share of requirement 31 is at least 50%. The share is 22.8%, so the run
+Requirement 32 starts the paid run only when the share of requirement 31 is at least 50%. The share is 18.4%, so the run
 was not made. Spend: USD 0.00, against the USD 2 limit. No key was read, exported or printed.
 
 What was prepared and checked at no cost:
@@ -182,6 +201,19 @@ None was made, by the rule of requirement 49. The fields the command never write
   (`Quantity.value`, `Period.start`, `Coding.display`), so one place conflates a resource's own value with a range bound or a
   nested period.
 
+The drug-name questions (284) and the care-unit questions (51) cannot be answered even with the links this list names:
+the target of each link (Medication for `MedicationRequest.medicationReference`; Location, and an Organization, for
+`Encounter.location.location`) is in no patient's Bundle, because the script's `split_demo` leaves out the resources that no
+`subject` or `patient` owns. Those questions need a document that holds the target as well as the link.
+
+### SBOM, SARIF and CRDs
+
+These three are #139's, and #139 lists their hand edits, each with its reason, in `docs/ADAPTERS.md`, under the "Hand edits:"
+entry of each format: CycloneDX 1.5 (the `unit_types.component.path` and the `links` edge from `dependsOn` to `bom-ref`),
+SARIF 2.1.0 (the `unit_types.reporting_descriptor.path` and the `links` edge from `ruleId` to the descriptor) and Kubernetes
+CRD v1 (`unit_types`, `component_schemas`, `views` and `stub_line`, `document_card`, `tools`, `text_keys` and `filter_keys`).
+They are not repeated here, and none was made by this ticket.
+
 ## The findings of docs/FINDINGS.md, one by one (requirement 33)
 
 Tested on Postman, with the local embedder, at no cost. The rules were fixed before any arm ran: "X does not help" held when
@@ -242,14 +274,15 @@ final head, 8d5320d, brought tests and the adapter guide only).
 1. The derive command conflates on FHIR. It writes one unit type for the whole Bundle (`bundle_entry`), and it names a place by
    its datatype, so `Quantity.value`, `Period.start` and `Coding.display` are each one place for all resource types. That is
    the first reason the FHIR share is low, and it is the first thing a later round would change.
-2. The core refuses 8 of the 94 patient Bundles: they hold more units than its cap of 13,524. Those 8 Bundles' questions
-   count as refused, not right (the refused bucket is 270 questions, 9.2%).
+2. The core refuses 17 of the 94 patient Bundles: they hold more units than its cap of 13,524. Those 17 Bundles' questions
+   count as refused, not right (the refused bucket is 292 questions, 10.0%). The first run built fewer Bundles, because fewer
+   questions reached the product, and counted 8.
 3. One patient's Bundle fails validation under the derived mapping, though three others derived and validated: a string value
-   holding a no-break space that the FHIR schema's string pattern refuses. The refused bucket is those 9 Bundles' questions:
-   251 over the cap and 19 failing validation, 270 in all.
-4. The 670 not-scripted questions are the script's gap, not the mapping's: a script that translated the encounter-period
-   templates, the two-selection templates and the maximum, minimum and average templates would move them into the
-   expressed or the not-expressed bucket. Even if all of them were right, the share would be 46.4%.
+   holding a no-break space that the FHIR schema's string pattern refuses. The refused bucket is those 18 Bundles' questions:
+   272 over the cap and 20 failing validation, 292 in all.
+4. The 264 not-scripted questions are the script's gap: two selections or a computed series (186) and maximum, minimum and average
+   (78). Even if all of them were right, with the 201 wrong ones too, the share would be 34.3%, below 50%. The 1,635
+   not-expressed questions are the mapping's gap: each needs a link or a place the command never writes.
 5. The Postman pass is by a point difference of -0.50, and the hybrid interval's low end is -3.00, on the margin. The
    breadcrumb result (+2.50 on hybrid, interval to +5.50) is the one the margin leaves open.
 
@@ -259,7 +292,7 @@ The run's rulings file asks for no new tickets. These are listed here for the pe
 
 1. Proposed, not filed: the derive command names places by datatype, so `Quantity.value`, `Period.start` and `Coding.display`
    conflate on FHIR.
-2. Proposed, not filed: the core's units cap (13,524) refuses 8 of the 94 patient Bundles.
+2. Proposed, not filed: the core's units cap (13,524) refuses 17 of the 94 patient Bundles.
 3. Proposed, not filed: the one Bundle that fails validation under the derived mapping (a string pattern in the FHIR
    schema that a real value breaks); the command should say so, or the mapping should not carry the pattern.
 4. Proposed, not filed: the embedding test of the heavy-setup CPU limit,
@@ -286,11 +319,11 @@ Times are measured on this machine's CPU, which was strained and shared: the hea
   through `epf3-slot --slots 1`: exit 0, 33 s (22:19:20Z to 22:19:53Z), 7,909 bytes. Samples: the first 3 patient ids in sorted
   order (a rule fixed before the run), with 1,946, 9,515 and 1,510 patient-linked resources. `git diff 8d5320d -- src/jsonrag/derive.py`
   is empty after the derive.
-- Scripted FHIR test, through `epf3-slot --slots 1`:
+- Scripted FHIR test, second run (the confirming run after the review fix wave, at head 05be85e), through `epf3-slot --slots 1`:
   `uv run --frozen python -I -m jsonrag_eval.fhir_transfer --zip <probes>/fhir/data/demo.zip --questions <probes>/fhir/q/qa.csv --metaschema <probes>/fhir/schema/fhir.schema.json --mapping docs/research/generalization/results/fhir-derived.mapping.json --work <scratch> --output <scratch> --shard 0/1`
-  then `--summarise`; 22:30Z to 22:50Z (about 20 minutes). Two earlier runs, at 22:28Z and 22:29Z, were killed by a script
-  fault (the gold of a Specimen's time, a missing display); no number of them is used. A refactor commit was re-checked on the
-  50 questions of shard 7/50: 0 buckets differ from the full run.
+  then `--summarise`; 00:02Z to 00:21Z (about 19 minutes). The first run, 22:30Z to 22:50Z, gave the numbers this one
+  replaced (22.8%, 667 of 2,931); two runs before it, at 22:28Z and 22:29Z, were killed by a script fault (the gold of a
+  Specimen's time, a missing display), and no number of them is used.
 - Agent harness, no cost: the 2-question stub run and the cost-limit check above.
 - Static and scoped checks of the three rounds: `ruff format --check eval/src/jsonrag_eval` (16 files already formatted) and
   `ruff check` (all checks passed); a serial scoped pytest run of the files the radius selector named and the always-run
