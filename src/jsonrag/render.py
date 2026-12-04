@@ -10,10 +10,10 @@ import re
 from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 from urllib.parse import unquote
 
-from pydantic import JsonValue
+from pydantic import JsonValue, SkipValidation
 
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import InheritedContext, Mapping
@@ -44,7 +44,9 @@ class Result:
     pointer: str
     text: str
     tokens: int
-    value: JsonValue
+    # Pydantic checks JsonValue only to 254 nested containers, which a render that inlines $refs can pass. The build
+    # never validated this field, and a saved render's comes out of json.loads, so it is JSON already.
+    value: Annotated[JsonValue, SkipValidation]
     is_pruned: bool
     stubs: tuple[str, ...]
 
@@ -65,6 +67,16 @@ class _Walk(NamedTuple):
 
     reach: int
     tokens: int | None
+
+
+@dataclass(frozen=True)
+class PrimaryRenders:
+    """What `render_primary` fills: a field unit's list render under `listed`, any other unit's default render under
+    `default` with its walk."""
+
+    listed: dict[str, Result]
+    default: dict[str, Result]
+    walks: dict[str, _Walk]
 
 
 class _OverCap(Exception):
@@ -330,6 +342,25 @@ class Renderer:
     def render_primary(self) -> None:
         for pointer in self.list_primary():
             self.listed(pointer)
+
+    def dump_primary(self) -> PrimaryRenders:
+        """What `render_primary` filled. A `get` or `expand` of a primary unit a query asked for, a share and a stub are
+        not in it: a build leaves them to be written when first asked for."""
+        renders = PrimaryRenders({}, {}, {})
+        for pointer in self.list_primary():
+            if self.read_field(pointer) is not None:
+                renders.listed[pointer] = self.listings[pointer]
+                continue
+            renders.default[pointer] = self.get(pointer)
+            if pointer in self.walks:
+                renders.walks[pointer] = self.walks[pointer]
+        return renders
+
+    def restore_primary(self, renders: PrimaryRenders) -> None:
+        """Fill what `dump_primary` returned, so that no unit is rendered again."""
+        self.listings |= renders.listed
+        self.memo |= {(pointer, "default", CAP): result for pointer, result in renders.default.items()}
+        self.walks |= renders.walks
 
     def read_field(self, pointer: str) -> dict[str, JsonValue] | None:
         """The own keywords of a field unit and the names of its children, None for a unit of any other type."""
