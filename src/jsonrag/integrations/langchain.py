@@ -42,16 +42,13 @@ class _ModelArgumentsTool(StructuredTool):
         _, arguments = super()._to_args_and_kwargs(tool_input, tool_call_id)
         return (arguments,), {}
 
-    def _run(self, arguments: dict[str, JsonValue]) -> str:
-        assert self.func is not None
-        return self.func(arguments)
-
 
 def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[StructuredTool]:
     """One tool for each spec of the measured set, and of the schema set too when `schema` is on. Each carries its
     spec's name, description and JSON Schema as given. LangChain does not validate a call's arguments (a dict schema is
-    never checked), so they reach `call_tool` as the model sent them and the retriever words every refusal. An error
-    answer is raised as a handled `ToolException`, which LangChain turns into a tool message with status error."""
+    never checked), so they reach `call_tool` as the model sent them and the retriever words every refusal of a tool
+    that exists (for a name no tool has, LangChain's tool node answers before any tool runs). An error answer is raised
+    as a handled `ToolException`, which LangChain turns into a tool message with status error."""
     specs = retriever.tool_specs(measured=True, schema=schema)
 
     def make(name: str, description: str, parameters: dict[str, JsonValue]) -> StructuredTool:
