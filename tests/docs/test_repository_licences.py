@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "NOTICE"
 ADDRESS = "https://github.com/EpichilFire3/json-rag"
 CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
+PHASE_0 = ("P0-embed-screen", "P0-llm-screen", "P0-llm-frontier")
+CARDS = tuple(f"experiments/phase_0/{name}/card.md" for name in PHASE_0)
 
 MIT_BODY = (
     "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated "
@@ -179,12 +181,46 @@ def test_reuse_file_puts_each_kind_of_file_under_its_licence(directory, suffix, 
     ],
 )
 def test_reuse_file_puts_each_kind_of_experiment_file_under_its_licence(suffixes, licence):
-    """The code is under MIT; the records beside it are under CC BY 4.0 (mvp spec, Behaviour 30)."""
+    """The code is under MIT; the records beside it are under CC BY 4.0 (mvp spec, Behaviour 30). The three phase 0
+    cards are reserved instead (Addendum 6, requirement 68) and are checked apart."""
     annotations = read_annotations()
-    files = [path for path in list_tracked_files() if path.startswith("experiments/") and path.endswith(suffixes)]
+    files = [
+        path
+        for path in list_tracked_files()
+        if path.startswith("experiments/") and path.endswith(suffixes) and path not in CARDS
+    ]
     assert files
     found = {path: find_licences(path, annotations) for path in files}
     assert {path: expressions for path, expressions in found.items() if expressions != [licence]} == {}
+
+
+def test_reuse_file_puts_the_three_phase_0_cards_under_the_drafts_reservation():
+    """Requirement 68 (spec mvp, Addendum 6): the cards of P0-embed-screen, P0-llm-screen and P0-llm-frontier get the
+    four paper drafts' LicenseRef- licence, and none is under CC BY 4.0."""
+    annotations = read_annotations()
+    drafts = find_licences("docs/research/json-rag/paper.md", annotations)
+    assert [licence.startswith("LicenseRef-") for licence in drafts] == [True], drafts
+    found = {card: find_licences(card, annotations) for card in CARDS}
+    assert found == {card: drafts for card in CARDS}
+
+
+def test_reuse_file_leaves_the_other_phase_0_records_under_cc_by_or_mit():
+    """Requirement 68 (spec mvp, Addendum 6): the other records of the three experiments stay under CC BY 4.0 or MIT;
+    a verdict.md or README.md of P0-embed-screen is under CC BY 4.0."""
+    annotations = read_annotations()
+    prefixes = tuple(f"experiments/phase_0/{name}/" for name in PHASE_0)
+    files = [path for path in list_tracked_files() if path.startswith(prefixes) and path not in CARDS]
+    assert files
+    found = {path: find_licences(path, annotations) for path in files}
+    stayed = (["CC-BY-4.0"], ["MIT"])
+    assert {path: expressions for path, expressions in found.items() if expressions not in stayed} == {}
+    summaries = [
+        path
+        for path in files
+        if path.startswith("experiments/phase_0/P0-embed-screen/") and Path(path).name in ("verdict.md", "README.md")
+    ]
+    assert summaries
+    assert {path: found[path] for path in summaries if found[path] != ["CC-BY-4.0"]} == {}
 
 
 def test_reuse_file_puts_every_annotation_file_under_cc_by_4_0():
@@ -276,6 +312,21 @@ def test_notice_names_each_of_the_four_paper_drafts(draft):
     assert draft.lower() in read_collapsed(NOTICE).lower()
 
 
+@pytest.mark.parametrize("name", PHASE_0)
+def test_notice_names_each_of_the_three_phase_0_cards(name):
+    """Requirement 68 (spec mvp, Addendum 6): the notice file names the three cards that are reserved."""
+    near = rf"{name}.{{0,300}}\bcards?\b|\bcards?\b.{{0,300}}{name}"
+    assert re.search(near, read_collapsed(NOTICE), re.IGNORECASE)
+
+
+def test_notice_says_the_experiment_tests_archive_is_under_mit():
+    """Requirement 68 and Behaviour 30 (spec mvp, Addendum 6; "The code is under MIT."): one sentence of the notice
+    names the archive under docs/experiments and the MIT licence."""
+    parts = re.split(r"(?<=[.!?:])\s+|\n\s*\n|\n\s*[-*]\s", NOTICE.read_text(encoding="utf-8"))
+    sentences = [collapse(part) for part in parts]
+    assert [text for text in sentences if "experiment-tests.zip" in text and re.search(r"\bMIT\b", text)]
+
+
 def test_notice_credits_fhir_agentbench_under_cc_by():
     near = rf"FHIR-AgentBench.{{0,400}}{CC_BY}|{CC_BY}.{{0,400}}FHIR-AgentBench"
     assert re.search(near, read_collapsed(NOTICE), re.IGNORECASE)
@@ -316,22 +367,34 @@ def test_transfer_results_notice_names_the_one_patient_record_value_under_odbl()
     [
         pytest.param(
             "Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.",
-            id="line-296",
+            id="only-openly-licensed-content-is-uploaded-sentence",
         ),
         pytest.param(
             "W-REST: embedded locally on CPU, because the Spotify and TMDB specs never leave this machine",
-            id="line-358",
+            id="w-rest-embedded-locally-on-cpu-sentence",
         ),
     ],
 )
 def test_experiments_record_keeps_each_local_only_sentence_with_a_dated_correction(sentence):
-    """Requirement 65: the sentence stays as written; a correction dated 2026-12-04 stands within 600 characters after it."""
+    """Requirements 65 and 67 (spec mvp, Addendum 4 and 6): the sentence stays as written; within 600 characters after
+    it a correction dated 2026-12-04 names P0-embed-screen and 2026-11-09, the hosted service and data collection, and
+    does not say "later experiment"."""
     text = read_collapsed(ROOT / "docs" / "research" / "json-rag" / "experiments.md").lower()
     stated = collapse(sentence).lower()
     start = text.find(stated)
     assert start >= 0
     beside = text[start + len(stated) : start + len(stated) + 600]
-    assert [marker for marker in ("2026-12-04", "hosted", "data collection") if marker not in beside] == []
+    wanted = ("2026-12-04", "p0-embed-screen", "2026-11-09", "hosted", "data collection")
+    assert [marker for marker in wanted if marker not in beside] == []
+    assert "later experiment" not in beside
+
+
+def test_experiment_summary_page_no_longer_says_the_descriptions_were_never_uploaded():
+    """Requirement 67 (spec mvp, Addendum 6): docs/experiments/p0-embed-screen.md is corrected in place, and names the
+    embedding through a hosted service."""
+    page = read_collapsed(ROOT / "docs" / "experiments" / "p0-embed-screen.md").lower()
+    assert "never uploaded" not in page
+    assert "hosted" in page
 
 
 def test_package_licence_files_leave_out_the_paper_reservation_text():
@@ -348,13 +411,18 @@ def test_no_committed_text_says_the_licence_is_not_chosen():
 
 
 def test_corpus_readme_explains_the_spotify_and_tmdb_files_in_one_paragraph():
+    """Requirements 35 and 67 (spec mvp, Behaviour 35 and Addendum 6): the paragraph names the phase 0 embedding screen
+    P0-embed-screen and 2026-11-09, says the text of both files was cut into pieces and embedded through a hosted
+    service with data collection off, and does not say "excerpts"."""
     markers = (
         r"\bSpotify\b",
         r"\bTMDB\b",
         r"\bmusic\b",
         r"\bfilms?\b",
         r"\buser data\b",
-        r"\bexcerpts\b",
+        r"\bP0-embed-screen\b",
+        r"2026-11-09",
+        r"\bpieces\b",
         r"\bhosted\b",
         r"\bdata collection\b",
         r"\bscores\b",
@@ -364,3 +432,4 @@ def test_corpus_readme_explains_the_spotify_and_tmdb_files_in_one_paragraph():
     paragraphs = [collapse(paragraph) for paragraph in re.split(r"\n\s*\n", readme)]
     stating = [text for text in paragraphs if all(re.search(marker, text, re.IGNORECASE) for marker in markers)]
     assert len(stating) == 1, f"{len(stating)} paragraphs hold all of {markers}"
+    assert not re.search(r"\bexcerpts\b", stating[0], re.IGNORECASE), stating[0]
