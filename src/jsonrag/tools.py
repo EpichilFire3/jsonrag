@@ -349,6 +349,15 @@ class Toolbox:
 
     @cached_property
     def _tools(self) -> dict[str, _Tool]:
+        tools = {}
+        for name, description, model, run in self._measured_entries():
+            tools[name] = _Tool(ToolSpec(name, description, _write_measured_schema(model)), True, model, run)
+        for name, description, parameters, model, run in self._schema_entries():
+            tools[name] = _Tool(ToolSpec(name, description, parameters), False, model, run)
+        return tools
+
+    def _measured_entries(self) -> list[tuple[str, str, type[BaseModel], Callable[[dict[str, JsonValue]], str]]]:
+        """The four measured tools: name, description, argument model and the function that answers a call."""
         unit = self._unit
         plural = f"{unit}s"
         names = self._mapping.tools
@@ -377,14 +386,17 @@ class Toolbox:
             pointer=(str, Field(description="A JSON pointer to a component, as written in a reference.")),
         )
         search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
-        measured = [
+        return [
             (self._find_name, f"Find the {plural} that match a description, best first.", find, self._find),
             (self._get_name, f"Read one {unit}.", get, self._get),
             ("expand_ref", f"Read one component that {_article(unit)} {unit} refers to.", expand, self._expand_ref),
             ("search_text", f"Find the {plural} whose text contains the given words.", search, self._search_text),
         ]
+
+    def _schema_entries(self) -> list[tuple[str, str, Schema, type[BaseModel], Callable[[dict[str, JsonValue]], str]]]:
+        """The six schema tools: name, description, JSON Schema, argument model and the function that answers a call."""
         options = self._answers.search_options()
-        schema = [
+        return [
             (
                 "search",
                 (
@@ -450,12 +462,6 @@ class Toolbox:
                 lambda _: _write_options(self._answers.search_options()),
             ),
         ]
-        tools = {}
-        for name, description, model, run in measured:
-            tools[name] = _Tool(ToolSpec(name, description, _write_measured_schema(model)), True, model, run)
-        for name, description, parameters, model, run in schema:
-            tools[name] = _Tool(ToolSpec(name, description, parameters), False, model, run)
-        return tools
 
     def specs(self, *, measured: bool, schema: bool) -> ToolSpecs:
         found = self._tools.values()
