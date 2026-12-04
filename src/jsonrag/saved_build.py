@@ -148,7 +148,11 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
 
 def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: object, embedder: Embedder) -> None:
     """Writes the file beside `path` under a temporary name and renames it, so a stopped write leaves nothing at `path`.
-    Raises FileExistsError, and leaves the file there as it is, when `path` exists."""
+    Raises FileExistsError, and leaves the file there as it is, when `path` exists. Raises SavedBuildRefused, before
+    anything is written, for an embedder that declares no model or no revision: `load` compares them, so a file
+    without them would load beside any other embedder that declares none."""
+    if missing := [what for what in ("model", "revision") if not getattr(embedder, what)]:
+        raise SavedBuildRefused(f"the embedder declares no {' and no '.join(missing)}: a saved build records them")
     if path.exists():
         raise FileExistsError(f"{path} exists: a save never replaces a file")
     parts = _write_parts(saved)

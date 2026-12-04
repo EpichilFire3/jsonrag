@@ -195,8 +195,9 @@ class Retriever:
         `jsonrag.saved_build`), holding what the build filled (the documents, their unit graphs, default renders and leaf
         tables, the view texts and their vectors, the card, the skipped documents and the diagnostics) and the
         manifest that says what it was made from. What queries have filled since, shares, expansions and stubs, is not
-        saved. Raises FileExistsError for a path that exists, leaving the file there as it is. The file is written
-        beside `path` and renamed, so a save that stops leaves nothing at `path`."""
+        saved. Raises FileExistsError for a path that exists, leaving the file there as it is, and SavedBuildRefused,
+        writing nothing, for an embedder that declares no model or no revision. The file is written beside `path` and
+        renamed, so a save that stops leaves nothing at `path`."""
         saved = SavedBuild(
             self._set.parts,
             self._set.is_set,
