@@ -17,7 +17,7 @@ import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
-from jsonrag.embedding_cache import embed_cached, make_cache_key
+from jsonrag.embedding_cache import PART, embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 
 logger = logging.getLogger(__name__)
@@ -95,11 +95,15 @@ class Index:
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
     def _embed(self, texts: Sequence[str]) -> Vectors:
-        return (
-            self._embedder.embed(texts, "document")
-            if self._cache is None
-            else embed_cached(self._embedder, self._cache, texts, "document")
-        )
+        if self._cache is not None:
+            return embed_cached(self._embedder, self._cache, texts, "document")
+        is_long = len(texts) > PART
+        if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
+            logger.warning("embedding %d texts; no vector is kept, so every build embeds them again", len(texts))
+        vectors = self._embedder.embed(texts, "document")
+        if is_long:
+            logger.info("embedded texts 1 to %d of %d", len(texts), len(texts))
+        return vectors
 
     def _embed_query(self, query: str) -> Vectors:
         """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
