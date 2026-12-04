@@ -148,7 +148,6 @@ def test_reuse_file_assigns_a_licence_to_every_top_level_directory():
     [
         pytest.param("src/", ".py", "MIT", id="product-code"),
         pytest.param("scripts/", ".py", "MIT", id="scripts"),
-        pytest.param("eval/corpus/annotations/", "", "CC-BY-4.0", id="annotations"),
         pytest.param("docs/ARCHITECTURE", ".md", "CC-BY-4.0", id="architecture-document"),
         pytest.param("docs/ADAPTERS", ".md", "CC-BY-4.0", id="adapter-guide"),
         pytest.param("docs/research/generalization/transfer-report", ".md", "CC-BY-4.0", id="transfer-report"),
@@ -165,6 +164,19 @@ def test_reuse_file_puts_each_kind_of_file_under_its_licence(directory, suffix, 
     annotations = read_annotations()
     files = [path for path in list_tracked_files() if path.startswith(directory) and path.endswith(suffix)]
     assert {tuple(find_licences(path, annotations)) for path in files} == {(licence,)}
+
+
+def test_reuse_file_puts_every_annotation_file_under_cc_by_4_0():
+    """A file that quotes third-party text may add that text's licence with AND; CC-BY-4.0 stays one of its terms."""
+    annotations = read_annotations()
+    files = [path for path in list_tracked_files() if path.startswith("eval/corpus/annotations/")]
+    assert files
+    lacking = {}
+    for path in files:
+        expressions = find_licences(path, annotations)
+        if not any("CC-BY-4.0" in re.split(r"\s+AND\s+", expression.strip()) for expression in expressions):
+            lacking[path] = expressions
+    assert lacking == {}
 
 
 def test_reuse_file_puts_the_paper_draft_under_no_open_licence():
