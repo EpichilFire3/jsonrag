@@ -1,0 +1,30 @@
+jsonrag
+Copyright (c) 2026 Sahil Shah https://github.com/EpichilFire3/json-rag
+
+Which licence covers which directory is assigned in REUSE.toml. The text of each licence is in LICENSES/, and the root
+LICENSE is the MIT text.
+
+Code: MIT
+  The product package (src/), the evaluation package (eval/src/), the scripts, the tests and the experiments' code are
+  under the MIT licence of LICENSE.
+
+Annotations, committed results and documentation: CC BY 4.0
+  The annotations of the evaluation corpus (eval/corpus/annotations/), the committed results (the experiments' result
+  files and docs/research/generalization/results/) and the documentation (docs/) are under the Creative Commons
+  Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt), except the paper drafts below.
+  The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag.
+
+Paper drafts: all rights reserved, for now
+  The paper draft (docs/research/json-rag/paper.md) is readable by anyone, and all rights in it are reserved for now
+  (LICENSES/LicenseRef-Paper-Drafts.txt). The reservation only keeps the paper free for a venue and guards against
+  misuse. Anyone who wants to quote, reuse or build on the drafts should ask, and will very likely be told yes. Short
+  quotations are allowed without asking, with the credit "Sahil Shah" and a link to
+  https://github.com/EpichilFire3/json-rag.
+
+Third-party material
+  - The 76 question templates of FHIR-AgentBench (arXiv:2509.19319), quoted in one table of the recorded results of the
+    transfer test, stay under CC BY 4.0, with the benchmark credited.
+  - The notices beside the recorded results of the transfer test (docs/research/generalization/results/NOTICE) and
+    those of the annotations derived from MIT-licensed sources (eval/corpus/annotations/NOTICE) stay with their files.
+  - The documents of the evaluation corpus are fetched from their pinned sources into a directory that is not committed
+    (eval/corpus/README.md, Restrictions). Each keeps its own licence, recorded in eval/corpus/sources.lock.json.

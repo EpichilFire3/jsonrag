@@ -1,0 +1,39 @@
+version = 1
+
+# One licence per directory, by path (REUSE 3.2). Later entries override earlier ones, so each directory's entry
+# follows the general one it narrows. No file carries its own licence header, and the experiment directories, which
+# are pinned by checksum, gain no file: the experiments are split by extension in two entries here instead.
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "MIT"
+
+# Documentation, annotations and recorded results
+[[annotations]]
+path = ["docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# gold_corrections.json quotes gold calls from RestBench (RestGPT), whose MIT notice is in eval/corpus/annotations/NOTICE
+[[annotations]]
+path = "eval/corpus/annotations/w-rest/gold_corrections.json"
+SPDX-FileCopyrightText = ["2026 Sahil Shah https://github.com/EpichilFire3/json-rag", "2023 Yifan Song"]
+SPDX-License-Identifier = "CC-BY-4.0 AND MIT"
+
+# The experiments: the records are CC BY 4.0, the harness code and scripts are MIT
+[[annotations]]
+path = "experiments/**"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["experiments/**/*.py", "experiments/**/*.sh", "experiments/**/pyproject.toml", "experiments/**/.gitignore", "experiments/**/.gitattributes"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "MIT"
+
+# The paper draft: readable, all rights reserved for now
+[[annotations]]
+path = "docs/research/json-rag/paper.md"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
