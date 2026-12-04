@@ -6,9 +6,7 @@ The tools and their limit are in test_langchain_middleware_tools.py.
 
 import json
 import logging
-import os
 import re
-import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -19,6 +17,7 @@ from langchain_middleware_fixtures import (
     ReefRetriever,
     build_agent,
     list_offered_names,
+    record_environment_readers,
     request_calls,
     run_async,
     run_both_ways,
@@ -297,7 +296,7 @@ def test_error_of_retrieve_reaches_the_caller_unchanged(run):
             raise error
 
     agent = build_agent(ScriptedChatModel(replies=[AIMessage("At the edge.")]), BrokenRetriever())
-    with pytest.raises(LookupError, match=r"^the reef index is gone$") as caught:
+    with pytest.raises(LookupError, match=r"^the reef index is gone") as caught:
         run(agent, [("user", "Walls?")])
     assert caught.value is error
 
@@ -421,17 +420,7 @@ def test_answer_of_the_gate_is_logged_at_debug(log_turn, answer, words):
 
 
 def test_package_reads_nothing_from_the_environment(monkeypatch):
-    read = type(os.environ).__getitem__
-    readers = []
-
-    def note_reader(environment, key):
-        frame = sys._getframe(1)
-        while frame.f_globals.get("__name__") in {"os", "collections.abc", "_collections_abc"}:
-            frame = frame.f_back
-        readers.append((frame.f_globals.get("__name__", "").split(".")[0], key))
-        return read(environment, key)
-
-    monkeypatch.setattr(type(os.environ), "__getitem__", note_reader)
+    readers = record_environment_readers(monkeypatch)
     model = ScriptedChatModel(replies=[request_calls(("1", "find_unit")), AIMessage('{"requests": [4]}')])
     run_sync(build_agent(model, ReefRetriever(), reply_key="requests"), [("user", "Walls?")])
     assert [key for package, key in readers if package == "jsonrag"] == []

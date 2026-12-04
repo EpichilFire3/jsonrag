@@ -3,6 +3,8 @@ asked, and an agent built over it and run both ways.
 """
 
 import asyncio
+import os
+import sys
 import threading
 
 import pytest
@@ -115,6 +117,25 @@ def request_calls(*calls):
 def list_offered_names(model):
     """The names of the tools offered in each model call, sorted."""
     return [sorted(entry["function"]["name"] for entry in offered) for offered in model.offered]
+
+
+def record_environment_readers(monkeypatch):
+    """Record every read of os.environ by key, as (top-level package of the module that asked, key).
+
+    The frames of the os and collections.abc mapping machinery are skipped, so the reader is the code that used it.
+    """
+    read = type(os.environ).__getitem__
+    readers = []
+
+    def note_reader(environment, key):
+        frame = sys._getframe(1)
+        while frame.f_globals.get("__name__") in {"os", "collections.abc", "_collections_abc"}:
+            frame = frame.f_back
+        readers.append((frame.f_globals.get("__name__", "").split(".")[0], key))
+        return read(environment, key)
+
+    monkeypatch.setattr(type(os.environ), "__getitem__", note_reader)
+    return readers
 
 
 def map_tool_answers(state):
