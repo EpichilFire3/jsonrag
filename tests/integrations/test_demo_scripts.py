@@ -1,22 +1,18 @@
 """The two demo scripts, run as a command line runs them (MVP spec, Behaviour 15, Addendum 1 requirement 54).
 
-The doubles stand at the two third-party boundaries: GitHub's raw files at `urllib.request.urlopen`, which serve a document
-of a few lines for any file of the demo's repository at a commit, and LangChain's `init_chat_model`, which knows one model
+The doubles stand at the two third-party boundaries: the internet at `urllib.request.urlopen`, which serves a document
+of a few lines at the demo's pinned address and nothing else, and LangChain's `init_chat_model`, which knows one model
 string. The usage text is in test_demo_usage_text.py, the middleware itself in test_langchain_middleware.py.
 """
 
-import io
+import importlib.util
 import json
-import re
 import runpy
 import sys
-import urllib.error
 import urllib.request
-from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple
-from urllib.response import addinfourl
 
 import langchain.chat_models
 import pytest
@@ -25,8 +21,17 @@ from langchain_fixtures import PETS, ScriptedChatModel
 from langchain_middleware_fixtures import list_offered_names
 
 from jsonrag.known_retrievers import CycloneDX15Retriever
-from jsonrag.metaschema_files import FILES, metaschema_directory
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
+
+# tests/codegen is on the path only when that directory was collected first, so the shared module is loaded by file.
+_SPEC = importlib.util.spec_from_file_location(
+    "codegen_metaschema_homes", Path(__file__).parent.parent / "codegen" / "metaschema_homes.py"
+)
+_METASCHEMA_HOMES = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_METASCHEMA_HOMES)
+StandInInternet = _METASCHEMA_HOMES.StandInInternet
+find_entry = _METASCHEMA_HOMES.find_entry
+make_home = _METASCHEMA_HOMES.make_home
 
 SCRIPTS = Path(__file__).parents[2] / "scripts"
 MODEL = "reefs:scripted-1"
@@ -47,7 +52,7 @@ P3_PLAN_PROMPT = (
 )
 
 # Neither demo needs this metaschema, so a run without it succeeds and a download would ask for it.
-(UNNEEDED,) = [entry for entry in FILES if entry.id == "http://swagger.io/v2/schema.json"]
+SWAGGER_2_METASCHEMA = "http://swagger.io/v2/schema.json"
 
 
 class Demo(NamedTuple):
@@ -57,56 +62,32 @@ class Demo(NamedTuple):
 
 
 STRIPE_PLAN = Demo(
-    "demo_stripe_plan.py", r"https://raw\.githubusercontent\.com/stripe/openapi/[0-9a-f]{40}/\S+", PETS
+    "demo_stripe_plan.py",
+    "https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json",
+    PETS,
 )
 SBOM_QUESTION = Demo(
-    "demo_sbom_question.py", r"https://raw\.githubusercontent\.com/CycloneDX/bom-examples/[0-9a-f]{40}/\S+", SBOM
+    "demo_sbom_question.py",
+    "https://raw.githubusercontent.com/CycloneDX/bom-examples/7d9172d00c88c05a8f1ccb90589d111870fc9d86/"
+    "SBOM/cern-lhc-vdm-editor-e564943/bom.json",
+    SBOM,
 )
 BOTH_DEMOS = pytest.mark.parametrize(
     "demo", [pytest.param(STRIPE_PLAN, id="stripe-plan"), pytest.param(SBOM_QUESTION, id="sbom-question")]
 )
 
 
-class PinnedFiles:
-    """Stands in for urlopen: every address that matches the pattern whole serves the document and no other answers. Every
-    address asked for is kept."""
-
-    def __init__(self, pattern, document):
-        self.pattern = pattern
-        self.content = json.dumps(document).encode()
-        self.requested = []
-
-    def __call__(self, request, *arguments, **options):
-        address = request if isinstance(request, str) else request.full_url
-        self.requested.append(address)
-        if not re.fullmatch(self.pattern, address):
-            raise urllib.error.URLError(f"nothing is served at {address}")
-        headers = Message()
-        headers["Content-Length"] = str(len(self.content))
-        return addinfourl(io.BytesIO(self.content), headers, address, 200)
-
-
 @pytest.fixture
-def home_metaschemas(tmp_path, monkeypatch):
-    """The metaschema directory of a user of the test's own, which lacks the one file neither demo needs."""
-    filled = metaschema_directory()
+def run_demo(tmp_path, monkeypatch, capsys, no_hosted_endpoint):
+    """Run a demo's script with the model string and the flags given, the model giving the reply, for a user whose
+    metaschema directory lacks the one file neither demo needs. Returns what it printed, the model, the addresses it
+    asked for and that directory."""
     home = tmp_path / "home"
-    directory = home / filled.relative_to(Path.home())
-    directory.mkdir(parents=True)
-    for path in filled.iterdir():
-        if path.name != UNNEEDED.name:
-            (directory / path.name).symlink_to(path)
+    metaschemas = make_home(home, find_entry(SWAGGER_2_METASCHEMA).name)
     monkeypatch.setenv("HOME", str(home))
-    return directory
-
-
-@pytest.fixture
-def run_demo(tmp_path, monkeypatch, capsys, home_metaschemas, no_hosted_endpoint):
-    """Run a demo's script with the model string and the flags given, the model giving the reply. Returns what it printed,
-    the model and the addresses it asked for."""
 
     def run(demo, reply, *flags):
-        files = PinnedFiles(demo.address, demo.document)
+        internet = StandInInternet({demo.address: json.dumps(demo.document).encode()})
         scripted = ScriptedChatModel(replies=[AIMessage(reply)])
 
         def resolve_model(model=None, *, model_provider=None, **options):
@@ -117,11 +98,12 @@ def run_demo(tmp_path, monkeypatch, capsys, home_metaschemas, no_hosted_endpoint
 
         path = str(SCRIPTS / demo.script)
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(urllib.request, "urlopen", files)
+        monkeypatch.setattr(urllib.request, "urlopen", internet)
         monkeypatch.setattr(langchain.chat_models, "init_chat_model", resolve_model)
         monkeypatch.setattr(sys, "argv", [path, MODEL, *flags])
         runpy.run_path(path, run_name="__main__")
-        return SimpleNamespace(output=capsys.readouterr().out, model=scripted, requested=files.requested)
+        output = capsys.readouterr().out
+        return SimpleNamespace(output=output, model=scripted, requested=internet.requested, metaschemas=metaschemas)
 
     return run
 
@@ -129,13 +111,14 @@ def run_demo(tmp_path, monkeypatch, capsys, home_metaschemas, no_hosted_endpoint
 @BOTH_DEMOS
 def test_demo_fetches_its_document_from_a_pinned_commit_and_nothing_else(run_demo, demo):
     ran = run_demo(demo, "Done.")
-    assert {bool(re.fullmatch(demo.address, address)) for address in ran.requested} == {True}, ran.requested
+    assert set(ran.requested) == {demo.address}
 
 
 @BOTH_DEMOS
-def test_demo_does_not_download_the_metaschemas(run_demo, home_metaschemas, demo):
+def test_demo_does_not_download_the_metaschemas(run_demo, demo):
+    unneeded = find_entry(SWAGGER_2_METASCHEMA)
     ran = run_demo(demo, "Done.")
-    assert (UNNEEDED.url in ran.requested, (home_metaschemas / UNNEEDED.name).exists()) == (False, False)
+    assert (unneeded.url in ran.requested, (ran.metaschemas / unneeded.name).exists()) == (False, False)
 
 
 @pytest.mark.parametrize(

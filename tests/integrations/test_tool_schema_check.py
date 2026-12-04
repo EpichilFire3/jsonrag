@@ -6,6 +6,7 @@ a recorded run on the ticket, not a test.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -48,4 +49,23 @@ def test_rejection_is_told_in_the_words_of_the_provider(provider_stub, try_both_
     words = "The keyword additionalProperties is not supported in find_unit."
     refusal = {"error": {"message": words, "type": "invalid_request_error", "code": 400}}
     provider_stub.answer("chat/completions", 400, json.dumps(refusal))
-    assert words in try_both_sets()
+    told = try_both_sets()
+    assert ("rejected" in told, "no answer" in told, words in told) == (True, False, True), told
+
+
+@pytest.mark.parametrize(
+    ("status", "words"),
+    [
+        # The stub refuses every attempt, so the call ends with its attempts used up.
+        pytest.param(429, "Rate limit reached for requests per minute.", id="rate-limit-on-every-attempt"),
+        pytest.param(400, "Failed to call a function. Please adjust your prompt.", id="badly-written-tool-call"),
+    ],
+)
+def test_failure_that_judges_no_schema_is_no_answer_in_the_words_of_the_provider(
+    monkeypatch, provider_stub, llm_arguments, try_both_sets, status, words
+):
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)  # the waits between attempts are not observed here
+    refusal = {"error": {"message": words, "code": status}}
+    provider_stub.refuse_model(llm_arguments["model"], status, json.dumps(refusal))
+    told = try_both_sets()
+    assert ("no answer" in told, "rejected" in told, words in told) == (True, False, True), told
