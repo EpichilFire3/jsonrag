@@ -92,7 +92,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   recomputed from saved parts at load. A load reads the manifest first and refuses, naming what differs, a file whose format version,
   `jsonrag` version (any change below 1.0), mapping hash, metaschema hash, or embedder model or revision is not the loading side's, and
   refuses, naming the part, one with a missing or unreadable part or a part whose sha256 is not the manifest's (`SavedBuildRefused`). A save
-  writes beside the target under a temporary name and renames, and refuses a target that exists; `openapi_retrievers` the three
+  writes beside the target under a temporary name and renames, and refuses a target that exists and an embedder that declares no model or no revision; `openapi_retrievers` the three
   generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
   Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
   hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
@@ -397,7 +397,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   exactly as it ran: the approved card, the harness, the arm
   specifications, run ledgers without response text, the cost log, the
   analysis output, the verdict and the user's decision. `PROVENANCE.md`
-  gives the source commit and a sha256 for every file.
+  gives the source commit and, for the three phase 0 records and P1-embed-followup, a sha256 list of the files it names.
   `experiments/phase_0/README.md` indexes phase 0.
 - `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
   the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
