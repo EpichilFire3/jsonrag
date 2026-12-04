@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -144,9 +144,9 @@ class Measured:
     retrieve_queries: int
     retrieve_p95_seconds: float
     peak_bytes: int
-    loaded: Build | None = None
-    save_seconds: float | None = None
-    saved_bytes: int | None = None
+    loaded: Build
+    save_seconds: float
+    saved_bytes: int
 
 
 @dataclass(frozen=True)
@@ -259,7 +259,6 @@ def run_worker(path: Path, corpus: Path) -> Measured | Failed:
     builds = {
         key: Build(data[key]["seconds"], tuple(Phase(**phase) for phase in data[key]["phases"]))
         for key in ("cold", "warm", "loaded")
-        if data.get(key)
     }
     return Measured(**{**data, **builds})
 
@@ -538,23 +537,18 @@ def write_budget_table(results: Sequence[Measured | Failed]) -> list[str]:
 
 
 def write_load_table(results: Sequence[Measured | Failed]) -> list[str]:
-    measured = [result for result in results if isinstance(result, Measured) and result.loaded]
-    if not measured:
-        return []
+    def cells(show: Callable[[Measured], str]) -> str:
+        return " | ".join("not measured" if isinstance(result, Failed) else show(result) for result in results)
+
     lines = [
-        "| Saved build | Target | " + " | ".join(result.document for result in measured) + " |",
-        "|---|---|" + "---|" * len(measured),
+        "| Saved build | Target | " + " | ".join(result.document for result in results) + " |",
+        "|---|---|" + "---|" * len(results),
         f"| Load, the embedder's load included | at most {LOAD_TARGET:.0f} s | "
-        + " | ".join(
-            f"{result.loaded.seconds:.1f} s ({'within' if result.loaded.seconds <= LOAD_TARGET else 'OVER'})"
-            for result in measured
-        )
+        + cells(lambda r: f"{r.loaded.seconds:.1f} s ({'within' if r.loaded.seconds <= LOAD_TARGET else 'OVER'})")
         + " |",
-        "| Build with cached vectors, measured again | | "
-        + " | ".join(f"{r.warm.seconds:.1f} s" for r in measured)
-        + " |",
-        "| Save | | " + " | ".join(f"{r.save_seconds:.1f} s" for r in measured) + " |",
-        "| File | | " + " | ".join(f"{r.saved_bytes / 1024**2:.1f} MB" for r in measured) + " |",
+        "| Build with cached vectors, measured again | | " + cells(lambda r: f"{r.warm.seconds:.1f} s") + " |",
+        "| Save | | " + cells(lambda r: f"{r.save_seconds:.1f} s") + " |",
+        "| File | | " + cells(lambda r: f"{r.saved_bytes / 1024**2:.1f} MB") + " |",
         "",
         (
             "Load is the time `Class.load(path)` takes in the document's process after its warm build, with bge-base "
@@ -646,7 +640,9 @@ def write_report(
         "to ranking, odd to retrieve), so no timed query's vector is in the cache and the query's embedding is in "
         f"each time. Queries per document, ranking and retrieve: {'; '.join(f'{a} and {b}' for a, b in halves)}. p95 is "
         "the nearest rank.\n" + RANKING_NOTES,
-        *(["## Saved build load", "", *write_load_table(results)] if write_load_table(results) else []),
+        "## Saved build load",
+        "",
+        *write_load_table(results),
         "## Where a build's time goes",
         "",
         (
