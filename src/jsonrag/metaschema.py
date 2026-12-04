@@ -1,4 +1,5 @@
-"""Metaschemas, read from the product's bundled copies or a local file and never from the network."""
+"""Metaschemas, read from the downloaded files (`download_metaschemas`), the product's own or a local file and never from
+the network."""
 
 import json
 from collections.abc import Iterator
@@ -17,23 +18,45 @@ from referencing import Registry, Resource, Specification
 from referencing.exceptions import Unresolvable
 from referencing.jsonschema import DRAFT202012, Schema, specification_with
 
-_BUNDLED = Path(__file__).with_name("metaschemas")
+from jsonrag.metaschema_files import BY_ID, COMMAND, FILES, metaschema_directory, read_needed, read_state
+
+# The schemas the product wrote itself, which hold no third party's text.
+_OWN = Path(__file__).with_name("metaschemas")
 
 
 class MetaschemaError(ValueError):
-    """The name is neither a bundled $id nor a readable local JSON Schema."""
+    """The name is neither a known $id nor a readable local JSON Schema."""
 
 
 @cache
-def load_bundled() -> dict[str, dict[str, JsonValue]]:
-    """Every bundled metaschema by its $id (id in draft 4), an empty fragment left off."""
-    schemas = [json.loads(path.read_bytes()) for path in sorted(_BUNDLED.glob("*.json"))]
+def _read_directory(directory: Path) -> dict[str, dict[str, JsonValue]]:
+    schemas = [json.loads(path.read_bytes()) for path in sorted(_OWN.glob("*.json"))]
+    schemas += [json.loads((directory / each.name).read_bytes()) for each in FILES if not read_state(directory, each)]
     return {(schema.get("$id") or schema["id"]).removesuffix("#"): schema for schema in schemas}
 
 
+def load_bundled() -> dict[str, dict[str, JsonValue]]:
+    """Every known metaschema that can be used by its $id (id in draft 4), an empty fragment left off: the product's own,
+    and each downloaded file whose sha256 is the pinned one. A missing or changed file is not here."""
+    return _read_directory(metaschema_directory())
+
+
+def check_downloaded(name: str) -> None:
+    """Raise MetaschemaError naming the metaschema and the command unless every file the metaschema with this $id needs
+    is in the directory with its pinned sha256: the files it refers to count, the dialect of its component schemas too."""
+    entry = BY_ID.get(name.removesuffix("#"))
+    directory = metaschema_directory()
+    for each in read_needed(entry) if entry else ():
+        if state := read_state(directory, each):
+            raise MetaschemaError(
+                f"the metaschema {name} needs {each.name} ({each.url}), which {state} in {directory}: run `{COMMAND}`"
+            )
+
+
 def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
-    """The bundled metaschema with this $id, else the file of this name, relative to directory, which remembers where it
-    was read from (`Metaschema`)."""
+    """The known metaschema with this $id, else the file of this name, relative to directory, which remembers where it
+    was read from (`Metaschema`). Raises MetaschemaError for a known $id whose files are not all downloaded."""
+    check_downloaded(name)
     bundled = load_bundled()
     if schema := bundled.get(name.removesuffix("#")):
         return schema
@@ -41,7 +64,8 @@ def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
         text = (directory / name).read_bytes()
     except (OSError, ValueError) as error:  # ValueError: a null byte in the name
         raise MetaschemaError(
-            f"{name!r} is neither a readable local file nor the $id of a bundled metaschema: {', '.join(bundled)}"
+            f"{name!r} is neither a readable local file nor the $id of a known metaschema: "
+            + ", ".join([*BY_ID, *bundled.keys() - BY_ID.keys()])
         ) from error
     try:
         schema = json.loads(text)
@@ -74,9 +98,13 @@ def read_resource(schema: dict[str, JsonValue], dialect: str | None = None) -> R
 
 
 @cache
+def _read_registry(directory: Path) -> Registry[Schema]:
+    return REGISTRY.with_resources((uri, read_resource(schema)) for uri, schema in _read_directory(directory).items())
+
+
 def bundled_registry() -> Registry[Schema]:
-    """The drafts and the bundled metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
-    return REGISTRY.with_resources((uri, read_resource(schema)) for uri, schema in load_bundled().items())
+    """The drafts and the known metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
+    return _read_registry(metaschema_directory())
 
 
 class Frame(NamedTuple):

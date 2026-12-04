@@ -42,10 +42,14 @@ Modules are listed at module level, not file level.
   generic safeguards that P3 uses and P2 does not; `conformance` one suite per behaviour contract, runnable
   against any implementation; `mapping` the adapter mapping and the adapter manifest, the two JSON files a
   person writes, each a provisional data contract at 0.x; `adapter` the adapter (a mapping plus the methods
-  that read it, which a subclass may override) and its dump; `metaschema` the bundled Swagger 2.0, OAS 3.0
-  and OAS 3.1, CycloneDX 1.5 and Kubernetes CRD v1 metaschemas (`metaschemas/`, with the Apache-2.0 notices, and the OAS 3.0 Schema Object as a root), read by `$id` or
+  that read it, which a subclass may override) and its dump; `metaschema` the known metaschemas
+  (Swagger 2.0, OAS 3.0 and 3.1, CycloneDX 1.5, Kubernetes CRD v1, Postman 2.1, SARIF 2.1.0, which the package does not hold:
+  `download_metaschemas`, a command run once, fetches each from its address in `metaschema_files` into
+  `~/.cache/json-rag/metaschemas` and keeps it only at its pinned sha256, and a class whose files are missing or changed
+  refuses to import, naming the command; the one schema the product wrote itself, the OAS 3.0 Schema Object as a root, is in
+  `metaschemas/`), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
-  its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a bundled or local file, each
+  its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a known or local file, each
   file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
   with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
   that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
@@ -53,7 +57,7 @@ Modules are listed at module level, not file level.
   them (a list, or a YAML stream of several documents: `document_set` gives a set's nodes the ids `<document>#<pointer>`,
   routes every call by pointer to its document and merges direct search and `aggregate` over them, a link looked up in its own document so that an edge never joins two; the mapping's `recognition` skips and
   lists the documents that are not its own), parses each
-  (`document`: the caps, given as arguments, and the text of each number or boolean kept, which the legacy loader drops), checks its
+  (`document`: the caps, given as arguments (`max_bytes`, `max_depth`, `max_aliases`, `max_units`, each for a document of a set, and a YAML stream over four times `max_bytes` refused before any of it is parsed), and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
   schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names and marks the references in a failure's schema path; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
@@ -71,12 +75,12 @@ Modules are listed at module level, not file level.
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
 against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
-groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group; `tools` the tool specs a
+groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
   surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `openapi_retrievers` the three
-  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5 and
-  Kubernetes CRD v1 beside theirs (Postman 2.1 and SARIF 2.1.0 have mappings and no bundled metaschema: the caller gives the file), and `mappings/` the three
+  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
+  Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
   hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
   data contract.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the

@@ -10,6 +10,16 @@
       "class": "KubernetesCRDV1Retriever",
       "metaschema": "urn:kubernetes:crd:v1",
       "mapping": "mappings/kubernetes_crd_v1.json"
+    },
+    {
+      "class": "Postman21Retriever",
+      "metaschema": "https://schema.getpostman.com/json/collection/v2.1.0/",
+      "mapping": "mappings/postman_2_1.json"
+    },
+    {
+      "class": "SARIF210Retriever",
+      "metaschema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+      "mapping": "mappings/sarif_2_1_0.json"
     }
   ]
 }
