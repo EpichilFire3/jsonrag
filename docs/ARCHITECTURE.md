@@ -384,6 +384,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   analysis output, the verdict and the user's decision. `PROVENANCE.md`
   gives the source commit and a sha256 for every file.
   `experiments/phase_0/README.md` indexes phase 0.
+- `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
+  the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
 
 ## Boundaries and entry points
@@ -463,17 +465,17 @@ Terms are defined once, in `docs/CONTEXT.md`.
   pytest` runs the suite from the repo root (`tests/`).
 - Running the suite: it runs in parallel under pytest-xdist, through the
   machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
-  -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
-  finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
-  carry `p1` and run in the full suite, not the wide run. Tests that read the
-  real corpus or load the real embedding model carry `realdata` and are deselected in every run unless it
-  passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
-  markers come from the plugin `tests/tiers.py`. Three checks in the plugin
+  -p no:cacheprovider -ra`. The tests of the three finished experiments are
+  not in the tree: they are archived in `docs/experiments/experiment-tests.zip`.
+  Tests that read the real corpus or load the real embedding model carry
+  `realdata` and are deselected in every run unless it passes `--realdata`;
+  `--realdata -m realdata` runs that tier alone. The marker comes from the
+  plugin `tests/tiers.py`. Three checks in the plugin
   `tests/suite_checks.py` keep the suite from regrowing: a test that requests
   the real corpus without `realdata` fails at setup (`real-data-in-gate`), a
   test function over 16 cases fails collection unless a `spec_combinations`
   marker names each added combination's spec item (`cartesian-params`), and a
-  setup or call phase outside the `realdata` and `p1` tiers over 30 CPU
+  setup or call phase outside the `realdata` tier over 30 CPU
   seconds, a shared fixture's build included, fails (`heavy-setup`); the
   entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so the
   limit is off while pytest-cov measures coverage; the merge gate's wide
