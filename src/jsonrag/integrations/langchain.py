@@ -1,19 +1,50 @@
-"""The LangChain integration: the tools of a built retriever and a LangChain retriever over it.
+"""The LangChain integration: the tools of a built retriever, a LangChain retriever over it and the middleware that
+turns it into an agent.
 
 It reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and `card`, and names no tool, argument or unit
 type: the retriever's own specs decide what the model is offered. Install it with the extra `jsonrag[langchain]`.
 """
 
-from collections.abc import Mapping, Sequence
-from typing import Any, Protocol
+import asyncio
+import json
+import logging
+import threading
+import weakref
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, Literal, NotRequired, Protocol
 
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    AgentState,
+    ModelRequest,
+    ModelResponse,
+    Runtime,
+    ToolCallRequest,
+)
 from langchain_core.documents import Document
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.tools import StructuredTool, ToolException
+from langgraph.types import Command
 from pydantic import JsonValue, SkipValidation
 
 from jsonrag.context import Context
+from jsonrag.repair import Reading, read_reply
+from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, ToolSpecs
+
+logger = logging.getLogger(__name__)
+
+HINT = "A summary of the document and the parts most likely to matter for the task are given with the task."
+TOOLS_HINT = " You have tools to look up other parts."
+LIMIT_MESSAGE = "No more tool calls will be answered. Reply with your answer now."
+UNREAD: tuple[Reading, ...] = ("unparseable", "prose only", "no reply")
+# The Contexts a middleware keeps for the turns in progress; the oldest goes first, so a server never holds one per turn.
+KEPT_TURNS = 128
+
+_LOCKS: weakref.WeakKeyDictionary[Any, threading.Lock] = weakref.WeakKeyDictionary()
+_LOCKS_GUARD = threading.Lock()
 
 
 class BuiltRetriever(Protocol):
@@ -43,6 +74,14 @@ class _ModelArgumentsTool(StructuredTool):
         return (arguments,), {}
 
 
+def retriever_lock(retriever: BuiltRetriever) -> threading.Lock:
+    """The one lock of the retriever, held around each of the integration's calls of `retrieve` and `call_tool`: the
+    agent framework runs the parallel tool calls of one turn on threads and a retriever is not stated safe under
+    concurrent calls."""
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(retriever, threading.Lock())
+
+
 def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[StructuredTool]:
     """One tool for each spec of the measured set, and of the schema set too when `schema` is on. Each carries its
     spec's name, description and JSON Schema as given. LangChain does not validate a call's arguments (a dict schema is
@@ -53,7 +92,8 @@ def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[
 
     def make(name: str, description: str, parameters: dict[str, JsonValue]) -> StructuredTool:
         def call(arguments: dict[str, JsonValue]) -> str:
-            answer = retriever.call_tool(name, arguments, measured=True, schema=schema)
+            with retriever_lock(retriever):
+                answer = retriever.call_tool(name, arguments, measured=True, schema=schema)
             if answer.is_error:
                 raise ToolException(answer.text)
             return answer.text
@@ -81,6 +121,8 @@ class DocumentRetriever(BaseRetriever):
         return self.retriever.card
 
     def _get_relevant_documents(self, query: str) -> list[Document]:
+        with retriever_lock(self.retriever):
+            results = self.retriever.retrieve(query, self.budget).results
         return [
             Document(
                 page_content=match.text,
@@ -93,5 +135,198 @@ class DocumentRetriever(BaseRetriever):
                     "is_pruned": match.is_pruned,
                 },
             )
-            for match in self.retriever.retrieve(query, self.budget).results
+            for match in results
         ]
+
+
+class RetrieverState(AgentState[Any]):
+    """The two entries the middleware adds to the returned state when it is given a reply key."""
+
+    jsonrag_reply: NotRequired[dict[str, JsonValue] | None]
+    jsonrag_reading: NotRequired[Reading]
+
+
+def _is_text(block: str | dict[str, Any]) -> bool:
+    return isinstance(block, str) or block.get("type") == "text"
+
+
+def _text_of(message: AnyMessage) -> str:
+    """The message's text: its content, or its text blocks joined by one newline."""
+    if isinstance(message.content, str):
+        return message.content
+    return "\n".join(block if isinstance(block, str) else block["text"] for block in message.content if _is_text(block))
+
+
+def _human_index(messages: Sequence[AnyMessage]) -> int:
+    """The position of the latest human message, -1 when there is none."""
+    return next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), -1)
+
+
+def _turn_answers(messages: Sequence[AnyMessage], names: frozenset[str]) -> list[ToolMessage]:
+    """The answers of the named tools since the latest human message."""
+    since = messages[_human_index(messages) + 1 :]
+    return [message for message in since if isinstance(message, ToolMessage) and message.name in names]
+
+
+class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
+    """Makes an agent of a built retriever: pass it as middleware to LangChain's `create_agent`.
+
+    For every model call it replaces the latest human message, for that call only, with the Context of that message's
+    text, a blank line, `Task: ` and the text, and appends a hint to the system prompt; the stored messages keep the bare
+    message. The hybrid preset gives the agent the tools of `retriever_tools` (with the schema set when `schema` is on),
+    which answer at most `tool_call_limit` calls per user turn; the implicit preset gives it none. `gate` is a callable
+    from the messages to yes or no, asked once per human message; on no the document card stands in the Context's place.
+    With a `reply_key` the final reply is read with the repair parser and the state gets `jsonrag_reply` and
+    `jsonrag_reading`. `budget` and `types` (primary unit types) go to `retrieve`, `types` only when given."""
+
+    state_schema = RetrieverState
+
+    def __init__(
+        self,
+        retriever: BuiltRetriever,
+        *,
+        preset: Literal["hybrid", "implicit"] = "hybrid",
+        schema: bool = False,
+        tool_call_limit: int = 15,
+        reply_key: str | None = None,
+        budget: int | None = None,
+        types: Sequence[str] | None = None,
+        gate: Callable[[Sequence[AnyMessage]], bool] = lambda messages: True,
+    ) -> None:
+        if preset not in ("hybrid", "implicit"):
+            raise ValueError(f"The preset is hybrid or implicit, not {preset!r}")
+        if preset == "implicit" and schema:
+            raise ValueError("The implicit preset has no tools, so the schema set cannot be switched on")
+        self.retriever = retriever
+        self.preset = preset
+        self.tool_call_limit = tool_call_limit
+        self.reply_key = reply_key
+        self.budget = budget
+        self.types = types
+        self.gate = gate
+        self.tools = retriever_tools(retriever, schema=schema) if preset == "hybrid" else []
+        self._names = frozenset(tool.name for tool in self.tools)
+        self._contexts: OrderedDict[tuple[str | None, str], str] = OrderedDict()
+
+    def read_query(self, message: HumanMessage) -> str:
+        """What is searched for a human message: its text. Override it to rewrite a follow-up before it is searched;
+        the message sent to the model still carries its own text after `Task: `."""
+        return _text_of(message)
+
+    def _context_text(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
+        """The Context (or, when the gate says no, the document card) of the message, asked and retrieved once per
+        message: later model calls of the turn reuse it. Blocks, so a caller runs it in a thread under `ainvoke`."""
+        key = (message.id, _text_of(message))
+        if key in self._contexts:
+            return self._contexts[key]
+        try:
+            is_wanted = bool(self.gate(messages))
+        except Exception:
+            logger.warning("The retrieval gate raised, so the message is retrieved for", exc_info=True)
+            is_wanted = True
+        if is_wanted:
+            extra = {} if self.types is None else {"types": self.types}
+            with retriever_lock(self.retriever):
+                context = self.retriever.retrieve(self.read_query(message), self.budget, **extra)
+            text, tokens = context.text, context.tokens
+        else:
+            text = self.retriever.card
+            tokens = count_tokens(text)
+        logger.debug("The retrieval gate answered %s; the Context is %d tokens", is_wanted, tokens)
+        if message.id is not None:
+            self._contexts[key] = text
+            if len(self._contexts) > KEPT_TURNS:
+                self._contexts.popitem(last=False)
+        return text
+
+    def _offered(self, request: ModelRequest[None]) -> ModelRequest[None]:
+        """The request, without the retriever's tools once one call of the turn was answered with the limit sentence."""
+        if not any(answer.content == LIMIT_MESSAGE for answer in _turn_answers(request.messages, self._names)):
+            return request
+        return request.override(
+            tools=[tool for tool in request.tools if getattr(tool, "name", None) not in self._names]
+        )
+
+    def _with_context(self, request: ModelRequest[None], index: int, context: str) -> ModelRequest[None]:
+        message = request.messages[index]
+        task = f"{context}\n\nTask: {_text_of(message)}"
+        content = (
+            task
+            if isinstance(message.content, str)
+            else [
+                {"type": "text", "text": task},
+                *(block for block in message.content if not _is_text(block)),
+            ]
+        )
+        messages = list(request.messages)
+        messages[index] = message.model_copy(update={"content": content})
+        hint = HINT + (TOOLS_HINT if self.preset == "hybrid" else "")
+        system = request.system_message
+        if system is None:
+            system = SystemMessage(content=hint)
+        elif isinstance(system.content, str):
+            system = SystemMessage(content=f"{system.content} {hint}")
+        else:
+            system = system.model_copy(update={"content": [*system.content, {"type": "text", "text": f" {hint}"}]})
+        return request.override(messages=messages, system_message=system)
+
+    def _queryable_index(self, request: ModelRequest[None]) -> int:
+        """The position of the latest human message when it holds text, else -1: a request without one, or whose
+        latest holds none (an image alone), goes on as it is, with no gate and no retrieval."""
+        index = _human_index(request.messages)
+        return index if index >= 0 and _text_of(request.messages[index]).strip() else -1
+
+    def wrap_model_call(
+        self, request: ModelRequest[None], handler: Callable[[ModelRequest[None]], ModelResponse[Any]]
+    ) -> ModelResponse[Any] | AIMessage:
+        request = self._offered(request)
+        if (index := self._queryable_index(request)) >= 0:
+            context = self._context_text(request.messages, request.messages[index])
+            request = self._with_context(request, index, context)
+        return handler(request)
+
+    async def awrap_model_call(
+        self, request: ModelRequest[None], handler: Callable[[ModelRequest[None]], Awaitable[ModelResponse[Any]]]
+    ) -> ModelResponse[Any] | AIMessage:
+        request = self._offered(request)
+        if (index := self._queryable_index(request)) >= 0:
+            context = await asyncio.to_thread(self._context_text, request.messages, request.messages[index])
+            request = self._with_context(request, index, context)
+        return await handler(request)
+
+    def _limit_answer(self, request: ToolCallRequest) -> ToolMessage | None:
+        """The limit sentence as the answer of a call of the retriever's tools past the limit: the answers since the
+        latest human message, plus the calls of the retriever's tools earlier in the same reply, as P3 counted them."""
+        call = request.tool_call
+        if call["name"] not in self._names:
+            return None
+        messages = request.state["messages"]
+        reply = next(message for message in reversed(messages) if isinstance(message, AIMessage))
+        position = [other["id"] for other in reply.tool_calls].index(call["id"])
+        earlier = sum(other["name"] in self._names for other in reply.tool_calls[:position])
+        if len(_turn_answers(messages, self._names)) + earlier < self.tool_call_limit:
+            return None
+        return ToolMessage(content=LIMIT_MESSAGE, name=call["name"], tool_call_id=call["id"])
+
+    def wrap_tool_call(
+        self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]]
+    ) -> ToolMessage | Command[Any]:
+        return self._limit_answer(request) or handler(request)
+
+    async def awrap_tool_call(
+        self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]]
+    ) -> ToolMessage | Command[Any]:
+        return self._limit_answer(request) or await handler(request)
+
+    def after_agent(self, state: RetrieverState, runtime: Runtime[None]) -> dict[str, Any] | None:
+        """With a reply key, both entries of every turn: `jsonrag_reply` is None when the final reply gave no object, so
+        a checkpointed conversation never keeps an earlier turn's object beside this turn's label."""
+        if self.reply_key is None:
+            return None
+        last = state["messages"][-1] if state["messages"] else None
+        reply = last.text or None if isinstance(last, AIMessage) else None
+        text, reading = read_reply(reply, self.reply_key)
+        return {"jsonrag_reply": None if reading in UNREAD else json.loads(text), "jsonrag_reading": reading}
+
+    async def aafter_agent(self, state: RetrieverState, runtime: Runtime[None]) -> dict[str, Any] | None:
+        return self.after_agent(state, runtime)
