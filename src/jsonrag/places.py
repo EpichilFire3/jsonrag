@@ -28,7 +28,7 @@ from jsonrag.metaschema import (
     REFERENCES,
     Frame,
     Metaschema,
-    load_bundled,
+    load_known,
     read_registry,
     read_specification,
 )
@@ -556,7 +556,7 @@ def read_places(
     pointers of the component schemas, whose values the dialect that `components` names declares instead of the
     metaschema, when it names one."""
     placer = _Placer(metaschema)
-    dialect = load_bundled().get(components.dialect) if components is not None and components.dialect else None
+    dialect = load_known().get(components.dialect) if components is not None and components.dialect else None
     if dialect is not None:
         placer.overrides = {pointer: placer.make(dialect, Frame("", "", None), "$", ()) for pointer in roots}
     placer.visit(document, "", [placer.top], ())
