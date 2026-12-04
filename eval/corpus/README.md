@@ -120,9 +120,10 @@ query). Six upstream gold calls did not match the spec and are corrected (`annot
 `GET /person/{movie_id}/movie_credits` -> `GET /person/{person_id}/movie_credits` (rest-tmdb-099).
 
 The OpenAPI description files of Spotify and TMDB, two public API descriptions, were used as documents to retrieve over.
-No music, film or user data was used. Excerpts of them were embedded through a hosted embedding
-service with data collection turned off, and only scores were published. No text of either file is in this repository;
-`fetch.py` downloads them.
+No music, film or user data was used. The first experiment, the phase 0 embedding screen (P0-embed-screen,
+2026-11-09), cut the text of both files into pieces and embedded it through a hosted embedding service with data
+collection turned off, and only scores were published. No text of either file is in this repository; `fetch.py`
+downloads them.
 
 ## w-soc: SOCBench-D
 
