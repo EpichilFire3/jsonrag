@@ -215,9 +215,10 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
         self._contexts: OrderedDict[tuple[str | None, str], str] = OrderedDict()
         self._contexts_lock = threading.Lock()
 
-    def read_query(self, message: HumanMessage) -> str:
-        """What is searched for a human message: its text. Override it to rewrite a follow-up before it is searched;
-        the message sent to the model still carries its own text after `Task: `."""
+    def read_query(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
+        """What is searched for a human message, given the conversation's messages (the sequence the gate gets): the
+        message's text. Override it to rewrite a follow-up from the turns before it; the message sent to the model still
+        carries its own text after `Task: `."""
         return _read_text(message)
 
     def _fetch_context_text(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
@@ -235,7 +236,7 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
             is_wanted = True
         if is_wanted:
             extra = {} if self.types is None else {"types": self.types}
-            query = self.read_query(message)
+            query = self.read_query(messages, message)
             with get_retriever_lock(self.retriever):
                 context = self.retriever.retrieve(query, self.budget, **extra)
             text, tokens = context.text, context.tokens
