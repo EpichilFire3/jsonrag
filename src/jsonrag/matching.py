@@ -6,6 +6,7 @@ segment each belongs to; the product never imports an experiment.
 
 import logging
 import re
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -16,7 +17,7 @@ import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
-from jsonrag.embedding_cache import embed_cached, make_cache_key
+from jsonrag.embedding_cache import PART, embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ class Index:
         self.embedder = embedder
         self._cache = cache
         self._queries: OrderedDict[str, Vectors] = OrderedDict()
+        self._queries_lock = threading.Lock()
         self._count = len(views)
         self._owner = np.repeat(np.arange(len(views)), [len(texts) for texts in views])
         self.vectors: Vectors = np.empty((0, 0), dtype=np.float32)
@@ -105,27 +107,33 @@ class Index:
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
     def _embed(self, texts: Sequence[str]) -> Vectors:
-        return (
-            self.embedder.embed(texts, "document")
-            if self._cache is None
-            else embed_cached(self.embedder, self._cache, texts, "document")
-        )
+        if self._cache is not None:
+            return embed_cached(self.embedder, self._cache, texts, "document")
+        is_long = len(texts) > PART
+        if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
+            logger.warning("embedding %d texts; no vector is kept, so every build embeds them again", len(texts))
+        vectors = self.embedder.embed(texts, "document")
+        if is_long:
+            logger.info("embedded texts 1 to %d of %d", len(texts), len(texts))
+        return vectors
 
     def _embed_query(self, query: str) -> Vectors:
         """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
         A query is read from the cache and never written to it: every put is a shard file, and queries do not repeat
         across builds the way view texts do."""
-        if query in self._queries:
-            self._queries.move_to_end(query)
-            return self._queries[query]
+        with self._queries_lock:
+            if query in self._queries:
+                self._queries.move_to_end(query)
+                return self._queries[query]
         vector = None
         if self._cache is not None:
             (vector,) = self._cache.get([make_cache_key(self.embedder, "query", query)])
         if vector is None:
             (vector,) = self.embedder.embed([query], "query")
-        self._queries[query] = vector
-        if len(self._queries) > QUERIES_KEPT:
-            self._queries.popitem(last=False)
+        with self._queries_lock:
+            self._queries[query] = vector
+            if len(self._queries) > QUERIES_KEPT:
+                self._queries.popitem(last=False)
         return vector
 
     def _take_best_view(self, view_scores: NDArray[np.floating]) -> Scores:

@@ -81,7 +81,7 @@ the length of a test and drops it from sys.modules after, and a fixture of a wid
 A retriever built without an embedder ranks with bge-base and caches in the user's embedding cache.
 `fake_default_embedder` keeps both out of every test that is not marked `realdata`.
 
-The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
+The real-data tier is the plugin tests/tiers.py, loaded here.
 """
 
 import contextlib

@@ -1,6 +1,7 @@
 """The embedding cache: numpy shards plus one JSONL manifest per model revision, the one format the
 local embedder, the HTTP embedder and the GPU cache filler all write."""
 
+import logging
 import re
 import subprocess
 import uuid
@@ -13,6 +14,8 @@ from numpy.typing import NDArray
 
 from jsonrag.contracts import EmbeddingCacheEntry, InputMode
 from jsonrag.protocols import CacheKey, Embedder, EmbeddingCache, Vectors
+
+logger = logging.getLogger(__name__)
 
 MANIFEST = "manifest.jsonl"
 PART = 256  # texts embedded, then put, together: each put is a shard file, and a build stopped part way keeps its parts
@@ -163,9 +166,14 @@ def embed_cached(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str]
     missing = {key: text for key, text, hit in zip(keys, texts, found, strict=True) if hit is None}
     if missing:
         ordered = sorted(missing, key=lambda key: len(missing[key]))
+        is_long = len(ordered) > PART
+        if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
+            logger.warning("embedding %d texts; later builds read the vector cache", len(ordered))
         for start in range(0, len(ordered), PART):
             part = ordered[start : start + PART]
             cache.put(part, embedder.embed([missing[key] for key in part], mode))
+            if is_long:
+                logger.info("embedded texts %d to %d of %d", start + 1, start + len(part), len(ordered))
         found = cache.get(keys)
     return np.stack(found) if found else np.zeros((0, 0), dtype=np.float32)
 

@@ -65,10 +65,10 @@ Modules are listed at module level, not file level.
   component schema that nothing else uses, which `schema_fields` selects, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
-  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, and the build prints nothing); and ranks and answers a query: `views` writes each
+  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, a build that embeds more than 256 texts also logs one WARNING and an INFO line per part, and the build prints nothing); and ranks and answers a query: `views` writes each
   primary unit's view texts from the mapping's recipes (the strings P1 embedded), `matching` embeds them through the vector
   cache (bge-base by default, only the texts the cache lacks reach the embedder, 256 to a shard; a query's vector is read
-  from the cache but kept only in memory), indexes them in bm25-ident and ranks by the
+  from the cache but kept only in memory, in a table of the last 256 queries that a lock guards: the one state of a retriever's calls stated safe to share), indexes them in bm25-ident and ranks by the
   dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
   `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
   not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
@@ -399,6 +399,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   analysis output, the verdict and the user's decision. `PROVENANCE.md`
   gives the source commit and a sha256 for every file.
   `experiments/phase_0/README.md` indexes phase 0.
+- `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
+  the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
 
 ## Boundaries and entry points
@@ -478,21 +480,21 @@ Terms are defined once, in `docs/CONTEXT.md`.
   pytest` runs the suite from the repo root (`tests/`).
 - Running the suite: it runs in parallel under pytest-xdist, through the
   machine's slots: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q
-  -p no:cacheprovider -ra`. For intermediate checks add `-m "not p1"`: the
-  finished phase 1 experiment's tests (everything under `tests/p1_retrieval`)
-  carry `p1` and run in the full suite, not the wide run. Tests that read the
-  real corpus or load the real embedding model carry `realdata` and are deselected in every run unless it
-  passes `--realdata`; `--realdata -m realdata` runs that tier alone. Both
-  markers come from the plugin `tests/tiers.py`. Three checks in the plugin
+  -p no:cacheprovider -ra`. The tests of the three finished experiments are
+  not in the tree: they are archived in `docs/experiments/experiment-tests.zip`.
+  Tests that read the real corpus or load the real embedding model carry
+  `realdata` and are deselected in every run unless it passes `--realdata`;
+  `--realdata -m realdata` runs that tier alone. The marker comes from the
+  plugin `tests/tiers.py`. Three checks in the plugin
   `tests/suite_checks.py` keep the suite from regrowing: a test that requests
   the real corpus without `realdata` fails at setup (`real-data-in-gate`), a
   test function over 16 cases fails collection unless a `spec_combinations`
   marker names each added combination's spec item (`cartesian-params`), and a
-  setup or call phase outside the `realdata` and `p1` tiers over 30 CPU
+  setup or call phase outside the `realdata` tier over 30 CPU
   seconds, a shared fixture's build included, fails (`heavy-setup`); the
   entries are in `docs/MISTAKES.md`. Tracing inflates CPU time, so the
-  limit is off while pytest-cov measures coverage; the merge gate's wide
-  run never does. A fixture whose value
+  limit is off while pytest-cov measures coverage; the suite
+  command above never measures it. A fixture whose value
   pickles and is only read builds once across workers with `build_once`
   (`tests/build_once.py`); other session fixtures are rebuilt once per worker.
   A worker peaks at about 4.5 GB and keeps freed memory resident, so the root
