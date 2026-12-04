@@ -133,7 +133,8 @@ class Build:
 
 @dataclass(frozen=True)
 class Measured:
-    """One document, from its own process. `peak_bytes` is the process's ru_maxrss."""
+    """One document, from its own process: a cold build, a warm build, the timed queries, then a save and a load of the
+    file. `peak_bytes` is the process's ru_maxrss before the save and the load."""
 
     document: str
     operations: int
@@ -579,8 +580,9 @@ def write_phase_tables(results: Sequence[Measured | Failed]) -> list[str]:
 
 
 BUDGET_NOTES = (
-    "- Each document is measured in a process of its own: a cold build, a warm build, then the timed queries. Peak "
-    "memory is that process's ru_maxrss over all of it, in GB of 1024^3 bytes.\n"
+    "- Each document is measured in a process of its own: a cold build, a warm build, the timed queries, then a save "
+    "and a load of the file. Peak memory is that process's ru_maxrss up to the end of the timed queries, before the "
+    "save and the load, in GB of 1024^3 bytes.\n"
     "- Cold cache: the build embeds into a fresh temporary cache directory. Warm cache: the same build over that "
     "directory once the cold build filled it. The shared cache under ~/.cache/json-rag is not used.\n"
     "- Both builds are timed from the constructor call and each adds the time the process took to load bge-base (the "
