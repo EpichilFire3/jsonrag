@@ -26,7 +26,7 @@ import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
@@ -136,10 +136,17 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
     }
     for number, part in enumerate(saved.parts):
         meta = _Meta(card=part.card, declared=tuple(part.declared))
+        # Plain dicts, not `dataclasses.asdict`: it deep-copies every value, and a SourceInt cannot be copied.
+        renders = part.renderer.dump_primary()
+        renders_json = {
+            "listed": {pointer: vars(result) for pointer, result in renders.listed.items()},
+            "default": {pointer: vars(result) for pointer, result in renders.default.items()},
+            "walks": renders.walks,
+        }
         parts |= {
             f"documents/{number}/document.json": _write_json(part.document),
             f"documents/{number}/graph.json": _write_json(part.graph.model_dump()),
-            f"documents/{number}/renders.json": _write_json(asdict(part.renderer.dump_primary())),
+            f"documents/{number}/renders.json": _write_json(renders_json),
             f"documents/{number}/meta.json": _write_json(meta.model_dump()),
             f"documents/{number}/leaves.sqlite": part.table.to_bytes(),
         }
@@ -266,7 +273,8 @@ def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embed
     metaschema or embedder is not the loading side's, and for a missing, unreadable or altered part."""
     try:
         archive = zipfile.ZipFile(path)
-    except zipfile.BadZipFile as error:
+    # NotImplementedError: an entry whose needed zip version this reader does not know, found while the directory is read.
+    except (zipfile.BadZipFile, NotImplementedError) as error:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
     with archive:
         manifest = _read_manifest(archive)
