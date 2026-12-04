@@ -5,7 +5,7 @@ type: the retriever's own specs decide what the model is offered. Install it wit
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol
+from typing import Any, Protocol
 
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
@@ -31,6 +31,22 @@ class BuiltRetriever(Protocol):
     ) -> ToolAnswer: ...
 
 
+class _ModelArgumentsTool(StructuredTool):
+    """A tool whose call hands the model's arguments to `func` as one mapping. LangChain's own tools spread them into
+    the keyword arguments of `_run`, where a model's key named `config`, `run_manager` or `self` meets the parameter
+    LangChain fills in itself and either replaces the value or fails the call."""
+
+    def _to_args_and_kwargs(
+        self, tool_input: str | dict[str, Any], tool_call_id: str | None
+    ) -> tuple[tuple[Any, ...], dict[str, Any]]:
+        _, arguments = super()._to_args_and_kwargs(tool_input, tool_call_id)
+        return (arguments,), {}
+
+    def _run(self, arguments: dict[str, JsonValue]) -> str:
+        assert self.func is not None
+        return self.func(arguments)
+
+
 def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[StructuredTool]:
     """One tool for each spec of the measured set, and of the schema set too when `schema` is on. Each carries its
     spec's name, description and JSON Schema as given. LangChain does not validate a call's arguments (a dict schema is
@@ -39,13 +55,13 @@ def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[
     specs = retriever.tool_specs(measured=True, schema=schema)
 
     def make(name: str, description: str, parameters: dict[str, JsonValue]) -> StructuredTool:
-        def call(**arguments: JsonValue) -> str:
+        def call(arguments: dict[str, JsonValue]) -> str:
             answer = retriever.call_tool(name, arguments, measured=True, schema=schema)
             if answer.is_error:
                 raise ToolException(answer.text)
             return answer.text
 
-        return StructuredTool(
+        return _ModelArgumentsTool(
             name=name, description=description, args_schema=parameters, func=call, handle_tool_error=True
         )
 
