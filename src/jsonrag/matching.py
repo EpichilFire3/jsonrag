@@ -6,6 +6,7 @@ segment each belongs to; the product never imports an experiment.
 
 import logging
 import re
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -78,6 +79,7 @@ class Index:
         self._embedder = embedder
         self._cache = cache
         self._queries: OrderedDict[str, Vectors] = OrderedDict()
+        self._queries_lock = threading.Lock()
         self._count = len(views)
         self._owner = np.repeat(np.arange(len(views)), [len(texts) for texts in views])
         if not views:
@@ -103,17 +105,19 @@ class Index:
         """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
         A query is read from the cache and never written to it: every put is a shard file, and queries do not repeat
         across builds the way view texts do."""
-        if query in self._queries:
-            self._queries.move_to_end(query)
-            return self._queries[query]
+        with self._queries_lock:
+            if query in self._queries:
+                self._queries.move_to_end(query)
+                return self._queries[query]
         vector = None
         if self._cache is not None:
             (vector,) = self._cache.get([make_cache_key(self._embedder, "query", query)])
         if vector is None:
             (vector,) = self._embedder.embed([query], "query")
-        self._queries[query] = vector
-        if len(self._queries) > QUERIES_KEPT:
-            self._queries.popitem(last=False)
+        with self._queries_lock:
+            self._queries[query] = vector
+            if len(self._queries) > QUERIES_KEPT:
+                self._queries.popitem(last=False)
         return vector
 
     def _take_best_view(self, view_scores: NDArray[np.floating]) -> Scores:
