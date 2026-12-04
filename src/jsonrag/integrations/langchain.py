@@ -74,7 +74,7 @@ class _ModelArgumentsTool(StructuredTool):
         return (arguments,), {}
 
 
-def retriever_lock(retriever: BuiltRetriever) -> threading.Lock:
+def get_retriever_lock(retriever: BuiltRetriever) -> threading.Lock:
     """The one lock of the retriever, held around each of the integration's calls of `retrieve` and `call_tool`: the
     agent framework runs the parallel tool calls of one turn on threads and a retriever is not stated safe under
     concurrent calls."""
@@ -92,7 +92,7 @@ def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[
 
     def make(name: str, description: str, parameters: dict[str, JsonValue]) -> StructuredTool:
         def call(arguments: dict[str, JsonValue]) -> str:
-            with retriever_lock(retriever):
+            with get_retriever_lock(retriever):
                 answer = retriever.call_tool(name, arguments, measured=True, schema=schema)
             if answer.is_error:
                 raise ToolException(answer.text)
@@ -121,7 +121,7 @@ class DocumentRetriever(BaseRetriever):
         return self.retriever.card
 
     def _get_relevant_documents(self, query: str) -> list[Document]:
-        with retriever_lock(self.retriever):
+        with get_retriever_lock(self.retriever):
             results = self.retriever.retrieve(query, self.budget).results
         return [
             Document(
@@ -150,21 +150,21 @@ def _is_text(block: str | dict[str, Any]) -> bool:
     return isinstance(block, str) or block.get("type") == "text"
 
 
-def _text_of(message: AnyMessage) -> str:
+def _read_text(message: AnyMessage) -> str:
     """The message's text: its content, or its text blocks joined by one newline."""
     if isinstance(message.content, str):
         return message.content
     return "\n".join(block if isinstance(block, str) else block["text"] for block in message.content if _is_text(block))
 
 
-def _human_index(messages: Sequence[AnyMessage]) -> int:
+def _find_human_index(messages: Sequence[AnyMessage]) -> int:
     """The position of the latest human message, -1 when there is none."""
     return next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage)), -1)
 
 
-def _turn_answers(messages: Sequence[AnyMessage], names: frozenset[str]) -> list[ToolMessage]:
+def _list_turn_answers(messages: Sequence[AnyMessage], names: frozenset[str]) -> list[ToolMessage]:
     """The answers of the named tools since the latest human message."""
-    since = messages[_human_index(messages) + 1 :]
+    since = messages[_find_human_index(messages) + 1 :]
     return [message for message in since if isinstance(message, ToolMessage) and message.name in names]
 
 
@@ -211,12 +211,12 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
     def read_query(self, message: HumanMessage) -> str:
         """What is searched for a human message: its text. Override it to rewrite a follow-up before it is searched;
         the message sent to the model still carries its own text after `Task: `."""
-        return _text_of(message)
+        return _read_text(message)
 
-    def _context_text(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
+    def _fetch_context_text(self, messages: Sequence[AnyMessage], message: HumanMessage) -> str:
         """The Context (or, when the gate says no, the document card) of the message, asked and retrieved once per
         message: later model calls of the turn reuse it. Blocks, so a caller runs it in a thread under `ainvoke`."""
-        key = (message.id, _text_of(message))
+        key = (message.id, _read_text(message))
         if key in self._contexts:
             return self._contexts[key]
         try:
@@ -226,7 +226,7 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
             is_wanted = True
         if is_wanted:
             extra = {} if self.types is None else {"types": self.types}
-            with retriever_lock(self.retriever):
+            with get_retriever_lock(self.retriever):
                 context = self.retriever.retrieve(self.read_query(message), self.budget, **extra)
             text, tokens = context.text, context.tokens
         else:
@@ -239,17 +239,17 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
                 self._contexts.popitem(last=False)
         return text
 
-    def _offered(self, request: ModelRequest[None]) -> ModelRequest[None]:
+    def _withdraw_tools(self, request: ModelRequest[None]) -> ModelRequest[None]:
         """The request, without the retriever's tools once one call of the turn was answered with the limit sentence."""
-        if not any(answer.content == LIMIT_MESSAGE for answer in _turn_answers(request.messages, self._names)):
+        if not any(answer.content == LIMIT_MESSAGE for answer in _list_turn_answers(request.messages, self._names)):
             return request
         return request.override(
             tools=[tool for tool in request.tools if getattr(tool, "name", None) not in self._names]
         )
 
-    def _with_context(self, request: ModelRequest[None], index: int, context: str) -> ModelRequest[None]:
+    def _place_context(self, request: ModelRequest[None], index: int, context: str) -> ModelRequest[None]:
         message = request.messages[index]
-        task = f"{context}\n\nTask: {_text_of(message)}"
+        task = f"{context}\n\nTask: {_read_text(message)}"
         content = (
             task
             if isinstance(message.content, str)
@@ -270,31 +270,31 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
             system = system.model_copy(update={"content": [*system.content, {"type": "text", "text": f" {hint}"}]})
         return request.override(messages=messages, system_message=system)
 
-    def _queryable_index(self, request: ModelRequest[None]) -> int:
+    def _find_queryable_index(self, request: ModelRequest[None]) -> int:
         """The position of the latest human message when it holds text, else -1: a request without one, or whose
         latest holds none (an image alone), goes on as it is, with no gate and no retrieval."""
-        index = _human_index(request.messages)
-        return index if index >= 0 and _text_of(request.messages[index]).strip() else -1
+        index = _find_human_index(request.messages)
+        return index if index >= 0 and _read_text(request.messages[index]).strip() else -1
 
     def wrap_model_call(
         self, request: ModelRequest[None], handler: Callable[[ModelRequest[None]], ModelResponse[Any]]
     ) -> ModelResponse[Any] | AIMessage:
-        request = self._offered(request)
-        if (index := self._queryable_index(request)) >= 0:
-            context = self._context_text(request.messages, request.messages[index])
-            request = self._with_context(request, index, context)
+        request = self._withdraw_tools(request)
+        if (index := self._find_queryable_index(request)) >= 0:
+            context = self._fetch_context_text(request.messages, request.messages[index])
+            request = self._place_context(request, index, context)
         return handler(request)
 
     async def awrap_model_call(
         self, request: ModelRequest[None], handler: Callable[[ModelRequest[None]], Awaitable[ModelResponse[Any]]]
     ) -> ModelResponse[Any] | AIMessage:
-        request = self._offered(request)
-        if (index := self._queryable_index(request)) >= 0:
-            context = await asyncio.to_thread(self._context_text, request.messages, request.messages[index])
-            request = self._with_context(request, index, context)
+        request = self._withdraw_tools(request)
+        if (index := self._find_queryable_index(request)) >= 0:
+            context = await asyncio.to_thread(self._fetch_context_text, request.messages, request.messages[index])
+            request = self._place_context(request, index, context)
         return await handler(request)
 
-    def _limit_answer(self, request: ToolCallRequest) -> ToolMessage | None:
+    def _answer_over_limit(self, request: ToolCallRequest) -> ToolMessage | None:
         """The limit sentence as the answer of a call of the retriever's tools past the limit: the answers since the
         latest human message, plus the calls of the retriever's tools earlier in the same reply, as P3 counted them."""
         call = request.tool_call
@@ -304,19 +304,19 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
         reply = next(message for message in reversed(messages) if isinstance(message, AIMessage))
         position = [other["id"] for other in reply.tool_calls].index(call["id"])
         earlier = sum(other["name"] in self._names for other in reply.tool_calls[:position])
-        if len(_turn_answers(messages, self._names)) + earlier < self.tool_call_limit:
+        if len(_list_turn_answers(messages, self._names)) + earlier < self.tool_call_limit:
             return None
         return ToolMessage(content=LIMIT_MESSAGE, name=call["name"], tool_call_id=call["id"])
 
     def wrap_tool_call(
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]]
     ) -> ToolMessage | Command[Any]:
-        return self._limit_answer(request) or handler(request)
+        return self._answer_over_limit(request) or handler(request)
 
     async def awrap_tool_call(
         self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]]
     ) -> ToolMessage | Command[Any]:
-        return self._limit_answer(request) or await handler(request)
+        return self._answer_over_limit(request) or await handler(request)
 
     def after_agent(self, state: RetrieverState, runtime: Runtime[None]) -> dict[str, Any] | None:
         """With a reply key, both entries of every turn: `jsonrag_reply` is None when the final reply gave no object, so
