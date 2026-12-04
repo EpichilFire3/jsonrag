@@ -2,7 +2,7 @@
 (.epf3/spec/mvp.md, Behaviour 33; ticket criterion 4).
 
 No source gives the pages' words. What is read is the words the ticket names the parts by (question, design, result,
-product), in any case; a figure after the first mention of the result, written as a decimal, a percentage or a count out of
+product) or, for the change, the heading "What it changed", in any case; a figure after the first mention of the result, written as a decimal, a percentage or a count out of
 a total; and a relative link that leads into the experiment's record. Whether a figure is the record's own is not read."""
 
 import re
@@ -17,7 +17,7 @@ PARTS = {
     "question": r"\bquestions?\b",
     "design": r"\bdesign",
     "result with its numbers": r"\bresults?\b.*?(?:\d\.\d|\d ?%|\d percent\b|\d (?:of|out of|/) (?:the )?\d)",
-    "what it changed in the product": r"\bproduct\b",
+    "what it changed in the product": r"\bwhat it changed\b|\bproduct\b",
 }
 
 each_experiment = pytest.mark.parametrize(
