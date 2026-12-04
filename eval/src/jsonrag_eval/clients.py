@@ -131,7 +131,7 @@ class _CreditReply(BaseModel):
 
 
 class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends stage 2b's fixed settings,
+    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends the fixed settings of pinned.py,
     retries a transient failure up to 8 attempts, fails any other error status at once, answers a repeated
     request from its cache, and raises RunPaused when a call uses all its attempts."""
 
@@ -401,7 +401,7 @@ class ClientFactory:
         is_agent: bool = False,
         pin: Pin | None = None,
     ) -> ChatClient:
-        """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
+        """A client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
         attempt of a call starts and ends. An agent client sends max_tokens 4,096 and refuses a reply from any other
         provider than the pin's. `pin` overrides the model's entry in PINS for a phase that pins it elsewhere."""
         pin = pin or PINS[model]
