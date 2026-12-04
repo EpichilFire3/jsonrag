@@ -1,0 +1,2932 @@
+id	template	bucket	kind	is_script_gold	is_right_on_one_path
+000f58d3abb4ad76b2ebc35c	T01	refused	-	-	-
+0018b73b2eda7611f63bee38	T25	refused	-	-	-
+00249e27093cdde779012293	T30	right	exists	-	-
+003276cc7c1bc688813d5aca	T22	refused	-	-	-
+0035d27329064c6e313badd1	T49	right	count	-	-
+0056cade81e16f20fe9fe322	T24	right	exists	-	-
+0063d54603cf0f791a4f2d03	T25	refused	-	-	-
+00b98d0bf4d50497625b257e	T24	right	exists	-	-
+00beff4406c2ee10ac9621fe	T30	refused	-	-	-
+00c6c1102d545178bf7380f3	T30	right	exists	-	-
+00fbe516569113decea8de73	T33	wrong	time	-	-
+01038856e72fffdbf13016be	T34	right	exists	1	-
+011101a7eeb61bc7e999e5d0	T21	right	value	-	-
+0114a64085ec7d751f6e1bfd	T32	not translated	-	-	-
+01270c1f37b90c29598b8e5c	T25	right	exists	-	-
+01389011a3cea028b226b95b	T03	refused	-	-	-
+014255e2a1eb9d957a380379	T31	right	exists	1	-
+0156bbc7fa6f2c54a9587d76	T37	wrong	change	-	0
+015be3d8662ca93c5c0bab0b	T44	right	exists	-	-
+0179af361778345171c9542a	T12	wrong	compare	-	0
+017d9aef746962d1c3d9d52e	T04	refused	-	-	-
+0184b4b16596dc35beb98cfd	T05	wrong	time	-	-
+0186746594c1cf90e38d4ffd	T17	right	exists	1	-
+01b66115a27e8ec4031d99ba	T42	wrong	change	-	0
+01bb1845215fb7cc77678534	T04	right	time	1	-
+01bc93ed00df686c5593006f	T02	right	name	-	-
+01c02f4b897bb8192e16bd1d	T26	refused	-	-	-
+01c32ce2101e22b2dfea210b	T14	right	visit	-	-
+01c441f58a97f89226067a93	T16	right	extreme	-	-
+0221f690fdea162c568ad8dc	T36	wrong	visit	-	-
+023f3f0db56f39d9b838b1c0	T32	wrong	change	-	0
+024e5c4760ca03ad0215c516	T05	wrong	time	-	-
+0252bfa6857e8fa392627cbf	T27	not expressed	-	-	-
+0266d6e5d007484e57bf12d6	T02	refused	-	-	-
+02759807d268a649ffbc56e0	T22	refused	-	-	-
+02784e491e61842ddb4de275	T25	right	exists	1	-
+02885cc1fb11efec74cb16fd	T10	not expressed	-	-	-
+02960e704986efbe2e56a892	T37	wrong	change	-	0
+02964db902a561eae10282a2	T17	right	exists	1	-
+0298d7de83dc23f17441f202	T31	right	exists	1	-
+02a069698a803a8419fa294c	T18	wrong	count	-	-
+02c15c7a4faad2a32636fac7	T29	right	value	1	-
+031f4556ea1fe707a94f58bb	T04	refused	-	-	-
+031ff26b606f0d58d734256c	T04	right	time	1	-
+034ccc062d441cb484ca8a57	T20	refused	-	-	-
+03aa2747a4bbb38e1e9ccb85	T30	refused	-	-	-
+03d2b60423371ca98d1a99bc	T44	right	exists	-	-
+03d470fc8e41f5dd8568f771	T07	wrong	name	-	-
+03dfaec9b60c0b6d9aa52f8a	T07	right	name	-	-
+03e018e5065829295de0817f	T05	wrong	time	-	-
+0406ba9fa1c3ada7f76965a3	T07	refused	-	-	-
+040d18e997bb872c3314ccba	T28	not expressed	-	-	-
+04195370f600639421b6233c	T25	right	exists	-	-
+0424a90b6986dc6ca2da8b3b	T23	right	time	-	-
+0427a5eaa446635b1a4b7f18	T32	wrong	change	-	0
+044289b85d5894aef9a9825d	T04	right	time	1	-
+04572e0972a7993db0621881	T33	refused	-	-	-
+047259e83745142834b50838	T30	right	exists	-	-
+04c847911489606e9cc2a6d2	T24	right	exists	-	-
+04d6acb457c7debd55705e51	T43	wrong	compare	-	0
+04e0b332c01bf8b36c4973b5	T53	right	exists	1	-
+04e24b204bd0cfa1f803ee70	T32	wrong	change	-	0
+04f7c8bdde444d9384216f93	T38	right	visit	-	-
+0544bc6c320c47d80b7b3c78	T18	refused	-	-	-
+0552fb2fb3c9ef8054e31fe0	T19	refused	-	-	-
+0565efc9f6e08966694b0d93	T19	right	visit	-	-
+05708c73dfad0a3f4781563a	T19	right	visit	-	-
+0577ee51b3ad3c9fcf8fbbae	T26	wrong	agg	-	0
+059ed55281d42669ad25d514	T02	wrong	name	-	-
+05a0dd22ccfcd8bac854d247	T25	right	exists	-	-
+05a8454a6a71435a557db2cc	T25	not expressed	-	-	-
+05a9aa5bb494b962444ac354	T21	refused	-	-	-
+05ac3a771a3724d766be2218	T60	right	visit	-	-
+05bb819666668fc43bad2666	T09	right	visit	-	-
+05c1bc3943f37d24fbc4a227	T15	wrong	name	1	-
+05ffeff678368c17b77078d6	T09	right	visit	-	-
+061afbb7908a8ff0d6a68a50	T20	right	visit	-	-
+062575cdb38e709723edbb54	T02	refused	-	-	-
+065b726dbf86eb804accd168	T02	wrong	name	-	-
+0664f9448edc539d0cb228a4	T36	wrong	visit	-	-
+067ed21678e9244b701465c3	T17	right	exists	-	-
+068a6fbca2eb611746f77955	T40	refused	-	-	-
+06aaefb80b31fdff1837ad61	T24	refused	-	-	-
+06b1eef22357320dc0f8a64a	T02	right	name	-	-
+06b6dc7feba30e1bda1c5617	T28	not expressed	-	-	-
+06ba722e2ac0589ffacd1249	T11	not expressed	-	-	-
+06c9202911fa52427beba085	T26	wrong	agg	-	1
+06d531ccb4fb7b80b892121f	T08	wrong	total	1	0
+06ed0a3cc8ab3dc7839b7919	T12	wrong	compare	-	0
+06fbb15466649cd31a1f3b18	T13	not translated	-	-	-
+0702bc77d929f78085010bb0	T13	not expressed	-	-	-
+072f960a91e48e6fe38d81a1	T18	wrong	count	-	-
+073c3923948729f403a5e5a3	T28	not expressed	-	-	-
+073f2bf50f7338fb5c3bb42b	T33	wrong	time	1	-
+0741b96a36302acf8ace5c02	T23	right	time	1	-
+074c7225bee20e2006c6db58	T10	right	extreme	-	-
+07bde541ff2932869ecb4912	T03	refused	-	-	-
+07c7d0b230f28eb2bba883d4	T24	right	exists	-	-
+07e1885e41d9b6a449fd69a5	T14	right	visit	-	-
+07f02f8bb9cf48ec09ba120e	T33	wrong	time	1	-
+0814561e80d18ee7b5e8e214	T05	wrong	time	-	-
+081ba7feccd490013f102984	T03	right	total	-	-
+0845eda9197d9666e0b3a017	T43	wrong	compare	-	0
+0874a8eb9ae4f8b6bb50a1d4	T05	wrong	time	-	-
+08777eb92c5be85c5613f0dd	T09	right	visit	-	-
+08ae61222ba27e2b2592fc0d	T20	right	visit	-	-
+08b21636e8a003182b06159f	T09	right	visit	-	-
+08bd537529e959a773c05e95	T48	right	count	1	-
+08e4e46ffbf10a71b11cc538	T03	right	total	-	-
+0901f19617fd97688d40bbbd	T05	wrong	time	-	-
+090b965f222b18444e2a1020	T01	refused	-	-	-
+090c2ad4771d1fc8adaea4ae	T24	right	exists	-	-
+0925d99c93fdf4626caf71cc	T19	right	visit	-	-
+09315d12007c47ae3fb400b6	T07	refused	-	-	-
+09469e7ae520d7c2a28ad15f	T21	right	value	-	-
+0980045acad692ba2a8996db	T60	refused	-	-	-
+098b1301820b7d581a339d0f	T05	refused	-	-	-
+09b0a7c875a861f6dca89576	T32	not translated	-	-	-
+09b1b086d491d385b6744dd6	T08	wrong	total	1	0
+09c4726f77bd8073eeb8d985	T18	right	count	-	-
+09f8601bdd6e63b61b06c516	T14	right	visit	-	-
+0a0992495803104da30af972	T13	not translated	-	-	-
+0a36ca6e9f221dc69fc7f8de	T41	not translated	-	-	-
+0a403bb61217529f94970734	T40	refused	-	-	-
+0a43e2fe814473ab9035db70	T08	wrong	total	1	0
+0a5e5b2f22a73ebf9ddd7a3a	T09	right	visit	-	-
+0a6429bfa48cdb76d66bf9a6	T55	not expressed	-	-	-
+0a7229f1e72f42ee2dc14404	T10	right	extreme	-	-
+0a8c46b684e72300d29c18aa	T07	wrong	name	-	-
+0a966abcccedcc3a0964e05e	T34	right	exists	1	-
+0ad44ecce7e9c2eea3028673	T34	right	exists	1	-
+0ae32bee1adc6a16d66b16de	T29	right	value	1	-
+0af1a06bcce4aacbc5a936f4	T24	right	exists	-	-
+0b01e88a1ff2627ccad33628	T19	right	visit	-	-
+0b0a39c4b7112434084d3daa	T14	right	visit	-	-
+0b519b394a591392e5d6f8e3	T16	refused	-	-	-
+0b9e619bdb576876f002d49a	T02	right	name	-	-
+0bc993a64b3b18610af5e89f	T45	refused	-	-	-
+0bef44d46b407af716e48911	T32	not translated	-	-	-
+0bf8b08208180cf560844cba	T10	right	extreme	-	-
+0c5849747818dd64e3090cd8	T75	right	exists	1	-
+0c6cdc444ee911941bfd23f0	T18	refused	-	-	-
+0c85596eb9a5ce81b6fb531c	T31	right	exists	1	-
+0c93a24758fe815a4f4bf747	T26	wrong	agg	-	1
+0cd11d35e8ac3515e3c55d6c	T02	refused	-	-	-
+0ce9c8a93ef40fa209454a71	T18	right	count	-	-
+0ceee1a85a040c4d57c27a09	T30	right	exists	-	-
+0cf19476dc727db127ab20bf	T15	wrong	name	1	-
+0d012e621517a4059d3caf10	T08	right	total	1	-
+0d0fa264d945b5ef90978c92	T09	right	visit	-	-
+0d22269bdd7bfa8481b101b5	T08	refused	-	-	-
+0d22f4703425e474ebd63580	T43	not translated	-	-	-
+0d3343e3e64231d00abab91e	T36	wrong	visit	-	-
+0d3f767c99e8d250fc86ba71	T12	wrong	compare	-	0
+0d4db28074f3b1bafc59af7e	T42	wrong	change	-	0
+0d61464fe9f411c1b299ffef	T46	right	count	1	-
+0d67d0933db06596007b915d	T21	right	value	-	-
+0d68d613cbc5bfb69833795a	T39	right	gender	1	-
+0d6abd33276d5170877ee1fa	T32	right	change	-	-
+0d74b2ee638041bc581f98ec	T04	refused	-	-	-
+0d7f97f7f014369165ccb406	T59	not expressed	-	-	-
+0d923876f67a35e78f8044b8	T02	refused	-	-	-
+0d93e83a24f730a575941764	T30	refused	-	-	-
+0dac4285b866c55eacef22d7	T37	wrong	change	-	0
+0dbcca2edb8dc4ada9f1ae3a	T04	right	time	1	-
+0dcdf1950d75981036938d0f	T12	wrong	compare	-	0
+0de3b7f259a662ea8dea4d2b	T37	wrong	change	-	0
+0df69b82de6a35ad5bdec3d3	T02	right	name	-	-
+0e13e0edf9b3f935d475fa33	T06	right	value	1	-
+0e38c574dc705f0c26a2aa69	T03	right	total	-	-
+0e38c978a69e475449c84fee	T39	right	gender	1	-
+0e4bb22781a9b0bc9dedffb9	T10	not expressed	-	-	-
+0e87f2737511d219196c8409	T37	not translated	-	-	-
+0e9be6448c82613884bebdf5	T26	wrong	agg	-	1
+0eb69f6e47ab63c055e2df90	T25	right	exists	-	-
+0eba370644940aed20760324	T02	wrong	name	-	-
+0edf383920d07410f686cb96	T23	right	time	1	-
+0eeb80895de2cb7f545f7953	T27	wrong	value	-	1
+0ef02974483ac960722b84f8	T42	wrong	change	-	0
+0ef0e1be7cef42de551d0ac7	T05	refused	-	-	-
+0f03144b28c1a640986c7ffc	T04	right	time	1	-
+0f0a1891025fdcedc7e8ea0d	T15	wrong	name	1	-
+0f107c9e56d31b410f4f045c	T69	refused	-	-	-
+0f1253fab8016b9da9f6e223	T23	right	time	1	-
+0f1dd768a428334842bfec50	T15	wrong	name	1	-
+0f2f3ef0fa1e36d951c5a42f	T29	refused	-	-	-
+0f415abf215849df3c74d8fb	T26	right	agg	-	-
+0f42767e5be8f1f3825dbebf	T22	refused	-	-	-
+0f47e5f69b9a81be1ceeb52c	T06	wrong	value	0	1
+0fae80f812674773157d9f2a	T39	right	gender	1	-
+0ff24db141cbffff8252d7e6	T09	right	visit	-	-
+101023c9d00c778450601539	T63	right	visit	-	-
+102866b5841e8a98e3f1d51b	T28	not expressed	-	-	-
+103963052c1ac6130cd2db9a	T22	right	total	-	-
+103e589c49e80280c9f04475	T09	right	visit	-	-
+104c93f89e19274578bafb8d	T73	right	time	-	-
+107acacd9df083f664395e57	T19	right	visit	-	-
+1089bbe66e821577636739ae	T30	right	exists	-	-
+109bdf00fc8e0bc665794600	T45	right	visit	-	-
+10a09034b24ebc5ea1fcd470	T12	right	compare	-	-
+10b2e18ba65bee267f263e57	T53	refused	-	-	-
+10e5776d6866e2b43f77a084	T37	not translated	-	-	-
+10fd1a4b2a07afed251f289a	T31	right	exists	1	-
+1108d7271243b64d3250ee9e	T31	right	exists	1	-
+110b301bfc80d9c150556b92	T29	right	value	1	-
+113ee06f4d8c5df754253b48	T18	wrong	count	-	-
+1153946181f7d7b47dbdc917	T23	refused	-	-	-
+1153c548a9a77ae4687c8846	T08	right	total	1	-
+1183bcefba1a2e8f38f90e8e	T03	right	total	-	-
+11974f52e559145ce9f812f2	T34	right	exists	1	-
+119d4b9159d345fd67da01be	T41	not translated	-	-	-
+11a6356dddd6cc1e2a155810	T19	right	visit	-	-
+11b773ce5f673720f4ff1cd9	T31	right	exists	1	-
+11bbd36c75760dc9c37a98e7	T26	right	agg	-	-
+11cc0c3c5ddde55f2933b0a4	T22	refused	-	-	-
+11e07c7cfecad5cb89401830	T38	right	visit	-	-
+11e5506de71d3706a53ac1ab	T13	not translated	-	-	-
+11f8c5631939928ad4f53641	T27	right	value	1	-
+122180d2410c37fb1d467316	T38	refused	-	-	-
+128670f0128422d00c359ab0	T41	not translated	-	-	-
+129654f0722de6dae2867660	T36	wrong	visit	-	-
+12c4448b67fe5aedbc6c32e2	T54	not expressed	-	-	-
+12d278afa5aced986bad28bf	T12	wrong	compare	-	0
+12f5143349944b924783990d	T45	refused	-	-	-
+12fb8402b00499381bd3ff8c	T02	wrong	name	-	-
+1300c7d483802a1d509ca6f4	T14	right	visit	-	-
+131f8932f899a611506ecd2b	T35	not expressed	-	-	-
+132963e711d7f2dfe87f94dc	T36	wrong	visit	-	-
+133bff217be024035d5957e2	T12	refused	-	-	-
+133e29afd664c35e8accca09	T26	right	agg	-	-
+135380cceeececcc1d31beb3	T20	right	visit	-	-
+13540fd048d7adb5f077165f	T26	right	agg	-	-
+137633ed86ab2d0d0059f5c2	T11	not expressed	-	-	-
+137db7f9de6adce5df221be5	T38	right	visit	-	-
+138fe3a23beda4b897c27c94	T67	right	visit	-	-
+13bf5b0281c0d443bd4ea538	T40	wrong	agg	-	1
+1429055dfad66664c7bf35fe	T01	refused	-	-	-
+1436276ff4d05d626c742fa4	T56	not expressed	-	-	-
+1452ce7ea3c5edec118c2e61	T24	right	exists	-	-
+14540374a9d0b9528a6d94fe	T03	right	total	-	-
+1459009171aa5baa3803a221	T28	not expressed	-	-	-
+145d13b35f2fd6558b0a9b99	T67	right	visit	-	-
+146e130f4ab60443b1facefb	T27	wrong	value	0	1
+1478b8ca5010dfa67a0ce559	T41	not translated	-	-	-
+1479c9147e64755116efc852	T03	right	total	-	-
+1495b796ffe9d906c0df1b75	T24	right	exists	-	-
+14c735141eaad27a37dfacce	T34	right	exists	1	-
+14cbab955b0cd896876914ae	T35	not expressed	-	-	-
+14d8196b90cb8b401ebd3a91	T56	not expressed	-	-	-
+14db1e998fac387f2026f225	T01	refused	-	-	-
+14e43b77aa10ac246694f9f5	T09	right	visit	-	-
+150dcba6b064df151fc6eaf3	T37	right	change	-	-
+152ff0308ad4afd9693231f2	T23	right	time	-	-
+1533c631557452d754da7280	T01	right	time	-	-
+1533d0cd76139eb1dd097047	T01	refused	-	-	-
+1550fe2c0834cad1b2dbef07	T21	wrong	value	-	0
+1565b3431aebbecefff6df1d	T19	right	visit	-	-
+157b31fa4605dab06049c427	T44	right	exists	-	-
+1591c0dee928de6151cbaf4a	T01	refused	-	-	-
+15a9e84696cb054763055092	T35	not expressed	-	-	-
+15aef1c4f860681d29061482	T32	wrong	change	-	0
+15b35d75bfa2fee08c48a6c6	T16	right	extreme	-	-
+15b4990f761db52edf38273c	T11	not expressed	-	-	-
+15e2ea64a2fe87620f2135f7	T04	right	time	1	-
+15e5163ccc3e3c1f766d7f6a	T12	wrong	compare	-	0
+15e6224c6a4f4b69e45e2059	T03	wrong	total	-	0
+15f218ddc4b0e3bc25f8f534	T45	right	visit	-	-
+15f5e817e7a5d3115e1563e0	T08	refused	-	-	-
+1607c40d51d24cbf1164290b	T24	right	exists	-	-
+1613b932a1fa398b6bb15ef8	T34	right	exists	1	-
+163d3f81e0ca38daf1f919a2	T01	right	time	1	-
+163f4af47f19becb80903c30	T18	wrong	count	-	-
+167a500ff70d846339538bb9	T05	wrong	time	-	-
+16836caa5b38e5fa22166c1a	T12	refused	-	-	-
+168c04ce1956c158d1651a93	T25	right	exists	1	-
+1697a8cad9b6a471e01ec05a	T13	not translated	-	-	-
+169bc0cd29c8abe63a931a22	T02	right	name	-	-
+16a44e61297946c6928ab617	T15	wrong	name	1	-
+16daefeea8782307bdc2f5f7	T28	not expressed	-	-	-
+16db3d465f88c900b68652e7	T01	refused	-	-	-
+1707f8cb73d2f9a0fc881db5	T29	refused	-	-	-
+170d16d87b8d77ec966d5f56	T11	not expressed	-	-	-
+1718f0835a82b0bb7c0517f1	T29	refused	-	-	-
+171cf2d1223b4c0cf47224a0	T14	right	visit	-	-
+1757227b484201499ac650b9	T17	right	exists	1	-
+1757b6190d9346fb05196adf	T15	refused	-	-	-
+1763cfe655f1ba381ad8e71e	T74	wrong	time	-	-
+1768d3075c1fd4b1f229afae	T34	right	exists	1	-
+176c4a282a56f000735207f8	T72	right	time	1	-
+1770a690d77ad9ec94532a67	T36	wrong	visit	-	-
+17940d37a58d13908074e9d2	T38	right	visit	-	-
+17bb906271e8d84bf499f645	T42	wrong	change	-	0
+17c8391662dfc6e28aa56464	T18	wrong	count	-	-
+17f20674ea38a822c7cb6788	T01	refused	-	-	-
+17ff517f4cb7bc5330bbc4dd	T35	not expressed	-	-	-
+180fff17c7418b127d038bf7	T36	wrong	visit	-	-
+181fd571160a6bf269e75dda	T06	refused	-	-	-
+1844c94cefe167cfc46bbbc8	T16	refused	-	-	-
+184fc5e11e0bfc9be1a0263c	T08	refused	-	-	-
+1858b068f17e456b42371330	T32	wrong	change	-	0
+18712984cf426bc265ef3c86	T43	wrong	compare	-	0
+187e5274711fbc5acb26d92f	T16	right	extreme	-	-
+18804b0230296456eb7bf9f3	T47	not expressed	-	-	-
+18827b43fd9e61dcfc5d9388	T20	right	visit	-	-
+18d6cbfdf913f50a3617e481	T42	refused	-	-	-
+18d972f8815b6dbf2e9141c3	T36	refused	-	-	-
+1914be2bfb5f57050076ba8f	T20	right	visit	-	-
+195a853f0ef04bb3011b271b	T23	refused	-	-	-
+195ea0933db24ed2ac3c0a71	T27	right	value	-	-
+196b4c9d5405c65e47b0c14d	T13	not translated	-	-	-
+197b621f36437cbb2e24f71e	T40	right	agg	-	-
+19858b1d6157d97c01ffb3cf	T70	right	time	-	-
+19858e80b7638280abbda010	T10	right	extreme	-	-
+1990af17fa6d2e02b4b63fe9	T16	right	extreme	-	-
+199101dc32631127e35693a6	T69	wrong	time	-	-
+19a51debb0c5754456d20d1f	T18	wrong	count	-	-
+19aa80f1a14f42697fdcba60	T22	refused	-	-	-
+19d0768436838216fd47a301	T62	not expressed	-	-	-
+19d8f43d4364b3abf853cd5a	T10	refused	-	-	-
+19dd65ead0ee8862ebf01011	T08	right	total	1	-
+1a35a4ed34f622e32e8c72ee	T22	refused	-	-	-
+1a52e19cc4c2bea04555d722	T28	not expressed	-	-	-
+1a89de1d88c68408b38a9c56	T18	wrong	count	-	-
+1a8c4898fa6341d62be1f722	T07	right	name	-	-
+1a8e264083c39ca2b5c9bc74	T34	right	exists	1	-
+1ab67d97d6f153a086427f61	T15	right	name	1	-
+1abc175490e91fdbe78482fb	T51	not translated	-	-	-
+1ac4bb5a24bb2e2beea14966	T43	wrong	compare	-	0
+1adba3ceaf529ef2a8dda81a	T12	not translated	-	-	-
+1ae02fd40242a1f6626facb2	T35	not expressed	-	-	-
+1afade11184c7bc98c9756f8	T23	right	time	-	-
+1afcc723ae25dcbcaee4919e	T04	refused	-	-	-
+1b34ed1fb8e15ce853b7f472	T07	refused	-	-	-
+1b6f72d94895e62f9e279e35	T29	right	value	1	-
+1b7a372bc73c1b3e5e13c41d	T22	wrong	total	1	0
+1b86b72d44dcdc58ba833804	T09	refused	-	-	-
+1bc55cd8f6d690799f8c4047	T07	wrong	name	-	-
+1bd7abf7a8f3aefc71dd2357	T07	right	name	-	-
+1c1615f9c154aca940cea316	T09	right	visit	-	-
+1c2352529be1c26de9ae73e4	T42	wrong	change	-	0
+1c26aa5ab4b654a27fb0f4a6	T10	refused	-	-	-
+1c5f16182f446c154f204081	T05	wrong	time	-	-
+1c70ab701577302fd7bec691	T51	not translated	-	-	-
+1c752280e681b6e8e598bdae	T23	right	time	-	-
+1c7af8d5ad19cc00a657ccc2	T33	refused	-	-	-
+1c833319621b08fd5e14e8ff	T02	right	name	-	-
+1cb7346d2299d0467b9fcb27	T53	right	exists	1	-
+1cd31dccc70c46d3c3d8d825	T07	wrong	name	-	-
+1cf1e58d245ff59b4d7adc31	T11	not expressed	-	-	-
+1cf9f8c80c784082726a6dde	T25	right	exists	1	-
+1d085776a9f4303e625f4125	T11	not expressed	-	-	-
+1d1103ae4c20715e6f0ae678	T03	refused	-	-	-
+1d433e5813c63b26ef517551	T27	wrong	value	0	1
+1d509edaa223f304f5ee3b9f	T07	wrong	name	-	-
+1d5758a11b098e86ecfcc86d	T03	wrong	total	-	0
+1d5c343c436c4699ca75db67	T12	wrong	compare	-	0
+1d64d81dcd56c92b92cf34ad	T44	right	exists	-	-
+1d69c2e9a177101cfd62efed	T27	wrong	value	0	1
+1d73f76e9729625f5d313029	T12	wrong	compare	-	0
+1d8e1854e955b721c482a91d	T36	wrong	visit	-	-
+1d930d1bc64cf3b52d4cfe25	T08	refused	-	-	-
+1d938ae21a7a7d593616d380	T22	right	total	1	-
+1dd5f6600a1779d3902b0c74	T22	right	total	1	-
+1dea4d1c505f3a5797f16236	T01	right	time	1	-
+1dffdf5fe800e0b9a0dcf1b3	T45	right	visit	-	-
+1e04b4d24fdf02742f3ee567	T41	not translated	-	-	-
+1e1a1711a9e429a5c0a74eec	T02	refused	-	-	-
+1e3b44203311b415f4712cc6	T44	right	exists	-	-
+1e3f74247a6a94fae1151382	T37	wrong	change	-	0
+1e60f35bb520bb22a0d6dcf1	T05	right	time	-	-
+1e7f92fd5a7fad376555b6c5	T05	right	time	-	-
+1e9722d883ec34d867a344f9	T32	not translated	-	-	-
+1eb6a80e3bcffd099385b474	T10	refused	-	-	-
+1ec2b4e6ddcdc9a62d1209df	T22	refused	-	-	-
+1ed08f1aa0fe257e5b029f58	T10	right	extreme	-	-
+1ed10993a5584026aae83537	T27	refused	-	-	-
+1efc0b4233b41debd5e85794	T38	right	visit	-	-
+1eff45de74ada2d6145da372	T34	right	exists	1	-
+1f02c929b05a2d1eae19aa43	T16	right	extreme	-	-
+1f1add74c7e3a0f4247c5a78	T06	right	value	1	-
+1f2e37aaa091d50e833afad1	T36	wrong	visit	-	-
+1f40a273d375689f569acb2e	T15	refused	-	-	-
+1f55785a38dfb75deb3bfb40	T09	refused	-	-	-
+1f7740e7b17317dd9085a8ce	T31	refused	-	-	-
+1f7e6a11b09b66d4eb7904e1	T07	refused	-	-	-
+1f89610cbce4f404c0d528e6	T33	refused	-	-	-
+1f9a407aceb5f8d72e3a565a	T20	right	visit	-	-
+1fae11bc2be174f27630c683	T20	right	visit	-	-
+1fc3739dc0cf84ab7935fd38	T07	right	name	-	-
+1fcac336ef5d4a18372aeae5	T21	not expressed	-	-	-
+2001cff617f1e7a9c0034942	T41	not translated	-	-	-
+2021b8d65fd7fd080d685ca4	T17	right	exists	1	-
+2040aaebd3c0a403ffa1269c	T02	wrong	name	-	-
+204b55b1a8a2dbeafa89b76c	T57	not expressed	-	-	-
+207e6d0a6a9b812afab27ac7	T12	wrong	compare	-	0
+207eceda0156cdc649f4b078	T01	not expressed	-	-	-
+2092bc06715d6d43db8d20c2	T12	wrong	compare	-	0
+20a337b806f34bbcaf6383e9	T18	wrong	count	-	-
+20b78d286ce05435b56b849f	T06	wrong	value	0	1
+20c1cb7239a17a4dbbe96296	T03	wrong	total	-	0
+20c3ddd36c65c44890c3f3e5	T15	wrong	name	1	-
+20d7ef0b9116aab70a4d883c	T33	wrong	time	1	-
+20db068481b9b06cc4340c25	T70	refused	-	-	-
+20e38a034dc27e9626dfa8d9	T62	not expressed	-	-	-
+20ff0d8a96d5878700a5ea94	T04	wrong	time	-	-
+213a702cca16592f4d19705a	T17	refused	-	-	-
+2142e73a54b9782926053e6a	T19	right	visit	-	-
+2143a6938a83abd7a5830ec5	T10	right	extreme	-	-
+215bb31f610d65f9b86033ff	T11	not expressed	-	-	-
+21725d6a5831671fc4d0dc87	T20	refused	-	-	-
+21765b418ac742a54e95ff43	T04	refused	-	-	-
+2195808ddabb497385b40858	T19	right	visit	-	-
+21a26369d82d30e8f8036663	T03	refused	-	-	-
+21a3e839651e25cd7da1dac9	T31	right	exists	1	-
+21b5d63e1046e143cef88adf	T05	refused	-	-	-
+21b660c0148b20c1b1c2131d	T24	right	exists	-	-
+21ee43d3aa608dce16db8951	T21	right	value	-	-
+21f3520f8db52d400b139521	T11	not expressed	-	-	-
+2202303447142eaeb02bfd69	T26	right	agg	-	-
+220a7871615e4c1a12e5cf08	T61	not translated	-	-	-
+22386e52d5ee964fb29ac28b	T08	right	total	1	-
+223c28432258577bfde7c6ee	T23	right	time	1	-
+22458c7e5433bc48eeb5f97c	T01	wrong	time	-	-
+224951a256954e9d3b39076e	T34	right	exists	1	-
+224e861c8a991fe5103027e4	T20	refused	-	-	-
+224fe50640fe06e9fd64e1cd	T15	refused	-	-	-
+226565b9dfa316da14138b50	T26	right	agg	-	-
+228014642a9c756b378d10cc	T07	right	name	-	-
+228233a09c8164c6e564f551	T41	not translated	-	-	-
+22a17e0cd02cf807c470a259	T22	right	total	1	-
+22ab23e20a87874b13ca865c	T32	wrong	change	-	0
+22e0dcfd0402820cca140ef2	T02	right	name	-	-
+22e1a21fc783d4bd45120187	T06	right	value	1	-
+230b50a3e6a330e4047ecfd0	T28	not expressed	-	-	-
+230ffeaf99bdda6a8e74e380	T40	wrong	agg	-	0
+23186572a878a351ae7acf5b	T11	not expressed	-	-	-
+2322a6ff73f6c9d85f8b5a42	T35	not expressed	-	-	-
+232ebd5bf14d5819bef84afc	T30	right	exists	-	-
+233eeb75a432587011a6b1bc	T45	right	visit	-	-
+2348bda143e013d91131d2d9	T42	refused	-	-	-
+234ef243bc79fbeeafde9f09	T72	refused	-	-	-
+2374026e2104232fe78b6141	T25	right	exists	-	-
+2398b4f90c62615b764ca247	T11	not expressed	-	-	-
+239fb5f5541fdf88fed6bf3c	T06	right	value	1	-
+23bba64a79ae703a2b84c6e6	T09	refused	-	-	-
+23bbac068db32a4e588f2d9e	T28	not expressed	-	-	-
+23d5a55f9d6248b8d743d970	T05	wrong	time	-	-
+23dd8572482a3b9ef2437c37	T11	not expressed	-	-	-
+24155b9f4c00416b2b4a02d5	T16	right	extreme	-	-
+241a6bd6f1e129a31b43bea9	T17	right	exists	1	-
+243503fcb552e825a3b62d0c	T39	right	gender	1	-
+24612cf5da1e8c7c6a9fca8f	T53	refused	-	-	-
+249619a43d4c7fe7add673f1	T58	not expressed	-	-	-
+24ad21be2a942f6c761d77d7	T06	right	value	-	-
+24ad2857877ae3f6da374f4c	T18	wrong	count	-	-
+24bf28822b415fe4f9bd906c	T15	wrong	name	-	-
+24c0ef475388f60e725ccbc1	T25	refused	-	-	-
+24d90e86a7032d40c367258d	T16	right	extreme	-	-
+24dea0b7b119c44087400b3d	T06	not expressed	-	-	-
+24f447b683e61e944f998093	T02	right	name	-	-
+25036a06119f918d2956f2e6	T08	right	total	1	-
+250459eeaf1e43b5affdfa0e	T11	not expressed	-	-	-
+2504708564dec501dc2fdde3	T12	wrong	compare	-	0
+253143bdf2322f6137ab6d66	T06	right	value	1	-
+2533e11570c9cac4cf3be471	T25	right	exists	1	-
+254b58ea3d513164000b4a51	T23	right	time	-	-
+2561607a3178d1491081ba75	T13	not translated	-	-	-
+258a0365b34cfcb6501ad3c2	T29	right	value	1	-
+259109556cec2005a9ea3db8	T15	wrong	name	1	-
+2592fc0c41e2b7144c374342	T56	not expressed	-	-	-
+2599f881605016f342ed4ad8	T06	right	value	1	-
+25a3fc060e58489fa5108651	T20	right	visit	-	-
+25b2ba84dbb2d8d8d138ee64	T29	refused	-	-	-
+25c1ae6ee1303d4325b02e56	T01	refused	-	-	-
+261994390f6de9839143e6eb	T39	refused	-	-	-
+264556fad0e8f61d4b7fe7e9	T27	wrong	value	0	1
+264e8e9083e7fe02916af314	T07	right	name	-	-
+264edd3d4d5f3f14d0173879	T64	right	value	1	-
+26904ee0e2e1e4ac50b43168	T16	refused	-	-	-
+26aa4388a8897474b77aa481	T18	refused	-	-	-
+26b5659defc710e97b8055d7	T08	right	total	1	-
+26ca7defafe27bfa854cf965	T38	right	visit	-	-
+26ceeacb486699b10996ccda	T38	right	visit	-	-
+26ea9369abea20ebb7ca20ae	T06	right	value	1	-
+26fa750dccd4c284472ecb48	T17	right	exists	1	-
+26fba96883d9bde92fd8e95f	T11	not expressed	-	-	-
+271c09dde1ad0ae0ce21d6e5	T28	not expressed	-	-	-
+272b7419a6f4ac420aae5839	T47	refused	-	-	-
+2733bc74cdbe99ae5365284d	T01	not expressed	-	-	-
+273f6bc57bc0f792177dfd04	T25	right	exists	1	-
+2760ec29711e48dd4fbb1d5e	T17	refused	-	-	-
+2783cbb5eccb2b4d0c78a1e0	T59	not expressed	-	-	-
+27b1f84153a5a461120468de	T34	refused	-	-	-
+27c5230565a9e53ebebd7913	T08	right	total	1	-
+27ce9933ce0b1542c2dd468c	T29	right	value	1	-
+27f16675ba7f39ec5b46e3bf	T07	wrong	name	-	-
+27f86a5f461f220f2b2ed647	T35	not expressed	-	-	-
+28070d8edf72fb2952e28930	T19	refused	-	-	-
+2815edbcab8252d5b617ad55	T09	right	visit	-	-
+2821799cf4699b6d8e3e4c43	T22	refused	-	-	-
+282f008dd8dfb8f4a1dd6999	T13	not translated	-	-	-
+283bf444d3fe0d8412a24dc1	T07	wrong	name	-	-
+2872894a2d6be289cc0751d3	T25	refused	-	-	-
+287474d13b646c19858f98f7	T15	wrong	name	1	-
+28a2d17f20583959defd0234	T28	not expressed	-	-	-
+28a983d2c071ad3739459886	T38	right	visit	-	-
+28b46c82ec1854678938782d	T39	right	gender	1	-
+28bdbd0cf00eb27eaead2cf5	T01	refused	-	-	-
+28cf75715d1cf3411a84ca65	T74	right	time	-	-
+28df618041d9cc5a95d8c30d	T37	refused	-	-	-
+28df687aecadf8f1d696c1f6	T23	right	time	1	-
+28fd166cd9efc2ab844c870d	T21	wrong	value	-	0
+29145deb2421f340268f6323	T01	refused	-	-	-
+29183d163063354c6c818147	T24	refused	-	-	-
+292e05db320f21dac9efa68e	T01	right	time	1	-
+29529a65ec54c70785eb5133	T19	right	visit	-	-
+297493c491ff8db9a6d2fc45	T17	right	exists	1	-
+2985a08b2d895846538fee43	T14	right	visit	-	-
+29af2e5e1ea84750efeb2ac2	T09	right	visit	-	-
+29ea8f3acec04ab1a79ac191	T50	refused	-	-	-
+2a3c78cd78a7e5f8d977da20	T33	wrong	time	1	-
+2a505caf854db532714351f3	T16	right	extreme	-	-
+2a54dcb2e9a6ae1637d88ef8	T01	right	time	1	-
+2a8475d3f201bfe0a949a29a	T17	right	exists	1	-
+2a882b413da76b5d3b4d828a	T13	not translated	-	-	-
+2ace025c677add406539f6bd	T24	refused	-	-	-
+2ada7dac8b465ec817534276	T21	right	value	-	-
+2add4b6f52a7f92255a99795	T28	not expressed	-	-	-
+2aeb48ba6aa5bb661580a085	T01	refused	-	-	-
+2b1f21750fa632e9b0f7a19f	T34	right	exists	1	-
+2b27156e1bc6e928eb6b916e	T28	not expressed	-	-	-
+2b28101243e3c66e8678625b	T38	right	visit	-	-
+2b3268beab056ff505b05347	T34	refused	-	-	-
+2b35fcda321bd6bbe4114dd2	T43	right	compare	-	-
+2b73e239d32f4e598b39620c	T27	wrong	value	0	1
+2b9a9c55cdacdabc16a4f556	T16	wrong	extreme	-	1
+2bb75165325ab535ac14bae8	T23	right	time	1	-
+2c0f498a16183e884d741e15	T27	not expressed	-	-	-
+2c251f13cfc63c34883bcbcd	T52	not translated	-	-	-
+2c36fe674f06fe07c1c1b71d	T12	wrong	compare	-	0
+2c475b369cef5f55de67b63f	T09	right	visit	-	-
+2c4e5ef20f7bc4bff7aa7301	T41	not translated	-	-	-
+2c5b0c8baa3288cd5ae25871	T59	not expressed	-	-	-
+2c770acc2155effc3c66d286	T04	right	time	1	-
+2ca14c9e3ae55c6d467fa8c1	T03	refused	-	-	-
+2ca6827b5997d6850fe15912	T34	right	exists	1	-
+2ca8e56caf706c6147547a1a	T10	refused	-	-	-
+2cceb4c8bccd163def8170ce	T17	right	exists	1	-
+2cd96b3599e3450802308c45	T55	not expressed	-	-	-
+2cdba5b8a95c49f552fbdf57	T09	right	visit	-	-
+2cf0ff14f070a284cf574db2	T22	refused	-	-	-
+2d292b7a053eb9f6d89638af	T28	not expressed	-	-	-
+2d4e78fac89671a4c99a7d95	T33	refused	-	-	-
+2d6aa3feeed3bfeb72da5fb2	T39	right	gender	1	-
+2d6e4345dac956dd550150ea	T04	right	time	1	-
+2d7404fcfff0b855a4fb2fe9	T15	wrong	name	-	-
+2d745a50f391efc3dab3ccd8	T02	refused	-	-	-
+2d80cb1e489c0421c68be6f2	T11	not expressed	-	-	-
+2d8f9dd2fbaff9e32a728bc4	T30	right	exists	-	-
+2dab95be5e31c24b8faf79af	T14	refused	-	-	-
+2dc6aa9a4ecdf77dc85c452e	T28	not expressed	-	-	-
+2dc83d6d0ed121d2f9b4c9ca	T07	refused	-	-	-
+2ddc53c4a796889b9c40ca78	T07	wrong	name	-	-
+2ddc5aa70252d046606081e2	T13	not translated	-	-	-
+2dfbec4e54ac5d6edf34216d	T27	right	value	1	-
+2dfc862bcecf1f1b2c037bc9	T23	refused	-	-	-
+2e1336e1727d7e40e18f93c4	T38	right	visit	-	-
+2e16f3d29c3aeed69b6e3b78	T22	wrong	total	1	0
+2e2da95ca5d2a04c74e036f7	T01	not expressed	-	-	-
+2e302933ba1ba62f25b09b46	T18	wrong	count	-	-
+2e3384d7ef9a76c0237df519	T06	right	value	1	-
+2e4d054961ab8dd569126be6	T30	not expressed	-	-	-
+2e5708405e832d182494a66b	T22	refused	-	-	-
+2e773c48c344e7f33a29892f	T70	right	time	1	-
+2e777a27e1019908bf9c76e0	T19	refused	-	-	-
+2e778bf667b5fbe90f44ef33	T30	refused	-	-	-
+2e7f18557b9d9530eddacca0	T35	not expressed	-	-	-
+2e8d527ae93a03ae76d66369	T15	wrong	name	-	-
+2ea2811b8f3a6ed89aa46618	T10	right	extreme	-	-
+2ec6cb1efc895f9201b5cf60	T11	not expressed	-	-	-
+2ecf6ed7b588701c5b61916c	T22	right	total	-	-
+2f0d855d95535316ee099fde	T28	not expressed	-	-	-
+2f22847b30b971f2903664c3	T33	wrong	time	1	-
+2f5d42ba584507b3ec8786a4	T22	right	total	1	-
+2f74275a2c13953fc65e324f	T18	wrong	count	-	-
+2f795d71a3f4c1f8e411ce55	T12	wrong	compare	-	0
+2f8b95322025bab1d2c8da4f	T24	right	exists	-	-
+2f95bc2423afa4e0a3965518	T19	refused	-	-	-
+2fa869cf56451cb9220ecb8a	T21	right	value	-	-
+2fa8b86ac44e632ee829dec6	T03	right	total	-	-
+2fb580e18c83d31b38426b65	T18	wrong	count	-	-
+2fcffbbef2cf3c4109b6345d	T31	right	exists	1	-
+2fd61472c7569c2469bef07e	T24	right	exists	-	-
+2fe2de5ecc04ecf656ea58f3	T60	refused	-	-	-
+303a07985f7ef56f4d234d7e	T24	right	exists	-	-
+304008138415ff886f9fa539	T08	right	total	1	-
+30444a0364fc39ff849021b5	T38	right	visit	-	-
+304589d2a4159d23de6243b4	T04	wrong	time	-	-
+304ffa7e26d4e39086d0933b	T26	wrong	agg	-	1
+30912953ec6a9977cec930db	T36	wrong	visit	-	-
+30c85360417e25270068544b	T38	right	visit	-	-
+30e8031670f0d3838d940ec4	T23	right	time	1	-
+310609c75ba9429428209b11	T14	right	visit	-	-
+312eb217dff66ce52d145060	T21	right	value	-	-
+314c43e484535c98944bc116	T68	refused	-	-	-
+315e7c004443575bb2996afc	T10	wrong	extreme	-	1
+3173d5e9349394956703946f	T01	refused	-	-	-
+317471edec57125589ff563e	T14	right	visit	-	-
+31cdceeb50d5b9593b6c8055	T18	wrong	count	-	-
+32176427d268868d414b69a1	T20	right	visit	-	-
+3244f169b0839776c6f8d9aa	T42	wrong	change	-	0
+327eb60e80b925374560c88e	T10	refused	-	-	-
+3280dd533a7cef123247bde5	T09	right	visit	-	-
+328c8f2538243e8dd6f5da24	T03	right	total	-	-
+3290627f36487b94ca743ca3	T49	refused	-	-	-
+32955b67aaf8c2bd57e9ef2b	T15	refused	-	-	-
+329d0bb92a0e71548c78f544	T14	refused	-	-	-
+32d7327a3beff353c0d3b98e	T13	not translated	-	-	-
+32dc827809f2f3b381144bfc	T27	wrong	value	0	1
+32e5482d088de481d141565d	T40	refused	-	-	-
+32fa88a37c2489a86ba893e5	T09	refused	-	-	-
+333d0beec3e1c8b7b38dc15e	T17	refused	-	-	-
+333df3a7ec5a12c84b0e951e	T03	refused	-	-	-
+336b4ae66fafe9409bbf3780	T40	wrong	agg	-	0
+3376a341796a02ddf1d1814f	T31	right	exists	1	-
+3377c0495e0a4873b8d561c0	T40	refused	-	-	-
+339d3163e8bea1c8f13aabf3	T21	wrong	value	-	0
+33b970d4dd11fbe67b989d1c	T03	wrong	total	-	0
+33c6e26e755a5e0efb3a25b9	T20	right	visit	-	-
+33c954c2cec837a4ccd734f7	T08	refused	-	-	-
+33d0ec324183f0e65eb1f466	T05	refused	-	-	-
+341a4ea74a6802ad1a55e2ff	T33	refused	-	-	-
+34320356e0e8b8b03cfb94be	T06	right	value	1	-
+3438f141d7038a0bf312f74b	T27	wrong	value	0	1
+3444c5918e4cc5369449a9b3	T54	not expressed	-	-	-
+34477f844c8389585cdcabca	T41	not translated	-	-	-
+346a6c07df798347268b1abd	T03	wrong	total	-	0
+3472f6614f855a1f74a08298	T20	right	visit	-	-
+3476f7a1daff51acd412b499	T38	refused	-	-	-
+34c6a8eeee0902700d4a2885	T06	right	value	1	-
+34f825ce946e62cf44c7f3f5	T11	not expressed	-	-	-
+350181bd71c310c99e34da39	T37	wrong	change	-	0
+3508fba9387d18248281be4e	T44	right	exists	-	-
+350e7b3e88e232febb94440c	T37	wrong	change	-	0
+354ec0afe942f8cf2f5c706e	T23	right	time	1	-
+35727539614c8de00c1936fa	T31	right	exists	1	-
+358cc7b4a0a0a45ee24a26fd	T01	right	time	-	-
+3591d10cf8e7b2175165ea6c	T23	right	time	-	-
+35b0b505d474e73b841b45f6	T29	refused	-	-	-
+35ed250e4f509e49e30cba17	T39	right	gender	1	-
+36178f6bba63163826d1292a	T31	right	exists	1	-
+36c7455252fe5e86cee2f9ff	T19	right	visit	-	-
+3701159d655f47f5724c7180	T10	right	extreme	-	-
+3717572f6b674f00be856aec	T11	not expressed	-	-	-
+3721cde992fe90dd17278b65	T55	not expressed	-	-	-
+372eebaf1307d345c3c26b97	T03	right	total	-	-
+3744204f6970ebf11f57c0ba	T23	right	time	-	-
+3751ff2eb0be4c22f7a8f752	T11	not expressed	-	-	-
+3756db86af40c5904040408f	T40	right	agg	-	-
+377abeef64a076e8f592c701	T11	not expressed	-	-	-
+37b440fc3a82a50003dce7ed	T23	right	time	-	-
+37bfc037c806a2407d309d50	T26	not expressed	-	-	-
+37c75c3b997199029b9998b4	T31	right	exists	1	-
+37cae934208b2a009d5fa703	T25	right	exists	1	-
+37fa4b05690e4fda0cc395bf	T05	wrong	time	-	-
+3813f972b07ceee5031bb452	T44	right	exists	-	-
+381c1509334fff03b367f5e0	T23	right	time	1	-
+383586ac765d783e5374a6c0	T07	wrong	name	-	-
+3842f39935a34d58b55be97d	T17	right	exists	1	-
+38447d52a601457cc529a5b1	T15	wrong	name	1	-
+3857136499aee33dbb04cab5	T04	right	time	1	-
+3859ca46fafef561a7272be8	T28	not expressed	-	-	-
+388eba2ee935cfefacdbbcf6	T08	wrong	total	1	0
+3890e55b1b0c07ff2b11bb35	T11	not expressed	-	-	-
+3897e55dfcc80af6c9948c75	T34	right	exists	1	-
+38b0a6d72077dca2e36faa92	T32	wrong	change	-	0
+38b8d432b6882df96340f954	T20	right	visit	-	-
+38e7715444818223680cc90f	T11	not expressed	-	-	-
+390c4f9e4e7b5c353eff9da7	T21	wrong	value	-	0
+392945487423b16d5daec3fe	T27	not expressed	-	-	-
+3932e19e4ed3b0175cec67c4	T45	refused	-	-	-
+393404a584eb0bb1b6bbe900	T64	refused	-	-	-
+394a6722595bd4c93789a2b6	T30	refused	-	-	-
+398270a5b400092bfc10afcb	T10	not expressed	-	-	-
+39881273c6b26ba01d54e3ee	T15	right	name	1	-
+398d1c05773ae55b7220d406	T02	right	name	-	-
+399156b9ba93c105aec739fd	T13	not translated	-	-	-
+39a0e7eaffab936c1439a5fa	T43	not translated	-	-	-
+39b8b45889cc5475dedfa102	T38	right	visit	-	-
+39cc7a512a66650e91459e27	T33	right	time	1	-
+39f61d8cb6ee0e63eed2c0c1	T44	right	exists	-	-
+3a071ace73b6a8ed27c95001	T27	refused	-	-	-
+3a5ab4d7328a4d17c25ac1f9	T05	refused	-	-	-
+3a676bfafee66c27173904e8	T20	right	visit	-	-
+3a6c107da55dce7df0c5c04c	T41	not translated	-	-	-
+3a7b1ab9c06a0e50231e8017	T28	not expressed	-	-	-
+3aa3f14b20280118b146135d	T27	wrong	value	-	1
+3ab088d1de4a0ae537c766a2	T16	right	extreme	-	-
+3ac2379c5a6246bfa08fe92d	T22	wrong	total	1	0
+3ac674efda7af01b7217b1a5	T22	right	total	1	-
+3b0b9d06060760720fcc6f1d	T44	refused	-	-	-
+3b1ed5c49626132195b70ec8	T13	not translated	-	-	-
+3b3ec25a9c5acf7aca6a592b	T31	right	exists	1	-
+3b9849548e56c59f768d5447	T40	right	agg	-	-
+3bbc83c195a74b99b51777c9	T05	wrong	time	-	-
+3bd09b282f97fbf5a9f40eaf	T37	refused	-	-	-
+3bf2d40135249f916f915ace	T15	wrong	name	1	-
+3bf9272fcc3117ccfaed52f1	T21	right	value	-	-
+3c053c9b8b903c510ca0c818	T15	wrong	name	1	-
+3c11cf08e04cd8e55787eb1f	T04	right	time	1	-
+3c1cd712d2ed352c132bd2ce	T14	refused	-	-	-
+3c1f961554b4f7004f28ef81	T40	right	agg	-	-
+3c21d00c8e06bab6642fad1c	T37	not translated	-	-	-
+3c3a60ef6ea248ad69d36deb	T05	wrong	time	-	-
+3c71f198ffca8a3ba108d583	T13	not translated	-	-	-
+3c7a16e5114441d4d413d8fd	T28	not expressed	-	-	-
+3c7e00141c354983c6fb8742	T07	right	name	-	-
+3ca5f7f58238739a39418242	T16	right	extreme	-	-
+3cb1c84c070748104d4fe00c	T01	right	time	1	-
+3cc0342acbb3992a4b0cf40b	T06	right	value	1	-
+3ce0aee35413ee29a66136d0	T02	wrong	name	-	-
+3cf174e9abff40de817ec43c	T22	right	total	1	-
+3cfbe0e30b718f625d69a2c5	T23	right	time	-	-
+3cfe1a9f322b92f0841576db	T21	refused	-	-	-
+3d09ada3209f58b132f11030	T14	right	visit	-	-
+3d45d365e05eb1ff7b926005	T11	not expressed	-	-	-
+3d5c7c8185dc079c5e416e14	T10	refused	-	-	-
+3db50784b5c5fd5267669673	T35	not expressed	-	-	-
+3dcaebddfb2987ddb1dc6ae7	T28	not expressed	-	-	-
+3de4eeab52c93e43309156d7	T24	right	exists	-	-
+3de8ef9d5ffcc52173897ea8	T64	refused	-	-	-
+3e3c16a752c633d8a67ecda2	T12	refused	-	-	-
+3e3f93fb3a2e4577befd898b	T08	right	total	1	-
+3e4b52c69a2bdf36e4f03676	T61	not translated	-	-	-
+3e4e9c6556f0bae69a76633d	T04	refused	-	-	-
+3e53f449eb365ab960c6aa59	T15	right	name	0	-
+3e69022ac78531ddbbfd8b99	T25	refused	-	-	-
+3e69a6b789c8a2c74de0771d	T06	right	value	1	-
+3e872f05856966755e671a77	T09	right	visit	-	-
+3e8b5080c946a24c2fb71498	T46	refused	-	-	-
+3ec03a348a536f8a80e9d54e	T57	not expressed	-	-	-
+3ec7578f9e5421f0bb600bba	T14	right	visit	-	-
+3eee431c56b7e26f4a97d69f	T08	right	total	1	-
+3ef161ccc95ceeb7a1c4f53a	T04	right	time	-	-
+3f37877d41058e4ed337aadb	T13	not translated	-	-	-
+3f384b70bd3be24de7ec5ac2	T36	wrong	visit	-	-
+3f3da5d3397a4a8fe3d6fa12	T08	refused	-	-	-
+3f3eaf9f4ef204effd22e28b	T63	right	visit	-	-
+3f49eeea52db301754082dc6	T27	refused	-	-	-
+3f52f0b4c069263ecd9729b0	T11	not expressed	-	-	-
+3f66ff390a54bf2f82dedd51	T26	right	agg	-	-
+3f7e59eb07f66f58689fdf28	T18	wrong	count	-	-
+3f83bca7c25ce27ab09a7ef0	T37	wrong	change	-	0
+3fa2f28fcf723a8ae5b496cd	T32	not translated	-	-	-
+3fa947a7c4c696baf058e932	T12	wrong	compare	-	0
+3fad0b33ee39bfb6e59660eb	T21	refused	-	-	-
+3fad6d968be4660d18e4a33a	T06	right	value	-	-
+3fbce8b880d773477b429d71	T11	not expressed	-	-	-
+3fcd3dd1926914800ea40cbb	T02	right	name	-	-
+3fceb3f3200f3f095b671be0	T37	not translated	-	-	-
+40073884463d17bc3702a2fc	T17	right	exists	1	-
+402d46f2e8f68504cd726d4d	T14	right	visit	-	-
+402ffae6336ceeb14052f50e	T44	right	exists	-	-
+407b4851260c5c0836e1d89e	T44	refused	-	-	-
+407f290d6f4319cdd21a777e	T29	refused	-	-	-
+407ffa4fc0b1f6b83c6a90e4	T24	refused	-	-	-
+4086b5f6f40bd2dfb3952f6d	T40	right	agg	-	-
+40bd0f4265c38c258e1d9e19	T41	not translated	-	-	-
+40c2eb3691b1c2483780d090	T07	wrong	name	-	-
+40e1b2eb72eb67d84b772be6	T03	right	total	-	-
+40e8dd3b84d22a385983c8f7	T40	refused	-	-	-
+40f3aab550a4fd091b0e4468	T05	wrong	time	-	-
+40f923d3ceb04e98040b7c3e	T17	refused	-	-	-
+411239af52a2ceaa4e79d867	T18	refused	-	-	-
+416bb5f6b916ace9fd639fbc	T28	not expressed	-	-	-
+4171edfb2349dc1b264cd1dd	T01	refused	-	-	-
+419163a7cde49786dfda6fcd	T09	right	visit	-	-
+41b9a346811b51fc23501b6f	T02	refused	-	-	-
+41deb2b6334194be2b87c10f	T18	wrong	count	-	-
+4202b117d324f6285ecaf255	T35	not expressed	-	-	-
+4222a76175b0c9d9dbc75006	T25	right	exists	1	-
+425e31a5bea537ada730003e	T05	refused	-	-	-
+426ce736177896950ecec77f	T73	right	time	-	-
+42a6e5d9d3862cee91a004d2	T74	refused	-	-	-
+42b0089e4e28f35c3bd7f8e5	T06	refused	-	-	-
+42b27d5b68477ed32b23938a	T06	right	value	1	-
+42d490e9dcc8cd200649d0ff	T28	not expressed	-	-	-
+42d77c1fd11fc0abbd3449b8	T21	right	value	-	-
+42e82e626162ecd5abe81360	T04	refused	-	-	-
+42ed29ca7381139bed4af657	T22	right	total	1	-
+42fb2b34ffcff69466b09384	T36	wrong	visit	-	-
+430d5d3db66a6f64ebeb3879	T17	refused	-	-	-
+4334a09dd6d34538cc7445dc	T02	right	name	-	-
+4344afd25464e3304de00b90	T14	right	visit	-	-
+434dfa0e21a4e11280d53e6e	T28	not expressed	-	-	-
+436b1fadeae03c1681161469	T31	right	exists	1	-
+43896dd8714c99844b172005	T35	not expressed	-	-	-
+439e2e43115263121a562994	T04	right	time	1	-
+43a04bb201473909218db1f2	T17	refused	-	-	-
+43da3486df026843872b9af4	T36	right	visit	-	-
+43dc5805c85d11ad9ce1eb53	T19	refused	-	-	-
+44142bfb9b0cf7c3ae3ebb6a	T18	wrong	count	-	-
+441abc9cec7ed48c4b29a5c3	T15	right	name	1	-
+4433eb04729dc3101c0b6e05	T12	refused	-	-	-
+4449c0b54dc6e4a7af5dc9d8	T27	right	value	-	-
+446ee7d9f8e891fa807c4f29	T37	wrong	change	-	0
+447267ea557ee396e8eade57	T03	right	total	-	-
+44760a38638babf2a64cc994	T14	right	visit	-	-
+4483be10999dcd201f1ef4fe	T05	wrong	time	-	-
+44877f8ac388426e512417e3	T45	right	visit	-	-
+448d117f9de70ed2d4dc414e	T74	wrong	time	-	-
+44962ace42f808407fa6647a	T27	wrong	value	0	1
+449a8617caa34f297b5f7f4a	T33	wrong	time	1	-
+44b000c0c7e63ce369e8fcb0	T39	right	gender	1	-
+44ba2f356939ab27e43cbc9a	T23	wrong	time	1	-
+44c07c98fe50b60cd61a2569	T42	wrong	change	-	0
+44ccda4ff4ceaa8e1e95040c	T33	refused	-	-	-
+44d5008230190a09f20e3682	T17	right	exists	1	-
+44e4b4d97cbe90cf626c4424	T67	right	visit	-	-
+44f2c9be4fc4e3268e1c8ba0	T04	right	time	1	-
+44fca1429144bd57023476d8	T23	right	time	1	-
+45055dee9d62c2fec5046a84	T07	right	name	-	-
+45128f30bf831e9b55cca497	T19	right	visit	-	-
+45147c4f6c84a8b896ec69ef	T33	wrong	time	1	-
+4556bf5fa6cf416c4f84dfea	T16	right	extreme	-	-
+4562721f05a7c2b2666b8324	T01	refused	-	-	-
+4587dd491b8793e1feba1da6	T01	refused	-	-	-
+45892e6b5af0f6b70b5c1edd	T09	right	visit	-	-
+458ec4c0b0b1086e917fb739	T01	refused	-	-	-
+45b34eeae5d3c8d44b703194	T03	refused	-	-	-
+45b3c545de90501570505db8	T21	right	value	-	-
+45cf63c5e6579e640cddd3b1	T27	refused	-	-	-
+45d38cc2d6126200d9c5ec99	T11	not expressed	-	-	-
+45e27a5adb524da103b1963d	T10	refused	-	-	-
+45e515311022b0e3085d278f	T16	refused	-	-	-
+45fcb3df912430805e7d3f94	T02	refused	-	-	-
+46024bc03077cc1765abf676	T30	refused	-	-	-
+4613c69ff92c982ad6b0c73e	T29	right	value	-	-
+461b2614afff7dfabc033d6e	T14	right	visit	-	-
+461ed0b2f30a1fe2a7aca6e3	T20	right	visit	-	-
+461ff9eeedf5e9452cbf12b2	T25	refused	-	-	-
+462cd9e5980b86409d6557d8	T07	right	name	-	-
+463dff1e23c71f21ca726e31	T04	right	time	1	-
+468732462fc76ffb0eabb559	T36	wrong	visit	-	-
+468c08e2b6a2ad56c3a4b7ce	T35	not expressed	-	-	-
+46943daaedc4da5c2540a50c	T40	wrong	agg	-	0
+46a12514c3bab25439a23710	T14	right	visit	-	-
+46a747d7b9992bd3eae9d736	T44	right	exists	-	-
+46f0cc9294673a19abea3ead	T10	right	extreme	-	-
+470175d0ccd7f8d9a81e4c14	T25	right	exists	1	-
+4710d3c9173e3759cd533b86	T27	refused	-	-	-
+4711376d06c7dea356e7adee	T17	right	exists	-	-
+4711ca09480e8240ce0059df	T13	not translated	-	-	-
+471c207da5409f3275cc20cb	T75	right	exists	1	-
+4724c2961dfc05d2b08ea4be	T25	right	exists	-	-
+472793119170f9c8adb0b84b	T53	refused	-	-	-
+473f0352cd0b38c085ce1628	T37	wrong	change	-	0
+474e88f3f2489ae5e866536c	T29	right	value	1	-
+475d57ff575806d5690ed031	T05	wrong	time	-	-
+4775d3a9d0fb326081985b5e	T36	right	visit	-	-
+479ae3deb06c95266bad80c8	T06	refused	-	-	-
+47a339f3ee10d0098dafc8bd	T34	right	exists	1	-
+47bcce86f3ab85e1c0edd92a	T12	not translated	-	-	-
+47ca8eab856cae1f24914f04	T27	wrong	value	0	1
+47d86d0e205097ff162381f7	T16	refused	-	-	-
+47dbc50e60c6491af7433121	T18	wrong	count	-	-
+47f5715cbbaf2be1e8505994	T16	right	extreme	-	-
+47fa8b1ea8f2a4b9b4e04657	T10	right	extreme	-	-
+4830ab94fb0c437406b08947	T33	wrong	time	1	-
+484f6763a7263dfc6dd3843b	T42	not expressed	-	-	-
+48859a4418a3875bf6082407	T27	wrong	value	0	1
+48965885b40400e08e4d8528	T19	right	visit	-	-
+48b89e86915910878671569f	T32	wrong	change	-	0
+48bc5f792f4ed6f03d3cb9e5	T21	refused	-	-	-
+48d5f819ed7042b8dca4b7e5	T11	not expressed	-	-	-
+48fcb0d1e3395d14eae1e8b2	T76	right	exists	1	-
+49096da9fc4db23df0c9ca94	T43	wrong	compare	-	0
+493ddb9a69efd787e0396f81	T34	refused	-	-	-
+494282796f9c3fdde2f7b727	T33	wrong	time	1	-
+499518ffdd4562209632b0e7	T33	wrong	time	1	-
+499e4f8e7f92658595f68d33	T30	refused	-	-	-
+49a4cd3cf6fcacac9a3bf922	T01	wrong	time	0	-
+49d1bd3a4560ab072f7825a7	T06	right	value	1	-
+4a1dbfdbd15e295406eef0bf	T25	right	exists	1	-
+4a22689b12923d592f28be83	T41	not translated	-	-	-
+4a31a2d75cf6e073cdeef706	T07	wrong	name	-	-
+4a73f78af6f830619516e24b	T01	right	time	-	-
+4a84bbe324a00742f9bdfa52	T38	right	visit	-	-
+4a8bec0e16a11e2197448c3b	T51	not translated	-	-	-
+4aec6b15c63a023c98af9fbd	T16	right	extreme	-	-
+4afe78a50dbf480375c2d614	T13	not translated	-	-	-
+4b0dae2bf00cb70ac501a4d7	T17	refused	-	-	-
+4b10d0fec2f23acab915e3f3	T48	right	count	-	-
+4b57287bb27a24b3ea3db358	T43	wrong	compare	-	0
+4b635ac1325eaf0dd75988d5	T30	right	exists	-	-
+4b72e7b13c37b47053d926d9	T57	not expressed	-	-	-
+4ba1843465e5f775b2a892a8	T15	wrong	name	1	-
+4bb1514c5befb0ece60fdb11	T41	not translated	-	-	-
+4bb969590b7a2c2464c7bb44	T14	right	visit	-	-
+4bcd1b55582a8d4b902af134	T02	right	name	-	-
+4bff1dd96412ee933ce201a2	T14	right	visit	-	-
+4c25e26fad35ddcb5d7e1eb0	T14	right	visit	-	-
+4c5c196bc7d2b79d1ed73ecf	T24	right	exists	-	-
+4c7e73d8e877dda69f26211c	T10	right	extreme	-	-
+4ca27aac7d23ace022562d03	T23	refused	-	-	-
+4cb5de3e5bd12beac4b15b14	T08	wrong	total	1	0
+4ce7e0d7febc6b899fff7a21	T42	wrong	change	-	0
+4d08394da0f7341675850575	T09	right	visit	-	-
+4d0bc94cd3038c80ab777027	T07	right	name	-	-
+4d0cbd90ae58506f9467785f	T23	right	time	-	-
+4d21ff0e9b82a46ea21db1c1	T17	refused	-	-	-
+4d42e61430e34d4e1be887dc	T13	not translated	-	-	-
+4d5c298e863a86919a4a499a	T09	right	visit	-	-
+4d5ceeafba15c9090fc8776b	T04	right	time	1	-
+4d64d12fe14c8c3ed4e3f73f	T34	right	exists	1	-
+4d6effcf91960c4bd023a47c	T41	not translated	-	-	-
+4d79af33c083f4da6c760216	T24	refused	-	-	-
+4d8620a9b634b4449be0b4bd	T07	right	name	-	-
+4db20b840c3b030a56108b21	T04	refused	-	-	-
+4dbad1cc3c3af06c5664a2ad	T20	refused	-	-	-
+4dffe3f7f7770e47d3e5fdc8	T40	refused	-	-	-
+4e2be276b6289a600da28a19	T25	right	exists	1	-
+4e79db3380f81126bc756ee5	T42	wrong	change	-	0
+4e8e76dc6a0595e8d2d83aba	T04	refused	-	-	-
+4e9096d82b904f68fcb8006c	T26	refused	-	-	-
+4e9b234a6ce9fa0007c2e212	T05	wrong	time	-	-
+4ea43bff9e1b8d9f142a816d	T58	not expressed	-	-	-
+4ec0747fdc64218ae8ffc26d	T05	wrong	time	-	-
+4ec3447b9f00804b8d0a3da0	T17	right	exists	1	-
+4ef144ef1e3cc810f42069d1	T01	refused	-	-	-
+4f0abb317b82d6a5f186ef14	T38	right	visit	-	-
+4f390ab9331393d06d9b9595	T42	wrong	change	-	0
+4f40841ba5cc7ce273305a27	T03	right	total	-	-
+4f4a3bef12490dacc3837b15	T41	not translated	-	-	-
+4f618d2298a9d6c65fb3663a	T14	right	visit	-	-
+4f7a1d19e6fadf0e7b619491	T20	refused	-	-	-
+4f90e141b3068b6b2ff3d1a5	T24	right	exists	-	-
+4f945a0ea52625d2facbf443	T26	wrong	agg	-	1
+4fbd4f9863cff8b2fd42e23b	T25	right	exists	1	-
+4fbd8deeeee7c2df137faa1a	T26	not expressed	-	-	-
+4fc4a020a5a905fbea065ca7	T14	right	visit	-	-
+4fd17cfcc175d92c67e22fdb	T16	right	extreme	-	-
+4ff852f95fae6d06622555a4	T28	not expressed	-	-	-
+5005d7619cfd562a1af8ba4e	T09	right	visit	-	-
+50179ff508b40f8259d4eb6e	T15	wrong	name	1	-
+501d7e20f28d6572b7ea2104	T10	right	extreme	-	-
+503c5dc62ab633d813594e59	T15	refused	-	-	-
+5067e04f2073e7595e4a57ad	T04	refused	-	-	-
+506c80f153411922f7967305	T29	right	value	1	-
+5075b95436488f53e5f7976e	T17	refused	-	-	-
+507c98230efbbf1d84008059	T43	right	compare	-	-
+50a2ff309d50e7539213d116	T30	right	exists	-	-
+5103a06a571d43b9da46cda7	T14	refused	-	-	-
+515fbb81432c9872301c377a	T07	refused	-	-	-
+51825ade8dabf4e61477d4d8	T34	refused	-	-	-
+519da8c653b3284432571957	T52	not translated	-	-	-
+519ec63fd6ee4ba4f86c8048	T04	right	time	1	-
+51ab705e6d5e1025e101e735	T29	refused	-	-	-
+51b0ff1fc9bfcd9831928425	T15	refused	-	-	-
+51cdecbb594a8e0b5f169388	T10	not expressed	-	-	-
+51f451ef32c9bcc8c27f43e9	T37	refused	-	-	-
+52132e5911d6dc1ae05dcf5a	T73	refused	-	-	-
+523b2264acf6a8ceaf29d220	T04	right	time	1	-
+523f9419c20f37e75f17f229	T03	refused	-	-	-
+524208cb99d72ea26c67c3f9	T38	right	visit	-	-
+5255f208c2e8f59e3a5737fd	T07	refused	-	-	-
+528d495934e0aadbd47ad1b6	T23	right	time	1	-
+52c6c669438001d194f1c9a8	T63	refused	-	-	-
+52e1920bba1dc62e51feb58b	T18	refused	-	-	-
+52f3a2c6b4d044c06fd15131	T15	wrong	name	1	-
+52f6bc8e9873cce45456c38e	T39	right	gender	1	-
+5301d3f2ee9055f024af59a4	T11	not expressed	-	-	-
+531895a8f6c3cd6a5748843b	T11	not expressed	-	-	-
+5330e3cf45faedb3477005e6	T08	refused	-	-	-
+53388f93019e894471f1753a	T31	right	exists	1	-
+535fa7171aca46e1fa19b72d	T07	wrong	name	-	-
+53761ebb18ac5c642c4f2006	T01	right	time	1	-
+538445bd77fd441ff8085f91	T16	right	extreme	-	-
+53ad3791f3c9399dbc8de0c3	T14	right	visit	-	-
+53b8eec71a9ed17879d3e723	T10	right	extreme	-	-
+53c2c01705d8513ebac151eb	T03	wrong	total	-	0
+54234a211c3fb7360ae4e161	T21	right	value	-	-
+54258b49d9028f2fcc83e6d8	T08	right	total	1	-
+5436413908d5e902536630e8	T15	wrong	name	1	-
+5437dceb1f465a249b318f40	T55	not expressed	-	-	-
+543a7a730e5752f6d23804e0	T25	refused	-	-	-
+545a6730c778873c467d8235	T41	not translated	-	-	-
+546a49550415320fbb9316ad	T05	wrong	time	-	-
+5487ee77cca76c582ae0fd80	T06	right	value	-	-
+548efe4af132f8b95bf61624	T43	wrong	compare	-	0
+5498f998fad51770de8a3567	T34	right	exists	1	-
+54ab42240e681be312ba36be	T02	right	name	-	-
+54b2b03726835ece7168728e	T09	right	visit	-	-
+54ed73ce298076765282857a	T10	refused	-	-	-
+54f536c0e9bc497653648fa1	T32	wrong	change	-	0
+55005268f132ecb83abd1166	T29	right	value	1	-
+550a6a2fb0ecbf40e74fdb86	T06	right	value	1	-
+55106da0f8f7722ca97968ca	T23	right	time	1	-
+552b047a4b16894db1150381	T33	refused	-	-	-
+55351822938c1ebf04f6ef79	T14	right	visit	-	-
+5542edc6eab94af30e250d96	T07	wrong	name	-	-
+555c677326428762a09481c7	T24	right	exists	-	-
+55734b9319f9dd143aa308ee	T35	not expressed	-	-	-
+5584a484b396e900b09a1ff9	T20	right	visit	-	-
+559cabbd94ac4b49afae49bd	T37	wrong	change	-	0
+55d4903b176bcfa711e73e0f	T25	right	exists	1	-
+55f66285eac844245d46c2a6	T09	right	visit	-	-
+55fe6d305b76e501677eed35	T15	wrong	name	1	-
+5614cf0da6a6dc8d7f53e2e4	T40	right	agg	-	-
+563951219388e9d8f1ba0f30	T35	not expressed	-	-	-
+565bd442b074a6efca2e0887	T16	refused	-	-	-
+568a32b005438f0d65d4f758	T23	right	time	-	-
+56919090958387812584e77a	T30	right	exists	-	-
+569bfe18989623d3f5c6678a	T38	right	visit	-	-
+56ca21bbb266b349bca3f6e5	T33	wrong	time	1	-
+56cc41f276a6e10711d396f4	T33	wrong	time	1	-
+56eab13d0583a58c43247431	T18	wrong	count	-	-
+571b776d0c624ec21b51af31	T41	not translated	-	-	-
+571c7531441ce4b75b1fe333	T02	right	name	-	-
+573ae8f84da94b97d13dd488	T40	refused	-	-	-
+5750149e3e7fafb11a1a5090	T28	not expressed	-	-	-
+5768d20678cf5c0dad75054a	T08	refused	-	-	-
+576e916cf4beca47606878ba	T23	refused	-	-	-
+577572963a504b16ab2aced7	T08	right	total	1	-
+5780c98a714da7aa7512b363	T17	right	exists	-	-
+57c595ed27d732fb9989f76d	T42	wrong	change	-	0
+57db051f5e8f25c8927f61ad	T19	right	visit	-	-
+57e26730a40f2a68869265ef	T31	right	exists	1	-
+57ee9b35377fe295adfbf9c1	T29	right	value	1	-
+58036fbf344f61c449c588f0	T19	right	visit	-	-
+580f56a66f7626bbcd078c21	T41	not translated	-	-	-
+5852e743e53e91715cff50d3	T14	right	visit	-	-
+5861ef095f4c08ad236ab8c5	T18	wrong	count	-	-
+586ca890e966f98f077187c9	T26	refused	-	-	-
+588567d3a7f9d7e575cf5435	T06	right	value	1	-
+5886a94103455554061fb16a	T03	refused	-	-	-
+58a17f0e9f1fb5701047c022	T20	refused	-	-	-
+58a8117dba6b4ae43b573d05	T75	right	exists	1	-
+58dca5f1f34e6a0994b147eb	T01	right	time	1	-
+58f0822239c07b746c5df6fc	T04	right	time	1	-
+590d8305084857287efef413	T29	right	value	-	-
+5933a57b83835c59ed518dbf	T06	right	value	-	-
+5969b3f1a95b57d848d81e86	T13	not translated	-	-	-
+59db7aeb6bea824b6c800d5e	T16	right	extreme	-	-
+59ecedfe8f2703a51503c566	T15	wrong	name	1	-
+59f57cae084573bb29dadab2	T20	right	visit	-	-
+5a5f7cbc98a80e1a4f6e3b31	T03	wrong	total	-	0
+5a5fd081d30e9927c3c6dad4	T68	refused	-	-	-
+5a67eba88dd963170a026d15	T03	right	total	-	-
+5a7a92c1e36cc66dc5a226ab	T06	right	value	-	-
+5a89407a39c4cd1be3abc4f2	T40	wrong	agg	-	0
+5a9d2f417f6b862c0b7366e8	T29	right	value	1	-
+5ad0b756f0eced9a61f3f0e2	T32	not translated	-	-	-
+5ad1c0bd8c724486755abcd6	T38	right	visit	-	-
+5ae7505a2520a19129c81edd	T37	refused	-	-	-
+5ae9eba9c11262b3bc8961b7	T32	wrong	change	-	0
+5af27171b0a97add7aee4ea6	T03	right	total	-	-
+5b31e1e9fd15d53ccceb7195	T31	right	exists	1	-
+5b550bcb1829cb627ed0e4b7	T07	wrong	name	-	-
+5b70769cdf8e342b6b7432c8	T29	right	value	-	-
+5b78e15830003c4050414093	T44	right	exists	-	-
+5b8ab7986b30db4c19fb1088	T30	right	exists	-	-
+5bb6c677596960ca463e9a0c	T02	right	name	-	-
+5bdb71007a2f5b2c33e4bd71	T13	not translated	-	-	-
+5bf08c9869d070204f3790e2	T05	right	time	-	-
+5bfa45301dea4f2fbecbb26b	T27	refused	-	-	-
+5bfa8dfb474aab488d477069	T25	right	exists	1	-
+5c0ef35bdd581b7068ef254e	T10	right	extreme	-	-
+5c292b2eff5ea33b4c5658b2	T22	refused	-	-	-
+5c2b95425f850cf9aee654aa	T57	not expressed	-	-	-
+5c365a198595d213cd5d103a	T17	right	exists	1	-
+5c3f52d548353aad5447d804	T06	right	value	1	-
+5c5679626e1a978f60f24793	T37	wrong	change	-	0
+5c5d37eab2cf65bcaafade09	T48	right	count	1	-
+5c8ae752cc0cbe2cb6d28a89	T08	refused	-	-	-
+5cbd34f92a55a8e7c2f987ce	T28	not expressed	-	-	-
+5cccb67414afa9206d2624db	T22	refused	-	-	-
+5cce095f827f40e0736c9405	T18	refused	-	-	-
+5cd6bddbc341bdc7d39bab2f	T33	wrong	time	-	-
+5cf885d109f3f215844f994e	T35	not expressed	-	-	-
+5cf893b312b240832f404b18	T22	right	total	1	-
+5d1a36d000cf036649466742	T03	wrong	total	-	0
+5d31a8336f838e5062d60d2d	T25	right	exists	1	-
+5d325bcbd050d7d6eabfcab9	T31	right	exists	1	-
+5d3b63e510deecde492912dc	T15	wrong	name	1	-
+5d5185c385123b16a09f65af	T24	right	exists	-	-
+5d5a07118525dfe5b79a0611	T17	right	exists	1	-
+5d5d324fca23706de226e43a	T07	right	name	-	-
+5d7c5f7770c961d7c84c8499	T10	wrong	extreme	-	1
+5d890144fe08088c541a7324	T07	refused	-	-	-
+5da552e4bce7844817e8e4ec	T09	right	visit	-	-
+5da6b605b949e3c4c068537e	T04	right	time	1	-
+5db87efd687aa472406c44c6	T24	refused	-	-	-
+5defc394d5a39a4bee811cf5	T43	wrong	compare	-	0
+5e120295af4004e7fa588d2f	T03	right	total	-	-
+5e1e03c6f5228f110a137a50	T19	refused	-	-	-
+5e2dc38de1c3863efdd5f7b6	T06	right	value	1	-
+5e33fcec4342525311fca4cc	T01	not expressed	-	-	-
+5e3559038c113cb814682141	T37	refused	-	-	-
+5e6f873f02b4c4a0d2ee764a	T02	right	name	-	-
+5e93d590379eb00b3a76b6aa	T05	refused	-	-	-
+5ebecd683c34753383eaaa76	T07	wrong	name	-	-
+5ec192bf57a5dff7718502ec	T14	right	visit	-	-
+5ec73b90a9326c7868163c73	T05	refused	-	-	-
+5edb9312f6f7f742fcdce8fc	T34	right	exists	1	-
+5f14e8eaef40b6633ce2e6dc	T36	refused	-	-	-
+5f192a749e3dc5e91eff2fd7	T12	not expressed	-	-	-
+5f397d9337e3f7c527ae89c4	T37	wrong	change	-	0
+5f4091b20b6ccfd4e72a8f1f	T39	right	gender	1	-
+5f932af6bf46cd7718dfafc4	T06	right	value	1	-
+5fac6ea9a02d544397cb54fe	T24	right	exists	-	-
+5fb21a95a15d64c85db2fed8	T18	wrong	count	-	-
+5fb41130df29e6ca3349cd41	T32	wrong	change	-	0
+6012b1badcebf4d12139de0e	T08	wrong	total	1	0
+601558b753933c463ad3089a	T53	not expressed	-	-	-
+6033e2bfc3a0657f188b7149	T15	right	name	1	-
+605dc49bacfb0b462cf31880	T30	right	exists	-	-
+6065fc09f8cb8ae10fb76e62	T38	right	visit	-	-
+6088d9d109938b6b36160f41	T27	right	value	1	-
+609e844629d62f94381a53ef	T66	right	visit	-	-
+60c25b9b360a4037bd94de94	T16	refused	-	-	-
+60ea85db45d1ad1ad72cf62a	T34	right	exists	1	-
+60eba7103445142138d17aea	T06	refused	-	-	-
+60f8d59c27fe673230ac2a83	T36	right	visit	-	-
+612351f75cf9c16873706c46	T08	right	total	1	-
+6138410041007bba41d241af	T23	refused	-	-	-
+613a190f2257871bd0c6a395	T37	refused	-	-	-
+617a17c6fecd772da2fb9fb1	T09	right	visit	-	-
+617b9e75f3c58dee20062f3c	T16	right	extreme	-	-
+617d9b7140ffa467be53e5b8	T12	not expressed	-	-	-
+618d392ae43e6fe30006328e	T16	right	extreme	-	-
+61b15d7e2318959ccf6194ba	T29	right	value	1	-
+61d45a73e8a0469f9bf963be	T39	refused	-	-	-
+61d76023e4eecb1aac307c96	T19	right	visit	-	-
+61dc7e082e6c06af309663c7	T10	right	extreme	-	-
+61f764dd9a145b1cc50e9c25	T21	right	value	-	-
+61f9f600cf87c85106cb2efd	T30	right	exists	-	-
+62062f47a37fdbe9d1c27aaa	T31	right	exists	-	-
+6208d84a6a16f8ac2b720298	T35	not expressed	-	-	-
+620fed67edcc618c82c9bb68	T11	not expressed	-	-	-
+62161016f653e9cf862c97dd	T23	right	time	1	-
+6232ae4db195276a3e324143	T17	right	exists	1	-
+6236365bb1b1dab256878dbe	T24	right	exists	-	-
+623a4a91b019a3f07aa9fbb9	T41	not translated	-	-	-
+623f6b6f64fea20e0be94ac5	T04	right	time	1	-
+62458787b60bd28c2b337541	T05	refused	-	-	-
+6246ddb668aaa2fe1adb0353	T35	not expressed	-	-	-
+6247e4ff884d2882517e9fa9	T21	right	value	-	-
+62547959e3baf6a4703c5fbb	T35	not expressed	-	-	-
+6256d1fb1cd3aeaba0eb11a8	T24	right	exists	-	-
+6260379332c5d91d2221013d	T21	right	value	-	-
+627069dc134dd25c3ddbbb5a	T02	right	name	-	-
+6277e9a8851e3c1a4ad9cd6e	T28	not expressed	-	-	-
+62984005cb4a2bebf693573b	T04	right	time	1	-
+62ce1e3f90c3aa7b3c7ffd03	T08	wrong	total	1	0
+62e57b2d710776dc9693105a	T03	right	total	-	-
+631830633e3ef0505c85ca98	T18	wrong	count	-	-
+631f6c7b12fe0e5f5fad366d	T44	right	exists	1	-
+632459fd456c31f024bdf938	T19	right	visit	-	-
+63359ce4687532a538d1238d	T29	right	value	1	-
+6336898e3861f505fd6e2a25	T55	not expressed	-	-	-
+633d7843ff15021b4c6b6ac9	T61	not translated	-	-	-
+63677b75a5d720c6cc3d41f2	T03	right	total	-	-
+6375d8b399f74f248505155f	T48	not expressed	-	-	-
+6381c60f67186bd31083fcdf	T36	wrong	visit	-	-
+6388862788004bf9b1e4345a	T33	wrong	time	1	-
+63b6c9677e2f1cde57d31e73	T37	wrong	change	-	0
+63d12a773f7455c04714cb1e	T39	right	gender	1	-
+63dc3947dde2cd40f4b0c364	T03	wrong	total	-	0
+63e4dddc1461b7b4506f3036	T21	right	value	-	-
+6403ade93013ea7eb291be96	T32	right	change	-	-
+643390539a60fbe52d9fc05a	T45	right	visit	-	-
+644187bf34aa3678b61cb3f5	T41	not translated	-	-	-
+644f9d16a15d38b492e0d147	T30	right	exists	-	-
+6460cd5a26ffc1b6bcc56a55	T03	wrong	total	-	0
+646dc3c2d9906fbf675e6443	T11	not expressed	-	-	-
+647bc08d18cac6dbda791c42	T05	wrong	time	-	-
+649fd348e56a70012edf8781	T68	right	time	1	-
+64a1ee1c1e25b6f646865939	T36	right	visit	-	-
+64a43632d54bb861d083b284	T19	right	visit	-	-
+64d22396919485e14c973f06	T15	wrong	name	1	-
+64d3df17e06aa81f9ecdc580	T30	not expressed	-	-	-
+64dfb6c9030d4565fdcadb6f	T09	right	visit	-	-
+65209ec4d53fcc5e5cd03c87	T22	refused	-	-	-
+652c13b3ffbd655d3934525f	T03	wrong	total	-	0
+653e63e266f88f5e4752d092	T36	refused	-	-	-
+653ee6598cd92b3382f04431	T30	right	exists	-	-
+6562f562696c0b8ddfd04a29	T20	right	visit	-	-
+658f14f535401c3647d83d50	T12	wrong	compare	-	0
+659e84dd2728a7624246c318	T03	wrong	total	-	0
+65a61f863c5c62e515fe477a	T06	right	value	1	-
+65a768c5a05156a43362b231	T05	wrong	time	-	-
+65b2855ba05f13d02f85adcd	T13	not translated	-	-	-
+65f0a54b0c223f74168d1b02	T35	not expressed	-	-	-
+65f468deef71db0042d17c04	T28	not expressed	-	-	-
+65faa312dd5804c3f1f638f3	T04	right	time	1	-
+661a2833119e979de4228585	T30	refused	-	-	-
+66226330040dffdd0d5fd903	T75	refused	-	-	-
+663817ca2281ed4ca55f52e3	T42	refused	-	-	-
+66415948d667e13324c3969a	T42	wrong	change	-	0
+666412cc886fa97817ea1d59	T06	refused	-	-	-
+666e67f82411b8a3b4b429e7	T20	right	visit	-	-
+666f86f3566bfabb76e587a7	T05	wrong	time	-	-
+6699cff955e99112f866a2d5	T45	refused	-	-	-
+6699dac0cf704c408038528e	T25	right	exists	1	-
+669a0b2733d0accec1a73720	T39	refused	-	-	-
+66efbf3af38673128432f1ca	T35	not expressed	-	-	-
+66f0e9afff14db4b814ca058	T10	right	extreme	-	-
+6716a47fafd5bf2d15dae0e8	T31	right	exists	1	-
+671afd8de1d5bdb9e0151ce2	T09	refused	-	-	-
+672d81cda5b780896726e4f2	T01	right	time	1	-
+675c3bb58c7f84d6c7abcb76	T30	refused	-	-	-
+677aa66bc6c493237c9e78ee	T65	not translated	-	-	-
+67c2dbeaea4791e0feb0a69b	T08	right	total	1	-
+67d324104c936264768323f1	T23	right	time	-	-
+68002865c7084ae451a8b103	T20	right	visit	-	-
+682b7c020d47e07237753b11	T30	right	exists	-	-
+68312cee150a54cd1fa02383	T28	not expressed	-	-	-
+6866d0c0c9db304d897bd1b8	T13	not translated	-	-	-
+687e1ab45a6ab29b54c44861	T01	right	time	-	-
+689684471cdf1a2cea58ca7c	T29	right	value	-	-
+689c016c32621989ea39ef0c	T04	wrong	time	-	-
+68a6646ad90adaa44fe6ddbb	T30	right	exists	-	-
+68abea0b746f09a1730c8a20	T08	refused	-	-	-
+68c085ad9374a9c886e43355	T36	right	visit	-	-
+68e2938f96286a982888a1f6	T62	not expressed	-	-	-
+68f60925ee10fafbe0a043b1	T43	refused	-	-	-
+690cfb24a4808aace8c6a75a	T37	wrong	change	-	0
+692d3013b67039704bfb1551	T08	right	total	1	-
+694ecac71896531f9afc039a	T02	right	name	-	-
+694ef79b1e8ab1b548efa5b3	T34	right	exists	1	-
+69662f679dde3d8d7bc6490c	T32	wrong	change	-	0
+69670441a1821ea09ab84daa	T22	refused	-	-	-
+6971ce16d647c323dc5a6150	T40	right	agg	-	-
+6975f69a4cfb65e6179fba81	T04	right	time	1	-
+69b4dbcc3e05876c15ab3314	T10	right	extreme	-	-
+69c8cd3610b365b38e9dc8fb	T25	right	exists	1	-
+69d6df3a555ac16f922234f9	T15	wrong	name	1	-
+6a0f9787ca51fccbc44a087c	T66	right	visit	-	-
+6a1bd90b69ca958eeb14cef8	T24	right	exists	-	-
+6a3568128f729d82972746f2	T23	wrong	time	1	-
+6a368f5c49fd5add94776985	T27	right	value	1	-
+6a55f374b69cde6051e87af6	T12	wrong	compare	-	0
+6a6f09403ba82cc0aaa73daa	T33	right	time	1	-
+6a7adc80e43e20c9c20e21aa	T13	not translated	-	-	-
+6a7c1eb2cf2a97c8f56e8695	T15	wrong	name	1	-
+6a8ea90422439952b0b95d0a	T18	refused	-	-	-
+6a91b9dd415016e5b1793284	T02	refused	-	-	-
+6ac4cfa978f125a71ca0e9b0	T21	right	value	-	-
+6ad09c06402234bbbe81de49	T01	right	time	1	-
+6aea46a3a6bf0c02fb9bd415	T06	refused	-	-	-
+6affdda52b5c91cdefb3ac90	T12	refused	-	-	-
+6b1fe6a4f18cb1365ffa3764	T37	wrong	change	-	0
+6b3760b9b37e0bb8f9e647f8	T32	wrong	change	-	0
+6b3c9e4d732df9f3eda20c41	T24	right	exists	-	-
+6b48b47dea05709d8dddd909	T12	right	compare	-	-
+6b5b9ccd032dd84eb4439664	T23	right	time	1	-
+6b5cff60f50561310ed8c3c2	T47	right	count	1	-
+6b7a85cc61dd82548ef2f988	T24	refused	-	-	-
+6b87c27e7eaa3734d66015e0	T18	wrong	count	-	-
+6b93b67bb974684b413b3c6a	T08	refused	-	-	-
+6b992edeff1d490c7c58f9d0	T39	right	gender	1	-
+6ba230c3cb949791fde3229f	T03	right	total	-	-
+6bac631eb4407c64590d6679	T07	right	name	-	-
+6bade51b85498f959d6a659c	T29	right	value	1	-
+6bb8d0b3a6e2b6227b56f595	T27	right	value	-	-
+6bffa26dd035a9778fad2e76	T06	right	value	1	-
+6c0364360a42833597617b98	T13	not translated	-	-	-
+6c22bec7e47dc38b30e3f2b9	T01	right	time	1	-
+6c26a6c8707782ccd2a0c56c	T35	not expressed	-	-	-
+6c892975c433bd0b8960e8d5	T03	right	total	-	-
+6cadd9bbd8f4e8547babc4a4	T25	right	exists	1	-
+6cb0d732bdcaaf606d0b499a	T27	right	value	-	-
+6cdbe56001fefce8414c07e1	T20	right	visit	-	-
+6ce32236a45e40ed7a60af77	T33	wrong	time	1	-
+6d14fafef38d93f2e020c386	T48	right	count	-	-
+6d1e9f74415d70381cffcd18	T31	right	exists	1	-
+6d23077db7dbc8321431bf64	T55	not expressed	-	-	-
+6d74cbf5c9fe6defe17b715e	T21	refused	-	-	-
+6d770f5dad11c867295ac4f0	T11	not expressed	-	-	-
+6d8b67dc5b7691af8bcd4937	T05	refused	-	-	-
+6d8c0ea325ed343de1ad7c30	T26	wrong	agg	-	1
+6dc27e0c371f7e5dd9d2a981	T01	refused	-	-	-
+6dcff6961c5881f37f24c90d	T34	right	exists	1	-
+6df8c8add4bde78a73d76071	T73	right	time	-	-
+6e19826cc8478fa8a97d1dee	T10	refused	-	-	-
+6e294cbd69afc45c3375e07d	T44	right	exists	1	-
+6e39fda592a8e6af9e50df9b	T30	refused	-	-	-
+6e40bf924c854c6bb7c3d749	T01	refused	-	-	-
+6e592987e710b1b2fcd180e0	T42	wrong	change	-	0
+6e5cae3a2758b55ff0bbfc87	T51	not translated	-	-	-
+6e78d418898692d8783374c7	T34	right	exists	1	-
+6e7e6e42109e147a8c37d95d	T27	wrong	value	-	1
+6e94c2a9ff1a11c41777ecf8	T21	right	value	-	-
+6eab05aa70724d26ebe7e7c1	T35	not expressed	-	-	-
+6ec318a2ef73df94df5bdcae	T41	not translated	-	-	-
+6ecbe5131fa2235952ed05b9	T01	refused	-	-	-
+6ed7efd8318499e011227c1c	T05	wrong	time	-	-
+6ee64a55e047a6157abffad9	T24	right	exists	-	-
+6f1c6d1e65b0d7b96f895ca2	T32	right	change	-	-
+6f3c178cf388c0f60f63cd4a	T23	right	time	1	-
+6f8551a85f07e537ff14bede	T56	not expressed	-	-	-
+6f8a9ea4d83dea4c52af5a4b	T17	right	exists	-	-
+6f8ec1a440771aa4151d974e	T02	refused	-	-	-
+6f95b08ff006a4983b0050f6	T36	refused	-	-	-
+6f9e8ee2deac4ff0313cfd13	T05	wrong	time	-	-
+6f9ec204cf2995a0808955b7	T17	refused	-	-	-
+6fc987dbdba9f552b5be7f44	T08	right	total	1	-
+6fd5e2805d0a42a23c2787ff	T36	refused	-	-	-
+6fd61e60148bb599c1a2a048	T39	right	gender	1	-
+70280353be78e0850355e08c	T49	right	count	-	-
+70419e78d304638558059cf9	T16	refused	-	-	-
+7041b79655fa30e1c31b1c57	T18	right	count	-	-
+704f14d72d85257a378afe42	T27	right	value	1	-
+70516111809660e05336d719	T04	refused	-	-	-
+7066a7025a2c0442a511c5e1	T06	right	value	1	-
+707f754d71d05322bf6f1082	T33	wrong	time	1	-
+708d239b2f7785ac668db27a	T07	refused	-	-	-
+70935d34cbc96deade5c1b18	T12	refused	-	-	-
+70b43bd19ed867f8f2420003	T20	right	visit	-	-
+70b635d6cbd4d6a5cf0cccfa	T14	right	visit	-	-
+70b7e8f278566e9443f31eaf	T52	not translated	-	-	-
+7101ce2540d2798377dc1ae1	T33	refused	-	-	-
+7109e759c570a654d53e3ee4	T31	right	exists	-	-
+712595edb391862c04d6ec79	T63	right	visit	-	-
+713395a9d49099e4643f0ba9	T04	refused	-	-	-
+7151c86b2f910d26891150a0	T39	right	gender	1	-
+715cc33a6ffeecdcb8a10831	T14	right	visit	-	-
+71621e85a074b2ac8ffc6ace	T11	not expressed	-	-	-
+718c27e2ef2f6d9f2a3210f8	T10	wrong	extreme	-	1
+71b139cfa31f5f0c28ac7223	T04	refused	-	-	-
+71cdc4002dd9037845bd713a	T70	right	time	1	-
+71e9ec4174f7ac09f0636302	T32	right	change	-	-
+71fb7280916537b48dea629f	T19	right	visit	-	-
+72046d186a8821cf81d3fec7	T29	right	value	1	-
+721bfea157a6426f9d055a41	T03	wrong	total	-	0
+725d74abd24c1af33ef5d212	T33	refused	-	-	-
+72666450524051b2095429f8	T43	wrong	compare	-	0
+72692c9fe3d361f082e66556	T02	right	name	-	-
+726a0de52d59010c160bbe92	T26	wrong	agg	-	1
+727a314e82ff330ad11ea76a	T02	right	name	-	-
+727aea1d64b5ba869e4b3dc8	T03	right	total	-	-
+728bd4f1812fb837f2f3ff6b	T27	right	value	1	-
+7299ff6d3a692b4da823bc87	T07	refused	-	-	-
+729c62dcfd9ac11a32a56161	T24	right	exists	-	-
+72a2d6a35e2ba5c873f1a881	T24	refused	-	-	-
+72a6cc827b8581d7058c56f4	T31	right	exists	1	-
+72be988adaa416d79f2d4060	T06	right	value	-	-
+72c22160d0226e69dd0c8407	T44	right	exists	-	-
+72e0ab522c86eeb3cfdf64d1	T16	refused	-	-	-
+72f7cf565eac6853d4a5f4bc	T07	wrong	name	-	-
+72f9afe9d7752f2079ec4df1	T18	wrong	count	-	-
+7329fbf5056c86af263e9033	T22	right	total	1	-
+732aa8afc5a1fa558876a572	T37	right	change	-	-
+732c03e81ef4b688df802e29	T14	right	visit	-	-
+732ddbd8735aa1ef150a5da1	T50	not expressed	-	-	-
+733c21a9f57a3bc179010c01	T11	not expressed	-	-	-
+733f66f03dc1de20e998d218	T21	right	value	-	-
+7344c8361b0e586129656284	T25	right	exists	-	-
+7346582042d3b9bcee31329c	T35	not expressed	-	-	-
+73482639c89e793869246809	T02	refused	-	-	-
+73710b96b938a24a7a5c86d5	T07	right	name	-	-
+73924b9389e02ce45d9e3c48	T69	wrong	time	-	-
+73c5a29239e229c1e3d8d5f1	T06	right	value	1	-
+73df5b035a5cac7c093f1211	T14	right	visit	-	-
+73f7afc22d0bf51b0967f477	T21	wrong	value	-	0
+740f87417b7715602b678286	T17	right	exists	1	-
+741720ef5045654c9099edd9	T56	not expressed	-	-	-
+7418b9331c35714137e940b5	T23	refused	-	-	-
+741e6bfd3ada80120eff4191	T24	right	exists	-	-
+74693de7d313f1576fec3036	T23	wrong	time	1	-
+74800adca8d5382b227f11fc	T01	refused	-	-	-
+74968f3f69d0e352733f0a96	T10	refused	-	-	-
+7499a31689ceddb83308b2d0	T25	right	exists	1	-
+74a38dccf5ce3b494dd37197	T32	refused	-	-	-
+74d3878c8b5bd8025d7a304d	T16	refused	-	-	-
+74d605424dff525f198b0afe	T24	right	exists	-	-
+74eaa2aea6b2bc5d95b46140	T01	right	time	1	-
+74fa66a731eaa7d33a261eba	T14	right	visit	-	-
+750dbf95a8c1c5e4d75ecefe	T19	right	visit	-	-
+75349759bb3df71a7b6f7649	T05	wrong	time	-	-
+7535579b90cfcb61fed1c380	T13	not translated	-	-	-
+754791666185be2763502622	T10	refused	-	-	-
+755568f5da1aa36f192dbdd8	T34	refused	-	-	-
+7559da6b7b189084f45242ea	T20	refused	-	-	-
+75687ea1705bf35f720606d4	T46	refused	-	-	-
+7594a1fd06d38d2b7a869964	T22	right	total	1	-
+7597553ab7e09923b877dd3e	T15	wrong	name	1	-
+75ad6fb522538101f974da54	T25	right	exists	1	-
+75b34f0cc40ad60222a3d432	T36	wrong	visit	-	-
+75cb3e513ae45223b3f00a57	T09	right	visit	-	-
+75dcf661ef83b60c79a0aa34	T43	wrong	compare	-	0
+75f06d4831e589b2c6c537f0	T07	refused	-	-	-
+75f2ab4d9c265d10a7c0876f	T49	wrong	count	-	-
+76247d92b87ae733ddbc1905	T04	refused	-	-	-
+764c1ad18155aabf053779ab	T02	refused	-	-	-
+764c80fc36e53d7964e0f522	T33	wrong	time	1	-
+76752df29fef2ffe6127c97b	T12	refused	-	-	-
+769ea1c5d6c42c47ac9a1735	T12	wrong	compare	-	0
+76a3b26583f61cc00377b6a2	T18	right	count	-	-
+76a9a991435e9dfbb0590490	T04	right	time	1	-
+76ce0be28b35e8726dc606fa	T01	not expressed	-	-	-
+76d64d32df1f5a7f51202106	T17	refused	-	-	-
+76ddecbe56caba3073d76d2d	T49	right	count	-	-
+76de61af821cbfa636cc92fe	T08	refused	-	-	-
+77056748c01969f4cedd4f49	T02	right	name	-	-
+771ae0e7dfa569d1298f749c	T37	not expressed	-	-	-
+77238633972ba57331af47e1	T03	right	total	-	-
+7765d7fe671288bae59a5fa7	T34	right	exists	-	-
+7766442f90d1794d8c97fdfb	T45	refused	-	-	-
+776aa437e8c7772107f91170	T24	right	exists	-	-
+7782eddef35c5010b9b90ac3	T15	right	name	1	-
+779440f275cacfb10aac9cd9	T07	wrong	name	-	-
+77ae0d9711456146d89f58ea	T13	not translated	-	-	-
+77b6bd619a1302c0e9f16e66	T02	refused	-	-	-
+77bf5aa2f4ab92df9d557a77	T02	refused	-	-	-
+77eb3ba985eb3df7b7b03d98	T21	wrong	value	-	0
+77f1caca4c8a38d1fe942703	T12	wrong	compare	-	0
+7809b76d2d7b213240cd949c	T35	not expressed	-	-	-
+781463ec4654dbff8c5df153	T24	wrong	exists	-	-
+7817472ef455fc770676dced	T36	wrong	visit	-	-
+783bda443eb8e764428abb4d	T10	right	extreme	-	-
+785297f1fb8d773e4c4a07e2	T61	not translated	-	-	-
+7866a9173d7aff1bce72d3a6	T15	refused	-	-	-
+78784fbf49277b83517b9dba	T20	right	visit	-	-
+78bac4549cb2e3ad9fa2a04f	T09	refused	-	-	-
+78c1ef777fd6564ef1b1164f	T05	wrong	time	-	-
+78deb17fb4b0f07c1c1b0051	T18	right	count	-	-
+79356e6c9fbb5a33aa5bf030	T08	wrong	total	1	0
+7963b2f32402222a44a74bc2	T20	refused	-	-	-
+79690c25ac2b2e1a3f74269c	T12	not expressed	-	-	-
+797af2b7be25b810c1fa0b00	T38	right	visit	-	-
+7993e77f8701f72acc7a2d5b	T21	wrong	value	-	0
+7995633cbc3e134de24ae114	T35	not expressed	-	-	-
+799e3b8dccd0212e2b71456d	T04	wrong	time	1	-
+79af64ce3260e4d25b227939	T03	wrong	total	-	0
+79cd6dad6ad9f5ff2c2684e6	T15	wrong	name	1	-
+7a1c80e590227785f1b6c6a6	T43	refused	-	-	-
+7a1d975dc39f51887f287327	T39	refused	-	-	-
+7a5650e936855a3fa424dc59	T19	right	visit	-	-
+7a60c2c50fa3345765a83271	T58	not expressed	-	-	-
+7a8719784f36b469832da18e	T39	right	gender	1	-
+7a87b3514162ac542fd54a50	T23	refused	-	-	-
+7a904ffff26972cedcca0166	T08	wrong	total	1	0
+7ab5610ee5258787397017e1	T25	refused	-	-	-
+7ae435e691f248d18ab7bec3	T11	not expressed	-	-	-
+7ae946cb6fe7f5a3cac9bfa8	T73	right	time	1	-
+7ae9d2ebad321231f55eb04c	T34	right	exists	1	-
+7aea773bb0cb8d7705a8afa2	T63	right	visit	-	-
+7aeb94856d35a70807387853	T03	refused	-	-	-
+7af1e69b20b9be325402ee3c	T12	wrong	compare	-	0
+7af68876628a4636df61cbce	T01	refused	-	-	-
+7af6a3a42f264bdbbfb7c37a	T43	not translated	-	-	-
+7b04b1222708b5e1f1411219	T26	wrong	agg	-	0
+7b11c8a07c7b85627d2a9c47	T48	right	count	-	-
+7b18e66852f4386ce57b39c1	T52	not translated	-	-	-
+7b1b135317d758d40c445a0d	T07	refused	-	-	-
+7b241688629b0769f326af90	T34	right	exists	1	-
+7b2aaf2bdc86d0afb00d3cef	T06	refused	-	-	-
+7b4a60c5a197fac6bff1cdf5	T23	refused	-	-	-
+7b5324a4c69137200e0d74e2	T08	refused	-	-	-
+7b673569df3b4b123b597c43	T43	wrong	compare	-	0
+7b67c7a9bff55320d436972c	T17	right	exists	1	-
+7b7e0d370650fe79de5ab188	T40	right	agg	-	-
+7b7f155abcaed396f4e612b6	T02	right	name	-	-
+7b93007f63a2214c1ddc33f7	T24	right	exists	-	-
+7bb4dd3032dd60767f552577	T24	right	exists	-	-
+7bd7e129fb3ef8370555bf1b	T15	wrong	name	-	-
+7bef1a39879d33661976e78e	T23	wrong	time	1	-
+7c03fe01f161036f720f6d7e	T41	not translated	-	-	-
+7c0a9c949c9ec7ff63c270ae	T17	right	exists	1	-
+7c14ad97c239a78381bd7174	T24	right	exists	-	-
+7c1e5985e0e94a843e2c335a	T15	wrong	name	1	-
+7c2ab9c849f250ca7ae3054c	T33	refused	-	-	-
+7c37ccb48483a3d417233092	T12	wrong	compare	-	0
+7c3ea800b2b64cb1b3cf89a4	T02	right	name	-	-
+7c5c504415d7c151349eda86	T23	right	time	1	-
+7c6bef368aa5ba846c186719	T42	wrong	change	-	0
+7c769198cdf2ef06b5f1dab3	T17	right	exists	1	-
+7cbf3d09dcab163910469c88	T13	not translated	-	-	-
+7cee0315da660d7678b612e3	T23	right	time	-	-
+7cefa5cf7a599ae5c96e8eb5	T15	wrong	name	1	-
+7cf6accf1943c04c3021431d	T45	right	visit	-	-
+7cfaf497121871d021a26099	T38	right	visit	-	-
+7d02af05751b72aaed0916cd	T07	wrong	name	-	-
+7d2d2036da24495b7017dd89	T11	not expressed	-	-	-
+7d3d29193e98b64900b4be0a	T63	right	visit	-	-
+7d56993bcf3d2b526fae33a7	T34	right	exists	1	-
+7d5c2f5180cb8edef4ee7d95	T19	right	visit	-	-
+7d5fe035bb44c9237b17dfe5	T30	right	exists	-	-
+7d6cd973b881473d4b309a26	T38	right	visit	-	-
+7d7aee677bb35ba8d39e2a8e	T39	right	gender	1	-
+7d9bd95cb1ec8590bac2746b	T14	right	visit	-	-
+7da203f6a27901736f057b8c	T06	right	value	1	-
+7da9c0a5790b317cead06455	T02	right	name	-	-
+7db7fa4ecb7523dc29380f8c	T21	right	value	-	-
+7dc3347edeff0be3bfeb2b14	T23	right	time	-	-
+7de6019246eb50aa7a443936	T03	right	total	-	-
+7e0d52249e45d956b457e7f7	T06	right	value	-	-
+7e472b43cb7c281ea7ad2326	T24	right	exists	-	-
+7e56a0516c482d121cd99bc1	T41	not translated	-	-	-
+7e5e17dca306a105f47f9bb7	T42	wrong	change	-	0
+7e6b0e29fe9f32760b7fcfc5	T13	not translated	-	-	-
+7e7f2de29fe0d6cf726ecfd4	T45	right	visit	-	-
+7e8d5196747ac83500ed63a2	T09	right	visit	-	-
+7ea5b7b4bc12cad8a4e74fdc	T03	wrong	total	-	0
+7eb920ea8c935405a34f2187	T16	right	extreme	-	-
+7ec0ab7e9f87fb5c34405276	T05	refused	-	-	-
+7ed170e256f209788ad3c985	T41	not translated	-	-	-
+7edc30d3b6fa3b7308ebcd4a	T18	wrong	count	-	-
+7eeda0d4bfae5ffe07de0b9b	T35	not expressed	-	-	-
+7f9576332062c59f8d3332f3	T29	right	value	1	-
+7f9c0eb6e47a6e07284a459d	T25	refused	-	-	-
+7fb6c6e5361721f050111d9f	T22	right	total	1	-
+7fbb236187007480210be707	T31	refused	-	-	-
+7fd1121ddb007a49e5ed2f4c	T37	not translated	-	-	-
+7fd810ebd8c88d468eab802e	T17	right	exists	1	-
+801278f003c473902d05fa06	T22	right	total	1	-
+8022e43f6d6b61363a0e1da2	T22	wrong	total	1	0
+802527c0be8a9149dbd4a8eb	T13	not translated	-	-	-
+804ed378cfb82e9aa6f496dd	T31	right	exists	1	-
+80583d948d18de33fb6987b2	T06	right	value	1	-
+805a7efe25e2ce496220ee26	T36	right	visit	-	-
+807c6c3264c76b6faa008696	T29	right	value	-	-
+809821a4009fe30207a67903	T26	refused	-	-	-
+80d49c51633413262b935409	T04	wrong	time	-	-
+810985919f9d2ed07555c4b0	T04	refused	-	-	-
+8112593e7e23d761e0584c76	T14	right	visit	-	-
+811775f5b19375275b6b4825	T08	right	total	1	-
+8131eb8d99a9ae08b543fab4	T17	right	exists	1	-
+8140c1e65784238caf1362ad	T18	refused	-	-	-
+8146ea91c180f5ff5edacc7d	T10	right	extreme	-	-
+814787a2d9c20960f6b872b9	T20	refused	-	-	-
+814f6690d0bc9410fa12b9f4	T03	wrong	total	-	0
+816890403b923f91deda0dda	T11	not expressed	-	-	-
+8174f666b42de86d7c8231a4	T14	refused	-	-	-
+81852273a5351d699a554177	T21	refused	-	-	-
+81882a684bf6449f672dfca5	T04	right	time	1	-
+8189f1610cb803102103466a	T24	refused	-	-	-
+819c7fee312e5058c9f3296f	T02	refused	-	-	-
+81a5e45699cfa054a335726f	T18	wrong	count	-	-
+81aaa658176632cb934fc8b2	T44	right	exists	1	-
+81b76631822bb19d0aaa0811	T25	right	exists	1	-
+81e40ba71ccb07316db2401c	T16	right	extreme	-	-
+81f790401d1b25c6eebdd607	T03	refused	-	-	-
+8223cedf8e150ea026676246	T15	wrong	name	1	-
+82497b82db1a47d9940db063	T23	right	time	1	-
+8264ca08e450da03c5c58c2a	T09	right	visit	-	-
+8281e9dde4a495faf9a70ae4	T01	refused	-	-	-
+8288ab2fa75b4a191de46940	T18	refused	-	-	-
+828e100d1270a025a702476f	T28	not expressed	-	-	-
+828e19c5d77504383bc65778	T14	right	visit	-	-
+828f43dc5831cb08e5ce4ac8	T05	refused	-	-	-
+82922424bd771f502216cfe8	T01	right	time	1	-
+82b93a79d0dad5db6d3f5918	T45	right	visit	-	-
+82c55832a756019258539f9d	T34	right	exists	1	-
+82d84ee3f00fa576d3b70969	T12	not translated	-	-	-
+82d8a7640bee5ba7059a425f	T09	refused	-	-	-
+82db68532c1fe0fc76c6c017	T19	right	visit	-	-
+82ee3d9b301ac0cf74fc8be8	T61	not translated	-	-	-
+82fed921fe732e9851109fa0	T66	right	visit	-	-
+8325c8b0200f0d5f16e96fd7	T29	refused	-	-	-
+833f3dcc0c1a68ee5c293d02	T44	right	exists	-	-
+8349ae15ee5f76bb723596fb	T32	wrong	change	-	0
+834e30eb03b26e7bd61a9b19	T19	right	visit	-	-
+837051daccd7778c8114f640	T36	wrong	visit	-	-
+837818ce3b6b8d41acc4c4ea	T27	refused	-	-	-
+837a8f55375dcee9e103dbce	T24	right	exists	-	-
+83b456769e420696daed1609	T32	wrong	change	-	0
+83c534985f90fb45936d3f90	T03	refused	-	-	-
+83cc6dc500e1e949c8a26cdc	T43	not translated	-	-	-
+83d85a4fb249a66c71ea4700	T39	right	gender	1	-
+83ee51e6e7fdc992ab579780	T02	refused	-	-	-
+83f52912d78ee9b03c4a66a7	T25	right	exists	-	-
+8444ba22b9c952cf50e50901	T06	refused	-	-	-
+844c677f9eb40b4cc09e828a	T38	right	visit	-	-
+8465e809028d1263318be90f	T42	wrong	change	-	0
+84864ac527ad8527348ec48a	T13	not translated	-	-	-
+848a65292fc28285ffa82551	T08	right	total	1	-
+848f58c164e2f0878c1c9ce1	T17	right	exists	1	-
+8499e24e138f45443a93fa6d	T29	right	value	1	-
+849c73c34b291683b2d24907	T02	refused	-	-	-
+84a492082c7e8112ea7f1544	T23	refused	-	-	-
+84b9e35f62f23089ad08f03e	T32	wrong	change	-	0
+84ba0d560e8d6b40089569b5	T30	right	exists	-	-
+84bfcde2dd95748732f9e8a4	T05	wrong	time	-	-
+84e5d95551d30c43dcfd59af	T25	right	exists	-	-
+84f5dabf19eb4e0fd354fbef	T06	refused	-	-	-
+8521d760a18e114ce1c608b3	T39	right	gender	1	-
+853d39a04eeeedbb0a28a7d6	T37	not translated	-	-	-
+8567ab1c50977e5114c864e1	T01	refused	-	-	-
+8575a4d0318c42ed703a89a1	T30	refused	-	-	-
+8575bf6a21bdfbbe6b80a4ab	T22	refused	-	-	-
+8576dc17a71fd1f052b49898	T31	refused	-	-	-
+857cc6b19c502ce2ba6b66df	T10	refused	-	-	-
+858671065bb8f7d96bf37f64	T36	wrong	visit	-	-
+85c838d478a4f152e0c9879e	T09	refused	-	-	-
+85cf7ff0c55460da32489392	T31	right	exists	1	-
+85d696e2a18d54f7bdd92de8	T01	right	time	1	-
+85e6a823fac4aece9e3933ba	T33	wrong	time	1	-
+8647d1bf21a4ae9c764a0b98	T26	refused	-	-	-
+866f0e3f587b1c8992a48c02	T01	refused	-	-	-
+86741d2d640a5dbbfa5d1036	T27	wrong	value	0	1
+8694ace52a01f31ca53cc69a	T23	wrong	time	1	-
+86aa92cf8b22de77c9f101da	T02	refused	-	-	-
+86e5eb5831ba084a42761fa6	T23	right	time	-	-
+86e644ff0d66b3aee390fc72	T03	right	total	-	-
+86f22514f835be171f0fd68c	T01	refused	-	-	-
+8706d212667c3018e03000a7	T43	wrong	compare	-	0
+870ff7dd4c46ed086c2c0376	T14	right	visit	-	-
+8714a2c8bbdfbe82b744586d	T16	right	extreme	-	-
+871e1ec7efc82f4a5c9d293c	T12	not expressed	-	-	-
+87539c9734c671cc091d67fc	T16	refused	-	-	-
+876f65e64154a3d0ee436ad3	T43	right	compare	-	-
+8777f5505af432365af01179	T37	refused	-	-	-
+878917a494e18bf3082ea4c4	T43	wrong	compare	-	0
+87a08ba4fb163b2b667c4c13	T01	refused	-	-	-
+87a3ea2e67ade278c0c2e7e5	T19	refused	-	-	-
+87cc300179a5fe28e3498b5e	T31	right	exists	1	-
+880392e9b0ba16e0c00356d2	T06	refused	-	-	-
+882e179f26d1d73b14ec8e40	T02	right	name	-	-
+883c4d0f0f9708f99cf278d8	T27	refused	-	-	-
+885642fd5ea14ba51403e397	T33	wrong	time	1	-
+887f1892fedc575d080e8217	T32	not translated	-	-	-
+888957dc10f4451e27bb31eb	T44	right	exists	-	-
+8890920db6fabe97648a1d64	T31	right	exists	1	-
+889ee571402af73523bd702b	T25	refused	-	-	-
+88a650d28643d60da24b7b3f	T64	right	value	-	-
+88a7f40a049ecb037fdb2016	T26	wrong	agg	-	0
+88b0fb242af55f296a52b5d8	T27	wrong	value	0	1
+88ef45f61812b1ec67818a35	T16	right	extreme	-	-
+88feed4e79da04e646ebc129	T07	refused	-	-	-
+892b40885727ac07a5ca1a88	T34	not expressed	-	-	-
+89383745e9cd66ac4837c91f	T02	right	name	-	-
+89541b5a85b5b5b3125bf003	T25	right	exists	-	-
+89880a69f1f260cad697501f	T60	right	visit	-	-
+89a854beb29f40da67997b3c	T06	wrong	value	0	1
+89c2d37bc8253b4bbe4a7c48	T03	refused	-	-	-
+89f4e7daebe9b4f5c0d96263	T26	wrong	agg	-	0
+89f547ad3bff27fb734acf00	T04	refused	-	-	-
+8a0c7a7faca024a1eb4dd993	T59	not expressed	-	-	-
+8a0d9ca8816e2d1ca14e3fca	T07	wrong	name	-	-
+8a165a892467a3f42aa7f482	T70	right	time	1	-
+8a2c412e28bd7e4d00a2c261	T11	not expressed	-	-	-
+8a56f098370ca6af99a28b53	T21	right	value	-	-
+8a5ef0e3b44f9d29e1d8e450	T12	right	compare	-	-
+8a73eab771e03264c24fffde	T06	right	value	1	-
+8a93df214af665f8defd91d1	T32	wrong	change	-	0
+8aff2d41878a4fe47a7284aa	T14	right	visit	-	-
+8b02463508e571bad82c1b76	T27	refused	-	-	-
+8b3bbb2614914b69a0d35d7f	T36	refused	-	-	-
+8b4571147c610648de61a6ab	T06	right	value	1	-
+8b5709aba37b6339722a0855	T26	wrong	agg	-	0
+8b6ecc1e8d51fdbbd657d6be	T09	right	visit	-	-
+8bbc16e7b33ddf49226c0c8e	T21	right	value	-	-
+8bc83605b6ede35754a1e843	T41	not translated	-	-	-
+8bce38cc6e677156d2b90712	T04	wrong	time	-	-
+8bfd5025332346ae9908634c	T08	right	total	1	-
+8bfea1a0b78f2e98d30ee271	T09	right	visit	-	-
+8c1904ba5ce5733337e19e75	T06	right	value	1	-
+8c531cd9b0af5ba949b9fa91	T11	not expressed	-	-	-
+8ce0acf858783aaaafbc6c86	T01	right	time	-	-
+8cf47ff1a1ec5cf642c7ff41	T08	refused	-	-	-
+8cfda20a9826789d8b58747a	T32	wrong	change	-	0
+8d3d64b56c340125f70300f3	T18	wrong	count	-	-
+8d5bb2ecca85dfad41515eb5	T20	right	visit	-	-
+8d73f28463798e2fa6a31b3a	T16	refused	-	-	-
+8db871c52022d633a9f58b11	T18	right	count	-	-
+8dc67c242df7f0e88cce307e	T02	refused	-	-	-
+8dc71388fea9c3fd6452055a	T41	not translated	-	-	-
+8ddf87626d2c76b0babbc0d9	T21	right	value	-	-
+8dea7b9b04a6934cbc300217	T03	right	total	-	-
+8df09dad6578de1a0c901527	T24	right	exists	-	-
+8df120a9e3e8d73de47c1a11	T36	wrong	visit	-	-
+8e181485cf1adc897c3a3e28	T12	right	compare	-	-
+8e22c703d632798f42282434	T21	right	value	-	-
+8e40479dcfc63f5443fa3003	T68	right	time	1	-
+8e476e63901b7be2cdb602f9	T06	refused	-	-	-
+8e706a5e5f4902a5d9824238	T31	right	exists	1	-
+8e96be7df6dd4cc4c1e2a3b4	T28	not expressed	-	-	-
+8e97f8923eae1120693cf379	T12	wrong	compare	-	0
+8f037d1cedf499b333e3a25d	T33	refused	-	-	-
+8f05ca0c74199be8f6803a5c	T11	not expressed	-	-	-
+8f0afd39792dda81827e4464	T32	not translated	-	-	-
+8f13d57ff126b0360f9b38a9	T40	wrong	agg	-	0
+8f1e4140fd54d60a4a21a46e	T07	wrong	name	-	-
+8f44537ed71e3c69bfd87f37	T31	right	exists	1	-
+8f4606909a78a1bbf2992c5c	T29	right	value	-	-
+8f621fd97d1842a4a61410fa	T38	refused	-	-	-
+8f9580ef1cb64c4525680b2f	T14	refused	-	-	-
+8fa8ed75a85186090d9db649	T24	right	exists	-	-
+8fc30d6e91b22c5fbe1a138b	T04	right	time	1	-
+8fe4b6848aa995f8ab0554ae	T25	refused	-	-	-
+8ffeebf80d9e33afb70ec3ec	T28	not expressed	-	-	-
+90029829a3c76198a7de717b	T13	not translated	-	-	-
+9043871db343ad385db09772	T33	wrong	time	1	-
+905bf1d8d8b2ee5cc48396ca	T30	right	exists	-	-
+9068933037510c1817c920bd	T08	right	total	1	-
+9074ac00135a21bec34e6199	T08	wrong	total	1	0
+9078d39386848fe27cef5f31	T10	right	extreme	-	-
+908c6c72c2f860ac928fbaf3	T16	right	extreme	-	-
+909212b3de8ea34ca2c96475	T43	wrong	compare	-	0
+909967a65d2b569fddd45064	T18	wrong	count	-	-
+90b5ca0a939ce91e8678e9e2	T11	not expressed	-	-	-
+90c223d20a0599528657b6d3	T13	not translated	-	-	-
+90eb2c78447a14389410b63f	T54	not expressed	-	-	-
+911bb06c9471e1c057977c81	T07	wrong	name	-	-
+91233f4f7f64dbd5fbd43579	T38	right	visit	-	-
+91509e2b22c1e7959786b337	T10	right	extreme	-	-
+916c297dfa63e76557d57bb8	T53	right	exists	1	-
+9191a69ae68cf1a4e5e3ebba	T01	refused	-	-	-
+91985b654c4167748be8c66b	T20	right	visit	-	-
+919fd2fec23929480d56959a	T42	right	change	-	-
+91a1b7d722fd22c60cb7f9c7	T42	refused	-	-	-
+91afc137c556b8c813b79b2a	T04	right	time	1	-
+91bfc5a70401d51bfca3e0d1	T03	wrong	total	-	0
+91c2a89a059f3c099a994282	T05	right	time	-	-
+91f98b68f8351708b09a3b5f	T09	right	visit	-	-
+922e1796a0883763c0252e8b	T42	wrong	change	-	0
+92360fdf128eef86912196c6	T26	wrong	agg	-	0
+9247b77bedc088fb1beb2f9c	T13	not translated	-	-	-
+9259d15f15a7db0e59aaff9d	T26	wrong	agg	-	0
+92a24aa83e1c66451f13de62	T04	wrong	time	-	-
+92b8f8b9f70e026d369cdfbd	T52	not translated	-	-	-
+92d6c5d899dfa362deb44658	T74	refused	-	-	-
+92de51735371a46e81acc845	T09	right	visit	-	-
+93181a0681785a3fc636f0c0	T19	refused	-	-	-
+933c7c79dce6c6b398e200c9	T30	right	exists	-	-
+934088633430fb5451e8191e	T06	right	value	1	-
+935352db3b3a1d247e88bdc4	T11	not expressed	-	-	-
+935b75442d1b950e70d20b8f	T13	not translated	-	-	-
+93736e989193b9f5bc0fbdff	T40	right	agg	-	-
+9395b479ccae72fb9bd102d3	T72	right	time	1	-
+93a6f19b82de2d952049362e	T33	wrong	time	1	-
+93fdc53c054b08a886a68474	T03	right	total	-	-
+941095e5c2a9df6746e4a383	T32	wrong	change	-	0
+94401d1b08ae71f5ad65ac7b	T08	refused	-	-	-
+9444a73db82e2c64ae8bcdb3	T08	wrong	total	1	0
+94556faa4ba7d0ff0917653d	T04	refused	-	-	-
+9460f94a4daa58493e8ebbed	T15	right	name	1	-
+949e6e0fe8bdf465a1964e73	T36	right	visit	-	-
+94b617e6ff37a625db538e00	T05	right	time	-	-
+94c416e60fecdda4973a6173	T41	not translated	-	-	-
+94c68a26042492f18d7f5c60	T14	refused	-	-	-
+94cd2d4043d712084245bed1	T36	refused	-	-	-
+94d8481d364db4cbd70b366f	T29	refused	-	-	-
+9536521393863e42357a143b	T26	wrong	agg	-	1
+953ded6c199c40900648aa89	T12	right	compare	-	-
+953fa6166e8ed2ab67753af8	T69	wrong	time	-	-
+95475af06738ffe0fb4f1c65	T06	right	value	-	-
+955c6240945fc39d733c8375	T19	right	visit	-	-
+95a628ad73ca8b9a1ccdf74a	T18	wrong	count	-	-
+95b245de3db0ff301118f6ef	T12	wrong	compare	-	0
+95bf452438092fdf90c9955f	T26	right	agg	-	-
+95de1cbfea9cbbf15a57c2e4	T27	wrong	value	0	1
+962c0dd05a16f3d046055b17	T15	wrong	name	1	-
+962f54bae45dac154aceeff8	T14	wrong	visit	-	-
+964217a388912122a2c89866	T26	refused	-	-	-
+9645c89ce0e75ea8d9ab156a	T26	wrong	agg	-	1
+967175d0df47b1226680f9bc	T13	not translated	-	-	-
+96762825c5cbfa3426dc79a2	T12	wrong	compare	-	0
+96a829af0978aeef2a29366b	T12	right	compare	-	-
+96ac404e31dae66aaf3c7df0	T32	wrong	change	-	0
+96b1d3fe1090aafcf5bcc954	T71	right	time	1	-
+96c87d6620403ab5197e010c	T02	refused	-	-	-
+96cf60d6448c822883274a24	T04	right	time	1	-
+9720cb4a260b30525538f8b2	T15	wrong	name	1	-
+97516d1ecb3c025c618fb0ef	T19	right	visit	-	-
+975c987c6333e4a188a0a375	T05	wrong	time	-	-
+977a6055c6232b7e550211d6	T30	right	exists	-	-
+97972bbea1fe2404f8de1b69	T08	refused	-	-	-
+97a564727fd229d0a1d9c3ba	T37	refused	-	-	-
+97a7eba99e8adfa9dfe8aaca	T17	refused	-	-	-
+97aace30ba0ffdefe43a92fd	T19	right	visit	-	-
+97acefe23c241af475dc236d	T25	refused	-	-	-
+97bd7321746aeee64c00043b	T42	wrong	change	-	0
+97d179e16fffa9fb76504042	T12	wrong	compare	-	0
+97d26f029a5f2f8e475529e6	T32	wrong	change	-	0
+97d2fe4c7a06a3344798570f	T20	refused	-	-	-
+97d549d940853218be2a6803	T11	not expressed	-	-	-
+97f99846bf73b8acd7a1318e	T18	refused	-	-	-
+980016183fee2c1f4ae611ae	T34	refused	-	-	-
+98340bd550d51478d6ada232	T08	wrong	total	1	0
+98703366748022f38c396dfa	T32	refused	-	-	-
+98718dac8212efcff4207af5	T03	wrong	total	-	0
+987c4c9f04e411a9be21bae2	T41	not translated	-	-	-
+987c9d2214cdf8dd1eff384d	T03	refused	-	-	-
+988d06c4434babbd7c78a275	T17	refused	-	-	-
+989ff39a5fc2d15ff9d12bef	T39	right	gender	1	-
+98a679829a4f28ba76a5e3dc	T22	refused	-	-	-
+98d4523a1fa9d300734adcb5	T29	refused	-	-	-
+98f2f619a8c325c797be99a3	T15	wrong	name	-	-
+992e5ae1a94aabac75308495	T16	right	extreme	-	-
+99302cc231fc961e9d68c413	T01	right	time	1	-
+9930fa67b91f89cc964e7df3	T08	refused	-	-	-
+9941ca19aa20b45f0d59bc93	T26	wrong	agg	-	1
+99420e9ae112f93bdf6f421a	T18	right	count	-	-
+994ebca608bc1b2f8b1bb1c7	T69	refused	-	-	-
+9957eec4f3658a2214f701c9	T34	right	exists	1	-
+996258522002126afaf5a3c0	T28	not expressed	-	-	-
+99768e192fa0360d8a7cae90	T03	right	total	-	-
+998714278a267519fc47473b	T29	right	value	1	-
+9997157eb5c508f263b4a2b0	T14	right	visit	-	-
+99ba97a4365a81e47395a5e1	T31	right	exists	1	-
+99db8d08ce7c7dc5e23bb2ab	T45	right	visit	-	-
+99e2661e12b6c6e852955ea5	T36	wrong	visit	-	-
+99ec0658e0c4b37ac1798c46	T09	right	visit	-	-
+99fccf1659e27afc7dd17ad2	T22	right	total	1	-
+99ffb7abd20ff1b14fcdae61	T19	right	visit	-	-
+9a022decba9cb56ac65b6689	T31	refused	-	-	-
+9a126c3d410cde7047840e30	T40	wrong	agg	-	0
+9a16562e6c22fbc3ecf55004	T24	right	exists	-	-
+9a53c5a84a90577e106b30ec	T70	right	time	-	-
+9a574ab97db06ee700de7520	T11	not expressed	-	-	-
+9a6863fb555783adad183af6	T34	right	exists	1	-
+9a8ac4df220dc07a83eeae9b	T73	right	time	1	-
+9a8d0a7f72b2f306a779ac82	T45	right	visit	-	-
+9ab8b4d1a143e09289a29059	T26	right	agg	-	-
+9ad2b349b566ce28567c5d6b	T33	refused	-	-	-
+9ae1e99a336fdea068c22d52	T02	wrong	name	-	-
+9ae67f8f87f7be444b601b61	T23	right	time	1	-
+9aff84dfbc8d4cb85bb5267f	T42	wrong	change	-	0
+9b0199c77936ada6960d0213	T15	wrong	name	1	-
+9b39448454fb368c2b7fb229	T06	right	value	-	-
+9b4d962443aad38251f870a8	T16	not expressed	-	-	-
+9b5ab2bf426064b58719cc29	T35	not expressed	-	-	-
+9b71dfdbadbc316c5802b20d	T02	wrong	name	-	-
+9b79fc00bb70e04132ba060c	T46	refused	-	-	-
+9b8533703ff8eab23578f84c	T17	right	exists	1	-
+9b96ce996e808fd4f87d1eee	T22	refused	-	-	-
+9bb095b969e981359c08d126	T31	right	exists	-	-
+9bcb25bfb75bf11f00162db1	T21	wrong	value	-	0
+9c16ed565a5fe37955e8407d	T31	right	exists	1	-
+9c299b7dcbfbd561bf0f6f6b	T04	right	time	1	-
+9c318ab198a0c0e5c19cd4b6	T31	right	exists	-	-
+9c36c694493cc1a4533c0e35	T05	wrong	time	-	-
+9c3e936bd95a10b43339da38	T04	refused	-	-	-
+9c3f5b2ff13b604dcdc88353	T08	right	total	1	-
+9c5f4de218634410a8efb1a9	T38	right	visit	-	-
+9c7986d4a90c81c0aaaf986f	T04	refused	-	-	-
+9c7b53fbe9d379b7315c6ec8	T13	not translated	-	-	-
+9cb9aa60b28077c70929769c	T08	right	total	-	-
+9ccc39b8569c5131efee591e	T30	right	exists	-	-
+9cd37fc842ad70310d54ee58	T29	refused	-	-	-
+9cdee4aaa2811035370a1c86	T28	not expressed	-	-	-
+9d3fa7a1702389bcc1a4904b	T16	refused	-	-	-
+9d58a5b47d175751dafd7e2b	T02	right	name	-	-
+9d5b103ab75bc4e5ec507f0a	T14	right	visit	-	-
+9d71dca8add09e321ec57dd9	T71	right	time	1	-
+9d99fa18449a20ae42392b52	T21	refused	-	-	-
+9db8bd8eeca37c40ce0282d9	T05	wrong	time	-	-
+9db928d9e5f6893e61f4f006	T18	refused	-	-	-
+9de280a78a2a5c2a9872c3b4	T13	not translated	-	-	-
+9e442d16828a578f4b27bb6f	T37	wrong	change	-	0
+9e5c20a2a5d9bd9a11019222	T28	not expressed	-	-	-
+9e64c0910dc58e2ef996f7c0	T09	refused	-	-	-
+9e84a6e731e2b335a972b488	T02	right	name	-	-
+9ea8c0016a33c461c3a77f56	T32	wrong	change	-	0
+9ec14e1d25e50dd996d4e3a7	T16	right	extreme	-	-
+9eda5afbe00ed4d5f058ec11	T04	right	time	1	-
+9f044b75ba284f6e96d21088	T08	right	total	1	-
+9f046b17ea9354be7cebea95	T22	right	total	1	-
+9f0ee496296456e6f48a49a6	T26	right	agg	-	-
+9f35654e31c2a74dccf4e709	T40	refused	-	-	-
+9f59f271601c4130d2301520	T29	refused	-	-	-
+9f7246b3b545ea28dc8ff5ad	T40	right	agg	-	-
+9f9db02efbdc2ea5168b658f	T32	not translated	-	-	-
+9fc0ac6b29d8a361fd6e2512	T32	wrong	change	-	0
+9fd9c725dd075244d0eab9a8	T26	wrong	agg	-	0
+9fec7adf6776835d66f06d90	T15	right	name	1	-
+9fee7ced768b7c2b796af2ce	T37	wrong	change	-	0
+9ff61e95883c730111d063bb	T74	wrong	time	-	-
+a00e9493a4dac3d8a11100c3	T04	refused	-	-	-
+a035bf3a134c3a5f16e7e841	T11	not expressed	-	-	-
+a064cc53a6478ab0d31cb958	T15	wrong	name	1	-
+a07e014b5e2eb6177b5978a3	T29	right	value	1	-
+a07f951288594d0721e53be7	T20	right	visit	-	-
+a087cf65a777e7f24185f1a9	T39	right	gender	1	-
+a08cb35b715a295797129d6f	T54	not expressed	-	-	-
+a0c6ba5a4eba9f8602ca88de	T44	right	exists	-	-
+a0d612dc021f06119cd82641	T16	refused	-	-	-
+a0db7ff03e5bff5fb4b04f91	T07	refused	-	-	-
+a0e105397fe459f9ad540eef	T21	right	value	-	-
+a0fe46cb093192a88d6cf061	T23	right	time	-	-
+a11042428c7092cce5896974	T43	wrong	compare	-	0
+a112ad7cd8202090ededa192	T06	right	value	1	-
+a1218eb18f008a05c5c527e8	T05	wrong	time	-	-
+a124aa7b3370848af7ee0c6b	T29	right	value	1	-
+a12d2706258e7cd94b157f13	T38	refused	-	-	-
+a13bd95a1540c1bc4c4568db	T27	refused	-	-	-
+a13c273dcddfa537845c91d0	T07	right	name	-	-
+a169e91c54eaa5ebbdb895e6	T32	wrong	change	-	0
+a16e5eeb260d3b031762211d	T02	refused	-	-	-
+a178876b3ab67646062e1b51	T35	not expressed	-	-	-
+a19666f04f957b696244b895	T26	wrong	agg	-	1
+a1a26b44387af2430b609395	T08	refused	-	-	-
+a1b0068465d08286b72f7de4	T14	wrong	visit	-	-
+a1db6846c07bdc99c68fda58	T41	not translated	-	-	-
+a1faad0653a8f9dc687564e5	T08	wrong	total	1	0
+a2438ede03e572f4af4fcd58	T32	wrong	change	-	0
+a2556a4a997d1f09c6a72589	T21	refused	-	-	-
+a280ab4c51d6d7b334f1d575	T43	not expressed	-	-	-
+a291e9eb06fbda894cbb7a33	T26	wrong	agg	-	0
+a2a83e230687e10b793748e7	T45	right	visit	-	-
+a2c0369e9e1db224ff7cb590	T02	right	name	-	-
+a2c56aa731442cc35b8f88dc	T05	wrong	time	-	-
+a2cad7bd6649d8cc2f3b637d	T20	right	visit	-	-
+a2de199eb11275f923c798c8	T07	right	name	-	-
+a2f8e369e61f50385ba06afd	T44	right	exists	1	-
+a311fd7b15cb7682fb46dbca	T45	right	visit	-	-
+a342759e5ce55cf378df2630	T20	right	visit	-	-
+a3453842fa6d5f908f2e8c6e	T02	right	name	-	-
+a34a60cc88fbeb47c1d1c41d	T28	not expressed	-	-	-
+a3585e47c9d9845ccde194bf	T17	right	exists	1	-
+a36cdf4e546071a6ffd31158	T09	right	visit	-	-
+a38ecaf9f7fe8c5a81432f27	T28	not expressed	-	-	-
+a39e1668093aab21fc2f126e	T08	right	total	1	-
+a3a2597423bb12f178e4e5b7	T07	refused	-	-	-
+a3b2c1bfc83f38e441791752	T67	right	visit	-	-
+a3bc0d803f5c36757f71d51c	T12	not expressed	-	-	-
+a3ca87a1ecbcd3145068f456	T03	refused	-	-	-
+a3dd56dec5262895f50e89b7	T11	not expressed	-	-	-
+a3fbabc4125bd38ac2aed4db	T24	right	exists	-	-
+a40106b94aad93108e39fdbe	T02	right	name	-	-
+a4067779dc66a630f0290603	T43	wrong	compare	-	0
+a4371b693f24038ad04881c2	T30	right	exists	-	-
+a4601ccbd52ea5048219a13a	T54	not expressed	-	-	-
+a46388d3c77f04af56eb9f4a	T21	wrong	value	-	0
+a491772e3c26b8dfc1137679	T17	right	exists	1	-
+a492bf5968b017604595cb27	T17	right	exists	1	-
+a49efc1cdf3ebbe617aa7d26	T65	not translated	-	-	-
+a4ae3581ae94bfe56b9a4d3e	T17	right	exists	1	-
+a4aeae6cbe8fff13d7e4d651	T08	wrong	total	1	0
+a4b7670404c595bc4689c577	T05	wrong	time	-	-
+a4ca19a5c33291f0beacd6c2	T01	not expressed	-	-	-
+a4ca81eaa8eb676b5fdfee3b	T16	refused	-	-	-
+a4da025718f83d20130260ea	T09	right	visit	-	-
+a4e1867554fe617ae563f780	T22	refused	-	-	-
+a5245904049b7aae3a154666	T30	right	exists	-	-
+a5253b5b458dbf9c057541b0	T66	right	visit	-	-
+a5356c6c205e9f088964bb9a	T24	right	exists	-	-
+a5661f4d9bc983fe089c2f6d	T24	right	exists	-	-
+a5681c4eead8c8b2e1968ab1	T03	refused	-	-	-
+a5a346eb9f19336f14d5a615	T06	right	value	1	-
+a5af87eb9da16c85cfe6ddb7	T41	not translated	-	-	-
+a5e6297c3b4d206acb9998da	T33	refused	-	-	-
+a61da9b50a816c216dab4107	T09	right	visit	-	-
+a62df61b51406f3e15d17418	T15	wrong	name	-	-
+a69440dfa419dc0ff7d88b64	T03	refused	-	-	-
+a69b592f91b063a29a0fb688	T34	right	exists	-	-
+a6b419a3f82d564950633030	T39	refused	-	-	-
+a6cec8e8e6020c8b18e14f57	T24	right	exists	-	-
+a6fc04dbbe1e0ba75ba30f18	T13	not translated	-	-	-
+a718668474f99aed79794a78	T37	refused	-	-	-
+a7391e86f5ef2065e3ea2a57	T44	right	exists	1	-
+a739dee00e50021190bd7f13	T33	wrong	time	-	-
+a7419fe163e1296529d925bc	T13	not translated	-	-	-
+a762ae81d4a2a3d7d99c19e7	T22	right	total	1	-
+a76ac4f3407058b120923fca	T02	right	name	-	-
+a7913ace036061bcf8f67934	T12	wrong	compare	-	0
+a79380b2785aa5ce66c4b881	T68	right	time	1	-
+a8030f14c8d26bf536bbb2e7	T17	right	exists	1	-
+a8572111c6db24cf56d0391e	T12	wrong	compare	-	0
+a86aa0f3bbf78e814aab9af4	T22	right	total	1	-
+a88028190c05dd2074203820	T04	refused	-	-	-
+a8bfb5881309bbc205af6f0e	T26	wrong	agg	-	1
+a8e86dcf95b5f3203f351589	T18	wrong	count	-	-
+a8f04b428e4feaac42d610de	T20	right	visit	-	-
+a8f5c987ca37c40bc1eac5cc	T26	wrong	agg	-	1
+a8feb694e864b90b3695fce8	T14	right	visit	-	-
+a903f7427fcbfe8c1598e7c7	T15	refused	-	-	-
+a96ef9e34778c695552e52c6	T39	right	gender	1	-
+a975cd9e522a7abecfd9d1ff	T28	not expressed	-	-	-
+a991a62ce361a4375831ca50	T68	right	time	-	-
+a9c112441a88402a143e7d68	T01	right	time	-	-
+aa2c37cca4ef58130e2faadd	T22	right	total	1	-
+aa5ad9ebeb0fafd7b1afae6f	T13	not translated	-	-	-
+aaa0dd1684e01424ce21edfd	T73	right	time	1	-
+aad14eeea5e885e1009d3b1e	T31	right	exists	1	-
+ab2159e2914558a41cd56bff	T03	right	total	-	-
+ab28063625f4ba14b3379479	T58	not expressed	-	-	-
+ab2aad38b2169268cce19216	T50	right	exists	-	-
+ab2f0e488953985801236fef	T14	right	visit	-	-
+ab3ab99eb3d4c75a7da40497	T16	right	extreme	-	-
+ab6219b3365eb3a41f89b20b	T18	right	count	-	-
+ab9f098a63937bcf7a768bee	T54	not expressed	-	-	-
+aba2a9f835c596686850b00a	T01	refused	-	-	-
+aba8c9a560d7ec87a020f638	T26	refused	-	-	-
+abd48dc45ba90022382e02c9	T58	not expressed	-	-	-
+abe78de7464f93993da9c600	T11	not expressed	-	-	-
+abf1227f05449e3179b9185d	T31	refused	-	-	-
+abf27942525ea42427bca966	T12	wrong	compare	-	0
+ac19aaffd02ad22588a7a6e7	T12	not expressed	-	-	-
+ac30cc56e20308d54af2b8cd	T16	right	extreme	-	-
+ac3aa786885a117e774dc77c	T37	refused	-	-	-
+ac5dd63a7a7e12dbdb8de9e2	T44	refused	-	-	-
+ac9de4303d9e69514c759992	T13	not translated	-	-	-
+acb8470937bc4a7d0d9b622d	T39	refused	-	-	-
+acc9bade197c3728c67fcdd7	T58	not expressed	-	-	-
+accce2ad12559dd458516192	T22	right	total	-	-
+ad08e146a6e37e3a138c8c78	T02	refused	-	-	-
+ad18efa8d9a3881fbc51b4ea	T13	not translated	-	-	-
+ad2310914d9164e853dba7ed	T22	wrong	total	1	0
+ad25b33f618fbda4463dc6d1	T39	right	gender	1	-
+ad521f49d4f6250463adc2a9	T18	right	count	-	-
+ad7bed12453ee529baf37784	T34	right	exists	1	-
+ad9324e51fa0e24a795cc9c7	T32	refused	-	-	-
+adac729f5e8b6d9ceaf2e454	T14	right	visit	-	-
+adb4dc30adc6acdfe49dc9c0	T43	refused	-	-	-
+adcbe9f6b33c50d6f8540cda	T09	right	visit	-	-
+adead92d438c2cc8419cbb1a	T02	refused	-	-	-
+adf57bf6800cbd7a1bcce75f	T10	right	extreme	-	-
+adfdf07d99e741f927fb639b	T51	not translated	-	-	-
+ae00fe5dbb359a903185aab9	T39	right	gender	1	-
+ae02dd831bcaea6f356e18cb	T72	right	time	1	-
+ae413e6191c531e7f585a405	T24	right	exists	-	-
+ae4b7b569f1122fb6951ca6f	T08	right	total	-	-
+ae5fdb3772ef4280f5cbd7d8	T01	refused	-	-	-
+ae6519f14e5f7700af940f59	T25	right	exists	1	-
+aea39d595c762f58e94e6bc6	T27	wrong	value	0	1
+aed29b51a927aae66b5d4811	T09	right	visit	-	-
+aedafdf56773a3d83e728b07	T35	not expressed	-	-	-
+aee372f28e8cc6e1deeb4d36	T32	refused	-	-	-
+aeeff9dc3dd3312a35c0af6c	T34	right	exists	1	-
+aef4b8676c07216d65074512	T11	not expressed	-	-	-
+aef5e5dbf6c5848167e2f641	T05	right	time	-	-
+aefb5d2e178ea9fa647cd5fe	T31	right	exists	1	-
+af48025f4da1ed8f5c1616e3	T35	not expressed	-	-	-
+af5515bbc62c20e665bfdae3	T12	wrong	compare	-	0
+af65283ac3452f4ee5fa0142	T20	right	visit	-	-
+af6abe939c498f156e856916	T21	wrong	value	-	0
+af707d41fac6dee4c1688787	T33	refused	-	-	-
+af8069263b44e7b3d7b8dee2	T36	wrong	visit	-	-
+af98aa24749ee692f69ef110	T29	right	value	1	-
+b029fa60f795c16ffec2ddf9	T28	not expressed	-	-	-
+b037cad3311b5d427cda5306	T11	not expressed	-	-	-
+b04265d8d305b0cccc5d7d67	T17	right	exists	-	-
+b05a0cc27584db59d2dc4a8b	T63	refused	-	-	-
+b07f1b0cf6f5838302e27ea2	T24	right	exists	-	-
+b08e604b0e398d9225a7e1f0	T16	refused	-	-	-
+b09c1296a97d4f7a4488f11f	T35	not expressed	-	-	-
+b09ed49b64bdf344e14bb1c7	T17	refused	-	-	-
+b0bde5b825a0b0039eb609d0	T01	refused	-	-	-
+b0c1e2c1046cc6dad14ddbe4	T49	refused	-	-	-
+b0e46f47baaef8c5efa0dcdb	T06	refused	-	-	-
+b11b1fc29cb6a59522daeb8d	T44	right	exists	-	-
+b1230a6aa17968195ee8b217	T07	refused	-	-	-
+b14e62dc0fdb8c7bba510c8a	T08	wrong	total	1	0
+b17a81cf82fe8e6f3d0705eb	T26	wrong	agg	-	1
+b180907473d137cd5300bdf3	T14	right	visit	-	-
+b1ea33dff472a7dc8ff3b3ca	T41	not translated	-	-	-
+b1f43697c74666c4701854b3	T54	not expressed	-	-	-
+b20d40188481222bfbb9b02f	T67	right	visit	-	-
+b26e5939c6b846e6073358d5	T18	wrong	count	-	-
+b2aa7e4ded1cb22312719f24	T11	not expressed	-	-	-
+b2c10ed422acd1b5e903bf20	T28	not expressed	-	-	-
+b2d904b2d1f152b67f7b2b51	T06	refused	-	-	-
+b2e898b5d1ad3e826001b202	T13	not translated	-	-	-
+b2f05f5bfed93860e52c33a1	T14	refused	-	-	-
+b2f9b52ce74d61a7d5f2395b	T14	right	visit	-	-
+b3017b420fe13c0d01fb5e63	T17	right	exists	1	-
+b30404be1d0cdffef60e38c6	T23	right	time	1	-
+b357f1cf8213ef5655a20b3b	T66	right	visit	-	-
+b3baba0d3d4a30996c8d7040	T50	refused	-	-	-
+b3c91b713aa0b269e1c13630	T08	refused	-	-	-
+b3d362f74a925702dfbb0a1d	T11	not expressed	-	-	-
+b3f9074de167c69e1b75d061	T17	right	exists	1	-
+b41f33bd6784e344776668f2	T21	refused	-	-	-
+b422362f19ca6957cfa3fb02	T20	right	visit	-	-
+b43b8df345f082e968c0504d	T04	right	time	1	-
+b45fe4ea7ffaf00e84199e79	T43	refused	-	-	-
+b462e1aa1b901782d9358530	T17	right	exists	1	-
+b46dbc1a0b8589b45641e9db	T10	wrong	extreme	-	1
+b47161883d5f7a57232f66b9	T17	wrong	exists	1	-
+b472d5763672be20763ee562	T20	right	visit	-	-
+b472da76f7e2b4d53f38f131	T62	not expressed	-	-	-
+b4c01b9c3a018f29ade4acf5	T05	wrong	time	-	-
+b4cddff0a459aeb457378e32	T19	right	visit	-	-
+b51511a676f74b3a0f868b97	T37	not translated	-	-	-
+b51cf6ccd388a090596b77a3	T09	right	visit	-	-
+b52f4e22cdd27322676517fc	T16	wrong	extreme	-	1
+b53daa3c6e0af875928b6bd7	T11	not expressed	-	-	-
+b562038e8a76b7d15b8694eb	T13	not translated	-	-	-
+b56a14e89ad09be086852b0f	T17	right	exists	1	-
+b57f674a925a484550b4afa9	T01	right	time	-	-
+b594bc62abf53801dd98efe3	T19	right	visit	-	-
+b5aedd087997ec2e10bb6736	T12	wrong	compare	-	0
+b5b17c29fa86af65cfe72d48	T20	right	visit	-	-
+b5b6f1a8e33ce9cea9bd0292	T10	right	extreme	-	-
+b5bfc514c70281b00a67544d	T01	right	time	1	-
+b5ce6c822904c206071d56a5	T11	not expressed	-	-	-
+b5ddccb2652019203e02c96e	T32	wrong	change	-	0
+b5f30bce905a467fe3d9be05	T34	refused	-	-	-
+b60a37507f5ac0a7a99bb5b2	T21	refused	-	-	-
+b60fe48723590c9d8172f6c7	T01	right	time	1	-
+b6207dcfe0579ae33b721201	T10	refused	-	-	-
+b628445609db036ce56787c3	T41	not translated	-	-	-
+b64781d0b4bde8ed18b8cb5d	T28	not expressed	-	-	-
+b65ad812aa58a875e2d64890	T16	right	extreme	-	-
+b669eb9d598ff80ab9e5f8e6	T31	right	exists	1	-
+b66ed8145c0b562f96f32f22	T30	right	exists	-	-
+b6ac0c7fa5f88067047b90e0	T10	right	extreme	-	-
+b6b5724cdad99c96a0d0a001	T04	right	time	1	-
+b6b5cdff0364757e59ebb7a4	T22	right	total	1	-
+b6d57a0c15272dbc69e39fc2	T35	not expressed	-	-	-
+b6d7a34bc707d9209a3f1b63	T11	not expressed	-	-	-
+b6dc114c7f1dd675d8ee88a1	T24	refused	-	-	-
+b6e85f562fb3d32bcc7d415f	T33	refused	-	-	-
+b6ebd9e060d890c353600a6a	T06	right	value	1	-
+b704681115ed8cf6b288919f	T30	right	exists	-	-
+b710f2ea6d630a9c88a40fc2	T07	right	name	-	-
+b71409d570252fbb7bc7ecd0	T08	right	total	1	-
+b71bf47188930e8abb1e562f	T70	right	time	1	-
+b72b79de6cb86da03d64e09c	T44	refused	-	-	-
+b7829190559539b14c91b592	T17	right	exists	1	-
+b789cd80cfb8838ab901d4a4	T44	right	exists	1	-
+b7925774086e29f5d02b778f	T38	right	visit	-	-
+b7b00a485da3ac7c2a9f4f8e	T36	right	visit	-	-
+b7b81b39be99bf34446ee242	T41	not translated	-	-	-
+b7f15ad17e5a4047c43d42e6	T23	refused	-	-	-
+b822a4c44ce54f12b21a2ba9	T34	refused	-	-	-
+b82dba86a4b2a808ab2cef89	T29	right	value	1	-
+b862c7be7085f5768ab9bd66	T16	right	extreme	-	-
+b88e4ef160b32df83a1e6e63	T18	right	count	-	-
+b88f292ca552b0ea6d9929d1	T25	refused	-	-	-
+b8b17acef0f82e15a62e972b	T30	right	exists	-	-
+b8e9b90e80a785175600b2ff	T21	refused	-	-	-
+b8e9f61b8a98b3f23dc93f99	T09	right	visit	-	-
+b8f6fd0f9b950b22019dc5f9	T35	not expressed	-	-	-
+b8fc22b947af56744b197ad0	T45	right	visit	-	-
+b92c083ece2259339c38b5c1	T20	refused	-	-	-
+b947843285099f2f901cf7de	T11	not expressed	-	-	-
+b94c880fccb8435757f8e05b	T14	right	visit	-	-
+b9709f43c5ff64a2dd1b4d47	T01	right	time	-	-
+b9c136c1e1d19649caabdeb4	T58	not expressed	-	-	-
+b9dd894208060adb71afcbfc	T07	wrong	name	-	-
+b9e7f10e8737b4fd67bc29db	T18	wrong	count	-	-
+b9f6116b0b39e50a2fa629e1	T12	wrong	compare	-	0
+ba16c2749e29db98a6103a5f	T05	wrong	time	-	-
+ba5d2c366e08023fec9bfbe5	T18	wrong	count	-	-
+ba7f88a5002e6408a7156eed	T04	refused	-	-	-
+ba85b4185b40acf102f505e5	T05	wrong	time	-	-
+ba93c08f689f2e3af0763012	T19	right	visit	-	-
+babb2410ee949a2d7a609b15	T08	right	total	1	-
+bad209f7f1a2e0361719a243	T31	right	exists	1	-
+bad5c823a031437e5a7ff621	T06	refused	-	-	-
+bae6bdda5b9a9cb808040a25	T37	wrong	change	-	0
+bb0544fc1cbc2ba271291243	T39	right	gender	1	-
+bb12c577d54cdbb658f77087	T05	right	time	-	-
+bb2aaeceb6f9b4fb421cf918	T22	wrong	total	1	0
+bb7840631855547af8253009	T05	wrong	time	-	-
+bb96274f7d0903a6f3ad4e76	T19	right	visit	-	-
+bba49bd752af25f7a63d7766	T36	wrong	visit	-	-
+bba4bfd7b72b61f4f0a2b01a	T25	refused	-	-	-
+bbcd893acd5b02637bedbb4d	T23	right	time	1	-
+bbd3ab3b5e2878e0c7d8dc79	T26	refused	-	-	-
+bbd60fbc1489752c6364f8bf	T06	right	value	-	-
+bbe597ef5bc885d0751caef3	T15	right	name	1	-
+bbef3c6dded10fa7874540f2	T13	not translated	-	-	-
+bc354ef513b2215446177f31	T19	right	visit	-	-
+bc393399923f7dabaa005804	T61	not translated	-	-	-
+bc55adec6e2f148eae8ab156	T13	not translated	-	-	-
+bc7d9cca70c0c64f7dd707af	T03	refused	-	-	-
+bc8eaff8a367f984fb5ce7ab	T02	wrong	name	-	-
+bc98931efa8f80d2a3e2aa4d	T15	wrong	name	0	-
+bca0d0989ef1a590d9a72d9f	T09	right	visit	-	-
+bca12dbeb197151809e62874	T47	right	count	1	-
+bcbe7556b4dbff73f99a68a6	T38	right	visit	-	-
+bccd2741d2ab3570194f6bc7	T07	wrong	name	-	-
+bcda489a731952e657ccee47	T16	refused	-	-	-
+bd0c2e34f79eadadf992f4e2	T36	wrong	visit	-	-
+bd164a06951b24d9fbb32e90	T65	not translated	-	-	-
+bd35ad803e2438c6ada8a6b8	T14	right	visit	-	-
+bd3ba61db07a88f7a5920ac6	T26	wrong	agg	-	0
+bd3f5f6c3bbd8425f3cceaf4	T10	right	extreme	-	-
+bd5f6fd5ab13ce62634ea939	T28	not expressed	-	-	-
+bd64eba2a9801db69c14dd75	T29	refused	-	-	-
+bd799ac5e9eb3fc8ae226402	T13	not translated	-	-	-
+bd8736e59f3b5eb724910a84	T25	right	exists	1	-
+bd928ffb40c6b3f69d82f2da	T64	right	value	1	-
+bdb2fa4bcffae40f48f57a25	T13	not translated	-	-	-
+bdbd2999610d99f0cde120c1	T10	refused	-	-	-
+be0c83bb4816c62c521f4f19	T67	right	visit	-	-
+be1e758721f63febd66af577	T09	right	visit	-	-
+be2ea8ec1974fc0574f2921f	T17	refused	-	-	-
+be4864408d7e9c4cb2d27c8a	T12	wrong	compare	-	0
+be48ba72929ed97720c91848	T10	refused	-	-	-
+be4e133fd657b3c989be8b0b	T35	not expressed	-	-	-
+be808f9b9ff6628170faba78	T34	right	exists	1	-
+be826cd58248f2874aea7651	T14	right	visit	-	-
+be83182a8a89eceb013c4764	T13	not translated	-	-	-
+be8cee5520084fc21550d8bb	T45	right	visit	-	-
+bea830fb10c315727fb3899b	T33	refused	-	-	-
+beba7369b04f1b191db5f12e	T42	not expressed	-	-	-
+bebec164cfe1ff0dced197be	T27	wrong	value	0	1
+bed5da859030d9c461ef882a	T22	wrong	total	1	0
+bede0977c8868b145f17fa5e	T15	wrong	name	1	-
+bee55ba67d6da489306ff469	T60	right	visit	-	-
+bef2c1e139eac11ba6f699ee	T26	right	agg	-	-
+bf0f46e8fb7361b565f0acd6	T08	refused	-	-	-
+bf14cf17da2349955ab8ea66	T29	right	value	1	-
+bf1ccb5ac4a847d66be6bc96	T13	not translated	-	-	-
+bf6f9f9621257cc2c12df1dc	T23	right	time	1	-
+bf8aee434927ad78efbb9c37	T05	wrong	time	-	-
+bf9ce789f4d2ca8fc80ad3e1	T02	refused	-	-	-
+bfa5ac0d983d25c1bae0ffdb	T30	right	exists	-	-
+bfa8588d08b6cab7568a7c34	T33	right	time	1	-
+bfd437d57f4e32153e438f0c	T13	not translated	-	-	-
+bfd7a42fc2f55f570373a0ef	T26	wrong	agg	-	0
+bfda4e34737d0530a461ae0a	T03	right	total	-	-
+bfff3b930069caa7a3444608	T01	right	time	1	-
+c002c7dd1abbdad1014192e2	T40	wrong	agg	-	1
+c0193e5f3d01df8825ae0a53	T51	not translated	-	-	-
+c03885ae374eb4c770e9069a	T23	right	time	-	-
+c03994e0de214c507a8f8002	T65	not translated	-	-	-
+c040519bfaa35e04239eecbd	T20	refused	-	-	-
+c04f16fa062bc81f8c917962	T33	wrong	time	1	-
+c06d5f1b8c8e4396f73f77c8	T69	wrong	time	-	-
+c07d03f18cb3b7eb6a97c463	T22	right	total	1	-
+c07fa4ddf84fc8c4cfd717ab	T03	right	total	-	-
+c09d11621a07d7d859c16278	T16	refused	-	-	-
+c0a87bdad4a3ac34d3210642	T27	wrong	value	0	1
+c0abdf612c0f0fba7baee7ec	T27	right	value	1	-
+c0b00ebc518d168b79f08eb4	T16	right	extreme	-	-
+c0b58eb14940edd013085528	T13	not translated	-	-	-
+c0faf3e95f2c2000bdda5a2e	T28	not expressed	-	-	-
+c0fcaebf5fe4de9b0da7c35c	T03	right	total	-	-
+c1088984666feded19fe629d	T39	right	gender	1	-
+c123e03a1725cd7b860dadff	T28	not expressed	-	-	-
+c15288bf26d6222c25fe91c5	T38	right	visit	-	-
+c1b92eb9d2e4ceedd614efe5	T02	refused	-	-	-
+c1cbfb46dafe04deb682724d	T29	right	value	1	-
+c1ead7f66a477b8a69f1baea	T12	wrong	compare	-	0
+c1f271e8baade40b3d9d4596	T04	right	time	1	-
+c1f369fb99bd717e87c34253	T44	right	exists	-	-
+c1ffcaa8f6eaee005e37aa5d	T33	wrong	time	-	-
+c204f2867fbb32ebf4703865	T18	right	count	-	-
+c205b51f6231b94810bd8849	T05	wrong	time	-	-
+c243f4fb931374310bdb207c	T10	right	extreme	-	-
+c25b681b346061f536aabbe6	T38	right	visit	-	-
+c26a679f2556db96814fe4aa	T15	refused	-	-	-
+c27b7ef096a3a3f132083738	T30	refused	-	-	-
+c2a42482b7f7bf97e37b7a73	T45	right	visit	-	-
+c2ca78801b0bb755ec80903e	T62	not expressed	-	-	-
+c2eca2905474a01bac57fe3d	T06	right	value	-	-
+c30028359953f37651a81962	T45	right	visit	-	-
+c309a617ea1462d56fdac6d2	T15	wrong	name	1	-
+c321346f08463a3979f09efe	T08	right	total	1	-
+c327e43875d95df50f74425e	T10	refused	-	-	-
+c342b5e4b0e92d9e4a863516	T03	right	total	-	-
+c35347e6b1dda9ed6764a067	T06	right	value	1	-
+c35acfb89f468f360b299535	T62	not expressed	-	-	-
+c3771288ef450c465644693b	T02	refused	-	-	-
+c387a4c3a7bc1f1536ae7916	T39	right	gender	1	-
+c395fa8a146f1042784e0d46	T32	wrong	change	-	0
+c3ad5487d2580375d41c2e06	T16	right	extreme	-	-
+c3b19c4c394c0f1b38639a43	T38	right	visit	-	-
+c3b20e163f22e9c64873825c	T01	right	time	1	-
+c3b9775f6f9f3f0a14d7ec29	T21	refused	-	-	-
+c3c3a56dc8cd277bd5826031	T20	right	visit	-	-
+c3ec4bb31cef4c9d976a8b02	T13	not translated	-	-	-
+c3edbb8f5bd0cfd4858c41be	T13	not translated	-	-	-
+c3fd367fdc390db8d0461dff	T01	refused	-	-	-
+c464ddc6ede81a650537c328	T01	right	time	1	-
+c486d3f623a7c682d0051190	T31	right	exists	1	-
+c49e0c36f1c60e8aa2266956	T14	right	visit	-	-
+c4afaf3f596cdc2be83cac17	T11	not expressed	-	-	-
+c4b26c0ae57a5f77fcd0c46d	T24	right	exists	-	-
+c4d75676ab4ff43eaf58b28b	T04	right	time	1	-
+c4e3a7be2d01b9b7351a661d	T40	refused	-	-	-
+c4eba636bd543d4b237a1e3c	T21	right	value	-	-
+c4fbaf36df80d6e9685e37c1	T05	wrong	time	-	-
+c509b3b51764a1c88c5721c0	T09	right	visit	-	-
+c511f734e9fd03e177de1e9c	T52	not translated	-	-	-
+c550bac1aacd2bc72e7e12ab	T36	wrong	visit	-	-
+c56635619ccd4b7ce64652e4	T03	refused	-	-	-
+c566bb57a34d5a1e6092531a	T16	refused	-	-	-
+c58538af9651b0425098d396	T05	right	time	-	-
+c5924167cb9c4a6790f631c5	T03	right	total	-	-
+c5d97a3fa6b67acc42a60f3f	T35	not expressed	-	-	-
+c60ed59c6b7df6bf5fbfa0cf	T11	not expressed	-	-	-
+c62c1e4f5598bb12f5d680d7	T15	wrong	name	1	-
+c639ce3944c3e8b1431b7f0d	T04	wrong	time	-	-
+c642922a8ac294d31682581d	T19	right	visit	-	-
+c66b8f121c0ec0bc328c5dad	T18	wrong	count	-	-
+c67d548b3887ca38058fde7e	T20	right	visit	-	-
+c68bc6d51b04677c09432ee6	T65	not translated	-	-	-
+c68f338d371ce9d209a15844	T02	refused	-	-	-
+c6a7a43a376d92df5f420f3d	T34	right	exists	1	-
+c6af3f026c0e32b6e92878fe	T23	right	time	-	-
+c6b253614a8ea885b3619a02	T64	right	value	1	-
+c6de512d1247fb7333ad1c80	T16	right	extreme	-	-
+c6e32087897377afc707821c	T30	right	exists	-	-
+c6e9f8b7ab342b4f62878e06	T05	wrong	time	-	-
+c6ef8b615b48c60724e2636d	T38	right	visit	-	-
+c70358d01148240eb97f8568	T26	wrong	agg	-	1
+c72069fe9515604ba1be94c3	T26	wrong	agg	-	1
+c72ddd4c729a31793b216593	T26	wrong	agg	-	0
+c73288aeb0cfc184ac029f56	T44	right	exists	-	-
+c73dd80145bee718f2bf509b	T45	right	visit	-	-
+c747e1b668edc722be015e38	T05	refused	-	-	-
+c7a42a6138402a2496be2e3d	T01	wrong	time	0	-
+c7ae2e00343bbb04614217b6	T07	wrong	name	-	-
+c7b252f65de6eab4598bf4ae	T01	refused	-	-	-
+c7fe6ea31f9f71af4dcc0072	T35	not expressed	-	-	-
+c80160c40fe40760c9ce27b2	T10	right	extreme	-	-
+c8111e2baf3638b5ee8951da	T15	right	name	0	-
+c814a79881c8be3a4809fdb9	T28	not expressed	-	-	-
+c8359c96bf05ca8e01953b73	T25	right	exists	1	-
+c8434cc6732c978c99684d40	T25	refused	-	-	-
+c84dfff5f8753a12aab6815f	T13	not translated	-	-	-
+c85d0450240f7e339aaec76c	T34	right	exists	1	-
+c86ef1c99a73bd58d05ad456	T35	not expressed	-	-	-
+c871c7a5d78c361289609381	T07	refused	-	-	-
+c873185bf7745af0b9d816fe	T01	right	time	1	-
+c87fdda7e48ed877eae86d9a	T41	not translated	-	-	-
+c89cf055a5d102b539366869	T35	not expressed	-	-	-
+c8a2241d70df2c163edad761	T06	right	value	1	-
+c8af28411a3f128722567f9e	T25	refused	-	-	-
+c8b66e1569afc7477b2048fb	T02	right	name	-	-
+c8c043eb89e83c83b6beeeb3	T14	right	visit	-	-
+c8c5c2ee11a8da094f25c3bc	T21	right	value	-	-
+c8c821f2bce77aa592def2d7	T51	not translated	-	-	-
+c8edd5309596df31109a68a1	T26	refused	-	-	-
+c916df49979cb247be8c50a6	T08	right	total	1	-
+c921232bb890d4227c27bc79	T19	refused	-	-	-
+c921eab7b5888cd147156703	T16	not expressed	-	-	-
+c9769b44044478c7148aed85	T32	wrong	change	-	0
+c9887571dd618b516d5a3741	T66	right	visit	-	-
+c99300a7ea88ef7b82951b42	T22	refused	-	-	-
+c996bd83ae8f43a3717a6f64	T48	right	count	1	-
+c9d8cdde8cb8a16012cdc065	T02	wrong	name	-	-
+c9f31ddb9aad553f281fb072	T02	right	name	-	-
+c9f7a8db98a61fe956ee074c	T03	wrong	total	-	0
+c9fe1f1b8ec77f4a772615c7	T01	right	time	-	-
+ca4e42b32f0b7c47922fe65e	T31	right	exists	1	-
+caaf86100f832f6892b85b8f	T06	right	value	-	-
+cac51b303e4b48200febb2a0	T08	right	total	1	-
+cada9d0e90575a50cef72fe4	T06	refused	-	-	-
+caf2ed4e7d85cf6d0cba15f8	T39	right	gender	1	-
+cb1a4e3e68a3305cbed774f1	T07	wrong	name	-	-
+cb2576703363b2124ae28f7c	T01	right	time	1	-
+cb29881e7d27f8f23e3a8502	T38	right	visit	-	-
+cb2de03e599b89ef00694c72	T15	right	name	1	-
+cb480ff3c89f74e82be45053	T07	right	name	-	-
+cb4e4e55e551ad021bb55fc0	T16	refused	-	-	-
+cb5bf7d37033da680feb9abe	T19	right	visit	-	-
+cb78a1c0f1fe2f58edc2d283	T12	wrong	compare	-	0
+cba569373f71ae7e9628bf97	T08	wrong	total	1	0
+cbcc848bf46b8605d7a0735d	T39	refused	-	-	-
+cbcdc4db6f2c0f87986c08eb	T10	wrong	extreme	-	1
+cbf01f06a75320ed354d25af	T07	wrong	name	-	-
+cc187d8a2ecb0abb9fd2ff92	T50	right	exists	-	-
+cc1b03b3dc9e12a0e0841326	T20	right	visit	-	-
+cc2d0e8abf70d2897312faf2	T39	right	gender	1	-
+cc30aba23d4b59298a12f192	T39	right	gender	1	-
+cc3323ca987760bede847423	T04	right	time	1	-
+cc4d6ffe4f9c497d114ffb8f	T44	right	exists	1	-
+cc6c86acab499b90014c3eac	T20	right	visit	-	-
+cc7cd55d5065328b8c5164e1	T21	right	value	-	-
+cc8133f15a89f38b3c28c9e9	T13	not translated	-	-	-
+cc8811490b346c0fe68bf66b	T37	refused	-	-	-
+cc8d52ea13df2c173004e53e	T17	right	exists	1	-
+ccedb8f78a6736b132f3b079	T13	not translated	-	-	-
+ccf60f7cf6c692a95a30282b	T14	right	visit	-	-
+ccf873476d02f981c461b5c0	T03	right	total	-	-
+cd1253c3a3d160eab14d31d4	T42	wrong	change	-	0
+cd5489d01e1749510fc86424	T42	wrong	change	-	0
+cd5de61128bf4493b8a116a3	T17	right	exists	1	-
+cd68238c19445383f9469b6b	T43	refused	-	-	-
+cd6cb8495bf452c344f61955	T10	right	extreme	-	-
+cd72a23c76002c4a524a1b61	T38	right	visit	-	-
+cd81a8fa98d2679535f3372d	T19	right	visit	-	-
+cd8edc01787dda933e12fd99	T71	right	time	1	-
+cd9b4dacacdde7494c082761	T19	right	visit	-	-
+cdc697ea9fbefe7b34b817f1	T07	wrong	name	-	-
+cdd34197e0de15595e116b81	T06	refused	-	-	-
+cdeaa55f2c3e7ba95eec9c4a	T10	not expressed	-	-	-
+cdf6333e8b6736879a871a9a	T22	wrong	total	1	0
+ce229386a278fc4dbc3f4f87	T29	refused	-	-	-
+ce3af199fd7438f9504a0ed5	T07	wrong	name	-	-
+ce3edde36063a4aeb5180c6d	T40	wrong	agg	-	0
+ce4f4d6348cd296c4415f38c	T04	right	time	1	-
+ce7b67d7433c0b9c16be0a5f	T12	refused	-	-	-
+ce843fac6f9ff9ab4f1d2dc3	T11	not expressed	-	-	-
+ce863b6ee4d6d50f7003ce48	T23	refused	-	-	-
+ce9d557587a02ef7b5b69000	T10	right	extreme	-	-
+cea5a40f3d9844b4ee58041d	T75	right	exists	1	-
+ceb8581ad32d0000864d6c0b	T27	right	value	1	-
+ceb8a5c222865829ffc00ea9	T16	right	extreme	-	-
+ced75cfc467f5facf66e9200	T30	right	exists	-	-
+cf07a721765b700935e376f5	T42	right	change	-	-
+cf32c8a66e9b2e46a4a073dd	T21	refused	-	-	-
+cf40d706cfc1f0846399ec24	T13	not translated	-	-	-
+cf5d62cfdfa23393641e93c8	T14	right	visit	-	-
+cf6c8c0873569e3fe49b7317	T26	wrong	agg	-	1
+cf75e230ba259301517169ac	T08	right	total	1	-
+cfd20a468254386f9a520dca	T20	refused	-	-	-
+cfd45a15a268ad1a89df54dd	T19	refused	-	-	-
+cfe831c90fd2c89d0116f576	T02	right	name	-	-
+d012dd1a0c9587638828166b	T45	right	visit	-	-
+d016293ab625d79f2dc0ca33	T01	refused	-	-	-
+d048cd029e1afe980ed96d08	T06	right	value	1	-
+d064155c1b69cfe53b508d1e	T12	refused	-	-	-
+d080d1e38919b6a529de708c	T10	refused	-	-	-
+d081d7e2db7e69a70b388b51	T31	right	exists	-	-
+d0821c0025ab0c979c7f89c2	T23	right	time	-	-
+d0be97adb482380a1a57585d	T46	refused	-	-	-
+d0c67568fc6aa214a04e3aaa	T10	wrong	extreme	-	0
+d0de144bda7a040a2f9dfa07	T33	refused	-	-	-
+d1018384915acc94c4043e76	T07	right	name	-	-
+d1054cc1b2ffa4b3b7000b34	T15	wrong	name	1	-
+d11649ef6f1e014d999ead71	T09	right	visit	-	-
+d126628b6dfa7ff021c37cc5	T04	right	time	1	-
+d1296c6e0fcaaa1292187c95	T33	wrong	time	1	-
+d1848715fb9bd76d88e82c49	T06	refused	-	-	-
+d198804fbc8f627ea7a4dd74	T62	not expressed	-	-	-
+d19f3fd4aedf7fd997534d9e	T01	refused	-	-	-
+d1d3935b2877cebd687efc35	T42	refused	-	-	-
+d1fc20ee02b9ce89df2bb4e6	T03	refused	-	-	-
+d2063048958d7402567becbf	T10	wrong	extreme	-	0
+d21ad3ab275f6cb81643201e	T67	right	visit	-	-
+d24509cc1ab0dd341bb53f33	T21	right	value	-	-
+d2664490e75476fb8fcc2c63	T21	right	value	-	-
+d27110d877b8d72776989d66	T19	refused	-	-	-
+d289ae08b9d6d02468d8c8d2	T29	right	value	1	-
+d2926f4a0d345771d9cecb6a	T34	right	exists	1	-
+d2963971f5b061724d770e2c	T23	right	time	-	-
+d2b11a845b1f86d3c1436906	T04	refused	-	-	-
+d2d5d1df9320768cf72754db	T25	right	exists	1	-
+d2d6e834bd7830831783fa05	T11	not expressed	-	-	-
+d2d7d8b52a277ffa44cfb072	T39	right	gender	1	-
+d2edfd01c7ab2bfa13268728	T11	not expressed	-	-	-
+d2eeacdc392b4745759a9da7	T02	refused	-	-	-
+d2f1256d39dcc2e6a1fea9cc	T01	right	time	1	-
+d331061cc248eb79de709879	T44	right	exists	1	-
+d33831f0ec31a6a9c49b16ff	T06	right	value	1	-
+d3693b3ee981749f8a199c7b	T15	refused	-	-	-
+d39e6cca12842e2e3d53b7cd	T64	right	value	1	-
+d3ba4b68ea980852ba7f2f4a	T07	wrong	name	-	-
+d3c7771380374c5d73ffd28f	T22	refused	-	-	-
+d3f0d98539d2e9134a435816	T56	not expressed	-	-	-
+d3f3a4406592054ad20c2093	T33	right	time	1	-
+d4183c39d460be6d47009fdd	T27	wrong	value	0	1
+d4255f4b8d7db34c02b8c1c8	T04	right	time	1	-
+d4677f8cd4b45df639326bef	T19	right	visit	-	-
+d4949e694ea61ec816d403c4	T40	wrong	agg	-	0
+d495fd8395126c8eb2bfc70f	T23	right	time	1	-
+d4a8c8cbd9db88a331e52ca2	T20	right	visit	-	-
+d4b6c0167cad9291a4e1dbec	T12	wrong	compare	-	0
+d4bd03642b6b6c5ff9cd88ac	T40	wrong	agg	-	0
+d4cc44e155d21e53108993c3	T25	refused	-	-	-
+d4efc7e55f28c5602d3467ae	T26	refused	-	-	-
+d4f2dc48d747e43282e99fc7	T74	wrong	time	-	-
+d50ac96f2f625bb2840762bf	T21	right	value	-	-
+d5306618a151094326d339bc	T22	right	total	1	-
+d535c91e21f7926fb37d3dd8	T47	wrong	count	1	-
+d557347f082c26133868efb1	T14	right	visit	-	-
+d57dc0bf4122ea92cbe3fbbf	T05	refused	-	-	-
+d594afe3713d185962186bc5	T13	not translated	-	-	-
+d5968ba9a98b70f548218263	T27	wrong	value	-	1
+d59d0db4be4aa6b37d49b1ef	T41	not translated	-	-	-
+d5e1e8e66d78933ac955b076	T01	refused	-	-	-
+d5f33799e7f8110fd11cd073	T10	right	extreme	-	-
+d60412f228f0e3b6df5b6d8c	T24	right	exists	-	-
+d6121ad75765bc51dceaf4c9	T09	right	visit	-	-
+d624abedfa96e75fb614fc58	T21	wrong	value	-	0
+d6325d5bf0c0e255155bb97d	T19	right	visit	-	-
+d653fc27e70a4eedd39bd936	T03	right	total	-	-
+d66c3f48f55c47d9fb861e1f	T38	right	visit	-	-
+d683e1297440d54816fb0549	T06	right	value	1	-
+d68bcea40377baf01b112ced	T17	refused	-	-	-
+d69a4b8b51374de9e093dde2	T35	not expressed	-	-	-
+d6ab8927156136206a55d8a8	T30	not expressed	-	-	-
+d6be51fd1c5f29f5d9719bec	T32	wrong	change	-	0
+d6c396b04821fd366efe7a49	T28	not expressed	-	-	-
+d6d0cf531ac1d23c6fa0a6b6	T19	right	visit	-	-
+d6dcd3648703a4fe15c42513	T34	right	exists	1	-
+d6ea3d8ed946d219e8c6b546	T09	refused	-	-	-
+d6f34e43fb6592a8c64d3f94	T45	right	visit	-	-
+d704f27fd79c99e4a27f1581	T18	wrong	count	-	-
+d736183a8eb133edc418c730	T35	not expressed	-	-	-
+d738685ff207376b36d479fc	T43	wrong	compare	-	0
+d738acddca870a290c446af4	T65	not translated	-	-	-
+d78eee745ce372a0b010f81a	T04	right	time	1	-
+d792cf5775c1f4e850ffcde0	T29	right	value	1	-
+d7a8e332af537a76ab296df1	T08	right	total	1	-
+d800d11c3e81f4be09d09c2f	T01	refused	-	-	-
+d83c8510ff1184c1d92ff459	T06	refused	-	-	-
+d83e90e0fe19b6017850565d	T39	right	gender	1	-
+d8493e7bf9c18bcd8edb3a40	T02	right	name	-	-
+d86c1530c01a8065fe956df5	T02	right	name	-	-
+d8c4bcdab05c48a114af4957	T08	refused	-	-	-
+d8caee9d95e20089a90e7c8c	T20	right	visit	-	-
+d8cfaf1fb8e89c395bcfc473	T08	refused	-	-	-
+d8eb075e768231338b08ef56	T52	not translated	-	-	-
+d8f365a561e69cca2b2fea83	T27	refused	-	-	-
+d8f6cf3bc53a60de0a9fc811	T04	right	time	1	-
+d90596b35371ba4a84a1a128	T60	right	visit	-	-
+d91a86b3f19888f5557a404a	T17	right	exists	1	-
+d91bb87c28806cef8d1448de	T09	refused	-	-	-
+d936f940a2ec69a598302c7c	T32	wrong	change	-	0
+d939b033b5e6b326580d0570	T11	not expressed	-	-	-
+d9529dbe9af1c4a2f0911379	T17	right	exists	1	-
+d9585c679577af82dd88c509	T18	wrong	count	-	-
+d9cc62f7c052734452299128	T18	refused	-	-	-
+d9de692b97657d92d074c361	T19	right	visit	-	-
+d9f1d82756382ceba0364eb7	T34	right	exists	1	-
+da0d0d0112db58fa527f189f	T47	refused	-	-	-
+da332c7d00584e07d7258bc1	T11	not expressed	-	-	-
+da7b960f34b7f3185ea6d045	T07	wrong	name	-	-
+daad7a245a02c2817e1dab51	T71	refused	-	-	-
+dab078420665e61aa6883a1d	T50	wrong	exists	-	-
+db0814178ef902c3c2b96f95	T36	wrong	visit	-	-
+db0b8e8e0ddcba04c82bb7f0	T06	right	value	1	-
+db1b480d2286ade3469fa410	T37	wrong	change	-	0
+db2e74ae7eb32d3ddbdbe8b2	T29	refused	-	-	-
+db31b23e92a6097f61552803	T31	refused	-	-	-
+db408655e01275e4bcc8c7bc	T39	right	gender	1	-
+db468e7d4e952084d2241b01	T28	not expressed	-	-	-
+db710bbbad258467ce5d73b8	T15	wrong	name	-	-
+db74cd1a2f794e17f35ddec4	T04	right	time	1	-
+db7f20610bfa0be1f5377ba9	T36	right	visit	-	-
+db84c0e7a45cffa783b0950f	T06	right	value	1	-
+db9a6d17c2bdc3d58e519267	T16	refused	-	-	-
+db9cfb9fbfbda61eb399064e	T07	wrong	name	-	-
+db9fb5b609cf5c9785924c0c	T35	not expressed	-	-	-
+dba558e5efd6207a1ad84c29	T12	right	compare	-	-
+dbadc610a502fc0a6c69d44e	T36	wrong	visit	-	-
+dbb471287262410819ef2986	T27	wrong	value	0	1
+dbe29d2282f5b3aed0d011d3	T20	refused	-	-	-
+dbe56779e1a5f940e7fde7f8	T46	refused	-	-	-
+dbf9297a4c1d683faa792fef	T57	not expressed	-	-	-
+dc086ae27c1b78b95332d217	T43	right	compare	-	-
+dc414e02268ef72244d435fd	T12	right	compare	-	-
+dc56faa6ef9caadfd8ca6880	T38	right	visit	-	-
+dc671c0fb18f291e1d417779	T71	right	time	1	-
+dc7482ecedbaea3e549bc140	T37	refused	-	-	-
+dc8216b0660d0fb91f366b9e	T31	right	exists	1	-
+dc9b3236056266b458fff17f	T35	not expressed	-	-	-
+dca7f0863bc05ed189b1b292	T59	not expressed	-	-	-
+dcc6094fae5bc1bb4de3c989	T10	not expressed	-	-	-
+dcd2227eec0068298417064f	T38	right	visit	-	-
+dce18218fbb62e3b07c34441	T44	right	exists	1	-
+dcefbced3548a05ff203d8a9	T19	refused	-	-	-
+dcf9ab0261c9713de6f8dab0	T43	wrong	compare	-	0
+dcfe3d31d256b6f0069568e5	T05	refused	-	-	-
+dcfff42d3b4e18800ea55074	T01	refused	-	-	-
+dd025c270eae097731034a6c	T11	not expressed	-	-	-
+dd2de211b42f9be113f51d60	T39	refused	-	-	-
+dd2f29754291be893cdcffa8	T11	not expressed	-	-	-
+dd637812c5b2444154d1942b	T16	refused	-	-	-
+dd84074c0fd0874c556d0511	T38	right	visit	-	-
+dd880129ab0eb4dc203813f8	T13	not translated	-	-	-
+ddc7e149237d42b52700d717	T06	wrong	value	-	1
+ddf32de215f19f42c2a8ddf6	T22	wrong	total	1	0
+de82a5b21bc173cb82992e90	T11	not expressed	-	-	-
+de871565192e846d9c7ca39a	T17	right	exists	1	-
+dea9a4a3b6415cd9f853cbe4	T03	right	total	-	-
+def1690cfa1cd58ae29ab510	T03	wrong	total	-	0
+df0baa783ad628147be24b1a	T01	right	time	-	-
+df128c1c320ab7a3577dbe3e	T09	right	visit	-	-
+df30afea60a71f1c1b64dfef	T35	not expressed	-	-	-
+df4054d39dfcc41a5f36e76b	T16	refused	-	-	-
+df5256f4811843aaeca939a2	T21	wrong	value	-	0
+df5a3dc1bac62f8679a50e44	T12	right	compare	-	-
+df5a70f5890755916496aef6	T38	right	visit	-	-
+df6d9f1646fc387c7952ce10	T12	wrong	compare	-	0
+df9f9f77da1cf00ef44d4e96	T45	refused	-	-	-
+dfa9c58ea0197508d2682000	T24	right	exists	-	-
+e01675d4835c5611d02521e2	T10	right	extreme	-	-
+e0693814cc896b83b3416d2d	T43	refused	-	-	-
+e0699671e9dc302a776e8354	T20	right	visit	-	-
+e07cb0702bd8c962c980b344	T28	not expressed	-	-	-
+e0bdf1f255574123e3d82ebc	T34	refused	-	-	-
+e0ef594aee8d798aff512963	T22	refused	-	-	-
+e134d64a96cc7940427b44cf	T17	right	exists	-	-
+e152d27a95ebcc62820b1622	T11	not expressed	-	-	-
+e157dcdbd534ede0dfd40a1f	T13	not translated	-	-	-
+e15aa00add2d775e41bd5338	T24	right	exists	-	-
+e198cf387b6b22216a593d12	T08	wrong	total	1	0
+e19b3138fb3b80c47b5d5688	T20	right	visit	-	-
+e19ea171900405ad202eba5f	T61	not translated	-	-	-
+e1a987c52eaba2b8697dbc00	T05	wrong	time	-	-
+e1b0ecc193437991940016e6	T30	right	exists	-	-
+e1bb157131c54de5c76b3a0c	T01	not expressed	-	-	-
+e1c8e8780d98ea2f4d439813	T19	right	visit	-	-
+e1d0b53beabc24ec45e07b2d	T59	not expressed	-	-	-
+e1dd13daac1ecaf666f55bc2	T26	refused	-	-	-
+e1e75ab26d91e343b7b0ea17	T27	wrong	value	-	1
+e1f82dce913d0a344d686dcb	T22	refused	-	-	-
+e219db6bec1a6b0c74699c00	T10	right	extreme	-	-
+e23231367907b1d48afece71	T14	right	visit	-	-
+e238659bcf9847845f0c8f30	T14	right	visit	-	-
+e24e59d7e21364890399468e	T32	not translated	-	-	-
+e27430eb77cfd3fc0183209f	T13	not translated	-	-	-
+e280cc138d720a1fb7cde282	T27	wrong	value	0	1
+e2b25103644606a2debc3586	T05	wrong	time	-	-
+e2cf012f4e5832fab8f5409b	T02	right	name	-	-
+e2e9e3d582524db3f2e7d55a	T02	refused	-	-	-
+e346948b183416231db2bb3c	T19	right	visit	-	-
+e365380a427eb3377fda91fe	T01	refused	-	-	-
+e366e701723a7868b82006d6	T14	right	visit	-	-
+e3732452c0c7cbd80082d35c	T39	right	gender	1	-
+e38192db81eb4aedd18e81f8	T22	refused	-	-	-
+e382d74ae3fcbc0d1ca3a625	T04	right	time	1	-
+e3ef5dc86e154039d7839324	T10	right	extreme	-	-
+e406dc4e0b4d87d40b90a07f	T04	right	time	1	-
+e4373b254aad4b11af3fda65	T71	refused	-	-	-
+e449057b794c66a951ffc20d	T03	refused	-	-	-
+e44cd0b41cda6c3cab6b967e	T35	not expressed	-	-	-
+e44f5a7695147c0b38ec316e	T36	wrong	visit	-	-
+e456aafa65dbfb805ba11016	T01	refused	-	-	-
+e46aecc50872e5e43f5dec8b	T47	right	count	1	-
+e47e7e616f3d5838b2aa30eb	T05	wrong	time	-	-
+e48106054f3e117d2fac314f	T30	right	exists	-	-
+e48b5607cc89f2dc1adfa775	T05	wrong	time	-	-
+e4c2baa72dfc40ca402c8ebc	T43	not expressed	-	-	-
+e4e38f5cdc7fa7972dbcbfcd	T09	right	visit	-	-
+e4f78cd53a4a70e9d10c4eea	T22	refused	-	-	-
+e50069b13140ebddc5f39a48	T28	not expressed	-	-	-
+e5194571023c182470d8d9f8	T01	refused	-	-	-
+e5441310205bb859e8ca31ba	T27	refused	-	-	-
+e55eee58f7de7acb4afa8764	T19	right	visit	-	-
+e56a5abd1ccdf45d55cee224	T33	right	time	1	-
+e57140ff3a3e15a2db33f62d	T42	wrong	change	-	0
+e58ee0e5c472679a4d86b25e	T75	right	exists	1	-
+e595c43f7a0338c543bd80cb	T33	wrong	time	1	-
+e59eccf79830c0ce43f8ca5c	T21	right	value	-	-
+e5b93830a2376294094a1f1b	T21	right	value	-	-
+e5c3587bfbb2d97b71b9e953	T03	right	total	-	-
+e5d7989d4180e49d445f9388	T72	right	time	-	-
+e5e99a0d4249da9d001cf97b	T34	right	exists	1	-
+e60e3b0dd9bb998ce08e850c	T29	right	value	1	-
+e626a72073cf3197a0efbd87	T40	wrong	agg	-	0
+e62cc504176c8533a1e60738	T31	right	exists	1	-
+e630dab0aeb52cb103a0b242	T40	right	agg	-	-
+e63b87cee280daecb46a2af6	T27	wrong	value	0	1
+e65595aa4d0b66d5c6625a99	T09	right	visit	-	-
+e69db8778c92e5eec552f1eb	T45	refused	-	-	-
+e6ab1bc462921776329e8d65	T45	refused	-	-	-
+e6c07526b6246ff9377949ba	T02	right	name	-	-
+e6ffbc5a3950db37fba4014e	T33	refused	-	-	-
+e71e7a24a4702232c71f8271	T01	refused	-	-	-
+e72bc975b9c19bf0df3b5f9f	T10	right	extreme	-	-
+e72c9c21aabd74b3648906ef	T10	right	extreme	-	-
+e73df961ffb6ab9df8d8eeab	T15	wrong	name	-	-
+e741a395203aabb321b46310	T02	right	name	-	-
+e7626ed5099c3df4e2766996	T29	right	value	1	-
+e76832974c5806793c6d4c8a	T11	not expressed	-	-	-
+e799539afbf0b691d6a01724	T16	right	extreme	-	-
+e7aa4b2720464fe5f689b5f0	T09	right	visit	-	-
+e7b0a2fb743b8d418360896e	T22	right	total	-	-
+e7d1fbad4727f90f548eeaae	T37	refused	-	-	-
+e7d42c3433b73b5b7e9bab9a	T25	right	exists	1	-
+e7d4c4eea0ceb55fc4a7b51f	T30	not expressed	-	-	-
+e7fa38bcee63c4dff174564d	T09	right	visit	-	-
+e840f7d25b661f8952fb1eb0	T16	refused	-	-	-
+e8441aac72dc1ce7428bd942	T22	refused	-	-	-
+e86ed01755d7638dbad6517f	T25	refused	-	-	-
+e88b565b3eebfa84d07aba21	T03	wrong	total	-	0
+e8a376ca7f202983221786bd	T28	not expressed	-	-	-
+e93f9ba8d8777339be3240be	T27	refused	-	-	-
+e95fcfa72f1c014d79280732	T21	right	value	-	-
+e96d3b106469bfd953cd2583	T12	wrong	compare	-	0
+e9a36293a5d2d223562338c9	T13	not translated	-	-	-
+e9dd16ce54ed38fae39646d8	T40	wrong	agg	-	1
+e9de88c1ca4e544ff64bd3f9	T11	not expressed	-	-	-
+e9f3ecc3ec11c4b3396e2825	T25	right	exists	1	-
+ea018f554b80d642628c416c	T38	right	visit	-	-
+ea10182ca02a264d05d0a0c6	T03	wrong	total	-	0
+ea31f61daec8ba1d5d9fb9f8	T28	not expressed	-	-	-
+ea34c337ef08f5bb39bce43e	T37	refused	-	-	-
+ea3505754407fd4d8ea5fdd8	T42	wrong	change	-	0
+ea58b388c8e0a4f382814580	T16	refused	-	-	-
+ea6a1b775d7a1387dac35ee2	T06	wrong	value	-	1
+ea764357f7772ceb7cc1de9d	T20	right	visit	-	-
+ea8b16320ebc9e5ee3d92c14	T02	wrong	name	-	-
+ea9a85005a244ffc9f78a09c	T57	not expressed	-	-	-
+eaa2bc139459a0e6de3f0a33	T19	right	visit	-	-
+eac7992d495c881955ae12b8	T25	right	exists	1	-
+eae749337c708ec5697cf97e	T07	refused	-	-	-
+eaf50bee63448bac98063353	T09	right	visit	-	-
+eb20ba71a6257201e3668689	T29	right	value	1	-
+eb2f419e7f09df1b43df8f92	T22	right	total	1	-
+eb588610d7a73daedf0f76c1	T12	wrong	compare	-	0
+eb6a1301664df928ab91d795	T27	wrong	value	0	1
+eb857cd3f9ec24928e8c1674	T01	refused	-	-	-
+eb9fcf1a569a58fe71b1b257	T09	refused	-	-	-
+ebd3a49f285aab80f2f09b02	T09	right	visit	-	-
+ebd6cc5909117f9e521d66c9	T16	right	extreme	-	-
+ebdf09b1cf8d52950fe299a1	T05	refused	-	-	-
+ec01a1e86108eda854c5cd91	T10	right	extreme	-	-
+ec028c849e3b43c508834d3c	T09	refused	-	-	-
+ec318c164a262760140ba3ff	T18	wrong	count	-	-
+ec4e31f512d6319b08a78d92	T08	right	total	1	-
+ec5c2b153da669ee108c8957	T72	refused	-	-	-
+ec6751ca286066dda72e0c84	T30	refused	-	-	-
+ec6cfedc417520a4d86f2365	T30	right	exists	-	-
+ec87b2a66e1ee117d0c97694	T03	wrong	total	-	0
+ec92f2209fc00778cd5a3157	T29	refused	-	-	-
+ec946af2d91d7d53d35312e6	T40	right	agg	-	-
+ec96517b92997f0de9c0bbbe	T41	not translated	-	-	-
+ecaacdc4fbb0dd2635df78f1	T22	refused	-	-	-
+ecbcf154c6dfea64fea97371	T05	refused	-	-	-
+ecd2a10f46954975185155af	T26	wrong	agg	-	1
+ecf8d3921fe7ec039f51e46e	T03	right	total	-	-
+ecfdce415b13a6552ae21b5a	T26	wrong	agg	-	0
+ed4bfebb071d64a0de120838	T03	wrong	total	-	0
+ed7775067dbd67782c081e36	T27	right	value	1	-
+ed782775b12829eac1c6a491	T41	not translated	-	-	-
+ed91e258dd31d6431b37bd91	T07	refused	-	-	-
+ed9a4d3d34a8ae1c9e013631	T05	refused	-	-	-
+eda3c6670454f65cad04f15c	T44	right	exists	1	-
+edaebbb4a2886364c2f5455c	T20	right	visit	-	-
+edb18fda949ab33cd5cd47c8	T12	wrong	compare	-	0
+edcb877560f680ecc90bffc6	T29	right	value	1	-
+edf4e6f3df6825947d302e8e	T01	refused	-	-	-
+ee04db0976616af28ba6a8a5	T08	right	total	1	-
+ee06998b93ca5610c35e7925	T30	not expressed	-	-	-
+ee3ef44107690c988c06c3e4	T13	not translated	-	-	-
+ee59f6b32fc0b17f2e1e888b	T38	right	visit	-	-
+ee69065549df2afefab7aae1	T39	right	gender	1	-
+ee8306d4a542175197a6d200	T26	right	agg	-	-
+ee981ea61809ebc1e0cc8d32	T14	right	visit	-	-
+eea838bba39870d24a4fe781	T22	right	total	1	-
+eeac21ba672f8b7b97fbede4	T33	refused	-	-	-
+eec94693605289856658f678	T28	not expressed	-	-	-
+eed2ec21308a4facd8e30ec6	T10	right	extreme	-	-
+eed5de84751262898d675c22	T32	wrong	change	-	0
+eee4eef5cba60f4be092bcb9	T12	wrong	compare	-	0
+eeeb5ecc1778f72724d0534d	T33	wrong	time	1	-
+eefb26cc5bd74a549f823166	T57	not expressed	-	-	-
+ef005db9fac61254bdbabbe7	T07	wrong	name	-	-
+ef3149b9a35fb04e1492d336	T16	right	extreme	-	-
+ef3f743b0397c2df00366c56	T14	right	visit	-	-
+ef903edb8d2304b433a243cb	T55	not expressed	-	-	-
+ef941c1feaedb7696f5f3fda	T09	refused	-	-	-
+efa49770d1b09991933af299	T20	right	visit	-	-
+efb37b1f8299f18af10b51ec	T42	right	change	-	-
+efc169498c87c222d5b7020b	T04	right	time	1	-
+f020778ee34bfe4318ed4bde	T20	right	visit	-	-
+f03270451ac730c92efdd5b1	T66	right	visit	-	-
+f03742a9f076216fb37d4c2b	T01	right	time	1	-
+f046a738ce962ca3221afcbd	T20	right	visit	-	-
+f04c7d3113bb51fa52b5acf5	T42	right	change	-	-
+f0508cab258d6df36060ea48	T32	right	change	-	-
+f06393ab8b048f69f34b0dd2	T01	right	time	1	-
+f06966c4eb707fc9298cf8ed	T10	right	extreme	-	-
+f0713b333180377cd4e7a5ef	T42	right	change	-	-
+f07f334bbccde1c7406d1f43	T04	refused	-	-	-
+f08251f8b3dd5a479060e87b	T29	refused	-	-	-
+f08654b0c2c58546d18b7efb	T15	refused	-	-	-
+f099406d471ff52b20ae8441	T44	refused	-	-	-
+f0ed8bc2f755ef37eb17af6e	T31	right	exists	-	-
+f0f7a54c7ede3f83d04bd4df	T13	not translated	-	-	-
+f0fa794eb149befc0d010275	T27	wrong	value	0	1
+f11bfe4033fc6ace5d5cf382	T25	right	exists	1	-
+f12b990bb88ff1470ae0fbd2	T36	wrong	visit	-	-
+f1308ea9b8bbc94c5e296e34	T42	not expressed	-	-	-
+f147512eb438041a5186bf3e	T08	refused	-	-	-
+f18a1ffa1752d917bfb094ac	T12	not expressed	-	-	-
+f195f5a0d57e12581afdc61c	T09	right	visit	-	-
+f19baaf7b04bf9e553dd2cbf	T05	wrong	time	-	-
+f1ca5e6021ac2bbdb6b7e7bf	T43	wrong	compare	-	0
+f1cc5fc4c2d7e41e0b9536dd	T15	wrong	name	-	-
+f1dd398aaf1b00d4a562b899	T37	wrong	change	-	0
+f209b8c081219def0ef4ace5	T44	right	exists	-	-
+f224a6e013d318ebe61083f8	T07	refused	-	-	-
+f2265be3b7f96b9827e002f2	T08	wrong	total	1	0
+f22796c3c0a1bd93d011883d	T31	right	exists	1	-
+f2545d14686ea54127cc9c44	T24	right	exists	-	-
+f26956b68a52957757b13e45	T10	wrong	extreme	-	1
+f294c7fe72b5826f97ff068a	T40	right	agg	-	-
+f2be9084ce59ddbf5372d16a	T13	not translated	-	-	-
+f2d594c951cd6c02275e0a17	T41	not translated	-	-	-
+f2f331a5387ccf3bfd476a39	T31	refused	-	-	-
+f2fb4d6b40dabed3a0ffdc3e	T28	not expressed	-	-	-
+f3051b86c007dd34ade04ba9	T09	refused	-	-	-
+f308aa77cb5c6fd783755cf4	T05	wrong	time	-	-
+f34ae2771a3ae71a42d66a89	T21	right	value	-	-
+f356b6267c56b07e1f3e3045	T16	right	extreme	-	-
+f361e5d739050e86c0f5c75f	T40	wrong	agg	-	0
+f370a107576540264d73906f	T39	refused	-	-	-
+f375194eb5908ee511e720c4	T27	refused	-	-	-
+f3adc97fcfd46233a705b0b8	T04	refused	-	-	-
+f3ae841b553febe658abd103	T32	wrong	change	-	0
+f3bebe99a5275c408f17b181	T34	right	exists	1	-
+f3d6d302751188c87c7c1304	T02	wrong	name	-	-
+f3ecb8116711437750ac3fb5	T05	refused	-	-	-
+f3fb1b7298f0046e0b6c55ba	T45	right	visit	-	-
+f41dd60cef49db205a9a109e	T07	refused	-	-	-
+f4668d73e48714b3c81b72ab	T16	right	extreme	-	-
+f46885deabda4129f8960805	T34	refused	-	-	-
+f49e8d99f34677375d3e576d	T10	right	extreme	-	-
+f4d19ba764d6773617847b52	T50	not expressed	-	-	-
+f4ea3a1a0ad748d9673ee4c3	T13	not translated	-	-	-
+f4efae356977c3e6db1d472e	T02	right	name	-	-
+f515f06bef679a5069bf1b69	T05	wrong	time	-	-
+f517e3cce89ac464b8a1e6e1	T28	not expressed	-	-	-
+f51f73add40fa25cc0d3936a	T21	right	value	-	-
+f53166032d928995607d2fc9	T17	refused	-	-	-
+f531d0fed3a37f3e379fb328	T20	right	visit	-	-
+f548e5423305443cc9bd89c3	T09	right	visit	-	-
+f54a4c50ee67f5dbec1add73	T72	refused	-	-	-
+f5565e8dca592ac7658c9ee6	T28	not expressed	-	-	-
+f59622e4ac592f700d2dbc87	T31	refused	-	-	-
+f599a974b9f48dd1b8bee774	T20	right	visit	-	-
+f5b7b1f39d3f36c2baf21b63	T29	right	value	1	-
+f5baeb5fd7062bd570005226	T69	refused	-	-	-
+f5f185ff5f7901dc7c4dd711	T13	not translated	-	-	-
+f5f18cb5c4dd940a95ec5360	T59	not expressed	-	-	-
+f6001dcc7f0b69fb01da77ee	T18	wrong	count	-	-
+f6014eac249a07ee280d9634	T15	wrong	name	-	-
+f6274c47226150acc9cef0e2	T18	refused	-	-	-
+f632d74fbbe2ef65a5547997	T14	right	visit	-	-
+f6401e3fea26ee15aed66ec1	T12	wrong	compare	-	0
+f65af6870b5d460f82233782	T08	right	total	1	-
+f6875e17c4dd27a3b3e56653	T19	right	visit	-	-
+f6ad015f8e12733510bfd83d	T05	refused	-	-	-
+f6bc08951df014b4c74d7be6	T40	wrong	agg	-	0
+f6c2ec0da1bf93fc0c8595c0	T13	not translated	-	-	-
+f7175ad460d1ff7aae62b0fa	T42	wrong	change	-	0
+f719a14ae6e71d9f9de23e63	T23	refused	-	-	-
+f7259128c751b9fb354668d9	T09	right	visit	-	-
+f737cdc1f727761a17f22b7d	T49	right	count	-	-
+f74c6d45811f3d87dac9bdc2	T01	right	time	1	-
+f75de59a1a66905c8e18c843	T05	wrong	time	-	-
+f782fdf63ed4c6c75950ea24	T02	refused	-	-	-
+f7afdc32d94d128115a2b257	T30	refused	-	-	-
+f7b36fae7e1f6246c0b81fd5	T19	right	visit	-	-
+f7e273153edfeb72b98bd9c7	T68	right	time	1	-
+f7e72869cfd4d186d37a8a6d	T25	right	exists	1	-
+f7f753ce0654fdfa9372170c	T14	refused	-	-	-
+f84ac0f635563a2f0fad1c41	T01	right	time	-	-
+f859ac724e0f730a950f3efa	T09	right	visit	-	-
+f86dbfb605a8cf22c7785807	T03	refused	-	-	-
+f870fc9332fe7c3778488b46	T05	wrong	time	-	-
+f888fddd502f84dfdc3b3bcb	T35	not expressed	-	-	-
+f8a06b403db41f5348bf90f8	T13	not translated	-	-	-
+f8bfabf3d67d5c270425864f	T29	right	value	1	-
+f8c155d806d238a7b40fccc9	T27	right	value	-	-
+f8d0aedd069c1450d7d6264f	T07	right	name	-	-
+f8d725f820917d71a5301983	T10	wrong	extreme	-	0
+f8da84426c2c001652c1ea5f	T16	refused	-	-	-
+f8f6d23e64a92d83dd3fd151	T41	not translated	-	-	-
+f8fd30d0d0f870b4bd2f4abe	T04	right	time	1	-
+f9006233824c9919f64e41e9	T10	right	extreme	-	-
+f93cc51e5d7120ee4b957451	T22	right	total	1	-
+f95edd83ff3d509561310e88	T11	not expressed	-	-	-
+f96633ec8fc87fce8f72854a	T39	right	gender	1	-
+f97301033f6fab945614f220	T41	not translated	-	-	-
+f97a37d5ea7b54467da5e351	T06	right	value	1	-
+f97ed282c4c48f5e86f5b1e6	T12	wrong	compare	-	0
+f99580261637ffba691a9a72	T33	wrong	time	1	-
+f99e58fee0562c646b3dc682	T24	right	exists	-	-
+f9c16377338fec42f126a765	T26	wrong	agg	-	1
+f9db2f1ae379485d2157c06b	T14	right	visit	-	-
+fa0c00e540e79ae2f208cdee	T28	not expressed	-	-	-
+fa4dfaaf2645d182bd7337d2	T40	right	agg	-	-
+fa4ebfb881b70db087e81779	T17	right	exists	1	-
+fa56e6f995ce65468f6bac6a	T03	refused	-	-	-
+fa71c8774f1846ae6af571b6	T10	right	extreme	-	-
+fa7797af0bc8368e7b76a129	T32	not translated	-	-	-
+fa829a69da2e049d895218f5	T46	right	count	1	-
+fa8dc90654adb35a8f98e8e2	T04	refused	-	-	-
+faa2fbd6a8db7bed5790ed25	T14	right	visit	-	-
+fab4f3241b1a4140593a2196	T35	not expressed	-	-	-
+fabcb3ee15b98badd66dcd76	T32	refused	-	-	-
+facfa7d227ce410e9a85def3	T02	wrong	name	-	-
+facfb8f560238eb16739c85e	T17	right	exists	-	-
+facfba9ab5edcbd30634f5b1	T40	right	agg	-	-
+fae84ce9cc96b0e677f844f8	T40	right	agg	-	-
+fb08961df2b632f9644c112c	T09	right	visit	-	-
+fb14ee1d9363c64de1cb8c84	T19	right	visit	-	-
+fb2fc2ad15a779e94e21d070	T56	not expressed	-	-	-
+fb3d9d6acc0abd876c53799f	T26	refused	-	-	-
+fb466f1f12c24c1faea2fb13	T21	refused	-	-	-
+fb7a0f8c9dc16e058b2fa6fb	T02	refused	-	-	-
+fb87e4c3918b28e10f458a76	T04	refused	-	-	-
+fb95177b2a968ec680128db1	T35	not expressed	-	-	-
+fba8a54ba42e25b3a395f35b	T25	right	exists	-	-
+fbb777a428c35d8695cc62d5	T26	right	agg	-	-
+fbbb58618f0b12172d3a2c3f	T37	wrong	change	-	0
+fbd014c02af79a2d9c53a9d0	T05	wrong	time	-	-
+fbeef7a4b32462cf2f85c7ab	T05	wrong	time	-	-
+fbf6757b5a77304084ba36d9	T45	right	visit	-	-
+fc919be1cf3be39f5788b8c3	T23	right	time	1	-
+fc9243a5cde088d80aaae29a	T11	not expressed	-	-	-
+fc9a1a57bacdb774ac5e8f68	T36	refused	-	-	-
+fcb5ab40c54f3bce352480bc	T60	refused	-	-	-
+fceaf877c094825a80b15f57	T27	refused	-	-	-
+fd1fe8945ba7f1d84a6e557a	T09	refused	-	-	-
+fd2461146ec138678719d7e3	T65	not translated	-	-	-
+fd2b88c449aa3147d9ef22a9	T12	not expressed	-	-	-
+fd369ed514a6f2c485af417b	T10	not expressed	-	-	-
+fd430b3bc6f281ccc988453c	T11	not expressed	-	-	-
+fd81b513857342c1199e0cf2	T15	wrong	name	-	-
+fd8916330e9d2c2e5b150852	T23	refused	-	-	-
+fd8bbc85aa480d84c446fef0	T40	right	agg	-	-
+fd9b2daa83ce099cdf252c35	T31	right	exists	1	-
+fdc2cf2c322ae8d1a991cb88	T29	right	value	1	-
+fdc3e0fe626d90707f9b9320	T40	refused	-	-	-
+fdc9e1c2af088aa194e9faa5	T24	refused	-	-	-
+fdd1695a1c8a50679d56e863	T07	wrong	name	-	-
+fdd3a31fb9173995b776c5b2	T40	wrong	agg	-	0
+fde016b31923066cd34bb168	T71	right	time	1	-
+fdf5fc622de2b8d98e233ad6	T07	refused	-	-	-
+fe0907fe6e75c814af68b01f	T41	not translated	-	-	-
+fe0a92b8a22e8c88cd9c413a	T20	right	visit	-	-
+fe2ca53dea49bfb8f192692f	T06	refused	-	-	-
+fe2d6c0f694f5a4cc2357932	T07	refused	-	-	-
+fe412705ae90c13acf0a2033	T19	right	visit	-	-
+fe47357d4996af8b8acb6162	T02	wrong	name	-	-
+fe615a9fbe3f8b13bb56bbdf	T11	not expressed	-	-	-
+fe7e8800a8ef335ce9596217	T24	right	exists	-	-
+feaa451705254e6b2a61a7fb	T05	refused	-	-	-
+feaaef960a419d81d79e5cfb	T03	right	total	-	-
+feb492e9caf0343b3c2f2166	T19	right	visit	-	-
+fec62efd2a043cb3d54efd38	T14	refused	-	-	-
+ff61f56376566ef1959962de	T36	refused	-	-	-
+ff717f132bef7b20380c93f7	T13	not translated	-	-	-
+ff7b7029d2eb43d96f2ee688	T07	right	name	-	-
+ff7c3e66b7fe93c4c036fe1e	T42	wrong	change	-	0
+ff8338b63365f7592e0f5601	T03	refused	-	-	-
+ffb225e9649d2d2a042af243	T36	wrong	visit	-	-
+ffbd9d197177ca7b317f66cb	T08	right	total	1	-
+ffc47b7e01463f229eb09bce	T12	not expressed	-	-	-
+ffcd5cfa2ddc5dc30fef4cd5	T01	refused	-	-	-
+ffcf49b4d60d6ba61111c10d	T40	wrong	agg	-	0
+fff1f1751b80965886ad5fbd	T18	wrong	count	-	-

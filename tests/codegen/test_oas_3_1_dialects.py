@@ -1,8 +1,8 @@
-"""Which JSON Schema dialects an OAS 3.1 document may state, for itself and for one of its schemas, under the bundled
-schema-base (core-promotion spec, requirements 61 and 73).
+"""Which JSON Schema dialects an OAS 3.1 document may state, for itself and for one of its schemas, under the product's
+modified schema-base (core-promotion spec, requirements 61 and 73; generalization spec, Behaviour 51 and 52).
 
 An error is identified by its location in the document, as the keys and indexes that lead to it. The registry holds
-the bundled files alone, so a reference to anything else raises instead of being fetched.
+the downloaded files alone, so a reference to anything else raises instead of being fetched.
 """
 
 import copy
@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry
 
 from jsonrag.metaschema import load_metaschema
+from jsonrag.metaschema_files import metaschema_directory
 
 OAS_3_1_BASE = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
 REFERENCED_FILES = ("oas-3.1-schema.json", "oas-3.1-dialect.json", "oas-3.1-meta.json")
@@ -55,9 +56,9 @@ def state_at(location, value):
 
 
 @pytest.fixture
-def locate_errors(package_directory, tmp_path):
-    """The locations of a document's errors under the bundled schema-base."""
-    directory = package_directory / "metaschemas"
+def locate_errors(tmp_path):
+    """The locations of a document's errors under the downloaded schema-base."""
+    directory = metaschema_directory()
     referenced = [json.loads((directory / name).read_text(encoding="utf-8")) for name in REFERENCED_FILES]
     registry = Registry().with_contents((schema["$id"], schema) for schema in referenced)
     validator = Draft202012Validator(load_metaschema(OAS_3_1_BASE, tmp_path), registry=registry)

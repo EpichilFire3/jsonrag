@@ -16,6 +16,7 @@ from jsonrag.adapter import Adapter
 from jsonrag.mapping import AdapterManifest, ManifestEntry, load_mapping
 from jsonrag.metaschema import MetaschemaError, check_local_metaschema, load_metaschema
 
+LINE_LENGTH = 120  # the project's, so that the committed module is what the formatter would write
 _DEFAULT_ADAPTER = f"{Adapter.__module__}:{Adapter.__name__}"
 
 
@@ -72,14 +73,20 @@ def _check_entry(entry: ManifestEntry, directory: Path) -> None:
         _check_adapter(entry.adapter)
 
 
+def _wrap(head: str, arguments: str) -> str:
+    """A call as the formatter writes it: on a line, else its arguments on a line of their own."""
+    line = f"    {head}({arguments})"
+    return line if len(line) <= LINE_LENGTH else f"    {head}(\n        {arguments}\n    )"
+
+
 def _render_class(entry: ManifestEntry) -> str:
     adapter = (entry.adapter or _DEFAULT_ADAPTER).replace(":", ".")
     metaschema, mapping = (json.dumps(name, ensure_ascii=False) for name in (entry.metaschema, entry.mapping))
     return f"""
 
 class {entry.class_name}(jsonrag.retriever.Retriever):
-    metaschema = jsonrag.metaschema.load_metaschema({metaschema}, _HERE)
-    adapter = {adapter}(jsonrag.mapping.load_mapping(_HERE / {mapping}))
+{_wrap("metaschema = jsonrag.metaschema.load_metaschema", f"{metaschema}, _HERE")}
+{_wrap(f"adapter = {adapter}", f"jsonrag.mapping.load_mapping(_HERE / {mapping})")}
 """
 
 

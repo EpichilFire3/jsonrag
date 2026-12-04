@@ -7,8 +7,9 @@ figure was recorded under and refuses to embed, so a text the cache lacks fails 
 and is never embedded. No network connection is allowed.
 
 The view texts are the product's: each document is built once, over the hash embedder, and the texts that build embedded
-are grouped by the operation each names in its "<METHOD> <path>" line. W-SOC searches a domain's service files together,
-which one retriever does not, so the product's index is built over the scope's operations and ranked by its own steps.
+are grouped by the operation each names in its "<METHOD> <path>" line. The operations are in the order the retriever
+indexes them. W-SOC searches a domain's service files together, which one retriever does not, so the product's index is
+built over the scope's operations and ranked by its own steps.
 
 The queries are the recorded ones: the W-GURU decision set, the first 100 of each W-BIG specification (by the number in
 the id) and all of W-SOC. These tests run only with --realdata.
@@ -28,6 +29,7 @@ from jsonrag.contracts import Hit
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.matching import Index, fuse, order_best_first
 from jsonrag.protocols import Embedder
+from jsonrag.render import Renderer
 from jsonrag_eval.queries import load_queries
 from jsonrag_eval.scoring import score
 from p1_retrieval.run import is_decisive
@@ -100,12 +102,14 @@ def load_workload(corpus_root, build_corpus_document, make_hash_embedder, json_p
     @cache
     def read_operations(workload, document):
         embedder = RecordingEmbedder(make_hash_embedder())
-        build_corpus_document(f"{workload}/{document}", embedder)
+        retriever = build_corpus_document(f"{workload}/{document}", embedder)
         views = defaultdict(list)
         for text in embedder.list_texts("document"):
             method, path = OPERATION.search(text).groups()
             views[f"/paths/{json_pointers.escape(path)}/{method.lower()}"].append(text)
-        return [(document, pointer, texts) for pointer, texts in views.items()]
+        # Positions break ties between equal scores, and a build embeds its texts by length, not in document order.
+        order = Renderer(retriever.document, retriever.graph, retriever.adapter.mapping).list_primary()
+        return [(document, pointer, views[pointer]) for pointer in sorted(views, key=order.index)]
 
     @cache
     def load(workload):

@@ -228,7 +228,7 @@ class DocumentSet:
             return self._searcher(self.parts[0]).aggregate(arguments)
         self._searcher(self.parts[0]).check_keys(arguments)
         chosen, arguments = self._narrow(arguments)
-        units = [self.compose(part, unit) for part in chosen for unit, _, _ in self._searcher(part).select(arguments)]
+        units = [self.compose(part, unit) for part in chosen for unit in self._searcher(part).select_units(arguments)]
         return summarise(self._read_cells, units, arguments.value, arguments.group, arguments.percentiles)
 
     def _narrow[S: Selection](self, arguments: S) -> tuple[list[Part], S]:

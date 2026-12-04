@@ -7,9 +7,10 @@ tokens, the unit the ticket measures in: the ones in its attention mask row.
 
 Every length is hand-derived from the model's WordPiece tokenizer: each word, single letter and number below 100 used
 here is one token, and [CLS] and [SEP] add two. The three kinds of text are 6, 13 and 23 tokens long, and the 6-token
-kind has more characters than the 13-token kind, so an order by characters is not an order by length. There are 43 of
-each, an odd number, so a batch of any even size crosses from one kind to the next. No test knows the batch size; they
-need only that 129 texts are more than one batch.
+kind has more characters than the 13-token kind, so an order by characters is not an order by length. There are 15 of
+each, 45 texts in all: more than one batch of the embedder's 32 and no more than that needs, since every text is also
+embedded alone (generalization spec, Addendum 2, Behaviour 65). The texts after the first 32 are 13, of all three kinds in
+the order given, so batches taken in that order overlap in length.
 """
 
 from itertools import pairwise
@@ -24,7 +25,7 @@ SAME_VECTOR = 1e-5
 # Short and long texts alternate, as a build's view texts do.
 ALTERNATING_TEXTS = [
     text
-    for number in range(1, 44)
+    for number in range(1, 16)
     for text in (
         f"a b c d e f g h i j {number}",
         f"a b c d e f g h i j k l m n o p q r s t {number}",
@@ -81,7 +82,7 @@ def test_each_batch_holds_texts_of_neighbouring_lengths(batches_seen):
     # Neighbouring: no text of another batch has a length strictly inside this batch's range, so the ranges, in order,
     # meet at most at their ends.
     ranges = sorted((min(batch.lengths), max(batch.lengths)) for batch in batches_seen)
-    assert len(ranges) > 1, "129 texts went to the model as one batch, which shows nothing about its neighbours"
+    assert len(ranges) > 1, "45 texts went to the model as one batch, which shows nothing about its neighbours"
     assert [(left, right) for left, right in pairwise(ranges) if left[1] > right[0]] == []
 
 

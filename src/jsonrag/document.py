@@ -25,6 +25,9 @@ from jsonrag import loader
 from jsonrag.loader import CapError, LoadError, NonJsonText
 from jsonrag.mapping import JSONPATH, Mapping
 
+# A stream is read whole before its documents are parsed, so its total is bounded as well as each document.
+STREAM_BYTES_FACTOR = 4
+
 _ACCEPTED = "a path object that names a JSON or YAML file, or the document's own text as str or bytes"
 
 
@@ -186,7 +189,7 @@ def _parse_yaml(raw: bytes, is_measured: bool) -> list[tuple[object, int]]:
     return [(item, measure(start, end)) for item, (start, end) in zip(documents, constructor.spans, strict=True)]
 
 
-def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
+def _read(source: Path | str | bytes, caps: loader.Caps, label: str | None) -> tuple[str, bytes]:
     if isinstance(source, Path):
         with source.open("rb") as file:
             raw = file.read(caps.bytes + 1)
@@ -195,6 +198,8 @@ def _read(source: Path | str | bytes, caps: loader.Caps) -> tuple[str, bytes]:
                 # is searched for a separator, mapped so that a lone document costs no memory to refuse.
                 with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as whole:
                     if _SEPARATOR.search(whole):
+                        if len(whole) > STREAM_BYTES_FACTOR * caps.bytes:
+                            raise CapError(label or source.name, "stream bytes", STREAM_BYTES_FACTOR * caps.bytes)
                         raw += file.read()
             return source.name, raw
     if isinstance(source, str | bytes):
@@ -220,9 +225,11 @@ def parse(
     caps apply to each document of a stream; a source over the byte cap that is not a stream of documents is refused
     unparsed.
     """
-    name, raw = _read(source, caps)
+    name, raw = _read(source, caps, label)
     if len(raw) > caps.bytes and not _SEPARATOR.search(raw):
         raise CapError(name if label is None else label, "bytes", caps.bytes)
+    if len(raw) > STREAM_BYTES_FACTOR * caps.bytes:
+        raise CapError(name if label is None else label, "stream bytes", STREAM_BYTES_FACTOR * caps.bytes)
     stream = str(source) if isinstance(source, Path) else name
     name = name if label is None else label
     try:
@@ -269,5 +276,5 @@ def _settle_document(
         raise LoadError(name, f"is a single value, not an object or an array{hint}")
     units = sum(1 for unit in mapping.unit_types.values() if unit.path for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
-        raise CapError(name, "units", caps.units)
+        raise CapError(name, "units", caps.units, argument="max_units")
     return ParsedDocument(name, value, boolean_text, sha256)

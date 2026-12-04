@@ -98,6 +98,7 @@ class Retriever:
         max_bytes: int = DEFAULT_CAPS.bytes,
         max_depth: int = DEFAULT_CAPS.depth,
         max_aliases: int = DEFAULT_CAPS.aliases,
+        max_units: int = DEFAULT_CAPS.units,
     ) -> None:
         """Build from a path, which names a JSON or YAML file, from the document's own text, or from a set: a list
         whose items are each of those. A YAML stream of several documents is a set too, and so is a list of one.
@@ -105,10 +106,11 @@ class Retriever:
         A document given alone behaves as it always did. In a set one index ranks every document's units, a document
         is named by its path as given (a document of a stream by its position too, `path[1]`; text by its position in
         the list), and an id, a result and a hit carry `<document>#<pointer>`. The mapping may say how a document is
-        recognised: in a set the others are skipped, and listed on `skipped`. `max_bytes`, `max_depth` and
-        `max_aliases` cap each document of a set.
+        recognised: in a set the others are skipped, and listed on `skipped`. `max_bytes`, `max_depth`, `max_aliases`
+        and `max_units` cap each document of a set; a YAML stream is capped at four times `max_bytes` in all.
 
-        Raises LoadError or CapError for a document that cannot be parsed or is over a cap, and DocumentRefused for
+        Raises LoadError or CapError for a document that cannot be parsed or is over a cap, ValueError for a `max_units`
+        below 1, and DocumentRefused for
         one of another version, one that is not an instance of the metaschema even after coercion, one nested or
         chained by references too deep to walk, and a set of which no document is recognised; one refusal lists every
         refused document of a set. strict also refuses a document that needs coercion. ValueError for an empty list
@@ -126,7 +128,9 @@ class Retriever:
         """
         if ranking not in get_args(Ranking):
             raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
-        caps = Caps(bytes=max_bytes, depth=max_depth, units=DEFAULT_CAPS.units, aliases=max_aliases)
+        if max_units < 1:
+            raise ValueError(f"max_units must be at least 1, not {max_units}")
+        caps = Caps(bytes=max_bytes, depth=max_depth, units=max_units, aliases=max_aliases)
         with _log_duration("parsed the document"):
             parsed, is_set = self._parse(document, caps)
         recognised, self.skipped = self._recognise(parsed)

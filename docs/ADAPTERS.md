@@ -33,8 +33,8 @@ adapter manifest  ->  codegen  ->  generated retriever class  ->  Class(document
  mapping source)        mappings, writes)    metaschema + adapter)   index, render)
 ```
 
-Binding happens at codegen, never at runtime. A manifest entry names the class, its metaschema (a bundled `$id` or a
-local file; nothing is fetched) and its mapping source: a hand-written mapping file, or `generate`. Today `generate` is
+Binding happens at codegen, never at runtime. A manifest entry names the class, its metaschema (a known `$id`, one of the table in "The shipped
+mappings", or a local file; nothing is fetched) and its mapping source: a hand-written mapping file, or `generate`. Today `generate` is
 refused; deriving a mapping from a metaschema is the generalization phase. When it lands, a hand-written mapping and a
 generated one for the same metaschema compare as a diff of two files, which is the point: we hand-write a few to
 validate the approach, and let codegen cover the rest.
@@ -55,7 +55,7 @@ Schemas, `src/jsonrag/schemas/AdapterManifest.json` and `src/jsonrag/schemas/Map
 python -m jsonrag.derive <metaschema> <mapping file> <sample>...
 ```
 
-The metaschema is a bundled `$id` or a local file; the samples are documents of it, JSON or YAML; the mapping file must
+The metaschema is a known `$id` (a downloaded one, below) or a local file; the samples are documents of it, JSON or YAML; the mapping file must
 not exist (the command names a file that does and leaves it unchanged). The command makes no network call and no model
 call, and the same input gives the same bytes. Rules alone decide the mapping: **the samples decide what is shown** (the
 unit types, their names, the views, the card and which strings are prose) and **the metaschema alone decides** the
@@ -63,7 +63,7 @@ datatypes, the closed filters and the name maps. The command writes no link, no 
 sample is never a source of a datatype.
 
 It stops, writes nothing and names the cause when the metaschema is not a valid JSON Schema of draft 4 or later or
-references something neither bundled nor local; when a sample does not validate after coercion (give it a sample that
+references something that is neither a known `$id` nor a local file; when a sample does not validate after coercion (give it a sample that
 does, or fix it as a retriever's caller would, with an approved fix); when no candidate type occurs twice within any one
 sample (write the mapping by hand, from this guide); and when a path it wrote would select other nodes than the type's
 (it names the sample and the type; the units are then not selectable by one JSONPath, so write the path by hand).
@@ -107,9 +107,14 @@ is for a mapping that builds and ranks badly.
   content inline in its operations (9 component schemas against the other's 91), so that sample alone has the path item as
   its best score (0.992); pooled, the path item scores 0.6455 against the operation's 0.6393, and the 97% share then picks
   the operation. Nothing is tuned for this case, and the rule is not changed for it.
-  Tell: the derived primary type is the schema definition, not the unit a reader asks about.
-  Instead: give samples that inline their schemas beside the others, or set the primary unit type by hand. The trade-off
-  is that a hand-set type is yours to keep right: no later derive run corrects it.
+  Tell: the derived primary type is the schema definition, not the unit a reader asks about; the command prints the
+  candidates of each repetition of the rule (name, score, share of the best score, units in the samples, picked or not),
+  and the operation is in the list with its share.
+  Instead: name the unit with `--primary-type operation` (a candidate's name, or the JSONPath of its units when two
+  candidates have one name; the option may be given several times, and the named candidates are then the primary types, in
+  order, and the rule picks none), or give samples that inline their schemas beside the others. The trade-off is that a
+  named type is yours to keep right: no later derive run corrects it. An unknown, ambiguous or repeated name stops the
+  command and lists the candidates with their paths. The printed candidates change nothing in the mapping file.
 
 **`unit_types[*].display_name`.**
 - Picks: the key when the unit sits in a name map, else the declared string present in at least 90% of the units whose
@@ -278,7 +283,7 @@ documents before declaring it a filter key.
   such as a method) meets nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
   checks a local metaschema file: it must parse, be a valid JSON Schema under the dialect it declares, and every `$ref` in
-  it must resolve to a bundled metaschema or a readable local file. A metaschema may be split over local files: every
+  it must resolve to a known `$id` or a readable local file. A metaschema may be split over local files: every
   file it references is checked too, a file that declares no dialect is read under the dialect of the file that
   references it, a relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
   `$id` is a base like any other. The same files are read when the class validates a document, so what codegen accepts
@@ -294,23 +299,46 @@ writes what the guide above calls wrong. The lists below are every hand edit and
 they show what the command cannot do. A derived file that is not in a list is as the command wrote it. Nothing outside a
 mapping or its metaschema names a format.
 
-A metaschema is bundled only where its licence allows redistribution (`src/jsonrag/metaschemas/NOTICE` names each
-licence and what was changed). CycloneDX 1.5 (Apache-2.0) and the Kubernetes CRD v1 definitions (Apache-2.0, pruned and
-rooted) are bundled, so `src/jsonrag/known_retrievers.json` names two classes, `CycloneDX15Retriever` and
-`KubernetesCRDV1Retriever`, and `known_retrievers.py` is what codegen writes from it (`--check` holds it to the
-manifest). The Postman 2.1 schema (the published `collection.json` carries no notice of its own) and the SARIF 2.1.0
-schema (the OASIS repository states only the OASIS IPR policy) are not bundled: the caller gives the file, and the
-mapping still applies. A caller binds them with a manifest of their own, the paths relative to it:
+The package holds no metaschema written by a third party. One command downloads them once, into one directory of your
+cache that every checkout and environment shares (`~/.cache/json-rag/metaschemas`, beside the embedding cache):
 
-```json
-{
-  "schema_version": "0.1.0",
-  "entries": [
-    {"class": "Postman21Retriever", "metaschema": "postman-collection-2.1.0.json", "mapping": "postman_2_1.json"},
-    {"class": "SARIF210Retriever", "metaschema": "sarif-schema-2.1.0.json", "mapping": "sarif_2_1_0.json"}
-  ]
-}
 ```
+python -m jsonrag.download_metaschemas
+```
+
+Each file comes from a fixed address over HTTPS and is kept only when its sha256 is the pinned one (`src/jsonrag/metaschema_files.py`
+holds the addresses and the hashes); a file already there with its hash is left alone, so a second run makes no request. A
+file that cannot be fetched or has another hash is not written, the others go on, and the command names it with its
+address and the cause and exits with an error. After the command has run, no import, build, search, codegen or derive run
+needs the network for a metaschema; the default embedder's model files are no part of this and come on first use. A class
+whose metaschema, or a file it refers to, is missing or changed refuses to import and names the metaschema and the
+command. A manifest that names only local metaschema files needs no download.
+
+Two files are edited by the command before the hash is checked, and the edited file's hash is pinned: the OpenAPI 3.1
+schema-base (its `$defs.dialect` also allows `https://spec.openapis.org/oas/3.1/dialect/base`, and the reference to it from
+`$defs.schema.properties.$schema` is the absolute URI, which jsonschema resolves) and the Kubernetes CRD v1 definitions (the
+28 definitions that `apiextensions.k8s.io/v1`'s CustomResourceDefinition reaches, each unchanged, under a root and the `$id`
+`urn:kubernetes:crd:v1`). Each says so in its `$comment`; where that comment says "See NOTICE", this section is the notice.
+`src/jsonrag/metaschemas/oas-3.0-schema-object.json` is written by json-rag, holds no third-party text and stays in the
+package: it names the Schema definition of the OpenAPI 3.0 schema as a root, for the CRD mapping's component schemas.
+
+| Metaschema (the `$id` a manifest or the derive command names) | Source | Licence |
+| --- | --- | --- |
+| Swagger 2.0, `http://swagger.io/v2/schema.json` | https://spec.openapis.org/oas/2.0/schema/2017-08-27 | Apache-2.0, OpenAPI Initiative |
+| OpenAPI 3.0, `https://spec.openapis.org/oas/3.0/schema/2024-10-18` | https://spec.openapis.org/oas/3.0/schema/2024-10-18 | Apache-2.0, OpenAPI Initiative |
+| OpenAPI 3.1: `.../3.1/schema/2025-11-23`, `.../3.1/schema-base/2025-11-23` (edited), `.../3.1/dialect/2024-11-10`, `.../3.1/meta/2024-11-10`, all under `https://spec.openapis.org/oas` | the same addresses | Apache-2.0, OpenAPI Initiative |
+| CycloneDX 1.5: `bom-1.5.schema.json`, `spdx.schema.json`, `jsf-0.82.schema.json`, under `http://cyclonedx.org/schema/` | github.com/CycloneDX/specification, `schema/`, commit 268705713f70 | Apache-2.0, CycloneDX contributors; `jsf-0.82` is by Anders Rundgren, Apache-2.0 by its own `$comment` |
+| Kubernetes CRD v1, `urn:kubernetes:crd:v1` (edited) | github.com/yannh/kubernetes-json-schema, `v1.31.0/_definitions.json`, commit a64000ec7cec | Apache-2.0, the Kubernetes Authors; the JSON Schema form is Copyright 2017 Gareth Rushgrove and Yann Hamon |
+| Postman Collection 2.1.0, `https://schema.getpostman.com/json/collection/v2.1.0/` | https://schema.postman.com/json/collection/v2.1.0/collection.json, as the publisher serves it | no notice in the published file; the Apache-2.0 repository holds its split sources |
+| SARIF 2.1.0 (errata 01), `https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json` | github.com/oasis-tcs/sarif-spec, `Schemata/sarif-schema-2.1.0.json`, commit ffa72eb4d4d7 | OASIS; the repository states only the OASIS IPR policy |
+
+The package's own licence field is `MIT`; none of the Apache-2.0 files is in the package, so it carries no Apache-2.0 notice.
+The SARIF file is stricter than the copy the first tests used; the shipped mapping and its tests run under it.
+
+The known `$id`s are the ones in the table above, and no others: a manifest or the derive command that names one whose files
+are not downloaded is refused with the command to run. The classes the package ships over four of them are in
+`src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `KubernetesCRDV1Retriever`, `Postman21Retriever` and
+`SARIF210Retriever`; `known_retrievers.py` is what codegen writes from it (`--check` holds it to the manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
 
 **Postman 2.1.** Derived with `python -m jsonrag.derive <the schema file> postman_2_1.json <the 18 collections that validate>`
 (two of the 20 are refused as written and need an approved fix: 27 variables of the type `default` in one, an `oauth2`
@@ -353,7 +381,7 @@ edits make it what Behaviour 11 states:
   path whose units the field rule selects. `primary_unit_type` is `field`. The command writes no component schema, so it
   knows no field.
 - `component_schemas`: the paths `$.spec.versions[*].schema.openAPIV3Schema`, the dialect (the OAS 3.0 Schema Object,
-  `oas-3.0-schema-object.json`, a root over the bundled OAS 3.0 schema's `Schema` definition) and `field_units`: the
+  `oas-3.0-schema-object.json`, a root over the downloaded OAS 3.0 schema's `Schema` definition) and `field_units`: the
   fields are units, since nothing else in a CRD uses its schema. The command never writes a component schema.
 - `views`, `stub_line`: the name of the unit only, since a field unit has its own view and the version is not ranked
   (the command's short view is the version's `name`, `storage` and `deprecated`).

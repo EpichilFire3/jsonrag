@@ -7,9 +7,9 @@ chooses.
 
 FHIR-AgentBench (arXiv:2509.19319). Its questions are under the Creative Commons Attribution 4.0 International
 licence (CC-BY-4.0), the licence of the benchmark's repository.
-  - fhir-transfer-per-template.tsv quotes the benchmark's 76 question templates in its `description` column,
-    unchanged. Every other column is the project's.
-  - fhir-transfer-per-question.tsv and fhir-agent-sample.tsv hold the benchmark's question ids and template ids.
+  - fhir-transfer-per-template.tsv and the fhir-rerun-*-per-template.tsv files quote the benchmark's 76 question
+    templates in their `description` column, unchanged. Every other column is the project's.
+  - fhir-transfer-per-question.tsv, the fhir-rerun-*-per-question.tsv files and fhir-agent-sample.tsv hold the benchmark's question ids and template ids.
     They hold no question text, no answer and no gold query.
 
 MIMIC-IV-on-FHIR demo, version 2.1.0, under the Open Database License 1.0 (ODbL-1.0).

@@ -2,6 +2,7 @@
 same input.
 
 python -m jsonrag.derive <metaschema> <mapping file> <sample>...    write the mapping, never over a file
+    --primary-type <name or path>      the candidates are printed either way; name them to override the rule
 
 The samples decide the unit types, names, views and card (`derive_units`); the metaschema alone decides the closed
 filters, the name maps and what recognises a document. The command writes no link, no inheritance and no version check.
@@ -26,9 +27,11 @@ from jsonrag.codegen import describe_errors
 from jsonrag.derive_units import (
     DeriveError,
     Member,
+    Repetition,
     Sample,
     UnitKind,
     child_path,
+    describe_candidates,
     read_prose,
     read_units,
 )
@@ -308,7 +311,8 @@ def _write_card(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: Se
 def _write_tools(primary: Sequence[UnitKind], closed: Sequence[ClosedPlace]) -> MeasuredTools:
     """`find_<type>` and `get_<type>` for one primary type; `find_unit` and `get_unit` with a type argument for several.
     A closed place of a primary type is its filter argument, named by its last key, by the type too when several
-    types have that key, and by the keys down to it when one type has it twice."""
+    types have that key (or the key is `query`, the find tool's own argument), and by the keys down to it when one
+    type has it twice."""
     several = len(primary) > 1
     names: dict[ClosedPlace, str] = {}
     left = list(closed)
@@ -318,7 +322,7 @@ def _write_tools(primary: Sequence[UnitKind], closed: Sequence[ClosedPlace]) -> 
                 level
             ][:64]
             for place in left
-            if level > 0 or not (several and place.keys[-1] == "type")
+            if level > 0 or not (place.keys[-1] == "query" or several and place.keys[-1] == "type")
         }
         counts = Counter([*names.values(), *wanted.values()])
         names |= {place: name for place, name in wanted.items() if counts[name] == 1}
@@ -355,8 +359,11 @@ def _read_recognition(metaschema: dict[str, JsonValue], samples: Sequence[Sample
     return Recognition(path=child_path(shared[0].key), pattern=values)
 
 
-def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mapping:
-    """The mapping the rules give these samples under this metaschema. Raises DeriveError, naming the cause."""
+def derive_mapping(
+    metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str] = ()
+) -> tuple[Mapping, list[Repetition]]:
+    """The mapping the rules give these samples under this metaschema, with the candidates of each repetition of the
+    rule. Raises DeriveError, naming the cause."""
     directory = Path.cwd()
     try:
         metaschema = load_metaschema(metaschema_name, directory)
@@ -365,7 +372,7 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mappin
         raise DeriveError(f"metaschema {error}") from error
     samples = [_read_sample(path, metaschema) for path in sample_paths]
     prose_keys = read_prose(samples)
-    kinds = read_units(samples)
+    kinds, repetitions = read_units(samples, primary_types)
     keywords = read_keywords(metaschema)
     closed = _read_closed(kinds, samples, frozenset(keywords.closed))
     units = _units(kinds, samples)
@@ -393,14 +400,17 @@ def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path]) -> Mappin
         text_keys=tuple(sorted(prose_keys)),
         recognition=_read_recognition(metaschema, samples),
         tools=_write_tools(primary, closed),
-    )
+    ), repetitions
 
 
-def write_mapping(metaschema_name: str, sample_paths: Sequence[Path], output: Path) -> Path:
-    """Write the derived mapping to a path that holds no file. Raises DeriveError, writing nothing."""
+def write_mapping(
+    metaschema_name: str, sample_paths: Sequence[Path], output: Path, primary_types: Sequence[str] = ()
+) -> Path:
+    """Write the derived mapping to a path that holds no file, and print the candidates for the primary unit type. The
+    candidates change nothing in the file. Raises DeriveError, writing nothing."""
     if output.exists():
         raise DeriveError(f"{output} already holds a file; the command never overwrites one, so it is left unchanged")
-    mapping = derive_mapping(metaschema_name, sample_paths)
+    mapping, repetitions = derive_mapping(metaschema_name, sample_paths, primary_types)
     text = json.dumps(
         mapping.model_dump(mode="json", exclude_defaults=True) | {"schema_version": mapping.schema_version},
         indent=2,
@@ -413,17 +423,25 @@ def write_mapping(metaschema_name: str, sample_paths: Sequence[Path], output: Pa
         raise DeriveError(f"{output} already holds a file; the command never overwrites one") from error
     except OSError as error:
         raise DeriveError(f"{output}: {error.strerror}") from error
+    print(describe_candidates(repetitions))
     return output
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag.derive", description="Derive a mapping from samples.")
-    parser.add_argument("metaschema", help="the $id of a bundled metaschema, or a local JSON Schema file")
+    parser.add_argument("metaschema", help="the $id of a known metaschema, or a local JSON Schema file")
     parser.add_argument("mapping", type=Path, help="the mapping file to write; it must not exist")
     parser.add_argument("samples", type=Path, nargs="+", help="sample documents of the metaschema")
+    parser.add_argument(
+        "--primary-type",
+        action="append",
+        default=[],
+        metavar="NAME_OR_PATH",
+        help="a candidate's name or the JSONPath of its units; given several times, they are the primary types in order",
+    )
     arguments = parser.parse_args()
     try:
-        write_mapping(arguments.metaschema, arguments.samples, arguments.mapping)
+        write_mapping(arguments.metaschema, arguments.samples, arguments.mapping, arguments.primary_type)
     except DeriveError as error:
         sys.exit(f"derive stopped, nothing written: {error}")
     except ValidationError as error:

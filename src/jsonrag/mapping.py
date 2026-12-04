@@ -399,6 +399,8 @@ class Mapping(Contract):
             raise ValueError("exactly the unit type component_schemas.field_units has no path, and only that one")
         if unknown := {a.unit_type for a in self.tools.filters.values() if a.unit_type} - set(self.primary_unit_types):
             raise ValueError(f"a filter names a unit type that is not primary: {', '.join(sorted(unknown))}")
+        if "query" in self.tools.filters:
+            raise ValueError("the filter argument query cannot share its name with the query argument of the find tool")
         if self.further_primary_unit_types and "type" in self.tools.filters:
             raise ValueError(
                 "the filter argument type cannot share its name with the type argument of several primary types"
@@ -412,7 +414,8 @@ class ManifestEntry(_Written):
         str, StringConstraints(pattern=r"^[A-Z][A-Za-z0-9_]*$"), AfterValidator(_check_class_name)
     ] = Field(alias="class")
     metaschema: str = Field(
-        min_length=1, description="The $id of a bundled metaschema, or a JSON file relative to the manifest."
+        min_length=1,
+        description="The $id of a known metaschema (docs/ADAPTERS.md lists them), or a JSON file relative to the manifest.",
     )
     mapping: str = Field(min_length=1, description='A mapping file relative to the manifest, or "generate".')
     adapter: Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*$")] | None = Field(

@@ -451,8 +451,18 @@ class Searcher:
     def aggregate(self, arguments: AggregateArguments) -> Aggregation:
         """The summary of a value over the units a search of the same arguments would return without its limit."""
         self.check_keys(arguments)
-        units = [unit for unit, _, _ in self.select(arguments)]
-        return summarise(self.table.read_values, units, arguments.value, arguments.group, arguments.percentiles)
+        return summarise(
+            self.table.read_values,
+            self.select_units(arguments),
+            arguments.value,
+            arguments.group,
+            arguments.percentiles,
+        )
+
+    def select_units(self, arguments: Selection) -> list[str]:
+        """The units `select` finds. A match in no unit is on the document's root, which is no unit: `search` shows it
+        there, and an aggregation counts units only."""
+        return [unit for unit, _, _ in self.select(arguments) if unit in self.source.units]
 
     def check_keys(self, arguments: AggregateArguments) -> None:
         """Raises SearchRefused for a value or a group that is not a key of search options."""

@@ -28,7 +28,7 @@ from jsonrag.contracts import Diagnostic
 from jsonrag.document import Location, ParsedDocument, SourceFloat, SourceInt
 from jsonrag.failures import MAX_POINTERS, OMIT_ITEM, OMIT_KEY, Failure, Fix, FixRefused
 from jsonrag.mapping import JSONPATH
-from jsonrag.metaschema import MetaschemaError, load_bundled, read_registry
+from jsonrag.metaschema import MetaschemaError, check_downloaded, load_known, read_registry
 from jsonrag.metaschema_validator import add_constant_forms
 from jsonrag.places import make_place_reader
 
@@ -307,9 +307,10 @@ def _checks(document: JsonValue, metaschema: dict[str, JsonValue], adapter: Adap
     components = adapter.mapping.component_schemas
     if components is None or components.dialect is None:
         return checks
-    dialect = load_bundled().get(components.dialect)
+    dialect = load_known().get(components.dialect)
     if dialect is None:
-        raise MetaschemaError(f"the component schema dialect {components.dialect!r} is not a bundled $id")
+        check_downloaded(components.dialect)
+        raise MetaschemaError(f"the component schema dialect {components.dialect!r} is not a known $id")
     validator, read_place = _validator(dialect), make_place_reader(dialect)
     for path in components.paths:
         checks.extend(_Check(validator, read_place, match.parts) for match in JSONPATH.finditer(path, document))

@@ -9,6 +9,8 @@ catalog's parts get one short view. The long catalog is the same with 40-word su
 A metaschema is passed to the derive command as an absolute path (ledger ruling).
 """
 
+import subprocess
+import sys
 from pathlib import Path
 from typing import NamedTuple
 
@@ -41,6 +43,16 @@ def write_case(project, case: Case) -> tuple[Path, list[Path]]:
         project.write(name, content)
     samples = [project.write(name, document) for name, document in case.samples.items()]
     return project.root / case.metaschema, samples
+
+
+def run_derive(*arguments) -> subprocess.CompletedProcess:
+    """Run `python -m jsonrag.derive` with these arguments in a child process; its exit code, stdout and stderr."""
+    return subprocess.run(
+        [sys.executable, "-m", "jsonrag.derive", *[str(argument) for argument in arguments]],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def derive_case(project, case: Case, output: str = OUTPUT) -> Path:

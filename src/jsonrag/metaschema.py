@@ -1,8 +1,9 @@
-"""Metaschemas, read from the product's bundled copies or a local file and never from the network."""
+"""Metaschemas, read from the downloaded files (`download_metaschemas`), the product's own or a local file and never from
+the network."""
 
 import json
 from collections.abc import Iterator
-from functools import cache, cached_property
+from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urldefrag, urljoin, urlsplit
@@ -17,31 +18,74 @@ from referencing import Registry, Resource, Specification
 from referencing.exceptions import Unresolvable
 from referencing.jsonschema import DRAFT202012, Schema, specification_with
 
-_BUNDLED = Path(__file__).with_name("metaschemas")
+from jsonrag.metaschema_files import BY_ID, COMMAND, FILES, metaschema_directory, read_needed, read_state
+
+# The schemas the product wrote itself, which hold no third party's text.
+_OWN = Path(__file__).with_name("metaschemas")
 
 
 class MetaschemaError(ValueError):
-    """The name is neither a bundled $id nor a readable local JSON Schema."""
+    """The name is neither a known $id nor a readable local JSON Schema."""
 
 
-@cache
-def load_bundled() -> dict[str, dict[str, JsonValue]]:
-    """Every bundled metaschema by its $id (id in draft 4), an empty fragment left off."""
-    schemas = [json.loads(path.read_bytes()) for path in sorted(_BUNDLED.glob("*.json"))]
-    return {(schema.get("$id") or schema["id"]).removesuffix("#"): schema for schema in schemas}
+class Known(NamedTuple):
+    """The product's own metaschemas and the downloaded files in use, by $id (id in draft 4, an empty fragment left
+    off), and the registry that resolves them."""
+
+    schemas: dict[str, dict[str, JsonValue]]
+    registry: Registry[Schema]
+
+
+_complete: dict[Path, Known] = {}
+
+
+def _read_known() -> Known:
+    """Kept for the life of the process only when every downloaded file was read: a missing or changed one is read
+    again on the next call, so a process that met it works after `COMMAND` has run."""
+    directory = metaschema_directory()
+    if directory in _complete:
+        return _complete[directory]
+    schemas = [json.loads(path.read_bytes()) for path in sorted(_OWN.glob("*.json"))]
+    usable = [each for each in FILES if not read_state(directory, each)]
+    schemas += [json.loads((directory / each.name).read_bytes()) for each in usable]
+    by_id = {(schema.get("$id") or schema["id"]).removesuffix("#"): schema for schema in schemas}
+    known = Known(by_id, REGISTRY.with_resources((uri, read_resource(schema)) for uri, schema in by_id.items()))
+    if len(usable) == len(FILES):
+        _complete[directory] = known
+    return known
+
+
+def load_known() -> dict[str, dict[str, JsonValue]]:
+    """Every known metaschema that can be used by its $id: the product's own, and each downloaded file whose sha256 is
+    the pinned one. A missing or changed file is not here."""
+    return _read_known().schemas
+
+
+def check_downloaded(name: str) -> None:
+    """Raise MetaschemaError naming the metaschema and the command unless every file the metaschema with this $id needs
+    is in the directory with its pinned sha256: the files it refers to count, the dialect of its component schemas too."""
+    entry = BY_ID.get(name.removesuffix("#"))
+    directory = metaschema_directory()
+    for each in read_needed(entry) if entry else ():
+        if state := read_state(directory, each):
+            raise MetaschemaError(
+                f"the metaschema {name} needs {each.name} ({each.url}), which {state} in {directory}: run `{COMMAND}`"
+            )
 
 
 def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
-    """The bundled metaschema with this $id, else the file of this name, relative to directory, which remembers where it
-    was read from (`Metaschema`)."""
-    bundled = load_bundled()
-    if schema := bundled.get(name.removesuffix("#")):
+    """The known metaschema with this $id, else the file of this name, relative to directory, which remembers where it
+    was read from (`Metaschema`). Raises MetaschemaError for a known $id whose files are not all downloaded."""
+    check_downloaded(name)
+    known = load_known()
+    if schema := known.get(name.removesuffix("#")):
         return schema
     try:
         text = (directory / name).read_bytes()
     except (OSError, ValueError) as error:  # ValueError: a null byte in the name
         raise MetaschemaError(
-            f"{name!r} is neither a readable local file nor the $id of a bundled metaschema: {', '.join(bundled)}"
+            f"{name!r} is neither a readable local file nor the $id of a known metaschema: "
+            + ", ".join([*BY_ID, *known.keys() - BY_ID.keys()])
         ) from error
     try:
         schema = json.loads(text)
@@ -56,7 +100,7 @@ def load_metaschema(name: str, directory: Path) -> dict[str, JsonValue]:
 
 def read_specification(dialect: str | None) -> Specification[Schema]:
     """The specification of a dialect; a dialect that is no draft of JSON Schema is read as 2020-12, which the
-    bundled metaschemas build on."""
+    known metaschemas build on."""
     return specification_with(dialect, default=DRAFT202012) if dialect else DRAFT202012
 
 
@@ -73,10 +117,9 @@ def read_resource(schema: dict[str, JsonValue], dialect: str | None = None) -> R
     ).create_resource(schema)
 
 
-@cache
-def bundled_registry() -> Registry[Schema]:
-    """The drafts and the bundled metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
-    return REGISTRY.with_resources((uri, read_resource(schema)) for uri, schema in load_bundled().items())
+def known_registry() -> Registry[Schema]:
+    """The drafts and the known metaschemas by $id. Nothing is retrieved: a local file is read by the reference walk."""
+    return _read_known().registry
 
 
 class Frame(NamedTuple):
@@ -156,13 +199,14 @@ def _check_dialect(schema: dict[str, JsonValue], registry: Registry[Schema], inh
         raise ValueError(f"$schema is not a string: {dialect!r}")
     elif (draft := validator_for({"$schema": dialect}, default=None)) is not None:  # pyright: ignore[reportArgumentType] - None is accepted
         draft.check_schema(schema)
-    elif meta := load_bundled().get(dialect.removesuffix("#")):
+    elif meta := load_known().get(dialect.removesuffix("#")):
         for error in Draft202012Validator(meta, registry=registry).iter_errors(schema):
             raise error
     else:
+        check_downloaded(dialect)
         raise ValueError(
-            f"$schema {dialect!r} is neither a draft this product checks nor a bundled metaschema: "
-            + ", ".join(load_bundled())
+            f"$schema {dialect!r} is neither a draft this product checks nor a known metaschema: "
+            + ", ".join(load_known())
         )
 
 
@@ -206,14 +250,14 @@ def _subschemas(schema: dict[str, JsonValue]) -> Iterator[dict[str, JsonValue]]:
 
 
 def open_registry(schema: dict[str, JsonValue], name: str = "") -> tuple[Frame, Registry[Schema]]:
-    """The frame of a metaschema's root, from its `$id`, and the bundled registry with the metaschema added at it."""
+    """The frame of a metaschema's root, from its `$id`, and the known registry with the metaschema added at it."""
     root = Frame("", name, None).enter(schema)
-    return root, bundled_registry().with_resource(root.base, read_resource(schema))
+    return root, known_registry().with_resource(root.base, read_resource(schema))
 
 
 def read_registry(schema: dict[str, JsonValue]) -> tuple[Frame, Registry[Schema]]:
     """The root frame and the registry that resolve the references of a metaschema: what reading a local one found,
-    and for a bundled one the bundled registry."""
+    and for a known one the known registry."""
     if isinstance(schema, Metaschema):
         return schema.reading.root, schema.reading.registry
     return open_registry(schema)
@@ -221,7 +265,7 @@ def read_registry(schema: dict[str, JsonValue]) -> tuple[Frame, Registry[Schema]
 
 def read_references(name: str, schema: dict[str, JsonValue], directory: Path) -> Reading:
     """The registry that resolves every reference of a local metaschema, and the files it reads. Raises MetaschemaError
-    for the first reference that is neither bundled nor a readable local file.
+    for the first reference that is neither a known $id nor a readable local file.
 
     A reference resolves against the base URI of the schema that holds it (the `$id` of the file, else the empty
     base), and a reference to a file is read from the path that same reference gives from the referencing file
@@ -231,7 +275,7 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
     a reference, wherever it sits in its file.
     """
     root, registry = open_registry(schema, name)
-    trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_bundled())
+    trusted = {uri.removesuffix("#") for uri in REGISTRY} | set(load_known())
     files = {name: schema}
     paths = {root.base: name}
     frames = {root.base: root}
@@ -282,7 +326,13 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
             try:
                 contents = resolve(reference, frame)
             except Unresolvable as error:
-                where = "inside the file" if reference.startswith("#") else "neither bundled nor a readable local file"
+                try:
+                    check_downloaded(urldefrag(urljoin(frame.base, reference)).url)
+                except MetaschemaError as failure:
+                    raise MetaschemaError(f"references {reference!r}, which does not resolve: {failure}") from failure
+                where = (
+                    "inside the file" if reference.startswith("#") else "neither a known $id nor a readable local file"
+                )
                 raise MetaschemaError(f"references {reference!r}, which does not resolve: {where}") from error
             except MetaschemaError as error:
                 raise MetaschemaError(f"references {reference!r}, which does not resolve: {error}") from error
@@ -302,12 +352,12 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
 def check_local_metaschema(name: str, schema: dict[str, JsonValue], directory: Path) -> None:
     """Raise MetaschemaError unless a local metaschema is a valid JSON Schema, and every $ref in it resolves.
 
-    A bundled metaschema is ours, so it is not checked. Nothing is fetched: only a bundled $id or a file under
+    A known metaschema is ours, so it is not checked. Nothing is fetched: only a known $id or a file under
     directory resolves. A reference to another local file reads it, so one that does not parse fails here too.
     """
-    if name.removesuffix("#") in load_bundled():
+    if name.removesuffix("#") in load_known():
         return
-    registry = bundled_registry()
+    registry = known_registry()
     try:
         _refuse_draft_3(schema)
         _check_dialect(schema, registry)

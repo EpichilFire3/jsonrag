@@ -3,9 +3,11 @@ metaschema is not bundled (generalization spec, Behaviour 11 and 30; ticket #139
 
 Everything real is read by absolute path from the main checkout, eval/corpus/data's root (the `corpus_root` fixture of
 tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. The
-Postman 2.1 and SARIF 2.1.0 metaschemas are the caller's files (the probes' meta/postman.json and meta/sarif.json): a
-manifest in a temporary project names a copy of each with the mapping file the package ships, and codegen writes the
-two classes. CycloneDX 1.5 and Kubernetes CRD v1 are the bundled classes.
+Postman 2.1 metaschema is the probes' meta/postman.json, the same bytes as the file the download command leaves. The
+SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory (Addendum 2, Technical
+constraints: "Rules out: a SARIF mapping tested on one file and shipped with another"): a manifest in a temporary project
+names a copy of each with the mapping file the package ships, and codegen writes the two classes. CycloneDX 1.5 and
+Kubernetes CRD v1 are the shipped classes.
 """
 
 import json
@@ -18,11 +20,13 @@ import yaml
 
 from jsonrag import mapping as mapping_contracts
 from jsonrag.codegen import write_retrievers
+from jsonrag.metaschema_files import metaschema_directory
 
 MAPPINGS = Path(mapping_contracts.__file__).parent / "mappings"
 PROBE = Path(".epf3/experiment/generalization-probes/probe")
 POSTMAN_METASCHEMA = PROBE / "meta" / "postman.json"
-SARIF_METASCHEMA = PROBE / "meta" / "sarif.json"
+# An absolute path: joined to the main checkout it stays as it is.
+SARIF_METASCHEMA = metaschema_directory() / "sarif-schema-2.1.0.json"
 SBOMS = (PROBE / "docs" / "cdx_keycloak.json", PROBE / "docs" / "cdx_juice.json")
 SARIF_LOGS = (PROBE / "docs" / "sarif_tslint.json", PROBE / "docs" / "sarif_cwe.json")
 POSTMAN_COLLECTIONS = Path("eval/corpus/data/w-pm")
