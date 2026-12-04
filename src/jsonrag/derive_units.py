@@ -292,31 +292,35 @@ def read_candidate_name(each: _Type) -> str:
     return _snake(base or _holder(each.members[0])) or "unit"
 
 
-def _resolve_named(names: Sequence[str], types: list[_Type], samples: Sequence[Sample]) -> list[_Type]:
+def _resolve_named(names: Sequence[str], candidates: list[_Type], samples: Sequence[Sample]) -> list[_Type]:
     """The candidates the caller named, each by its name or by the path that selects its units. Raises DeriveError,
     listing the candidates with their paths, for a name that is no candidate or is two, and for one candidate named
     twice."""
-    candidates = [each for each in types if _is_candidate(each, range(len(samples)))]
+    paths: dict[int, str] = {}
+
+    def read_path(each: _Type) -> str:
+        if id(each) not in paths:
+            try:
+                paths[id(each)] = write_path(read_candidate_name(each), each, samples)
+            except DeriveError as error:
+                paths[id(each)] = f"no path: {error}"
+        return paths[id(each)]
+
+    def refuse(name: str, reason: str, shown: list[_Type]) -> DeriveError:
+        listing = "".join(f"\n  {read_candidate_name(each)}  {read_path(each)}" for each in shown)
+        return DeriveError(f"the primary unit type {name!r} {reason}; the candidates, with their paths, are:{listing}")
+
     chosen: list[_Type] = []
     for name in names:
         found = [each for each in candidates if read_candidate_name(each) == name]
-        paths: dict[int, str] = {}
         if len(found) != 1:
-            for each in candidates:
-                try:
-                    paths[id(each)] = write_path(read_candidate_name(each), each, samples)
-                except DeriveError as error:
-                    paths[id(each)] = f"no path: {error}"
-            found = found or [each for each in candidates if paths[id(each)] == name]
-        if len(found) != 1:
-            shown = found or candidates
-            reason = "is not a candidate" if not found else "names more than one candidate: give the path of one"
-            listing = "".join(f"\n  {read_candidate_name(each)}  {paths[id(each)]}" for each in shown)
-            raise DeriveError(
-                f"the primary unit type {name!r} {reason}; the candidates, with their paths, are:{listing}"
-            )
+            found = found or [each for each in candidates if read_path(each) == name]
+        if not found:
+            raise refuse(name, "is not a candidate", candidates)
+        if len(found) > 1:
+            raise refuse(name, "names more than one candidate: give the path of one", found)
         if found[0] in chosen:
-            raise DeriveError(f"the primary unit type {name!r} names a candidate that is already named")
+            raise refuse(name, "names a candidate that is already named", candidates)
         chosen.append(found[0])
     return chosen
 
@@ -495,8 +499,8 @@ def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[li
             "mapping by hand, following the adapter guide, docs/ADAPTERS.md"
         )
     if named:
-        primary = _resolve_named(named, types, samples)
         candidates = [each for each in types if _is_candidate(each, range(len(samples)))]
+        primary = _resolve_named(named, candidates, samples)
         repetitions = [_list_candidates(candidates, primary, range(len(samples)), samples)]
     else:
         primary, repetitions = _pick(types, samples)
