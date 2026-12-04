@@ -74,13 +74,9 @@ def _check_entry(entry: ManifestEntry, directory: Path) -> None:
 
 
 def _wrap(head: str, arguments: str) -> str:
-    """A call as the formatter writes it: on a line, else its arguments on one line, else one on each."""
+    """A call as the formatter writes it: on a line, else its arguments on a line of their own."""
     line = f"    {head}({arguments})"
-    if len(line) <= LINE_LENGTH:
-        return line
-    if len(arguments) + 8 <= LINE_LENGTH:
-        return f"    {head}(\n        {arguments}\n    )"
-    return f"    {head}(\n" + "".join(f"        {each},\n" for each in arguments.split(", ")) + "    )"
+    return line if len(line) <= LINE_LENGTH else f"    {head}(\n        {arguments}\n    )"
 
 
 def _render_class(entry: ManifestEntry) -> str:
