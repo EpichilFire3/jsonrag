@@ -14,6 +14,12 @@ path = ["docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "CC-BY-4.0"
 
+# The archived experiment tests are code, so they take the code's licence, not the documentation's
+[[annotations]]
+path = "docs/experiments/experiment-tests.zip"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-License-Identifier = "MIT"
+
 # gold_corrections.json quotes gold calls from RestBench (RestGPT), whose MIT notice is in eval/corpus/annotations/NOTICE
 [[annotations]]
 path = "eval/corpus/annotations/w-rest/gold_corrections.json"
@@ -31,8 +37,8 @@ path = ["experiments/**/*.py", "experiments/**/*.R", "experiments/**/*.sh", "exp
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "MIT"
 
-# The paper draft: readable, all rights reserved for now
+# The paper drafts (the paper and its three companions): readable, all rights reserved for now
 [[annotations]]
-path = "docs/research/json-rag/paper.md"
+path = ["docs/research/json-rag/paper.md", "docs/research/json-rag/claims.md", "docs/research/json-rag/matrix.md", "docs/research/json-rag/experiments.md"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
