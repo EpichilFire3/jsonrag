@@ -1,4 +1,4 @@
-"""The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
+"""The one place a remote embedder or LLM client is constructed for a run: every
 client passes the routing guard and writes to the run's cost log."""
 
 import time

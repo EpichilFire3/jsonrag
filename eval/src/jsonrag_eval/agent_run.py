@@ -1,4 +1,4 @@
-"""The spend-capped agent run of the generalization spec (requirement 32): an agent with the product's tools answers a
+"""The spend-capped agent run: an agent with the product's tools answers a
 sample of questions, one after another, until the questions or the money are gone.
 
 `sample_questions` fixes the sample and its order before the run, in proportion to the templates and from a seed that the

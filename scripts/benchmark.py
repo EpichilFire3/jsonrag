@@ -1,4 +1,4 @@
-"""The realdata benchmark: the scale budgets of the core-promotion spec, the pruned results per workload and direct
+"""The realdata benchmark: the scale budgets, the pruned results per workload and direct
 search on W-SOC, written as a markdown report and a JSON file beside it.
 
     uv run scripts/benchmark.py REPORT.md [--corpus eval/corpus/data]
@@ -594,7 +594,7 @@ RANKING_NOTES = (
 )
 PRUNED_NOTES = (
     "Lists are the top 10 of the recorded queries, no budget, over cached bge-base vectors. dense is the ranking of "
-    "requirement 15's parity; hybrid is the default (0.75 dense, 0.25 bm25-ident). The W-GURU decision set, W-BIG's "
+    "the recall parity test; hybrid is the default (0.75 dense, 0.25 bm25-ident). The W-GURU decision set, W-BIG's "
     "first 100 queries per document and all of W-SOC are counted.\n\n"
     "W-GURU and W-BIG scopes are one document, whose lists come from the product's list builder. A W-SOC scope is a "
     "domain's service files, which no one retriever holds: there a result counts as pruned when its unit's own default "

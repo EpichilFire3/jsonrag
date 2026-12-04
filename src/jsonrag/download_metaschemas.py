@@ -1,4 +1,4 @@
-"""Download the third-party metaschemas the shipped classes use, once, into the user's cache.
+"""Download the third-party metaschemas the shipped classes use, once, into the shared cache.
 
 python -m jsonrag.download_metaschemas
 

@@ -1,6 +1,5 @@
 """The free run-start checks, run before the first paid call and again on every resume: corpus verification, a credit
-balance of at least the remaining cap, and the embedding drift check (.epf3/spec/p3-agent-card.md, requirements 41, 47
-and 51)."""
+balance of at least the remaining cap, and the embedding drift check."""
 
 import os
 import random
@@ -14,7 +13,7 @@ from jsonrag.embedding_cache import make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache
 from jsonrag.stage_limits import PauseReason, RunPaused, StageLimits, wall_clock_limit
 
-# Addendum 7: the 3-large API answers the same text with cosines down to 0.99936 of each other, by batch and by call,
+# The 3-large API answers the same text with cosines down to 0.99936 of each other, by batch and by call,
 # so a moved model is read off the sample's median and a single text only fails under the floor.
 DRIFT_MEDIAN = 0.9999
 DRIFT_FLOOR = 0.999
@@ -54,8 +53,8 @@ def draw_drift_texts(
 
 def check_drift(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> None:
     """Re-embeds the cached `texts` and pauses the run, naming the texts that moved and by how much, when the median
-    cosine to the cached vectors is under DRIFT_MEDIAN, a cosine is under DRIFT_FLOOR or the dimension changed
-    (Addendum 7). The cache key names the endpoint, not an immutable revision, so only a re-embedding can show the
+    cosine to the cached vectors is under DRIFT_MEDIAN, a cosine is under DRIFT_FLOOR or the dimension changed.
+    The cache key names the endpoint, not an immutable revision, so only a re-embedding can show the
     vectors changed."""
     cached = cache.get([make_cache_key(embedder, mode, text) for text in texts])
     if missing := [text for text, vector in zip(texts, cached, strict=True) if vector is None]:
@@ -88,8 +87,8 @@ def check_run_start(
     remaining_cap: float,
     run_drift_check: Callable[[], None],
 ) -> None:
-    """Runs the checks in the card's order; `verify_corpus` returns its problems, none when it passes. Corpus and
-    balance failures raise RunStartFailed; a drift pause is the drift check's RunPaused. Called at the start and
+    """Runs the checks in order, corpus, balance, drift; `verify_corpus` returns its problems, none when it passes.
+    Corpus and balance failures raise RunStartFailed; a drift pause is the drift check's RunPaused. Called at the start and
     again at every resume, before any paid call."""
     if problems := verify_corpus():
         raise RunStartFailed("corpus verification", "; ".join(problems))

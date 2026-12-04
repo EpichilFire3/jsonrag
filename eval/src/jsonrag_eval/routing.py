@@ -1,5 +1,5 @@
 """The routing guard: restricted content goes only to a local model, Groq, or OpenRouter with
-data_collection "deny". Spec requirements 22 and 39."""
+data_collection "deny"."""
 
 from typing import Literal
 from urllib.parse import urlparse

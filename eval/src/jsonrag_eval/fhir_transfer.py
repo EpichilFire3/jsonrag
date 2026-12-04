@@ -1,4 +1,4 @@
-"""The scripted FHIR test of the generalization spec (requirements 31, 49 and 60 to 62, 71): the 2,931 questions of
+"""The scripted FHIR test: the 2,931 questions of
 FHIR-AgentBench (76 templates) turned into calls of `search` and `aggregate` on the mapping `jsonrag.derive` wrote, as
 it wrote it, and compared with the benchmark's own answer. No model is called and the embedder is a stub that ranks
 nothing: every call is a filter.
@@ -8,11 +8,11 @@ nothing: every call is a filter.
 
 Every argument of `search` and `aggregate` is used, a JSONPath included, and the result of one call goes into the next
 (the Encounter a question names is found by one call and its observations by the next). Every value the script uses
-comes from the result of such a call, never from the document itself (requirement 71); the script puts values in order,
+comes from the result of such a call, never from the document itself; the script puts values in order,
 chooses the first, last or nth, compares two and subtracts one from another, and each row says whether its answer needed
 that. The document is read for the gold only, a check of the selection that no answer is taken from. Each question lands in one of
 five groups. `right` and `wrong` compare the product's answer with the benchmark's own answer, read by one rule
-(`is_answer`, the rule the agent run of requirement 32 grades by). `refused` is a patient's Bundle the core would not
+(`is_answer`, the rule the agent run of `fhir_agent` grades by). `refused` is a patient's Bundle the core would not
 build. `not expressed` has a reason that names one of three things: a field of the mapping no argument stands in for, a
 function the product does not have, or a record that is not in the patient's document. `not translated` is a question
 with no such reason that this script does not ask: the script's limit, with the form it does not translate. A question is
@@ -575,7 +575,7 @@ class Empty(Exception):
 @dataclass(frozen=True)
 class Reply:
     """What a plan answers, and whether the script itself put values in order, chose one, compared two or subtracted
-    one from another to get it (requirement 71), which no single call gives."""
+    one from another to get it, which no single call gives."""
 
     value: object
     is_scripted: bool = False

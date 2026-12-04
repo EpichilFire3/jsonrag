@@ -1,13 +1,14 @@
-"""The Postman transfer test of the generalization spec (requirements 29 and 33), in the real-data tier: the 200 queries
-of w-pm, each ranked over its own collection and scored on recall@10.
+"""The Postman transfer test, in the real-data tier: the 200 queries of w-pm,
+each ranked over its own collection and scored on recall@10.
 
     uv run python -m jsonrag_eval.postman_transfer --corpus DIR --metaschema FILE --cache DIR --output DIR
 
-Requirement 29 compares the hand-written reference mapping with the mapping `jsonrag.derive` writes from the collections,
-scored as written. Requirement 33 re-tests three OpenAPI findings on the derived mapping, free, with the local embedder:
-hybrid against dense (F3), a breadcrumb against none (F4), and the view numbers of requirement 6. Every embedding is
-local, so the Twitter collection never leaves the machine. Each arm is built once and answers both rankings; its rows are
-appended to `rows.jsonl` as it ends, and `comparisons.tsv` is written from them. The rows hold query ids and numbers only.
+The first comparison is of the hand-written reference mapping with the mapping `jsonrag.derive` writes from the
+collections, scored as written. The second re-tests three OpenAPI findings on the derived mapping, free, with the
+local embedder: hybrid against dense (F3), a breadcrumb against none (F4), and the view numbers. Every embedding is
+local, so the Twitter collection never leaves the machine. Each arm is built once and answers both rankings; its rows
+are appended to `rows.jsonl` as it ends, and `comparisons.tsv` is written from them. The rows hold query ids and
+numbers only.
 
 The rules are fixed here, before any arm runs. Derived passes against the reference when its recall@10 is not more than 3
 points below; a finding that "X does not help" held when X is not more than 3 points above; a view number moves only
@@ -40,7 +41,7 @@ from jsonrag_eval.scripted_questions import make_class
 
 REFERENCE = Path(__file__).parents[2] / "corpus" / "annotations" / "w-pm" / "hand_mapping.json"
 COLLECTION_SUFFIX = ".postman_collection.json"
-# The two collections the metaschema refuses as written (spec Verification): no sample, and built with their proposed fixes.
+# The two collections the metaschema refuses as written: no sample, and built with their proposed fixes.
 REFUSED = ("Krusty84__Teamcenter_REST_API", "decodableco__decodable-apis")
 K = 10
 MARGIN = 0.03
@@ -202,7 +203,7 @@ class Comparison(NamedTuple):
 
 
 COMPARISONS = (
-    Comparison("derived against reference (requirement 29)", ("derived", "hybrid"), ("reference", "hybrid"), "pass"),
+    Comparison("derived against reference", ("derived", "hybrid"), ("reference", "hybrid"), "pass"),
     Comparison("hybrid against dense, derived (F3)", ("derived", "hybrid"), ("derived", "dense"), "no-help"),
     Comparison("hybrid against dense, reference (F3)", ("reference", "hybrid"), ("reference", "dense"), "no-help"),
     Comparison(

@@ -1,5 +1,5 @@
 """The third-party metaschemas the shipped classes use: where each is published, its pinned sha256, and the directory of
-the user's cache that `python -m jsonrag.download_metaschemas` fills and every class reads. The package holds none of them.
+the cache that `python -m jsonrag.download_metaschemas` fills and every class reads. The package holds none of them.
 
 A file that is missing, or whose sha256 is not the pinned one, is never read: `metaschema` raises the error that names
 the command.
@@ -18,7 +18,7 @@ _SARIF = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/ffa72eb4d4d7504
 
 
 def metaschema_directory() -> Path:
-    """The one directory of the user's cache, beside the embedding cache, that every checkout and environment shares."""
+    """The one directory of the cache, beside the embedding cache, that every checkout and environment shares."""
     return Path("~/.cache/json-rag/metaschemas").expanduser()
 
 
