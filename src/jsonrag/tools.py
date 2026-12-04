@@ -349,15 +349,10 @@ class Toolbox:
 
     @cached_property
     def _tools(self) -> dict[str, _Tool]:
-        tools = {}
-        for name, description, model, run in self._measured_entries():
-            tools[name] = _Tool(ToolSpec(name, description, _write_measured_schema(model)), True, model, run)
-        for name, description, parameters, model, run in self._schema_entries():
-            tools[name] = _Tool(ToolSpec(name, description, parameters), False, model, run)
-        return tools
+        return {tool.spec.name: tool for tool in [*self._make_measured(), *self._make_schema()]}
 
-    def _measured_entries(self) -> list[tuple[str, str, type[BaseModel], Callable[[dict[str, JsonValue]], str]]]:
-        """The four measured tools: name, description, argument model and the function that answers a call."""
+    def _make_measured(self) -> list[_Tool]:
+        """The four measured tools."""
         unit = self._unit
         plural = f"{unit}s"
         names = self._mapping.tools
@@ -386,78 +381,100 @@ class Toolbox:
             pointer=(str, Field(description="A JSON pointer to a component, as written in a reference.")),
         )
         search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
-        return [
+        entries = [
             (self._find_name, f"Find the {plural} that match a description, best first.", find, self._find),
             (self._get_name, f"Read one {unit}.", get, self._get),
             ("expand_ref", f"Read one component that {_article(unit)} {unit} refers to.", expand, self._expand_ref),
             ("search_text", f"Find the {plural} whose text contains the given words.", search, self._search_text),
         ]
+        return [
+            _Tool(ToolSpec(name, description, _write_measured_schema(model)), True, model, run)
+            for name, description, model, run in entries
+        ]
 
-    def _schema_entries(self) -> list[tuple[str, str, Schema, type[BaseModel], Callable[[dict[str, JsonValue]], str]]]:
-        """The six schema tools: name, description, JSON Schema, argument model and the function that answers a call."""
+    def _make_schema(self) -> list[_Tool]:
+        """The six schema tools."""
         options = self._answers.search_options()
         return [
-            (
-                "search",
-                (
-                    "Search the keys and values of the document. A hit is a part of it with what matched, as a pruned tree. "
-                    "Give a keyword, a jsonpath, a filter or a link; every argument given must match in a hit. A filter tests a "
-                    "key's value (equals, in, range with min and max, prefix, exists) or a datatype. search_options and "
-                    "list_values say which keys and datatypes exist."
+            _Tool(
+                ToolSpec(
+                    "search",
+                    (
+                        "Search the keys and values of the document. A hit is a part of it with what matched, as a pruned tree. "
+                        "Give a keyword, a jsonpath, a filter or a link; every argument given must match in a hit. A filter tests a "
+                        "key's value (equals, in, range with min and max, prefix, exists) or a datatype. search_options and "
+                        "list_values say which keys and datatypes exist."
+                    ),
+                    _write_search_schema(options),
                 ),
-                _write_search_schema(options),
+                False,
                 _Object,
                 self._search,
             ),
-            (
-                "aggregate",
-                (
-                    "Count the units a search of the same arguments would return, with no limit; with no keyword, "
-                    "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
-                    "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
-                    "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
-                    f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
-                    "group values counts in both groups; a unit is left out only when none of its groups is listed."
+            _Tool(
+                ToolSpec(
+                    "aggregate",
+                    (
+                        "Count the units a search of the same arguments would return, with no limit; with no keyword, "
+                        "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
+                        "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
+                        "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
+                        f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                        "group values counts in both groups; a unit is left out only when none of its groups is listed."
+                    ),
+                    _write_schema(AGGREGATE_SCHEMA),
                 ),
-                _write_schema(AGGREGATE_SCHEMA),
+                False,
                 _Object,
                 self._aggregate,
             ),
-            (
-                "get",
-                "Read the node at a pointer: its default render, at most 4,000 tokens.",
-                _write_schema(_Get.model_json_schema()),
+            _Tool(
+                ToolSpec(
+                    "get",
+                    "Read the node at a pointer: its default render, at most 4,000 tokens.",
+                    _write_schema(_Get.model_json_schema()),
+                ),
+                False,
                 _Get,
                 lambda a: self._answers.get(str(a["pointer"])).text,
             ),
-            (
-                "expand",
-                (
-                    "Expand the references of a node, 4,000 tokens at a time. A reference beyond that is left as an "
-                    "$omitted stub; expanding its target continues."
+            _Tool(
+                ToolSpec(
+                    "expand",
+                    (
+                        "Expand the references of a node, 4,000 tokens at a time. A reference beyond that is left as an "
+                        "$omitted stub; expanding its target continues."
+                    ),
+                    _write_schema(_Expand.model_json_schema()),
                 ),
-                _write_schema(_Expand.model_json_schema()),
+                False,
                 _Expand,
                 self._expand,
             ),
-            (
-                "list_values",
-                (
-                    f"List a key's {TOP_VALUES} most frequent values with their counts, how many distinct values it has "
-                    "and how many occurrences the rest account for."
+            _Tool(
+                ToolSpec(
+                    "list_values",
+                    (
+                        f"List a key's {TOP_VALUES} most frequent values with their counts, how many distinct values it has "
+                        "and how many occurrences the rest account for."
+                    ),
+                    _write_schema(_ListValues.model_json_schema()),
                 ),
-                _write_schema(_ListValues.model_json_schema()),
+                False,
                 _ListValues,
                 self._list_values,
             ),
-            (
-                "search_options",
-                (
-                    "List the filter keys with their values, the other keys by how often they occur, the places of a key "
-                    "that has several, the datatypes and the sorts. A long list is cut; a keyword over keys finds a key "
-                    "left out."
+            _Tool(
+                ToolSpec(
+                    "search_options",
+                    (
+                        "List the filter keys with their values, the other keys by how often they occur, the places of a key "
+                        "that has several, the datatypes and the sorts. A long list is cut; a keyword over keys finds a key "
+                        "left out."
+                    ),
+                    _write_schema(_NoArguments.model_json_schema()),
                 ),
-                _write_schema(_NoArguments.model_json_schema()),
+                False,
                 _NoArguments,
                 lambda _: _write_options(self._answers.search_options()),
             ),
