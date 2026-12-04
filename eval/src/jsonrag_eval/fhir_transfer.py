@@ -396,8 +396,12 @@ def is_same(product: object, gold: object) -> bool:
 
 
 def atoms(gold: str) -> list[object]:
-    """The values of a benchmark answer, a list of rows."""
-    rows = ast.literal_eval(gold)
+    """The values of a benchmark answer, a list of rows. An answer of several rows is printed as an array, with no commas
+    between its rows: its strings are read between quotes, else its numbers."""
+    try:
+        rows = ast.literal_eval(gold)
+    except ValueError:
+        return re.findall(r"'([^']*)'", gold) or [float(found) for found in re.findall(r"-?\d+\.?\d*", gold)]
     return [value for row in rows for value in (row if isinstance(row, list | tuple) else [row])]
 
 
