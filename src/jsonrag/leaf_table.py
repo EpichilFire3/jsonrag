@@ -141,6 +141,25 @@ def read_declared(
     return found
 
 
+def _read_node(node: JsonValue) -> tuple[str, object, str | None, str]:
+    """The JSON type of a node, its stored value (None for an object, an array and null), its text and the text its
+    words are split from."""
+    if isinstance(node, dict | list):
+        return "object" if isinstance(node, dict) else "array", None, None, ""
+    if node is None:
+        return "null", None, "null", ""
+    if isinstance(node, bool):
+        text = "true" if node else "false"
+        return "boolean", int(node), text, text
+    if isinstance(node, int):
+        text = str(int(node))
+        return "integer", int(node) if -(2**63) <= node < 2**63 else float(node), text, text
+    if isinstance(node, float):
+        text = json.dumps(float(node))
+        return "number", float(node), text, text
+    return "string", str(node), str(node), str(node)
+
+
 class _Fill:
     """The walk that writes the rows of one document."""
 
@@ -182,25 +201,7 @@ class _Fill:
         is_schema = is_schema or pointer in self.schema_roots
         row = len(self.leaves)
         self.rows[pointer] = (row, unit)
-        value: object = None
-        text: str | None = None
-        if isinstance(node, dict | list):
-            json_type, words = "object" if isinstance(node, dict) else "array", ""
-        elif node is None:
-            json_type, text, words = "null", "null", ""
-        elif isinstance(node, bool):
-            json_type, value, text = "boolean", int(node), "true" if node else "false"
-            words = text
-        elif isinstance(node, int):
-            json_type, text = "integer", str(int(node))
-            value = int(node) if -(2**63) <= node < 2**63 else float(node)
-            words = text
-        elif isinstance(node, float):
-            json_type, value, text = "number", float(node), json.dumps(float(node))
-            words = text
-        else:
-            json_type, value, text = "string", str(node), str(node)
-            words = text
+        json_type, value, text, words = _read_node(node)
         self.leaves.append((row, pointer, path, key, value, json_type, text, parent, unit))
         self.terms.append((row, " ".join(split_words(key)), " ".join(split_words(words))))
         self.keys.add(key)
