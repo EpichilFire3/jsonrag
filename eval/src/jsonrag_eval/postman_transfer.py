@@ -28,16 +28,15 @@ import numpy as np
 from pydantic import JsonValue
 
 from jsonrag import derive, retriever
-from jsonrag.adapter import Adapter
-from jsonrag.mapping import Mapping, load_mapping
+from jsonrag.mapping import load_mapping
 from jsonrag.matching import Ranking
-from jsonrag.metaschema import load_metaschema
 from jsonrag.pointers import escape
 from jsonrag.render import Renderer
 from jsonrag.retriever import Retriever, load_default_embedder
 from jsonrag.validation import DocumentRefused
 from jsonrag.views import write_views
 from jsonrag_eval.queries import CORPUS, Query, load_queries
+from jsonrag_eval.scripted_questions import make_class
 
 REFERENCE = Path(__file__).parents[2] / "corpus" / "annotations" / "w-pm" / "hand_mapping.json"
 COLLECTION_SUFFIX = ".postman_collection.json"
@@ -143,17 +142,6 @@ def write_derived(arm: Arm, metaschema: Path, samples: Sequence[Path], directory
         with patched_numbers(arm.words, arm.tokens):
             derive.write_mapping(str(metaschema), samples, output)
     return output
-
-
-def make_class(metaschema: Path, mapping: Mapping) -> type[Retriever]:
-    """The class codegen would write for the metaschema and this mapping, without writing a file."""
-
-    class PostmanRetriever(Retriever):
-        pass
-
-    PostmanRetriever.metaschema = load_metaschema(str(metaschema), Path.cwd())
-    PostmanRetriever.adapter = Adapter(mapping)
-    return PostmanRetriever
 
 
 def build(cls: type[Retriever], path: Path, cache: Path) -> tuple[Retriever, int]:

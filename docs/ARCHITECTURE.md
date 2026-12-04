@@ -104,9 +104,10 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   against none and the derive command's view numbers, all with the local
   embedder); `agent_run` the spend-capped agent run (a seeded sample in
   proportion to the templates, the cost of every reply counted, no question
-  started past the limit, the model injected); `scripted_questions` the
-  scripted test's skeleton (a translated call per question, the share
-  expressed and right, a reason for each template not expressed); `fhir_transfer`
+  started past the limit, the model injected); `scripted_questions` what
+  the two transfer tests share (the error for a question the retriever
+  cannot ask, the check of the mapping fields a derived mapping never writes,
+  and the retriever class built from a metaschema and a mapping); `fhir_transfer`
   the scripted FHIR test (the benchmark's templates as `aggregate` calls on the
   derived mapping, a gold from the raw resources, a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
