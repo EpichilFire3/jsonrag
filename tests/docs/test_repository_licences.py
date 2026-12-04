@@ -152,7 +152,9 @@ def test_reuse_file_assigns_a_licence_to_every_top_level_directory():
         pytest.param("docs/ARCHITECTURE", ".md", "CC-BY-4.0", id="architecture-document"),
         pytest.param("docs/ADAPTERS", ".md", "CC-BY-4.0", id="adapter-guide"),
         pytest.param("docs/research/generalization/transfer-report", ".md", "CC-BY-4.0", id="transfer-report"),
-        pytest.param("docs/research/json-rag/experiments", ".md", "CC-BY-4.0", id="document-beside-the-paper-draft"),
+        pytest.param("docs/research/json-rag/core-benchmark", ".md", "CC-BY-4.0", id="document-beside-the-paper-drafts"),
+        pytest.param("docs/experiments/", ".md", "CC-BY-4.0", id="experiment-summary-pages"),
+        pytest.param("docs/experiments/", ".zip", "MIT", id="experiment-tests-archive"),
         pytest.param(
             "docs/research/generalization/results/fhir-transfer-per-template",
             ".tsv",
@@ -196,10 +198,16 @@ def test_reuse_file_puts_every_annotation_file_under_cc_by_4_0():
     assert lacking == {}
 
 
-def test_reuse_file_puts_the_paper_draft_under_no_open_licence():
-    """All rights are reserved, which no SPDX licence says: REUSE's name for such terms starts with LicenseRef-."""
-    licences = find_licences("docs/research/json-rag/paper.md", read_annotations())
-    assert [licence.startswith("LicenseRef-") for licence in licences] == [True], licences
+def test_reuse_file_puts_the_four_paper_drafts_under_one_reservation():
+    """Requirement 64: paper.md, claims.md, matrix.md and experiments.md are reserved, none under CC BY 4.0. All rights
+    reserved is no SPDX licence: REUSE's name for such terms starts with LicenseRef-."""
+    annotations = read_annotations()
+    drafts = ("paper.md", "claims.md", "matrix.md", "experiments.md")
+    found = {name: find_licences(f"docs/research/json-rag/{name}", annotations) for name in drafts}
+    assert {name: [licence.startswith("LicenseRef-") for licence in licences] for name, licences in found.items()} == {
+        name: [True] for name in drafts
+    }, found
+    assert len({licences[0] for licences in found.values()}) == 1, found
 
 
 def test_licences_directory_holds_the_text_of_each_licence_in_use():
@@ -261,6 +269,11 @@ def test_notice_states_the_reservation_on_the_paper_drafts(marker):
     assert re.search(marker, read_collapsed(NOTICE), re.IGNORECASE)
 
 
+@pytest.mark.parametrize("draft", ["paper.md", "claims.md", "matrix.md", "experiments.md"])
+def test_notice_names_each_of_the_four_paper_drafts(draft):
+    assert draft.lower() in read_collapsed(NOTICE).lower()
+
+
 def test_notice_credits_fhir_agentbench_under_cc_by():
     near = rf"FHIR-AgentBench.{{0,400}}{CC_BY}|{CC_BY}.{{0,400}}FHIR-AgentBench"
     assert re.search(near, read_collapsed(NOTICE), re.IGNORECASE)
@@ -286,6 +299,43 @@ def test_notice_credits_fhir_agentbench_under_cc_by():
 def test_transfer_results_notice_keeps_each_third_party(markers):
     notice = read_collapsed(ROOT / "docs" / "research" / "generalization" / "results" / "NOTICE")
     assert [marker for marker in markers if marker.lower() not in notice.lower()] == []
+
+
+def test_transfer_results_notice_names_the_one_patient_record_value_under_odbl():
+    """Requirement 63: the refusal messages quote "Mitral stenosis", which stays under ODbL-1.0."""
+    notice = read_collapsed(ROOT / "docs" / "research" / "generalization" / "results" / "NOTICE").lower()
+    wanted = ("mitral stenosis", "odbl-1.0", "reasons", "per-template")
+    assert [marker for marker in wanted if marker not in notice] == []
+    assert "no value of one" not in notice
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        pytest.param(
+            "Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.",
+            id="line-296",
+        ),
+        pytest.param(
+            "W-REST: embedded locally on CPU, because the Spotify and TMDB specs never leave this machine",
+            id="line-358",
+        ),
+    ],
+)
+def test_experiments_record_keeps_each_local_only_sentence_with_a_dated_correction(sentence):
+    """Requirement 65: the sentence stays as written; a correction dated 2026-12-04 stands within 600 characters after it."""
+    text = read_collapsed(ROOT / "docs" / "research" / "json-rag" / "experiments.md").lower()
+    stated = collapse(sentence).lower()
+    start = text.find(stated)
+    assert start >= 0
+    beside = text[start + len(stated) : start + len(stated) + 600]
+    assert [marker for marker in ("2026-12-04", "hosted", "data collection") if marker not in beside] == []
+
+
+def test_package_licence_files_leave_out_the_paper_reservation_text():
+    """The wheel holds no paper draft, so licence-files does not name the reservation's text (requirement 50)."""
+    matched = [path.name for paths in read_package_licence_files().values() for path in paths]
+    assert "LicenseRef-Paper-Drafts.txt" not in matched
 
 
 def test_no_committed_text_says_the_licence_is_not_chosen():
