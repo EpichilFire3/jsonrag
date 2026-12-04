@@ -358,11 +358,6 @@ def _read_recognition(metaschema: dict[str, JsonValue], samples: Sequence[Sample
     return Recognition(path=child_path(shared[0].key), pattern=values)
 
 
-def derive_mapping(metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str] = ()) -> Mapping:
-    """The mapping the rules give these samples under this metaschema. Raises DeriveError, naming the cause."""
-    return _derive(metaschema_name, sample_paths, primary_types)[0]
-
-
 def describe_candidates(repetitions: Sequence[Repetition]) -> str:
     """The candidates of each repetition of the rule as the command prints them, best score first."""
     blocks = []
@@ -377,9 +372,11 @@ def describe_candidates(repetitions: Sequence[Repetition]) -> str:
     return "\n\n".join(blocks)
 
 
-def _derive(
-    metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str]
+def derive_mapping(
+    metaschema_name: str, sample_paths: Sequence[Path], primary_types: Sequence[str] = ()
 ) -> tuple[Mapping, list[Repetition]]:
+    """The mapping the rules give these samples under this metaschema, with the candidates of each repetition of the
+    rule. Raises DeriveError, naming the cause."""
     directory = Path.cwd()
     try:
         metaschema = load_metaschema(metaschema_name, directory)
@@ -426,7 +423,7 @@ def write_mapping(
     candidates change nothing in the file. Raises DeriveError, writing nothing."""
     if output.exists():
         raise DeriveError(f"{output} already holds a file; the command never overwrites one, so it is left unchanged")
-    mapping, repetitions = _derive(metaschema_name, sample_paths, primary_types)
+    mapping, repetitions = derive_mapping(metaschema_name, sample_paths, primary_types)
     text = json.dumps(
         mapping.model_dump(mode="json", exclude_defaults=True) | {"schema_version": mapping.schema_version},
         indent=2,
