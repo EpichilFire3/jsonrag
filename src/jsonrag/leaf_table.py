@@ -13,7 +13,8 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from difflib import get_close_matches
-from typing import NamedTuple
+from functools import cached_property
+from typing import NamedTuple, Self
 
 from pydantic import JsonValue
 
@@ -275,6 +276,31 @@ class LeafTable:
         self.keys = frozenset(fill.keys - {""}) | self.declared_keys
         self.addresses = frozenset(address for _, address in fill.places)
         logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
+
+    def to_bytes(self) -> bytes:
+        """The SQLite database image, the one thing `from_bytes` needs."""
+        return self._db.serialize()
+
+    @classmethod
+    def from_bytes(cls, data: bytes) -> Self:
+        """The table of an image `to_bytes` wrote. Nothing is filled: the rows, the full-text index and the datatypes are
+        the image's, and what the table keeps beside them is read back from it. A schema the image brings is not trusted
+        to run SQL of its own."""
+        table = cls.__new__(cls)
+        table._db = sqlite3.connect(":memory:", check_same_thread=False)
+        table._db.deserialize(data)
+        table._db.execute("PRAGMA trusted_schema = OFF")
+        table.declared_keys = frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM declared"))
+        table.keys = (
+            frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM leaves") if key) | table.declared_keys
+        )
+        table.addresses = frozenset(address for (address,) in table._query("SELECT DISTINCT address FROM places"))
+        return table
+
+    @cached_property
+    def rows(self) -> dict[str, tuple[int, str]]:
+        """Each node's row and enclosing unit by pointer: read from the table the first time a load's caller needs it."""
+        return {pointer: (row, unit) for row, pointer, unit in self._query("SELECT id, pointer, unit FROM leaves")}
 
     def _query(self, sql: str, params: Sequence[object] = ()) -> list[tuple[object, ...]]:
         return self._db.execute(sql, params).fetchall()
