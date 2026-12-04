@@ -208,8 +208,8 @@ the target of each link (Medication for `MedicationRequest.medicationReference`;
 
 ### SBOM, SARIF and CRDs
 
-These three are #139's, and #139 lists their hand edits, each with its reason, in `docs/ADAPTERS.md`, under the "Hand edits:"
-entry of each format: CycloneDX 1.5 (the `unit_types.component.path` and the `links` edge from `dependsOn` to `bom-ref`),
+These three are #139's, and #139 lists their hand edits, each with its reason, in `docs/ADAPTERS.md`, under each format's
+entry in "The shipped mappings": CycloneDX 1.5 (the `unit_types.component.path` and the `links` edge from `dependsOn` to `bom-ref`),
 SARIF 2.1.0 (the `unit_types.reporting_descriptor.path` and the `links` edge from `ruleId` to the descriptor) and Kubernetes
 CRD v1 (`unit_types`, `component_schemas`, `views` and `stub_line`, `document_card`, `tools`, `text_keys` and `filter_keys`).
 They are not repeated here, and none was made by this ticket.
