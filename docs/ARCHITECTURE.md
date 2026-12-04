@@ -369,6 +369,12 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   each scale budget against its measured value, where a build's time goes (read from the DEBUG duration lines a build
   logs), the results pruned to their cap per workload, and direct search on W-SOC beside the default matching figures.
   It reads cached vectors for the parity counts and never writes the shared cache.
+- `scripts/demo_stripe_plan.py` and `scripts/demo_sbom_question.py`: the two demos of the LangChain integration, each
+  taking a LangChain model string. The first fetches Stripe's OpenAPI description from a pinned commit, builds a
+  retriever, runs one task with P3's plan prompt and the reply key `requests` (`--schema` adds the schema set) and prints
+  the plan and how the reply was read; the second builds a `CycloneDX15Retriever` on a pinned public SBOM, asks one plain
+  question and prints the answer. `scripts/check_tool_schemas.py` sends the tool sets of a Stripe-built retriever to
+  Groq's and Gemini's free tiers through the evaluation package's client factory and prints what each accepted.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
