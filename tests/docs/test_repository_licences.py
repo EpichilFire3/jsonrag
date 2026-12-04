@@ -34,7 +34,7 @@ MIT_BODY = (
     "IN THE SOFTWARE."
 )
 
-# The licence is said to be open: "not (yet) chosen", the equivalents the ledger's ruling names, and the wording of the
+# The licence is said to be open: "not yet chosen", "not chosen", "chosen yet" and "none granted", in the wording of the
 # five stale texts ("no licence chosen yet", "has not chosen a licence", "until it does, no licence is granted", "Not
 # chosen yet"). "no licence" alone is not read: the corpus records say it of other projects' documents.
 NOT_CHOSEN = (
@@ -75,19 +75,20 @@ def find_tracked_text_files(pattern, *pathspecs):
     return [path for path in found.stdout.split("\0") if path]
 
 
-def as_list(value):
-    return [value] if isinstance(value, str) else value
-
-
 def read_annotations():
     """Each annotation of REUSE.toml, in order: the expression its globs make, and its licence expressions."""
     annotations = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))["annotations"]
     return [
         (
             "|".join(
-                re.escape(glob).replace(r"\*\*", ".*").replace(r"\*", "[^/]*") for glob in as_list(annotation["path"])
+                re.escape(glob).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+                for glob in ([annotation["path"]] if isinstance(annotation["path"], str) else annotation["path"])
             ),
-            as_list(annotation["SPDX-License-Identifier"]),
+            (
+                [annotation["SPDX-License-Identifier"]]
+                if isinstance(annotation["SPDX-License-Identifier"], str)
+                else annotation["SPDX-License-Identifier"]
+            ),
         )
         for annotation in annotations
     ]
@@ -164,6 +165,22 @@ def test_reuse_file_puts_each_kind_of_file_under_its_licence(directory, suffix, 
     annotations = read_annotations()
     files = [path for path in list_tracked_files() if path.startswith(directory) and path.endswith(suffix)]
     assert {tuple(find_licences(path, annotations)) for path in files} == {(licence,)}
+
+
+@pytest.mark.parametrize(
+    ("suffixes", "licence"),
+    [
+        pytest.param((".py", ".sh", ".R"), "MIT", id="programs"),
+        pytest.param((".md", ".json", ".jsonl", ".tsv", ".txt"), "CC-BY-4.0", id="records"),
+    ],
+)
+def test_reuse_file_puts_each_kind_of_experiment_file_under_its_licence(suffixes, licence):
+    """The code is under MIT; the records beside it are under CC BY 4.0 (mvp spec, Behaviour 30)."""
+    annotations = read_annotations()
+    files = [path for path in list_tracked_files() if path.startswith("experiments/") and path.endswith(suffixes)]
+    assert files
+    found = {path: find_licences(path, annotations) for path in files}
+    assert {path: expressions for path, expressions in found.items() if expressions != [licence]} == {}
 
 
 def test_reuse_file_puts_every_annotation_file_under_cc_by_4_0():
