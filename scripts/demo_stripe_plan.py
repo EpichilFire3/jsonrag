@@ -5,8 +5,8 @@
 
 The model is a LangChain model string, so its provider's package (here `langchain-groq`) and key (`GROQ_API_KEY`) are
 the caller's. It fetches Stripe's public OpenAPI description from a pinned commit of github.com/stripe/openapi and builds
-a retriever, which takes 15 to 59 seconds with cached vectors and 5 to 13 minutes without: a real application builds
-once at start-up. It then runs one task with the plan prompt of the P3 agent experiment and the reply key `requests`,
+a retriever, which takes about a minute with cached vectors and about 5 minutes without: a real application builds
+once at start-up. It then runs one task with the plan prompt of the agent experiment and the reply key `requests`,
 and prints the plan with the label that says how the reply was read. `--schema` adds the schema set of tools.
 """
 
@@ -45,7 +45,9 @@ def main() -> None:
     model = init_chat_model(args.model)
     with urllib.request.urlopen(STRIPE_SPEC, timeout=60) as response:
         retriever = OpenAPI30Retriever(response.read())
-    middleware = RetrieverMiddleware(retriever, schema=args.schema, reply_key="requests")
+    # A free tier takes few tokens a minute (Groq's takes 8,000 for this model); without a budget the first request
+    # is larger than that.
+    middleware = RetrieverMiddleware(retriever, budget=2500, schema=args.schema, reply_key="requests")
     agent = create_agent(model, middleware=[middleware], system_prompt=PLAN_PROMPT)
     state = agent.invoke({"messages": [{"role": "user", "content": TASK}]})
 
