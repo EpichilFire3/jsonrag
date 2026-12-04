@@ -95,9 +95,7 @@ def sarif_asked(build, sarif_class, main_checkout, tmp_path_factory):
             document = ruled
         logs.append((path.name, document))
         retrievers.append(build(sarif_class, path))
-    return [
-        (retrievers[position], question) for position, question in sarif_set_questions(logs, QUESTIONS_PER_FORMAT)
-    ]
+    return [(retrievers[position], question) for position, question in sarif_set_questions(logs, QUESTIONS_PER_FORMAT)]
 
 
 def name_definitions(retriever, definitions):

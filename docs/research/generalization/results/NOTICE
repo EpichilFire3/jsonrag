@@ -1,0 +1,26 @@
+Recorded results of the generalization transfer test (docs/research/generalization/transfer-report.md).
+
+The files in this directory hold numbers, identifiers and mappings that the json-rag project produced. The
+project has not chosen a licence for them; until it does, no licence is granted for them. This file lists the
+third-party sources some of them refer to or quote, whose notices apply to that material whatever the project
+chooses.
+
+FHIR-AgentBench (arXiv:2509.19319). Its questions are under the Creative Commons Attribution 4.0 International
+licence (CC-BY-4.0), the licence of the benchmark's repository.
+  - fhir-transfer-per-template.tsv quotes the benchmark's 76 question templates in its `description` column,
+    unchanged. Every other column is the project's.
+  - fhir-transfer-per-question.tsv and fhir-agent-sample.tsv hold the benchmark's question ids and template ids.
+    They hold no question text, no answer and no gold query.
+
+MIMIC-IV-on-FHIR demo, version 2.1.0, under the Open Database License 1.0 (ODbL-1.0).
+  - No patient record, and no value of one, is in this directory. The scripted test read the demo from a local
+    copy; fhir-transfer-summary.txt and the tables give counts only.
+  - fhir-derived.mapping.json was written by the derive command from the FHIR R4 JSON schema and three patients'
+    Bundles of the demo. It holds paths, names and the values the schema declares, and none of the patients' values.
+
+Postman collections. The 20 collections of the evaluation corpus are fetched from their pinned sources (see
+eval/corpus/sources.lock.json for each file's licence and holder) and are not in the repository.
+  - The postman-transfer files hold collection names, the project's own query ids, JSON Pointers and scores. They
+    hold no text of any collection.
+  - postman-derived.mapping.json was written by the derive command from the Postman Collection 2.1.0 schema and
+    the collections. It holds paths, names and the values the schema declares, and no text of any collection.

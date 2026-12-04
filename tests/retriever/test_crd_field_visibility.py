@@ -105,9 +105,7 @@ def shows_field(match, gold, raw, kind_of_document, json_pointers):
 
 def is_visible(context, gold, raw, kind_of_document, json_pointers):
     return any(
-        shows_field(match, gold, raw, kind_of_document, json_pointers)
-        for match in context.results
-        if not match.is_stub
+        shows_field(match, gold, raw, kind_of_document, json_pointers) for match in context.results if not match.is_stub
     )
 
 

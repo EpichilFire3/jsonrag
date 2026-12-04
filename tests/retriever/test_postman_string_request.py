@@ -39,7 +39,9 @@ def shop():
 
 
 def test_string_request_keeps_its_url_in_get_and_retrieve_while_an_object_request_takes_the_collection_auth(shop):
-    ranked = {pointer: match.text for match in shop.retrieve("plain shaped request").results for pointer in match.pointers}
+    ranked = {
+        pointer: match.text for match in shop.retrieve("plain shaped request").results for pointer in match.pointers
+    }
     assert PLAIN_URL in shop.get(PLAIN_ITEM).text
     assert PLAIN_URL in ranked.get(PLAIN_ITEM, "")
     assert COLLECTION_WORD in shop.get(SHAPED_ITEM).text
