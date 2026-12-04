@@ -22,7 +22,6 @@ import hashlib
 import io
 import json
 import os
-import sqlite3
 import tempfile
 import zipfile
 import zlib
@@ -238,7 +237,8 @@ def _parse[T](blobs: dict[str, bytes], name: str, parse: Callable[[bytes], T]) -
         raise SavedBuildRefused(f"part {name} is missing: the manifest does not list it")
     try:
         return parse(blobs[name])
-    except (ValueError, TypeError, KeyError, sqlite3.DatabaseError) as error:
+    # Any kind: an empty vectors.npy raises EOFError, a damaged database sqlite3.DatabaseError, and none names the part.
+    except Exception as error:
         raise SavedBuildRefused(f"part {name} cannot be read: {error}") from error
 
 
