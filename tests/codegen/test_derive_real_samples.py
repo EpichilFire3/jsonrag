@@ -17,12 +17,16 @@ import pytest
 from jsonrag.codegen import write_retrievers
 from jsonrag.derive import derive_mapping, write_mapping
 from jsonrag.mapping import load_mapping
+from jsonrag.metaschema_files import metaschema_directory
 from jsonrag.validation import DocumentRefused
 
 pytestmark = pytest.mark.realdata
 
 PROBE = Path(".epf3/experiment/generalization-probes/probe")
 META = PROBE / "meta"
+# The file the download command leaves, an absolute path that stays as it is when joined to the main checkout
+# (Addendum 2, Technical constraints: "Rules out: a SARIF mapping tested on one file and shipped with another").
+SARIF_METASCHEMA = metaschema_directory() / "sarif-schema-2.1.0.json"
 DOCS = PROBE / "docs"
 REST = Path("eval/corpus/data/w-rest")
 POSTMAN = Path("eval/corpus/data/w-pm")
@@ -38,7 +42,7 @@ FORMATS = [
         META / "cdx_bundled.json", (DOCS / "cdx_keycloak.json", DOCS / "cdx_juice.json"), {"component"}, id="cyclonedx"
     ),
     pytest.param(
-        META / "sarif.json",
+        SARIF_METASCHEMA,
         (DOCS / "sarif_tslint.json", DOCS / "sarif_cwe.json"),
         {"result", "reporting_descriptor"},
         id="sarif",
@@ -115,7 +119,8 @@ def list_unit_pointers(retriever, mapping):
 def test_real_samples_give_the_primary_unit_types_of_the_table(
     main_checkout, no_hosted_endpoint, metaschema, samples, primary
 ):
-    mapping = derive_mapping(name_metaschema(main_checkout, metaschema), list_samples(main_checkout, samples))
+    # derive_mapping gives the mapping and the candidates of each repetition of the rule; the mapping is read here.
+    mapping, _ = derive_mapping(name_metaschema(main_checkout, metaschema), list_samples(main_checkout, samples))
     assert set(mapping.primary_unit_types) == primary
 
 

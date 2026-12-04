@@ -9,11 +9,9 @@ the cabinet have members of one name, `entries`, at two places, and no definitio
 
 import json
 import re
-import subprocess
-import sys
 
 import pytest
-from derive_cases import DRAFT_2020_12, OUTPUT, STRING, Case, bind_derived, words, write_case
+from derive_cases import DRAFT_2020_12, OUTPUT, STRING, Case, bind_derived, run_derive, words, write_case
 from test_derive_unit_types import NOTED_BOOK, REPORT
 
 from jsonrag.codegen import write_retrievers
@@ -87,15 +85,6 @@ def refuse_named(project, case, *named):
     return str(refusal.value)
 
 
-def run_derive(*arguments):
-    return subprocess.run(
-        [sys.executable, "-m", "jsonrag.derive", *[str(argument) for argument in arguments]],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
 @pytest.mark.parametrize(
     ("case", "named"),
     [
@@ -146,7 +135,10 @@ def test_name_of_no_candidate_stops_the_command_listing_the_candidates(project, 
 
 
 def test_candidate_named_twice_stops_the_command_naming_it(project, no_hosted_endpoint):
-    assert re.search(r"\bchapter\b", refuse_named(project, NOTED_BOOK, "chapter", "chapter"))
+    # Criterion 8: "an unknown, ambiguous or repeated name stops the command with the candidates listed". The noted
+    # book's candidates are `chapter` and `note`; `chapter` is the one named twice.
+    message = refuse_named(project, NOTED_BOOK, "chapter", "chapter")
+    assert [name for name in ("chapter", "note") if not re.search(rf"\b{name}\b", message)] == []
 
 
 def list_paths(message):

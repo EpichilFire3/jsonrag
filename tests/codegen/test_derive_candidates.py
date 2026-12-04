@@ -14,12 +14,21 @@ the most numerous one, which has the twelfth best score.
 import hashlib
 import itertools
 import re
-import subprocess
-import sys
 from typing import NamedTuple
 
 import pytest
-from derive_cases import CATALOG, DRAFT_2020_12, LONG_CATALOG, OUTPUT, STRING, Case, derive_case, words, write_case
+from derive_cases import (
+    CATALOG,
+    DRAFT_2020_12,
+    LONG_CATALOG,
+    OUTPUT,
+    STRING,
+    Case,
+    derive_case,
+    run_derive,
+    words,
+    write_case,
+)
 from test_derive_unit_types import REPORT
 
 from jsonrag.derive import write_mapping
@@ -60,6 +69,32 @@ NESTED = Case(
 )
 
 
+# A candidate that holds almost nothing: the two notes are list members, so `note` is a candidate that occurs twice in the
+# sample, and each holds one short word. The rest of the bytes and all of the prose are in a root string and one object,
+# each once, which are no candidate. So the best score is far under 10% and the rule picks nothing.
+SMALL_CANDIDATE = Case(
+    {
+        "ledger.schema.json": {
+            "$schema": DRAFT_2020_12,
+            "type": "object",
+            "properties": {
+                "title": STRING,
+                "body": {"type": "object", "properties": {"text": STRING}},
+                "notes": {"type": "array", "items": {"type": "object", "properties": {"tag": STRING}}},
+            },
+        }
+    },
+    "ledger.schema.json",
+    {
+        "ledger.json": {
+            "title": words("title", 100),
+            "body": {"text": words("body", 100)},
+            "notes": [{"tag": "a"}, {"tag": "b"}],
+        }
+    },
+)
+
+
 class Listed(NamedTuple):
     """One printed list: the line that opens it and its candidates."""
 
@@ -82,11 +117,10 @@ def read_lists(output):
     return lists
 
 
-def run_derive(project, case, *options):
+def print_lists(project, case, *options):
     """What the command prints for the case."""
     metaschema, samples = write_case(project, case)
-    arguments = [sys.executable, "-m", "jsonrag.derive", metaschema, project.root / OUTPUT, *samples, *options]
-    completed = subprocess.run([str(each) for each in arguments], capture_output=True, text=True, check=False)
+    completed = run_derive(metaschema, project.root / OUTPUT, *samples, *options)
     assert completed.returncode == 0, completed.stderr
     return read_lists(completed.stdout)
 
@@ -100,7 +134,7 @@ def nested_list(project, capsys, no_hosted_endpoint):
 
 
 def test_each_repetition_is_listed_in_order_with_its_units_and_picks(project):
-    assert [listed.read_picks() for listed in run_derive(project, REPORT)] == [
+    assert [listed.read_picks() for listed in print_lists(project, REPORT)] == [
         {"finding": (5, "picked"), "check": (3, "not picked")},
         {"check": (3, "picked")},
     ]
@@ -116,7 +150,7 @@ def test_each_list_opens_with_the_samples_it_is_over(project, capsys, no_hosted_
 
 
 def test_named_primary_types_give_one_list_over_all_samples(project):
-    lists = run_derive(project, REPORT, "--primary-type", "check")
+    lists = print_lists(project, REPORT, "--primary-type", "check")
     read = [("findings.json" in each.opening, "checks.json" in each.opening, each.read_picks()) for each in lists]
     assert read == [(True, True, {"finding": (5, "not picked"), "check": (3, "picked")})]
 
@@ -132,6 +166,18 @@ def test_share_is_the_score_over_the_best_score(nested_list):
     assert shares[0] == 100.0
     # A score is printed to four decimals and a share to one.
     assert shares == pytest.approx([100 * score / scores[0] for score in scores], abs=0.1)
+
+
+def test_command_that_stops_for_a_best_score_under_10_percent_prints_the_candidates(project, no_hosted_endpoint):
+    # Requirements 55 and 3: the rule ends when the best score is under 10%, and the command prints the candidates. The
+    # one candidate here, the note, has 2 units and holds under 10% of the bytes and none of the prose, so it is not picked.
+    metaschema, samples = write_case(project, SMALL_CANDIDATE)
+    completed = run_derive(metaschema, project.root / OUTPUT, *samples)
+    printed = completed.stdout + completed.stderr
+    candidates = [match for line in printed.splitlines() if (match := CANDIDATE.fullmatch(line))]
+    assert completed.returncode != 0, printed
+    assert {each["picked"] for each in candidates} == {"not picked"}, printed
+    assert "2" in {each["units"] for each in candidates}, printed
 
 
 @pytest.mark.parametrize(

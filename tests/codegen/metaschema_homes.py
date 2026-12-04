@@ -7,6 +7,7 @@ its bytes there are what its address serves.
 """
 
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -16,6 +17,7 @@ import sys
 import urllib.error
 from email.message import Message
 from pathlib import Path
+from typing import NamedTuple
 from urllib.response import addinfourl
 
 from jsonrag.metaschema_files import FILES, metaschema_directory
@@ -65,9 +67,52 @@ def read_published(entry):
     return (metaschema_directory() / entry.name).read_bytes()
 
 
+CUT_OFF_LENGTH = 100
+CUT_OFF_READ = 1
+# What a body cut off before its declared length says (http.client.IncompleteRead from read(), after 1 of 100 bytes:
+# its second argument is the number of bytes still expected, 99), and what a malformed status line says
+# (http.client.BadStatusLine from urlopen).
+CUT_OFF_CAUSE = f"{CUT_OFF_LENGTH - CUT_OFF_READ} more expected"
+BAD_STATUS_LINE = "ICY 200 OK"
+
+
+class FailsOnRead(NamedTuple):
+    """An answer whose status line is fine and whose body raises this error when it is read."""
+
+    error: Exception
+
+
+class FailingBody(io.BytesIO):
+    """A body that raises its error at any read."""
+
+    def __init__(self, error):
+        super().__init__(b"")
+        self.error = error
+
+    def read(self, *arguments):
+        raise self.error
+
+    def read1(self, *arguments):
+        raise self.error
+
+    def readinto(self, *arguments):
+        raise self.error
+
+
+def cut_off_answer():
+    """A body cut off before its declared length of 100 bytes: `read()` raises IncompleteRead after one byte, with the
+    bytes still expected (99) as its second argument."""
+    return FailsOnRead(http.client.IncompleteRead(b"{", CUT_OFF_LENGTH - CUT_OFF_READ))
+
+
+def bad_status_answer():
+    """A malformed status line: `urlopen` raises BadStatusLine."""
+    return http.client.BadStatusLine(BAD_STATUS_LINE)
+
+
 class StandInInternet:
-    """Stands in for urlopen. `answers` gives each address its body or the error it raises; any other address does not
-    answer. Every address asked for is kept."""
+    """Stands in for urlopen. `answers` gives each address its body, the error `urlopen` raises or a `FailsOnRead`; any
+    other address does not answer. Every address asked for is kept."""
 
     def __init__(self, answers):
         self.answers = answers
@@ -80,6 +125,9 @@ class StandInInternet:
         if isinstance(answer, Exception):
             raise answer
         headers = Message()
+        if isinstance(answer, FailsOnRead):
+            headers["Content-Length"] = str(CUT_OFF_LENGTH)
+            return addinfourl(FailingBody(answer.error), headers, address, 200)
         headers["Content-Length"] = str(len(answer))
         return addinfourl(io.BytesIO(answer), headers, address, 200)
 

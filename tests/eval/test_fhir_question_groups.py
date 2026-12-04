@@ -3,8 +3,10 @@
 
 Nothing here is FHIR data: the metaschema declares the few definitions the script's calls name, the mapping is written by
 hand with a resource as its only unit, and the one patient has three invented observations, two of them heart rates. So the
-patient's document has three units. The three questions are one that counts the heart rates, one about a drug, whose record
-(a Medication) no document holds, and one the script does not translate. Every connection is refused.
+patient's document has three units. The three questions are one that counts the heart rates, one about a care unit, whose
+record (a Location) no patient's document holds, and one the script does not translate. A drug's name is in the patient's
+document (requirement 60 and the patient files), so a drug question is no case of a record that is not there. Every
+connection is refused.
 """
 
 import json
@@ -110,12 +112,12 @@ COUNT = ask(
     ("Heart Rate",),
     "[[2]]",
 )
-DRUG = ask(
-    "drug",
-    "prescriptions",
-    "What was the name of the drug that patient {patient_id} was prescribed",
+CAREUNIT = ask(
+    "careunit",
+    "transfers",
+    "What was the name of the [time_filter_exact1] careunit of patient {patient_id}",
     (),
-    "[['aspirin']]",
+    "[['micu']]",
 )
 ORGANISM = ask(
     "organism",
@@ -141,17 +143,17 @@ def run_questions(tmp_path, no_hosted_endpoint):
     present = Present(types=frozenset({"Observation"}), open_visit=frozenset())
 
     def ask_all(questions, **options):
-        rows = list(run(questions, mapping, make_class(metaschema, mapping), patients, work, present, **options))
+        rows = list(run(questions, make_class(metaschema, mapping), patients, work, present, **options))
         return {row["id"]: row for row in rows}
 
     return ask_all
 
 
 def test_each_question_is_in_the_group_its_case_calls_for(run_questions):
-    rows = run_questions([COUNT, DRUG, ORGANISM])
+    rows = run_questions([COUNT, CAREUNIT, ORGANISM])
     assert {identifier: row["bucket"] for identifier, row in rows.items()} == {
         "count": "right",
-        "drug": "not expressed",
+        "careunit": "not expressed",
         "organism": "not translated",
     }
 
@@ -168,9 +170,9 @@ def test_units_limit_of_the_run_decides_whether_a_patient_is_refused(run_questio
 
 
 def test_question_that_is_not_expressed_stays_so_for_a_refused_patient(run_questions):
-    rows = run_questions([COUNT, DRUG], max_units=2)
-    assert (rows["count"]["bucket"], rows["drug"]["bucket"]) == ("refused", "not expressed")
+    rows = run_questions([COUNT, CAREUNIT], max_units=2)
+    assert (rows["count"]["bucket"], rows["careunit"]["bucket"]) == ("refused", "not expressed")
 
 
 def test_not_expressed_question_names_the_record_that_is_not_in_the_document(run_questions):
-    assert "medication" in run_questions([DRUG])["drug"]["reason"].lower()
+    assert "location" in run_questions([CAREUNIT])["careunit"]["reason"].lower()

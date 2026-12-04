@@ -17,12 +17,12 @@ from document_set_fixtures import enter_specs, write_stream
 from jsonrag import mapping as mapping_contracts
 from jsonrag.known_retrievers import KubernetesCRDV1Retriever
 from jsonrag.mapping import load_mapping
-from jsonrag.metaschema import load_bundled
+from jsonrag.metaschema import load_known
 from jsonrag.validation import DocumentRefused, SkippedDocument
 
 MAPPINGS = Path(mapping_contracts.__file__).parent / "mappings"
-# The $id prefix of the bundled OAS 3.0 document metaschema (tests/codegen/test_derive_real_samples.py names it); the
-# Schema Object dialect is a different bundled metaschema.
+# The $id prefix of the OAS 3.0 document metaschema (tests/codegen/test_derive_real_samples.py names it); the
+# Schema Object dialect is a different known metaschema (load_known: the product's own and the downloaded files).
 OAS_3_0_SCHEMA = "https://spec.openapis.org/oas/3.0/schema/"
 
 FIRST_ROOT = "/spec/versions/0/schema/openAPIV3Schema"
@@ -99,7 +99,7 @@ def test_component_schemas_of_the_crd_mapping_are_read_under_the_oas_3_0_schema_
     # document's metaschema (a key starting with OAS_3_0_SCHEMA). The Schema Object is recognised by two fields only
     # it declares in OAS 3.0, `nullable` and `discriminator`, read on the schema the dialect's metaschema resolves to.
     dialect = crd_mapping.component_schemas.dialect
-    bundled = load_bundled()
+    bundled = load_known()
     assert dialect in bundled
     assert not dialect.startswith(OAS_3_0_SCHEMA)
     schema_object = resolve_in_bundled(bundled, dialect, bundled[dialect])

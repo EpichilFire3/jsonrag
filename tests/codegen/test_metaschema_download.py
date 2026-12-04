@@ -19,9 +19,13 @@ from types import SimpleNamespace
 
 import pytest
 from metaschema_homes import (
+    BAD_STATUS_LINE,
     COMMAND_MODULE,
+    CUT_OFF_CAUSE,
     OAS_3_1_BASE,
     StandInInternet,
+    bad_status_answer,
+    cut_off_answer,
     find_entry,
     list_unedited,
     make_home,
@@ -44,8 +48,11 @@ import json, runpy, sys, urllib.request
 from pathlib import Path
 helpers, bodies = sys.argv[1:]
 sys.path.insert(0, helpers)
-from metaschema_homes import StandInInternet
-internet = StandInInternet({{address: Path(body).read_bytes() for address, body in json.loads(bodies).items()}})
+from metaschema_homes import StandInInternet, bad_status_answer, cut_off_answer
+scripted = {{"cut-off": cut_off_answer, "bad-status": bad_status_answer}}
+def answer(body):
+    return scripted[body]() if body in scripted else Path(body).read_bytes()
+internet = StandInInternet({{address: answer(body) for address, body in json.loads(bodies).items()}})
 urllib.request.urlopen = internet
 sys.argv = ["{COMMAND_MODULE}"]
 try:
@@ -75,13 +82,17 @@ def directory(tmp_path):
 
 @pytest.fixture
 def run_command(tmp_path):
-    """Run the command for a user whose directory lacks the files named, the internet serving the bodies given by address."""
+    """Run the command for a user whose directory lacks the files named, the internet serving the bodies given by address.
+    A body that is a name ("cut-off", "bad-status") is the failure of that name, not a file."""
 
     def run(missing, bodies):
         home = tmp_path / "home"
         filled = make_home(home, *missing)
         served = {}
         for number, (address, body) in enumerate(bodies.items()):
+            if isinstance(body, str):
+                served[address] = body
+                continue
             path = tmp_path / f"body-{number}"
             path.write_bytes(body)
             served[address] = str(path)
@@ -179,6 +190,8 @@ def test_full_directory_is_left_alone_without_a_network_request(connect, directo
         ),
         pytest.param(WRONG_BODY, WRONG_BODY_SHA256, id="another-file"),
         pytest.param(b"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", id="empty-file"),
+        pytest.param(cut_off_answer(), CUT_OFF_CAUSE, id="body-cut-off-before-its-length"),
+        pytest.param(bad_status_answer(), BAD_STATUS_LINE, id="malformed-status-line"),
     ],
 )
 def test_failed_download_writes_nothing_and_says_the_cause(connect, directory, answer, cause):
@@ -211,6 +224,41 @@ def test_download_goes_on_with_the_others_after_a_failure(connect, directory):
     connect({entry.url: read_published(entry) for entry in others})
     download(directory)
     assert read_directory(directory) == {name: body for name, body in complete.items() if name != first.name}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(cut_off_answer(), id="body-cut-off-before-its-length"),
+        pytest.param(bad_status_answer(), id="malformed-status-line"),
+    ],
+)
+def test_download_goes_on_with_the_others_after_a_cut_off_body_or_a_bad_status_line(connect, directory, answer):
+    first, *others = list_unedited()
+    complete = read_directory(directory)
+    for entry in (first, *others):
+        (directory / entry.name).unlink()
+    connect({first.url: answer, **{entry.url: read_published(entry) for entry in others}})
+    download(directory)
+    assert read_directory(directory) == {name: body for name, body in complete.items() if name != first.name}
+
+
+@pytest.mark.parametrize(
+    ("failure", "cause"),
+    [
+        pytest.param("cut-off", CUT_OFF_CAUSE, id="body-cut-off-before-its-length"),
+        pytest.param("bad-status", BAD_STATUS_LINE, id="malformed-status-line"),
+    ],
+)
+def test_command_exits_with_an_error_naming_the_file_address_and_cause_and_goes_on(run_command, failure, cause):
+    other = next(entry for entry in list_unedited() if entry.name != SWAGGER.name)
+    ran = run_command([SWAGGER.name, other.name], {SWAGGER.url: failure, other.url: read_published(other)})
+    named = (SWAGGER.name, SWAGGER.url, cause)
+    assert (ran.code != 0, [part for part in named if part not in ran.output]) == (True, []), ran.output
+    assert (
+        (ran.directory / SWAGGER.name).exists(),
+        (ran.directory / other.name).read_bytes() == read_published(other),
+    ) == (False, True), ran.output
 
 
 def test_command_on_a_full_directory_succeeds_without_a_network_request(run_command):

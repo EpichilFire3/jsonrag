@@ -8,10 +8,13 @@ metaschema by its $id or its file name, so both are accepted. Where the file tha
 to, either metaschema is "the metaschema" of the spec's sentence.
 """
 
+import json
 import re
 
 import pytest
 from metaschema_homes import COMMAND_MODULE, find_entry, make_home, run_python
+
+from jsonrag.metaschema_files import metaschema_directory
 
 OAS_3_1 = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
 OAS_3_0 = "https://spec.openapis.org/oas/3.0/schema/2024-10-18"
@@ -39,6 +42,22 @@ from jsonrag.known_retrievers import (
 )
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 print("imported")
+"""
+
+# Imports the class, puts the file back when the import has failed, and imports it again in the same process. Prints
+# what each import raised, or "imported", as one JSON list.
+IMPORT_CLASS_BEFORE_AND_AFTER_THE_FILE_IS_BACK = """
+import importlib, json, shutil, sys
+module, class_name, source, destination = sys.argv[1:]
+def attempt():
+    try:
+        getattr(importlib.import_module(module), class_name)
+    except ValueError as error:
+        return type(error).__name__ + " " + str(error)
+    return "imported"
+first = attempt()
+shutil.copyfile(source, destination)
+print(json.dumps([first, attempt()]))
 """
 
 INVENTORY_METASCHEMA = {
@@ -132,6 +151,24 @@ def test_import_of_a_class_names_the_metaschema_and_the_command(tmp_path, module
         COMMAND_MODULE in raised,
         bool(re.search(metaschema, raised, re.IGNORECASE)),
     ) == (True, True, True), raised + completed.stderr
+
+
+@pytest.mark.parametrize("file", [OAS_3_1_OWN_FILE, OAS_3_1_REFERRED_FILE])
+def test_import_that_failed_for_a_missing_file_works_in_the_same_process_once_the_file_is_there(tmp_path, file):
+    # Requirements 53 and 66: the import fails while the file is missing, and the same process imports the class once
+    # the file is in the directory.
+    directory = make_home(tmp_path / "home", file)
+    completed = run_python(
+        tmp_path / "home",
+        "-c",
+        IMPORT_CLASS_BEFORE_AND_AFTER_THE_FILE_IS_BACK,
+        "jsonrag.openapi_retrievers",
+        "OpenAPI31Retriever",
+        metaschema_directory() / file,
+        directory / file,
+    )
+    first, second = json.loads(completed.stdout)
+    assert (first.startswith("MetaschemaError"), second) == (True, "imported"), completed.stdout + completed.stderr
 
 
 def test_import_without_any_download_names_the_command(tmp_path):
