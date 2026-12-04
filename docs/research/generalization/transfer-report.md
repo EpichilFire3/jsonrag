@@ -8,15 +8,15 @@ ledger or (the three lines of #139) from #139's done comment and ledger; the fil
 was made (USD 0.00).
 
 Updated 2026-12-04 by ticket #153: the FHIR scripted test was extended and run twice more (section "FHIR, run again"), and three
-statements of this report are corrected there and where they stood (who names a place, the reason of the not-expressed questions,
-the breadcrumb result). The first scripted result, 18.4%, stays below as it was.
+statements of this report are corrected there and where they stand (who names a place, the reason of the not-expressed questions,
+the breadcrumb result, and the drug questions). The first scripted result, 18.4%, stays below as it was.
 
 ## Verdict per format
 
 | format | requirement | verdict | the number |
 | --- | --- | --- | --- |
 | Postman | 29 | PASS | derived as written 0.9125 against the hand-made reference 0.9175, recall@10, hybrid: -0.50 points, paired bootstrap 95% interval -3.00 to +1.50; margin 3 points |
-| FHIR | 31 and 49 | FAIL | share expressed and answered right, against the benchmark's own answer: 18.4% (539 of 2,931) on the first scripted result below; after the script was extended ("FHIR, run again"), 37.7% (1,104 of 2,931) with the default units limit, the run the 50% mark is read on, and 49.8% (1,459) with the limit raised; both under the mark |
+| FHIR | 31 and 49 | FAIL | share expressed and answered right, against the benchmark's own answer: 18.4% (539 of 2,931) on the first scripted result below; after the script was extended ("FHIR, run again"), 43.7% (1,280 of 2,931) with the default units limit, the run the 50% mark is read on, which is under the mark, and 58.0% (1,701) with the limit raised (37.7% and 49.8% before the correction listed there) |
 | SBOM (CycloneDX) | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 108/108) |
 | SARIF | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 100/100); links asked of a log with its rules written into a temporary copy |
 | CRDs | 30 | PASS | measured by #139, at its head 9dd32bd: 100 questions, every answer right (the ledger's scratch run: 107/107); 157 of 200 visible at 8,000 tokens, 78.5%, with no margin |
@@ -135,90 +135,124 @@ chosen by its effect on the share, and the first run's numbers are replaced by t
   `resourceType = Bundle`, 7 closed filters (durationUnit, comparator, gender, resourceType, status, identifier.use,
   name.use), one short view, no link, no inherited context, no component schema.
 
-## FHIR, run again (requirements 60 to 62, ticket #153, 2026-12-04)
+## FHIR, run again (requirements 60 to 62 and 71, ticket #153, 2026-12-04)
 
 The scripted FHIR test was extended after its first result was known, and run twice more over the same frozen mapping
 (`results/fhir-derived.mapping.json`, derived once at source head 8d5320d, not derived again; `git diff` of the file against
 #140's merge is empty). The extension is the only change: the first result, 18.4% (539 of 2,931), was read at the end of #140,
 and the scripted test was then written again to use what the retriever offers, so the shares below are not the first result's
 and are not comparable with it as a measure of the derive command alone. What changed in the script (`fhir_transfer.py`, head
-530325b): every argument of `search` and `aggregate` may be used, a JSONPath included, and the result of one call goes into the
-next. A visit question finds its Encounter by a JSONPath on the Encounter's own `period` (the place `Period.start` also names
-the start of every location period inside it) and asks for the resources that name it, with the ICU and emergency visits that
-name it by `partOf`, in a second call; the first, last, second and second-to-last value, the maximum, minimum and average, a
-change and a comparison of two values, and the time of the largest value are percentiles, means and filters of `aggregate`.
-A question is not expressed only for a reason of the three kinds of requirement 60, and that reason is read before any Bundle
-is built, so a refused Bundle does not move a question out of its group. The translations were written from the question
-templates and their SQL, the FHIR metaschema and the resource shapes; no benchmark answer was read but to grade. (One smoke run
-on the three smallest patients printed the benchmark's answers of their 61 questions while the script was being checked; no
-translation was changed after it.)
+113e8b1): every argument of `search` and `aggregate` may be used, a JSONPath included, and the result of one call goes into the
+next, and every value the script uses comes from such a result, never from the document (requirement 71). A visit question
+finds its Encounter by a JSONPath on the Encounter's own `period` (the place `Period.start` also names the start of every
+location period inside it), counts the visits by `aggregate`, reads their times as a search shows them and asks for the
+resources that name the visit, with the ICU and emergency visits that name it by `partOf`, in a second call; the first, last,
+second and second-to-last value, the maximum, minimum and average, and the time of the largest value are percentiles, means and
+filters of `aggregate`; a change and a comparison of two values are two such calls and the script's subtraction or comparison.
+A drug question finds the prescriptions that bear the name (the prescription's own coding, else the dispense or the
+administration that refers to it) by `search`, and asks `aggregate` over them. A question is not expressed only for a reason of
+the three kinds of requirement 60, and that reason is read before any Bundle is built, so a refused Bundle does not move a
+question out of its group. The translations were written from the question templates and their SQL, the FHIR metaschema, the
+resource shapes and invented documents; no benchmark answer was read but to grade. (One smoke run on the three smallest
+patients printed the benchmark's answers of their 61 questions while the script was first being checked, before the first
+figures below; no translation was changed after it. The checks of the script's later corrections printed none.)
 
 | run | right | wrong | refused | not translated | not expressed | share expressed and right |
 | --- | --- | --- | --- | --- | --- | --- |
 | first scripted result (#140; its "not translated" was called "not scripted") | 539 | 201 | 292 | 264 | 1,635 | 18.4% |
-| extended script, default units limit (13,524) | 1,104 | 476 | 536 | 164 | 651 | 37.7% |
-| extended script, units limit raised to 60,000 | 1,459 | 624 | 33 | 164 | 651 | 49.8% |
+| extended script, default units limit (13,524), first reading | 1,104 | 476 | 536 | 164 | 651 | 37.7% |
+| extended script, units limit raised to 60,000, first reading | 1,459 | 624 | 33 | 164 | 651 | 49.8% |
+| extended script, default units limit (13,524), corrected (see the corrections) | 1,280 | 565 | 648 | 164 | 274 | 43.7% |
+| extended script, units limit raised to 60,000, corrected | 1,701 | 750 | 42 | 164 | 274 | 58.0% |
 
 The pass mark stays 50% and is read on the run with the default units limit, which is what a caller gets without changing
-anything: 37.7% (1,104 of 2,931), **FAIL** again. The run with the limit raised, until no Bundle is refused for
-it (the largest patient Bundle holds 52,601 units, so 60,000), gives 49.8% (1,459 of 2,931), also under 50%. The
-agent run of requirement 32 is not started: requirement 63 holds it for the user's yes, to be given after these shares are
-known, and the harness of this report spent nothing (USD 0.00).
+anything: 43.7% (1,280 of 2,931), **FAIL** again. The run with the limit raised, until no Bundle is refused for it (the
+largest patient Bundle holds 52,601 units, so 60,000), gives 58.0% (1,701 of 2,931), which is over 50% but is not the run the
+mark is read on. The raised-limit run reuses the rows of the default run for every patient whose Bundle is under 13,524 units,
+which gets the same Bundle, the same calls and the same answers under either limit, and was run for the 17 patients (786
+questions) the default run refused for the units cap. The agent run of requirement 32 is not started: requirement 63 holds it
+for the user's yes, to be given after these shares are known, and the harness of this report spent nothing (USD 0.00).
 
-- Default units limit: 503 questions are refused for the units cap (17 patient Bundles) and 33 for a string the FHIR
-  schema's pattern refuses (1 Bundle, the no-break space of the first report). With the limit raised, the 17 build and the
-  refused group is the 33 questions of the one Bundle that fails validation, which the core rightly refuses: no Bundle is
-  refused for the units limit.
-- Asked of the product (right or wrong): 1,580 of 2,931 with the default limit (53.9%), 2,083 with the limit
-  raised (71.1%). Of those asked, right: 69.9% and 70.0%. Share expressed
-  (all but the not expressed): 77.8%.
-- Not expressed, 651 questions in both runs (22.2%): a record that is not in the patient's document, 575
-  (the drug's name is in a Medication, which names no patient, so no Bundle holds one, 392; the care unit is the name of a
-  Location, which names no patient either, 54; the current visit is an Encounter with no `period.end`, and the demo
-  holds no such Encounter in any patient's Bundle, 129); and a function the product does not have, 76 (the questions that
-  list a daily, monthly or yearly average, which `aggregate`'s group, the distinct values of a key, cannot make). No question is
-  filed as not expressed for a field of the mapping that no argument stands in for.
-- Not translated, 164 questions (5.6%), the script's limit and not the product's: the organism and result of a
-  microbiology test, reached from the specimen through the test (132: T13, T41, T51, T52 and T65), a stay question that is not
-  one of the forms the script translates (7, the marital status), and a comparison or a change of two values of which one has no
-  first or last in the question (25). Their ceiling is in the summary files: with every one of them right the default-limit share
-  would be 59.5%, and with the limit raised 76.7%.
+- Default units limit: 606 questions are refused for the units cap (17 patient Bundles) and 42 for a string the FHIR schema's
+  pattern refuses (1 Bundle, the no-break space of the first report). With the limit raised, the 17 build and the refused group
+  is the 42 questions of the one Bundle that fails validation, which the core rightly refuses: no Bundle is refused for the
+  units limit.
+- Asked of the product (right or wrong): 1,845 of 2,931 with the default limit (62.9%), 2,451 with the limit raised (83.6%).
+  Of those asked, right: 69.4% in both. Share expressed (all but the not expressed): 90.7%.
+- Not expressed, 274 questions in both runs (9.3%), each for a reason checked against the 100 patient files: a record that is
+  not in the patient's document, 198 (the care unit is the name of a Location, which names no patient: the files hold 0
+  Location resources and the 1,012 `Encounter.location` references carry no display, 54; the current visit is an Encounter
+  with no `period.end`, and none of the 637 Encounters, 275 hospital, 222 emergency and 140 ICU, lacks one, 144); and a
+  function the product does not have, 76 (the questions that list a daily, monthly or yearly average, which `aggregate`'s
+  group, the distinct values of a key, cannot make). No question is filed as not expressed for a field of the mapping that no
+  argument stands in for.
+- Not translated, 164 questions (5.6%), the script's limit and not the product's: the organism and result of a microbiology
+  test, reached from the specimen through the test (132: T13, T41, T51, T52 and T65), a stay question that is not one of the
+  forms the script translates (7, the marital status), and a comparison or a change of two values of which one has no first or
+  last in the question (25). Their ceiling is in the summary files: with every one of them right the default-limit share would
+  be 68.5%, and with the limit raised 89.2%.
+- Right answers that needed the script itself to put values in order, choose the first, last or nth, compare two or subtract
+  one from another (requirement 71): 381 of the 1,280 right answers with the default limit (29.8%) and 484 of the 1,701 with
+  the limit raised (28.5%). They are the visit questions (a visit chosen from the visits a search shows, and the length of a
+  stay), the questions scoped to a first or last visit, and the change and the comparison of two values.
 - The tables of each run are `results/fhir-rerun-default-limit-*` and `results/fhir-rerun-raised-limit-*` (a summary, a table
   per template with its reasons and a table per question). The shares were computed again from the rows of both runs by
   `--summarise`.
 
 **Answers lost to a place that joins two paths.** A place named by its owner and key reads the values of every path that ends
 in that key: `Quantity.value` is an Observation's own value and also the low and high of its reference range. 62 of the
-476 wrong answers of the default-limit run, and 88 of the 624 of the raised-limit run, are right when the
-same call takes the values of one path only (`valueQuantity.value`, read by a JSONPath beside the same filters): the script asks a
-wrong answer of one of the numeric kinds again that way (258 and 341 questions) and counts those that turn right.
-They are 2.1% and 3.0% of the questions. The spec's open question, whether this costs enough answers in `aggregate` to change how
-places are named, has its count here; this ticket does not change how places are named.
+565 wrong answers of the default-limit run, and 88 of the 750 of the raised-limit run, are right when the same call takes the
+values of one path only (`valueQuantity.value`, read by a JSONPath beside the same filters, from what a search shows): the
+script asks a wrong answer of one of the numeric kinds again with the same calls, changing only the call that reads
+`Quantity.value` (294 and 388 questions, none of the re-asks raised), and counts those that turn right. They are 2.1% and 3.0%
+of the questions. The spec's open question, whether this costs enough answers in `aggregate` to change how places are named,
+has its count here; this ticket does not change how places are named.
 
-**Three corrections of this report's earlier statements.**
+**Four corrections of this report's earlier statements.**
 
 1. *The reason for the questions filed as not expressed.* The first report filed 1,635 questions as not expressed because each
-   "needs a link or a place the command never writes". Of those 1,635, 588 are still not expressed, now for a reason of requirement 60's kinds
-   (a record that is not in the document, or a function the product does not have), and 1047 are not: with every argument
-   of `search` and `aggregate` and one call's result in the next they are asked (492 right and 230 wrong with the default limit,
-   613 and 283 with the limit raised) or refused, or not translated (139). A reference is a value the
-   mapping already has (`encounter.reference` is a filter and a JSONPath condition), so a missing link is no reason by itself.
-   The spec estimated 1,300 questions that do not need what the reason names; the count measured is 1,047.
+   "needs a link or a place the command never writes". Of those 1,635, 211 are still not expressed, now for a reason of
+   requirement 60's kinds (a record that is not in the document, or a function the product does not have), and 1,424 are not:
+   with every argument of `search` and `aggregate` and one call's result in the next they are asked (668 right and 319 wrong
+   with the default limit, 855 and 409 with the limit raised) or refused (298 and 21), or not translated (139). A reference is
+   a value the mapping already has (`encounter.reference` is a filter and a JSONPath condition), so a missing link is no
+   reason by itself. The spec estimated 1,300 questions that do not need what the reason names; the count measured is 1,424.
 2. *Who names a place.* The first report said the derive command names a place by its datatype. The core does, by the owner (the
    named metaschema definition that declares the key) and the key, as in `Quantity.value`; the derive command writes no place.
 3. *The breadcrumb result on Postman.* The first report filed finding F4, "a breadcrumb does not help", as held by the rule with a
    note. It is inconclusive: the estimate is +2.50 points on hybrid with an interval of -0.50 to +5.50, which excludes neither a
    gain above 3 points nor no gain.
+4. *The drug questions.* The first reading of this ticket's runs (37.7% and 49.8%) filed 392 questions as not expressed because
+   "a drug's name is in a Medication, which names no patient, so no Bundle holds one". That was false: all 100 patient files
+   hold a drug name, 16,452 of the 17,552 MedicationRequests are named (2,158 in their own coding, the rest by a
+   MedicationDispense or MedicationAdministration that refers to them), and the Medication is not needed. They are asked now.
 
-No later correction of the script was made after a share was read, except this one, which the first run of the extended script
-needed to finish: the grader raised on 103 benchmark answers printed as an array without commas between rows, and the run
-stopped at 2,772 of 2,931 rows (1,014 right of the rows written, no complete share); commit 530325b reads such an answer by its
-quoted strings, else its numbers, and the run was started again whole, which gives the shares above.
+**Corrections of the script after a share was known.** Two, each listed with the share before and after.
+
+- *The grader.* The first run of the extended script stopped at 2,772 of 2,931 rows, because the grader raised on 103
+  benchmark answers printed as an array without commas between rows (1,014 right of the rows written, no complete share);
+  commit 530325b reads such an answer by its quoted strings, else its numbers, and the run was started again whole. No share
+  was read before it, so there is no before.
+- *The review of the ticket* (after the shares 37.7% with the default limit and 49.8% with the limit raised were known; the
+  shares after it are 43.7% and 58.0%). The review found three things in the script, and this correction was made for them and
+  for nothing else: the 392 drug questions were filed as not expressed on a reason the patient files contradict (correction 4),
+  the values of the visit questions were read from the document and not from the results of `search` and `aggregate`
+  (requirement 71, which the review's finding settled), and the re-ask of the joined places ranked other units than the first
+  ask did. Drug names are what moved the shares: of the 377 questions formerly not expressed that are no longer (the other 15
+  of the 392 are now not expressed for the current visit), 176 are right and 89 wrong with the default limit (112 refused), and
+  242 right and 126 wrong with the limit raised (9 refused), +176 and +242 answers, +6.0 and +8.3 points. No answer asked before
+  changed its group: of the 1,580 and 2,083 questions asked in both readings, none went from right to wrong or from wrong to
+  right, so the visit questions and the re-ask kept their figures (the counts of 62 and 88 joined-place answers are the same
+  before and after, over 294 and 388 re-asks where 258 and 341 were counted before, the new ones being drug questions). The
+  route of a drug question is read as the benchmark's SQL writes it (`'IM'`), not as its placeholder (`im`), which matched no
+  Coding. It was made after the shares were known and for the review's findings; nothing was tuned towards the 50% mark, and the
+  default-limit share, which the mark is read on, stays under it.
 
 ## The agent run of requirement 32: not made
 
-Requirement 32 starts the paid run only when the share of requirement 31 is at least 50%. The share is 18.4%, so the run
-was not made. Spend: USD 0.00, against the USD 2 limit. No key was read, exported or printed.
+Requirement 32 starts the paid run only when the share of requirement 31 is at least 50%, and requirement 63 holds it for the
+user's yes once the new shares are known. The share read on the default units limit is 43.7% (18.4% in the first result), so
+the run was not made. Spend: USD 0.00, against the USD 2 limit. No key was read, exported or printed.
 
 What was prepared and checked at no cost:
 
@@ -285,10 +319,10 @@ None was made, by the rule of requirement 49. The fields the command never write
   derive command, that names a place, by its owner and key, `Quantity.value`, `Period.start`, `Coding.display`, so one place
   joins a resource's own value with a range bound or a nested period. The derive command writes no place.)
 
-The drug-name questions (284) and the care-unit questions (51) cannot be answered even with the links this list names:
-the target of each link (Medication for `MedicationRequest.medicationReference`; Location, and an Organization, for
-`Encounter.location.location`) is in no patient's Bundle, because the script's `split_demo` leaves out the resources that no
-`subject` or `patient` owns. Those questions need a document that holds the target as well as the link.
+Corrected by "FHIR, run again": the care-unit questions (54) cannot be answered with the links this list names, because the
+target of `Encounter.location.location` (a Location, which holds the name) is in no patient's Bundle; `split_demo` leaves out
+the resources that no `subject` or `patient` owns. The drug-name questions can: the name is in the prescription's own coding
+or in the dispense or administration that refers to it, and the extended script asks them.
 
 ### SBOM, SARIF and CRDs
 
@@ -366,9 +400,12 @@ final head, 8d5320d, brought tests and the adapter guide only).
 3. One patient's Bundle fails validation under the derived mapping, though three others derived and validated: a string value
    holding a no-break space that the FHIR schema's string pattern refuses. The refused bucket is those 18 Bundles' questions:
    272 over the cap and 20 failing validation, 292 in all.
-4. The 264 not-scripted questions are the script's gap: two selections or a computed series (186) and maximum, minimum and average
-   (78). Even if all of them were right, with the 201 wrong ones too, the share would be 34.3%, below 50%. The 1,635
-   not-expressed questions are the mapping's gap: each needs a link or a place the command never writes.
+4. The 264 not-scripted questions of the first result are the script's gap: two selections or a computed series (186) and
+   maximum, minimum and average (78). Even if all of them were right, with the 201 wrong ones too, the share would be 34.3%,
+   below 50%. The 1,635 not-expressed questions of the first result are not the mapping's gap, as that result stated: 1,424 of
+   them are asked or refused or not translated by the extended script, and 211 are not expressed for a reason of requirement
+   60's kinds (correction 1 of "FHIR, run again"). The shares to read are that section's: 43.7% with the default units limit
+   and 58.0% with the limit raised.
 5. The Postman pass is by a point difference of -0.50, and the hybrid interval's low end is -3.00, on the margin. The
    breadcrumb result (+2.50 on hybrid, interval to +5.50) is the one the margin leaves open: it is inconclusive, not held.
 
@@ -410,10 +447,16 @@ Times are measured on this machine's CPU, which was strained and shared: the hea
   then `--summarise`; 00:02Z to 00:21Z (about 19 minutes). The first run, 22:30Z to 22:50Z, gave the numbers this one
   replaced (22.8%, 667 of 2,931); two runs before it, at 22:28Z and 22:29Z, were killed by a script fault (the gold of a
   Specimen's time, a missing display), and no number of them is used.
-- Scripted FHIR test, run again after the script was extended (ticket #153, head 530325b), each in two shards of
+- Scripted FHIR test, run again after the script was extended (ticket #153, first reading, head 530325b), each in two shards of
   `fhir_transfer --shard I/2` side by side, then `--summarise`: default units limit, 07:22Z to 07:53Z; `--max-units 60000`,
   07:22Z to 08:26Z. The first run of the extended script stopped at 2,772 rows on a grader fault, 530325b, and was started again
   whole. The largest Bundle, 52,601 units, with its 11 questions took 159 s in a separate check and peaked at 2.9 GB resident; one retriever per patient.
+- The same, corrected after the review (head 113e8b1; the figures of the table are these): the default units limit in four
+  shards, `fhir_transfer --shard I/4` side by side, then `--summarise`, 15:14Z to 15:35Z; then `--max-units 60000` over the
+  questions of the 17 patients the default run refused for the units cap, in four shards, 15:35Z to 16:12Z, whose rows replace
+  the 606 refused rows of the default run, and every other row copied from it; `--summarise` over the 2,931 rows. Before the
+  runs the grader was run over the 2,931 benchmark answers with ten forms of reply (no exception) and the script over the 10
+  smallest patients (211 rows, no traceback); no benchmark answer was printed.
 - Agent harness, no cost: the 2-question stub run and the cost-limit check above.
 - Static and scoped checks of the three rounds: `ruff format --check eval/src/jsonrag_eval` (16 files already formatted) and
   `ruff check` (all checks passed); a serial scoped pytest run of the files the radius selector named and the always-run

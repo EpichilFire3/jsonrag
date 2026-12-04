@@ -1,25 +1,16 @@
-FHIR transfer, scripted test run again (requirements 60 to 62, ticket #153). Numbers only; the per-question and per-template tables of each run sit beside this file.
-
-Same frozen mapping as the first scripted result (fhir-derived.mapping.json, derived once at source head 8d5320d, not derived again). The script was extended after the first result was known
-(see transfer-report.md): every argument of search and aggregate, a JSONPath included, one call's result in the next. Head of the script: 530325b. Stub embedder, no model call, no paid call.
-  uv run --frozen python -I -m jsonrag_eval.fhir_transfer --zip <probes>/fhir/data/demo.zip --questions <probes>/fhir/q/qa.csv --metaschema <probes>/fhir/schema/fhir.schema.json \
-      --mapping docs/research/generalization/results/fhir-derived.mapping.json --work <scratch> --output <scratch> --shard I/2 [--max-units 60000]
-  then --summarise. Two shards each. Default units limit (13,524): 07:22Z to 07:53Z. --max-units 60000 (above the largest patient Bundle, 52,601 units, counted from the patient files): 07:22Z to 08:26Z.
-  The first run of the extended script stopped at 2,772 of 2,931 rows on a benchmark answer that is the printout of an array (530325b reads it); it was started again whole, and that run's share is not used.
-
-Run: units limit raised to 60,000
 questions 2931
-not expressed 651
+not expressed 274
 not translated 164
-refused 33
-right 1459
-wrong 624
-not expressed, a record that is not in the patient's document: 575
+refused 42
+right 1701
+wrong 750
+not expressed, a record that is not in the patient's document: 198
 not expressed, a function the product does not have: 76
-share expressed (not 'not expressed') 0.7779
-share expressed and answered right, against the benchmark's own answer 0.4978
-right of the 2083 asked, against the benchmark's own answer 0.7004
-ceiling if every not-translated question were right 0.7666
-wrong answers that are right when the same call takes the values of one path only 88
-beside it: of the 1012 asked with a gold from the raw resources, the product gives it in 966
-script gold agrees with the benchmark's own answer in 619 of 1012 asked with a gold
+share expressed (not 'not expressed') 0.9065
+share expressed and answered right, against the benchmark's own answer 0.5803
+right of the 2451 asked, against the benchmark's own answer 0.6940
+ceiling if every not-translated question were right 0.8922
+wrong answers right when the same call takes one path only 88 (of 388 asked again, 0 raised)
+right answers that needed the script to order, choose, compare or subtract 484 of 1701
+beside it: of the 837 asked with a gold from the raw resources, the product gives it in 791
+script gold agrees with the benchmark's own answer in 557 of 837 asked with a gold
