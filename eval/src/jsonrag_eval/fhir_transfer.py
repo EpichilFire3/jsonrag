@@ -33,9 +33,10 @@ hold ids, groups, golds and numbers: no question text. A gold is a patient's val
 
 The questions use the features of the product by a rule for each kind of question, never for an answer: a group by day,
 month or year is `aggregate`'s `group_by` on a datetime place; a window is a `range` filter on a datetime place, whose
-bounds are ISO 8601 (a window's partial date is a period); a value is read at its long name, which starts with the
-resource's unit type (`observation.valueQuantity.value`), so that doses, reference ranges and other resources'
-quantities are not in it; the organism, test and result questions follow the links, from the specimens of a type to the
+bounds are ISO 8601 instants with the UTC offset the patient's own values carry on that date (the benchmark's windows
+are local times); a short name that carries several long names is asked by the long name of the record type the question
+is about, which starts with the resource's unit type (`observation.valueQuantity.value`), so that doses, reference
+ranges and other resources' quantities are not in it; the organism, test and result questions follow the links, from the specimens of a type to the
 tests that name them (`links_to`) and from those to the organisms derived from them. A microbiology question scoped to a
 visit is `not expressed`: no microbiology record names an Encounter.
 
@@ -68,6 +69,7 @@ from pydantic import JsonValue
 from jsonrag.aggregate import Aggregation, Group
 from jsonrag.loader import LoadError
 from jsonrag.mapping import load_mapping
+from jsonrag.moments import read_moment
 from jsonrag.protocols import InputMode
 from jsonrag.retriever import Retriever
 from jsonrag.search import SearchHit
@@ -114,6 +116,10 @@ class Family:
     @property
     def time_place(self) -> str:
         return f"{self.unit}.{self.time_path or self.time}"
+
+    @property
+    def name_place(self) -> str:
+        return f"{self.unit}.{self.name_path}"
 
     @property
     def value_place(self) -> str:
@@ -956,26 +962,48 @@ class Reply:
     is_scripted: bool = False
 
 
-def range_bounds(window: tuple[str, str]) -> dict[str, JsonValue]:
-    """The bounds of a window as a `range` filter reads them: a partial date is a period, so a prefix is its own inclusive
-    bound (the window's `~` marks one), and an instant that ends the window is excluded by stopping a microsecond before it."""
+def range_bounds(window: tuple[str, str], offsets: Sequence[tuple[datetime, str]]) -> dict[str, JsonValue]:
+    """The bounds of a window as a `range` filter reads them. The window is in the patient's local time, so each bound is
+    a full instant (a partial date is its period's first or last microsecond, the window's `~` marking an inclusive end,
+    and an instant that ends the window is excluded by stopping a microsecond before it) with the offset of the patient's
+    value nearest to it: a bound with no offset is UTC, and the values carry -04:00 in summer and -05:00 in winter."""
+
+    def write(text: str, *, is_end: bool, gap: int = 0) -> str:
+        moment = read_moment(text)
+        assert moment is not None and moment.start is not None and moment.end is not None
+        local = datetime(1970, 1, 1) + timedelta(microseconds=moment.end if is_end else moment.start)
+        local -= timedelta(microseconds=gap)
+        offset = min(offsets, key=lambda each: abs(each[0] - local))[1] if offsets else ""
+        return local.isoformat() + offset
+
     low, high = window
-    bounds: dict[str, JsonValue] = {"min": low} if low else {}
+    bounds: dict[str, JsonValue] = {"min": write(low, is_end=False)} if low else {}
     if high.endswith("~") and high != "~":
-        bounds["max"] = high.removesuffix("~")
+        bounds["max"] = write(high.removesuffix("~"), is_end=True)
     elif high != "~":
-        bounds["max"] = (datetime.fromisoformat(high) - timedelta(microseconds=1)).isoformat()
+        bounds["max"] = write(high, is_end=False, gap=1)
     return bounds
 
 
-def filters(plan: Plan, pick: Pick, extra: Sequence[dict[str, JsonValue]] = ()) -> list[dict[str, JsonValue]]:
+def read_offsets(built: Retriever, family: Family) -> list[tuple[datetime, str]]:
+    """The local time and the UTC offset of each value of the family's time place, from what a search shows of it, in
+    time order: the offsets the patient's own values carry on each date."""
+    held: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + family.profile}]
+    trees = read_hits(built, path(None, f".resource.{family.time_path or family.time}"), held)
+    written = [datetime.fromisoformat(text) for tree in trees for text in texts(tree, family.time)]
+    return sorted((each.replace(tzinfo=None), each.isoformat()[-6:]) for each in written if each.tzinfo)
+
+
+def filters(
+    plan: Plan, pick: Pick, offsets: Sequence[tuple[datetime, str]], extra: Sequence[dict[str, JsonValue]] = ()
+) -> list[dict[str, JsonValue]]:
     found: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + plan.family.profile}]
     if plan.labels:
-        found.append({"key": "Coding.display", "in": list(plan.labels)})
+        found.append({"key": plan.family.name_place, "in": list(plan.labels)})
     if plan.route:
-        found.append({"key": "Coding.code", "equals": plan.route})
+        found.append({"key": f"{plan.family.unit}.dosageInstruction.route.coding.code", "equals": plan.route})
     if pick.window:
-        found.append({"key": plan.family.time_place, "range": range_bounds(pick.window)})
+        found.append({"key": plan.family.time_place, "range": range_bounds(pick.window, offsets)})
     if plan.compare:
         bound = (
             {"max": math.nextafter(plan.compare[1], -math.inf)}
@@ -1046,12 +1074,19 @@ def read_scope(built: Retriever, visit: tuple[str, str]) -> str:
     )
 
 
+def is_absent(refusal: SearchRefused) -> bool:
+    """Whether a filter was refused for naming what the document does not hold, a value or (a long name is a key only
+    where some value is at it) a place, which is read as no unit."""
+    text = str(refusal)
+    return "does not occur" in text or (text.startswith("filters[") and "is not a key of search options" in text)
+
+
 def read_without_absent(built: Retriever, jsonpath: str, held: Sequence[dict[str, JsonValue]]) -> list[JsonValue]:
-    """`read_hits`, where a filter value the document does not hold is refused by name, which is read as no unit."""
+    """`read_hits`, where a filter naming what the document does not hold is read as no unit."""
     try:
         return read_hits(built, jsonpath, held)
     except SearchRefused as refusal:
-        if "does not occur" not in str(refusal):
+        if not is_absent(refusal):
             raise
         return []
 
@@ -1061,14 +1096,14 @@ def read_request_ids(built: Retriever, names: Sequence[str]) -> list[str]:
     or not at all, and then the dispense or the administration that refers to it holds it."""
     found: set[str] = set()
     for name in names:
-        by_name = {"key": "Coding.code", "equals": name}
         own = {"key": "profile", "equals": PROFILES + "mimic-medication-request"}
-        for tail, held in (
-            (".resource.authorizingPrescription..reference", [by_name]),
-            (".resource.request..reference", [by_name]),
-            (".resource.id", [by_name, own]),
+        for tail, unit, extra in (
+            (".resource.authorizingPrescription..reference", "medication_dispense", []),
+            (".resource.request..reference", "medication_administration", []),
+            (".resource.id", "medication_request", [own]),
         ):
-            trees = read_without_absent(built, path(None, tail), held)
+            by_name = {"key": f"{unit}.medicationCodeableConcept.coding.code", "equals": name}
+            trees = read_without_absent(built, path(None, tail), [by_name, *extra])
             found |= {
                 str(each).removeprefix("MedicationRequest/")
                 for tree in trees
@@ -1115,7 +1150,9 @@ def read_chain_ids(built: Retriever, plan: Plan) -> list[str]:
 
     of_specimen: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + "mimic-specimen"}]
     of_test: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + MICRO_TEST.profile}]
-    specimens = find_linked(built, [*of_specimen, {"key": "Coding.display", "in": list(plan.specimens)}])
+    specimens = find_linked(
+        built, [*of_specimen, {"key": FAMILIES["microbiologyevents"].name_place, "in": list(plan.specimens)}]
+    )
     tests = [test for each in specimens for test in find_linked(built, of_test, each.pointer)]
     ends = tests
     if plan.family == MICRO_ORG:
@@ -1133,7 +1170,8 @@ def select(built: Retriever, plan: Plan, pick: Pick) -> tuple[Arguments, str | N
         owner, ids = "Observation", read_chain_ids(built, plan)
     if owner and not ids:
         raise Empty
-    arguments: Arguments = {"filters": filters(plan, pick, [{"key": f"{owner}.id", "in": ids}] if ids else [])}
+    offsets = read_offsets(built, plan.family) if pick.window else []
+    arguments: Arguments = {"filters": filters(plan, pick, offsets, [{"key": f"{owner}.id", "in": ids}] if ids else [])}
     if not pick.visit:
         return arguments, None
     condition = read_scope(built, pick.visit)
@@ -1223,7 +1261,7 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     except Empty:
         return EMPTY.get(kind)
     except SearchRefused as refusal:
-        if "does not occur" not in str(refusal):
+        if not is_absent(refusal):
             raise
         return EMPTY.get(kind)
     if kind == "exists":
@@ -1274,7 +1312,7 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         if plan.family == FAMILIES["prescriptions"]:
             return read_drug_names(built, at, condition)
         with answering(built):
-            groups = built.aggregate(**at, group=f"{plan.family.unit}.{plan.family.name_path}").groups
+            groups = built.aggregate(**at, group=plan.family.name_place).groups
         if plan.family == MICRO_ORG:
             return [group.key for group in groups]
         return groups[0].key if groups else None
