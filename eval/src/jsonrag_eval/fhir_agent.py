@@ -11,8 +11,10 @@ as the cost of each reply, to check the harness. A question is graded by the ben
 must appear in the agent's reply. Every product is built with `ranking="lexical"`, which embeds nothing. The command
 prints the score over the questions answered and their number, the cost per question that reached the model, and the
 size of the paired sample that cost allows (two runs together under USD 2.00); a pilot is this command with
-`--count 10`. It writes `run.json` to `--output` with the commit it ran on, and `--baseline run.json` of an earlier run
-adds the comparison on the questions both answered.
+`--count 10`. It writes `run.json` to `--output`, and `--baseline run.json` of an earlier run adds the comparison on the questions
+both answered. A run that spends starts only from a clean tree at a commit reachable from `development`
+(`runs.check_recordable`, before the first paid call; the command is refused otherwise) and `run.json` carries that
+commit; a `--stub-cost` run is a scratch run, not checked, and its `run.json` has no commit.
 
 A run started again with the same `--output` resumes: the cache in `responses` answers every request already paid for at
 no cost, `cost.tsv` keeps its total, so `--limit` counts the earlier spend once, and `agent_rows.jsonl` is written afresh,
@@ -22,7 +24,6 @@ one row per question. A pilot and the run after it share one `--output`, and the
 import argparse
 import csv
 import json
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -46,18 +47,21 @@ from jsonrag_eval.agent_run import (
 from jsonrag_eval.clients import ChatMessage, ToolSpec
 from jsonrag_eval.fhir_transfer import bundle, is_answer, read_resources, split_demo, template_ids
 from jsonrag_eval.pinned import Completion, ToolCall, Usage
+from jsonrag_eval.runs import RunRefused, check_recordable
 from jsonrag_eval.scripted_questions import make_class
 
 SAMPLE_SIZE = 300
 PAIR_BUDGET = 2.00
 RANKING: Ranking = "lexical"
 HEADER = "position\tid\ttemplate\n"
+CHECKOUT = Path(__file__).resolve().parents[3]
 
 
 class RunRecord(AgentReport):
-    """A finished run as `run.json` keeps it: the report, with the commit it ran on and the size of its sample."""
+    """A finished run as `run.json` keeps it: the report, with the commit it ran on and the size of its sample. A
+    scratch run (`--stub-cost`) has no commit: no permit named one."""
 
-    commit: str
+    commit: str | None
     ranking: Ranking
     count: int
 
@@ -91,16 +95,6 @@ def read_sample(path: Path, questions: Sequence[Question], seed: int) -> tuple[Q
     by_id = {question.id: question for question in questions}
     ids = [line.split("\t")[1] for line in path.read_text().splitlines()[2:]]
     return tuple(by_id[question_id] for question_id in ids)
-
-
-def head_commit() -> str:
-    """HEAD's sha, marked `+dirty` when a tracked file differs from it, so a record names what it ran on."""
-    git = ["git", "-c", "core.quotePath=false"]
-    head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, timeout=30)
-    status = subprocess.run(
-        [*git, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=True, timeout=30
-    )
-    return head.stdout.strip() + ("+dirty" if status.stdout else "")
 
 
 def cost_per_question(report: AgentReport) -> float | None:
@@ -141,6 +135,13 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=SAMPLE_SIZE, help="ask only the first questions of the sample")
     parser.add_argument("--baseline", type=Path, help="the run.json of the run to compare this one with")
     arguments = parser.parse_args()
+    commit = None
+    if arguments.stub_cost is None:
+        inside = arguments.output.resolve().is_relative_to(CHECKOUT)
+        try:
+            commit = check_recordable(CHECKOUT, outputs=arguments.output if inside else None).commit
+        except RunRefused as refused:
+            sys.exit(str(refused))
     patients = arguments.work / "patients"
     if not patients.exists():
         if arguments.demo is None:
@@ -194,7 +195,7 @@ def main() -> None:
             limit=arguments.limit,
             on_row=record,
         )
-    result = RunRecord(**report.model_dump(), commit=head_commit(), ranking=RANKING, count=len(sample))
+    result = RunRecord(**report.model_dump(), commit=commit, ranking=RANKING, count=len(sample))
     (arguments.output / "run.json").write_text(result.model_dump_json(indent=2))
     score = "none" if report.score is None else f"{report.score:.4f}"
     cost = cost_per_question(report)

@@ -133,7 +133,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   of four groups (benchmark mismatch, script error, product error, refused) judged by the values the calls that give the answer returned; a
   stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only, `ranking="lexical"`, a `run.json` with the commit it ran on, the
+  file, a spend limit, the key from the environment only, `ranking="lexical"`, a `run.json` with the commit a recorded-run permit named, the
   cost per question and the paired sample size it allows, and a comparison with an earlier run on the questions both answered); `schemas/` the
   manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
