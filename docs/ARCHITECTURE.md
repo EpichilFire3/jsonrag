@@ -411,10 +411,13 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
 - `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
   the finished experiments' tests (`experiment-tests.zip`, with a note on running them).
 - `docs/CONTEXT.md`: the glossary.
+- `README.md`: the front page, written for recruiters first (CC BY 4.0, by the `REUSE.toml` line for docs).
+- `docs/USAGE.md`: the usage documentation (installation, the Python surface, the LangChain integration, the saved
+  build, the MCP server, the demo scripts).
 - `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
   text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
-  CC BY 4.0 for annotations, results and docs, and the four paper drafts and the three phase 0 `card.md` files all
-  rights reserved); no file carries a header.
+  CC BY 4.0 for annotations, results, docs and the README, and the four paper drafts and the three phase 0
+  `card.md` files all rights reserved); no file carries a header.
   `tests/docs/test_repository_licences.py` checks them.
 
 ## Boundaries and entry points
