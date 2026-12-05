@@ -398,6 +398,7 @@ def derive_mapping(
         name_map_keys=keywords.name_maps,
         filter_keys=keywords.filters,
         text_keys=tuple(sorted(prose_keys)),
+        datetime_places=keywords.datetime,
         recognition=_read_recognition(metaschema, samples),
         tools=_write_tools(primary, closed),
     ), repetitions

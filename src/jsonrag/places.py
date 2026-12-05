@@ -79,11 +79,12 @@ class Constant(NamedTuple):
 
 class Keywords(NamedTuple):
     """The keys the metaschema declares closed (an enum, a constant or a boolean) and the keys it declares as name
-    maps (values declared, no names), and the addresses of the closed places."""
+    maps (values declared, no names), the addresses of the closed places and those of the datetime places."""
 
     filters: tuple[str, ...]
     name_maps: tuple[str, ...]
     closed: tuple[str, ...]
+    datetime: tuple[str, ...]
 
 
 class _Context(NamedTuple):
@@ -235,6 +236,7 @@ class _Placer:
         filters: set[str] = set()
         name_maps: set[str] = set()
         closed: set[str] = set()
+        datetimes: set[str] = set()
         seen: set[tuple[int, str]] = set()
         pending = [self.top]
         while pending:
@@ -254,6 +256,8 @@ class _Placer:
                     if any(_is_closed(shape) for shape in shapes):
                         filters.add(key)
                         closed.add(address)
+                    if any(_is_datetime(shape) for shape in shapes):
+                        datetimes.add(address)
                     if any(_is_name_map(shape) for shape in shapes):
                         name_maps.add(key)
                     pending.append(context)
@@ -269,7 +273,9 @@ class _Placer:
                 ]
                 if isinstance(items := schema.get("items"), dict):
                     pending.append(self.make(items, each.frame, each.owner, each.scope))
-        return Keywords(tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)))
+        return Keywords(
+            tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)), tuple(sorted(datetimes))
+        )
 
     def read_constants(self, document: dict[str, JsonValue]) -> list[Constant]:
         found: dict[str, Constant] = {}
@@ -487,6 +493,26 @@ def _is_closed(schema: SchemaDict) -> bool:
         or isinstance(declared, list)
         and "boolean" in declared
     )
+
+
+# Fixed sets, never read from a sample: a pattern makes a place a datetime place when it accepts one of the first and
+# refuses all of the second. FHIR's `date` accepts "2020", so a bare year is among the dates and a bare number is not.
+_DATES = ("2020", "2020-05", "2020-05-03", "2020-05-03T10:15:30Z", "2020-05-03T10:15:30.5+02:00", "10:15:30")
+_NOT_DATES = ("hello", "Mitral stenosis", "42", "12345", "3.14", "2024.01", "1.2.3", "v1.0", "a-b")
+_DATE_FORMATS = ("date", "date-time", "time")
+
+
+def _is_datetime(schema: SchemaDict) -> bool:
+    if schema.get("format") in _DATE_FORMATS:
+        return True
+    pattern = schema.get("pattern")
+    if not isinstance(pattern, str):
+        return False
+    try:
+        found = re.compile(pattern)
+    except re.error:
+        return False
+    return any(found.search(text) for text in _DATES) and not any(found.search(text) for text in _NOT_DATES)
 
 
 def _is_name_map(schema: SchemaDict) -> bool:

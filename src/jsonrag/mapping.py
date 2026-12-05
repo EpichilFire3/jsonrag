@@ -374,6 +374,13 @@ class Mapping(Contract):
     name_map_keys: tuple[str, ...] = Field(description="Keys whose children are names, not schema keywords.")
     filter_keys: tuple[str, ...] = Field(description="Keys whose values are leaf class F. A boolean is always F.")
     text_keys: tuple[str, ...] = Field(description="Keys whose strings are leaf class T. Any other value is V.")
+    datetime_places: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Places whose strings are ISO 8601 dates and times, each a place written <owner>.<key> or a long name. "
+            "Remove a place that is not one."
+        ),
+    )
     component_schemas: ComponentSchemas | None = None
     version: DocumentVersion | None = Field(default=None, description="Null when no version is checked.")
     recognition: Recognition | None = Field(
