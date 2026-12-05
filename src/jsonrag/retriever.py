@@ -375,7 +375,8 @@ class Retriever:
                     for match in JSONPATH.finditer(path, item.value)
                 )
                 with _log_duration("placed the values"):
-                    placed = read_places(self.metaschema, item.value, components, schema_roots)
+                    unit_types = {pointer: unit.type for pointer, unit in renderer.units.items()}
+                    placed = read_places(self.metaschema, item.value, components, schema_roots, unit_types)
                 table = LeafTable(
                     item.value,
                     units=frozenset(renderer.units),
@@ -383,13 +384,24 @@ class Retriever:
                     placed=placed,
                     schema_roots=schema_roots,
                     declared=declared,
+                    datetime_places=frozenset(mapping.datetime_places),
                 )
+            unread = [
+                Diagnostic(
+                    code="datetime.not_a_date",
+                    severity="warning",
+                    document=graph.document,
+                    pointer=pointer,
+                    message=f"{text!r} is at a datetime place and is no ISO 8601 date or time: kept as text, in no range or group",
+                )
+                for pointer, text in table.unparsed
+            ]
             parts.append(
                 Part(
                     item.name,
                     item.value,
                     graph,
-                    [*coercions, *graph.diagnostics],
+                    [*coercions, *graph.diagnostics, *unread],
                     renderer,
                     renderer.list_primary(),
                     declared,
@@ -482,20 +494,23 @@ class Retriever:
         value: str | None = None,
         group: str | None = None,
         percentiles: Sequence[int | float] = (),
+        group_by: str | None = None,
     ) -> Aggregation:
         """Counts over the units `search` would return for the same keyword, JSONPath, filters, links and `within`
         with no limit; with none of the first four, every unit of the primary types, inside `within` when given. With a
         `value` (a key of search options, or a place of one) it also gives how many values the units hold, their sum and mean over the
-        numbers, how many are no number, and each of the `percentiles` (0 to 100, nearest rank, over numbers or over
-        strings, as a value of the document with its pointer). With a `group` (a key or a place too) it gives that for each of
+        numbers, how many are no number, and each of the `percentiles` (0 to 100, nearest rank, over numbers, over
+        strings or over dates and times as instants, a period by its start, as a value of the document with its pointer). With a `group` (a key or a place too) it gives that for each of
         the 20 groups with the most units, and the number of groups and of units left out, those in no listed group; a
-        unit with two group values is in both groups. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
+        unit with two group values is in both groups. A `group` that is a datetime place can be grouped `group_by` "day",
+        "month" or "year", by the date as written in the value's own offset; a value coarser than the group is in no
+        group. A value belongs to the innermost unit around it. Raises SearchRefused, naming the argument, for an
         unknown key, a percentile outside 0 to 100 or without a value, and a percentile of a key that holds numbers
         and strings in the units; a selection of no unit gives 0 units and no statistics. Over a set it counts the units of
         every document, and a percentile's pointer is `<document>#<pointer>`."""
         return self._set.aggregate(
             read_aggregate_arguments(
-                keyword, scope, jsonpath, filters, links_to, linked_from, within, value, group, percentiles
+                keyword, scope, jsonpath, filters, links_to, linked_from, within, value, group, percentiles, group_by
             )
         )
 

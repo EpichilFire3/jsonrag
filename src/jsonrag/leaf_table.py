@@ -25,6 +25,7 @@ from jsonrag.card import format_text
 from jsonrag.contracts import UnitRecord
 from jsonrag.mapping import JSONPATH
 from jsonrag.matching import split_words
+from jsonrag.moments import NOT_A_DATE, Moment, read_moment
 from jsonrag.places import Placed
 from jsonrag.pointers import escape, resolve
 from jsonrag.search_arguments import SORTS, Filter, Range, Scalar, Scope
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 TOP_VALUES = 20  # what list_values returns
 CLOSEST = 5  # what an error lists
+LONG_NAMES = 10  # the long names search options list for one short name
 CANDIDATES = 5_000  # the most frequent values an error looks for the closest in
 # RFC 9535, section 2.7: a member name in a Normalized Path escapes its quote, its backslash and every control
 # character, the five with a short form by that form. Copied from the experiment record (p1_retrieval.partitions).
@@ -55,8 +57,16 @@ CREATE TABLE datatypes(row INTEGER, vocabulary TEXT, datatype TEXT);
 CREATE TABLE places(row INTEGER, address TEXT);
 CREATE VIRTUAL TABLE terms USING fts5(keys, vals, content='', tokenize='unicode61 remove_diacritics 0');
 """
-_INDEX_NAMES = ("leaves_key", "declared_key", "datatypes_datatype", "places_address")
+# Beside `places`, which keeps the short names: the long name of each place a node is at, and the datetime a node at a
+# datetime place was read as (start NULL for a text that is no date). An image written without them has none.
+_LONG_TABLES = """
+CREATE TABLE IF NOT EXISTS names(row INTEGER, address TEXT, name TEXT);
+CREATE TABLE IF NOT EXISTS moments(row INTEGER PRIMARY KEY, start INTEGER, finish INTEGER, year INTEGER, month INTEGER,
+                                   day INTEGER);
+"""
+_INDEX_NAMES = ("leaves_key", "declared_key", "datatypes_datatype", "places_address", "names_name")
 _INDEXES = """
+CREATE INDEX IF NOT EXISTS names_name ON names(name, row);
 CREATE INDEX IF NOT EXISTS leaves_key ON leaves(key);
 CREATE INDEX IF NOT EXISTS declared_key ON declared(key);
 CREATE INDEX IF NOT EXISTS datatypes_datatype ON datatypes(datatype, row);
@@ -75,7 +85,8 @@ class Match(NamedTuple):
 
 class Cell(NamedTuple):
     """A scalar of a key: its place in document order, its pointer, the unit it belongs to, its JSON type, its value as
-    the table holds it (a boolean as 0 or 1) and its text."""
+    the table holds it (a boolean as 0 or 1), its text, and the datetime it was read as when it sits at a datetime place
+    (a moment with no start when its text is no date)."""
 
     id: int
     pointer: str
@@ -83,6 +94,7 @@ class Cell(NamedTuple):
     json_type: str
     value: int | float | str | None
     text: str
+    moment: Moment | None = None
 
 
 @dataclass(frozen=True)
@@ -96,17 +108,41 @@ class ListedValues:
 
 
 @dataclass(frozen=True)
+class LongNames:
+    """The long names of a short name with the most values, each with its count, and how many long names are not listed."""
+
+    counts: dict[str, int]
+    rest: int
+
+
+@dataclass(frozen=True)
 class SearchOptions:
     """What a document offers direct search. `declared` holds the filter keys the adapter declares with each value and
     its count; `keys` every other key with the number of distinct scalar values it has, the most frequent first;
     `datatypes` the datatypes present in each vocabulary; `places` the places of each key that has more than one,
-    each with the number of distinct scalar values it has."""
+    each with the number of distinct scalar values it has; `long_names` the long names of each short name whose values
+    carry more than one."""
 
     declared: dict[str, dict[str, int]]
     keys: dict[str, int]
     datatypes: dict[str, tuple[str, ...]]
     sorts: tuple[str, ...] = SORTS
     places: dict[str, dict[str, int]] = field(default_factory=dict)
+    long_names: dict[str, LongNames] = field(default_factory=dict)
+
+
+def list_long_names(counts: Mapping[tuple[str, str], int]) -> dict[str, LongNames]:
+    """The most valued long names of each short name that has several, from the count of values of each (short name,
+    long name)."""
+    by_address: dict[str, dict[str, int]] = {}
+    for (address, name), count in counts.items():
+        by_address.setdefault(address, {})[name] = count
+    listed = {}
+    for address, found in sorted(by_address.items()):
+        if len(found) > 1:
+            ranked = sorted(found.items(), key=lambda item: (-item[1], item[0]))
+            listed[address] = LongNames(dict(ranked[:LONG_NAMES]), max(0, len(ranked) - LONG_NAMES))
+    return listed
 
 
 def list_closest(wanted: str, candidates: Iterable[str]) -> list[str]:
@@ -180,17 +216,30 @@ class _Fill:
         name_maps: frozenset[str],
         placed: Mapping[str, Placed],
         schema_roots: frozenset[str],
+        datetime_places: frozenset[str],
     ) -> None:
         self.units = units
         self.name_maps = name_maps
         self.placed = placed
         self.schema_roots = schema_roots
+        self.datetime_places = datetime_places
         self.leaves: list[tuple[object, ...]] = []
         self.terms: list[tuple[int, str, str]] = []
         self.datatypes: list[tuple[int, str, str]] = []
         self.places: list[tuple[int, str]] = []
+        self.names: list[tuple[int, str, str]] = []
+        self.moments: list[tuple[int, int | None, int | None, int | None, int | None, int | None]] = []
+        self.unparsed: list[tuple[str, str]] = []
         self.keys: set[str] = set()
         self.rows: dict[str, tuple[int, str]] = {}
+
+    def read_datetime(self, row: int, pointer: str, text: str) -> None:
+        moment = read_moment(text)
+        self.moments.append((row, *(moment or NOT_A_DATE)))
+        if moment is None:
+            self.unparsed.append((pointer, text))
+        else:
+            self.datatypes.append((row, "metaschema", "datetime"))
 
     def visit(
         self,
@@ -220,6 +269,9 @@ class _Fill:
             found = self.placed.get(pointer, Placed((), ()))
             self.datatypes += [(row, "metaschema", datatype) for datatype in found.datatypes]
             self.places += [(row, address) for address in found.addresses]
+            self.names += [(row, address, name) for address, name in zip(found.addresses, found.names, strict=True)]
+            if isinstance(node, str) and self.datetime_places.intersection((*found.addresses, *found.names)):
+                self.read_datetime(row, pointer, node)
         elif is_schema and isinstance(node, dict):
             declared = node.get("type")
             types = [declared] if isinstance(declared, str) else declared if isinstance(declared, list) else []
@@ -265,19 +317,23 @@ class LeafTable:
         placed: Mapping[str, Placed] | None = None,
         schema_roots: frozenset[str] = frozenset(),
         declared: Sequence[tuple[str, str, str]] = (),
+        datetime_places: frozenset[str] = frozenset(),
     ) -> None:
         """`units` are the pointers of the unit roots; every node is enclosed by the nearest one, or by the document's
         root. `declared` holds the (name, value, unit) of each value of a filter key the adapter declares: such a key
-        belongs to the unit, so its match is the unit's root."""
+        belongs to the unit, so its match is the unit's root. A string at one of the `datetime_places`, by short or long
+        name, is read as a date or time; `unparsed` holds the pointer and text of those that are none."""
         started = time.perf_counter()
-        fill = _Fill(units, name_maps, placed or {}, schema_roots)
+        fill = _Fill(units, name_maps, placed or {}, schema_roots, datetime_places)
         fill.visit(document, "", "$", "", "", "", is_named=False, is_name_map=False, is_schema=False)
         self._db = sqlite3.connect(":memory:", check_same_thread=False)
-        self._db.executescript(_SCHEMA)
+        self._db.executescript(_SCHEMA + _LONG_TABLES)
         self._db.executemany("INSERT INTO leaves VALUES (?,?,?,?,?,?,?,?,?)", fill.leaves)
         self._db.executemany("INSERT INTO terms(rowid, keys, vals) VALUES (?,?,?)", fill.terms)
         self._db.executemany("INSERT INTO datatypes VALUES (?,?,?)", fill.datatypes)
         self._db.executemany("INSERT INTO places VALUES (?,?)", fill.places)
+        self._db.executemany("INSERT INTO names VALUES (?,?,?)", fill.names)
+        self._db.executemany("INSERT INTO moments VALUES (?,?,?,?,?,?)", fill.moments)
         self._db.executemany(
             "INSERT INTO declared VALUES (?,?,?,?,?,?,?)",
             [(fill.rows[unit][0], unit, name, value, "string", value, unit) for name, value, unit in declared],
@@ -287,6 +343,8 @@ class LeafTable:
         self.declared_keys = frozenset(name for name, _, _ in declared)
         self.keys = frozenset(fill.keys - {""}) | self.declared_keys
         self.addresses = frozenset(address for _, address in fill.places)
+        self.names = frozenset(name for _, _, name in fill.names)
+        self.unparsed = tuple(fill.unparsed)
         logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
 
     def to_bytes(self) -> bytes:
@@ -315,12 +373,14 @@ class LeafTable:
         table._db = sqlite3.connect(":memory:", check_same_thread=False)
         table._db.deserialize(data)
         table._db.execute("PRAGMA trusted_schema = OFF")
-        table._db.executescript(_INDEXES)
+        table._db.executescript(_LONG_TABLES + _INDEXES)
         table.declared_keys = frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM declared"))
         table.keys = (
             frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM leaves") if key) | table.declared_keys
         )
         table.addresses = frozenset(address for (address,) in table._query("SELECT DISTINCT address FROM places"))
+        table.names = frozenset(name for (name,) in table._query("SELECT DISTINCT name FROM names"))
+        table.unparsed = ()
         return table
 
     @cached_property
@@ -332,11 +392,14 @@ class LeafTable:
         return self._db.execute(sql, params).fetchall()
 
     def _match_name(self, name: str) -> tuple[str, str]:
-        """The SQL condition and parameter for the rows of a key or a place. A name is a key when the document has it,
-        so a key written with a dot stays a key, and a place otherwise."""
+        """The SQL condition and parameter for the rows of a key, a place or a long name. A name is a key when the
+        document has it, so a key written with a dot stays a key, then a place by its short name, which wins over a long
+        name of the same text, and a long name otherwise."""
         if name in self.keys:
             return "l.key = ?", name
-        return "l.id IN (SELECT row FROM places WHERE address = ?)", name
+        if name in self.addresses:
+            return "l.id IN (SELECT row FROM places WHERE address = ?)", name
+        return "l.id IN (SELECT row FROM names WHERE name = ?)", name
 
     def find_keyword(self, words: Sequence[str], scope: Scope) -> list[Match]:
         """The rows holding any of the words, with the index's relevance (bm25, higher is better) as the score."""
@@ -410,6 +473,8 @@ class LeafTable:
 
     @staticmethod
     def _write_range(bounds: Range) -> tuple[list[str], list[object]]:
+        """A value read as a date or time meets a range of ISO 8601 bounds when its period overlaps the bounds', ends
+        included; every other value is compared as it is."""
         sample = bounds.min if bounds.min is not None else bounds.max
         where = ["l.json_type = 'string'" if isinstance(sample, str) else "l.json_type IN ('integer', 'number')"]
         params: list[object] = []
@@ -417,7 +482,25 @@ class LeafTable:
             if bound is not None:
                 where.append(f"l.value {operator} ?")
                 params.append(bound)
-        return where, params
+        first = read_moment(bounds.min) if isinstance(bounds.min, str) else None
+        last = read_moment(bounds.max) if isinstance(bounds.max, str) else None
+        if (
+            not isinstance(sample, str)
+            or (bounds.min is not None and first is None)
+            or (bounds.max is not None and last is None)
+        ):
+            return where, params
+        overlap = ["start IS NOT NULL"]
+        if first is not None:
+            overlap.append("finish >= ?")
+            params.append(first.start)
+        if last is not None:
+            overlap.append("start <= ?")
+            params.append(last.end)
+        text = " AND ".join(where)
+        return [
+            f"(({text} AND l.id NOT IN (SELECT row FROM moments)) OR l.id IN (SELECT row FROM moments WHERE {' AND '.join(overlap)}))"
+        ], params
 
     def read_values(self, key: str) -> list[Cell]:
         """The scalars of the key or the place, in document order: a key whose value is an array has the array's
@@ -426,13 +509,24 @@ class LeafTable:
         table = "declared" if key in self.declared_keys else "leaves"
         clause, name = self._match_name(key)
         return [
-            Cell(*row)
+            Cell(*row[:6], Moment(*row[7:]) if row[6] else None)
             for row in self._query(
-                "SELECT l.id, l.pointer, l.unit, l.json_type, l.value, l.text "
-                f"FROM {table} l WHERE {clause} AND l.json_type NOT IN ('object', 'array') ORDER BY l.id",
+                "SELECT l.id, l.pointer, l.unit, l.json_type, l.value, l.text, m.row IS NOT NULL, "
+                "m.start, m.finish, m.year, m.month, m.day "
+                f"FROM {table} l LEFT JOIN moments m ON m.row = l.id "
+                f"WHERE {clause} AND l.json_type NOT IN ('object', 'array') ORDER BY l.id",
                 (name,),
             )
         ]
+
+    def is_datetime(self, key: str) -> bool:
+        """Whether some value of the key or the place sits at a datetime place."""
+        if key in self.declared_keys:
+            return False
+        clause, name = self._match_name(key)
+        return bool(
+            self._query(f"SELECT 1 FROM leaves l JOIN moments m ON m.row = l.id WHERE {clause} LIMIT 1", (name,))
+        )
 
     def count_keys(self) -> list[tuple[object, ...]]:
         return self._query(
@@ -490,6 +584,13 @@ class LeafTable:
             )
         ]
 
+    def count_long_names(self) -> list[tuple[str, str, int]]:
+        """Each short name with each long name its values carry and how many values carry it."""
+        return [
+            (str(address), str(name), int(count))
+            for address, name, count in self._query("SELECT address, name, COUNT(*) FROM names GROUP BY address, name")
+        ]
+
     def read_options(self) -> SearchOptions:
         declared = {name: dict(self.count_values(name)) for name in sorted(self.declared_keys)}
         places: dict[str, dict[str, int]] = {}
@@ -503,6 +604,7 @@ class LeafTable:
             keys={str(key): int(count) for key, count in self.count_keys()},
             datatypes=self.list_datatypes(),
             places={key: found for key, found in places.items() if len(found) > 1},
+            long_names=list_long_names({(address, name): count for address, name, count in self.count_long_names()}),
         )
 
 
@@ -515,6 +617,7 @@ class TableSet:
         self.tables = tables
         self.declared_keys = frozenset(key for table in tables for key in table.declared_keys)
         self.addresses = frozenset(address for table in tables for address in table.addresses)
+        self.names = frozenset(name for table in tables for name in table.names)
         self._options: SearchOptions | None = None
 
     def _read(self, key: str) -> list[LeafTable]:
@@ -522,6 +625,9 @@ class TableSet:
 
     def occurs(self, key: str, value: Scalar) -> bool:
         return any(table.occurs(key, value) for table in self._read(key))
+
+    def is_datetime(self, key: str) -> bool:
+        return any(table.is_datetime(key) for table in self._read(key))
 
     def count_values(self, key: str, prefix: str | None = None) -> list[tuple[str, int]]:
         counts: Counter[str] = Counter()
@@ -550,7 +656,9 @@ class TableSet:
         occurrences: Counter[str] = Counter()
         datatypes: dict[str, set[str]] = {"metaschema": set(), "payload": set()}
         placed: dict[str, dict[str, set[str]]] = {}
+        long_counts: Counter[tuple[str, str]] = Counter()
         for table in self.tables:
+            long_counts.update({(address, name): count for address, name, count in table.count_long_names()})
             for key, text, count in table.count_key_texts():
                 if key not in self.declared_keys:
                     texts.setdefault(key, set()).update([] if text is None else [text])
@@ -571,4 +679,5 @@ class TableSet:
                 for key, held in sorted(placed.items())
                 if len(held) > 1
             },
+            long_names=list_long_names(long_counts),
         )

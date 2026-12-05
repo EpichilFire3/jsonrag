@@ -22,6 +22,7 @@ from pydantic import (
 )
 
 from jsonrag.contracts import Frozen
+from jsonrag.moments import UNITS, Unit
 
 Scalar = StrictBool | StrictInt | StrictFloat | StrictStr
 Bound = StrictInt | StrictFloat | StrictStr
@@ -49,12 +50,13 @@ class Range(Frozen):
 
 
 class Filter(Frozen):
-    """One condition. A key alone, or with `exists`, meets every node with that key (an object or array too); a value
+    """One condition. A range over a datetime place takes ISO 8601 bounds. A key alone, or with `exists`, meets every node with that key (an object or array too); a value
     operator tests the values of the key; a datatype, with or without a key, tests the node's datatype in either
     vocabulary."""
 
     key: str | None = Field(
-        default=None, description="A key of search options, or a place of one written <owner>.<key>."
+        default=None,
+        description="A key of search options, a place of one written <owner>.<key>, or a long name of a place.",
     )
     equals: Scalar | None = None
     in_: list[Scalar] | None = Field(default=None, alias="in", min_length=1)
@@ -121,11 +123,15 @@ class AggregateArguments(Selection):
 
     value: str | None = Field(
         default=None,
-        description="A key of search options, or a place of one written <owner>.<key>: the values to summarise.",
+        description="A key of search options, a place of one written <owner>.<key>, or a long name: the values to summarise.",
     )
     group: str | None = Field(
         default=None,
-        description="A key of search options, or a place of one written <owner>.<key>: the values to group the units by.",
+        description="A key of search options, a place of one written <owner>.<key>, or a long name: the values to group the units by.",
+    )
+    group_by: Unit | None = Field(
+        default=None,
+        description=f"With a group that is a datetime place: group by the date as written, by {', '.join(UNITS)}.",
     )
     percentiles: list[Annotated[StrictInt | StrictFloat, Field(ge=0, le=100)]] = Field(
         default=[], description="Nearest-rank percentiles of the values, from 0 (the minimum) to 100 (the maximum)."
@@ -135,6 +141,8 @@ class AggregateArguments(Selection):
     def _check_percentiles(self) -> Self:
         if self.percentiles and self.value is None:
             raise ValueError("percentiles need a value")
+        if self.group_by and self.group is None:
+            raise ValueError("group_by needs a group")
         return self
 
 
@@ -209,6 +217,7 @@ def read_aggregate_arguments(
     value: str | None,
     group: str | None,
     percentiles: Sequence[int | float],
+    group_by: str | None = None,
 ) -> AggregateArguments:
     """The keyword arguments of an aggregate call as the typed arguments."""
     given = {
@@ -220,6 +229,7 @@ def read_aggregate_arguments(
         "within": within,
         "value": value,
         "group": group,
+        "group_by": group_by,
     }
     return parse_aggregate_arguments(
         {

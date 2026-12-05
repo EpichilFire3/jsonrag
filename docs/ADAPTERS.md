@@ -174,6 +174,12 @@ is for a mapping that builds and ranks badly.
   Actions' environment variable names) is listed because its values were long. Tell: read the list. Instead: edit it; the
   cost is that a string outside it is a value, not text, in search.
 
+**`datetime_places`.**
+- Lists the places whose strings are ISO 8601 dates and times, each a place `<owner>.<key>` or a long name. A hand-written
+  mapping declares its own; a value at one is read as an instant or, at less than full precision, a period, and a value
+  that is no date is kept as text with a `datetime.not_a_date` diagnostic.
+- Wrong when: a place whose strings only look like dates is listed. Instead: remove it; its values are text again.
+
 **`document_card`.**
 - Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
   each closed place of a primary type that the sampled units hold (a boolean, or one nested in the unit, such as Postman's

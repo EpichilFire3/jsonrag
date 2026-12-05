@@ -18,6 +18,7 @@ from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
+from jsonrag.moments import read_moment
 from jsonrag.pointers import escape, follow_references, is_within, read_reference, resolve, unescape
 from jsonrag.render import CAP, NODE_CAP, Renderer, name_references, walk_breadth_first
 from jsonrag.search_arguments import (
@@ -407,7 +408,7 @@ class Searcher:
         self.primary = frozenset(source.primary)
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
-        self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
+        self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
         # The units each unit links to and is linked from, by the edges the mapping's links wrote.
         self.linked_from: dict[str, list[str]] = {}
         self.links_to: dict[str, list[str]] = {}
@@ -444,6 +445,7 @@ class Searcher:
             arguments.value,
             arguments.group,
             arguments.percentiles,
+            arguments.group_by,
         )
 
     def select_units(self, arguments: Selection) -> list[str]:
@@ -452,10 +454,15 @@ class Searcher:
         return [unit for unit, _, _ in self.select(arguments) if unit in self.source.units]
 
     def check_keys(self, arguments: AggregateArguments) -> None:
-        """Raises SearchRefused for a value or a group that is not a key of search options."""
+        """Raises SearchRefused for a value or a group that is not a key of search options, and for a group_by over a
+        group that holds no date."""
         for name, key in (("value", arguments.value), ("group", arguments.group)):
             if key is not None:
                 self._check_key(name, key)
+        if arguments.group_by is not None and not self.vocabulary.is_datetime(str(arguments.group)):
+            raise SearchRefused(
+                f"group_by: {arguments.group!r} is not a datetime place, so it has no days, months or years"
+            )
 
     def select(self, arguments: Selection) -> list[tuple[str, list[Match], float]]:
         """The units every argument given has a match in, each with its matches and best keyword score, in no order. With
@@ -542,6 +549,13 @@ class Searcher:
                 f"the closest are {list_closest(condition.datatype, self.datatypes)}"
             )
         bounds = condition.range
+        if bounds and condition.key is not None and self.vocabulary.is_datetime(condition.key):
+            for argument, bound in (("range.min", bounds.min), ("range.max", bounds.max)):
+                if bound is not None and (not isinstance(bound, str) or read_moment(bound) is None):
+                    raise SearchRefused(
+                        f"{name}.{argument}: {bound!r} is not an ISO 8601 date or time, which the datetime key "
+                        f"{condition.key!r} takes"
+                    )
         for argument, number in (
             ("equals", condition.equals),
             *(("in", value) for value in condition.in_ or []),

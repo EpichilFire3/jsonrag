@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from jsonrag.leaf_table import Cell
+from jsonrag.moments import Unit
 from jsonrag.search_arguments import SearchRefused
 
 TOP_GROUPS = 20  # the groups an answer lists, the ones with the most units
@@ -68,10 +69,13 @@ def summarise(
     value: str | None,
     group: str | None,
     percentiles: Sequence[int | float],
+    group_by: Unit | None = None,
 ) -> Aggregation:
     """`read_values` gives the cells of a key in document order, their pointers and units in the form a call takes, and
-    their ids in one order over all of them: ties between equal values go by it. Raises SearchRefused when a percentile
-    is asked of a key that holds both numbers and strings in the units."""
+    their ids in one order over all of them: ties between equal values go by it. With `group_by` the units are grouped
+    by the day, month or year of the group key's dates, and a value coarser than that is in no group. Raises
+    SearchRefused when a percentile is asked of a key that holds more than one of numbers, strings and dates in the
+    units."""
     if not units:
         return Aggregation(0, None)
     selected = frozenset(units)
@@ -79,13 +83,16 @@ def summarise(
     for cell in read_values(value) if value is not None else ():
         if cell.unit in selected:
             cells[cell.unit].append(cell)
-    numbers = sum(cell.json_type in NUMBER_TYPES for found in cells.values() for cell in found)
-    strings = sum(cell.json_type == "string" for found in cells.values() for cell in found)
-    if percentiles and numbers and strings:
-        raise SearchRefused(
-            f"percentiles: {value!r} holds {numbers} numbers and {strings} strings in the selected units; "
-            "a percentile needs one kind"
-        )
+    kinds = {
+        "numbers": sum(cell.json_type in NUMBER_TYPES for found in cells.values() for cell in found),
+        "strings": sum(
+            cell.json_type == "string" and cell.moment is None for found in cells.values() for cell in found
+        ),
+        "dates": sum(_is_date(cell) for found in cells.values() for cell in found),
+    }
+    if percentiles and sum(bool(count) for count in kinds.values()) > 1:
+        held = " and ".join(f"{count} {kind}" for kind, count in kinds.items() if count)
+        raise SearchRefused(f"percentiles: {value!r} holds {held} in the selected units; a percentile needs one kind")
 
     def read_statistics(members: Iterable[str]) -> Statistics | None:
         return None if value is None else _write_statistics([c for unit in members for c in cells[unit]], percentiles)
@@ -94,8 +101,9 @@ def summarise(
         return Aggregation(len(selected), read_statistics(units))
     owners: dict[str, dict[str, None]] = defaultdict(dict)  # each unit once under each value of the group key
     for cell in read_values(group):
-        if cell.unit in selected:
-            owners[cell.text][cell.unit] = None
+        name = cell.text if group_by is None else cell.moment and cell.moment.write_group(group_by)
+        if cell.unit in selected and name is not None:
+            owners[name][cell.unit] = None
     ranked = sorted(owners.items(), key=lambda item: (-len(item[1]), item[0]))
     listed = {unit for _, members in ranked[:TOP_GROUPS] for unit in members}
     grouped = {unit for members in owners.values() for unit in members}
@@ -113,10 +121,12 @@ def _write_statistics(cells: Sequence[Cell], percentiles: Sequence[int | float])
     numbers = [
         (cell.value, cell) for cell in cells if cell.json_type in NUMBER_TYPES and isinstance(cell.value, int | float)
     ]
-    strings = [(cell.text, cell) for cell in cells if cell.json_type == "string"]
+    strings = [(cell.text, cell) for cell in cells if cell.json_type == "string" and cell.moment is None]
+    dates = [(cell.moment.start, cell) for cell in cells if cell.moment and cell.moment.start is not None]
     total = sum(value for value, _ in numbers) if numbers else None
-    # Both are never present when a percentile is asked: summarise refuses it.
-    ranked = sorted(numbers or strings, key=lambda pair: (pair[0], pair[1].id))
+    # Two kinds are never present when a percentile is asked: summarise refuses it. A text at a datetime place that is
+    # no date is in no kind.
+    ranked = sorted(numbers or dates or strings, key=lambda pair: (pair[0], pair[1].id))
     return Statistics(
         values=len(cells),
         not_numbers=len(cells) - len(numbers),
@@ -126,8 +136,12 @@ def _write_statistics(cells: Sequence[Cell], percentiles: Sequence[int | float])
     )
 
 
-def _pick(ranked: Sequence[tuple[str | int | float, Cell]], percentile: float) -> Percentile:
+def _is_date(cell: Cell) -> bool:
+    return cell.moment is not None and cell.moment.start is not None
+
+
+def _pick(ranked: Sequence[tuple[str | int | float | None, Cell]], percentile: float) -> Percentile:
     """The nearest-rank percentile: the value at rank ceil(p / 100 * n), at least the first, ties in document order.
-    Strings compare as text, which orders ISO 8601 dates in one offset."""
+    Strings compare as text; dates by their instant, a period by its start, and are shown as written."""
     value, cell = ranked[max(1, math.ceil(percentile * len(ranked) / 100)) - 1]
-    return Percentile(percentile, value, cell.pointer)
+    return Percentile(percentile, cell.text if _is_date(cell) else value, cell.pointer)
