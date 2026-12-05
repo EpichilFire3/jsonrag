@@ -21,7 +21,6 @@ import pytest
 
 from jsonrag.known_retrievers import FHIRR4Retriever
 from jsonrag_eval.fhir_transfer import (
-    EMPTY,
     FAMILIES,
     MICRO_ORG,
     MICRO_TEST,
@@ -33,6 +32,7 @@ from jsonrag_eval.fhir_transfer import (
     is_answer,
     read_chain_ids,
     read_values,
+    select,
 )
 
 PATIENT = "p1"
@@ -173,7 +173,8 @@ def test_value_of_a_question_is_read_at_the_long_name_of_its_record_type(heart_r
         field="",
         admitted_from=None,
     )
-    values = read_values(heart_rate_with_range, plan, EMPTY, None, is_one_path=False)
+    arguments, condition = select(heart_rate_with_range, plan, plan.picks[0])
+    values = read_values(heart_rate_with_range, plan, arguments, condition, is_one_path=False)
     # 71 is the Observation's value; the reference range's 60 and 100 are other values of the short name.
     assert values.total == pytest.approx(71)
 
