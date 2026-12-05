@@ -130,7 +130,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   those calls and never from the document, which the script may only order, count, compare and subtract; five groups of answers
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources for every kind asked, beside the benchmark's own answer, and for each wrong answer one
-  of four groups (benchmark mismatch, script error, product error, refused) judged by the values the calls returned; a
+  of four groups (benchmark mismatch, script error, product error, refused) judged by the values the calls that give the answer returned; a
   stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
   file, a spend limit, the key from the environment only); `schemas/` the

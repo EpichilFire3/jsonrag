@@ -22,9 +22,10 @@ answer of the benchmark is read but to grade.
 
 Every question that reaches the product also has a gold, computed by plain code over the patient's resources with no
 call of the product, for every kind it asks (a drug's name, a visit and a pick scoped to a visit included). The script
-records the values each call of the product returned. A wrong answer is then in one of four groups: `benchmark mismatch`
-(the product's answer is the gold's and the benchmark's differs), `script error` (the values the gold rests on were among
-those the calls returned, so the script's translation or arithmetic put them wrong), `product error` (they were not) and
+records the values each call of the product that gives the answer returned (a call that only finds a visit, a drug or an
+Encounter along the way is not one). A wrong answer is then in one of four groups: `benchmark mismatch` (the product's
+answer is the gold's and the benchmark's differs), `script error` (the values the gold rests on were among those the
+answering calls returned, so the script's translation or arithmetic put them wrong), `product error` (they were not) and
 `refused` (the core refused a call, or a patient's Bundle, with its reason kept). The summary counts each group. Rows
 hold ids, groups, golds and numbers: no question text. A gold is a patient's value, so the output directory is scratch.
 
@@ -44,7 +45,7 @@ import sqlite3
 import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -726,7 +727,7 @@ def gold(resources: Sequence[dict[str, JsonValue]], plan: Plan) -> Gold:
 
 
 def is_among(value: object, returned: Sequence[object]) -> bool:
-    """Whether a value of the gold is one of the values the product's calls returned: a count read as yes or no, a
+    """Whether a value of the gold is one of the values the answering calls returned: a count read as yes or no, a
     number as written, a string as written or as a time to the second."""
     numbers = [each for each in returned if isinstance(each, int | float) and not isinstance(each, bool)]
     if isinstance(value, list):
@@ -761,29 +762,45 @@ def read_returned(answer: Aggregation | list[SearchHit]) -> list[object]:
 
 
 def recording(cls: type[Retriever]) -> type[Retriever]:
-    """The class, with every `aggregate` and `search` call adding the values it returned to the instance's `returned`."""
+    """The class, with every `aggregate` and `search` call made while `is_answering` is set (see `answering`) adding the
+    values it returned to the instance's `returned`."""
 
     class Recording(cls):
         def __init__(self, *args: object, **kwargs: object) -> None:
             super().__init__(*args, **kwargs)
             self.returned: list[object] = []
+            self.is_answering = False
 
         def aggregate(self, *args: object, **kwargs: object) -> Aggregation:
             answer = super().aggregate(*args, **kwargs)
-            self.returned += read_returned(answer)
+            if self.is_answering:
+                self.returned += read_returned(answer)
             return answer
 
         def search(self, *args: object, **kwargs: object) -> list[SearchHit]:
             hits = super().search(*args, **kwargs)
-            self.returned += read_returned(hits)
+            if self.is_answering:
+                self.returned += read_returned(hits)
             return hits
 
     return Recording
 
 
+@contextmanager
+def answering(built: Retriever, is_on: bool = True) -> Iterator[None]:
+    """The calls made inside give the answer, so what a recording class keeps of them decides script error or product
+    error; the calls that only find a visit, a drug or a value to look up the answer by are made outside."""
+    built.is_answering = is_on  # type: ignore[attr-defined]
+    try:
+        yield
+    finally:
+        built.is_answering = False  # type: ignore[attr-defined]
+
+
 def read_group(reply: object, expected: Gold, returned: Sequence[object]) -> str:
     """The group of a wrong answer: the product's answer is the gold's (the benchmark differs), or the values the gold
-    rests on were among those the calls returned (the script put them wrong), or they were not (the product did)."""
+    rests on were among those the answering calls returned (the script put them wrong), or they were not (the product
+    did)."""
     if is_same(reply, expected.value):
         return "benchmark mismatch"
     if expected.inputs and all(is_among(each, returned) for each in expected.inputs):
@@ -947,7 +964,8 @@ def read_drug_names(built: Retriever, arguments: Arguments, condition: str | Non
     names: set[str] = set()
     for each in ids:
         for key, value in (("MedicationRequest.id", each), ("reference", f"MedicationRequest/{each}")):
-            found = read_without_absent(built, coding, [{"key": key, "equals": value}])
+            with answering(built):
+                found = read_without_absent(built, coding, [{"key": key, "equals": value}])
             names |= {str(name) for tree in found for name in find_values(tree, "code")}
     return sorted(names)
 
@@ -1034,7 +1052,8 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     makes the same calls but reads the values of one path, where the first ask reads a place."""
     try:
         arguments, condition = select(built, plan, pick)
-        units = built.aggregate(**arguments).units
+        with answering(built, is_on=kind in ("exists", "count")):
+            units = built.aggregate(**arguments).units
     except Empty:
         return EMPTY.get(kind)
     except SearchRefused as refusal:
@@ -1046,10 +1065,12 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     if kind == "count":
         return units
     if kind == "gender":
-        groups = built.aggregate(**arguments, group="gender").groups
+        with answering(built):
+            groups = built.aggregate(**arguments, group="gender").groups
         return groups[0].key if groups else None
     if kind in ("total", "agg", "extreme"):
-        values = read_values(built, plan, arguments, condition, is_one_path=is_one_path)
+        with answering(built, is_on=kind != "extreme"):
+            values = read_values(built, plan, arguments, condition, is_one_path=is_one_path)
         if not values.count:
             return None
         if kind == "total":
@@ -1058,12 +1079,16 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
             return values.mean if plan.agg == "AVG" else values.low if plan.agg == "MIN" else values.high
         edge = values.high if plan.sort == "max" else values.low
         at = narrow_to_value(arguments, plan, condition, edge or 0.0, is_one_path=is_one_path)
-        times = built.aggregate(**at, value=plan.family.time, percentiles=[0 if pick.nth and not pick.nth[0] else 100])
+        with answering(built):
+            times = built.aggregate(
+                **at, value=plan.family.time, percentiles=[0 if pick.nth and not pick.nth[0] else 100]
+            )
         return normalise(times.statistics.percentiles[0].value) if times.statistics else None
     if pick.nth is None or units <= pick.nth[1]:
         return None
     time = plan.family.time
-    stats = built.aggregate(**arguments, value=time, percentiles=[rank_percent(units, pick.nth)]).statistics
+    with answering(built, is_on=kind == "time"):
+        stats = built.aggregate(**arguments, value=time, percentiles=[rank_percent(units, pick.nth)]).statistics
     assert stats is not None
     ranked = stats.percentiles[0].value
     if kind == "time":
@@ -1072,9 +1097,11 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     if kind == "name":
         if plan.family == FAMILIES["prescriptions"]:
             return read_drug_names(built, at, condition)
-        groups = built.aggregate(**at, group="Coding.display").groups
+        with answering(built):
+            groups = built.aggregate(**at, group="Coding.display").groups
         return groups[0].key if groups else None
-    return read_values(built, plan, at, condition, is_one_path=is_one_path).mean
+    with answering(built):
+        return read_values(built, plan, at, condition, is_one_path=is_one_path).mean
 
 
 def read_visits(plan: Plan, pick: Pick) -> str:
@@ -1099,9 +1126,11 @@ def ask_visit(built: Retriever, plan: Plan) -> Reply:
     extra = read_visits(plan, pick)
     if plan.field in ("count", "exists"):
         condition = f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + plan.stay)}{extra}"
-        units = built.aggregate(jsonpath=path(condition)).units
+        with answering(built):
+            units = built.aggregate(jsonpath=path(condition)).units
         return Reply(units if plan.field == "count" else units > 0)
-    visits = read_stays(built, plan.stay, extra)
+    with answering(built):
+        visits = read_stays(built, plan.stay, extra)
     if plan.field == "list":
         return Reply([normalise(read_period(each, "start")) for each in visits])
     key = "end" if plan.field == "end" else "start"
