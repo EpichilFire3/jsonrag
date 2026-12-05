@@ -1,6 +1,6 @@
-"""Check whether Groq's and Gemini's free tiers accept the tool schemas of a retriever built on an open document.
+"""Check whether Groq's free tier and an OpenRouter free variant accept the tool schemas of an open document.
 
-    GROQ_API_KEY=... GEMINI_API_KEY=... uv run scripts/check_tool_schemas.py
+    GROQ_API_KEY=... OPENROUTER_API_KEY=... uv run scripts/check_tool_schemas.py
 
 The keys are read first. An API whose key is not set is named as skipped and the other is still checked; with neither
 key set the script exits with one line that names both variables, before any download. Stripe's public OpenAPI
@@ -10,11 +10,18 @@ evaluation package's client factory, with one user message that asks for no tool
 and no answer is printed, with the provider's own words for each refusal and each failure. Only a refusal of the
 request is "rejected"; a rate limit, an outage or a tool call the model wrote badly is "no answer" and judges no
 schema. A rejected schema is a fault of the core: nothing here rewrites one.
+
+The second API is `nvidia/nemotron-3-ultra-550b-a55b:free` on OpenRouter, through the factory's default address for
+that provider. The document is open, so the factory's rule for restricted content does not apply. A free variant
+reports a cost of 0, and the cost meter fails closed on any other: a reply priced above 0 stops the check with the
+meter's own error, which is neither "rejected" nor "no answer". A free variant takes about 20 requests a minute, so
+the check waits between its calls to that route; the Groq route's rate is unchanged.
 """
 
 import os
 import sys
 import tempfile
+import time
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
@@ -31,10 +38,14 @@ from jsonrag_eval.spend import CostLog
 STRIPE_SPEC = (
     "https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json"
 )
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-KEY_VARIABLES = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY"}
+KEY_VARIABLES = {"groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 GROQ_MODEL = "openai/gpt-oss-20b"
-GEMINI_MODEL = "gemini-2.5-flash"
+OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+# A free variant on OpenRouter takes about 20 requests a minute, one every 3 seconds; the extra second is margin.
+OPENROUTER_PAUSE_SECONDS = 4.0
+# The cost log stops at a total that reaches its cap, so the smallest positive cap lets a cost of 0 through and stops
+# at any price above it.
+NO_COST_CAP = sys.float_info.min
 
 
 def try_tools(client: ChatClient, specs: Sequence[ToolSpec]) -> str:
@@ -65,23 +76,19 @@ def main() -> None:
     groups |= {f"{spec.name} alone": (spec,) for spec in (*specs.measured, *specs.schema)}
 
     with tempfile.TemporaryDirectory() as directory:
-        factory = ClientFactory("w-big", CostLog(Path(directory) / "cost.tsv", hard_cap=0.0001))
+        factory = ClientFactory("w-big", CostLog(Path(directory) / "cost.tsv", hard_cap=NO_COST_CAP))
         routing = ProviderPreferences()
         clients: dict[str, ChatClient] = {}
         if keys["groq"]:
             clients["groq"] = factory.llm(provider="groq", api_key=keys["groq"], model=GROQ_MODEL, routing=routing)
-        if keys["gemini"]:
-            # A free tier reports no cost; a price of 0 lets the meter log the call at nothing instead of failing closed.
-            clients["gemini"] = factory.llm(
-                provider="other",
-                api_key=keys["gemini"],
-                model=GEMINI_MODEL,
-                routing=routing,
-                base_url=GEMINI_URL,
-                price_per_token=0.0,
+        if keys["openrouter"]:
+            clients["openrouter"] = factory.llm(
+                provider="openrouter", api_key=keys["openrouter"], model=OPENROUTER_MODEL, routing=routing
             )
         for api, client in clients.items():
-            for group, members in groups.items():
+            for position, (group, members) in enumerate(groups.items()):
+                if api == "openrouter" and position:
+                    time.sleep(OPENROUTER_PAUSE_SECONDS)
                 print(f"{api}\t{group}\t{try_tools(client, members)}")
 
 

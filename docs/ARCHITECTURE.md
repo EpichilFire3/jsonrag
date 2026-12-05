@@ -389,8 +389,8 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   retriever, runs one task with the plan prompt of the agent experiment and the reply key `requests` (`--schema` adds
   the schema set) and prints the plan and how the reply was read; the second builds a `CycloneDX15Retriever` on a
   pinned public SBOM, asks one plain question and prints the answer. `scripts/check_tool_schemas.py` sends the tool
-  sets of a Stripe-built retriever to Groq's and Gemini's free tiers through the evaluation package's client factory
-  and prints what each accepted.
+  sets of a Stripe-built retriever to Groq's free tier and OpenRouter's free variant through the evaluation package's
+  client factory and prints what each accepted.
 - `tests/`: the pytest suite for both packages.
 - `docs/research/json-rag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment

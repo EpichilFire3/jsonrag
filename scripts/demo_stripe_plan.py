@@ -2,12 +2,14 @@
 
     python -m jsonrag.download_metaschemas      # once, after installing
     uv run --with langchain-groq scripts/demo_stripe_plan.py groq:openai/gpt-oss-20b [--schema]
+    uv run --with langchain-openrouter scripts/demo_stripe_plan.py openrouter:nvidia/nemotron-3-ultra-550b-a55b:free
 
-The model is a LangChain model string, so its provider's package (here `langchain-groq`) and key (`GROQ_API_KEY`) are
-the caller's. It fetches Stripe's public OpenAPI description from a pinned commit of github.com/stripe/openapi and builds
-a retriever, which takes about a minute with cached vectors and about 5 minutes without: a real application builds
-once at start-up. It then runs one task with the plan prompt of the agent experiment and the reply key `requests`,
-and prints the plan with the label that says how the reply was read. `--schema` adds the schema set of tools.
+The model is a LangChain model string, so its provider's package and key are the caller's: `langchain-groq` and
+`GROQ_API_KEY` for the first line above, `langchain-openrouter` and `OPENROUTER_API_KEY` for the second. It fetches
+Stripe's public OpenAPI description from a pinned commit of github.com/stripe/openapi and builds a retriever, which
+takes about a minute with cached vectors and about 5 minutes without: a real application builds once at start-up.
+It then runs one task with the plan prompt of the agent experiment and the reply key `requests`, and prints the plan
+with the label that says how the reply was read. `--schema` adds the schema set of tools.
 """
 
 import argparse
