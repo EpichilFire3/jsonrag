@@ -17,6 +17,7 @@ from jsonrag.search_arguments import SearchRefused
 
 TOP_GROUPS = 20  # the groups an answer lists, the ones with the most units
 NUMBER_TYPES = ("integer", "number")
+_Ranked = tuple[str | int | float | None, str | int | float | None, Cell]  # order, the value shown, the cell
 
 
 @dataclass(frozen=True)
@@ -84,11 +85,7 @@ def summarise(
         if cell.unit in selected:
             cells[cell.unit].append(cell)
     kinds = {
-        "numbers": sum(cell.json_type in NUMBER_TYPES for found in cells.values() for cell in found),
-        "strings": sum(
-            cell.json_type == "string" and cell.moment is None for found in cells.values() for cell in found
-        ),
-        "dates": sum(_is_date(cell) for found in cells.values() for cell in found),
+        kind: len(found) for kind, found in _split_kinds([cell for found in cells.values() for cell in found]).items()
     }
     if percentiles and sum(bool(count) for count in kinds.values()) > 1:
         held = " and ".join(f"{count} {kind}" for kind, count in kinds.items() if count)
@@ -117,16 +114,30 @@ def summarise(
     )
 
 
+def _split_kinds(cells: Sequence[Cell]) -> dict[str, list[_Ranked]]:
+    """The cells that are numbers, strings and dates, each as its order, the value shown and the cell. A text at a
+    datetime place that is no date is in no kind."""
+    return {
+        "numbers": [
+            (cell.value, cell.value, cell)
+            for cell in cells
+            if cell.json_type in NUMBER_TYPES and isinstance(cell.value, int | float)
+        ],
+        "strings": [
+            (cell.text, cell.text, cell) for cell in cells if cell.json_type == "string" and cell.moment is None
+        ],
+        "dates": [
+            (cell.moment.start, cell.text, cell) for cell in cells if cell.moment and cell.moment.start is not None
+        ],
+    }
+
+
 def _write_statistics(cells: Sequence[Cell], percentiles: Sequence[int | float]) -> Statistics:
-    numbers = [
-        (cell.value, cell) for cell in cells if cell.json_type in NUMBER_TYPES and isinstance(cell.value, int | float)
-    ]
-    strings = [(cell.text, cell) for cell in cells if cell.json_type == "string" and cell.moment is None]
-    dates = [(cell.moment.start, cell) for cell in cells if cell.moment and cell.moment.start is not None]
-    total = sum(value for value, _ in numbers) if numbers else None
-    # Two kinds are never present when a percentile is asked: summarise refuses it. A text at a datetime place that is
-    # no date is in no kind.
-    ranked = sorted(numbers or dates or strings, key=lambda pair: (pair[0], pair[1].id))
+    kinds = _split_kinds(cells)
+    numbers = kinds["numbers"]
+    total = sum(value for value, _, _ in numbers) if numbers else None
+    # Two kinds are never present when a percentile is asked: summarise refuses it.
+    ranked = sorted(numbers or kinds["dates"] or kinds["strings"], key=lambda item: (item[0], item[2].id))
     return Statistics(
         values=len(cells),
         not_numbers=len(cells) - len(numbers),
@@ -136,12 +147,8 @@ def _write_statistics(cells: Sequence[Cell], percentiles: Sequence[int | float])
     )
 
 
-def _is_date(cell: Cell) -> bool:
-    return cell.moment is not None and cell.moment.start is not None
-
-
-def _pick(ranked: Sequence[tuple[str | int | float | None, Cell]], percentile: float) -> Percentile:
+def _pick(ranked: Sequence[_Ranked], percentile: float) -> Percentile:
     """The nearest-rank percentile: the value at rank ceil(p / 100 * n), at least the first, ties in document order.
     Strings compare as text; dates by their instant, a period by its start, and are shown as written."""
-    value, cell = ranked[max(1, math.ceil(percentile * len(ranked) / 100)) - 1]
-    return Percentile(percentile, cell.text if _is_date(cell) else value, cell.pointer)
+    _, shown, cell = ranked[max(1, math.ceil(percentile * len(ranked) / 100)) - 1]
+    return Percentile(percentile, shown, cell.pointer)
