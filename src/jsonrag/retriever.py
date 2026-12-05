@@ -341,7 +341,7 @@ class Retriever:
             with _refuse_if_too_deep(DocumentRefused, item.name):
                 declared = read_declared(item.value, mapping, renderer.units)
                 schema_roots = frozenset(
-                    "".join(f"/{pointers.escape(str(part))}" for part in match.parts)
+                    "".join(f"/{pointers.escape(str(part))}" for part in match.location)
                     for path in (components.paths if components else ())
                     for match in JSONPATH.finditer(path, item.value)
                 )
