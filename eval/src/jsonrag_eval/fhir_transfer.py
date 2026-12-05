@@ -40,7 +40,8 @@ tests that name them (`links_to`) and from those to the organisms derived from t
 visit is `not expressed`: no microbiology record names an Encounter.
 
 `--max-units` raises the units limit of the build (default: the product's); the report runs the script twice, once
-without it and once with it raised until no Bundle is refused for it.
+without it and once with it raised until no Bundle is refused for it. `--summarise` takes the same flag and states the
+value in the summary's `max_units` line, so the figures carry the limit they were measured with.
 """
 
 import argparse
@@ -1440,9 +1441,10 @@ def mask_patient(reason: str) -> str:
     return re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<patient>", reason)
 
 
-def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path) -> str:
+def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path, max_units: int | None = None) -> str:
     """The per-question and per-template tables, and the totals as text. A template's reason is the one its
-    questions gave most; a template with some of each says both in its counts."""
+    questions gave most; a template with some of each says both in its counts. `max_units` is the limit the run
+    used (None: the product's), stated on the second line."""
     output.mkdir(parents=True, exist_ok=True)
     bucket = {str(row["id"]): row for row in rows}
     template_text = {question.template: question.text for question in questions}
@@ -1477,7 +1479,8 @@ def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path) 
             )
     total = Counter(str(row["bucket"]) for row in bucket.values())
     expressed = len(questions) - total["not expressed"]
-    lines = [f"questions {len(questions)}"] + [f"{name} {total[name]}" for name in names]
+    lines = [f"questions {len(questions)}", f"max_units {'default' if max_units is None else max_units}"]
+    lines += [f"{name} {total[name]}" for name in names]
     kinds = Counter(str(row["reason"]).partition(":")[0] for row in bucket.values() if row["bucket"] == "not expressed")
     lines += [f"not expressed, {kind}: {count}" for kind, count in kinds.most_common()]
     asked = [row for row in bucket.values() if row["bucket"] in ("right", "wrong")]
@@ -1531,7 +1534,7 @@ def main() -> None:
             for path in sorted(arguments.output.glob("rows.*.jsonl"))
             for line in path.read_text().splitlines()
         ]
-        print(summarise(rows, read_questions(arguments.questions), arguments.output))
+        print(summarise(rows, read_questions(arguments.questions), arguments.output, arguments.max_units))
         return
     patients = arguments.work / "patients"
     if not patients.exists():
