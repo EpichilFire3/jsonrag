@@ -125,7 +125,8 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   the two transfer tests share (the error for a question the retriever
   cannot ask, and the retriever class built from a metaschema and a mapping); `fhir_transfer`
   the scripted FHIR test (the benchmark's templates as calls of `search` and `aggregate` on the
-  derived mapping, every argument and a JSONPath included, one call's result in the next, every value from the results of
+  mapping (the built-in `FHIRR4Retriever` unless a mapping is passed), asked with the long names of values, `range` filters on
+  datetime places, `group_by` day, month and year and the links from specimens to tests and organisms, every argument and a JSONPath included, one call's result in the next, every value from the results of
   those calls and never from the document, which the script may only order, count, compare and subtract; five groups of answers
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources for every kind asked, beside the benchmark's own answer, and for each wrong answer one
@@ -133,7 +134,7 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
   file, a spend limit, the key from the environment only, `ranking="lexical"`, a `run.json` with the commit a recorded-run permit named, the
-  cost per question and the paired sample size it allows, and a comparison with an earlier run on the questions both answered); `schemas/` the
+  cost per question and the paired sample size it allows, a `--max-units`, and a comparison with an earlier run on the questions both answered); `schemas/` the
   manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
