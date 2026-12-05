@@ -23,7 +23,8 @@ summarised on a page of its own ([index](docs/experiments/README.md)). The agent
 the best retrieved parts once. It ran on 200 converge tasks drawn once and frozen before the run (100 on W-GURU and 100 on W-BIG,
 the two sets of API descriptions the experiment used), from November to December 2026. Success is the share of tasks whose final reply, a plan of
 requests, a grader accepts, at an analysis limit of 8 tool calls. Reading a reply strictly and reading it after a parser repairs
-broken JSON gave different answers, so both are shown:
+broken JSON gave different answers, so both are shown. The repair parser and two grader fixes were written after P3's results
+were seen; only the strict reading was the pre-registered rule:
 
 | model | `implicit` (Context in the prompt, no tools), strict / repaired | `hybrid` (Context and tools), strict / repaired |
 |---|---|---|
@@ -39,6 +40,9 @@ These are P3's scores, and they are not scores of what ships here:
 
 - P3 ran the agents in the experiment's own tool-call loop, not through the LangChain integration.
 - The LangChain integration's hint names "the document" and "parts" where P3's named "the API" and "operations".
+- P3's retrieval core was the multi-view dense cell on text-embedding-3-large vectors; what ships runs bge-base locally,
+  with hybrid ranking by default.
+- P3's scores are read at an analysis limit of 8 tool calls; the middleware's default limit is 15.
 - P3 measured OpenAPI descriptions only.
 - P3's scores are for request plans read with the reply key `requests`.
 
@@ -108,7 +112,7 @@ Every step of the process leaves a trace in the repository that you can read:
 - **The branches and merge commits.** Each ticket is built on its own branch, reviewed against the spec and against the coding
   standards by separate reviewers, and merged into `development` by a commit whose message lists the criteria, the command that
   showed each, the reviews and what the reviewers found. `main` is promoted from `development`; nothing is committed on `main`.
-- **The experiments.** Each experiment's rules are written before it runs, its record is never edited afterwards, and a result
+- **The experiments.** Each experiment's rules are written before it runs (P3's repair parser and grader fixes were the exception, written after its results, as said above), its record is never edited afterwards, and a result
   that went against expectation is logged in [FINDINGS.md](docs/FINDINGS.md), including the ones that went against the author's
   own prior.
 
