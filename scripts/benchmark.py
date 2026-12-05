@@ -33,12 +33,12 @@ from statistics import fmean
 
 import numpy as np
 
-from jsonrag import local_embedder
+from jsonrag import local_embedder, provisional
 from jsonrag.context import TOP, assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
-from jsonrag.matching import Index, RankedSegment, fuse, order_best_first
+from jsonrag.matching import Index, fuse, order_best_first
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.protocols import Embedder
@@ -357,7 +357,7 @@ def count_pruned(scope: Scope, ranked: Ranked) -> int:
         context = assemble(
             scope.renderers[file],
             scope.retrievers[file].card,
-            [RankedSegment(position, value) for position, value in ranked],
+            [provisional.Ranked(position, value) for position, value in ranked],
             [operation.pointer for operation in scope.operations],
             None,
             size=len(scope.operations),

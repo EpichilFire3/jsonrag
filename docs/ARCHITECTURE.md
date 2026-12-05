@@ -70,7 +70,7 @@ Modules are listed at module level, not file level.
   cache (bge-base by default, only the texts the cache lacks reach the embedder, 256 to a shard; a query's vector is read
   from the cache but kept only in memory, in a table of the last 256 queries that a lock guards: the one state of a retriever's calls stated safe to share), indexes them in bm25-ident and ranks by the
   dense best view, by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), or under `lexical` by bm25-ident alone (no embedder is loaded, nothing is embedded, and a unit that shares no token with the query is not ranked), and
-  `context` holds the list rules (separators, rank-greedy up to 100 primary units, equal-split above) and assembles the top 10 ranked segments (`matching.RankedSegment`: position and score) under the budget, stubs for what does
+  `context` holds the list rules (separators, rank-greedy up to 100 primary units, equal-split above) and assembles the top 10 ranked segments (`provisional.Ranked`: position and score) under the budget, stubs for what does
   not fit, into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary

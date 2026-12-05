@@ -117,7 +117,7 @@ fused with bm25-ident), assembled into a context. The priority path.
 bm25-ident order alone, so nothing is embedded). A constructor argument. Not the rank score, which is the number the ranking
 gives a unit.
 
-**Ranked segment.** A primary unit's place in a ranking and the rank score that put it there (`RankedSegment`: position
+**Ranked segment.** A primary unit's place in a ranking and the rank score that put it there (`provisional.Ranked`: position
 and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as

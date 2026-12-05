@@ -10,7 +10,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Sequence
-from typing import Literal, NamedTuple, cast
+from typing import Literal, cast
 
 import bm25s
 import bm25s.stopwords
@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 
 from jsonrag.embedding_cache import PART, SLOW_EMBED_HINT, embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
+from jsonrag.provisional import Ranked
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +31,6 @@ QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
 _STOPWORDS = frozenset(bm25s.stopwords.STOPWORDS_EN)
 
 Scores = NDArray[np.float64]
-
-
-class RankedSegment(NamedTuple):
-    """A segment's place among the segments an Index ranks, and the rank score that put it there."""
-
-    position: int
-    score: float
 
 
 # A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
@@ -172,7 +166,7 @@ class Index:
         tokens = split_identifiers(query)
         return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
 
-    def rank(self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None) -> list[RankedSegment]:
+    def rank(self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None) -> list[Ranked]:
         """The first `limit` segments, best first, with the rank score: the cosine under `dense`, the fused score under
         `hybrid`, the bm25 score under `lexical`, which lists no segment that shares no token with the query. With
         `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
@@ -187,4 +181,4 @@ class Index:
             if ranking == "hybrid":
                 scores = fuse(scores, self.score_lexical(query)[positions])
             order = order_best_first(scores)
-        return [RankedSegment(int(positions[place]), float(scores[place])) for place in order[:limit]]
+        return [Ranked(int(positions[place]), float(scores[place])) for place in order[:limit]]

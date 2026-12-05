@@ -12,7 +12,7 @@ from typing import Protocol
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
-from jsonrag.matching import RankedSegment
+from jsonrag.provisional import Ranked
 from jsonrag.render import CAP, Result, Stub
 from jsonrag.tokens import count_tokens
 
@@ -61,7 +61,7 @@ class Context:
     results: tuple[Match, ...]
 
 
-def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[RankedSegment], ids: Sequence[str]) -> int:
+def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[Ranked], ids: Sequence[str]) -> int:
     """The least budget a Context can keep: the card, then the separator and the stub of the first-ranked result.
     `ids` are the primary units' ids, which a segment's position indexes."""
     if not ranked:
@@ -107,7 +107,7 @@ def _assign_equally(renderer: Renderer, pointers: Sequence[str], budget: int, is
 def assemble(
     renderer: Renderer,
     card: str,
-    ranked: Sequence[RankedSegment],
+    ranked: Sequence[Ranked],
     ids: Sequence[str],
     budget: int | None,
     *,
