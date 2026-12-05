@@ -11,7 +11,7 @@ SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-r
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
+path = ["README.md", "docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
 SPDX-License-Identifier = "CC-BY-4.0"
 
