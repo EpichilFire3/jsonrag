@@ -7,9 +7,9 @@ and what was measured; this page says how to run it. How to write a retriever cl
 ## Build at start-up, never inside a request
 
 A retriever is built once, when your program starts, and then asked many times. Building validates the document, forms its
-units and embeds their texts, which takes 15 to 59 seconds with cached vectors and 5 to 13 minutes without, on the GitHub
-and Stripe API descriptions of the evaluation corpus (warm builds of 15.1 and 58.8 seconds, cold builds of 753.9 and 306.7
-seconds, measured 2026-12-02 in [core-benchmark.md](research/json-rag/core-benchmark.md)). A request handler that builds
+units and embeds their texts, which takes 28.8 to 84.1 seconds with cached vectors and 5 to 13 minutes without, on the GitHub
+and Stripe API descriptions of the evaluation corpus (warm builds of 28.8 and 84.1 seconds, measured again on 2026-12-04, and cold builds of 753.9 and 306.7
+seconds, measured 2026-12-02, in [core-benchmark.md](research/json-rag/core-benchmark.md)). A request handler that builds
 makes every request wait that long.
 
 The LangChain integration and the MCP server never build for you: the first takes a retriever you built, the second builds
