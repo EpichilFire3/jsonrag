@@ -29,7 +29,14 @@ from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
-from jsonrag.saved_build import BuildArguments, SavedBuild, read_build, refuse_lexical_build, write_build
+from jsonrag.saved_build import (
+    BuildArguments,
+    SavedBuild,
+    SavedBuildRefused,
+    read_build,
+    read_ranking,
+    write_build,
+)
 from jsonrag.search import SearchHit
 from jsonrag.search_arguments import (
     parse_aggregate_arguments,
@@ -221,7 +228,7 @@ class Retriever:
             self._index.vectors,
             self._arguments,
         )
-        write_build(Path(path), saved, self.adapter.mapping, self.metaschema, self._index.embedder)
+        write_build(Path(path), saved, self.adapter.mapping, self.metaschema, self._index.embedder, self._ranking)
 
     @classmethod
     def load(
@@ -231,20 +238,25 @@ class Retriever:
         embedder: Embedder | None = None,
         cache_directory: Path | None = None,
         budget: int | None = None,
-        ranking: Ranking = "hybrid",
+        ranking: Ranking | None = None,
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
         table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
         `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
-        unused; `cache_directory`, `budget` and `ranking` are the constructor's. Raises ValueError for `embedder` given
+        unused; `cache_directory`, `budget` and `ranking` are the constructor's, and a `ranking` left out is the one the
+        build was made with. Raises ValueError for `embedder` given
         with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
         for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
         embedder is loaded, and for a missing, unreadable or altered part."""
+        saved_ranking = read_ranking(Path(path))
+        ranking = saved_ranking if ranking is None else ranking
         _require_ranking(ranking, embedder)
-        if ranking != "lexical":
-            refuse_lexical_build(Path(path))
+        if ranking != "lexical" and saved_ranking == "lexical":
+            raise SavedBuildRefused(
+                'the file was built with ranking="lexical" and holds no vectors: load it with ranking="lexical"'
+            )
         embedder = _resolve_embedder(embedder, ranking)
         with _log_duration("read the saved build"):
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
