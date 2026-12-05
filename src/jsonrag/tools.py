@@ -105,7 +105,7 @@ class _Expand(Frozen):
 
 
 class _ListValues(Frozen):
-    key: str = Field(description="A key of search_options, or a place of one written <owner>.<key>.")
+    key: str = Field(description="A key of search options, a place of one written <owner>.<key>, or a long name.")
     prefix: str | None = Field(default=None, description="Only the values that start with it.")
 
 
@@ -444,10 +444,10 @@ class Toolbox:
                     "aggregate",
                     (
                         "Count the units a search of the same arguments would return, with no limit; with no keyword, "
-                        "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
+                        "jsonpath, filter or link, every primary unit. Give a value (a key, a place of search_options or a long name) for the "
                         "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
                         "numbers, strings or datetimes, which order as instants, each a value of the document with its pointer), and a "
-                        f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                        f"group (a key, a place or a long name) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
                         "group values counts in both groups; a unit is left out only when none of its groups is listed. A group that is a "
                         "datetime place can be grouped by day, month or year with group_by."
                     ),
