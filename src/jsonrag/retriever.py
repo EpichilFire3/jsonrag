@@ -85,10 +85,22 @@ def _require_ranking(ranking: str) -> None:
         raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
 
 
-def _open_cache(embedder: Embedder, cache_directory: Path | None) -> FileEmbeddingCache | None:
+def _resolve_embedder(embedder: Embedder | None, ranking: Ranking) -> Embedder | None:
+    """The embedder to use: None under `lexical`, which embeds nothing, so no model is loaded and one given is ignored."""
+    if ranking == "lexical":
+        return None
+    if embedder is not None:
+        return embedder
+    with _log_duration("loaded the embedder"):
+        return load_default_embedder()
+
+
+def _open_cache(embedder: Embedder | None, cache_directory: Path | None) -> FileEmbeddingCache | None:
     """The vector cache of an embedder that declares a model and revision, else None: its vectors are not cached."""
     return (
-        FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY) if embedder.model and embedder.revision else None
+        FileEmbeddingCache(cache_directory or DEFAULT_CACHE_DIRECTORY)
+        if embedder and embedder.model and embedder.revision
+        else None
     )
 
 
@@ -134,10 +146,12 @@ class Retriever:
         set gives it, applies to that document only, and FixRefused names one whose document the set did not build.
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
-        vector cache and renders every primary unit by default. `embedder` is bge-base at its pinned revision by
-        default; an error it raises reaches the caller. `cache_directory` defaults to the shared embedding cache, and
+        vector cache and renders every primary unit by default; under `ranking="lexical"` it embeds nothing, loads no
+        model and ignores `embedder`. `embedder` is bge-base at its pinned revision by default; an error it raises
+        reaches the caller. `cache_directory` defaults to the shared embedding cache, and
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
-        caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid" or "dense".
+        caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
+        "lexical".
         """
         _require_ranking(ranking)
         if max_units < 1:
@@ -159,9 +173,7 @@ class Retriever:
         parts, views = self._build(validated, is_set=is_set)
         card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
         self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking)
-        if embedder is None:
-            with _log_duration("loaded the embedder"):
-                embedder = load_default_embedder()
+        embedder = _resolve_embedder(embedder, ranking)
         self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
 
     def _assemble(
@@ -221,14 +233,14 @@ class Retriever:
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
-        table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given;
-        `cache_directory`, `budget` and `ranking` are the constructor's. Raises SavedBuildRefused, naming what differs
-        or the part, for a file whose format version, `jsonrag` version, this class's mapping or metaschema hash, or
-        embedder model or revision is not this side's, and for a missing, unreadable or altered part."""
+        table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
+        `ranking` is "lexical", which loads none and checks none; `cache_directory`, `budget` and `ranking` are the
+        constructor's. Raises SavedBuildRefused, naming what differs or the part, for a file whose format version,
+        `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
+        for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, and for a missing,
+        unreadable or altered part."""
         _require_ranking(ranking)
-        if embedder is None:
-            with _log_duration("loaded the embedder"):
-                embedder = load_default_embedder()
+        embedder = _resolve_embedder(embedder, ranking)
         with _log_duration("read the saved build"):
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
         retriever = cls.__new__(cls)

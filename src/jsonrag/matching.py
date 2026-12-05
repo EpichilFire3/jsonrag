@@ -17,12 +17,12 @@ import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
-from jsonrag.embedding_cache import PART, embed_cached, make_cache_key
+from jsonrag.embedding_cache import PART, SLOW_EMBED_HINT, embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
 
 logger = logging.getLogger(__name__)
 
-Ranking = Literal["hybrid", "dense"]
+Ranking = Literal["hybrid", "dense", "lexical"]
 RRF_CONSTANT = 60  # P1's
 DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
 QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
@@ -77,13 +77,14 @@ class Index:
     def __init__(
         self,
         views: Sequence[Sequence[str]],
-        embedder: Embedder,
+        embedder: Embedder | None,
         cache: EmbeddingCache | None,
         vectors: Vectors | None = None,
     ) -> None:
         """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
         the embedder; with no cache every text does. `vectors` are the normalised ones of an earlier Index over the
-        same views (`self.vectors`): nothing is embedded then."""
+        same views (`self.vectors`): nothing is embedded then. With no embedder the index is lexical only: no text
+        and no query is embedded, and `score_dense` is not to be called."""
         self.views = views
         self.embedder = embedder
         self._cache = cache
@@ -95,25 +96,29 @@ class Index:
         if not views:
             return
         texts = [text for segment in views for text in segment]
-        if vectors is None:
+        if embedder is not None and vectors is None:
             started = time.perf_counter()
-            vectors = self._embed(texts)
+            vectors = self._embed(embedder, texts)
             self.vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
             logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
-        else:
+        elif embedder is not None and vectors is not None:
             self.vectors = vectors
         started = time.perf_counter()
         self._lexical = bm25s.BM25()
         self._lexical.index([split_words(text) for text in texts], show_progress=False)
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
-    def _embed(self, texts: Sequence[str]) -> Vectors:
+    def _embed(self, embedder: Embedder, texts: Sequence[str]) -> Vectors:
         if self._cache is not None:
-            return embed_cached(self.embedder, self._cache, texts, "document")
+            return embed_cached(embedder, self._cache, texts, "document")
         is_long = len(texts) > PART
         if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
-            logger.warning("embedding %d texts; no vector is kept, so every build embeds them again", len(texts))
-        vectors = self.embedder.embed(texts, "document")
+            logger.warning(
+                "embedding %d texts; no vector is kept, so every build embeds them again; %s",
+                len(texts),
+                SLOW_EMBED_HINT,
+            )
+        vectors = embedder.embed(texts, "document")
         if is_long:
             logger.info("embedded texts 1 to %d of %d", len(texts), len(texts))
         return vectors
@@ -160,11 +165,17 @@ class Index:
         self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None
     ) -> list[tuple[int, float]]:
         """The first `limit` segments as (position, rank score): the cosine under `dense`, the fused score under
-        `hybrid`. With `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
+        `hybrid`, the bm25 score under `lexical`, which lists no segment that shares no token with the query. With
+        `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
         if not self._count:
             return []
         positions = np.arange(self._count) if among is None else np.unique(np.asarray(among, dtype=np.intp))
-        scores = self.score_dense(query)[positions]
-        if ranking == "hybrid":
-            scores = fuse(scores, self.score_lexical(query)[positions])
-        return [(int(positions[place]), float(scores[place])) for place in order_best_first(scores)[:limit]]
+        if ranking == "lexical":
+            scores = self.score_lexical(query)[positions]
+            order = [place for place in order_best_first(scores) if scores[place] > 0]
+        else:
+            scores = self.score_dense(query)[positions]
+            if ranking == "hybrid":
+                scores = fuse(scores, self.score_lexical(query)[positions])
+            order = order_best_first(scores)
+        return [(int(positions[place]), float(scores[place])) for place in order[:limit]]

@@ -61,9 +61,12 @@ metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPT
 whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
 `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"` or `"dense"`) and the limits `max_bytes`, `max_depth`,
-`max_aliases` and `max_units`. A build that must embed more than 256 texts logs one WARNING with the count, because
-Python shows nothing below WARNING by default and a long build looks like a hang.
+default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`) and the limits `max_bytes`, `max_depth`,
+`max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
+embedding model, and a query that shares no word with any view text returns no results. A build that must embed more than
+256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
+default and a long build looks like a hang. A document over `max_units` (13,524 by default) is refused, and the refusal states its unit count, the cap
+and how to raise it.
 
 **Asking.** `retrieve(query, budget=None, types=None)` returns a `Context`: `text` (what goes into a prompt), `tokens`, and
 `results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags. `card` is the
@@ -128,7 +131,8 @@ A saved build is one zip of plain parts (JSON, text, NumPy arrays and SQLite byt
 documents, their unit graphs, default renders and leaf tables, the view texts and their vectors, the card, the skipped list and the
 diagnostics. It is written beside the target and renamed, so a stopped save leaves no partial file. Loading parses, validates and
 embeds no document, and runs no code from the file, which holds no pickle. `load` takes the same `embedder`, `cache_directory`,
-`budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did.
+`budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did. A build made with
+`ranking="lexical"` holds no vectors: it loads, with no embedding model, only with `ranking="lexical"`.
 
 `load` raises `SavedBuildRefused` (from `jsonrag.saved_build`) and never builds when the file is stale, naming what differs: the
 file format version, the `jsonrag` version (compared exactly while it is below 1.0), the class's mapping or metaschema hash, or
