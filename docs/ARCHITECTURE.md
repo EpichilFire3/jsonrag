@@ -88,7 +88,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   vectors, one row per text in that order); and for each document, under `documents/<n>/` with n its position in the set: `document.json`
   (the coerced document), `graph.json` (its unit graph and links), `renders.json` (the default renders the build filled, with their walks;
   the shares, expansions and stubs that queries made are never saved), `meta.json` (its own card and its declared filter values) and
-  `leaves.sqlite` (its leaf table, the database image). The lexical index over the view texts and the list of primary units are
+  `leaves.sqlite` (its leaf table, the database image, saved after a VACUUM without its four secondary indexes, which `load` builds; an image that has them loads too). The lexical index over the view texts and the list of primary units are
   recomputed from saved parts at load. A load reads the manifest first and refuses, naming what differs, a file whose format version,
   `jsonrag` version (any change below 1.0), mapping hash, metaschema hash, or embedder model or revision is not the loading side's, and
   refuses, naming the part, one with a missing or unreadable part or a part whose sha256 is not the manifest's (`SavedBuildRefused`). A save

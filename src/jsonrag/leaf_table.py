@@ -8,12 +8,14 @@ coercion omitted is in no row; every pointer addresses that document as the retr
 import json
 import logging
 import sqlite3
+import tempfile
 import time
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from difflib import get_close_matches
 from functools import cached_property
+from pathlib import Path
 from typing import NamedTuple, Self
 
 from pydantic import JsonValue
@@ -53,11 +55,12 @@ CREATE TABLE datatypes(row INTEGER, vocabulary TEXT, datatype TEXT);
 CREATE TABLE places(row INTEGER, address TEXT);
 CREATE VIRTUAL TABLE terms USING fts5(keys, vals, content='', tokenize='unicode61 remove_diacritics 0');
 """
+_INDEX_NAMES = ("leaves_key", "declared_key", "datatypes_datatype", "places_address")
 _INDEXES = """
-CREATE INDEX leaves_key ON leaves(key);
-CREATE INDEX declared_key ON declared(key);
-CREATE INDEX datatypes_datatype ON datatypes(datatype, row);
-CREATE INDEX places_address ON places(address, row);
+CREATE INDEX IF NOT EXISTS leaves_key ON leaves(key);
+CREATE INDEX IF NOT EXISTS declared_key ON declared(key);
+CREATE INDEX IF NOT EXISTS datatypes_datatype ON datatypes(datatype, row);
+CREATE INDEX IF NOT EXISTS places_address ON places(address, row);
 """
 
 
@@ -287,18 +290,32 @@ class LeafTable:
         logger.debug("filled %d leaf table rows in %.2f s", len(fill.leaves), time.perf_counter() - started)
 
     def to_bytes(self) -> bytes:
-        """The SQLite database image, the one thing `from_bytes` needs."""
-        return self._db.serialize()
+        """The SQLite database image, the one thing `from_bytes` needs. It carries no secondary index: on GitHub's and
+        Stripe's descriptions the four are 8% of the image, and `from_bytes` rebuilds them in 0.3 s. The image is
+        vacuumed after the drop, because dropped pages stay in it as free pages."""
+        copy = sqlite3.connect(":memory:")
+        copy.deserialize(self._db.serialize())
+        for name in _INDEX_NAMES:
+            copy.execute(f"DROP INDEX {name}")
+        # The header counts the schema changes the image has seen, and a loaded table's rebuilt indexes add to it. The
+        # count is reset, so that a retriever that was loaded saves the bytes the built one did.
+        copy.execute("PRAGMA schema_version = 0")
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "leaves.sqlite"
+            copy.execute("VACUUM INTO ?", (str(target),))
+            return target.read_bytes()
 
     @classmethod
     def from_bytes(cls, data: bytes) -> Self:
-        """The table of an image `to_bytes` wrote. Nothing is filled: the rows, the full-text index and the datatypes are
-        the image's, and what the table keeps beside them is read back from it. A schema the image brings is not trusted
-        to run SQL of its own."""
+        """The table of an image `to_bytes` wrote, or of one an earlier version wrote with its indexes. Nothing is filled:
+        the rows, the full-text index and the datatypes are the image's, the secondary indexes are built here when the
+        image lacks them, and what the table keeps beside them is read back from it. A schema the image brings is not
+        trusted to run SQL of its own."""
         table = cls.__new__(cls)
         table._db = sqlite3.connect(":memory:", check_same_thread=False)
         table._db.deserialize(data)
         table._db.execute("PRAGMA trusted_schema = OFF")
+        table._db.executescript(_INDEXES)
         table.declared_keys = frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM declared"))
         table.keys = (
             frozenset(key for (key,) in table._query("SELECT DISTINCT key FROM leaves") if key) | table.declared_keys
