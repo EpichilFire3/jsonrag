@@ -50,8 +50,8 @@ class Placed(NamedTuple):
 
 
 class Tell(NamedTuple):
-    """A key a schema constrains to one string, the string, and the name of the definition that does (empty when it is
-    not a named one)."""
+    """A key a schema constrains to one string, the string, and the name of the definition that does: its definition
+    name, else its `title` (empty when it has neither)."""
 
     key: str
     value: str
@@ -551,6 +551,11 @@ def _is_datetime(schema: SchemaDict) -> bool:
     return any(found.search(text) for text in _DATES) and not any(found.search(text) for text in _NOT_DATES)
 
 
+def _read_title(schema: SchemaDict) -> str:
+    title = schema.get("title")
+    return title if isinstance(title, str) else ""
+
+
 def _is_name_map(schema: SchemaDict) -> bool:
     values = schema.get("additionalProperties")
     return not schema.get("properties") and ("patternProperties" in schema or isinstance(values, dict))
@@ -580,7 +585,7 @@ class _Shaper(_Placer):
         tells = (
             tuple(
                 dict.fromkeys(
-                    Tell(key, sub["const"], self.definitions.get(id(each.schema), ""))
+                    Tell(key, sub["const"], self.definitions.get(id(each.schema)) or _read_title(each.schema))
                     for each in effective
                     if isinstance(properties := each.schema.get("properties"), dict)
                     for key, sub in properties.items()

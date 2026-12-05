@@ -17,7 +17,7 @@ from typing import NamedTuple
 from pydantic import JsonValue
 
 from jsonrag.mapping import JSONPATH, NamePart, PointerPart, TokenPart, ValuesPart
-from jsonrag.places import Placed, Shape, Tell
+from jsonrag.places import Placed, Shape
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.serialise import write
 
@@ -510,14 +510,33 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
     return path
 
 
-def _is_told_by_definitions(key: str, held: list[dict[str, Tell]]) -> bool:
-    """Whether the constant under the key has several values and each value belongs to a definition of its own name: a
-    constant that only tells the branches of one definition apart leaves its items one type."""
+def _read_definitions(roots: list[Member], key: str) -> dict[str, set[str]]:
+    """For each value of the constant key, the definitions that constrain a root to it."""
     definitions: dict[str, set[str]] = defaultdict(set)
-    for tells in held:
-        definitions[tells[key].value].add(tells[key].definition)
-    named = [found.pop() for found in definitions.values() if len(found) == 1]
-    return len(definitions) > 1 and len(named) == len(definitions) and all(named) and len(set(named)) == len(named)
+    for member in roots:
+        for tell in member.shape.tells:
+            if tell.key == key:
+                definitions[tell.value].add(tell.definition)
+    return definitions
+
+
+def _name_part(value: str, definitions: set[str]) -> str:
+    """The name of the type of a constant's value: its definition, or the value itself when forms of several
+    definitions share it, as dbt's singular and generic tests share `test`, since no path tells them apart."""
+    return _snake(next(iter(definitions)) if len(definitions) == 1 else value)
+
+
+def _is_told_by_definitions(key: str, roots: list[Member]) -> bool:
+    """Whether the constant under the key has several values and each belongs to a named definition (a definition
+    name, else a title), with names of its own: a constant that only tells the branches of one definition apart leaves
+    its items one type."""
+    definitions = _read_definitions(roots, key)
+    names = [_name_part(value, found) for value, found in definitions.items()]
+    return (
+        len(definitions) > 1
+        and all(found and "" not in found for found in definitions.values())
+        and len(set(names)) == len(names)
+    )
 
 
 def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list[_Type]:
@@ -534,7 +553,7 @@ def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list
         roots.append(Member(member.sample, pointer, node, shape))
     held = [{tell.key: tell for tell in member.shape.tells} for member in roots]
     shared = set.intersection(*(set(tells) for tells in held))
-    key = next((key for key in sorted(shared) if _is_told_by_definitions(key, held)), None)
+    key = next((key for key in sorted(shared) if _is_told_by_definitions(key, roots)), None)
     if key is None:
         return []
     try:
@@ -544,12 +563,14 @@ def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list
     if not base.endswith("[*]"):
         return []
     holder = "" if via is None else child_path(via)[1:]
+    definitions = _read_definitions(roots, key)
     parts: list[_Type] = []
     for value in dict.fromkeys(tells[key].value for tells in held):
         members = [member for member, tells in zip(roots, held, strict=True) if tells[key].value == value]
-        definition = next((tells[key].definition for tells in held if tells[key].value == value), "")
         path = f"{base.removesuffix('[*]')}[?@{holder}{child_path(key)[1:]}=={_quote(value)}]{holder if via else ''}"
-        part = _Type(f"{each.key}={value}", members, name=_snake(definition or value), path=path, told_apart_by=key)
+        part = _Type(
+            f"{each.key}={value}", members, name=_name_part(value, definitions[value]), path=path, told_apart_by=key
+        )
         for member in members:
             part.by_sample[member.sample].append(member)
         if any(
