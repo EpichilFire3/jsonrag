@@ -118,10 +118,6 @@ class Family:
     def value_place(self) -> str:
         return f"{self.unit}.{LIST_POSITION.sub('', self.value_path)}"
 
-    @property
-    def name_place(self) -> str:
-        return f"{self.unit}.{self.name_path}"
-
 
 LIST_POSITION = re.compile(r"\[\d+\]")
 MICRO_TEST = Family("mimic-observation-micro-test", "effectiveDateTime", has_value=False)
@@ -1277,7 +1273,7 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         if plan.family == FAMILIES["prescriptions"]:
             return read_drug_names(built, at, condition)
         with answering(built):
-            groups = built.aggregate(**at, group=plan.family.name_place).groups
+            groups = built.aggregate(**at, group=f"{plan.family.unit}.{plan.family.name_path}").groups
         if plan.family == MICRO_ORG:
             return [group.key for group in groups]
         return groups[0].key if groups else None
