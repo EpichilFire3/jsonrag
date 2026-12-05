@@ -1,5 +1,5 @@
 jsonrag
-Copyright (c) 2026 Sahil Shah https://github.com/EpichilFire3/json-rag
+Copyright (c) 2026 Sahil Shah https://github.com/EpichilFire3/jsonrag
 
 Which licence covers which directory is assigned in REUSE.toml. The text of each licence is in LICENSES/, and the root
 LICENSE is the MIT text.
@@ -13,7 +13,7 @@ Annotations, committed results and documentation: CC BY 4.0
   The annotations of the evaluation corpus (eval/corpus/annotations/), the committed results (the experiments' result
   files and docs/research/generalization/results/) and the documentation (docs/) are under the Creative Commons
   Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt), except the paper drafts and the three cards below.
-  The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag.
+  The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag.
 
 Paper drafts: all rights reserved, for now
   The four paper drafts (docs/research/json-rag/paper.md, claims.md, matrix.md and experiments.md) are readable by
@@ -22,7 +22,7 @@ Paper drafts: all rights reserved, for now
   P0-llm-frontier/card.md), most of each of which repeats experiments.md; the other records of those experiments stay
   under CC BY 4.0. The reservation only keeps the paper free for a venue and guards against misuse. Anyone who wants
   to quote, reuse or build on the drafts or the cards should ask, and will very likely be told yes. Short quotations
-  are allowed without asking, with the credit "Sahil Shah" and a link to https://github.com/EpichilFire3/json-rag.
+  are allowed without asking, with the credit "Sahil Shah" and a link to https://github.com/EpichilFire3/jsonrag.
 
 Third-party material
   - The 76 question templates of FHIR-AgentBench (arXiv:2509.19319), quoted in three tables of the recorded results of

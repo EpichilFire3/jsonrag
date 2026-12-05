@@ -17,7 +17,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTICE = ROOT / "NOTICE"
-ADDRESS = "https://github.com/EpichilFire3/json-rag"
+ADDRESS = "https://github.com/EpichilFire3/jsonrag"
 CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
 PHASE_0 = ("P0-embed-screen", "P0-llm-screen", "P0-llm-frontier")
 CARDS = tuple(f"experiments/phase_0/{name}/card.md" for name in PHASE_0)

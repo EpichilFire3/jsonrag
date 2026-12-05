@@ -9,7 +9,7 @@ loader, adapter and embedders) and the evaluation package `jsonrag-eval`
 (scoring, data routing, spend control and run records), which depends on
 the product and is never shipped inside it. Beside them: its agent tooling
 (the commit gate, the ignore rules and the agent workflow pointers), the
-json-rag research paper and experiment plan under `docs/research/json-rag/`,
+jsonrag research paper and experiment plan under `docs/research/json-rag/`,
 the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
 the experiments that have run, under `experiments/`.
 

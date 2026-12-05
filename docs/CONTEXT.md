@@ -1,6 +1,6 @@
 # Glossary
 
-Terms used across the json-rag code, research documents and tickets. One meaning per term.
+Terms used across the jsonrag code, research documents and tickets. One meaning per term.
 
 **Family.** A fixed-schema document format the system understands, such as Swagger 2.0, OpenAPI 3.x or Postman
 Collection v2.1. Swagger 2.0 and OpenAPI 3.x are separate families. Each version of a family (OpenAPI 3.0, 3.1) has its

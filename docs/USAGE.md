@@ -21,12 +21,12 @@ starts ([Saved build](#saved-build)).
 `jsonrag` needs Python 3.12. It is not on PyPI; install it from the Git address:
 
 ```
-pip install "jsonrag @ git+https://github.com/EpichilFire3/json-rag.git"
-pip install "jsonrag[langchain] @ git+https://github.com/EpichilFire3/json-rag.git"
-pip install "jsonrag[mcp] @ git+https://github.com/EpichilFire3/json-rag.git"
+pip install "jsonrag @ git+https://github.com/EpichilFire3/jsonrag.git"
+pip install "jsonrag[langchain] @ git+https://github.com/EpichilFire3/jsonrag.git"
+pip install "jsonrag[mcp] @ git+https://github.com/EpichilFire3/jsonrag.git"
 ```
 
-With uv: `uv add "jsonrag[langchain] @ git+https://github.com/EpichilFire3/json-rag.git"`.
+With uv: `uv add "jsonrag[langchain] @ git+https://github.com/EpichilFire3/jsonrag.git"`.
 
 The extra `jsonrag[langchain]` requires `langchain>=1.5`, and `jsonrag[mcp]` requires `mcp>=2.3`. Importing `jsonrag` alone loads
 neither. The package holds no chat-model client: a LangChain model comes from the provider package you choose
