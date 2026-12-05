@@ -9,7 +9,8 @@ licence (CC-BY-4.0), the licence of the benchmark's repository.
   - fhir-transfer-per-template.tsv and the fhir-rerun-*-per-template.tsv files quote the benchmark's 76 question
     templates in their `description` column, unchanged. Every other column is the project's.
   - fhir-transfer-per-question.tsv, the fhir-rerun-*-per-question.tsv files and fhir-agent-sample.tsv hold the benchmark's question ids and template ids.
-    They hold no question text, no answer and no gold query.
+    They hold no question text, no answer and no gold query. fhir-agent-baseline-per-question.tsv adds, per id, whether the
+    agent's answer was right, its cost and its tool-call count; fhir-agent-baseline-summary.txt gives counts and costs only.
 
 MIMIC-IV-on-FHIR demo, version 2.1.0, under the Open Database License 1.0 (ODbL-1.0).
   - No patient record is in this directory. The `reasons` column of the three per-template tables

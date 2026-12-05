@@ -70,12 +70,11 @@ Modules are listed at module level, not file level.
   cache (bge-base by default, only the texts the cache lacks reach the embedder, 256 to a shard; a query's vector is read
   from the cache but kept only in memory, in a table of the last 256 queries that a lock guards: the one state of a retriever's calls stated safe to share), indexes them in bm25-ident and ranks by the
   dense best view, by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), or under `lexical` by bm25-ident alone (no embedder is loaded, nothing is embedded, and a unit that shares no token with the query is not ranked), and
-  `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
-  not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
+  `context` holds the list rules (separators, rank-greedy up to 100 primary units, equal-split above) and assembles the top 10 ranked segments (`provisional.Ranked`: position and score) under the budget, stubs for what does
+  not fit, into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
 row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, long names by place, the instant or period of a value at one of the mapping's `datetime_places`, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
-against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
-groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
+against their JSON Schema, and `search_view` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead), `search_pruner` writes the pruned tree of one unit (`Pruned`; its count search is `render.find_fitting`, which the renderer's pruned tree uses too), and `search`, the searcher, groups the matches of every argument by unit (`Selected`) and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
   surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
   search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `saved_build` the saved build, which `Retriever.save(path)` writes and
@@ -129,9 +128,12 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   derived mapping, every argument and a JSONPath included, one call's result in the next, every value from the results of
   those calls and never from the document, which the script may only order, count, compare and subtract; five groups of answers
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
-  run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
+  run; a gold from the raw resources for every kind asked, beside the benchmark's own answer, and for each wrong answer one
+  of four groups (benchmark mismatch, script error, product error, refused) judged by the values the calls that give the answer returned; a
+  stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only); `schemas/` the
+  file, a spend limit, the key from the environment only, `ranking="lexical"`, a `run.json` with the commit a recorded-run permit named, the
+  cost per question and the paired sample size it allows, and a comparison with an earlier run on the questions both answered); `schemas/` the
   manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package

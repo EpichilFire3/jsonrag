@@ -15,7 +15,7 @@ from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.aggregate import Aggregation
 from jsonrag.card import write_set_card
-from jsonrag.context import SMALL_MAX_UNITS, TOP, Context, assemble, find_minimum
+from jsonrag.context import TOP, Context, assemble, find_minimum
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import ParsedDocument, parse
 from jsonrag.document_set import DocumentSet, Part
@@ -428,13 +428,13 @@ class Retriever:
         if types is not None:
             wanted = self.adapter.mapping.require_primary(types)
             among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
-        ranked = [
-            (self._primary[position], score) for position, score in self._index.rank(query, self._ranking, TOP, among)
-        ]
-        if budget is not None and budget < (minimum := find_minimum(self._set, self._card_tokens, ranked)):
+        ranked = self._index.rank(query, self._ranking, TOP, among)
+        if budget is not None and budget < (
+            minimum := find_minimum(self._set, self._card_tokens, ranked, self._primary)
+        ):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
         size = len(self._primary) if among is None else len(among)
-        return assemble(self._set, self.card, ranked, budget, is_large=size > SMALL_MAX_UNITS)
+        return assemble(self._set, self.card, ranked, self._primary, budget, size=size)
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
