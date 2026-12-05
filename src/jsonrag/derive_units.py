@@ -17,7 +17,7 @@ from typing import NamedTuple
 from pydantic import JsonValue
 
 from jsonrag.mapping import JSONPATH, NamePart, PointerPart, TokenPart, ValuesPart
-from jsonrag.places import Placed, Shape
+from jsonrag.places import Placed, Shape, Tell
 from jsonrag.pointers import escape, resolve, unescape
 from jsonrag.serialise import write
 
@@ -510,6 +510,16 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
     return path
 
 
+def _is_told_by_definitions(key: str, held: list[dict[str, Tell]]) -> bool:
+    """Whether the constant under the key has several values and each value belongs to a definition of its own name: a
+    constant that only tells the branches of one definition apart leaves its items one type."""
+    definitions: dict[str, set[str]] = defaultdict(set)
+    for tells in held:
+        definitions[tells[key].value].add(tells[key].definition)
+    named = [found.pop() for found in definitions.values() if len(found) == 1]
+    return len(definitions) > 1 and len(named) == len(definitions) and all(named) and len(set(named)) == len(named)
+
+
 def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list[_Type]:
     """The types a constant splits the members of a type into, rooted at the members or, with `via`, at the object
     under that key of each: one for each value of a constant key that every root holds, empty when no key tells them
@@ -524,7 +534,7 @@ def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list
         roots.append(Member(member.sample, pointer, node, shape))
     held = [{tell.key: tell for tell in member.shape.tells} for member in roots]
     shared = set.intersection(*(set(tells) for tells in held))
-    key = next((key for key in sorted(shared) if len({tells[key].value for tells in held}) > 1), None)
+    key = next((key for key in sorted(shared) if _is_told_by_definitions(key, held)), None)
     if key is None:
         return []
     try:
