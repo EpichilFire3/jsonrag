@@ -9,7 +9,7 @@ Status: `candidate` (seen once), `recurring` (seen twice or more, mechanism pend
 
 This file also records classes of test mistake: tests that were wrong, slow or bloated rather than code
 that was. Their `Seen` lines cite the tickets whose run-tests rounds hit them, or the test-suite audit of
-2026-11-25 (.epf3/audit/test-debloat-2026-11-25.md) where the class was found by reading rather than by a
+2026-11-25 (a working file, not in the repository) where the class was found by reading rather than by a
 failure. Where an `implement-tests` profile rule caused the class, `Origin` names the rule; that profile
 lives in the epf3-skills repo and changes there.
 

@@ -546,7 +546,7 @@ Default (section 3). No frontier call. Only W-GURU content is sent anywhere.
 
 Slug: P0-llm-frontier
 Mode: implementation
-Caller: follow-up of P0-llm-screen (record .experiment/P0-llm-screen.md)
+Caller: follow-up of P0-llm-screen (record experiments/phase_0/P0-llm-screen/verdict.md)
 Drafted: 2026-11-09
 
 ## Question
@@ -563,7 +563,7 @@ The environment factor L, frontier bucket only, on the same two contrasts as P0-
 ## Arms
 
 - control: the carried pair's P0-llm-screen measurements, read (not re-run) from
-  .experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
+  experiments/phase_0/P0-llm-screen/runs/control.tsv (DeepSeek) and
   runs/medium.tsv (Gemma).
 - naive: none separate.
 - frontier: anthropic/claude-sonnet-5 through OpenRouter, `provider: {"data_collection": "deny"}`,
@@ -577,8 +577,8 @@ Cells: 40 tasks x 5 calls (4 renders + the stub-minified A/A repeat) = 200 calls
 
 ## Held fixed
 
-The harness, copied verbatim from .experiment/P0-llm-screen at its tag
-`harness-lock` (`git archive harness-lock harness/`), including tasks.json (sha256 must match the
+The harness, copied verbatim from experiments/phase_0/P0-llm-screen/harness at its tag
+`harness-lock` (recorded in that experiment's PROVENANCE.md; `git archive harness-lock harness/` in its own repository), including tasks.json (sha256 must match the
 source), the prompt template, the renders and the grader. New files may be added beside the copy
 (arms/frontier/arm.json, a spend-cap launcher, the agree/diverge comparison) but no copied file
 changes.
@@ -1362,7 +1362,7 @@ Mode: implementation
 Caller: research, paper.md section 9; answers injection-mode (and the pointer+tool variant of
 ref-render)
 Drafted: 2026-11-07; amended 2026-11-09; redesigned 2026-11-27 on the settled P1 retrieval core and P2 assembly default
-(spec `.epf3/spec/p3-agent-card.md`, requirement numbers below are that spec's)
+(the card's spec, a working file that is not in the repository; requirement numbers below are that spec's)
 
 ## Question
 
