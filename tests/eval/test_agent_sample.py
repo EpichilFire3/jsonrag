@@ -4,6 +4,8 @@ run, written as ids and read back unchanged so the order never moves after a pai
 Each template gets its share of the count; the floors are taken first and the largest remainders take the leftover. The
 shares below are worked by hand from the template sizes. Question texts carry a marker so the sample file can be read for
 any text it should not hold. read_sample takes no count: it always draws 300.
+
+Both runs of the paired sample rank with `ranking="lexical"`, so they differ only in the epic's other changes.
 """
 
 from collections import Counter
@@ -11,7 +13,7 @@ from collections import Counter
 import pytest
 
 from jsonrag_eval.agent_run import Question, sample_questions
-from jsonrag_eval.fhir_agent import read_sample
+from jsonrag_eval.fhir_agent import RANKING, read_sample
 
 TEXT_MARKER = "TEXT-MARKER"
 SEED = 20261204
@@ -82,3 +84,7 @@ def test_sample_file_holds_the_ids_and_no_question_text(tmp_path):
     sample = read_sample(path, build_questions(CORPUS_SIZES), SEED)
     text = path.read_text(encoding="utf-8")
     assert (TEXT_MARKER in text, all(question.id in text for question in sample)) == (False, True)
+
+
+def test_agent_run_ranks_lexically():
+    assert RANKING == "lexical"
