@@ -451,21 +451,16 @@ class Renderer:
 
     def write_share(self, pointer: str, tokens: int) -> Result | None:
         default = self.get(pointer)
-        if self.render_unexpanded(pointer).tokens > tokens:
+        node, header = self.read(pointer)
+        if pointer not in self.unexpanded:  # once for every share the unit is listed under
+            self.unexpanded[pointer] = self.render(pointer, header, node)
+        if self.unexpanded[pointer].tokens > tokens:
             return None
         walk = self.walks.get(pointer)
         if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
             return default
         reach = None if walk is None else walk.reach
-        node, header = self.read(pointer)
         return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
-
-    def render_unexpanded(self, pointer: str) -> Result:
-        """The unit as written, rendered once: every share a list gives it is judged against this one render."""
-        if pointer not in self.unexpanded:
-            node, header = self.read(pointer)
-            self.unexpanded[pointer] = self.render(pointer, header, node)
-        return self.unexpanded[pointer]
 
     def stub(self, pointer: str) -> Stub:
         """The unit's one-line stub and its tokens."""
