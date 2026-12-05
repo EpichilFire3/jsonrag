@@ -1,6 +1,6 @@
-"""The agent run on the derived FHIR mapping, as one command.
+"""The agent run on the FHIR product, as one command: the built-in `FHIRR4Retriever`, or the class of `--metaschema` and `--mapping`.
 
-    OPENROUTER_API_KEY=... uv run python -m jsonrag_eval.fhir_agent --mapping M --metaschema S --questions qa.csv \
+    OPENROUTER_API_KEY=... uv run python -m jsonrag_eval.fhir_agent --questions qa.csv \
         --work DIR --output DIR --model deepseek/deepseek-v4.1-flash --limit 2.00 --seed 20261204 [--max-units N]
 
 The sample is fixed first: 300 questions in proportion to their templates, in a random order, from the seed; it is
@@ -127,8 +127,12 @@ def compare_runs(baseline: AgentReport, after: AgentReport) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.fhir_agent", description=__doc__)
-    for name in ("mapping", "metaschema", "questions", "work", "output", "sample"):
+    for name in ("questions", "work", "output", "sample"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument(
+        "--metaschema", type=Path, help="with --mapping, the class codegen would write; else the built-in"
+    )
+    parser.add_argument("--mapping", type=Path, help="a mapping to ask; default: `FHIRR4Retriever`, as shipped")
     parser.add_argument("--demo", type=Path, help="the demo zip, read once to split it into patients")
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--limit", type=float, required=True)
@@ -159,7 +163,12 @@ def main() -> None:
     patient_of = {row["question_id"]: row["patient_fhir_id"] for row in rows}
     questions = [Question(id=row["question_id"], template=ids[row["template"]], text=row["question"]) for row in rows]
     sample = read_sample(arguments.sample, questions, arguments.seed)[: arguments.count]
-    cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
+    if arguments.mapping is None:
+        from jsonrag.known_retrievers import FHIRR4Retriever  # downloads the FHIR schema at first import
+
+        cls: type[Retriever] = FHIRR4Retriever
+    else:
+        cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
     arguments.output.mkdir(parents=True, exist_ok=True)
     model: AgentModel
     if arguments.stub_cost is not None:
