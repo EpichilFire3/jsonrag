@@ -28,7 +28,7 @@ from jsonrag.contracts import (
     UnitRecord,
 )
 from jsonrag.loader import DEFAULT_CAPS, CapError, Caps, LoadError, NonJsonText, Source, load, locate
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, read_pointer, resolve, unescape
 from jsonrag.protocols import Adapter
 
 _FILTERABLE_KEYS = frozenset(
@@ -381,7 +381,7 @@ class _Build:
     def find(self, ref: _Ref) -> str | None:
         """The id of the node the reference names, or None after diagnosing why it names none."""
         location, _, fragment = ref.reference.partition("#")
-        pointer = unquote(fragment)
+        pointer = read_pointer(f"#{fragment}")
         uri, document = self.uri, self.document
         if location:
             address = urlparse(location)
@@ -480,7 +480,7 @@ class _Build:
                 return None
             seen.add(ref)
             try:
-                parameter = resolve(self.document, unquote(ref[1:]))
+                parameter = resolve(self.document, read_pointer(ref))
             except LookupError:
                 return None
         if isinstance(parameter, dict):

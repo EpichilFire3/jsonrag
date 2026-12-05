@@ -10,7 +10,7 @@ imports an experiment.
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
@@ -77,6 +77,24 @@ class SchemaTools(Protocol):
     def search_options(self) -> SearchOptions: ...
 
 
+class _Query(Frozen):
+    """What find and search_text read; each tool's own model words the field and adds its filters."""
+
+    query: str
+
+
+class _Id(Frozen):
+    """What a get of a unit reads; the tool's own model words the field and adds the type."""
+
+    id: str
+
+
+class _Pointer(Frozen):
+    """What expand_ref reads; the tool's own model words the field."""
+
+    pointer: str
+
+
 class _Get(Frozen):
     pointer: str = Field(description="An RFC 6901 pointer, or a reference as written, such as one from a hit.")
 
@@ -99,11 +117,11 @@ class _Object(RootModel[dict[str, JsonValue]]):
     """The arguments of search or aggregate, whose own JSON Schema checks them."""
 
 
-class _Tool(NamedTuple):
+class _Tool[Arguments: BaseModel](NamedTuple):
     spec: ToolSpec
     is_measured: bool
-    model: type[BaseModel]
-    run: Callable[[dict[str, JsonValue]], str]
+    model: type[Arguments]
+    run: Callable[[Arguments], str]
 
 
 def _plain(node: JsonValue, defs: Mapping[str, JsonValue]) -> JsonValue:
@@ -337,9 +355,10 @@ class Toolbox:
             (FIND_UNIT, GET_UNIT) if self._is_several else (mapping.tools.find, mapping.tools.get)
         )
 
-    def _read_type(self, arguments: dict[str, JsonValue]) -> frozenset[str] | None:
-        """The type a call names, None when it names none. A type that is not a primary unit type is the call's error."""
-        asked = arguments.get("type") if self._is_several else None
+    def _read_type(self, arguments: BaseModel) -> frozenset[str] | None:
+        """The type a call names, None when it names none. A type that is not a primary unit type is the call's error.
+        The field exists only on a set of several primary types, so it is read by name."""
+        asked = getattr(arguments, "type", None) if self._is_several else None
         if asked is None:
             return None
         try:
@@ -348,10 +367,10 @@ class Toolbox:
             raise ToolError(str(refused)) from refused
 
     @cached_property
-    def _tools(self) -> dict[str, _Tool]:
+    def _tools(self) -> dict[str, _Tool[Any]]:
         return {tool.spec.name: tool for tool in [*self._make_measured(), *self._make_schema()]}
 
-    def _make_measured(self) -> list[_Tool]:
+    def _make_measured(self) -> list[_Tool[Any]]:
         """The four measured tools."""
         unit = self._unit
         plural = f"{unit}s"
@@ -364,23 +383,23 @@ class Toolbox:
         )
         find = create_model(
             "Find",
-            __base__=Frozen,
+            __base__=_Query,
             query=(str, Field(description=f"What the {unit} does, in words.")),
             **type_argument,
             **{name: (str | None, Field(default=None, description=f.description)) for name, f in names.filters.items()},
         )
         get = create_model(
             "Get",
-            __base__=Frozen,
+            __base__=_Id,
             id=(str, Field(description=f"{_article(unit).capitalize()} {unit} id from a list of {plural}.")),
             **type_argument,
         )
         expand = create_model(
             "Expand",
-            __base__=Frozen,
+            __base__=_Pointer,
             pointer=(str, Field(description="A JSON pointer to a component, as written in a reference.")),
         )
-        search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
+        search = create_model("Search", __base__=_Query, query=(str, Field(description="Words to search for.")))
         entries = [
             (self._find_name, f"Find the {plural} that match a description, best first.", find, self._find),
             (self._get_name, f"Read one {unit}.", get, self._get),
@@ -392,7 +411,7 @@ class Toolbox:
             for name, description, model, run in entries
         ]
 
-    def _make_schema(self) -> list[_Tool]:
+    def _make_schema(self) -> list[_Tool[Any]]:
         """The six schema tools."""
         options = self._answers.search_options()
         return [
@@ -436,7 +455,7 @@ class Toolbox:
                 ),
                 False,
                 _Get,
-                lambda a: self._answers.get(str(a["pointer"])).text,
+                lambda arguments: self._answers.get(arguments.pointer).text,
             ),
             _Tool(
                 ToolSpec(
@@ -505,7 +524,7 @@ class Toolbox:
         except ValidationError as invalid:
             return _refuse(name, _write_problems(invalid))
         try:
-            return ToolAnswer(tool.run(checked.model_dump()), False)
+            return ToolAnswer(tool.run(checked), False)
         except ToolError as refused:
             return ToolAnswer(f"Error: {refused}", True)
         except ValueError as refused:  # a retriever method's refusal, SearchRefused included
@@ -516,9 +535,11 @@ class Toolbox:
         ) as unreadable:  # a value nested too deep
             return _refuse(name, str(unreadable))
 
-    def _find(self, arguments: dict[str, JsonValue]) -> str:
-        """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given."""
-        wanted = {name: str(value) for name, value in arguments.items() if name in self._admitted and value}
+    def _find(self, arguments: _Query) -> str:
+        """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given. The filters are
+        the mapping's, so they are read by name."""
+        given = {name: getattr(arguments, name, None) for name in self._admitted}
+        wanted = {name: str(value) for name, value in given.items() if value}
         types = self._read_type(arguments)
         candidates = {
             position
@@ -526,14 +547,14 @@ class Toolbox:
             if (types is None or self._types[position] in types)
             and all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
         }
-        order = order_best_first(self._index.score_dense(str(arguments["query"]))) if candidates else []
+        order = order_best_first(self._index.score_dense(arguments.query)) if candidates else []
         ranked = [position for position in order if position in candidates][:LINES]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
-    def _search_text(self, arguments: dict[str, JsonValue]) -> str:
+    def _search_text(self, arguments: _Query) -> str:
         """Up to 10 units ranked by bm25-ident over the same view texts. It ranks every unit, one that matches nothing
         last at score 0, and a lexical search does not list those."""
-        scores = self._index.score_lexical(str(arguments["query"]))
+        scores = self._index.score_lexical(arguments.query)
         ranked = [position for position in order_best_first(scores)[:LINES] if scores[position] > 0]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
@@ -541,13 +562,13 @@ class Toolbox:
         pointer = self._primary[position]
         return f"{pointer} {self._documents.stub(pointer).text}"
 
-    def _get(self, arguments: dict[str, JsonValue]) -> str:
-        pointer = self._read_id(str(arguments["id"]))
+    def _get(self, arguments: _Id) -> str:
+        pointer = self._read_id(arguments.id)
         types = self._read_type(arguments)
         if pointer not in self._type_of or types and self._type_of[pointer] not in types:
             example = f" such as {self._primary[0]}" if self._primary else ""
             raise ToolError(
-                f"there is no {arguments.get('type') or self._unit} with id {arguments['id']}; an id is a JSON "
+                f"there is no {getattr(arguments, 'type', None) or self._unit} with id {arguments.id}; an id is a JSON "
                 f"pointer{example}, and {self._find_name} and search_text list them"
             )
         return self._documents.get(pointer).text
@@ -558,10 +579,10 @@ class Toolbox:
         except ValueError as refused:
             raise ToolError(str(refused)) from refused
 
-    def _expand_ref(self, arguments: dict[str, JsonValue]) -> str:
+    def _expand_ref(self, arguments: _Pointer) -> str:
         """One component as the retriever expands it. Only what a reference points at is answered: any other pointer
         would hand back the whole document or a unit's own render."""
-        given = str(arguments["pointer"])
+        given = arguments.pointer
         pointer = self._read_id(given)
         if pointer not in self._documents.components:
             raise ToolError(f"the pointer {given} is not a component {_article(self._unit)} {self._unit} refers to")
@@ -569,19 +590,17 @@ class Toolbox:
             raise ToolError(f"the pointer {given} does not resolve")
         return self._documents.expand_component(pointer).text
 
-    def _search(self, arguments: dict[str, JsonValue]) -> str:
-        return _write_hits(self._answers.search_arguments(arguments))
+    def _search(self, arguments: _Object) -> str:
+        return _write_hits(self._answers.search_arguments(arguments.root))
 
-    def _aggregate(self, arguments: dict[str, JsonValue]) -> str:
-        return _write_aggregation(self._answers.aggregate_arguments(arguments))
+    def _aggregate(self, arguments: _Object) -> str:
+        return _write_aggregation(self._answers.aggregate_arguments(arguments.root))
 
-    def _list_values(self, arguments: dict[str, JsonValue]) -> str:
-        prefix = arguments["prefix"]
-        return _write_values(self._answers.list_values(str(arguments["key"]), None if prefix is None else str(prefix)))
+    def _list_values(self, arguments: _ListValues) -> str:
+        return _write_values(self._answers.list_values(arguments.key, arguments.prefix))
 
-    def _expand(self, arguments: dict[str, JsonValue]) -> str:
-        depth = arguments["depth"]
-        return self._answers.expand(str(arguments["pointer"]), None if depth is None else int(str(depth))).text
+    def _expand(self, arguments: _Expand) -> str:
+        return self._answers.expand(arguments.pointer, arguments.depth).text
 
 
 def _refuse(name: str, problems: str) -> ToolAnswer:

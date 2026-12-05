@@ -11,13 +11,12 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple
-from urllib.parse import unquote
 
 from pydantic import JsonValue, SkipValidation
 
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import InheritedContext, Mapping
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, read_pointer, resolve, unescape
 from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
@@ -132,7 +131,7 @@ def name_references(name: str, node: JsonValue) -> JsonValue:
     if isinstance(node, list):
         return [name_references(name, item) for item in node]
     return {
-        key: f"{name}#{unquote(item[1:])}"
+        key: f"{name}#{read_pointer(item)}"
         if (key in MARKERS or key == "$ref") and isinstance(item, str) and item.startswith("#")
         else name_references(name, item)
         for key, item in node.items()
@@ -222,7 +221,7 @@ class _Expander:
                 members[key] = self.keep_scalar(value)
         if site_ref is None:
             return members if is_name_map or "$ref" not in node else {"$ref": ref, **members}
-        pointer = unquote(site_ref[1:])
+        pointer = read_pointer(site_ref)
         try:
             target = resolve(self.document, pointer)
         except LookupError:

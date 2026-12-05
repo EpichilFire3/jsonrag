@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple, cast
-from urllib.parse import unquote, urldefrag, urljoin, urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 from jsonschema import Draft202012Validator
 from jsonschema.validators import validator_for
@@ -33,7 +33,7 @@ from jsonrag.metaschema import (
     read_specification,
 )
 from jsonrag.metaschema_validator import Via
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, read_pointer, resolve, unescape
 
 SchemaDict = dict[str, JsonValue]
 _LEGACY = (DRAFT3, DRAFT4, DRAFT6, DRAFT7)  # whose `$ref` hides its siblings
@@ -408,7 +408,8 @@ class _Placer:
         the name of the file it sits in, read from the URI only for a resource no file was read for."""
         if not fragment:
             return "$" if uri == self.root.base else Path(urlsplit(uri).path).stem or uri
-        tokens = [unescape(unquote(token)) for token in fragment.split("/")[1:]] if fragment.startswith("/") else []
+        pointer = read_pointer(f"#{fragment}") if fragment.startswith("/") else ""
+        tokens = [unescape(token) for token in pointer.split("/")[1:]]
         if len(tokens) < 2 or tokens[-2] not in DEFINITIONS:
             return ""
         stem = Path(self.paths.get(uri) or urlsplit(uri).path).stem
