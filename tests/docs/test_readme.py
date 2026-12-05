@@ -5,23 +5,19 @@ the FHIR share 18.4%, the heading "How this was built", the first table row nami
 to contributions); the words of the section "How this was built"; the quoted LangChain lines and the absence of a
 LangChain logo; that no score is given for MCP and that a P3 score names the reply key `requests`; the FHIR shares
 beside the passes, and the link to the transfer report they are quoted from; the licence table, and the README's own
-licence in it and in REUSE.toml (read by its published format, as tests/docs/test_repository_licences.py reads it); the
+licence in it and in REUSE.toml (read by tests/docs/test_repository_licences.py's reading of its published format); the
 terms beside the reservation of the paper drafts; and the links. The README is otherwise free to choose its words, so markers are read
 in any case. Sections are the blocks cut at level 1 and 2 headings, with fenced code blanked first so that a comment
 line in code is not read as a heading. Whether a figure is the record's own is measured by the recorded runs and is not
 read.
 """
 
-import posixpath
 import re
-import tomllib
-from pathlib import Path
 
 import pytest
+from documentation_files import README, USAGE, read_link_targets
+from test_repository_licences import collapse, find_licences, read_annotations, read_collapsed
 
-ROOT = Path(__file__).resolve().parents[2]
-README = ROOT / "README.md"
-USAGE = ROOT / "docs" / "USAGE.md"
 TRANSFER_REPORT = "docs/research/generalization/transfer-report.md"
 SUMMARY_INDEXES = {"docs/experiments/README.md", "docs/experiments"}
 SUMMARY_PAGES = (
@@ -34,7 +30,6 @@ SUMMARY_PAGES = (
     "docs/experiments/p3-agent.md",
 )
 FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
-LINK_TARGET = re.compile(r"\](?:\(|:\s*)<?([^)\s>#]+)")
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)|!\[[^\]]*\]\[[^\]]*\]|<img\b[^>]*>", re.IGNORECASE)
 PARAGRAPH = re.compile(r"\S.*?(?=\n[ \t]*\n|\Z)", re.DOTALL)
 SENTENCE = re.compile(r"\S.*?(?:[.!?](?=\s|\Z)|\Z)", re.DOTALL)
@@ -45,15 +40,6 @@ CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
 MISSPELT_NAME = re.compile(r"(?i:\bjson[-_]rag\b)|\b(?!jsonrag\b)(?i:jsonrag)\b")
 # The README itself, named in a table row: README, not as the last part of a path such as docs/experiments/README.md.
 THE_README = r"(?<![/\\])\bREADME\b"
-
-
-def read(path):
-    return path.read_text(encoding="utf-8")
-
-
-def collapse(text):
-    """The text on one line: line breaks, and the heading, quote and emphasis marks, become one space."""
-    return re.sub(r"[\s#>*]+", " ", text)
 
 
 def blank_code_blocks(text):
@@ -68,11 +54,6 @@ def split_sections(text):
     starts = [0, *(heading.start() for heading in re.finditer(r"^#{1,2}\s", blanked, re.MULTILINE))]
     ends = [*starts[1:], len(blanked)]
     return [(start, blanked[start:end]) for start, end in zip(starts, ends, strict=True)]
-
-
-def find_section_at(text, offset):
-    """The level 1 or 2 section that holds the offset."""
-    return [section for start, section in split_sections(text) if start <= offset][-1]
 
 
 def read_heading_section(text, title):
@@ -115,22 +96,6 @@ def find_refusals_of_contributions(text):
     ]
 
 
-def read_link_targets(text):
-    """Each link target as a path from the repository root: a relative target normalised, a GitHub address of a file of
-    this repository cut to its path."""
-    targets = set()
-    for target in LINK_TARGET.findall(text):
-        on_github = re.match(r"https?://github\.com/[^/]+/[^/]+/(?:blob|tree)/[^/]+/(.+)", target)
-        targets.add(posixpath.normpath(on_github.group(1) if on_github else target))
-    return targets
-
-
-def strip_code_links_and_paths(text):
-    """The prose: fenced and inline code, and every token holding a slash (addresses, link targets, paths), removed."""
-    without_code = re.sub(r"`[^`\n]*`", " ", blank_code_blocks(text))
-    return re.sub(r"\S*[/\\]\S*", " ", without_code)
-
-
 def locate_parts(text):
     """Where each part of the README starts, by its anchor; None for a part whose anchor is absent."""
     blanked = blank_code_blocks(text)
@@ -155,35 +120,9 @@ def read_licence_table_rows(text):
     return [collapse(row) for table in tables for row in table.splitlines()]
 
 
-def read_annotations():
-    """Each annotation of REUSE.toml, in order: the expression its globs make, and its licence expressions. Read by the
-    published format (reuse.software, version 3.3): a path is a glob or a list of globs, `*` stops at a slash and `**`
-    does not."""
-    annotations = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))["annotations"]
-    return [
-        (
-            "|".join(
-                re.escape(glob).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
-                for glob in ([annotation["path"]] if isinstance(annotation["path"], str) else annotation["path"])
-            ),
-            (
-                [annotation["SPDX-License-Identifier"]]
-                if isinstance(annotation["SPDX-License-Identifier"], str)
-                else annotation["SPDX-License-Identifier"]
-            ),
-        )
-        for annotation in annotations
-    ]
-
-
-def find_licences(path, annotations):
-    """The licence expressions of the last annotation that matches the path; none when no annotation does."""
-    matching = [licences for globs, licences in annotations if re.fullmatch(globs, path)]
-    return matching[-1] if matching else []
-
-
 def test_readme_title_is_jsonrag():
-    titles = re.findall(r"^#[ \t]+(.+?)[ \t]*#*[ \t]*$", blank_code_blocks(read(README)), re.MULTILINE)
+    text = README.read_text(encoding="utf-8")
+    titles = re.findall(r"^#[ \t]+(.+?)[ \t]*#*[ \t]*$", blank_code_blocks(text), re.MULTILINE)
     assert [title.strip("`") for title in titles[:1]] == ["jsonrag"]
 
 
@@ -198,7 +137,7 @@ def test_readme_title_is_jsonrag():
     ],
 )
 def test_readme_sections_follow_in_the_specified_order(earlier, later):
-    parts = locate_parts(read(README))
+    parts = locate_parts(README.read_text(encoding="utf-8"))
     assert [part for part in (earlier, later) if parts[part] is None] == []
     assert parts[earlier] < parts[later]
 
@@ -214,32 +153,33 @@ def test_readme_sections_follow_in_the_specified_order(earlier, later):
     ],
 )
 def test_how_this_was_built_presents_the_agent_workflow_under_a_rigorous_process(marker):
-    section = collapse(read_heading_section(read(README), "How this was built"))
+    section = collapse(read_heading_section(README.read_text(encoding="utf-8"), "How this was built"))
     assert re.search(marker, section, re.IGNORECASE)
 
 
 def test_readme_calls_it_a_langchain_integration():
-    assert "LangChain integration" in collapse(read(README))
+    assert "LangChain integration" in read_collapsed(README)
 
 
 def test_readme_carries_the_line_that_it_is_not_affiliated_with_langchain():
-    assert "Not affiliated with or endorsed by LangChain, Inc." in collapse(read(README))
+    assert "Not affiliated with or endorsed by LangChain, Inc." in read_collapsed(README)
 
 
 def test_readme_shows_no_langchain_logo():
-    images = IMAGE.findall(read(README))
+    images = IMAGE.findall(README.read_text(encoding="utf-8"))
     assert [image for image in images if "langchain" in image.lower()] == []
 
 
 def test_readme_gives_no_score_for_mcp():
-    units = read_units(read(README))
+    units = read_units(README.read_text(encoding="utf-8"))
     assert [unit for _, unit in units if re.search(r"\bMCP\b", unit) and re.search(SCORE, unit)] == []
 
 
 def test_readme_section_quoting_a_p3_score_names_the_reply_key_requests():
-    text = read(README)
+    text = README.read_text(encoding="utf-8")
+    sections = split_sections(text)
     quoting = [
-        find_section_at(text, offset)
+        [section for start, section in sections if start <= offset][-1]
         for offset, unit in read_units(text)
         if re.search(r"\bP3\b", unit) and re.search(SCORE, unit)
     ]
@@ -247,7 +187,7 @@ def test_readme_section_quoting_a_p3_score_names_the_reply_key_requests():
 
 
 def test_readme_links_to_the_transfer_report():
-    assert TRANSFER_REPORT in read_link_targets(read(README))
+    assert TRANSFER_REPORT in read_link_targets(README.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(
@@ -271,13 +211,14 @@ def test_readme_links_to_the_transfer_report():
     ],
 )
 def test_readme_states_the_fhir_result_beside_the_passes(marker):
-    sections = [collapse(section) for _, section in split_sections(read(README)) if re.search(r"18\.4\s*%", section)]
+    blocks = split_sections(README.read_text(encoding="utf-8"))
+    sections = [collapse(section) for _, section in blocks if re.search(r"18\.4\s*%", section)]
     assert [section for section in sections if re.search(marker, section, re.IGNORECASE)] != []
 
 
 def test_readme_does_not_say_it_works_on_any_json_schema_format():
     claim = r"\b(any|every|all|arbitrary)\b[^.]{0,30}\bJSON Schema\b"
-    units = read_units(read(README))
+    units = read_units(README.read_text(encoding="utf-8"))
     claims = [
         unit
         for _, unit in units
@@ -295,7 +236,7 @@ def test_readme_does_not_say_it_works_on_any_json_schema_format():
     ],
 )
 def test_readme_licence_table_names_each_licence(marker):
-    tables = [table for table in read_tables(read(README)) if re.search(r"\bMIT\b", table)]
+    tables = [table for table in read_tables(README.read_text(encoding="utf-8")) if re.search(r"\bMIT\b", table)]
     assert [table for table in tables if re.search(marker, table, re.IGNORECASE)] != []
 
 
@@ -305,27 +246,27 @@ def test_reuse_file_puts_the_readme_under_cc_by_4_0():
 
 
 def test_readme_licence_table_names_the_readme_in_the_cc_by_row():
-    rows = read_licence_table_rows(read(README))
+    rows = read_licence_table_rows(README.read_text(encoding="utf-8"))
     assert [row for row in rows if re.search(CC_BY, row) and re.search(THE_README, row, re.IGNORECASE)] != []
 
 
 def test_readme_licence_table_leaves_the_readme_out_of_the_mit_row():
-    rows = read_licence_table_rows(read(README))
+    rows = read_licence_table_rows(README.read_text(encoding="utf-8"))
     assert [row for row in rows if re.search(r"\bMIT\b", row) and re.search(THE_README, row, re.IGNORECASE)] == []
 
 
 def test_readme_says_it_takes_no_outside_contributions():
-    assert find_refusals_of_contributions(read(README)) != []
+    assert find_refusals_of_contributions(README.read_text(encoding="utf-8")) != []
 
 
 def test_readme_links_to_the_experiment_summary_pages():
-    targets = read_link_targets(read(README))
+    targets = read_link_targets(README.read_text(encoding="utf-8"))
     unlinked = [page for page in SUMMARY_PAGES if page not in targets]
     assert unlinked == [] or targets & SUMMARY_INDEXES != set(), f"unlinked summary pages: {unlinked}"
 
 
 def test_readme_does_not_mention_the_agpl_dependency():
-    assert re.search(r"\bAGPL", read(README), re.IGNORECASE) is None
+    assert re.search(r"\bAGPL", README.read_text(encoding="utf-8"), re.IGNORECASE) is None
 
 
 @pytest.mark.parametrize(
@@ -347,15 +288,19 @@ def test_readme_does_not_mention_the_agpl_dependency():
     ],
 )
 def test_readme_states_the_terms_beside_the_paper_drafts_reservation(marker):
-    sections = [collapse(section) for _, section in split_sections(read(README)) if re.search(r"\bvenue\b", section)]
+    blocks = split_sections(README.read_text(encoding="utf-8"))
+    sections = [collapse(section) for _, section in blocks if re.search(r"\bvenue\b", section)]
     assert [section for section in sections if re.search(marker, section, re.IGNORECASE)] != []
 
 
 def test_readme_links_to_no_skills_repository():
-    assert re.findall(r"github\.com/[\w.-]+/[\w.-]*skills[\w.-]*", read(README), re.IGNORECASE) == []
+    text = README.read_text(encoding="utf-8")
+    assert re.findall(r"github\.com/[\w.-]+/[\w.-]*skills[\w.-]*", text, re.IGNORECASE) == []
 
 
 @pytest.mark.parametrize("path", [pytest.param(README, id="readme"), pytest.param(USAGE, id="usage-documentation")])
 def test_documentation_prose_writes_the_name_jsonrag(path):
-    prose = strip_code_links_and_paths(read(path))
+    """The prose: fenced and inline code, and every token holding a slash (addresses, link targets, paths), removed."""
+    without_code = re.sub(r"`[^`\n]*`", " ", blank_code_blocks(path.read_text(encoding="utf-8")))
+    prose = re.sub(r"\S*[/\\]\S*", " ", without_code)
     assert [match.group() for match in MISSPELT_NAME.finditer(prose)] == []
