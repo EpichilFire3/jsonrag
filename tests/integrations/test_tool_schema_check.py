@@ -3,12 +3,11 @@
 The API is the provider stub of tests/conftest.py. One request of the check reaches it as a local model; a run of the
 whole script reaches it through a stand-in for `urllib.request.urlopen`, which forwards every chat completion request
 there and serves a document of a few lines at the address of Stripe's description. No test shows what Groq's free tier
-and Google's API, through OpenRouter's free Gemma variant, answer: that takes a run of the script with real keys.
+and Google's API, through Gemini 2.5 Flash Lite on OpenRouter, answer: that takes a run of the script with real keys.
 """
 
 import importlib.machinery
 import importlib.util
-import itertools
 import json
 import runpy
 import sys
@@ -38,8 +37,10 @@ STRIPE_DESCRIPTION = (
     "https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json"
 )
 GROQ_MODEL = "openai/gpt-oss-20b"
-OPENROUTER_MODEL = "google/gemma-4-31b-it:free"
+OPENROUTER_MODEL = "google/gemini-2.5-flash-lite"
 GOOGLE_AI_STUDIO = "google-ai-studio"
+# The OpenRouter credit, in USD, at which the cost meter stops the run.
+CREDIT_CAP = 0.05
 GEMINI_PACKAGE_MODULE = "langchain_google_genai"
 GEMINI_PACKAGE_INSTALL = "uv run --with langchain-google-genai"
 KEY_VARIABLES = ("GROQ_API_KEY", "OPENROUTER_API_KEY")
@@ -100,18 +101,15 @@ def test_failure_that_judges_no_schema_is_no_answer_in_the_words_of_the_provider
 @pytest.fixture
 def run_check(tmp_path, monkeypatch, capsys, provider_stub, refuse_off_loopback):
     """Run the script with a key in each variable given and in no other. Returns what it printed, with the line it
-    exited with, the addresses it asked for, and its events in order: "call" for each chat completion request and the
-    seconds of each wait it asked time.sleep for. No wait is spent."""
+    exited with, and the addresses it asked for. No wait is spent."""
     open_address = urllib.request.urlopen
     internet = StandInInternet({STRIPE_DESCRIPTION: json.dumps(PETS).encode()})
-    events = []
 
     def answer(request, *arguments, **options):
         address = request if isinstance(request, str) else request.full_url
         if not address.endswith("/chat/completions"):
             return internet(request, *arguments, **options)
         internet.requested.append(address)
-        events.append("call")
         forwarded = urllib.request.Request(
             f"{provider_stub.base_url}/chat/completions", data=request.data, headers=dict(request.header_items())
         )
@@ -124,7 +122,7 @@ def run_check(tmp_path, monkeypatch, capsys, provider_stub, refuse_off_loopback)
             monkeypatch.setenv(variable, "stub-key")
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(urllib.request, "urlopen", answer)
-        monkeypatch.setattr(time, "sleep", events.append)
+        monkeypatch.setattr(time, "sleep", lambda seconds: None)  # the client's waits between attempts
         monkeypatch.setattr(sys, "argv", [str(SCRIPT)])
         last_line = ""
         try:
@@ -133,9 +131,7 @@ def run_check(tmp_path, monkeypatch, capsys, provider_stub, refuse_off_loopback)
             # The interpreter prints a text given to sys.exit.
             last_line = ended.code if isinstance(ended.code, str) else ""
         captured = capsys.readouterr()
-        return SimpleNamespace(
-            printed=captured.out + captured.err + last_line, requested=internet.requested, events=events
-        )
+        return SimpleNamespace(printed=captured.out + captured.err + last_line, requested=internet.requested)
 
     return run
 
@@ -164,8 +160,12 @@ def test_script_with_one_key_checks_that_api_and_names_the_other_as_skipped(
     assert (skipped, checked) == ([other], {model}), ran.printed
 
 
-def test_openrouter_reply_priced_above_0_stops_the_check_with_the_meter_error(provider_stub, run_check, capsys):
-    provider_stub.answer_model(OPENROUTER_MODEL, provider="stub", cost=0.000001)
+def test_openrouter_reply_whose_cost_brings_the_total_to_the_credit_cap_stops_the_check_with_the_meter_error(
+    provider_stub, run_check, capsys
+):
+    # The first reply alone brings the logged total to the cap; every later one would cost nothing.
+    provider_stub.answer_completion("Hello.", cost=CREDIT_CAP, model=OPENROUTER_MODEL, provider="stub")
+    provider_stub.answer_model(OPENROUTER_MODEL, provider="stub", cost=0.0)
     with pytest.raises(SpendCapReached):
         run_check("OPENROUTER_API_KEY")
     printed = capsys.readouterr()
@@ -174,20 +174,13 @@ def test_openrouter_reply_priced_above_0_stops_the_check_with_the_meter_error(pr
     assert labelled == [], lines
 
 
-def test_openrouter_reply_priced_at_0_completes_the_check(provider_stub, run_check):
+def test_openrouter_replies_whose_total_stays_under_the_credit_cap_complete_the_check(provider_stub, run_check):
+    # The first reply brings the logged total just under the cap; every later one costs nothing.
+    provider_stub.answer_completion("Hello.", cost=0.049, model=OPENROUTER_MODEL, provider="stub")
     provider_stub.answer_model(OPENROUTER_MODEL, provider="stub", cost=0.0)
     ran = run_check("OPENROUTER_API_KEY")
     checked = [request["model"] for request in provider_stub.read_chat_requests()]
     assert ("accepted" in ran.printed, len(checked) > 1, set(checked)) == (True, True, {OPENROUTER_MODEL}), ran.printed
-
-
-def test_script_waits_between_its_calls_to_the_openrouter_route(provider_stub, run_check):
-    provider_stub.answer_model(OPENROUTER_MODEL, provider="stub", cost=0.0)
-    ran = run_check("OPENROUTER_API_KEY")
-    calls = [index for index, event in enumerate(ran.events) if event == "call"]
-    between = [ran.events[start + 1 : end] for start, end in itertools.pairwise(calls)]
-    waited = [any(seconds > 0 for seconds in gap) for gap in between]
-    assert (len(calls) > 1, waited) == (True, [True] * (len(calls) - 1)), ran.events
 
 
 def test_every_request_on_the_openrouter_route_is_pinned_to_google_ai_studio_with_fallbacks_off(
@@ -206,7 +199,7 @@ def test_every_request_on_the_openrouter_route_is_pinned_to_google_ai_studio_wit
 
 def test_openrouter_rate_limit_on_every_attempt_is_no_answer_and_never_rejected(provider_stub, run_check):
     # The stub refuses every attempt, so each call ends with its attempts used up; run_check spends no wait.
-    words = "Rate limit exceeded: free-models-per-min."
+    words = "Rate limit exceeded. Please retry shortly."
     provider_stub.refuse_model(OPENROUTER_MODEL, 429, json.dumps({"error": {"message": words, "code": 429}}))
     ran = run_check("OPENROUTER_API_KEY")
     printed = ran.printed.lower()

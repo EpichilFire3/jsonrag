@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 
-import jsonpath
+import jsonpath_rfc9535
 import pytest
 from metaschema_homes import OAS_3_1_BASE, PUBLISHED_SCHEMA_BASE
 
@@ -80,7 +80,7 @@ def test_oas_3_1_metaschema_has_every_file_it_refers_to_downloaded():
     references = [
         reference
         for schema in schemas
-        for reference in jsonpath.findall("$..['$ref']", schema)
+        for reference in jsonpath_rfc9535.findall("$..['$ref']", schema)
         if isinstance(reference, str)
     ]
     referred = {reference.split("#")[0] for reference in references}
@@ -101,7 +101,8 @@ def test_schema_base_differs_from_the_published_file_only_in_its_two_dialect_rul
 
 def test_modified_schema_base_is_marked_with_both_changes():
     # What the file says to a reader: its comments and descriptions.
-    text = " ".join(" ".join(jsonpath.findall("$..['$comment', 'description']", read_schema_base())).lower().split())
+    said = jsonpath_rfc9535.findall("$..['$comment', 'description']", read_schema_base())
+    text = " ".join(" ".join(said).lower().split())
     # That it is modified, the values the dialect definition allows, and the reference from a schema's $schema.
     markers = (r"\bmodified\b", r"dialect/base|dialect definition|two (\w+ )?values", r"\$schema")
     assert [marker for marker in markers if not re.search(marker, text)] == []
