@@ -34,11 +34,11 @@ from statistics import fmean
 import numpy as np
 
 from jsonrag import local_embedder
-from jsonrag.context import SMALL_MAX_UNITS, TOP, assemble
+from jsonrag.context import TOP, assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
-from jsonrag.matching import Index, fuse, order_best_first
+from jsonrag.matching import Index, RankedSegment, fuse, order_best_first
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.protocols import Embedder
@@ -354,13 +354,13 @@ def count_pruned(scope: Scope, ranked: Ranked) -> int:
     unit's own default render is pruned, which is an upper bound (the builder can send such a unit as a stub)."""
     if len(scope.files) == 1:
         (file,) = scope.files
-        pointers = [(scope.operations[position].pointer, value) for position, value in ranked]
         context = assemble(
             scope.renderers[file],
             scope.retrievers[file].card,
-            pointers,
+            [RankedSegment(position, value) for position, value in ranked],
+            [operation.pointer for operation in scope.operations],
             None,
-            is_large=len(scope.operations) > SMALL_MAX_UNITS,
+            size=len(scope.operations),
         )
         return sum(match.is_pruned for match in context.results)
     return sum(
