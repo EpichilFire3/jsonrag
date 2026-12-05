@@ -1,11 +1,10 @@
-"""The unit graph properties of requirement 30 (every leaf in exactly one unit, every pointer
-resolves, every operation covered, every edge target exists, no error-level diagnostic), run over the
-hand-written golden documents whose exact graphs test_openapi_golden.py pins, so a fault in a
-property check shows against a known graph before the same checks run over the corpus
-(.spec/p1-harness-core.md, requirement 30; ticket criterion 12). The checks live in conftest.py.
+"""The unit graph properties (every leaf in exactly one unit, every pointer resolves, every operation
+covered, every edge target exists, no error-level diagnostic), run over the hand-written golden documents
+whose exact graphs test_openapi_golden.py pins, so a fault in a property check shows against a known graph
+before the same checks run over the corpus. The checks live in conftest.py.
 
 A unit without descendant units is sized in o200k_base tokens (tiktoken's encode_ordinary) of its
-whole subtree as minified JSON, since it cuts nothing (requirement 5).
+whole subtree as minified JSON, since it cuts nothing.
 """
 
 import pytest

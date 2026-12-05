@@ -1,10 +1,9 @@
-"""The Postman screen's view numbers reach the derive command (generalization spec, Behaviour 6 and 33; ticket
-criterion 2: "a changed view number is applied").
+"""The Postman screen's view numbers reach the derive command: a changed number changes the views it writes.
 
-Behaviour 6 gives a unit with 20 or more words of prose three views and a unit with fewer one short view of at most 64
-tokens; these are derive's two view numbers, which patched_numbers replaces for a block (ledger ruling). The inputs are
-the catalogs of derive_cases.py: four-word summaries in the catalog, 40-word summaries in the long one. The token limit
-is passed as 64 throughout, so only the word number moves. The mapping is read as the JSON the command writes.
+By default a unit with 20 or more words of prose gets three views and a unit with fewer gets one short view of at most
+64 tokens; these are derive's two view numbers, which patched_numbers replaces for a block. The inputs are the catalogs
+of derive_cases.py: four-word summaries in the catalog, 40-word summaries in the long one. The token limit is passed as
+64 throughout, so only the word number moves. The mapping is read as the JSON the command writes.
 """
 
 import json

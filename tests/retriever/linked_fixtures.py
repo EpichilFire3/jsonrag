@@ -1,6 +1,6 @@
-"""What the declared-link and aggregation tests share (generalization spec, Behaviour 23 to 27): a small SBOM, its
-metaschema and a hand-written mapping, and the binder that makes a retriever class of a metaschema and a mapping the way
-codegen binds one (a subclass of Retriever with `metaschema` and `adapter`).
+"""What the declared-link and aggregation tests share: a small SBOM, its metaschema and a hand-written mapping, and the
+binder that makes a retriever class of a metaschema and a mapping the way codegen binds one (a subclass of Retriever
+with `metaschema` and `adapter`).
 
 SBOM has four top-level components and one component (zlib) inside curl. Three components depend on openssl. The
 dependency entries are units of a type that is not primary, and each names its linking component by a value (`ref`)
@@ -141,5 +141,5 @@ def build_sbom(document=None):
 
 
 def list_hits(hits):
-    """The unit pointers of search hits, sorted: the spec states no order for a link search."""
+    """The unit pointers of search hits, sorted: a link search promises no order."""
     return sorted(hit.pointer for hit in hits)

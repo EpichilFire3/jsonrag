@@ -1,8 +1,7 @@
 """The data contracts express a Postman Collection v2.1 adapter's output without change: a unit
-graph built by hand from the worked mapping (collection root in the spec card role, folders,
-requests, the effective auth type and the collection's and folders' scripts as inherited values,
-name-based variable edges), and the segment, hit and diagnostic that reach the same collection
-(.spec/p1-harness-core.md, requirement 32)."""
+graph built by hand from one collection (the collection root as the unit that describes the whole API,
+folders, requests, the effective auth type and the collection's and folders' scripts as inherited values,
+name-based variable edges), and the segment, hit and diagnostic that reach the same collection."""
 
 import json
 

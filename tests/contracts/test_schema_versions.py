@@ -1,7 +1,6 @@
 """Each data contract is versioned on its own, every serialised object carries the schema_version
 of its own contract, and a reader refuses an artifact whose version differs from the code's, in
-the major version or in any part while at 0.x, naming both versions and never reinterpreting it
-(.spec/p1-harness-core.md, requirements 10 and 11, failure 46)."""
+the major version or in any part while at 0.x, naming both versions and never reinterpreting it."""
 
 import json
 

@@ -1,5 +1,5 @@
 """Codegen reads an adapter manifest and writes one retriever class per entry, bound to the entry's metaschema and
-adapter, without the network (core-promotion spec, requirements 1 to 3, 43, 72 and 74)."""
+adapter, without the network."""
 
 import subprocess
 import sys

@@ -1,6 +1,4 @@
-"""The leaf partition's text: the leaf's RFC 9535 Normalized Path and its value, as phase 0 embedded it,
-under the breadcrumb (.spec/p1-retrieval-build.md, Behaviour 4 and 5; ticket criterion 7; orchestrator
-ruling R1).
+"""The leaf partition's text: the leaf's RFC 9535 Normalized Path and its value, under the breadcrumb.
 
 A leaf segment names the one unit holding the leaf and the leaf's JSON Pointer relative to that unit's root
 (the Segment contract). The leaf's full pointer is the unit's pointer followed by that relative one; the
@@ -9,13 +7,13 @@ Normalized Path and the long breadcrumb are of the full pointer, never the relat
 A Normalized Path (RFC 9535, section 2.7) is "$" and one bracketed selector per reference token of the
 leaf's full JSON Pointer: a member name in single quotes, with RFC 6901's ~1 and ~0 undone, an apostrophe and
 a backslash escaped by a backslash, and a double quote and non-ASCII text as they are; an array index as a
-bare number. The value follows after ": ", the format of the implementation's printed examples. A string
-value is written as it is, and any other value as its JSON text, as phase 0 wrote it.
+bare number. The value follows after ": ". A string value is written as it is, and any other value as its
+JSON text.
 
 - long adds one line above the text: the document title, the owning operation's "<METHOD> <path>" when the
   leaf lies inside one operation's subtree, and the leaf's full JSON Pointer, joined by " > ". An empty
-  part is left out. A leaf keeps ruling R1 even where the operation's path item has a summary: /alerts
-  has one, "Alert collection", and it is not part of a leaf's breadcrumb (orchestrator ruling R24b).
+  part is left out. Those three parts are all there is even where the operation's path item has a summary:
+  /alerts has one, "Alert collection", and it is not part of a leaf's breadcrumb.
 - short is the owning operation's "<METHOD> <path>" alone; a leaf outside every operation gets nothing.
 
 An operation's subtree is /paths/<path>/<method>, compared by whole reference tokens: a leaf under
@@ -220,8 +218,8 @@ def test_short_breadcrumb_of_a_leaf_is_its_owning_operation(holder, leaf, text, 
     assert texts == (text,)
 
 
-# Phase 0 wrote a value that is not a string as its JSON text (json.dumps with ensure_ascii off): false,
-# 0, null, [] and true.
+# A value that is not a string is written as its JSON text (json.dumps with ensure_ascii off): false, 0,
+# null, [] and true.
 
 
 @pytest.mark.parametrize(

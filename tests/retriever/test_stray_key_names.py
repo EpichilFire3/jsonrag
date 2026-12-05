@@ -1,6 +1,5 @@
 """A canary on the installed jsonschema: the names of the keys a metaschema does not allow are read from its
-additionalProperties message, so a release that words or quotes it otherwise fails here (core-promotion spec, Addendum 11,
-Verification).
+additionalProperties message, so a release that words or quotes it otherwise fails here.
 
 The message puts each name in quotes and commas between them, so the names here hold both. Plain names, and the message's
 other form, are in test_document_coercion.py.

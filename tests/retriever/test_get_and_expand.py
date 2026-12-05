@@ -1,5 +1,4 @@
-"""get returns any node as a result, and expand returns it 4,000 tokens at a time (core-promotion spec, requirements 22 and
-29).
+"""get returns any node as a result, and expand returns it 4,000 tokens at a time.
 
 Crate references Box, Box references Tag and Tag references Maker; the last three hold 3,000 tokens of text each, so one
 of them fits under 4,000 and two do not. Kit, Part and Bolt are a chain that fits whole. A text of n words of "hello" is n

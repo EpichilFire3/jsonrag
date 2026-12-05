@@ -1,5 +1,5 @@
 """The mapping's own schema, and what the default adapter reads from a mapping: the accepted versions and the leaf
-classes (core-promotion spec, requirement 27; the field descriptions of schemas/Mapping.json)."""
+classes."""
 
 import pytest
 

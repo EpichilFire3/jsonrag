@@ -1,5 +1,5 @@
 """`aggregate` is one more tool of the schema set, with the argument schema of the Python call, and search takes the link
-arguments there too (generalization spec, Behaviour 24 and 28).
+arguments there too.
 """
 
 import json

@@ -1,5 +1,4 @@
-"""An adapter dumps as its mapping plus the list of methods its subclass overrides (core-promotion spec,
-requirement 28)."""
+"""An adapter dumps as its mapping plus the list of methods its subclass overrides."""
 
 import pytest
 

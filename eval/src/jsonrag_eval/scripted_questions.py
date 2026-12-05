@@ -1,4 +1,4 @@
-"""What the scripted transfer tests share (requirement 31): the error for a question the retriever cannot ask, which
+"""What the scripted transfer tests share: the error for a question the retriever cannot ask, which
 carries the reason, and the retriever class the codegen would write.
 """
 

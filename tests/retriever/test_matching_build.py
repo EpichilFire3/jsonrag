@@ -1,5 +1,5 @@
-"""The embedder and the vector cache of a build, and what a second retrieve costs (core-promotion spec, requirements 7, 8
-and 35; Verification: "the suite counts behaviour instead of timing it").
+"""The embedder and the vector cache of a build, and what a second retrieve costs. The tests look at what is embedded
+and rendered instead of timing it.
 
 What a build embeds is read from a recording embedder, the external boundary. That a repeated retrieve renders nothing new
 is read from its results: a result rendered again would hold another value object.

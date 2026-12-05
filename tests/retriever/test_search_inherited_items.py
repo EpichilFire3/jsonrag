@@ -1,6 +1,6 @@
-"""A hit in an item that operations inherit from their path item names the operations that inherit it (core-promotion spec,
-requirement 77). An operation's own parameter of the same name and place replaces the path's; a reference that does not
-resolve has neither, whatever is written beside it.
+"""A hit in an item that operations inherit from their path item names the operations that inherit it. An operation's
+own parameter of the same name and place replaces the path's; a reference that does not resolve has neither, whatever
+is written beside it.
 """
 
 import json

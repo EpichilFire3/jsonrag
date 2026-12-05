@@ -1,27 +1,26 @@
-"""The gold of the computed-answer questions (generalization spec, Behaviour 30: "A script that does not use the product
-computes the gold from the raw files"), for SBOM, SARIF and CRD documents.
+"""The gold of the computed-answer questions, for SBOM, SARIF and CRD documents. It is computed from the raw files
+without the product, so a mistake of the product cannot be shared by the answers it is checked against.
 
 This module imports nothing of the product: it reads the raw documents as parsed JSON or YAML and states each question
 as the public call that asks it (search, aggregate or list_values), its arguments and the answer the raw file gives.
 
-Rulings the gold rests on (each is in the ledger with its cost):
-- A value belongs to the innermost unit around it (Behaviour 26); a CycloneDX component and a SARIF result or rule of
+How the gold reads a document:
+- A value belongs to the innermost unit around it; a CycloneDX component and a SARIF result or rule of
   `tool.driver.rules` is one unit each, so a question asked over `$.components[*]` or `$.runs[*].results[*]` counts the
   units at those places and the values of their own keys.
-- A place is written `<definition>.<key>` (Behaviour 20), the CycloneDX 1.5 definition of a component being `component`.
-- `list_values` counts every scalar occurrence of a bare key in the whole document (Behaviour 20, as the typed-places
-  tests read it).
-- A CRD field is a unit by the three cases of Behaviour 22, a field of the first level being level 1; every other field
-  and its values belong to the nearest unit field above it.
+- A place is written `<definition>.<key>`, the CycloneDX 1.5 definition of a component being `component`.
+- `list_values` counts every scalar occurrence of a bare key in the whole document.
+- A CRD field is a unit by the three cases `mark_units` states, a field of the first level being level 1; every other
+  field and its values belong to the nearest unit field above it.
 - A SARIF result links to the rule whose `id` is its `ruleId`; a CycloneDX component links to each component its
-  dependency entry lists in `dependsOn` (Behaviour 11's links, the format's own references).
-- A search at a CRD field that has unit fields below it answers with those units (requirement 55), so such a field is
-  left out of the lookups; a SARIF taxonomy-only log is asked about its taxa, and group, list_values and filters only
-  for keys the log holds.
+  dependency entry lists in `dependsOn`. Both are the format's own references.
+- A search at a CRD field that has unit fields below it answers with those units, so such a field is left out of the
+  lookups; a SARIF taxonomy-only log is asked about its taxa, and group, list_values and filters only for keys the log
+  holds.
 - Neither real SARIF log declares `tool.driver.rules`, the links' target, so the log of results is asked as a copy in
   which its driver declares one rule per ruleId of its results (`with_driver_rules`); the links questions come from
   that copy and so does every other answer about that log.
-- A percentile is the nearest rank over the values in code-point order for strings (Behaviour 26).
+- A percentile is the nearest rank over the values in code-point order for strings.
 """
 
 import json
@@ -381,9 +380,9 @@ def sarif_questions(label, document, size):
 
 def with_driver_rules(document):
     """A copy of the log in which each run whose driver declares no rules is given one rule, `{"id": <ruleId>}`, per
-    distinct ruleId of its results in first-seen order, so its results have the link target the SARIF mapping declares
-    (Behaviour 11, "completed by hand with links"). A run with rules already, or with no ruleId, is left as it is, so a
-    log that needs nothing comes back equal to the one given."""
+    distinct ruleId of its results in first-seen order, so its results have the link target the SARIF mapping declares.
+    A run with rules already, or with no ruleId, is left as it is, so a log that needs nothing comes back equal to the
+    one given."""
     copied = json.loads(json.dumps(document))
     for run in copied.get("runs") or []:
         driver = (run.get("tool") or {}).get("driver")
@@ -495,7 +494,7 @@ def quote_name(name):
 
 def list_fields(schema, pointer, jsonpath, parent=None, level=1):
     """Every field below a schema in document order: each schema reached through properties, items and
-    additionalProperties, the schema itself left out (Behaviour 22)."""
+    additionalProperties, the schema itself left out."""
     children = [
         (f"{pointer}/properties/{escape_token(name)}", f"{jsonpath}['properties'][{quote_name(name)}]", child)
         for name, child in (schema.get("properties") or {}).items()
@@ -514,9 +513,9 @@ def list_fields(schema, pointer, jsonpath, parent=None, level=1):
 
 
 def mark_units(fields):
-    """Behaviour 22: a field is a unit when it has a description; when no field above it and none below it has one; or
-    when it is in the first two levels and no field above it has one. Any other field belongs to the nearest unit
-    around it."""
+    """Mark the fields that are units and give every field its owner. A field is a unit when it has a description; when
+    no field above it and none below it has one; or when it is in the first two levels and no field above it has one.
+    Any other field belongs to the nearest unit around it."""
     described_below = {id(field): False for field in fields}
     for field in fields:
         ancestor = field.parent
@@ -584,7 +583,7 @@ def version_fields(definition, position):
 
 def list_holding(fields):
     """The ids of the fields that have a unit field below them: a search at such a field answers with the units it holds,
-    not with the field (requirement 55)."""
+    not with the field."""
     holding = set()
     for field in fields:
         if field.is_unit:
@@ -653,8 +652,8 @@ def crd_questions(named_definitions, size):
                 )
             )
         every_field += [(name, field) for field in fields]
-        # A lookup at a field that has unit fields below it answers with those units (requirement 55), so it leaves the
-        # pool; every other field is a unit or lies inside one, and the lookup answers with that unit.
+        # A lookup at a field that has unit fields below it answers with those units, so it leaves the pool; every other
+        # field is a unit or lies inside one, and the lookup answers with that unit.
         holding = list_holding(fields)
         lookup_pools.append([(name, field) for field in fields if 2 <= field.level <= 4 and id(field) not in holding])
     definitions = [definition for _, definition in named_definitions]

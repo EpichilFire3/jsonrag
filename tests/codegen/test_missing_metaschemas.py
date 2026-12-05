@@ -1,11 +1,10 @@
 """A shipped class or a known $id whose metaschema is missing or changed raises an error that names the metaschema and the
-download command, at import, and a manifest of local files only needs no download (generalization spec, Addendum 2, Behaviour
-53, Failure 66; ticket criteria 4 and 5).
+download command, at import, and a manifest of local files only needs no download.
 
 Every case runs in a child process whose user has a home directory of its own, a copy of this machine's filled directory
-with one file taken away or changed. The spec fixes what an error names and not its wording, and not whether it names the
-metaschema by its $id or its file name, so both are accepted. Where the file that is missing is one the class only refers
-to, either metaschema is "the metaschema" of the spec's sentence.
+with one file taken away or changed. What an error names matters and its wording does not, so a metaschema named by its
+$id or by its file name is accepted. Where the file that is missing is one the class only refers to, the error may name
+either metaschema.
 """
 
 import json
@@ -155,8 +154,8 @@ def test_import_of_a_class_names_the_metaschema_and_the_command(tmp_path, module
 
 @pytest.mark.parametrize("file", [OAS_3_1_OWN_FILE, OAS_3_1_REFERRED_FILE])
 def test_import_that_failed_for_a_missing_file_works_in_the_same_process_once_the_file_is_there(tmp_path, file):
-    # Requirements 53 and 66: the import fails while the file is missing, and the same process imports the class once
-    # the file is in the directory.
+    # The import fails while the file is missing, and the same process imports the class once the file is in the
+    # directory, so a failed import leaves nothing behind that needs a restart.
     directory = make_home(tmp_path / "home", file)
     completed = run_python(
         tmp_path / "home",
@@ -172,7 +171,7 @@ def test_import_that_failed_for_a_missing_file_works_in_the_same_process_once_th
 
 
 def test_import_without_any_download_names_the_command(tmp_path):
-    # The ticket's Demo: the directory moved away.
+    # The home directory is empty, as for a user who never ran the command.
     home = tmp_path / "home"
     home.mkdir()
     completed = run_python(home, "-c", IMPORT_CLASS, "jsonrag.known_retrievers", "Postman21Retriever")

@@ -1,6 +1,6 @@
 """Token counts over batches larger than any one tokenizer batch: one count per text, in the order
 given, each text counted in full whatever its neighbours, and the same counts whether the texts are
-counted in one call or in chunks (ticket #35, PRB-12).
+counted in one call or in chunks.
 
 Every literal count is hand-derived from the model's WordPiece tokenizer the way
 tests/embedding/test_local_embedder.py derives it: [CLS] and [SEP] add two tokens to every text,
@@ -21,10 +21,10 @@ LONG_TEXT = "hello " * 300
 # One one-token word: 3 tokens.
 SHORT_TEXT = "hello"
 
-# "Given any texts" (ticket #35): one text each of empty, whitespace only, punctuation, precomposed
-# accents, combining accents, CJK, emoji with joiners, a zero-width space, control characters, an
-# SQL fragment, the literal string null, and a text over the input limit. Their counts are not
-# hand-derivable, so they are only compared between one call and chunked calls.
+# The counts must agree for any texts, so one text each of empty, whitespace only, punctuation,
+# precomposed accents, combining accents, CJK, emoji with joiners, a zero-width space, control
+# characters, an SQL fragment, the literal string null, and a text over the input limit. Their counts
+# are not hand-derivable, so they are only compared between one call and chunked calls.
 MIXED_TEXTS = [
     "",
     "   ",

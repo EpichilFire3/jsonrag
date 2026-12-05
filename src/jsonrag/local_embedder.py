@@ -25,7 +25,7 @@ _BATCH = 32
 BGE_SMALL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 
-# The product's default from 2026-12-02 (core-local-embedder; chosen by the user for value: W-BIG recall@10 0.722
+# The product's default from 2026-12-02 (core-local-embedder; chosen for value: W-BIG recall@10 0.722
 # against bge-small's 0.652 at 1.21 times its CPU build). Its model card's instruction goes on queries only, as the
 # screen ran it. Runs before that date used bge-small, above.
 BGE_BASE = "BAAI/bge-base-en-v1.5"

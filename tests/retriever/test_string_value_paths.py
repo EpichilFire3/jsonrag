@@ -1,5 +1,5 @@
 """A JSONPath over a supplied value that is a string treats it as a string, never as JSON text: `$` selects it and every
-other path selects nothing (core-promotion spec, requirement 83a)."""
+other path selects nothing."""
 
 import pytest
 

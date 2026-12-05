@@ -1,5 +1,5 @@
 """A JSONPath of the form `$..name` gives every member of that name, each pointer once and in document order, a reference by
-where its chain ends (core-promotion spec, requirements 78 and 88).
+where its chain ends.
 
 In SHOP the responses of an operation stand before its parameters, so the order in which references are met is not the
 document order of their targets.

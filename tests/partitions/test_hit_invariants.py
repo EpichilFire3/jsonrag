@@ -1,10 +1,9 @@
 """The invariants every producer of hits keeps, the two baseline chunkers and the three graph partitions, over the edge
-documents of edge_documents.py and the hand documents of hand_documents.py (.spec/p1-retrieval-build.md,
-Behaviour 3 and 8; orchestrator ruling R12g): a hit names its document by the path relative to its workload directory
-(for W-GURU the bare file name, which the caller passes as name), every pointer it covers resolves in the original
-document (RFC 6901), the hits together cover every operation the document declares, and each hit validates against the
-hit data contract. The producers differ in how they cut or project, not in these checks, so the cases pair
-producers with documents, each partition of each in at least one case.
+documents of edge_documents.py and the hand documents of hand_documents.py: a hit names its document by the path
+relative to its workload directory (for W-GURU the bare file name, which the caller passes as name), every pointer it
+covers resolves in the original document (RFC 6901), the hits together cover every operation the document declares,
+and each hit validates against the hit data contract. The producers differ in how they cut or project, not in these
+checks, so the cases pair producers with documents, each partition of each in at least one case.
 
 A chunker cuts the document's text and reads no unit graph; a partition projects segments of the graph the OpenAPI
 adapter builds, so its adapter takes the graph builder. Where each producer's own cuts and covered sets are pinned:
@@ -38,8 +37,8 @@ def recursive_json(_, name, document):
     return split_recursive_json(name, document, 64)
 
 
-# The producers and documents are not crossed (.epf3/spec/test-suite-debloat.md, requirement 6): each partition of
-# each appears in a case. A chunker cuts text, so each also keeps the document classes whose text is hardest to cut,
+# The producers and documents are not crossed, because the checks are the same for all: each partition of each
+# appears in a case. A chunker cuts text, so each also keeps the document classes whose text is hardest to cut,
 # null, false, empty containers and an empty-string value, and a Swagger 2.0 root, plus two documents of its own.
 CASES = [
     pytest.param(window_512, EMPTY_AND_NULL, id="window-512-empty-null-false-and-empty-string"),

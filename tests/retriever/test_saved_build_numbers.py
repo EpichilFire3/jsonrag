@@ -1,5 +1,5 @@
 """A document whose default renders hold a number is saved, and the loaded retriever answers every public call as the built
-one does (MVP spec, requirement 20). What a render shows of a number is whatever the built retriever shows; the loaded one
+one does. What a render shows of a number is whatever the built retriever shows; the loaded one
 is held to that and to no spelling of the author's.
 
 Each document is JSON text with one number, written as given, at every `maximum` in it. The OpenAPI document has it in a

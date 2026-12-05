@@ -1,6 +1,5 @@
 """A name is never read as a keyword: get and expand at a `properties` object that has a property called `$ref` or
-`x-...`, or at a value inside an extension, read the node as it is read within its parent (generalization spec,
-Failure 44).
+`x-...`, or at a value inside an extension, read the node as it is read within its parent.
 
 Within its parent a property named like an extension or like a reference has its reference inlined, and a reference
 inside an extension is left as written (tests/retriever/test_reference_expansion.py). Each case holds one reference, so

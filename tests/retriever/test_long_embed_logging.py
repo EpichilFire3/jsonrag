@@ -1,14 +1,13 @@
-"""A build that must embed more than 256 texts logs one WARNING with the count and the fact that later builds read the vector
-cache, then one INFO line for each part of texts it embeds; a build that must embed 256 or fewer logs neither (MVP spec,
-behaviour 16).
+"""A build that must embed more than 256 texts logs one WARNING with the count and the fact that later builds read the
+vector cache, then one INFO line for each part of texts it embeds; a build that must embed 256 or fewer logs neither.
 
 A build must embed the texts the vector cache lacks. Every build with the cache here is of one document with more than 512
 view texts, and the cache is filled beforehand with all of them but the number a test leaves. The embedder is the external
 boundary: one call of it is one part.
 
-A build without the vector cache, whose embedder declares no model and revision, embeds every text in one call, which is one
-part. Its WARNING says that no vector is kept, so every build embeds them again (Addendum 2, requirement 61). Its documents
-are the same one with the number of operations a test gives, three view texts each.
+A build without the vector cache, whose embedder declares no model and revision, embeds every text in one call, which is
+one part. Its WARNING says that no vector is kept, so every build embeds them again. Its documents are the same one with
+the number of operations a test gives, three view texts each.
 """
 
 import json

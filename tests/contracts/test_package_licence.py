@@ -1,4 +1,4 @@
-"""The product package's licence field is `MIT` (generalization spec, Addendum 2, Technical constraints; ticket criterion 6)."""
+"""The product package's licence field is `MIT`, and names no other licence beside it."""
 
 from importlib.metadata import metadata
 

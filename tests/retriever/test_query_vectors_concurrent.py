@@ -1,5 +1,5 @@
 """Overlapping calls of `retrieve` on one retriever, with the same and with different queries, raise nothing and return what
-the same calls return one after another (MVP spec, behaviour 17). The retriever keeps the vectors of the last 256 distinct
+the same calls return one after another. The retriever keeps the vectors of the last 256 distinct
 queries, so calls with more distinct queries than that insert, read and evict at once.
 
 The hash embedder gives each query its own vector, so a Context made from another query's vector has other scores. What a

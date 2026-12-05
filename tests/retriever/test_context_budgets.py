@@ -1,4 +1,4 @@
-"""A budget caps the whole prompt text (core-promotion spec, requirements 13, 14, 36, 47 and 48).
+"""A budget caps the whole prompt text.
 
 The card, the blank line after it and the line break between two results count against it, one token each break. The
 division rule gets what is left. Results are dropped, lowest-ranked first, only when one-line stubs for all of them do not

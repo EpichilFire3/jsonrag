@@ -3,15 +3,14 @@ for W-BIG, specification. The overlap bin is the share of a query's content word
 operation's path, operationId or summary (0 to 0.2, 0.2 to 0.5, above 0.5); the identifier flag says the
 query contains the gold operationId or a literal path. The evaluation package computes both from the
 query and the document; they are not annotations. Recall@k, MRR and pointer recall (on queries with a gold
-pointer) appear for every group (.spec/p1-harness-core.md, requirement 21; ticket criterion 7).
+pointer) appear for every group.
 
-Orchestrator ruling R13 fixes the two computed strata. Overlap (R13a): the distinct content words of the
-query (split at case and digit changes and non-letters, lower-cased, two or more letters, minus bm25s's
-English stopwords, no plural folding) found among the words of the gold operations' path segments,
-operationIds and summaries, all gold operations together. Identifier flag (R13b, Strata.has_identifier,
-reported as "identifier"): a gold operationId as a whole token in any case, or a literal path matching a
-gold path template, a template parameter matching one concrete segment. A share of exactly 0.5 lies in
-"0.2 to 0.5", because the next bin is "above 0.5".
+The two computed strata are defined so. Overlap: the distinct content words of the query (split at case and
+digit changes and non-letters, lower-cased, two or more letters, minus bm25s's English stopwords, no plural
+folding) found among the words of the gold operations' path segments, operationIds and summaries, all gold
+operations together. Identifier flag (Strata.has_identifier, reported as "identifier"): a gold operationId as
+a whole token in any case, or a literal path matching a gold path template, a template parameter matching one
+concrete segment. A share of exactly 0.5 lies in "0.2 to 0.5", because the next bin is "above 0.5".
 
 The gold rotation operation's words are certificates, name and rotation (path), rotate and certificate
 (operationId), and rotate, signing and certificates (summary).

@@ -1,5 +1,5 @@
-"""Edges of a document given as text (core-promotion spec, requirement 5: a number where a string belongs becomes the
-exact text the author wrote; requirement 34: a document that does not parse raises the loader's error)."""
+"""Edges of a document given as text: a number where a string belongs becomes the exact text the author wrote, and a
+document that does not parse raises the loader's error."""
 
 import pytest
 

@@ -1,9 +1,8 @@
-"""The measured tools answer as P3's tools do over the same document and vectors (core-promotion spec, requirements 11, 25,
-27 and 37).
+"""The measured tools answer as the agent experiment's tools do over the same document and vectors.
 
-Each call goes to the retriever and to P3's own answer_call under the hash embedder. The retriever ranks by hybrid, its
-default, and find_operations is the dense ranking all the same. Over the 4,000-token cap the two differ: P3 sent such an
-operation or component whole, and the product prunes it.
+Each call goes to the retriever and to the experiment's own answer_call under the hash embedder. The retriever ranks by
+hybrid, its default, and find_operations is the dense ranking all the same. Over the 4,000-token cap the two differ: the
+experiment sent such an operation or component whole, and the product prunes it.
 
 SHELTER has 17 operations, 11 of them on rooms, one more than a tool lists. "microchip" is in one operation.
 """
@@ -70,14 +69,14 @@ WEBHOOKS_ONLY = {
 
 @pytest.fixture(scope="module")
 def answer_originally(build_original_graph, make_hash_embedder, tmp_path_factory):
-    """Build P3's index of a document and return a function that answers one call over it, as (text, is_error)."""
+    """Build the experiment's index of a document and return a function that answers a call as (text, is_error)."""
 
     def index(document):
         cache = FileEmbeddingCache(tmp_path_factory.mktemp("p3-cache"))
         original = OperationIndex(build_original_graph(document), Embeddings(make_hash_embedder(), cache))
 
         def answer(name, arguments):
-            # The last argument builds the list of P3's retriever tool, which is not one of the four.
+            # The last argument builds the list of the experiment's retriever tool, which is not one of the four.
             return tuple(answer_call(ToolCall(id="call-1", name=name, arguments=arguments), EXPLICIT, original, str))
 
         return answer

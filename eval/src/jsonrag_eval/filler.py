@@ -1,4 +1,4 @@
-"""The GPU cache filler (spec requirement 27): open content embedded on a Kaggle GPU by the local
+"""The GPU cache filler: open content embedded on a Kaggle GPU by the local
 embedder's own routine on the CUDA provider, and read back into the shared embedding cache. Research
 infrastructure: the product package depends on neither this module nor the Kaggle tooling."""
 
@@ -27,7 +27,7 @@ CLI_TIMEOUT_SECONDS = 1800
 ACCELERATOR = "NvidiaTeslaT4"
 TEXTS = "texts.jsonl"
 SAMPLE = 200
-MIN_COSINE = 0.999  # requirement 15, per text, between the CPU and the CUDA provider
+MIN_COSINE = 0.999  # per text, the least cosine between the CPU and the CUDA provider
 
 # Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, MODE and TEXTS.
 _KERNEL = """

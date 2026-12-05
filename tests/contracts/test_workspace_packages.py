@@ -1,12 +1,10 @@
 """The workspace: the evaluation package builds on the product package's contracts, and the
-product package never depends on the evaluation package (.spec/p1-harness-core.md, Technical
-constraints: "the evaluation package imports the product's contracts").
+product package never depends on the evaluation package.
 
 The GPU cache filler is research infrastructure in the evaluation package, and never a product
-dependency (requirement 27, and Technical constraints: "Rules out: ... the GPU cache filler inside
-the product package"). So the product declares no Kaggle tooling, meaning no requirement whose
-normalised name starts with "kaggle", extras included. And importing the product modules the
-filler builds on loads neither an evaluation module nor a Kaggle module.
+dependency. So the product declares no Kaggle tooling, meaning no requirement whose normalised name
+starts with "kaggle", extras included. And importing the product modules the filler builds on loads
+neither an evaluation module nor a Kaggle module.
 """
 
 import re

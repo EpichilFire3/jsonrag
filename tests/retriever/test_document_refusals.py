@@ -1,4 +1,4 @@
-"""What a build refuses, and with which error (core-promotion spec, requirements 4, 5, 31, 32, 34, 45, 61 and 73).
+"""What a build refuses, and with which error.
 
 A refusal names the pointer and the message of every failure that stops the build; the messages are jsonschema's.
 A document over a cap also lacks its info, which no coercion adds, so a build that validated it before applying the cap

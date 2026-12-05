@@ -1,13 +1,14 @@
-"""The derive command on the real samples of the seven formats of the spec's table, in the real-data tier (generalization
-spec, Behaviour 3 and 4; ticket criteria 1 and 2).
+"""The derive command on real samples of the seven formats in the table below, in the real-data tier: it finds each
+format's primary unit types, and the class built from its mapping retrieves, searches and gets units.
 
 The metaschemas and samples are read by path from the main checkout (the parent of eval/corpus/data's grandparent) and
 never copied into the repository; codegen's project lives under the test's temporary directory, as in
 test_postman_corpus_refusals.py. OpenAPI 3.0 is the bundled metaschema, named by its $id; CycloneDX is the bundled copy
-of its metaschema, cdx_bundled.json (ledger ruling). Two of the 20 Postman collections are refused as written and are
-no sample. Each expected name is Behaviour 5 applied to the format's metaschema; SARIF's reporting_descriptor and
-GitHub Actions' jobs are the spec's own examples (ledger ruling). Every build passes the hash embedder and a temporary
-cache, so no model loads. FHIR is held out and never read. These tests run only with --realdata.
+of its metaschema, cdx_bundled.json. Two of the 20 Postman collections are refused as written and are no sample. Each
+expected name follows the naming rule test_derive_unit_types.py checks on small inputs: the name of the units'
+definition in snake case, as SARIF's reporting_descriptor, or the key that holds them where their forms share no
+definition, as GitHub Actions' jobs. Every build passes the hash embedder and a temporary cache, so no model loads.
+FHIR is held out and never read. These tests run only with --realdata.
 """
 
 from pathlib import Path
@@ -24,8 +25,8 @@ pytestmark = pytest.mark.realdata
 
 PROBE = Path(".epf3/experiment/generalization-probes/probe")
 META = PROBE / "meta"
-# The file the download command leaves, an absolute path that stays as it is when joined to the main checkout
-# (Addendum 2, Technical constraints: "Rules out: a SARIF mapping tested on one file and shipped with another").
+# The file the download command leaves, an absolute path that stays as it is when joined to the main checkout. The
+# shipped classes read the same file, so SARIF is not tested on one metaschema and shipped with another.
 SARIF_METASCHEMA = metaschema_directory() / "sarif-schema-2.1.0.json"
 DOCS = PROBE / "docs"
 REST = Path("eval/corpus/data/w-rest")

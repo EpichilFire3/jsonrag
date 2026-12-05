@@ -1,5 +1,4 @@
-"""Direct search by filter: what each filter meets and how arguments combine in a unit (core-promotion spec,
-requirements 16, 19, 38, 49, 50, 58, 59, 62, 63 and 69).
+"""Direct search by filter: what each filter meets and how arguments combine in a unit.
 
 RANKS has one operation per value of the key `x-rank`, so the paths of the hits say which values a filter met.
 """

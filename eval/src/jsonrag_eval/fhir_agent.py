@@ -1,4 +1,4 @@
-"""The agent run of the generalization spec (requirement 32) on the derived FHIR mapping, as one command.
+"""The agent run on the derived FHIR mapping, as one command.
 
     OPENROUTER_API_KEY=... uv run python -m jsonrag_eval.fhir_agent --mapping M --metaschema S --questions qa.csv \
         --work DIR --output DIR --model deepseek/deepseek-v4.1-flash --limit 2.00 --seed 20261204

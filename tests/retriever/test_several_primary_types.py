@@ -1,14 +1,14 @@
-"""A mapping with several primary unit types (generalization spec, Behaviour 9 and 21, Failure 40): their units are ranked
-together, `retrieve` ranks only the types it is given, the measured tools are find_unit and get_unit and take the type,
-and a type that is not primary is refused with the primary types listed.
+"""A mapping with several primary unit types: their units are ranked together, `retrieve` ranks only the types it is
+given, the measured tools are find_unit and get_unit and take the type, and a type that is not primary is refused with
+the primary types listed.
 
 The metaschema and the mappings are a cookbook's, written here, so nothing in them is a fact of a real format. The
 cookbook has two primary unit types, recipe and technique, and one that is not primary, cook. Each recipe has a closed
 filter, cuisine, and each technique another, level. With four primary units, every one of them is in a top 10.
 One more mapping has the recipe as its one primary type and a filter argument named `type`, whose values are courses.
 
-The name of the type argument is read from the specs: it is the one argument get_unit takes that get_recipe, the get tool
-of the same cookbook with one primary type, does not (ledger ruling).
+The name of the type argument is read from the tool specs, so the tests pin no name for it: it is the one argument
+get_unit takes that get_recipe, the get tool of the same cookbook with one primary type, does not.
 """
 
 import json

@@ -1,5 +1,5 @@
 """What the tests of the metaschema download and of a missing metaschema share: a stand-in for the internet at
-`urllib.request.urlopen`, the third-party boundary, and home directories of a test's own (generalization spec, Addendum 2).
+`urllib.request.urlopen`, the third-party boundary, and home directories of a test's own.
 
 The directory of this machine is filled, as the command leaves it, and is only ever read: a test that needs it empty,
 partly filled or changed works on a copy. A file the product does not edit is, in that directory, the published file, so

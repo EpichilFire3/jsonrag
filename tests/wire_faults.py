@@ -1,5 +1,5 @@
 """The loopback wire-fault endpoint shared by the remote-client tests: the embedder's transport-fault retries
-(tests/remote/test_transport_fault_retries.py) and the pinned stage 2b calls (tests/remote/test_pinned_call_retries.py).
+(tests/remote/test_transport_fault_retries.py) and the pinned calls' (tests/remote/test_pinned_call_retries.py).
 
 The provider stub in tests/conftest.py always answers whole, so a test that needs a fault on the wire scripts this
 endpoint instead. It takes the next scripted action for each connection it accepts, counts each connection as one

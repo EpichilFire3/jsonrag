@@ -1,5 +1,5 @@
 """The middleware that makes an agent of a built retriever: the messages the model receives, the retrieval gate, and the
-reply it reads (MVP spec, Behaviour 1 to 6, 8, 9 and 13, Failure 38, 39, 40, 42 and 49, Addendum 1 requirements 56 and 59).
+reply it reads.
 
 The tools and their limit are in test_langchain_middleware_tools.py.
 """
@@ -356,7 +356,7 @@ def test_final_reply_of_blocks_is_read_by_its_text():
 
 
 def test_empty_final_reply_gives_no_object():
-    # The spec names the labels of a reply without an object, and not which of them an empty text gets.
+    # Any of the labels of a reply without an object will do for an empty text.
     model = ScriptedChatModel(replies=[AIMessage("")])
     state = run_sync(build_agent(model, ReefRetriever(), reply_key="requests"), [("user", "Walls?")])
     assert (state["jsonrag_reply"], state["jsonrag_reading"] in {"no reply", "prose only", "unparseable"}) == (

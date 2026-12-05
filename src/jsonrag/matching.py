@@ -42,7 +42,8 @@ _WORDS = re.compile(r"(?u)\b\w\w+\b").findall
 
 def split_words(text: str) -> list[str]:
     """What split_identifiers gives, one call at a time without the tokenizer's per-call cost: the leaf table splits
-    every key and value of a document, and bm25s.tokenize takes over 100 microseconds a call."""
+    every key and value of a document and the bm25-ident index every view text, and bm25s.tokenize takes over 100
+    microseconds a call."""
     return [word for word in _WORDS(_IDENTIFIER_BOUNDARY.sub(" ", text).lower()) if word not in _STOPWORDS]
 
 

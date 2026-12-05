@@ -1,7 +1,6 @@
 """A Postman request item whose `request` is a plain URL string keeps that string in its renders while the shipped
-Postman mapping gives requests their nearest ancestor's auth (generalization spec, Behaviour 25: "a unit without its own
-value takes the one of its nearest ancestor that has it. The Postman mapping uses nearest for `auth`"; Postman 2.1
-allows `request` to be a plain URL string). Regression test for ticket #139's fix of the render of such an item.
+Postman mapping gives requests their nearest ancestor's auth. Postman 2.1 allows `request` to be a plain URL string,
+which has no members an inherited auth could stand beside.
 
 The Postman metaschema is not in the repository, so the retriever is bound to a permissive one with the mapping file the
 package ships. The collection's auth holds a word found nowhere else, so a request's text shows that it carries it.

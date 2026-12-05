@@ -1,9 +1,9 @@
-"""The adapter guide, docs/ADAPTERS.md, names the download command and the metaschemas' licence, in place of the notice the
-package carried (generalization spec, Addendum 2, Behaviour 50 and the constraint on the licence field; ticket criterion 6).
+"""The adapter guide, docs/ADAPTERS.md, names the command that downloads the metaschemas, each metaschema,
+and the Apache 2.0 licence.
 
-No source gives the guide's words, so only markers are read, in any case: the command's module, each metaschema the spec
-lists, and the licence and the publisher the old notice had to name. Which address and licence stand beside which metaschema
-has no marker, and is read by the reviewers.
+The guide is free to choose its words, so only markers are read, in any case: the command's module, the name and
+version of each metaschema, and the licence. Which address and licence stand beside which metaschema
+has no marker, and is not read.
 """
 
 import re

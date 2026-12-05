@@ -1,5 +1,4 @@
-"""Pause records and resume (.epf3/spec/p3-agent-card.md, requirements 46 and 47, and the Pause and resume data
-flow; Addendum 1, requirement 70; ticket #99 criteria 1 and 7; the user's rulings on #99).
+"""Pause records and resume.
 
 A paused run records its reason and the stage it paused in, keeps every row, and keeps the stage's elapsed time. On
 resume after a wall-clock pause the stage's limit is re-projected from the measured pace of its rows so far: rows left

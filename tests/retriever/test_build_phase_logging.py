@@ -1,8 +1,8 @@
-"""A build logs how long each of its phases took, at DEBUG through the standard logging module, and prints nothing
-(core-promotion spec, Technical constraints).
+"""A build logs how long each of its phases took, at DEBUG through the standard logging module, and prints nothing.
 
-A duration line is "<phase> in <seconds> s". The spec names no phase and counts none, so the tests ask for none by name:
-one line per phase, and at least six of them, a floor set for this suite. They read no duration's size.
+A duration line is "<phase> in <seconds> s". The names and the number of the phases are no promise to a caller, so the
+tests ask for none by name: one line per phase, and at least six of them, a floor set for this suite. They read no
+duration's size.
 """
 
 import json

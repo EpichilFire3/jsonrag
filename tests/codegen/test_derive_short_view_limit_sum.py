@@ -1,6 +1,5 @@
-"""The parts of a derived short view are cut so that the whole is at most 64 tokens (generalization spec, Behaviour 6:
-"one short view: the name, then keys with their values ... cut at 64 tokens"; ticket criterion 5: "one short view of at
-most 64 tokens").
+"""A derived short view is the name, then keys with their values, and its parts are cut so that the whole is at most 64
+tokens.
 
 Each unit holds a short code, which is the display name (it is the declared string whose values are the most distinct:
 every unit has its own code, while each of the other keys takes one of two values), and three wide string keys, each a

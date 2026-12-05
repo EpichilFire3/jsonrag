@@ -1,7 +1,7 @@
-"""`load` refuses a stale file naming what differs, and a damaged one naming the part, and never builds (MVP spec,
-Behaviour 20, Failure 45; Technical constraints: no code of the file runs and no part is a pickle).
+"""`load` refuses a stale file naming what differs, and a damaged one naming the part, and never builds. No code of the
+file runs, so a pickle in place of a part is refused unread.
 
-The spec fixes what a refusal names and not its wording, so a case looks for the name alone, in any case, in the message
+What a refusal names is fixed and its wording is not, so a case looks for the name alone, in any case, in the message
 with the file's own path taken out. Each refusal is raised with an embedder that records its calls, which a build would
 make. The files are copies of one saved build, each with one thing changed.
 """
@@ -79,7 +79,7 @@ def test_file_of_another_format_version_is_refused_naming_the_format(saved, copy
 
 
 def test_file_of_another_jsonrag_version_is_refused_naming_it(saved, copy, refuse):
-    # "compared exactly while the version is below 1.0": a post-release of the same version differs.
+    # Versions are compared exactly while the version is below 1.0: a post-release of the same version differs.
     installed = read_manifest(saved)["jsonrag_version"]
     assert names(refuse(change_manifest(saved, copy, jsonrag_version=f"{installed}.post1")), "jsonrag")
 

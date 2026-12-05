@@ -1,8 +1,8 @@
-"""The tests of the three finished experiments, phases 1 to 3, are in one zip archive outside the experiment directories and no
-longer in the test tree (.epf3/spec/mvp.md, Behaviour 34; ticket criterion 1).
+"""The tests of the three finished experiments, phases 1 to 3, are in one zip archive outside the experiment
+directories and not in the test tree.
 
-An experiment's tests were the directory of the test tree named as its package is: p1_retrieval, p2_assembly, p3_<name>. The
-note's words are given nowhere, so what is read is the archive's name, a word for unpacking and the runner."""
+An experiment's tests are in a directory named as its package is: p1_retrieval, p2_assembly, p3_<name>. The note beside
+the archive is free to choose its words, so what is read is the archive's name, a word for unpacking and the runner."""
 
 import re
 import zipfile

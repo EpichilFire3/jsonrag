@@ -1,4 +1,4 @@
-"""Shared by the rule-tier filter tests (.spec/p1-retrieval-build.md, Behaviour 7 and 8, Failure 16).
+"""Shared by the tests of the rule-tier filter, which reads a filter from the query text by rules alone.
 
 The filter is p1_retrieval.filters.RuleFilter over one query scope: the unit graphs of the scope's
 documents and the hits of the candidates retrieval ranks, hit i being candidate i. Each graph is built
@@ -8,7 +8,7 @@ records, the way the scorer's attribution tests build them: a leaf segment, an o
 window-512 chunk all reach the filter as a hit with its covered pointers.
 
 A hit attributes to an operation when one of its covered pointers lies inside the operation's own
-subtree, /paths/<path>/<method> (the scorer's rule, orchestrator ruling R2). A pointer under
+subtree, /paths/<path>/<method>, the rule the scorer attributes hits by. A pointer under
 /components, under a path item's parameters, under /info or under the root /tags attributes to none,
 so its hit is never excluded. No pointer below is an ancestor of an operation, so no case rests on how
 an ancestor pointer attributes.
@@ -182,9 +182,9 @@ def make_filter(documents, hits):
 
 
 def extracted_values(selection):
-    """The values of a selection's extracted constraints, each as text in lower case, sorted. The spec
-    names the method, tag or enum value an extracted filter holds, but neither the key a constraint
-    files it under nor the case of a method, so neither is read."""
+    """The values of a selection's extracted constraints, each as text in lower case, sorted. What
+    matters is the method, tag or enum value an extracted filter holds, not the key a constraint files
+    it under or the case of a method, so neither is read."""
     return sorted(str(constraint.value).casefold() for constraint in selection.extracted)
 
 

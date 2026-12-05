@@ -1,20 +1,19 @@
 """The rule tier extracts a filter from the query text: HTTP method words, tag names, enum values present
-in the index and path fragments (.spec/p1-retrieval-build.md, Behaviour 7; ticket criteria 1, 3 and 8).
-The query's record, a p1_retrieval.filters.Selection, says what was extracted (ticket, What to build).
+in the index and path fragments. The query's record, a p1_retrieval.filters.Selection, says what was
+extracted.
 
 The scope is the pets document and its nine segments (conftest.py). Every query below was checked by
 hand against that document: its other words are no method, tag, enum value or path of it.
 
-An extracted constraint is read by its value alone, in lower case (extracted_values in conftest.py): the
-spec names the method, tag or enum value an extracted filter holds, but neither the key a constraint
-files it under nor the case of a method. A constraint under a wrong key still fails the candidate tests,
-because it admits no operation.
+An extracted constraint is read by its value alone, in lower case (extracted_values in conftest.py): what
+matters here is the method, tag or enum value an extracted filter holds, not the key a constraint files it
+under or the case of a method. A constraint under a wrong key still fails the candidate tests, because it
+admits no operation.
 
 Matching ignores case and takes whole words only, so a value inside a longer word is not named; and
 extraction names only values some operation of the scope holds, so a method no operation has, a tag only
-the root declares and an enum value only a component schema holds are not extracted (orchestrator
-ruling R20b and R20c). A path fragment matches whole path segments, so "/pet" is no fragment of "/pets"
-(R11c).
+the root declares and an enum value only a component schema holds are not extracted. A path fragment
+matches whole path segments, so "/pet" is no fragment of "/pets".
 """
 
 import pytest

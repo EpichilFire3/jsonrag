@@ -1,4 +1,4 @@
-"""The one place a remote embedder or LLM client is constructed for a run (spec requirement 22): every
+"""The one place a remote embedder or LLM client is constructed for a run: every
 client passes the routing guard and writes to the run's cost log."""
 
 import time
@@ -131,7 +131,7 @@ class _CreditReply(BaseModel):
 
 
 class ChatClient:
-    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends stage 2b's fixed settings,
+    """An OpenAI-compatible /chat/completions endpoint. A pinned client sends the fixed settings of pinned.py,
     retries a transient failure up to 8 attempts, fails any other error status at once, answers a repeated
     request from its cache, and raises RunPaused when a call uses all its attempts."""
 
@@ -247,35 +247,40 @@ class ChatClient:
         if self._pin and self._is_provider_strict and reply.provider != self._pin.provider:
             raise OffPinProvider(self._model, self._pin.provider, reply.provider)
         self.output_tokens = reply.usage.completion_tokens if reply.usage else None
-        usage = reply.usage
-        completion = Completion(
-            content=reply.choices[0].message.content or "",
-            tool_calls=tuple(
-                ToolCall(id=call.id, name=call.function.name, arguments=call.function.arguments)
-                for call in reply.choices[0].message.tool_calls or ()
-            ),
-            model=reply.model,
-            provider=reply.provider,
-            usage=None
-            if usage is None
-            else Usage(
-                prompt_tokens=usage.prompt_tokens,
-                output_tokens=usage.completion_tokens,
-                reasoning_tokens=usage.completion_tokens_details.reasoning_tokens
-                if usage.completion_tokens_details
-                else None,
-                cost=usage.cost,
-            ),
-            finish_reason=reply.choices[0].finish_reason,
-            sent_at=sent_at,
-            duration_seconds=time.monotonic() - started,
-            attempts=attempts,
-        )
+        completion = _write_completion(reply, sent_at, time.monotonic() - started, attempts)
         if self._cache:
             self._cache.put(self._url, body, completion, tag)
         if held is not None:
             raise held
         return completion
+
+
+def _write_completion(reply: _Completion, sent_at: str, duration_seconds: float, attempts: int) -> Completion:
+    """The reply's first choice, with its usage and when and how long it took to get."""
+    usage = reply.usage
+    return Completion(
+        content=reply.choices[0].message.content or "",
+        tool_calls=tuple(
+            ToolCall(id=call.id, name=call.function.name, arguments=call.function.arguments)
+            for call in reply.choices[0].message.tool_calls or ()
+        ),
+        model=reply.model,
+        provider=reply.provider,
+        usage=None
+        if usage is None
+        else Usage(
+            prompt_tokens=usage.prompt_tokens,
+            output_tokens=usage.completion_tokens,
+            reasoning_tokens=usage.completion_tokens_details.reasoning_tokens
+            if usage.completion_tokens_details
+            else None,
+            cost=usage.cost,
+        ),
+        finish_reason=reply.choices[0].finish_reason,
+        sent_at=sent_at,
+        duration_seconds=duration_seconds,
+        attempts=attempts,
+    )
 
 
 def read_credit(base_url: str, api_key: str) -> float:
@@ -396,7 +401,7 @@ class ClientFactory:
         is_agent: bool = False,
         pin: Pin | None = None,
     ) -> ChatClient:
-        """A stage 2b client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
+        """A client for one of the pinned models, reached through OpenRouter. on_attempt is called as each
         attempt of a call starts and ends. An agent client sends max_tokens 4,096 and refuses a reply from any other
         provider than the pin's. `pin` overrides the model's entry in PINS for a phase that pins it elsewhere."""
         pin = pin or PINS[model]

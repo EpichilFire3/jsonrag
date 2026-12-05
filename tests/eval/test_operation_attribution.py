@@ -1,11 +1,11 @@
 """The scorer alone maps covered pointers to operations: a pointer attributes to operation X only when it
 lies inside X's own subtree, /paths/<path>/<method>. A pointer under /components (Swagger 2.0:
 /definitions, /parameters, /responses) attributes to no operation, however many operations reference it,
-and so does a pointer under /paths/<path>/parameters (.spec/p1-harness-core.md, requirement 20; ticket
-criteria 1 and 2). The hits are hand-built, including a window straddling two operations (requirement 31).
+and so does a pointer under /paths/<path>/parameters. The hits are hand-built, including a window
+straddling two operations.
 
-An operation is identified by (document file, METHOD, path) (requirement 21). Every hit here comes from
-the operation's own file, so only the pointers decide.
+An operation is identified by (document file, METHOD, path). Every hit here comes from the operation's own
+file, so only the pointers decide.
 """
 
 import pytest

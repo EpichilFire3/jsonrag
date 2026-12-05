@@ -1,5 +1,5 @@
 """Where a place allows several forms told apart by a constant, a value is validated against the form its constant
-names, and the verdict is the one the full check gives (generalization spec, behaviour 18).
+names, and the verdict is the one the full check gives.
 
 A step is a timer or a note, told apart by `kind`; each form requires its constant. The expected verdicts are those of
 a full JSON Schema check of the step's oneOf, worked out by hand.

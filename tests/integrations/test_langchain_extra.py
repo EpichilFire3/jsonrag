@@ -1,5 +1,5 @@
-"""The extra `jsonrag[langchain]`: what it requires, and that LangChain is loaded by the integration alone (MVP spec,
-Behaviour 10 and 14; the extra is the ticket's).
+"""The extra `jsonrag[langchain]`: what it requires, and that LangChain is loaded by the integration alone, so the
+package imports without it.
 """
 
 import re

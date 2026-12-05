@@ -1,5 +1,5 @@
 """A recipe-book metaschema whose places fail in the ways the refusal and fix tests need; the class codegen writes for
-it is the `book_class` fixture of conftest.py (generalization spec, behaviour 15 to 18, failure 37).
+it is the `book_class` fixture of conftest.py.
 
 Nothing here is an OpenAPI or Postman fact. The pantry's items carry an optional `type` with four allowed values, the
 shape of a Postman variable; the other places give a list item, a required key, a list at its minimum and an object

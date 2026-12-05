@@ -1,5 +1,4 @@
-"""The free run-start checks (.epf3/spec/p3-agent-card.md, requirements 41 and 51, and the Run start data flow;
-ticket #99 criteria 5 and 6).
+"""The free run-start checks.
 
 After the preflight, corpus verification passes, the OpenRouter balance is at least the cap, and the drift check
 passes; any failed run-start check prevents the first paid call. The drift check is itself the first spend (its

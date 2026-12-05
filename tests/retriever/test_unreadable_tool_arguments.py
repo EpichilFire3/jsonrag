@@ -1,6 +1,6 @@
-"""Arguments past what a parser or a 64-bit number can hold are answered with an error, never an exception (core-promotion
-spec, requirement 25, and the contract of call_tool). Other arguments that cannot be read are in
-test_schema_tool_calls.py and test_measured_tool_parity.py.
+"""Arguments past what a parser or a 64-bit number can hold are answered with an error, never an exception: call_tool
+returns a text and whether it is an error. Other arguments that cannot be read are in test_schema_tool_calls.py and
+test_measured_tool_parity.py.
 """
 
 import json

@@ -1,5 +1,5 @@
 """The local embedder and the file embedding cache pass the embedder and embedding cache conformance
-suites PHC-01 ships (.spec/p1-harness-core.md, requirements 14 and 18; ticket criterion 7).
+suites in jsonrag.conformance.
 
 The cache suite opens the store through the factory it is given; every open here is the same
 directory, so what one open puts another can read.

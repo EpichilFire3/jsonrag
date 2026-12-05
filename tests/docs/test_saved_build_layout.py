@@ -1,6 +1,6 @@
-"""The architecture document describes the parts of a saved build and their layout (MVP spec, Behaviour 18).
+"""The architecture document describes the parts of a saved build and their layout.
 
-The spec fixes no wording, so the markers are the names the parts have inside the zip."""
+The document is free to choose its words, so the markers are the names the parts have inside the zip."""
 
 from pathlib import Path
 

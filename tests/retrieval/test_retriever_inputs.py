@@ -1,7 +1,6 @@
 """Each retriever takes the explicit filters, the extracted filters and the candidate set as inputs
-and honours them before ranking (.spec/p1-retrieval-build.md, Behaviour 6; ticket, What to build): a
-segment the candidate set or a filter excludes is never returned (ticket criterion 7). The retriever
-contract returns "the best k candidates meeting every constraint, best first"
+and honours them before ranking: a segment the candidate set or a filter excludes is never returned.
+The retriever contract returns "the best k candidates meeting every constraint, best first"
 (jsonrag.provisional.Retriever). An exact constraint compares type and value, so True is not 1; a
 prefix constraint matches whole path segments, so "/pets" admits "/pets" and "/pets/{petId}/refunds"
 and not "/petstore" (p1_retrieval.constraints.admits).
@@ -77,8 +76,8 @@ GET = Constraint(key="method", value="GET", match="exact")
 UNDER_PETS = Constraint(key="path", value="/pets", match="prefix")
 
 
-# The spec names no interaction between a retriever level and an input, so each level appears in a case
-# and each input case appears once, never every level on every input.
+# The inputs mean the same to every retriever level, so each level appears in a case and each input case
+# appears once, never every level on every input.
 @pytest.mark.parametrize(
     ("retriever_level", "candidates", "explicit", "extracted", "admitted"),
     paired(

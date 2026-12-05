@@ -1,7 +1,7 @@
 """The search tool's answer is at most 8,000 o200k_base tokens: whole hits in their order, then a line that counts the hits
-left out (core-promotion spec, requirement 76).
+left out.
 
-No source gives the layout of the answer, so a hit is found by the word that ends its description, and a count by its
+The tests pin no layout of the answer, so a hit is found by the word that ends its description, and a count by its
 number. A text of n words of "hello" is n tokens. No path, word or key here has a digit or the word the last line must
 hold.
 """

@@ -1,6 +1,6 @@
 """Computed answers: 100 questions each for SBOM, SARIF and CRDs, asked of the shipped mappings through search, aggregate
-and list_values, over lookup, filter, count, group, percentile and links where the format has them (generalization spec,
-Behaviour 30; ticket #139 criterion 4). It passes when every answer is right.
+and list_values, over lookup, filter, count, group, percentile and links where the format has them. It passes when every
+answer is right.
 
 The gold is computed from the raw files by computed_answer_gold.py, which imports nothing of the product. The documents
 are the two SBOMs (50 questions each), the two SARIF logs (100 over both: sarif_cwe.json is a taxonomy-only log, asked
@@ -42,7 +42,7 @@ from jsonrag.search_arguments import SearchRefused
 pytestmark = pytest.mark.realdata
 
 KINDS_WITH_LINKS = {"lookup", "filter", "count", "group", "percentile", "links"}
-# The CRD format has no references between units (Behaviour 30: "links where the format has them").
+# The CRD format has no references between units, so no links question is asked of it.
 CRD_KINDS = {"lookup", "filter", "count", "group", "percentile"}
 
 

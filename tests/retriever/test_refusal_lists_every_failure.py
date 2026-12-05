@@ -1,5 +1,5 @@
-"""A refusal for the metaschema holds every failure left after the two coercions of today, which still run without
-approval (generalization spec, behaviour 15; one of the four OpenAPI results that change on purpose).
+"""A refusal for the metaschema holds every failure left after the two coercions, which run without approval: a value
+that converts losslessly is converted and a stray key is omitted.
 """
 
 import json

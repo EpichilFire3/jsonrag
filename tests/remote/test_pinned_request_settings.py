@@ -1,5 +1,4 @@
-"""What every stage 2b request carries (.spec/p2-assembly-card.md, Behaviour 18 and Technical constraints;
-ticket #64 criteria 1 to 3): temperature 0, seed 20261109, max_tokens 1,024, usage reporting and no
+"""What every pinned request carries: temperature 0, seed 20261109, max_tokens 1,024, usage reporting and no
 response_format; OpenRouter routing that names the model's one endpoint with fallbacks off, required
 parameters on and data collection denied; reasoning disabled for DeepSeek and Gemma and set to low effort for
 gpt-oss-20b.
@@ -7,8 +6,8 @@ gpt-oss-20b.
 Each test builds a pinned client through the client factory for an open workload, points it at the provider
 stub, makes one call, and reads the JSON body as it reached the stub. The stub's reply names the requested
 model and the provider OpenRouter reports for its pinned endpoint, so nothing in the reply disagrees with the
-pin. The usage and reasoning field shapes are OpenRouter's documented request fields (ledger rulings 1 and 2);
-the endpoint is matched by the provider's name, since the spec gives names, not slugs (ruling 3).
+pin. The usage and reasoning field shapes are OpenRouter's documented request fields; the endpoint is matched by
+the provider's name inside the routing entry, not by an exact slug.
 """
 
 import json

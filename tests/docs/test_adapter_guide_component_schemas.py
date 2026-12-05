@@ -1,9 +1,8 @@
-"""The adapter guide states, under the primary unit types, the case where component schemas hold the best score
-(generalization spec, Addendum 1, requirement 47): "The adapter guide states it under the primary unit types, as a case
-where the rule is wrong, with how to tell and the alternative." The measured count is "13 of 24 single OpenAPI 3.0
-specs".
+"""The adapter guide states, under the primary unit types, the case where component schemas hold the best score: a case
+where the rule is wrong, with how to tell and the alternative. It held for 13 of the 24 single OpenAPI 3.0 specs
+measured.
 
-No source gives the guide's sentences, so only markers are read, in any case: the words component schemas, the count
+The guide is free to choose its sentences, so only markers are read, in any case: the words component schemas, the count
 13 of 24, OpenAPI 3.0, wrong, how to tell (or the guide's own label "Tell:") and the alternative. "Under the primary
 unit types" is a place in the guide, not a heading level: the guide's field entry whose bold label names
 `primary_unit_type`, a bold paragraph under "The mapping's fields, judged". It is read from that label up to the next

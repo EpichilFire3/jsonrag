@@ -410,7 +410,7 @@ class Searcher:
         self.source = source
         self.table = source.table
         self.vocabulary = vocabulary or source.table
-        # The primary units under each unit that holds some, in document order (requirement 55).
+        # The primary units under each unit that holds some, in document order.
         self.holds: dict[str, list[str]] = {}
         for pointer in source.primary:
             parent = source.units[pointer].parent
@@ -772,8 +772,7 @@ class _Pruner:
 
 
 def _prepare_cut(text: str) -> tuple[int, Callable[[int], str]]:
-    """The string's tokens, and the function that gives its first `keep` tokens and a marker with the number cut, as
-    requirement 46 writes it."""
+    """The string's tokens, and the function that gives its first `keep` tokens and a marker with the number cut."""
     encoding = load_encoding()
     tokens = encoding.encode_ordinary(text)
     starts = encoding.decode_with_offsets(tokens)[1]

@@ -1,5 +1,5 @@
-"""A refusal quotes the value the author wrote, and a string that only looks like the type expected is not converted
-(core-promotion spec, requirements 83 and 87). The messages are jsonschema's.
+"""A refusal quotes the value the author wrote, and a string that only looks like the type expected is not converted.
+The messages are jsonschema's.
 """
 
 import json

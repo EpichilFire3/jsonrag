@@ -1,6 +1,5 @@
-"""What every stage 2b request carries: the one endpoint each model is pinned to, the fixed sampling
-settings, the on-disk response cache a paused run resumes from, and the pause itself. Spec requirements
-18 and 35 to 39."""
+"""What every pinned request carries: the one endpoint each model is pinned to, the fixed sampling settings (with a
+larger reply cap for the agent loop), the on-disk response cache a paused run resumes from, and the pause itself."""
 
 import fcntl
 import gzip
@@ -24,7 +23,7 @@ ALSO_RETRIED_STATUSES = frozenset({408, 409, 425})
 BACKOFF_SECONDS = 5.0
 MAX_BACKOFF_SECONDS = 120.0
 # One attempt's wall clock, from the request to the last byte of its reply. Phase 0's calls answered in seconds, so
-# five minutes only ever ends an attempt that has stopped answering (requirement 71); it is then a transport error.
+# five minutes only ever ends an attempt that has stopped answering; it is then a transport error.
 ATTEMPT_DEADLINE_SECONDS = 300.0
 SETTINGS: dict[str, JsonValue] = {
     "temperature": 0,
@@ -32,7 +31,7 @@ SETTINGS: dict[str, JsonValue] = {
     "max_tokens": 1024,
     "usage": {"include": True},
 }
-# P2's 1,024 cut off 41 replies, so the agent loop (P3-agent spec, requirement 3) sends 4,096.
+# P2's 1,024 cut off 41 replies, so the agent loop sends 4,096.
 AGENT_SETTINGS: dict[str, JsonValue] = SETTINGS | {"max_tokens": 4096}
 
 
@@ -73,9 +72,9 @@ class RunPaused(PausedRun):
 
 
 class ToolCallRejected(Exception):
-    """The pinned provider refused to return the model's reply because the tool call it wrote does not parse (P3 card
-    Addendum 8). It is the model's own output, not an outage, so an agent task ends on it with a failed row rather than
-    pausing the run; only a call that failed this way on every attempt is rejected."""
+    """The pinned provider refused to return the model's reply because the tool call it wrote does not parse. It is
+    the model's own output, not an outage, so an agent task ends on it with a failed row rather than pausing the run;
+    only a call that failed this way on every attempt is rejected."""
 
     def __init__(self, model: str, provider: str, cause: Exception):
         super().__init__(f"{model} on {provider} rejected the model's tool call: {cause}")
@@ -87,8 +86,8 @@ class ToolCallRejected(Exception):
 # not JSON (seen from Groq as HTTP 502 "Upstream error from Groq: Failed to parse tool call arguments as JSON",
 # 2026-11-29), and Groq's other server-side tool-call checks (arguments off the schema, a tool not in the request).
 # Crusoe refuses a turn whose history carries back a call whose arguments are not JSON (HTTP 400 "Assistant tool call
-# function.arguments must be valid JSON.", 2026-11-29). The agent loop wraps such a call before it goes back
-# (P3 card Addendum 10), so this is the last resort if a provider still refuses one.
+# function.arguments must be valid JSON.", 2026-11-29). The agent loop wraps such a call before it goes back,
+# so this is the last resort if a provider still refuses one.
 TOOL_CALL_REJECTIONS = (
     "Failed to parse tool call arguments as JSON",
     "tool call validation failed",
@@ -157,7 +156,7 @@ class ResponseCache:
     `directory` holds the cache as JSON Lines: response_cache.jsonl, one line appended per reply as it is accepted, and
     response_cache.jsonl.gz, those lines packed when a run ends (`pack`). Both are read, and so are the one-file-per-reply
     entries (<key>.json) an older cache wrote. `seeds` are other caches' packs or logs, read and never written, so a
-    re-run replays another run's replies (P3 Addendum 11). A run is one process calling in sequence; each append also
+    re-run replays another run's replies. A run is one process calling in sequence; each append also
     takes an exclusive lock on the log, so a second process on the same cache cannot interleave a line. A line a crash
     cut short is dropped when the cache opens, so the next append starts a line of its own and no half entry is
     trusted."""

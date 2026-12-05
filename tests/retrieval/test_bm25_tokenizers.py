@@ -1,14 +1,14 @@
-"""The two BM25 tokenizers (.spec/p1-retrieval-build.md, Behaviour 6). bm25-default keeps the
-library's default tokenizer, the naive floor: lower-case word runs of two or more characters, English
-stopwords dropped. bm25-ident's identifier tokenizer cuts camelCase, snake_case, kebab-case and path
-segments into word parts (ticket criterion 1) and then applies exactly those default rules, so the two
-differ only in identifier splitting: by is a stopword and x is under the minimum length, and both
-tokenizers drop them (p1_retrieval.retrievers.tokenize_default and split_identifiers). An acronym
+"""The two BM25 tokenizers. bm25-default keeps the library's default tokenizer, the naive floor:
+lower-case word runs of two or more characters, English stopwords dropped. bm25-ident's identifier
+tokenizer cuts camelCase, snake_case, kebab-case and path segments into word parts and then applies
+exactly those default rules, so the two differ only in identifier splitting: by is a stopword and x is
+under the minimum length, and both tokenizers drop them
+(p1_retrieval.retrievers.tokenize_default and split_identifiers). An acronym
 stays whole only before a bare plural s (an s not followed by a lower-case letter), so IDs, URLs and
 APIs stay whole; otherwise it is cut from the following capitalised word, two-letter words included,
 so HTTPServer gives http and server and getUserIDByName gives id and by, by then dropped.
 
-Tokens are compared as sorted lists: the spec states no token order, and BM25 reads a bag of words.
+Tokens are compared as sorted lists: BM25 reads a bag of words, so their order carries no meaning.
 """
 
 import pytest

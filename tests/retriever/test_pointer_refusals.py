@@ -1,5 +1,5 @@
-"""get and expand refuse a pointer that names no node and a negative depth, naming the argument (core-promotion spec,
-requirements 41 and 75). An empty result would read as "nothing there".
+"""get and expand refuse a pointer that names no node and a negative depth, naming the argument. An empty result would
+read as "nothing there".
 """
 
 import json

@@ -1,9 +1,8 @@
 """The package holds no metaschema written by a third party; the downloaded ones are complete without the network, and the
-modified schema-base says where it differs from the published file (generalization spec, Behaviour 50 to 52; core-promotion
-spec, requirements 2, 61 and 73).
+modified schema-base says where it differs from the published file.
 
-The downloaded files are read from the directory the download command fills, as every shipped class reads them. The notice
-of the sources and licences is the adapter guide's (Addendum 2), so no NOTICE file is read here.
+The downloaded files are read from the directory the download command fills, as every shipped class reads them. The
+adapter guide holds the notice of the sources and licences, so no NOTICE file is read here.
 """
 
 import hashlib
@@ -17,7 +16,7 @@ from metaschema_homes import OAS_3_1_BASE, PUBLISHED_SCHEMA_BASE
 from jsonrag.metaschema_files import FILES, metaschema_directory
 
 OAS_3_1_FILES = ("oas-3.1-schema-base.json", "oas-3.1-schema.json", "oas-3.1-dialect.json", "oas-3.1-meta.json")
-# Metaschemas the package bundled before they were downloaded, by the $id (id in draft 4) each states.
+# Published metaschemas the package must not hold, by the $id (id in draft 4) each states.
 ONCE_BUNDLED = {
     "http://swagger.io/v2/schema.json",
     "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
@@ -70,7 +69,7 @@ def test_package_holds_no_metaschema_written_by_a_third_party(package_directory)
     ],
 )
 def test_file_the_command_made_is_byte_identical_to_the_one_the_package_bundled(name, sha256):
-    # Behaviour 51. Each sha256 is of the file in the package at the commit before this addendum's work.
+    # Each sha256 is of the copy the package once bundled: a downloaded file must hold the same rules, byte for byte.
     assert hashlib.sha256((metaschema_directory() / name).read_bytes()).hexdigest() == sha256
 
 

@@ -1,7 +1,7 @@
-"""Direct search refuses what it cannot honour, naming the argument and what search options allow (core-promotion spec,
-requirements 41, 54, 60, 62, 63 and 69). An empty result would read as "nothing there".
+"""Direct search refuses what it cannot honour, naming the argument and what search options allow. An empty result would
+read as "nothing there".
 
-The spec gives closeness no measure, so DEPOT has five keys and five values one character from the one asked for, and
+The tests pin no measure of closeness, so DEPOT has five keys and five values one character from the one asked for, and
 others that share nothing with it.
 """
 

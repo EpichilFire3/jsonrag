@@ -1,8 +1,7 @@
-"""What stops codegen, what the error names, and that nothing is written when it stops (core-promotion spec,
-requirements 1, 30, 43, 72 and 74, failure 33).
+"""What stops codegen, what the error names, and that nothing is written when it stops.
 
 Every refused manifest lists a valid entry before the broken one, so codegen that writes as it reads leaves a file
-behind. The spec fixes what an error names and not its wording, so a message is searched for the entry and for the
+behind. What an error names matters and its wording does not, so a message is searched for the entry and for the
 failing part, by name, by location or as the failing text itself.
 """
 

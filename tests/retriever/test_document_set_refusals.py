@@ -1,5 +1,4 @@
-"""What a set of documents refuses, and with which error (generalization spec, Failure 35, 36, 37, 41 and 42, the size
-rule of Behaviour 13, and Behaviour 15 to 17 over a set).
+"""What a set of documents refuses, and with which error.
 
 A broken recognised document, a file that does not parse and a document over a limit refuse the whole set, naming it;
 a set with nothing recognised, a name given twice and an empty list raise too. On a set, a pointer names its document.
@@ -65,7 +64,7 @@ def test_name_the_set_does_not_hold_lists_the_five_closest_names(specs):
     documents = [write_document(name, describe("Pets", "/pets", "adoption desk")) for name in close]
     documents.append(write_document("zebra-inventory-archive.json", describe("Zebras", "/zebras", "stable desk")))
     retriever = OpenAPI30Retriever(documents)
-    # Failure 41: the error carries the five closest names, so the closest of them is in it whatever its wording.
+    # The error carries the five closest names, so the closest of them is in it whatever its wording.
     with pytest.raises(ValueError, match=re.escape("specs/pets1.json")) as refusal:
         retriever.get("specs/pets.json#/paths/~1pets/get")
     message = str(refusal.value)
@@ -103,7 +102,7 @@ def test_set_with_no_recognised_document_is_refused_with_each_value_found(specs,
 )
 def test_unrecognised_document_alone_is_refused(specs, pets_retriever, give):
     document = give(OTHER_KIND)
-    # The spec states the refusal for a document alone, and no wording for it.
+    # A document alone is refused where a set would skip it; the wording of the refusal is left free.
     with pytest.raises(DocumentRefused):
         pets_retriever(document)
 
@@ -115,7 +114,7 @@ def test_same_path_given_twice_raises_naming_it(specs):
 
 
 def test_empty_list_raises_value_error():
-    # Failure 36 says only "An empty list raises an error", no wording: the match asks only for a message that says something.
+    # The wording of the error is left free: the match asks only for a message that says something.
     with pytest.raises(ValueError, match=r"\S"):
         OpenAPI30Retriever([])
 
@@ -253,7 +252,7 @@ def test_first_document_of_a_stream_at_or_under_the_byte_limit_builds(specs, fir
     first = json.dumps(describe("Pets", "/pets", "adoption desk")).encode()
     second = json.dumps(describe("Orders", "/orders", "shipping desk")).encode()
     # The first document is first_size bytes counting its trailing newline; a document of exactly max_bytes is
-    # accepted alone, and Failure 42 gives each document of a stream the limit, not the file.
+    # accepted alone, and the limit is for each document of a stream, not for the file.
     stream = write_bytes("pair.yaml", first.ljust(first_size - 1) + b"\n---\n" + second + b"\n")
     hits = OpenAPI30Retriever(stream, max_bytes=600).search("desk")
     assert {hit.pointer.rpartition("#")[2] for hit in hits} == {"/paths/~1pets/get", "/paths/~1orders/get"}
@@ -283,7 +282,7 @@ def test_tool_call_on_a_set_with_a_pointer_of_no_document_gives_the_error_the_me
     retriever = OpenAPI30Retriever(write_pair())
     with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")) as refusal:
         getattr(retriever, tool)(pointer)
-    # Failure 41 for the call a tool wraps: an answer with is_error set, worded as the method words its error.
+    # A tool call does not raise: it gives an answer with is_error set, worded as the method words its error.
     answer = retriever.call_tool(tool, {"pointer": pointer}, measured=False, schema=True)
     assert tuple(answer) == (str(refusal.value), True)
 
@@ -291,7 +290,7 @@ def test_tool_call_on_a_set_with_a_pointer_of_no_document_gives_the_error_the_me
 def describe_undecided(title, path, summary, deprecated):
     """A document whose operation says `deprecated` with a text no boolean converts from losslessly.
 
-    `deprecated` is optional, so omitting it removes the failure and adds none: Behaviour 16 proposes that fix.
+    `deprecated` is optional, so omitting it removes the failure and adds none: that is the fix the refusal proposes.
     """
     document = describe(title, path, summary)
     document["paths"][path]["get"]["deprecated"] = deprecated
@@ -320,9 +319,9 @@ def read_failure(failure):
 
 
 def read_set_applications(retriever):
-    """(document, pointer within it, original) of every coercion diagnostic, sorted. The spec says a diagnostic carries
-    its document's name, and the field `document` does; the pointer is read after any `<document>#`, which a JSON
-    pointer here never holds, so it does not matter whether the pointer repeats the name."""
+    """(document, pointer within it, original) of every coercion diagnostic, sorted. A diagnostic carries its document's
+    name in the field `document`; the pointer is read after any `<document>#`, which a JSON pointer here never holds, so
+    it does not matter whether the pointer repeats the name."""
     entries = [entry for entry in retriever.diagnostics if isinstance(entry, CoercionDiagnostic)]
     return sorted((entry.document, entry.pointer.rpartition("#")[2], entry.original) for entry in entries)
 
@@ -342,7 +341,7 @@ def test_set_refusal_lists_each_broken_documents_failure_with_its_document_and_p
         "specs/pets.json": ("specs/pets.json", "maybe", 1, ("specs/pets.json", "maybe")),
         "specs/orders.json": ("specs/orders.json", "rarely", 1, ("specs/orders.json", "rarely")),
     }
-    # Failure 35: the wrong version is in the same refusal. How it sits among `failures` is not stated.
+    # The wrong version is in the same refusal. It is read from the message, so how it sits among `failures` is free.
     assert ("specs/valid.json" in by_document, list_missing(str(refusal.value), "specs/wrong.json", "3.1.0")) == (
         False,
         [],

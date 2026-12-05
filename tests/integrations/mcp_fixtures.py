@@ -1,8 +1,8 @@
-"""Shared by the MCP server's tests: the SDK's own client, in this process or over stdio, and the server run as a module
-(MVP spec, Behaviour 23 to 25).
+"""Shared by the MCP server's tests: the SDK's own client, in this process or over stdio, and the server run as a
+module.
 
 A child process does not get the fake default embedder of tests/conftest.py, so it is given a caller's class that brings
-its own: DeskRetriever, in a module written beside the document. Its name is the `module:Class` form of the spec.
+its own: DeskRetriever, in a module written beside the document. The server is given its name as `module:Class`.
 """
 
 import asyncio

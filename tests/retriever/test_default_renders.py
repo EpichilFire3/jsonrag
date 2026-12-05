@@ -1,4 +1,4 @@
-"""Every operation's default render is the one the experiments measured (core-promotion spec, requirements 8, 14 and 29).
+"""Every operation's default render is the one the experiments measured.
 
 A render is inline-stub in unquoted notation, or the deepest budgeted pass under 4,000 o200k_base tokens when inline-stub
 is over them. It is compared with the experiment records' own function, p3_agent.lists.render_default, on the same

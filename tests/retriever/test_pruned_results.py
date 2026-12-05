@@ -1,9 +1,8 @@
-"""A node over 4,000 tokens with every reference left as a stub is returned as a pruned tree that fits (core-promotion
-spec, requirements 14, 22 and 46).
+"""A node over 4,000 tokens with every reference left as a stub is returned as a pruned tree that fits.
 
 Its nodes are kept breadth first, level by level and in document order within a level, until the next one would pass the
 cap, and each elided run of siblings is replaced by a count. A string over 4,000 tokens by itself is cut, with a marker
-that gives the number of tokens cut. The spec gives neither the count nor the marker a layout, so the tests look for the
+that gives the number of tokens cut. Neither the count nor the marker has a fixed layout, so the tests look for the
 number.
 
 A text of n words of "hello" is n o200k_base tokens.

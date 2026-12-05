@@ -1,5 +1,5 @@
-"""The three checks that keep the trimmed suite from regrowing (.epf3/spec/test-suite-debloat.md, requirements 15 to 18,
-21 and 22), loaded as a plugin by tests/conftest.py. Each failure message names the docs/MISTAKES.md entry it encodes.
+"""The three checks that keep the suite small and fast, loaded as a plugin by tests/conftest.py. Each failure message
+names the docs/MISTAKES.md entry it encodes.
 
 Corpus guard (`real-data-in-gate`): a test that requests a fixture loading the real corpus and is not marked `realdata`
 fails at setup. `item.fixturenames` is the whole closure, so a fixture that requests `corpus_root` is caught too.
@@ -8,10 +8,11 @@ Case budget (`cartesian-params`): at collection a test function with more than 1
 cases arose. `@pytest.mark.spec_combinations("<spec item>", ...)` on the function raises its budget by one per named
 item; it never exempts the function, and a marker naming nothing counts as absent.
 
-CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` tier fails past 30 CPU seconds, the process and its finished child processes together; teardown is not measured. A module- or
-session-scoped fixture's build is measured on its own, and every non-exempt test that requests it fails, whichever
-test triggered the build, so the result does not depend on run order or on how xdist splits the tests. The limit is off
-while the run measures coverage (pytest-cov active): tracing multiplies CPU time, so it would measure the tracer.
+CPU limit (`heavy-setup`): a setup or call phase of a test outside the `realdata` tier fails past 30 CPU seconds, the
+process and its finished child processes together; teardown is not measured. A module- or session-scoped fixture's
+build is measured on its own, and every non-exempt test that requests it fails, whichever test triggered the build, so
+the result does not depend on run order or on how xdist splits the tests. The limit is off while the run measures
+coverage (pytest-cov active): tracing multiplies CPU time, so it would measure the tracer.
 """
 
 import contextlib

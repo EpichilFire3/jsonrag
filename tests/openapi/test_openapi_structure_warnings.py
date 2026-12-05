@@ -1,7 +1,7 @@
 """Structural defects are diagnosed, never passed silently as plain leaves: a `$ref` whose value is not
 a string, a path item that is not a mapping and an operation entry that is not a mapping each get a
 structure warning at their own pointer; each defective value stays in the content of the unit that
-encloses it and is no unit and no edge (.spec/p1-harness-core.md, requirements 3 and 9).
+encloses it and is no unit and no edge.
 
 A non-string `$ref` scalar is one leaf at its own path, classed by its key like any value, except
 that a boolean is filterable; a mapping under `$ref` is walked like any content.

@@ -1,11 +1,11 @@
-"""The adapter guide, docs/ADAPTERS.md, is the framework a derived mapping is judged against (generalization spec,
-Behaviour 12; ticket criterion 8): it covers each mapping field, the trade-off of what to write instead, the known
-handling by stage, versions and quantities as strings, ISO 8601 dates, and what a repeated failure calls for.
+"""The adapter guide, docs/ADAPTERS.md, is the framework a derived mapping is judged against: it covers each mapping
+field, the trade-off of what to write instead, the known handling by stage, versions and quantities as strings, ISO 8601
+dates, and what a repeated failure calls for.
 
-No source gives the guide's words. What is read is the markers the spec names, in any case: each mapping field by its
-name in the mapping file, each stage by the word the spec lists, the two values the spec quotes (`1.10`, `500m`), and
-the words trade-off, ISO 8601 and validator. Whether each field's entry says what the rule picks, when that is wrong
-and how to tell has no marker in the spec, so it is not read (ledger matrix, partial).
+The guide is free to choose its words. What is read is markers, in any case: each mapping field by its name in the
+mapping file, each stage by its name, two values that look like numbers and are strings (`1.10`, `500m`), and the words
+trade-off, ISO 8601 and validator. Whether each field's entry says what the rule picks, when that is wrong and how to
+tell has no fixed marker, so it is not read.
 """
 
 import re
@@ -15,7 +15,7 @@ import pytest
 
 ADAPTER_GUIDE = Path(__file__).resolve().parents[2] / "docs" / "ADAPTERS.md"
 
-# The fields of a mapping that Behaviour 2 to 10 decide, by their names in the mapping file.
+# The fields of a mapping that the guide judges, by their names in the mapping file.
 MAPPING_FIELDS = [
     "unit_types",
     "primary_unit_type",

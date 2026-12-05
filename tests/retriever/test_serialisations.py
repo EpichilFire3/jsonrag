@@ -1,8 +1,7 @@
-"""The product's serialisations against the experiment record's (ticket #116: "All six serialisations are available,
-unquoted the default and minified an option").
+"""The product writes every serialisation of the experiment record, with the same text, and unquoted is its default.
 
-The expected text is what the experiment record's own writer gives for the same value. That the record holds six is
-asserted in tests/p2_assembly/test_serialisation_round_trip.py.
+The expected text is what the experiment record's own writer gives for the same value. The record holds six
+serialisations, and each is a case here.
 """
 
 import pytest

@@ -1,8 +1,6 @@
 """The operation partition emits one segment per method and path, and an operation segment carries the
-path-level parameters section 2.1 copies into the operation level: its hit covers them and its text holds
-them (.spec/p1-retrieval-build.md, Behaviour 3; ticket criteria 1 and 2). Only path-level parameters are
-copied into the text; path-level servers, which the operation unit also inherits, are not (orchestrator ruling
-R22g).
+path-level parameters that apply to it: its hit covers them and its text holds them. Only path-level
+parameters are copied into the text; path-level servers, which the operation unit also inherits, are not.
 
 An operation segment is its operation unit, and the path-level values it carries are the values that unit
 inherits under OpenAPI's override rule: an operation that redeclares a parameter with the same name and in
@@ -13,8 +11,6 @@ In the 3.0 Petstore of hand_documents.py, /pets/{petId} declares petId and X-Ten
 inherits both, and its put redeclares petId and inherits only X-Tenant. The path item also holds delete, so
 no operation segment covers the whole path item, and each parameter has several members, so a parameter
 wholly inherited is named by its own pointer and both together by /parameters.
-
-The criterion 1 checks over W-GURU itself are in test_w_guru_partitions.py.
 """
 
 import pytest
@@ -56,8 +52,8 @@ EVERY_METHOD = {
 
 
 # A path item declaring servers and a parameter; neither operation declares servers of its own, so the
-# adapter has both operations inherit the path-level servers as well as the parameter, and section 2.1
-# copies only the parameter into the operation's text (orchestrator ruling R22g).
+# adapter has both operations inherit the path-level servers as well as the parameter, and the partition
+# copies only the parameter into the operation's text.
 SERVED = {
     "openapi": "3.0.3",
     "info": {"title": "Pets", "version": "1.0.0"},
@@ -143,8 +139,8 @@ def test_operation_segment_hit_covers_the_path_level_parameters_it_inherits(buil
 
 
 def test_operation_segment_text_holds_the_path_level_parameter_values(build_graph, hand_documents):
-    # Ruling T7: where the copied-in values sit inside the minified text is not given, only that the text
-    # holds them. Each value below appears nowhere in the operation's own subtree.
+    # Where the copied-in values sit inside the minified text is not under test, only that the text holds
+    # them. Each value below appears nowhere in the operation's own subtree.
     petstore = hand_documents.petstore_3
     graph = build_graph(petstore.document, petstore.name)
     text = hits_by_units(graph, OperationPartition().partition(graph))[(SHOW_PET,)].text
@@ -152,7 +148,7 @@ def test_operation_segment_text_holds_the_path_level_parameter_values(build_grap
 
 
 def test_operation_segment_text_leaves_out_the_path_level_servers(build_graph):
-    # R22g: path-level parameters are copied into the text, path-level servers are not. The parameter's name
+    # Path-level parameters are copied into the text, path-level servers are not. The parameter's name
     # is asserted beside the servers' url and description, so the row shows inherited values are copied in
     # this document while the servers are not.
     graph = build_graph(SERVED, "served.json")

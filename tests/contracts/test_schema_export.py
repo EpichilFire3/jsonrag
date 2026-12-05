@@ -1,6 +1,5 @@
 """The JSON Schema of every data contract is exported and committed, and a test fails, naming the
-contract, when the code and the committed schema disagree (.spec/p1-harness-core.md,
-requirement 11)."""
+contract, when the code and the committed schema disagree."""
 
 from pydantic import create_model
 

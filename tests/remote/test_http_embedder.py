@@ -1,8 +1,7 @@
 """The OpenAI-compatible HTTP embedder the product ships: provider routing is an explicit
 constructor argument with no default; the embedder reports its input limit and a token count in the
 model's own tokenizer, special tokens and the input prefix included; async callers use the
-contract's asynchronous embed; and it passes the embedder conformance suite against a local stub
-(.spec/p1-harness-core.md, requirements 14, 16 and 17; ticket criteria 1 and 8)."""
+contract's asynchronous embed; and it passes the embedder conformance suite against a local stub."""
 
 import asyncio
 

@@ -1,7 +1,6 @@
 """The shared locator helpers compute the minimal set of JSON Pointers a hit's content covers, for every
 producer: an offset index over minified text for windows, key paths for recursive-json chunks, and member
-units for segments. The set is the minimal one, not the deepest node containing the content
-(.spec/p1-harness-core.md, requirement 19; ticket criterion 6).
+units for segments. The set is the minimal one, not the deepest node containing the content.
 
 The alerts document has its keys sorted at every level, so its minified text lists the leaves in the
 same order whether or not the minifier sorts keys. Every window starts and ends inside a string value,
@@ -159,8 +158,8 @@ def test_recursive_json_chunk_covers_the_minimal_pointers_of_its_key_paths(chunk
 
 # A unit graph of a small OpenAPI 3.0 document, in the shape of the contract tests' petstore graph. Each
 # unit holds only its own leaves: the path item /alerts holds its two parameters, not its operations' leaves.
-# The operations under /alerts/{id} also carry their path item's two parameters as inherited values, which
-# orchestrator ruling R13d counts in an operation segment's covered set, by their source pointers.
+# The operations under /alerts/{id} also carry their path item's two parameters as inherited values, and an
+# operation segment's covered set counts those too, by their source pointers.
 
 ALERTS_URI = "file:///corpus/openapi/alerts.json"
 ROOT = f"{ALERTS_URI}#"

@@ -1,5 +1,4 @@
-"""The run's cost log and its hard cap. The credit balance is read in clients.ClientFactory.credit.
-Spec requirements 23 and 40."""
+"""The run's cost log and its hard cap. The credit balance is read in clients.ClientFactory.credit."""
 
 import threading
 import time

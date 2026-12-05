@@ -1,6 +1,5 @@
-"""Parametrize tables for factors the spec names no interaction between (.epf3/spec/test-suite-debloat.md,
-requirement 6): the cases pair the factors so each partition of each factor appears in at least one case, and the
-count is the longest factor's, never the product."""
+"""Parametrize tables for factors that do not interact: the cases pair the factors so each partition of each factor
+appears in at least one case, and the count is the longest factor's, never the product."""
 
 import pytest
 

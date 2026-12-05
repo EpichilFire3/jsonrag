@@ -1,8 +1,7 @@
 """The unit graph's link to its source: it records the sha256 of its source document and reads the
 parsed document by JSON Pointer; the parsed document is not part of the serialised graph; a graph
 read back from disk re-attaches its source by loading it from its document's path under a root, and
-refuses, naming both digests, when the sha256 differs (.spec/p1-harness-core.md, requirement 5;
-ticket criterion 10).
+refuses, naming both digests, when the sha256 differs.
 
 A document is named by its path relative to the root it is loaded from, and that path is the graph's
 document. The sha256 of a source document is that of its file's bytes, computed here with hashlib
