@@ -117,6 +117,9 @@ fused with bm25-ident), assembled into a context. The priority path.
 bm25-ident order alone, so nothing is embedded). A constructor argument. Not the rank score, which is the number the ranking
 gives a unit.
 
+**Ranked segment.** A primary unit's place in a ranking and the rank score that put it there (`RankedSegment`: position
+and score), which matching gives and the Context reads.
+
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
 its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
 
@@ -204,7 +207,8 @@ result that does not fit its share or the budget left. A result written as one i
 the unit's default render. Not a reference stub.
 
 **Reference stub.** The marker a render writes in place of a reference it does not inline: `$circular`, `$seen` or
-`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion.
+`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion. In code a render's
+`stubs` are these markers, and `Stub` is the one-line stand-in of a unit.
 
 **Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
 document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
