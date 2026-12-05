@@ -1,6 +1,6 @@
 """The tests that read git history beyond the checked-out commit, or need a git checkout at all, skip with a reason that
 names what is missing when they run in a shallow clone or in a source download without .git; in a full clone they run as
-before (Behaviour 76).
+before.
 
 The tests under test are the suite's own: the history test compares each finished experiment record with commit
 63c4d901 through git diff, and two licence tests list the tracked files through git ls-files and git grep. Each case

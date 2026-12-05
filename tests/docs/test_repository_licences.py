@@ -66,7 +66,7 @@ def read_licence_body(path):
 
 
 def require_checkout():
-    """Skip, naming what is missing, unless git is on PATH and the repository root is in a git checkout (Behaviour 76:
+    """Skip, naming what is missing, unless git is on PATH and the repository root is in a git checkout (
     a source download has no .git, so git ls-files and git grep have nothing to read)."""
     reason = "needs a git checkout of the repository: a source download without .git has no tracked files to list"
     if shutil.which("git") is None:

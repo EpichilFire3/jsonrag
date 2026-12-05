@@ -1,4 +1,4 @@
-"""One FileEmbeddingCache instance shared by threads (Behaviour 75): get and put called at the same time from several
+"""One FileEmbeddingCache instance shared by threads: get and put called at the same time from several
 threads return what a one-thread run returns, and neither loses an entry the other wrote.
 
 The threads start together behind a barrier and each puts or gets one key at a time, so their calls interleave as much

@@ -141,8 +141,8 @@ and its directory open to that account.
 
 Measured 2026-12-04 ([core-benchmark.md](research/json-rag/core-benchmark.md)): a load, the embedder's load included, took
 3.0 seconds for the GitHub API description and 1.7 seconds for Stripe's, against 28.8 and 84.1 seconds for a build with cached
-vectors on the same run. The files were 203.8 MB and 131.2 MB; a leaf table is saved without its four secondary indexes
-since, which makes them 191.8 MB and 123.4 MB, and `load` builds the indexes. The layout inside the zip is in
+vectors on the same run. The files were 203.8 MiB and 131.2 MiB. Since 2026-12-05 a leaf table is saved without its four
+secondary indexes, which made them 191.7 MiB and 123.4 MiB in a measurement that day, and `load` builds the indexes. The layout inside the zip is in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## The MCP server

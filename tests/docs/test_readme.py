@@ -241,7 +241,7 @@ def test_readme_licence_table_names_each_licence(marker):
 
 
 def test_reuse_file_puts_the_readme_under_cc_by_4_0():
-    """Spec requirement 30 puts the documentation under CC BY 4.0, and the README joins that entry of REUSE.toml."""
+    """The documentation is under CC BY 4.0, and the README joins that entry of REUSE.toml."""
     assert find_licences("README.md", read_annotations()) == ["CC-BY-4.0"]
 
 

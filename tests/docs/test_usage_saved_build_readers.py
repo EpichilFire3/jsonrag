@@ -1,4 +1,4 @@
-"""The usage documentation, docs/USAGE.md, says who can read a saved build (Behaviour 77): the account that saved it
+"""The usage documentation, docs/USAGE.md, says who can read a saved build: the account that saved it
 alone, and what a server that runs as another account needs, which is to save the build as that account or to widen the
 file's mode by hand.
 
