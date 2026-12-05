@@ -1,7 +1,7 @@
 # Adapters: what they are, and how to write one
 
 Status: the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused), the
-retriever core with direct search and the tool specs, the derive command and the four shipped mappings are built. The
+retriever core with direct search and the tool specs, the derive command and the five shipped mappings are built. The
 word `generate` in a manifest stays refused, and the refusal names the derive command. Sets of documents, aggregation
 and links are the generalization phase's too, and this guide names them only where a field depends on them. Terms are
 the glossary's (docs/CONTEXT.md).
@@ -59,8 +59,10 @@ The metaschema is a known `$id` (a downloaded one, below) or a local file; the s
 not exist (the command names a file that does and leaves it unchanged). The command makes no network call and no model
 call, and the same input gives the same bytes. Rules alone decide the mapping: **the samples decide what is shown** (the
 unit types, their names, the views, the card and which strings are prose) and **the metaschema alone decides** the
-datatypes, the closed filters and the name maps. The command writes no link, no inheritance and no version check, and a
-sample is never a source of a datatype.
+datatypes, the closed filters, the name maps and the datetime places (a place whose metaschema declares `format: date`,
+`date-time` or `time`, or whose pattern accepts at least one of a fixed set of ISO 8601 dates and times and refuses every one
+of a fixed set of non-dates: words, plain numbers, version strings such as `2024.01`). The command writes no link, no
+inheritance and no version check, and a sample is never a source of a datatype or of a date.
 
 It stops, writes nothing and names the cause when the metaschema is not a valid JSON Schema of draft 4 or later or
 references something that is neither a known `$id` nor a local file; when a sample does not validate after coercion (give it a sample that
@@ -71,7 +73,15 @@ sample (write the mapping by hand, from this guide); and when a path it wrote wo
 The unit rule, in short. A candidate is an object form the metaschema declares that is a member of a list or a name map,
 or that two or more sibling keys of one object declare alike (as `get` and `post` declare an operation), and that occurs
 at least twice within some sample. The forms of one place are one type, unless a form holds the nodes of another form of
-its place (a Postman folder holds requests): that form is a non-primary type of its own. A type's score is the mean over
+its place (a Postman folder holds requests): that form is a non-primary type of its own. A list or a name map whose members
+are different definitions told apart by a constant (FHIR's `resourceType`, dbt's `resource_type`) is not one type but one
+for each definition, named after it (`medication_request`; dbt's inline node forms, which have no definition name, by the
+constant), each with a path that selects only it (`$.nodes[?@.resource_type=='model']`). When every member of a list holds,
+under one property, nodes of such definitions, the types are rooted at that property: a FHIR Bundle's entries hold a
+`resource`, so the units are the resources, at `$.entry[?@.resource.resourceType=='Patient'].resource`. The types of one
+list are picked together and keep its role (primary or not); a type's own constant is no filter argument, since its name
+says it; and when no path selects exactly the parts, the list stays one type. A list whose members share one definition
+stays one type, with the constant a closed filter. A type's score is the mean over
 the samples of its share of the bytes and its share of the prose. A type that sibling keys declare is picked when its
 score is at least 97% of the best, the one with the best score if several do (the object that holds those keys always
 scores a little more, by its own keys); otherwise the most numerous list or map member within 90% of the best is picked. Samples in which
@@ -80,7 +90,7 @@ several primary types, at different places. The 90%, the 97%, the 10% and the tw
 only (Postman 2.1, CycloneDX, SARIF, OpenAPI 3.0, AsyncAPI 2.6, GitHub Actions, dbt), never on the format you are
 adding. On those seven it picks: Postman, the request item (`$..item[?@.request]`, the folder is a non-primary type);
 CycloneDX, the component; SARIF, the result and the reporting descriptor; OpenAPI, the operation (the path item is a
-non-primary type); AsyncAPI, the message; GitHub Actions, the job (both declared forms are one type); dbt, the node.
+non-primary type); AsyncAPI, the message; GitHub Actions, the job (both declared forms are one type); dbt, one type for each node definition (model, seed, test).
 
 ## The mapping's fields, judged
 
@@ -91,7 +101,8 @@ is for a mapping that builds and ranks badly.
 **`unit_types`, `primary_unit_type`, `further_primary_unit_types` (the paths).**
 - Picks: the types of the unit rule, each as one RFC 9535 path that the command checked selects exactly its nodes in every
   sample. A type is named after the metaschema definition its forms share (`reporting_descriptor`), else the key of the
-  list or name map that holds it (`jobs`, `nodes`), in snake case; two of one name get the key in front.
+  list or name map that holds it (`jobs`), in snake case; two of one name get the key in front. The types of a list told
+  apart by a constant are named after their definitions (`observation`).
 - Wrong when: the samples do not show a place the real documents have, so the path misses units; or the type is the
   holder of what the questions are about.
 - Tell: count the units the class finds in a real document against what you know is there; ask the class `get` on a
@@ -298,11 +309,14 @@ documents before declaring it a filter key.
 
 ## The shipped mappings
 
-Four mappings for formats other than OpenAPI ship in `src/jsonrag/mappings/`: Postman 2.1 (`postman_2_1.json`), CycloneDX 1.5
-(`cyclonedx_1_5.json`), SARIF 2.1.0 (`sarif_2_1_0.json`) and Kubernetes CRD v1 (`kubernetes_crd_v1.json`). Each is the
+Five mappings for formats other than OpenAPI ship in `src/jsonrag/mappings/`: Postman 2.1 (`postman_2_1.json`), CycloneDX 1.5
+(`cyclonedx_1_5.json`), SARIF 2.1.0 (`sarif_2_1_0.json`), Kubernetes CRD v1 (`kubernetes_crd_v1.json`) and FHIR R4
+(`fhir_r4.json`). Each is the
 output of the derive command, completed by hand where the command never writes (links, inheritance, component schemas) or
 writes what the guide above calls wrong. The lists below are every hand edit and why the command could not write it, so
-they show what the command cannot do. A derived file that is not in a list is as the command wrote it. Nothing outside a
+they show what the command cannot do. A derived file that is not in a list is as the command wrote it. The `datetime_places` of the CycloneDX,
+SARIF and CRD files are what the command's rule finds in their metaschemas, written in without deriving again; the Postman
+and OpenAPI metaschemas give none. Nothing outside a
 mapping or its metaschema names a format.
 
 The package holds no metaschema written by a third party. One command downloads them once, into one directory of your
@@ -337,13 +351,14 @@ package: it names the Schema definition of the OpenAPI 3.0 schema as a root, for
 | Kubernetes CRD v1, `urn:kubernetes:crd:v1` (edited) | github.com/yannh/kubernetes-json-schema, `v1.31.0/_definitions.json`, commit a64000ec7cec | Apache-2.0, the Kubernetes Authors; the JSON Schema form is Copyright 2017 Gareth Rushgrove and Yann Hamon |
 | Postman Collection 2.1.0, `https://schema.getpostman.com/json/collection/v2.1.0/` | https://schema.postman.com/json/collection/v2.1.0/collection.json, as the publisher serves it | no notice in the published file; the Apache-2.0 repository holds its split sources |
 | SARIF 2.1.0 (errata 01), `https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json` | github.com/oasis-tcs/sarif-spec, `Schemata/sarif-schema-2.1.0.json`, commit ffa72eb4d4d7 | OASIS; the repository states only the OASIS IPR policy |
+| FHIR R4 (4.0.1), `http://hl7.org/fhir/json-schema/4.0` | https://hl7.org/fhir/R4/fhir.schema.json, as the publisher serves it (the file inside `fhir.schema.json.zip` beside it) | CC0 1.0 "No Rights Reserved", Health Level Seven International, by the licence page of the specification, https://hl7.org/fhir/R4/license.html (checked 2026-12-05); the file carries no notice of its own and the page does not name it, so the CC0 grant is that of the specification it is published with. Unchanged and not stored in the package, so the page's terms for altered versions do not apply; HL7, FHIR and the FHIR flame design are registered trademarks of Health Level Seven International, and their use here implies no endorsement |
 
 The package's own licence field is `MIT`; none of the Apache-2.0 files is in the package, so it carries no Apache-2.0 notice.
 The SARIF file is stricter than the copy the first tests used; the shipped mapping and its tests run under it.
 
 The known `$id`s are the ones in the table above, and no others: a manifest or the derive command that names one whose files
-are not downloaded is refused with the command to run. The classes the package ships over four of them are in
-`src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `KubernetesCRDV1Retriever`, `Postman21Retriever` and
+are not downloaded is refused with the command to run. The classes the package ships over five of them are in
+`src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `FHIRR4Retriever`, `KubernetesCRDV1Retriever`, `Postman21Retriever` and
 `SARIF210Retriever`; `known_retrievers.py` is what codegen writes from it (`--check` holds it to the manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
 
 **Postman 2.1.** Derived with `python -m jsonrag.derive <the schema file> postman_2_1.json <the 18 collections that validate>`
@@ -402,6 +417,28 @@ edits make it what Behaviour 11 states:
 
 The Argo CD, cert-manager and Prometheus files build as one set of 10 CRDs with 10,227 field units; cert-manager's own
 file holds its 6 CRDs and lists its 40 other documents as skipped.
+
+**FHIR R4.** Derived with `python -m jsonrag.derive http://hl7.org/fhir/json-schema/4.0 fhir_r4.json <two Bundles>`, the two
+Bundles being made from the MIMIC-IV-on-FHIR demo (one patient each: the Patient, up to eight resources of each other type
+that refer to it, and the resources those refer to; an entry carries its resource's `urn:uuid:<id>` as `fullUrl`; the Bundles
+are not committed). The command writes one primary unit type for each of the 13 resource definitions the Bundles hold
+(`patient`, `observation`, `medication_request` ...), each rooted at the entry's `resource`, and the 304 date, dateTime,
+instant and time places of the metaschema as `datetime_places`. It writes unit types only for the definitions a sample holds, so
+a Bundle's other resource types are no units until a sample that has one is given to the command. Hand edits:
+- `unit_types.bundle_entry` (path `$.entry[*]`, display name its `fullUrl`, not primary): the entry is no unit once the
+  resources are, and an inherited value needs an enclosing unit to come from.
+- `inherited_context`: for each of the 13 resource types, `fullUrl` in `nearest` mode from `bundle_entry`. The command writes no
+  inheritance; the metaschema declares `fullUrl` on the entry, outside the unit, and says nothing of what it governs.
+- `links`: one for each of the 13 types, an edge from the resource that holds a Reference whose `reference` is
+  `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`). The holder's path selects only the
+  references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to another type gives no diagnostic from
+  this link. The command writes no link; the metaschema types `reference` as a string. A reference by absolute URL or by
+  `fullUrl` (`urn:uuid:...`) is no link and stays text that search finds, since the mechanism names units by `id` and the
+  `fullUrl` sits on the entry outside the unit; a `<Type>/<id>` whose target is not in the document gives one
+  `link.unresolved` diagnostic and the build goes on. The 13 links walk the document 13 times (about 0.5 s each for 1,771
+  resources).
+A string the metaschema's pattern refuses, such as `Mitral<NBSP>stenosis` where FHIR's `string` is `^[ \r\n\t\S]+$`, stops the
+build as any invalid document does, and the refusal names the pointer, the pattern and the character (`U+00A0 NO-BREAK SPACE`).
 
 ## The reference adapters
 

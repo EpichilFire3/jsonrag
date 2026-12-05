@@ -49,15 +49,26 @@ class Placed(NamedTuple):
     names: tuple[str, ...] = ()
 
 
+class Tell(NamedTuple):
+    """A key a schema constrains to one string, the string, and the name of the definition that does (empty when it is
+    not a named one)."""
+
+    key: str
+    value: str
+    definition: str
+
+
 class Shape(NamedTuple):
     """What the metaschema makes of an object or a list: the list, name map or sibling keys it is a member of (`place`,
     empty for none), those sibling keys (declared alike, as `get` and `post` declare an operation), the owner of the
-    first schema that declares properties for it (`form`) and the definitions it is checked against."""
+    first schema that declares properties for it (`form`), the definitions it is checked against and the constants it
+    holds that tell it from a node of another definition (`tells`)."""
 
     place: str
     siblings: tuple[str, ...]
     form: str
     definitions: tuple[str, ...]
+    tells: tuple[Tell, ...] = ()
 
 
 class Constant(NamedTuple):
@@ -70,11 +81,12 @@ class Constant(NamedTuple):
 
 class Keywords(NamedTuple):
     """The keys the metaschema declares closed (an enum, a constant or a boolean) and the keys it declares as name
-    maps (values declared, no names), and the addresses of the closed places."""
+    maps (values declared, no names), the addresses of the closed places and those of the datetime places."""
 
     filters: tuple[str, ...]
     name_maps: tuple[str, ...]
     closed: tuple[str, ...]
+    datetime: tuple[str, ...]
 
 
 class Way(NamedTuple):
@@ -246,6 +258,7 @@ class _Placer:
         filters: set[str] = set()
         name_maps: set[str] = set()
         closed: set[str] = set()
+        datetimes: set[str] = set()
         seen: set[tuple[int, str]] = set()
         pending = [self.top]
         while pending:
@@ -265,6 +278,8 @@ class _Placer:
                     if any(_is_closed(shape) for shape in shapes):
                         filters.add(key)
                         closed.add(address)
+                    if any(_is_datetime(shape) for shape in shapes):
+                        datetimes.add(address)
                     if any(_is_name_map(shape) for shape in shapes):
                         name_maps.add(key)
                     pending.append(context)
@@ -280,7 +295,9 @@ class _Placer:
                 ]
                 if isinstance(items := schema.get("items"), dict):
                     pending.append(self.make(items, each.frame, each.owner, each.scope))
-        return Keywords(tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)))
+        return Keywords(
+            tuple(sorted(filters)), tuple(sorted(name_maps)), tuple(sorted(closed)), tuple(sorted(datetimes))
+        )
 
     def read_constants(self, document: dict[str, JsonValue]) -> list[Constant]:
         found: dict[str, Constant] = {}
@@ -511,6 +528,27 @@ def _is_closed(schema: SchemaDict) -> bool:
     )
 
 
+# Fixed sets, never read from a sample: a pattern makes a place a datetime place when it accepts one of the first and
+# refuses all of the second. FHIR's `date` accepts "2020", so a bare year is among the dates and a bare number is not;
+# base64Binary accepts any four letters or digits, so a four-letter word and a base64 string are among the non-dates.
+_DATES = ("2020", "2020-05", "2020-05-03", "2020-05-03T10:15:30Z", "2020-05-03T10:15:30.5+02:00", "10:15:30")
+_NOT_DATES = ("hello", "word", "aGVsbG8=", "Mitral stenosis", "42", "12345", "3.14", "2024.01", "1.2.3", "v1.0", "a-b")
+_DATE_FORMATS = ("date", "date-time", "time")
+
+
+def _is_datetime(schema: SchemaDict) -> bool:
+    if schema.get("format") in _DATE_FORMATS:
+        return True
+    pattern = schema.get("pattern")
+    if not isinstance(pattern, str):
+        return False
+    try:
+        found = re.compile(pattern)
+    except re.error:  # an ECMA 262 pattern Python cannot read (`\p{L}`) is not one that is known to accept dates
+        return False
+    return any(found.search(text) for text in _DATES) and not any(found.search(text) for text in _NOT_DATES)
+
+
 def _is_name_map(schema: SchemaDict) -> bool:
     values = schema.get("additionalProperties")
     return not schema.get("properties") and ("patternProperties" in schema or isinstance(values, dict))
@@ -537,7 +575,20 @@ class _Shaper(_Placer):
         place, siblings = self.members.pop(pointer, ("", ()))
         form = next((each.owner for each in effective if "properties" in each.schema), "")
         names = tuple(dict.fromkeys(name for each in effective if (name := self.definitions.get(id(each.schema)))))
-        self.shapes[pointer] = Shape(place, siblings, form, names)
+        tells = (
+            tuple(
+                dict.fromkeys(
+                    Tell(key, sub["const"], self.definitions.get(id(each.schema), ""))
+                    for each in effective
+                    if isinstance(properties := each.schema.get("properties"), dict)
+                    for key, sub in properties.items()
+                    if key in node and isinstance(sub, dict) and isinstance(sub.get("const"), str)
+                )
+            )
+            if isinstance(node, dict)
+            else ()
+        )
+        self.shapes[pointer] = Shape(place, siblings, form, names, tells)
         if isinstance(node, list):
             holder = next((each.owner for each in effective if isinstance(each.schema.get("items"), dict)), "")
             self.members |= {f"{pointer}/{index}": (f"{holder}[]" if holder else "", ()) for index in range(len(node))}

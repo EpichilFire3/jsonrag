@@ -31,7 +31,13 @@ from jsonrag.saved_build import MANIFEST
 from jsonrag.tools import ToolAnswer
 
 RETRIEVE = "retrieve"
-BUNDLED = ("CycloneDX15Retriever", "KubernetesCRDV1Retriever", "Postman21Retriever", "SARIF210Retriever")
+BUNDLED = (
+    "CycloneDX15Retriever",
+    "FHIRR4Retriever",
+    "KubernetesCRDV1Retriever",
+    "Postman21Retriever",
+    "SARIF210Retriever",
+)
 FIRST = f"Call `{RETRIEVE}` first, with the question as its query: it returns the parts of the document most likely to matter."
 USAGE = (
     "Serves one retriever. <Class> is a bare name, looked up among the classes jsonrag exports and the bundled ones, or "
