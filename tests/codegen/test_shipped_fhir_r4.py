@@ -55,21 +55,28 @@ def is_at_or_under(pointer, holder):
     return pointer == holder or pointer.startswith(f"{holder}/")
 
 
-def group_units_by_type(retriever):
-    """The pointers of the units of each unit type, each group sorted, the groups sorted; the type names left out."""
+def group_units_by_type(retriever, *, is_primary):
+    """The pointers of the units of each unit type that is (or is not) a primary unit type of the class's mapping, each
+    group sorted, the groups sorted; the type names left out."""
+    primary_types = set(FHIRR4Retriever.adapter.mapping.primary_unit_types())
     by_type = {}
     for unit in retriever.graph.units:
-        by_type.setdefault(unit.type, []).append(unit.id.partition("#")[2])
+        if (unit.type in primary_types) is is_primary:
+            by_type.setdefault(unit.type, []).append(unit.id.partition("#")[2])
     return sorted(sorted(pointers) for pointers in by_type.values())
 
 
 def test_units_are_the_resources_with_one_unit_type_per_resource_type(clinic):
-    assert group_units_by_type(clinic) == [
+    # Spec Addendum 1: the resource is the primary unit; the entry is a non-primary unit type ($.entry[*]) that carries
+    # fullUrl and is never ranked as an answer. CLINIC has seven entries, /entry/0 to /entry/6.
+    assert group_units_by_type(clinic, is_primary=True) == [
         [PATIENT],
         [PRACTITIONER],
         [ENCOUNTER],
         [OBSERVATION, MISSING_SUBJECT, URN_SUBJECT, ABSOLUTE_SUBJECT],
     ]
+    entries = ["/entry/0", "/entry/1", "/entry/2", "/entry/3", "/entry/4", "/entry/5", "/entry/6"]
+    assert entries in group_units_by_type(clinic, is_primary=False)
 
 
 @pytest.mark.parametrize(
