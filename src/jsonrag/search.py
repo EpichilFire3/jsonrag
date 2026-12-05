@@ -19,7 +19,7 @@ from jsonrag.contracts import UnitRecord
 from jsonrag.leaf_table import CANDIDATES, LeafTable, Match, TableSet, list_closest
 from jsonrag.matching import split_words
 from jsonrag.pointers import escape, follow_references, is_within, read_reference, resolve, unescape
-from jsonrag.render import CAP, NODE_CAP, Renderer, name_references, walk_breadth_first
+from jsonrag.render import CAP, NODE_CAP, Renderer, find_fitting, name_references, walk_breadth_first
 from jsonrag.search_arguments import (
     AggregateArguments,
     Filter,
@@ -686,37 +686,20 @@ class _Pruner:
         places: list[tuple[str | int, ...]] = [()]
         nodes: list[tuple[str | int, ...]] = []
 
-        def have(count: int) -> bool:
+        def load(count: int) -> int:
             while len(nodes) < count and (following := next(source, None)):
                 parent, slot, _ = following
                 path = containers[int(slot)] if parent == 0 else (*places[parent], slot)
                 places.append(path)
                 if parent != 0:
                     nodes.append(path)
-            return len(nodes) >= count
+            return len(nodes)
 
         def fits(count: int) -> bool:
             return self._fits(self._build([*routes, *nodes[:count]], {}))
 
-        fitting, failing, step = 0, None, 1
-        while failing is None:
-            if not have(step):
-                if fits(len(nodes)):
-                    fitting = len(nodes)
-                else:
-                    failing = len(nodes)
-                break
-            if fits(step):
-                fitting, step = step, step * 2
-            else:
-                failing = step
-        while failing is not None and failing - fitting > 1:
-            middle = (fitting + failing) // 2
-            if fits(middle):
-                fitting = middle
-            else:
-                failing = middle
-        return self._build([*routes, *nodes[:fitting]], {}), have(fitting + 1)
+        fitting = find_fitting(load, fits)
+        return self._build([*routes, *nodes[:fitting]], {}), load(fitting + 1) > fitting
 
     def _fits(self, tree: JsonValue) -> bool:
         return count_tokens(f"{self.header}\n{write(tree)}") <= CAP

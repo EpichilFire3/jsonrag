@@ -300,6 +300,31 @@ def walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None,
         place += 1
 
 
+def find_fitting(load: Callable[[int], int], fits: Callable[[int], bool]) -> int:
+    """The most items, from the first, whose tree still fits the cap: the count doubles until one fails, then is
+    bisected. `load(count)` reads items up to `count` and gives how many there are so far, fewer than `count` when
+    the source has no more; `fits(count)` is whether the first `count` fit."""
+    fitting, failing, step = 0, None, 1
+    while failing is None:
+        if (loaded := load(step)) < step:
+            if fits(loaded):
+                fitting = loaded
+            else:
+                failing = loaded
+            break
+        if fits(step):
+            fitting, step = step, step * 2
+        else:
+            failing = step
+    while failing is not None and failing - fitting > 1:
+        middle = (fitting + failing) // 2
+        if fits(middle):
+            fitting = middle
+        else:
+            failing = middle
+    return fitting
+
+
 def _find_stubs(value: JsonValue) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
@@ -633,10 +658,10 @@ class Renderer:
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
         source = walk_breadth_first(node)
 
-        def have(count: int) -> bool:
+        def load(count: int) -> int:
             while len(nodes) < count and (following := next(source, None)):
                 nodes.append(following)
-            return len(nodes) >= count
+            return len(nodes)
 
         def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
             """The first count nodes, the last one replaced by `last` when that is given."""
@@ -666,27 +691,9 @@ class Renderer:
         def fits(tree: JsonValue) -> bool:
             return self.render(pointer, header, tree).tokens <= CAP
 
-        fitting, failing = 0, None
-        step = 1
-        while failing is None:
-            if not have(step):
-                if fits(build_tree(len(nodes))):
-                    fitting = len(nodes)
-                else:
-                    failing = len(nodes)
-                break
-            if fits(build_tree(step)):
-                fitting, step = step, step * 2
-            else:
-                failing = step
-        while failing is not None and failing - fitting > 1:
-            middle = (fitting + failing) // 2
-            if fits(build_tree(middle)):
-                fitting = middle
-            else:
-                failing = middle
+        fitting = find_fitting(load, lambda count: fits(build_tree(count)))
         tree = build_tree(fitting) if fitting else None
-        if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
+        if load(fitting + 1) > fitting and isinstance(following := nodes[fitting][2], str):
             cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
                 tree = build_tree(fitting + 1, cut)
