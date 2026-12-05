@@ -100,6 +100,10 @@ def nth(which):
     return Pick(nth=NTH[which], window=None, visit=None)
 
 
+def blank():
+    return Pick(nth=None, window=None, visit=None)
+
+
 HEART_RATE = ("Heart Rate",)
 LAST_MINUS_FIRST = plan("change", "chartevents", labels=HEART_RATE, picks=(nth("last"), nth("first")))
 
@@ -128,7 +132,11 @@ LAST_MINUS_FIRST = plan("change", "chartevents", labels=HEART_RATE, picks=(nth("
             2,
             id="count-in-first-hospital-visit",
         ),
-        pytest.param(plan("count", "chartevents", labels=("Glucose",)), 0, id="count-of-a-label-no-resource-holds"),
+        pytest.param(
+            plan("count", "chartevents", labels=("Glucose",), picks=(blank(),)),
+            0,
+            id="count-of-a-label-no-resource-holds",
+        ),
     ],
 )
 def test_numeric_gold_of_a_kind_is_the_value_its_resources_give(question, value):
@@ -153,7 +161,7 @@ def test_change_gold_rests_on_both_values():
     ],
 )
 def test_aggregate_gold_is_the_function_over_the_values_of_the_label(function, value):
-    question = plan("agg", "chartevents", labels=HEART_RATE, agg=function)
+    question = plan("agg", "chartevents", labels=HEART_RATE, picks=(blank(),), agg=function)
     assert gold(RESOURCES, question).value == pytest.approx(value, abs=1e-2)
 
 
@@ -165,7 +173,7 @@ def test_aggregate_gold_is_the_function_over_the_values_of_the_label(function, v
     ],
 )
 def test_extreme_gold_is_the_time_of_the_highest_or_lowest_value(direction, minute):
-    question = plan("extreme", "chartevents", labels=HEART_RATE, sort=direction)
+    question = plan("extreme", "chartevents", labels=HEART_RATE, picks=(blank(),), sort=direction)
     assert gold(RESOURCES, question).value[:16].replace(" ", "T") == minute
 
 
