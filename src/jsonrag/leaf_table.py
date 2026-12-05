@@ -585,10 +585,14 @@ class LeafTable:
         ]
 
     def count_long_names(self) -> list[tuple[str, str, int]]:
-        """Each short name with each long name its values carry and how many values carry it."""
+        """Each short name with each long name its values carry and how many values carry it, an object or an array
+        being no value."""
         return [
             (str(address), str(name), int(count))
-            for address, name, count in self._query("SELECT address, name, COUNT(*) FROM names GROUP BY address, name")
+            for address, name, count in self._query(
+                "SELECT n.address, n.name, COUNT(*) FROM names n JOIN leaves l ON l.id = n.row "
+                "WHERE l.json_type NOT IN ('object', 'array') GROUP BY n.address, n.name"
+            )
         ]
 
     def read_options(self) -> SearchOptions:
