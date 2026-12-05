@@ -5,10 +5,12 @@ a path relative to the directory. The number of files each lists is written here
 not read, fails too.
 
 Every finished record is also compared with the commit before its tests were archived, which shows a file added to it and a
-file no checksum covers. Git compares, so the commit must be in the clone; a shallow clone without it fails here."""
+file no checksum covers. Git compares, so the commit must be in the clone: a shallow clone without it, or a source
+download without a git checkout, skips that comparison with a reason that names what is missing (Behaviour 76)."""
 
 import hashlib
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +26,24 @@ def read_listed_files(record):
     """Each (sha256, relative path) the checksum section of the record's PROVENANCE.md lists."""
     section = (record / "PROVENANCE.md").read_text(encoding="utf-8").partition(HEADING)[2]
     return LISTED_FILE.findall(re.split(r"^#{1,2} ", section, maxsplit=1, flags=re.MULTILINE)[0])
+
+
+def require_commit_before_the_archive():
+    """Skip, naming what is missing, unless git is on PATH and the commit before the archive is in the repository."""
+    reason = (
+        f"needs commit {BEFORE_THE_ARCHIVE[:8]} in a git repository: a shallow clone lacks the history, "
+        "and a source download has no git checkout"
+    )
+    if shutil.which("git") is None or not EXPERIMENTS.is_dir():
+        pytest.skip(reason)
+    found = subprocess.run(
+        ["git", "cat-file", "-e", f"{BEFORE_THE_ARCHIVE}^{{commit}}"],
+        cwd=EXPERIMENTS,
+        capture_output=True,
+        check=False,
+    )
+    if found.returncode != 0:
+        pytest.skip(reason)
 
 
 def hash_file(path):
@@ -58,6 +78,7 @@ def test_every_file_a_pinned_record_lists_has_its_recorded_checksum(record, list
     ],
 )
 def test_finished_record_is_as_it_was_before_the_archive(record):
+    require_commit_before_the_archive()
     changed = subprocess.run(
         ["git", "diff", "--name-status", BEFORE_THE_ARCHIVE, "--", record],
         cwd=EXPERIMENTS,
