@@ -141,7 +141,7 @@
     "paths": [
       "$.spec.versions[*].schema.openAPIV3Schema"
     ],
-    "dialect": "https://json-rag.invalid/oas/3.0/schema-object/2024-10-18",
+    "dialect": "https://jsonrag.invalid/oas/3.0/schema-object/2024-10-18",
     "field_units": "field"
   },
   "recognition": {

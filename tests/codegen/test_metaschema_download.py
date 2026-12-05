@@ -129,7 +129,7 @@ def test_every_address_is_https_and_a_github_one_names_a_commit():
 
 
 def test_metaschema_directory_is_beside_the_embedding_cache_of_the_user():
-    assert metaschema_directory().parent == Path.home() / ".cache" / "json-rag"
+    assert metaschema_directory().parent == Path.home() / ".cache" / "jsonrag"
 
 
 @pytest.mark.parametrize(
@@ -153,7 +153,7 @@ def test_schema_base_is_made_from_its_published_file(connect, directory):
     connect({SCHEMA_BASE.url: write_published_schema_base()})
     download(directory)
     made = hashlib.sha256((directory / SCHEMA_BASE.name).read_bytes()).hexdigest()
-    assert made == "09decb4d97e452c02a65ffe6b982413307129998bb3e551fdb04adc416fb1123"
+    assert made == "53bf34c66c876b558718188731757ea3e59f1cf31f7f36e61640f9e5965567b8"
 
 
 def test_command_fills_an_empty_directory_and_lists_every_file_with_its_address(run_command):

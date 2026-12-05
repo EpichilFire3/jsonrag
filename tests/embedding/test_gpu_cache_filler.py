@@ -58,8 +58,8 @@ from jsonrag_eval.filler import FillError, GpuCacheFiller
 from jsonrag_eval.routing import RoutingError
 
 FAKE_KAGGLE_CLI = Path(__file__).with_name("fake_kaggle_cli.py")
-FILL_NAME = "toy-researcher/json-rag-cache-fill"
-FILL_KERNEL = "toy-researcher/json-rag-cache-fill-kernel"
+FILL_NAME = "toy-researcher/jsonrag-cache-fill"
+FILL_KERNEL = "toy-researcher/jsonrag-cache-fill-kernel"
 KERNEL_SEED = 2026
 
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
@@ -359,7 +359,7 @@ def test_kernel_script_the_upload_sends_writes_the_local_embedder_keys_and_vecto
 ):
     open_filler.upload(THREE_TEXTS, mode)
     input_root = tmp_path / "kaggle-input"
-    mounted = input_root / "json-rag-cache-fill"
+    mounted = input_root / "jsonrag-cache-fill"
     mounted.mkdir(parents=True)
     (mounted / "texts.jsonl").write_bytes((kaggle.root / "received" / "dataset" / "texts.jsonl").read_bytes())
     output_cache = tmp_path / "kaggle-working" / "cache"

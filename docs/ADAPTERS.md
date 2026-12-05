@@ -300,7 +300,7 @@ they show what the command cannot do. A derived file that is not in a list is as
 mapping or its metaschema names a format.
 
 The package holds no metaschema written by a third party. One command downloads them once, into one directory of your
-cache that every checkout and environment shares (`~/.cache/json-rag/metaschemas`, beside the embedding cache):
+cache that every checkout and environment shares (`~/.cache/jsonrag/metaschemas`, beside the embedding cache):
 
 ```
 python -m jsonrag.download_metaschemas

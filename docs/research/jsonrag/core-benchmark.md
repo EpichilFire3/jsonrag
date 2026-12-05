@@ -21,7 +21,7 @@ Run 2026-12-02 23:04 UTC (x86_64, Python 3.12.16), corpus eval/corpus/data. Embe
 | Peak memory | at most 3 GB | 2.16 GB (pass) | 1.94 GB (pass) |
 
 - Each document is measured in a process of its own: a cold build, a warm build, then the timed queries. Peak memory is that process's ru_maxrss over all of it, in GB of 1024^3 bytes.
-- Cold cache: the build embeds into a fresh temporary cache directory. Warm cache: the same build over that directory once the cold build filled it. The shared cache under ~/.cache/json-rag is not used.
+- Cold cache: the build embeds into a fresh temporary cache directory. Warm cache: the same build over that directory once the cold build filled it. The shared cache under ~/.cache/jsonrag is not used.
 - Both builds are timed from the constructor call and each adds the time the process took to load bge-base (the first line of each phase table), which a process of its own pays once.
 - Queries: each document's own rows of W-BIG's queries.jsonl, split into two disjoint halves by position (even to ranking, odd to retrieve), so no timed query's vector is in the cache and the query's embedding is in each time. Queries per document, ranking and retrieve: 63 and 63; 63 and 63. p95 is the nearest rank.
 - Ranking p95 times the ranking step alone: the hybrid ranking of a query over the document's index, the query's embedding included, with no assembly.

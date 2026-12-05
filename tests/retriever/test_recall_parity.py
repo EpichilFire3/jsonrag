@@ -39,7 +39,7 @@ pytestmark = pytest.mark.realdata
 # Loaded before the connection guard stands.
 tiktoken.get_encoding("o200k_base")
 
-CACHE = Path.home() / ".cache" / "json-rag" / "embeddings"
+CACHE = Path.home() / ".cache" / "jsonrag" / "embeddings"
 OPERATION = re.compile(r"^(GET|PUT|POST|DELETE|OPTIONS|HEAD|PATCH|TRACE) (.+)$", re.MULTILINE)
 
 # (model, revision, input limit)

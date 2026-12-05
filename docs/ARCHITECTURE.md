@@ -9,7 +9,7 @@ loader, adapter and embedders) and the evaluation package `jsonrag-eval`
 (scoring, data routing, spend control and run records), which depends on
 the product and is never shipped inside it. Beside them: its agent tooling
 (the commit gate, the ignore rules and the agent workflow pointers), the
-jsonrag research paper and experiment plan under `docs/research/json-rag/`,
+jsonrag research paper and experiment plan under `docs/research/jsonrag/`,
 the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
 the experiments that have run, under `experiments/`.
 
@@ -45,7 +45,7 @@ Modules are listed at module level, not file level.
   that read it, which a subclass may override) and its dump; `metaschema` the known metaschemas
   (Swagger 2.0, OAS 3.0 and 3.1, CycloneDX 1.5, Kubernetes CRD v1, Postman 2.1, SARIF 2.1.0, which the package does not hold:
   `download_metaschemas`, a command run once, fetches each from its address in `metaschema_files` into
-  `~/.cache/json-rag/metaschemas` and keeps it only at its pinned sha256, and a class whose files are missing or changed
+  `~/.cache/jsonrag/metaschemas` and keeps it only at its pinned sha256, and a class whose files are missing or changed
   refuses to import, naming the command; the one schema the product wrote itself, the OAS 3.0 Schema Object as a root, is in
   `metaschemas/`), read by `$id` or
   from a local file and never from the network, a local one checked first (it parses, is a valid JSON Schema under
@@ -394,7 +394,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   `langchain-google-genai` installed it also runs that package's conversion of each tool, with no key and no call, and
   prints what the conversion removed or changed.
 - `tests/`: the pytest suite for both packages.
-- `docs/research/json-rag/`: the survey and reference design
+- `docs/research/jsonrag/`: the survey and reference design
   (`paper.md`), the library matrix, the claim ledger and the experiment
   plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
@@ -429,7 +429,7 @@ committed classes with what it writes) and derive
 overwrites a file); otherwise it is imported. Constructing a
 retriever loads the embedder (bge-base at its pinned revision, a Hugging
 Face download on first use) and reads and writes the shared embedding
-cache (`~/.cache/json-rag/embeddings` by default). The
+cache (`~/.cache/jsonrag/embeddings` by default). The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the benchmark script, the corpus scripts
 `eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`

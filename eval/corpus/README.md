@@ -1,6 +1,6 @@
 # Retrieval evaluation corpus
 
-Pinned, read-only corpus for the shared workloads in `docs/research/json-rag/experiments.md` ("4. Workloads").
+Pinned, read-only corpus for the shared workloads in `docs/research/jsonrag/experiments.md` ("4. Workloads").
 This directory holds only tooling and material we authored. Every third-party file is fetched from a pinned commit
 into `data/` (gitignored) and checked against a recorded sha256; nothing third-party lives outside `data/`.
 

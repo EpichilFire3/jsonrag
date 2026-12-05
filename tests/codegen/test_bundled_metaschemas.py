@@ -58,12 +58,12 @@ def test_package_holds_no_metaschema_written_by_a_third_party(package_directory)
     [
         pytest.param(
             "oas-3.1-schema-base.json",
-            "09decb4d97e452c02a65ffe6b982413307129998bb3e551fdb04adc416fb1123",
+            "53bf34c66c876b558718188731757ea3e59f1cf31f7f36e61640f9e5965567b8",
             id="oas-3.1-schema-base",
         ),
         pytest.param(
             "kubernetes-crd-v1.json",
-            "1f9d41464808fe9ab1640624499e45100fe4bd8b39f14b9d35bc8a1d89730eee",
+            "bdcbcae9c94b803d788b04b2840ee4327befe3ea180a44c30d611ccf529b524b",
             id="kubernetes-crd-v1",
         ),
     ],

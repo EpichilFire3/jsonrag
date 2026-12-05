@@ -19,7 +19,7 @@ _SARIF = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/ffa72eb4d4d7504
 
 def metaschema_directory() -> Path:
     """The one directory of the cache, beside the embedding cache, that every checkout and environment shares."""
-    return Path("~/.cache/json-rag/metaschemas").expanduser()
+    return Path("~/.cache/jsonrag/metaschemas").expanduser()
 
 
 class MetaschemaFile(NamedTuple):
@@ -66,7 +66,7 @@ FILES = (
         f"{_OAS}/3.1/schema-base/2025-11-23",
         f"{_OAS}/3.1/schema-base/2025-11-23",
         "ab0bde84a429f43f280624f645a19d05c90b626e63862d7278074a465a20ff54",
-        "09decb4d97e452c02a65ffe6b982413307129998bb3e551fdb04adc416fb1123",
+        "53bf34c66c876b558718188731757ea3e59f1cf31f7f36e61640f9e5965567b8",
         "schema_base",
         ("oas-3.1-schema.json", "oas-3.1-dialect.json", "oas-3.1-meta.json"),
     ),
@@ -117,7 +117,7 @@ FILES = (
         "urn:kubernetes:crd:v1",
         f"{_YANNH}/v1.31.0/_definitions.json",
         "c588bcd318298193c3774dbe58d2e2356b8e847eafa2a1d53c52bf4eea089517",
-        "1f9d41464808fe9ab1640624499e45100fe4bd8b39f14b9d35bc8a1d89730eee",
+        "bdcbcae9c94b803d788b04b2840ee4327befe3ea180a44c30d611ccf529b524b",
         "crd",
         ("oas-3.0-schema.json",),
     ),

@@ -52,7 +52,7 @@ from jsonrag.views import write_views
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CACHE_DIRECTORY = Path("~/.cache/json-rag/embeddings").expanduser()
+DEFAULT_CACHE_DIRECTORY = Path("~/.cache/jsonrag/embeddings").expanduser()
 
 
 @cache

@@ -170,9 +170,7 @@ def test_reuse_file_assigns_a_licence_to_every_top_level_directory():
         pytest.param("docs/ARCHITECTURE", ".md", "CC-BY-4.0", id="architecture-document"),
         pytest.param("docs/ADAPTERS", ".md", "CC-BY-4.0", id="adapter-guide"),
         pytest.param("docs/research/generalization/transfer-report", ".md", "CC-BY-4.0", id="transfer-report"),
-        pytest.param(
-            "docs/research/json-rag/core-benchmark", ".md", "CC-BY-4.0", id="document-beside-the-paper-drafts"
-        ),
+        pytest.param("docs/research/jsonrag/core-benchmark", ".md", "CC-BY-4.0", id="document-beside-the-paper-drafts"),
         pytest.param("docs/experiments/", ".md", "CC-BY-4.0", id="experiment-summary-pages"),
         pytest.param("docs/experiments/", ".zip", "MIT", id="experiment-tests-archive"),
         pytest.param(
@@ -214,7 +212,7 @@ def test_reuse_file_puts_the_three_phase_0_cards_under_the_drafts_reservation():
     """The cards of P0-embed-screen, P0-llm-screen and P0-llm-frontier get the four paper drafts' LicenseRef- licence,
     and none is under CC BY 4.0."""
     annotations = read_annotations()
-    drafts = find_licences("docs/research/json-rag/paper.md", annotations)
+    drafts = find_licences("docs/research/jsonrag/paper.md", annotations)
     assert [licence.startswith("LicenseRef-") for licence in drafts] == [True], drafts
     found = {card: find_licences(card, annotations) for card in CARDS}
     assert found == {card: drafts for card in CARDS}
@@ -257,7 +255,7 @@ def test_reuse_file_puts_the_four_paper_drafts_under_one_reservation():
     SPDX licence: REUSE's name for such terms starts with LicenseRef-."""
     annotations = read_annotations()
     drafts = ("paper.md", "claims.md", "matrix.md", "experiments.md")
-    found = {name: find_licences(f"docs/research/json-rag/{name}", annotations) for name in drafts}
+    found = {name: find_licences(f"docs/research/jsonrag/{name}", annotations) for name in drafts}
     assert {name: [licence.startswith("LicenseRef-") for licence in licences] for name, licences in found.items()} == {
         name: [True] for name in drafts
     }, found
@@ -394,7 +392,7 @@ def test_transfer_results_notice_names_the_one_patient_record_value_under_odbl()
 def test_experiments_record_keeps_each_local_only_sentence_with_a_dated_correction(sentence):
     """The sentence stays as written; within 600 characters after it a correction dated 2026-12-04 names
     P0-embed-screen and 2026-11-09, the hosted service and data collection, and does not say "later experiment"."""
-    text = read_collapsed(ROOT / "docs" / "research" / "json-rag" / "experiments.md").lower()
+    text = read_collapsed(ROOT / "docs" / "research" / "jsonrag" / "experiments.md").lower()
     stated = collapse(sentence).lower()
     start = text.find(stated)
     assert start >= 0

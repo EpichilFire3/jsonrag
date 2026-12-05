@@ -278,7 +278,7 @@ Notes that bear on validity:
 
 Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Hosted services
 for the rest (check current limits and prices before each run; they change often). Credentials are
-in ~/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
+in ~/.config/jsonrag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
 OPENROUTER_API_KEY. There is no Gemini key.
 
 - Public does not mean licensed, and many hosted endpoints log or train on inputs. So the Spotify

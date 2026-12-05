@@ -9,7 +9,7 @@ and what was measured; this page says how to run it. How to write a retriever cl
 A retriever is built once, when your program starts, and then asked many times. Building validates the document, forms its
 units and embeds their texts, which takes 28.8 to 84.1 seconds with cached vectors and 5 to 13 minutes without, on the GitHub
 and Stripe API descriptions of the evaluation corpus (warm builds of 28.8 and 84.1 seconds, measured again on 2026-12-04, and cold builds of 753.9 and 306.7
-seconds, measured 2026-12-02, in [core-benchmark.md](research/json-rag/core-benchmark.md)). A request handler that builds
+seconds, measured 2026-12-02, in [core-benchmark.md](research/jsonrag/core-benchmark.md)). A request handler that builds
 makes every request wait that long.
 
 The LangChain integration and the MCP server never build for you: the first takes a retriever you built, the second builds
@@ -39,7 +39,7 @@ python -m jsonrag.download_metaschemas
 ```
 
 It fetches the third-party metaschemas the shipped classes use, each from a fixed HTTPS address, keeps a file only when its
-sha256 is the pinned one, and writes them to `~/.cache/json-rag/metaschemas`. A second run makes no request. A shipped
+sha256 is the pinned one, and writes them to `~/.cache/jsonrag/metaschemas`. A second run makes no request. A shipped
 class whose metaschema is missing or changed fails with an error that names this command.
 
 ## The Python surface
@@ -139,7 +139,7 @@ A saved build is readable by the account that saved it alone: the file is made w
 account needs the build saved by that account, or the file's mode widened by hand (`chmod g+r`, or `chmod o+r` for any account),
 and its directory open to that account.
 
-Measured 2026-12-04 ([core-benchmark.md](research/json-rag/core-benchmark.md)): a load, the embedder's load included, took
+Measured 2026-12-04 ([core-benchmark.md](research/jsonrag/core-benchmark.md)): a load, the embedder's load included, took
 3.0 seconds for the GitHub API description and 1.7 seconds for Stripe's, against 28.8 and 84.1 seconds for a build with cached
 vectors on the same run. The files were 203.8 MiB and 131.2 MiB. Since 2026-12-05 a leaf table is saved without its four
 secondary indexes, which made them 191.7 MiB and 123.4 MiB in a measurement that day, and `load` builds the indexes. The layout inside the zip is in

@@ -8,7 +8,7 @@ peak memory it reports is that document's. The cold-cache build embeds into a te
 build reads that directory once filled; the shared cache is only read, and by the parts that read cached vectors, never
 written. Nothing is embedded for the pruned counts or the W-SOC figures: a vector the cache lacks is reported, not
 fetched. Run it alone: the measured run, with its duration, build times and peak memory, is in
-docs/research/json-rag/core-benchmark.md.
+docs/research/jsonrag/core-benchmark.md.
 """
 
 import argparse
@@ -584,7 +584,7 @@ BUDGET_NOTES = (
     "and a load of the file. Peak memory is that process's ru_maxrss up to the end of the timed queries, before the "
     "save and the load, in GB of 1024^3 bytes.\n"
     "- Cold cache: the build embeds into a fresh temporary cache directory. Warm cache: the same build over that "
-    "directory once the cold build filled it. The shared cache under ~/.cache/json-rag is not used.\n"
+    "directory once the cold build filled it. The shared cache under ~/.cache/jsonrag is not used.\n"
     "- Both builds are timed from the constructor call and each adds the time the process took to load bge-base (the "
     "first line of each phase table), which a process of its own pays once.\n"
 )

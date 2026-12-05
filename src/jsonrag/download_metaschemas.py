@@ -24,7 +24,7 @@ from jsonrag.metaschema_files import FILES, MetaschemaFile, metaschema_directory
 TIMEOUT_SECONDS = 60
 
 _SCHEMA_BASE_COMMENT = (
-    "Modified by json-rag from the OpenAPI Initiative's schema-base 2025-11-23, in two rules: $defs.dialect allows both "
+    "Modified by jsonrag from the OpenAPI Initiative's schema-base 2025-11-23, in two rules: $defs.dialect allows both "
     "https://spec.openapis.org/oas/3.1/dialect/base and https://spec.openapis.org/oas/3.1/dialect/2024-11-10 instead of "
     "the second alone, and the reference to $defs.dialect from $defs.schema.properties.$schema is the absolute URI "
     "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23#/$defs/dialect instead of the relative #/$defs/dialect, "
@@ -34,7 +34,7 @@ _CRD_COMMENT = (
     "The CustomResourceDefinition of apiextensions.k8s.io/v1 "
     "(https://kubernetes.io/docs/reference/kubernetes-api/extend-resources/custom-resource-definition-v1/) and the "
     "definitions it reaches, copied from Kubernetes v1.31.0's OpenAPI definitions as yannh/kubernetes-json-schema "
-    "publishes them (Apache License 2.0); pruned and given this root and this $id by json-rag. See NOTICE."
+    "publishes them (Apache License 2.0); pruned and given this root and this $id by jsonrag. See NOTICE."
 )
 _CRD_ROOT = "io.k8s.apiextensions-apiserver.pkg.apis.apiextensions.v1.CustomResourceDefinition"
 _OAS_DIALECT = "https://spec.openapis.org/oas/3.1/dialect"

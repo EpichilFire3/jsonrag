@@ -38,7 +38,7 @@ SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonra
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["docs/research/json-rag/paper.md", "docs/research/json-rag/claims.md", "docs/research/json-rag/matrix.md", "docs/research/json-rag/experiments.md"]
+path = ["docs/research/jsonrag/paper.md", "docs/research/jsonrag/claims.md", "docs/research/jsonrag/matrix.md", "docs/research/jsonrag/experiments.md"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
 
