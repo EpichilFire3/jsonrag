@@ -398,7 +398,7 @@ def _read_display(each: _Type, samples: Sequence[Sample]) -> tuple[NamePart, ...
 
 
 def _select(path: str, document: JsonValue) -> set[str]:
-    return {"".join(f"/{escape(str(part))}" for part in match.parts) for match in JSONPATH.finditer(path, document)}
+    return {"".join(f"/{escape(str(part))}" for part in match.location) for match in JSONPATH.finditer(path, document)}
 
 
 # A path segment: a key, any member (None) or one of the sibling keys that declare a unit alike.

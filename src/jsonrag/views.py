@@ -38,7 +38,7 @@ def _omit(
 
 
 def _write_json(part: JsonPart, node: JsonValue) -> str:
-    places = {match.parts for path in part.omit for match in JSONPATH.finditer(path, node)}
+    places = {match.location for path in part.omit for match in JSONPATH.finditer(path, node)}
     return write(_omit(node, part, places), "minified")
 
 

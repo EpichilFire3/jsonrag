@@ -124,7 +124,8 @@ def _send_json(
     request = urllib.request.Request(
         url,
         data=None if body is None else json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        # urllib's own User-Agent is refused with HTTP 403 (Cloudflare error 1010) by Groq's API, before the key is read.
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "User-Agent": "jsonrag"},
     )
     attempt = 0
     while True:

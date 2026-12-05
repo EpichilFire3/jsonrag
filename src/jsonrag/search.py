@@ -11,9 +11,7 @@ from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
-from jsonpath import JSONPathEnvironment, JSONPathError, JSONPathMatch
-from jsonpath.segments import JSONPathRecursiveDescentSegment
-from jsonpath.selectors import NameSelector
+from jsonpath_rfc9535 import JSONPathEnvironment, JSONPathError, JSONPathNode, JSONPathRecursionError, _ast
 from pydantic import JsonValue
 
 from jsonrag.aggregate import Aggregation, summarise
@@ -33,27 +31,9 @@ from jsonrag.search_arguments import (
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 
-
-class _Match(JSONPathMatch):
-    """A match that does not write its Normalized Path, which the search never reads and which costs more than the rest
-    of a step: it grows with the depth, and a descendant path over a large document makes a million matches."""
-
-    def new_child(self, obj: object, key: int | str) -> "_Match":
-        return _Match(
-            filter_context=self.filter_context(),
-            obj=obj,
-            parent=self,
-            parts=(*self.parts, key),
-            path="",
-            root=self.root,
-        )
-
-
-ENVIRONMENT = JSONPathEnvironment(strict=True)
 # A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
-# the nesting of the schemas it passes through adds to it).
-ENVIRONMENT.max_recursion_depth = 900
-ENVIRONMENT.match_class = _Match
+# the nesting of the schemas it passes through adds to it). The abstract resolver reads the view's Mapping and Sequence.
+ENVIRONMENT = JSONPathEnvironment(max_recursion_depth=900, composite_types="abstract")
 
 
 SQLITE_INTEGERS = range(-(2**63), 2**63)
@@ -163,6 +143,14 @@ class _Dict(_Node, Mapping[str, object]):
             raise KeyError(key)
         return self.target[key]
 
+    def __contains__(self, key: object) -> bool:
+        """The resolver tests a name before it reads it. A miss counts as the read that raised KeyError did, and a hit
+        not at all, because the read that follows counts it."""
+        found = key in self.own or (self.target is not None and key in self.target)
+        if not found:
+            self.view.count()
+        return found
+
     def __iter__(self) -> Iterator[str]:
         return iter(self.own if self.target is None else dict.fromkeys([*self.target, *self.own]))
 
@@ -212,22 +200,23 @@ class _List(_Node, Sequence[object]):
         return f"{self.pointer}/{index}"
 
 
-def _find_pointer(match: JSONPathMatch) -> str:
+def _find_pointer(match: JSONPathNode) -> str:
     """The match's place in the document: the pointer of the nearest node of the view above it, then the keys below."""
     below: list[str | int] = []
     node = match
-    while not isinstance(node.obj, _Node) and node.parent is not None:
-        below.append(node.parts[-1])
-        node = node.parent
-    if not isinstance(node.obj, _Node):
+    while not isinstance(node.value, _Node) and (parent := node.parent()) is not None:
+        below.append(node.location[-1])
+        node = parent
+    if not isinstance(node.value, _Node):
         return ""
     if not below:
-        return node.obj.pointer
+        return node.value.pointer
     first = below.pop()
-    pointer = node.obj.pointer_of(first if isinstance(node.obj, _Dict) else int(first))
-    if not below and not isinstance(match.obj, dict | list):  # a reference that ends at a scalar shows only the scalar
-        member = resolve(node.obj.view.document, pointer)
-        chain = follow_references(node.obj.view.document, member) if isinstance(member, dict) else None
+    pointer = node.value.pointer_of(first if isinstance(node.value, _Dict) else int(first))
+    # a reference that ends at a scalar shows only the scalar
+    if not below and not isinstance(match.value, dict | list):
+        member = resolve(node.value.view.document, pointer)
+        chain = follow_references(node.value.view.document, member) if isinstance(member, dict) else None
         if chain is not None and chain[0] is not None:
             return chain[0]
     return pointer + "".join(f"/{escape(str(part))}" for part in reversed(below))
@@ -292,20 +281,18 @@ def find_pointers(
         compiled = ENVIRONMENT.compile(path)
     except JSONPathError as error:
         token = getattr(error, "token", None)
-        position = len(path) if token is None or token.index < 0 else token.index
+        position = len(path) if token is None else token[1]
         raise SearchRefused(f"jsonpath: {path!r} does not parse at position {position}: {error.args[0]}") from error
     match compiled.segments:
-        case (JSONPathRecursiveDescentSegment(selectors=(NameSelector(name=name),)),):
+        case ((_ast.DESCENDANT_SEGMENT, _, ((_ast.NAME_SELECTOR, _, name),)),):
             return _find_named(document, name, name_maps)
     view = _View(document, name_maps, units)
     root = view.wrap(document, "", {}, frozenset(), is_via_ref=False)
-    if isinstance(root, str):  # the library would read a string as JSON text
-        return [] if compiled.segments else [""]
     try:
         return list(dict.fromkeys(_find_pointer(match) for match in compiled.finditer(root)))
     except _OverLimit:
         raise SearchRefused(f"jsonpath: {path!r} passes the limit of {NODE_CAP:,} nodes; narrow it") from None
-    except RecursionError as error:  # the library's own limit on a descent is one of these
+    except (RecursionError, JSONPathRecursionError) as error:  # the library's own limit on a descent is the second
         raise SearchRefused(f"jsonpath: {path!r} descends deeper than the path library can follow") from error
 
 

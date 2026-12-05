@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import unquote, urlparse
 
-from jsonpath import JSONPathMatch
+from jsonpath_rfc9535 import JSONPathNode
 from pydantic import JsonValue
 
 from jsonrag.contracts import (
@@ -133,7 +133,7 @@ class _Build:
         for kind, unit_type in mapping.unit_types.items():
             if unit_type.path is not None:
                 for match in JSONPATH.finditer(unit_type.path, self.document):
-                    self.selected.setdefault(_join(match.parts), kind)
+                    self.selected.setdefault(_join(match.location), kind)
         # The fields of a component schema that nothing else uses are units of the type the mapping names; the field
         # rule selects them, and each is named by its enclosing unit and its path of field names.
         self.field_paths: dict[str, str] = {}
@@ -141,7 +141,7 @@ class _Build:
         if components and components.field_units:
             for path in components.paths:
                 for match in JSONPATH.finditer(path, self.document):
-                    root = _join(match.parts)
+                    root = _join(match.location)
                     self.field_paths |= list_field_units(resolve(self.document, root), root)
             self.selected |= dict.fromkeys(self.field_paths, components.field_units)
         # An x- member is no unit where it would hold the units of another type: a path item, never a component. The
@@ -302,7 +302,7 @@ class _Build:
         indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]] = {}
         for link in self.mapping.links:
             for holder in JSONPATH.finditer(link.path, self.document):
-                holder_pointer = _join(holder.parts)
+                holder_pointer = _join(holder.location)
                 if link.source is None:
                     pointer = holder_pointer
                     while pointer and pointer not in owners:
@@ -327,15 +327,12 @@ class _Build:
                         )
 
     def read_names(
-        self, naming: UnitName, holder: JSONPathMatch, indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]]
+        self, naming: UnitName, holder: JSONPathNode, indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]]
     ) -> list[_Named]:
         """The values of the holder that each name exactly one unit. A value that names none or several is a
         diagnostic at its pointer, and names no unit."""
-        holder_pointer = _join(holder.parts)
-        if isinstance(holder.obj, dict | list):
-            values = [(match.parts, match.obj) for match in JSONPATH.finditer(naming.values, holder.obj)]
-        else:  # the path library reads a string as JSON text, so a holder that is a value is read by `$` alone
-            values = [((), holder.obj)] if naming.values == "$" else []
+        holder_pointer = _join(holder.location)
+        values = [(match.location, match.value) for match in JSONPATH.finditer(naming.values, holder.value)]
         if (naming.unit_type, naming.by) not in indexes:
             indexes[naming.unit_type, naming.by] = self.index_units(naming)
         index = indexes[naming.unit_type, naming.by]

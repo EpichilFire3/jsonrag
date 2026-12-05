@@ -7,7 +7,7 @@ Building the views' texts and the card from a document is not tested here.
 
 from types import SimpleNamespace
 
-import jsonpath
+import jsonpath_rfc9535
 import pytest
 
 from jsonrag import openapi_retrievers
@@ -96,7 +96,12 @@ def mapping(openapi, package_directory):
 def select_values(parts, unit, document):
     """Every value the JSONPath parts select for a unit."""
     roots = {"unit": unit, "document": document}
-    return [value for part in parts if part.kind == "values" for value in jsonpath.findall(part.path, roots[part.root])]
+    return [
+        value
+        for part in parts
+        if part.kind == "values"
+        for value in jsonpath_rfc9535.findall(part.path, roots[part.root])
+    ]
 
 
 def read_part(part, mapping, tokens, unit):
@@ -107,7 +112,7 @@ def read_part(part, mapping, tokens, unit):
     if part.kind == "token":
         token = tokens[part.token]
         return [part.prefix + (token.upper() if part.is_upper else token)]
-    return [part.prefix + value for value in jsonpath.findall(part.path, unit)]
+    return [part.prefix + value for value in jsonpath_rfc9535.findall(part.path, unit)]
 
 
 def count_kind(parts, kind):
@@ -121,7 +126,7 @@ def test_operation_is_the_primary_unit_type(mapping):
 def test_operation_units_are_the_methods_of_a_path_item(openapi, mapping):
     item = {method: {"operationId": method} for method in openapi.methods}
     document = {**openapi.document, "paths": {"/pets": {"parameters": [TENANT], "x-owner": {"team": "pets"}, **item}}}
-    units = jsonpath.findall(mapping.unit_types["operation"].path, document)
+    units = jsonpath_rfc9535.findall(mapping.unit_types["operation"].path, document)
     assert sorted(units, key=str) == sorted(item.values(), key=str)
 
 
@@ -143,7 +148,7 @@ def test_descriptive_view_adds_document_title_description_and_parameter_names(op
 def test_full_view_is_the_unit_as_json_without_its_request_body(openapi, mapping):
     view = mapping.views["full"]
     json_part = view[-1]
-    omitted = [value for path in json_part.omit for value in jsonpath.findall(path, openapi.create_pet)]
+    omitted = [value for path in json_part.omit for value in jsonpath_rfc9535.findall(path, openapi.create_pet)]
     assert ([part.kind for part in view], omitted) == (["display_name", "json"], openapi.full_view_omits)
 
 
@@ -154,7 +159,7 @@ def test_full_view_leaves_examples_out(mapping):
 
 def test_inherited_context_is_the_path_level_parameters_alone(openapi, mapping):
     (context,) = mapping.inherited_context
-    ancestors = jsonpath.findall(mapping.unit_types[context.ancestor].path, openapi.document)
+    ancestors = jsonpath_rfc9535.findall(mapping.unit_types[context.ancestor].path, openapi.document)
     assert (context.unit_type, context.key, ancestors) == (
         "operation",
         "parameters",
@@ -166,7 +171,9 @@ def test_document_card_has_the_title_version_and_servers(openapi, mapping):
     fields = mapping.document_card.fields
     path_lists = [[field.path] for field in fields if field.kind == "values"]
     path_lists += [field.paths for field in fields if field.kind == "concatenated"]
-    selected = [[value for path in paths for value in jsonpath.findall(path, openapi.document)] for paths in path_lists]
+    selected = [
+        [value for path in paths for value in jsonpath_rfc9535.findall(path, openapi.document)] for paths in path_lists
+    ]
     expected = [["Pet Store"], ["1.2.0"], openapi.servers]
     assert [values for values in expected if values not in selected] == []
 
@@ -174,7 +181,7 @@ def test_document_card_has_the_title_version_and_servers(openapi, mapping):
 def test_document_card_has_the_auth_schemes(openapi, mapping):
     (field,) = [field for field in mapping.document_card.fields if field.kind == "entries"]
     # The path may select the name map or each of its entries.
-    assert jsonpath.findall(field.path, openapi.document) in ([openapi.security_schemes], [API_KEY])
+    assert jsonpath_rfc9535.findall(field.path, openapi.document) in ([openapi.security_schemes], [API_KEY])
 
 
 def test_document_card_counts_the_operations(mapping):
@@ -183,7 +190,7 @@ def test_document_card_counts_the_operations(mapping):
 
 def test_document_card_tallies_the_operations_of_each_tag(mapping):
     tallies = [field for field in mapping.document_card.fields if field.kind == "tally"]
-    assert [(field.unit_type, jsonpath.findall(field.path, LIST_PETS)) for field in tallies] == [
+    assert [(field.unit_type, jsonpath_rfc9535.findall(field.path, LIST_PETS)) for field in tallies] == [
         ("operation", ["pets"])
     ]
 
@@ -223,7 +230,9 @@ def test_mapping_accepts_only_the_versions_of_its_metaschema(package_directory, 
 
 
 def test_mapping_states_where_component_schemas_live(openapi, mapping):
-    selected = [value for path in mapping.component_schemas.paths for value in jsonpath.findall(path, openapi.document)]
+    selected = [
+        value for path in mapping.component_schemas.paths for value in jsonpath_rfc9535.findall(path, openapi.document)
+    ]
     # A path may select the name map or each of its schemas.
     assert selected in ([openapi.schemas], [PET])
 
