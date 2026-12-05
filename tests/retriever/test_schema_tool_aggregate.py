@@ -19,6 +19,7 @@ AGGREGATE_ARGUMENTS = {
     "within",
     "value",
     "group",
+    "group_by",
     "percentiles",
 }
 

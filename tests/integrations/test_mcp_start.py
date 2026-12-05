@@ -202,14 +202,9 @@ def test_lexical_start_of_a_load_or_a_build_loads_no_embedding_model(sources, de
     assert default_loads == []
 
 
-@pytest.mark.parametrize(
-    "options", [pytest.param({}, id="default-ranking"), pytest.param({"ranking": "dense"}, id="dense-ranking")]
-)
-def test_start_on_a_lexical_saved_build_without_ranking_lexical_is_refused_before_any_model_loads(
-    sources, default_loads, options
-):
+def test_start_on_a_lexical_saved_build_with_ranking_dense_is_refused_before_any_model_loads(sources, default_loads):
     with pytest.raises(SavedBuildRefused):
-        start_retriever(OpenAPI30Retriever, str(sources.lexical), None, **options)
+        start_retriever(OpenAPI30Retriever, str(sources.lexical), None, ranking="dense")
     assert default_loads == []
 
 
@@ -227,7 +222,7 @@ def test_budget_of_zero_is_refused_rather_than_read_as_omitted(sources, source):
 
 
 def change_format(saved, directory):
-    return saved_builds.change_manifest(saved, directory / "pets", format_version=2)
+    return saved_builds.change_manifest(saved, directory / "pets", format_version=1)
 
 
 def cut_manifest(saved, directory):

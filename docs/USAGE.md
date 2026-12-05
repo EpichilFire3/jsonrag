@@ -75,6 +75,16 @@ document card, a short description of the document. The other calls are `get(poi
 were not recognised and `diagnostics` the coercions the build made. The same calls are offered to a model as tools:
 `tool_specs()` gives each tool's name, description and JSON Schema, and `call_tool(name, arguments)` runs one.
 
+Every argument that takes a key also takes a place, `<owner>.<key>`, which covers every path into the owner, or a long
+name, which selects one path: the metaschema's property names from the unit's type down to the key
+(`operation.requestBody.content.*.schema.type`), a key the document chooses written `*`, no list positions, and a path
+that re-enters a definition restarting from it (`Schema.type`). When a long name is also a place, the place wins.
+`search_options()` lists the long names of a place that has several. A place the mapping lists in `datetime_places` holds
+ISO 8601 dates and times: a `range` filter compares them as instants (a value written to less than full precision, such
+as `2020-05`, is a period that matches a range it overlaps; a value with no offset is UTC), `aggregate` orders them as
+instants in `min`, `max` and percentiles, and `group_by="day"`, `"month"` or `"year"` groups a datetime `group` by the date
+as written in the value's own offset. A value coarser than the group is in no group.
+
 ## The LangChain integration
 
 `jsonrag.integrations.langchain` turns a built retriever into an agent for any LangChain chat model. It reaches the retriever
@@ -132,7 +142,7 @@ documents, their unit graphs, default renders and leaf tables, the view texts an
 diagnostics. It is written beside the target and renamed, so a stopped save leaves no partial file. Loading parses, validates and
 embeds no document, and runs no code from the file, which holds no pickle. `load` takes the same `embedder`, `cache_directory`,
 `budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did. A build made with
-`ranking="lexical"` holds no vectors: it loads, with no embedding model, only with `ranking="lexical"`; any other ranking is refused before an embedding model is loaded.
+`ranking="lexical"` holds no vectors: a `load` that names no ranking ranks as the build did, so it loads as lexical with no embedding model, and any other ranking named is refused before an embedding model is loaded.
 A hybrid or dense build loaded with `ranking="lexical"` loads no model and leaves its saved vectors unused.
 
 `load` raises `SavedBuildRefused` (from `jsonrag.saved_build`) and never builds when the file is stale, naming what differs: the
