@@ -2,7 +2,8 @@
 is an edge to the `<Type>` unit with that id, and one naming no such unit gives the unresolved-link diagnostic while the
 build goes on; a reference by `urn:uuid:` or absolute URL is no edge and stays text search finds; each unit carries its
 entry's `fullUrl` as inherited context; a string FHIR's pattern refuses is refused, naming the value's pointer, the pattern
-and the offending character; and the shipped mapping lists FHIR's date, dateTime and instant places.
+and the offending character; and the shipped mapping lists FHIR's date, dateTime and instant places, a list whose items are dateTime (Timing.event)
+among them.
 
 The Bundles are the synthetic ones of fhir_bundles.py, whose docstring says what each entry holds. Unit type names are not
 read: which pointers share a unit type is. Every build has every network connection refused and passes the hash embedder of
@@ -144,6 +145,7 @@ def test_string_with_a_no_break_space_is_refused_naming_pointer_pattern_and_char
         pytest.param("Observation.effectiveDateTime", id="datetime"),
         pytest.param("Patient.birthDate", id="date"),
         pytest.param("Observation.issued", id="instant"),
+        pytest.param("Timing.event", id="list-whose-items-are-datetimes"),
     ],
 )
 def test_shipped_fhir_mapping_lists_date_datetime_and_instant_places(place):
