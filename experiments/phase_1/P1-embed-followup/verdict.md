@@ -3,7 +3,7 @@
 Status: recommended
 Recommend: (1) #51: `operation.multi-view.none.dense.off` takes the lead from `operation.terse.long.hybrid.off`, because under nomic on W-GURU the best E = full cell beats the lead by 4.4 points of recall@10 (rule: more than 3 on W-GURU or W-REST). (2) #52: P3 uses openai/text-embedding-3-large (revision name "openrouter-api", data_collection "deny"), the only candidate that passes the rule: +16.2 points over bge-small on W-BIG pooled, ahead on 3 of 3 specifications, +6.1 on the W-GURU decision set; nomic fails (-1.3 pooled, ahead on 1 of 3).
 Stopped by: completion
-Measured under: harness tag harness-lock-2 (amendment 1 of harness-lock). Main repo b3c0a45bda3ef0908545af8d411faec089b2696c, clean. Control from ~/.cache/json-rag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/ (vectors) and experiments/phase_1/P1-retrieval/src/p1_retrieval/ (cells, scopes, texts, retrievers, scoring; imported, not copied).
+Measured under: harness tag harness-lock-2 (amendment 1 of harness-lock). Main repo b3c0a45bda3ef0908545af8d411faec089b2696c, clean. Control from ~/.cache/jsonrag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/ (vectors) and experiments/phase_1/P1-retrieval/src/p1_retrieval/ (cells, scopes, texts, retrievers, scoring; imported, not copied).
 
 This is a recommendation. The user decides. Two things the user should weigh before adopting the lead change are in Caveats: the move to cell 7 costs about 9 points on W-SOC, and bm25-default alone (the naive arm) beats every dense and hybrid cell on W-SOC.
 
@@ -319,14 +319,14 @@ Clone of the subrepo at commit 7bbf3bd (the 3-large arm commit), rerun with repl
   surprises: `sys.dont_write_bytecode = True`, so no __pycache__ is written in the main repo by this harness.
 - Main repo commit `b3c0a45bda3ef0908545af8d411faec089b2696c` (branch development), working tree clean at start. P1's recorded run
   was at `de4f17d3a7585993b2868639b9f82bfead41fb01`; the reproduction gate shows the code the harness imports reproduces its numbers.
-- Control copied from (read-only): embedding vectors in `~/.cache/json-rag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
-  (1,462,752 entries), 3-large vectors in `~/.cache/json-rag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
+- Control copied from (read-only): embedding vectors in `~/.cache/jsonrag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
+  (1,462,752 entries), 3-large vectors in `~/.cache/jsonrag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
   Cells, scopes, text builders, retrievers, hybrid fusion and scoring: `experiments/phase_1/P1-retrieval/src/p1_retrieval/`, imported, not copied.
 - nomic: model files copied from `.epf3/experiment/P0-embed-screen/cache/models/nomic-ai__nomic-embed-text-v1.5@e9b6763023c676ca8431644204f50c2b100d9aab`
   into `cache/models/` (read-only source), fp32 `onnx/model.onnx`, mean pooling, revision e9b6763023c676ca8431644204f50c2b100d9aab
   (experiments/phase_0/P0-embed-screen/arms/long-context/arm.json).
 - Kaggle CLI 2.2.5 through `arms/nomic/kaggle.sh` (phase 0's wrapper, copied unchanged), account epichilfire3.
-- Subrepo: /home/sahil/projects/json-rag/.epf3/experiment/P1-embed-followup.
+- Subrepo: /home/sahil/projects/jsonrag/.epf3/experiment/P1-embed-followup.
 
 ## Caveats
 
@@ -344,3 +344,5 @@ Clone of the subrepo at commit 7bbf3bd (the 3-large arm commit), rerun with repl
 ## Cost
 
 Wall-clock: about 1 h 25 min from 15:46 to about 17:10 IST, against a 12 h projection. Local CPU: nomic W-REST 470 documents in 212 s (4 threads), 157 queries in 5 s; bge-small W-REST 94 documents in 16.6 s; equivalence sample 236 s. Kaggle T4: the nomic kernel ran 1,221 s in total (embedding 1,189 s: W-BIG documents 465 s, W-GURU documents 611 s, W-SOC documents 105 s, queries 8 s), plus a 14 s smoke run; well under the 2-hour quota. OpenRouter: one 154 s run, 1,257,055 tokens, USD 0.1634 logged (costs.tsv), credit balance moved from 5.9024 to 5.7627 (USD 0.1397); cap USD 3.00. Tokens embedded: nomic 11,452,175 (49,508 texts: 47,901 documents and 1,607 queries, of which 627 on W-REST), bge-small 53,946 (94 texts), 3-large 1,257,055 (3,056 texts). Scoring runs: 81 result files in 15 minutes, plus A/A (2 x 11 files), gates, repro (2 x 30 rows) and the replay (18 files). Harness size: 820 lines, arm tooling 508 lines.
+
+Edit: `json-rag -> jsonrag for consistency`

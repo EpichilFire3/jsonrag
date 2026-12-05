@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 from ortembed import Embedder  # noqa: E402
 
 UNITS = os.path.join(SUB, "cache", "units")
-MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag")
+MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag")
 CORPUS = os.path.join(MAIN, "eval", "corpus", "data")
 EXPECTED = json.load(open(os.path.join(HERE, "units.sha256.json")))
 PARTITIONS = ("window-512", "operation", "leaf")
@@ -111,3 +111,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

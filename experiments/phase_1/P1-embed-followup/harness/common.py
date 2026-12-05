@@ -1,6 +1,6 @@
 """Shared harness code: P1's corpus, scopes, builds and cells, imported read-only from the main repo, and the three
 embedding models' cache identities. Run every harness script with the main repo's interpreter:
-    /home/sahil/projects/json-rag/.venv/bin/python harness/<script>.py
+    /home/sahil/projects/jsonrag/.venv/bin/python harness/<script>.py
 """
 
 import hashlib
@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-MAIN = Path(os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag"))
+MAIN = Path(os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag"))
 SUB = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 for extra in (MAIN / "src", MAIN / "eval/src", MAIN / "experiments/phase_1/P1-retrieval/src"):
@@ -26,7 +26,7 @@ from jsonrag_eval.scoring import stratify  # noqa: E402
 from p1_retrieval.contracts import Cell  # noqa: E402
 from p1_retrieval.indexes import Build, Piece  # noqa: E402
 
-CACHE_ROOT = Path("~/.cache/json-rag/embeddings").expanduser()
+CACHE_ROOT = Path("~/.cache/jsonrag/embeddings").expanduser()
 CORPUS = MAIN / "eval/corpus/data"
 
 BGE = ("BAAI/bge-small-en-v1.5", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a", 512)
@@ -131,7 +131,7 @@ def keys_for(model: str, texts, mode: str, clip=None):
 
 
 def read_key(name: str) -> str:
-    for line in Path("~/.config/json-rag/keys.env").expanduser().read_text().splitlines():
+    for line in Path("~/.config/jsonrag/keys.env").expanduser().read_text().splitlines():
         key, _, value = line.partition("=")
         if key.strip() == name:
             return value.strip().strip("\"'")
@@ -142,3 +142,4 @@ def write_jsonl(path: Path, rows) -> None:
     with open(path, "w") as out:
         for row in rows:
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
+# Edit: `json-rag -> jsonrag for consistency`

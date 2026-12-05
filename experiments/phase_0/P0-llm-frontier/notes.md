@@ -8,9 +8,9 @@ Started 2026-11-09 16:35 IST (11:05:44 UTC). Budget 30 minutes wall clock; spend
 - CPU: AMD Ryzen 5 5500U with Radeon Graphics, 12 logical cores; no scaling_governor file (WSL2).
 - Python 3.12.16 (uv 0.13.7 venv in the subrepo); tiktoken 0.14.0, jsonschema 4.26.0, referencing 0.37.0,
   httpx 0.28.1, numpy 2.5.4, ruamel.yaml 0.19.1, jsonpointer 3.10, exrex 0.12.0 (same set as P0-llm-screen).
-- Main repo: /home/sahil/projects/json-rag at 62fb1b484e86684db428dd3d12c2ea9e31d8d22c, dirty
+- Main repo: /home/sahil/projects/jsonrag at 62fb1b484e86684db428dd3d12c2ea9e31d8d22c, dirty
   only by the untracked docs/CONTEXT.md (no tracked change).
-- Harness copied from /home/sahil/projects/json-rag/.experiment/P0-llm-screen at tag harness-lock
+- Harness copied from /home/sahil/projects/jsonrag/.experiment/P0-llm-screen at tag harness-lock
   (P0-llm-screen commit b83e8c8d932a79b883c276b141a99154456a189e); every
   copied file checked byte-identical to the tag; tasks.json sha256 feb42aae...91ab1 matches.
 - Control: not code. The carried arms' rows are read from P0-llm-screen/runs/control.tsv (DeepSeek
@@ -74,3 +74,5 @@ Outcome and spend (second run):
 
 Ruling: Status is inconclusive with rule outcome "neither", not "agree" and not "no difference" - C1 agrees (+5.0, same sign as +5.0 and +10.0), but the frontier's C2 is -2.5 against carried effects of exactly 0, and the A/A floor the rule allows is 0 (0/40 discordant at 100 percent validity), so "agree" fails on C2 by one task; "diverge" cannot hold (carried C2 has no sign, and 2.5 < 3-point margin); reading the result as agree would be reinterpreting the rule - if the user reads a one-task, p = 1.0, sub-margin C2 as agreement, the carry decision is simply "proceed with the carried pair".
 - Correction to the line above on retries: the raw records show 172 replies on the first attempt and 28 after retries (2 attempts: 4, 3: 6, 4: 11, 5: 7). The copied llm.py retries transport errors, 429 and 5xx without logging which, so the rate-limit or overload responses met are not distinguishable; every call eventually returned and none was dropped.
+
+Edit: `json-rag -> jsonrag for consistency`

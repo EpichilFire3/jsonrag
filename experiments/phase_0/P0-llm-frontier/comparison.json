@@ -2,7 +2,7 @@
  "arms": {
   "frontier": {
    "model": "anthropic/claude-sonnet-5",
-   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-frontier/runs/frontier.tsv",
+   "source": "/home/sahil/projects/jsonrag/.experiment/P0-llm-frontier/runs/frontier.tsv",
    "tasks_complete": 40,
    "providers": [
     "Amazon Bedrock",
@@ -103,7 +103,7 @@
   },
   "deepseek": {
    "model": "deepseek/deepseek-v4.1-flash",
-   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv",
+   "source": "/home/sahil/projects/jsonrag/.experiment/P0-llm-screen/runs/control.tsv",
    "tasks_complete": 40,
    "providers": [
     "Relace"
@@ -203,7 +203,7 @@
   },
   "gemma": {
    "model": "google/gemma-4-31b-it",
-   "source": "/home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/medium.tsv",
+   "source": "/home/sahil/projects/jsonrag/.experiment/P0-llm-screen/runs/medium.tsv",
    "tasks_complete": 40,
    "providers": [
     "CoreWeave"

@@ -17,7 +17,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUB = os.path.dirname(HERE)
 UNITS = os.path.join(SUB, "cache", "units")
-MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag")
+MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag")
 CORPUS = os.path.join(MAIN, "eval", "corpus", "data")
 WORKLOADS = ("w-rest", "w-guru")
 PARTITIONS = ("window-512", "operation", "leaf")
@@ -75,3 +75,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

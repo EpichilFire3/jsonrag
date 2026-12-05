@@ -11,7 +11,7 @@ import sys
 import jsonpointer
 import tiktoken
 
-MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag")
+MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag")
 CORPUS = os.path.join(MAIN, "eval", "corpus")
 sys.path.insert(0, CORPUS)
 sys.dont_write_bytecode = True
@@ -281,3 +281,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

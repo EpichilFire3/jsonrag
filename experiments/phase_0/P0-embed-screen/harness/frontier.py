@@ -31,7 +31,7 @@ SUB = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 UNITS = os.path.join(SUB, "cache", "units")
-MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag")
+MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag")
 CORPUS = os.path.join(MAIN, "eval", "corpus", "data")
 ARM = json.load(open(os.path.join(SUB, "arms", "frontier", "arm.json")))
 EXPECTED = json.load(open(os.path.join(HERE, "units.sha256.json")))
@@ -203,3 +203,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

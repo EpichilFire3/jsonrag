@@ -178,7 +178,7 @@ Every replayed number is within 2.5 points (one task) of the original, which is 
 - Load average 0.2 to 0.6 during the runs.
 - Python 3.12.16 in a uv 0.13.7 venv in the subrepo.
 - Libraries: tiktoken 0.14.0 (o200k_base), jsonschema 4.26.0, referencing 0.37.0, httpx 0.28.1, numpy 2.5.4, ruamel.yaml 0.19.1, jsonpointer 3.10, exrex 0.12.0 (selftest only).
-- Main repo /home/sahil/projects/json-rag at e3c9f60, clean before and after. Nothing was written there: the corpus verify output was redirected into work/.
+- Main repo /home/sahil/projects/jsonrag at e3c9f60, clean before and after. Nothing was written there: the corpus verify output was redirected into work/.
 - Corpus verify passed before and after: 421/421 SHA256SUMS, 0 failures.
 - Selftest: 391/391 checks pass before and after.
 - Pinned models, with the provider each one actually served from:
@@ -243,3 +243,5 @@ Caution, in the verdict's own terms: neither small-minus-control difference is s
 Token usage, small arm (per call; Groq, cost 0): mean input 1,309 (p90 2,447), output 137 (p90 210), reasoning 35 (p90 70), cap hit share 0. By render, mean input: pointers 809, stub-minified 1,338, stub-pretty 1,790, stub-compact 1,268.
 
 Groq: 200,000 tokens per day allowed the 41 calls; 959 of 1,000 daily requests remained at the end. Corpus verify: 0 failures before and after. Not replayed (the card's addendum does not ask for it; one run plus the in-block A/A cell).
+
+Edit: `json-rag -> jsonrag for consistency`

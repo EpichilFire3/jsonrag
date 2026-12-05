@@ -35,7 +35,7 @@ Read both issues first: `gh issue view 51`, `gh issue view 52`. Their acceptance
 The embedding model (environment factor M) behind P1's dense and hybrid retrievers. The seam is the `Embedder` the P1
 package passes to `p1_retrieval.measures.answer(cell, scope, queries, embedder)`; the embedder protocol and the
 embedding cache are in `src/jsonrag/` (`embedding_cache.py`: cache keyed on model, revision, input mode and the
-sha256 of the text, stored under `~/.cache/json-rag/embeddings/<model>/<revision>/`). Cells, scopes, corpus loading and
+sha256 of the text, stored under `~/.cache/jsonrag/embeddings/<model>/<revision>/`). Cells, scopes, corpus loading and
 scoring are P1's, in `experiments/phase_1/P1-retrieval/src/p1_retrieval/` (`run.py` shows how the recorded run built
 corpus, scopes and cells; `contracts.py` holds `Cell`; `texts.py` the E and H text builders; `retrievers.py` the
 retrievers). Import them from the main repo read-only; build the harness in this subrepo.
@@ -86,7 +86,7 @@ plus cached W-GURU rows for cells 1 and 7.
 Kaggle GPU for every open workload, nomic and any missing control texts, driven from this machine with the Kaggle CLI
 the way phase 0 did it (`experiments/phase_0/P0-embed-screen/card.md`, its "Compute" section, and
 `harness/kaggle.sh`, `harness/kaggle/embed_body.py`; reuse that harness). Auth: KAGGLE_API_TOKEN from
-`~/.config/json-rag/keys.env`, exported into the CLI's environment only; no kaggle.json is written. Datasets and
+`~/.config/jsonrag/keys.env`, exported into the CLI's environment only; no kaggle.json is written. Datasets and
 kernels are private and hold open unit texts only.
 
 - GPU precondition: push a smoke kernel that prints `torch.cuda.is_available()` and fetches one Hugging Face model
@@ -167,7 +167,7 @@ The user approved this card, its decisions D1 to D6 and the run going ahead with
 dry-run projection is within the budget above:
 - "i'll go w your recs for all except d5" (D1 nomic as the second model; D2 bge-small, nomic and 3-large on W-BIG;
   D3 the #52 rule above; D4 the 7 cells; D6 USD 3.00 cap, run proceeds when the projection is within cap and 12 h).
-  Transcript ~/.claude/projects/-home-sahil-projects-json-rag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 379.
+  Transcript ~/.claude/projects/-home-sahil-projects-jsonrag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 379.
 - "d5b, do everything on kaggle. get this done" (D5 Kaggle GPU for every open workload). Same transcript, line 405.
   Restricted W-REST still never goes to Kaggle (repo rule), so it stays local.
 
@@ -185,7 +185,7 @@ keeps experiment subrepos).
 Status: recommended
 Recommend: (1) #51: `operation.multi-view.none.dense.off` takes the lead from `operation.terse.long.hybrid.off`, because under nomic on W-GURU the best E = full cell beats the lead by 4.4 points of recall@10 (rule: more than 3 on W-GURU or W-REST). (2) #52: P3 uses openai/text-embedding-3-large (revision name "openrouter-api", data_collection "deny"), the only candidate that passes the rule: +16.2 points over bge-small on W-BIG pooled, ahead on 3 of 3 specifications, +6.1 on the W-GURU decision set; nomic fails (-1.3 pooled, ahead on 1 of 3).
 Stopped by: completion
-Measured under: harness tag harness-lock-2 (amendment 1 of harness-lock). Main repo b3c0a45bda3ef0908545af8d411faec089b2696c, clean. Control from ~/.cache/json-rag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/ (vectors) and experiments/phase_1/P1-retrieval/src/p1_retrieval/ (cells, scopes, texts, retrievers, scoring; imported, not copied).
+Measured under: harness tag harness-lock-2 (amendment 1 of harness-lock). Main repo b3c0a45bda3ef0908545af8d411faec089b2696c, clean. Control from ~/.cache/jsonrag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/ (vectors) and experiments/phase_1/P1-retrieval/src/p1_retrieval/ (cells, scopes, texts, retrievers, scoring; imported, not copied).
 
 This is a recommendation. The user decides. Two things the user should weigh before adopting the lead change are in Caveats: the move to cell 7 costs about 9 points on W-SOC, and bm25-default alone (the naive arm) beats every dense and hybrid cell on W-SOC.
 
@@ -501,14 +501,14 @@ Clone of the subrepo at commit 7bbf3bd (the 3-large arm commit), rerun with repl
   surprises: `sys.dont_write_bytecode = True`, so no __pycache__ is written in the main repo by this harness.
 - Main repo commit `b3c0a45bda3ef0908545af8d411faec089b2696c` (branch development), working tree clean at start. P1's recorded run
   was at `de4f17d3a7585993b2868639b9f82bfead41fb01`; the reproduction gate shows the code the harness imports reproduces its numbers.
-- Control copied from (read-only): embedding vectors in `~/.cache/json-rag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
-  (1,462,752 entries), 3-large vectors in `~/.cache/json-rag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
+- Control copied from (read-only): embedding vectors in `~/.cache/jsonrag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
+  (1,462,752 entries), 3-large vectors in `~/.cache/jsonrag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
   Cells, scopes, text builders, retrievers, hybrid fusion and scoring: `experiments/phase_1/P1-retrieval/src/p1_retrieval/`, imported, not copied.
 - nomic: model files copied from `.epf3/experiment/P0-embed-screen/cache/models/nomic-ai__nomic-embed-text-v1.5@e9b6763023c676ca8431644204f50c2b100d9aab`
   into `cache/models/` (read-only source), fp32 `onnx/model.onnx`, mean pooling, revision e9b6763023c676ca8431644204f50c2b100d9aab
   (experiments/phase_0/P0-embed-screen/arms/long-context/arm.json).
 - Kaggle CLI 2.2.5 through `arms/nomic/kaggle.sh` (phase 0's wrapper, copied unchanged), account epichilfire3.
-- Subrepo: /home/sahil/projects/json-rag/.epf3/experiment/P1-embed-followup.
+- Subrepo: /home/sahil/projects/jsonrag/.epf3/experiment/P1-embed-followup.
 
 ### Caveats
 
@@ -532,7 +532,7 @@ Wall-clock: about 1 h 25 min from 15:46 to about 17:10 IST, against a 12 h proje
 Chose: #51 (a) operation.multi-view.none.dense.off takes the lead, as the pre-registered rule says. #52 (a) openai/text-embedding-3-large
 (OpenRouter, data_collection "deny") is P3's embedding model.
 Why: took the recommendation. The user: "take the results and write them in the required places" (transcript
-~/.claude/projects/-home-sahil-projects-json-rag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 763).
+~/.claude/projects/-home-sahil-projects-jsonrag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 763).
 Carried into P3-agent's card:
   - Retrieval core: operation.multi-view.none.dense.off on 3-large vectors; one model for every specification, no size routing.
   - A drift check at the start of each run: re-embed a small sample of cached 3-large texts and compare, because the cache key carries
@@ -547,3 +547,5 @@ Rejected:
   - #52 nomic-embed-text-v1.5: -1.3 points against bge-small on W-BIG pooled, ahead on 1 of 3 specifications; dominated by bge-small
     on the lead cell.
   - #52 bge-small stays: 16.2 points below 3-large on W-BIG pooled (interval [+11.5, +21.0]).
+
+Edit: `json-rag -> jsonrag for consistency`

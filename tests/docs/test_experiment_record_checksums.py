@@ -5,8 +5,11 @@ a path relative to the directory. The number of files each lists is written here
 not read, fails too.
 
 Every finished record is also compared with the commit before its tests were archived, which shows a file added to it and a
-file no checksum covers. Git compares, so the commit must be in the clone: a shallow clone without it, or a source
-download without a git checkout, skips that comparison with a reason that names what is missing (Behaviour 76)."""
+file no checksum covers. One edit is allowed since: the name json-rag written jsonrag, with a trace line
+"Edit: `json-rag -> jsonrag for consistency`" in the file or, for a file that takes no comment, in a markdown file of its
+record; a checksum list changes with the files it lists. Git compares, so the commit must be in the clone: a shallow clone
+without it, or a source download without a git checkout, skips that comparison with a reason that names what is
+missing."""
 
 import hashlib
 import re
@@ -19,6 +22,8 @@ import pytest
 EXPERIMENTS = Path(__file__).resolve().parents[2] / "experiments"
 BEFORE_THE_ARCHIVE = "63c4d901d53d880708969d27ad111cb4c8675295"
 HEADING = "File checksums (sha256, paths relative to this directory)"
+TRACE = "Edit: `json-rag -> jsonrag for consistency`"
+SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
 LISTED_FILE = re.compile(r"^[ \t|`]*([0-9a-f]{64})[ \t|`*]+([^\s|`]+)", re.MULTILINE)
 
 
@@ -44,6 +49,16 @@ def require_commit_before_the_archive():
     )
     if found.returncode != 0:
         pytest.skip(reason)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=EXPERIMENTS, capture_output=True, text=True, check=True).stdout
+
+
+def without_the_rename(text, is_checksum_list):
+    """The text with the rename's trace lines dropped and, in a checksum list, every sha256 blanked."""
+    kept = "\n".join(line for line in text.splitlines() if TRACE not in line).rstrip()
+    return SHA256.sub("<sha256>", kept) if is_checksum_list else kept
 
 
 def hash_file(path):
@@ -79,11 +94,14 @@ def test_every_file_a_pinned_record_lists_has_its_recorded_checksum(record, list
 )
 def test_finished_record_is_as_it_was_before_the_archive(record):
     require_commit_before_the_archive()
-    changed = subprocess.run(
-        ["git", "diff", "--name-status", BEFORE_THE_ARCHIVE, "--", record],
-        cwd=EXPERIMENTS,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    assert changed == ""
+    changed = git("diff", "--name-status", BEFORE_THE_ARCHIVE, "--", record).splitlines()
+    assert [line for line in changed if not line.startswith("M\t")] == []
+    differs = []
+    for line in changed:
+        path = line.partition("\t")[2]
+        is_checksum_list = path.endswith("/PROVENANCE.md")
+        before = git("show", f"{BEFORE_THE_ARCHIVE}:{path}").replace("json-rag", "jsonrag")
+        after = (EXPERIMENTS.parent / path).read_text(encoding="utf-8")
+        if without_the_rename(after, is_checksum_list) != without_the_rename(before, is_checksum_list):
+            differs.append(path)
+    assert differs == []

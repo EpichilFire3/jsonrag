@@ -2,7 +2,7 @@
 
 Run from the subrepo root. Every command has a timeout. Outputs go only under `<subrepo>/cache/` (gitignored) and
 `<subrepo>/costs.tsv`. Corpus: read-only from `<main repo>/eval/corpus/data/{w-rest,w-guru}` (MAIN_REPO env var,
-default /home/sahil/projects/json-rag). An arm is selected only by `arms/<name>/arm.json`.
+default /home/sahil/projects/jsonrag). An arm is selected only by `arms/<name>/arm.json`.
 
 ```sh
 # environment (once)
@@ -67,3 +67,5 @@ timeout 300 .venv/bin/python harness/analyze.py cache/analysis.json control long
 `harness/kaggle.sh` exports KAGGLE_API_TOKEN from keys.env into the CLI process only and refuses the `auth` and
 `config` subcommands. `harness/openrouter.sh` does the same for OPENROUTER_API_KEY and runs the given script.
 Files from run 1 kept for the record but not used: `embed.py`, `probe_throughput.py`.
+
+Edit: `json-rag -> jsonrag for consistency`

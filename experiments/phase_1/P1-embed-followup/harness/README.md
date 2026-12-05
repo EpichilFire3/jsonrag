@@ -1,8 +1,8 @@
 # Harness: P1-embed-followup
 
-Run from the subrepo root with the main repo's interpreter (read-only use): `PY=/home/sahil/projects/json-rag/.venv/bin/python`,
+Run from the subrepo root with the main repo's interpreter (read-only use): `PY=/home/sahil/projects/jsonrag/.venv/bin/python`,
 `export PYTHONPATH=$PWD/harness`. Every command has a timeout. Nothing is written in the main repo except new entries in the shared
-embedding cache `~/.cache/json-rag/embeddings` (card). Secrets are read from `~/.config/json-rag/keys.env` into the one process
+embedding cache `~/.cache/jsonrag/embeddings` (card). Secrets are read from `~/.config/jsonrag/keys.env` into the one process
 that needs them (arms/nomic/kaggle.sh, arms/3-large/openrouter_embed.py) and never written.
 
 ## What the harness is
@@ -42,3 +42,5 @@ Embedding (arms, not harness) is in `arms/*/README` lines of notes.md and `arms/
 
 The measure command per arm is identical except for the model argument of `score.py` (`bge-small`, `nomic`, `3-large`); the naive arm is
 the `naive` cell, model-free, scored once under bge-small. The control's vectors are the cache entries P1 wrote.
+
+Edit: `json-rag -> jsonrag for consistency`

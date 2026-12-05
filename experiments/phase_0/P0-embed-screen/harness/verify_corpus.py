@@ -3,7 +3,7 @@ cache/VALIDATION.json in the subrepo, and no bytecode is written into the main r
 import builtins, os, runpy, sys
 sys.dont_write_bytecode = True
 SUB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/json-rag")
+MAIN = os.environ.get("MAIN_REPO", "/home/sahil/projects/jsonrag")
 V = os.path.join(MAIN, "eval", "corpus", "verify.py")
 _open = builtins.open
 def guarded(p, mode="r", *a, **k):
@@ -17,3 +17,4 @@ def guarded(p, mode="r", *a, **k):
 builtins.open = guarded
 sys.argv = [V]
 runpy.run_path(V, run_name="__main__")
+# Edit: `json-rag -> jsonrag for consistency`

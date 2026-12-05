@@ -12,14 +12,14 @@ Started 2026-11-27 15:46 IST. Card intact at start (`git diff --quiet card -- ca
   surprises: `sys.dont_write_bytecode = True`, so no __pycache__ is written in the main repo by this harness.
 - Main repo commit `b3c0a45bda3ef0908545af8d411faec089b2696c` (branch development), working tree clean at start. P1's recorded run
   was at `de4f17d3a7585993b2868639b9f82bfead41fb01`; the reproduction gate shows the code the harness imports reproduces its numbers.
-- Control copied from (read-only): embedding vectors in `~/.cache/json-rag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
-  (1,462,752 entries), 3-large vectors in `~/.cache/json-rag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
+- Control copied from (read-only): embedding vectors in `~/.cache/jsonrag/embeddings/BAAI-bge-small-en-v1-5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/`
+  (1,462,752 entries), 3-large vectors in `~/.cache/jsonrag/embeddings/openai-text-embedding-3-large/openrouter-api/` (33,158 entries at start).
   Cells, scopes, text builders, retrievers, hybrid fusion and scoring: `experiments/phase_1/P1-retrieval/src/p1_retrieval/`, imported, not copied.
 - nomic: model files copied from `.epf3/experiment/P0-embed-screen/cache/models/nomic-ai__nomic-embed-text-v1.5@e9b6763023c676ca8431644204f50c2b100d9aab`
   into `cache/models/` (read-only source), fp32 `onnx/model.onnx`, mean pooling, revision e9b6763023c676ca8431644204f50c2b100d9aab
   (experiments/phase_0/P0-embed-screen/arms/long-context/arm.json).
 - Kaggle CLI 2.2.5 through `arms/nomic/kaggle.sh` (phase 0's wrapper, copied unchanged), account epichilfire3.
-- Subrepo: /home/sahil/projects/json-rag/.epf3/experiment/P1-embed-followup.
+- Subrepo: /home/sahil/projects/jsonrag/.epf3/experiment/P1-embed-followup.
 
 ## Rulings
 
@@ -53,3 +53,5 @@ Ruling: the replay cloned the subrepo at commit 7bbf3bd (the 3-large arm commit,
 Ruling: MRR@10 is the reciprocal rank of the first hit retrieving a gold operation within the top 10 (0 when none), from P1's scorer on the first 10 hits; P1's own MRR column uses the first 20 hits, so MRR values here are not comparable to P1's MRR column - the card asks for MRR@10 - if wrong, only the secondary column changes.
 Ruling: the A/A row was appended to the ledger a few seconds after the measuring step started (the sed incident above delayed it); the A/A runs themselves finished at 16:48:17 before the step began - the order was A/A first, but the ledger timestamp shows otherwise.
 Ruling: the Kaggle dataset p1-ef-open-texts and the kernels p1-ef-embed and p1-ef-gpu-smoke, which I created, were deleted from Kaggle after the vectors were imported, and the local Kaggle download, job files (including W-REST texts) and model copy were removed from cache/ - the dataset's description said "Deleted after use" and the restricted W-REST job files had no reason to stay - if wrong, a rerun regenerates them with harness/inventory.py and arms/nomic/kaggle_stage.py; the vectors stay in the shared embedding cache.
+
+Edit: `json-rag -> jsonrag for consistency`
