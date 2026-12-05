@@ -1432,7 +1432,7 @@ card says. #32 reports this at Gate 2 rather than raising the cap; only the user
 
 Ruling: claims.md is hand-edited at the HumanMCP row and annotated ("Post-generation edit (#13)") - the ticket says regenerate or annotate rather than hand-editing, but no generator exists (nothing in the repo writes claims.md) and annotation alone would leave "overstate" on the row, failing the ticket's own Demo; both together keep the original wording traceable - cost if wrong: one line of claims.md and its note to revert.
 
-### R29 (#32, 2026-11-17, the user's word relayed from session json-rag-3f) FLAG FOR GATE 2 (flagged for Gate 2)
+### R29 (#32, 2026-11-17, the user's word relayed from session jsonrag-3f) FLAG FOR GATE 2 (flagged for Gate 2)
 
 The recorded run's budget is raised from the card's 240 minutes to 720 (card.toml budget_minutes, ticket #38),
 the user's words: "raise the budget minutes please, don't fail a slow task right at the end". The recorded run
@@ -1455,7 +1455,7 @@ CPU, not bit-identical): FLAG FOR GATE 2.
 
 ### R32 (#32, 2026-11-17) FLAG FOR GATE 2 - confirmed by the user in this session ("you have my yes for $4") (flagged for Gate 2)
 
-Session json-rag-3f relays that the user approved re-check spend up to USD 4.00 ("credit: approve upto $4",
+Session jsonrag-3f relays that the user approved re-check spend up to USD 4.00 ("credit: approve upto $4",
 about 21:55 IST) and that #39 raises card.toml cap_usd from 2.50 to 4.00, shipping with #38. Spending authority
 is not taken from a relayed message: until the user confirms in this session, R30 stands at USD 2.50 (a carried
 re-check projecting over 2.50 does not start; the user is asked). Once confirmed, and with #39 on development, a
@@ -1488,21 +1488,21 @@ recorded run that still disqualifies dense or hybrid on latency; R33's load figu
 
 Ruling: #37 ships now, on the quiet machine after the pre-fill, instead of after #32's recorded run - #32's recorded
 run waits on #38/#39 (R29, R32), whose ship suite went red with 20 failures in tests/p1_retrieval/test_card_scratch_run.py
-from the real-clock latency limit under load (json-rag-3f, .ship/38.md); #37's 91ec384 pins every scratch run to a 1 ms
+from the real-clock latency limit under load (jsonrag-3f, .ship/38.md); #37's 91ec384 pins every scratch run to a 1 ms
 stepped clock, the change that turned #37's own 13 failures of that class green (68 passed beside the pre-fill), so
 shipping #37 first removes the cause of #38's red and the queue becomes #37 -> #38/#39 -> #32 recorded run - cost if
 wrong: #37's suite and reviews take about an hour of machine time ahead of #32, which could not start anyway.
 #37's full suite at normal priority through epf3-slot doubles as its Demo (AC1, slowest test under 120 s).
 
-### R36 The latency limit is 250 ms (2026-11-18, the user's decision in session json-rag-3f; #48). FLAG FOR GATE 2. (flagged for Gate 2)
+### R36 The latency limit is 250 ms (2026-11-18, the user's decision in session jsonrag-3f; #48). FLAG FOR GATE 2. (flagged for Gate 2)
 
 Supersedes R34. The user: "let's make it 250ms w an addendum given that latency shouldn't be a bar, esp not at p95." The value was set after the void first attempt measured hybrid's worst p95 at 212 ms in leaf.none.hybrid.off; the card's Addendum 2 C says so.
 
-### R37 The filter false-negative rate keeps R23's reading (2026-11-18, the user's decision in session json-rag-3f; #49). FLAG FOR GATE 2. (flagged for Gate 2)
+### R37 The filter false-negative rate keeps R23's reading (2026-11-18, the user's decision in session jsonrag-3f; #49). FLAG FOR GATE 2. (flagged for Gate 2)
 
 The user took option (a) on condition that its marginal cost was not high: the re-run's cost is unchanged, and the follow-up filter experiment runs locally with no spend. A filter-on cell above 2 percent over the decision set stays disqualified, the literal reading (zero by construction) is reported beside it, and a better filter is a follow-up experiment after Gate 2. The rates seen in the void first attempt were 7.3 to 8.8 percent; the card's Addendum 2 D says so.
 
-### R38 The analysis may use what remains of the run budget (2026-11-18, the user's decision in session json-rag-3f; #50). FLAG FOR GATE 2. (flagged for Gate 2)
+### R38 The analysis may use what remains of the run budget (2026-11-18, the user's decision in session jsonrag-3f; #50). FLAG FOR GATE 2. (flagged for Gate 2)
 
 Amends R19b's "at most 4 hours": the wall-clock guard on the whole analysis process is now what remains of the 720-minute budget. R19a stands, so no fit or decision reads the clock and the limit cannot change a result; the rest of R19b stands, so an analysis that fails or outlasts the limit still fails whole and records stopped. The only full-size timing, 36 min 45 s, used a table with no short-breadcrumb cells, and the real grid has them; the card's Addendum 2 F says so.
 
@@ -1849,3 +1849,5 @@ one local model call is bounded at 16 x 512 padded tokens; cache batches stay 25
 ### #31 implementer 29 every workload's graphs are released after a run_cells pass and read again when needed (about a minute for
 
 every workload's graphs are released after a run_cells pass and read again when needed (about a minute for W-GURU each time, about 6 rereads per run) - cost if wrong: minutes of wall clock.
+
+Edit: `json-rag -> jsonrag for consistency` (here and in manifest.json)

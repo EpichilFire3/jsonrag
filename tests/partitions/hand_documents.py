@@ -1,9 +1,9 @@
-"""The hand documents of the partition tests are the inputs the edge-case checklist names for an API description: a 3.0 document with
-path-level parameters, one overridden, and reusable parameters and responses beside its component schemas; a
-2.0 document with definitions; reference cycles, a self-reference, a dangling, a remote and an extension
-reference, and a reference into a component's property; keys that RFC 9535 escapes; empty containers, null,
-false, zero and an empty string; a document without operations; and a 3.1 document with non-ASCII, tilde and
-brace path keys.
+"""The hand documents of the partition tests, the ordinary and edge cases of an API description: a 3.0 document
+with path-level parameters, one overridden, and reusable parameters and responses beside its component
+schemas; a 2.0 document with definitions; reference cycles, a self-reference, a dangling, a remote and an
+extension reference, and a reference into a component's property; keys that RFC 9535 escapes; empty
+containers, null, false, zero and an empty string; a document without operations; and a 3.1 document with
+non-ASCII, tilde and brace path keys.
 """
 
 from types import SimpleNamespace

@@ -1,21 +1,20 @@
-"""Corpus property tests over the built corpus, read-only, in the real-data tier (.spec/p1-harness-core.md, requirements 1,
-8 and 30; ticket criteria 5 and 12). They run only with --realdata.
+"""Corpus property tests over the built corpus, read-only, in the real-data tier. They run only with --realdata.
 
-Every OpenAPI document of the built corpus (W-GURU, W-REST, W-BIG and every W-SOC service file, 350 documents at the time of
-writing) builds a graph that holds every leaf in exactly one unit, resolves every pointer, covers every operation, has every
-edge target, and carries no error-level diagnostic. Each document is loaded and built with its workload directory as root and
-named by its path under it; one graph is built per document and kept only while that document's test runs. This is the one
-check that real documents show what hand-written ones do not: the golden documents of test_openapi_golden.py cover the same
-property functions, and the YAML integer keys, unquoted dates and keyless parameters real documents once showed are hand
-cases of test_openapi_loading.py and test_openapi_units.py.
+Every OpenAPI document of the built corpus (W-GURU, W-REST, W-BIG and every W-SOC service file, 350 documents at the
+time of writing) builds a graph that holds every leaf in exactly one unit, resolves every pointer, covers every
+operation, has every edge target, and carries no error-level diagnostic. Each document is loaded and built with its
+workload directory as root and named by its path under it; one graph is built per document and kept only while that
+document's test runs. This is the one check that real documents show what hand-written ones do not: the golden
+documents of test_openapi_golden.py cover the same property functions, and the YAML integer keys, unquoted dates and
+keyless parameters real documents hold are hand cases of test_openapi_loading.py and test_openapi_units.py.
 
 What the census of the corpus is (70, 2, 3 and 275 documents), the Spotify policy references and SignalR's
-properties-named-properties edges that real documents hold, and the default caps being four times the largest W-BIG value are
-data facts that eval/corpus/SHA256SUMS, eval/corpus/verify.py and the recorded run hold, not code behaviour, and are not
-checked here.
+properties-named-properties edges that real documents hold, and the default caps being four times the largest W-BIG
+value are data facts that eval/corpus/SHA256SUMS, eval/corpus/verify.py and the recorded run hold, not code behaviour,
+and are not checked here.
 
 The module is collected only when the corpus is built; otherwise the run's summary names the missing
-file and this module (requirement 44).
+file and this module.
 """
 
 import pytest

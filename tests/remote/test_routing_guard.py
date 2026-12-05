@@ -1,7 +1,7 @@
 """The routing guard and the client factory: each workload declares a data class, restricted or open;
 restricted content goes only to a local model, Groq, or OpenRouter with `data_collection: "deny"`,
 and a call that would send it anywhere else raises before any byte is sent; open content is not
-held back (.spec/p1-harness-core.md, requirements 22 and 31, failure 39; ticket criteria 3 and 4).
+held back.
 
 The guard is a pure check of a destination, so its table names the providers' own addresses and no
 request leaves the process. A local model is a listener on a loopback address and a hosted provider

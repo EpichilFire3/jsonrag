@@ -937,7 +937,7 @@
   "seconds": 118.00426501499896
  },
  "ceiling_minutes": 300,
- "ceiling_record": "/home/sahil/projects/json-rag/experiments/phase_2/P2-assembly/results/stage_2a_ceiling.json",
+ "ceiling_record": "/home/sahil/projects/jsonrag/experiments/phase_2/P2-assembly/results/stage_2a_ceiling.json",
  "paid_calls": 0,
  "grader_fallbacks": [
   "guru-27-08"

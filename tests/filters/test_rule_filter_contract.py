@@ -1,7 +1,6 @@
-"""The filter passes the product package's conformance suite for the filter contract
-(.spec/p1-retrieval-build.md, Behaviour 8; ticket criterion 9), and admits by the one constraint
-definition the retrievers share (orchestrator ruling R11c: a prefix matches at path-segment boundaries,
-an exact match compares type and value, one definition used by the retrievers and by the filter).
+"""The filter passes the product package's conformance suite for the filter contract, and admits by the
+one constraint definition it shares with the retrievers: a prefix matches at path-segment boundaries, and
+an exact match compares type and value.
 
 The suite, jsonrag.conformance.check_filter, takes a filter, sample queries and sample entries, some
 holding a filterable value the others lack, as tests/contracts/test_conformance_suites.py hands it a toy

@@ -27,7 +27,7 @@ Read both issues first: `gh issue view 51`, `gh issue view 52`. Their acceptance
 The embedding model (environment factor M) behind P1's dense and hybrid retrievers. The seam is the `Embedder` the P1
 package passes to `p1_retrieval.measures.answer(cell, scope, queries, embedder)`; the embedder protocol and the
 embedding cache are in `src/jsonrag/` (`embedding_cache.py`: cache keyed on model, revision, input mode and the
-sha256 of the text, stored under `~/.cache/json-rag/embeddings/<model>/<revision>/`). Cells, scopes, corpus loading and
+sha256 of the text, stored under `~/.cache/jsonrag/embeddings/<model>/<revision>/`). Cells, scopes, corpus loading and
 scoring are P1's, in `experiments/phase_1/P1-retrieval/src/p1_retrieval/` (`run.py` shows how the recorded run built
 corpus, scopes and cells; `contracts.py` holds `Cell`; `texts.py` the E and H text builders; `retrievers.py` the
 retrievers). Import them from the main repo read-only; build the harness in this subrepo.
@@ -78,7 +78,7 @@ plus cached W-GURU rows for cells 1 and 7.
 Kaggle GPU for every open workload, nomic and any missing control texts, driven from this machine with the Kaggle CLI
 the way phase 0 did it (`experiments/phase_0/P0-embed-screen/card.md`, its "Compute" section, and
 `harness/kaggle.sh`, `harness/kaggle/embed_body.py`; reuse that harness). Auth: KAGGLE_API_TOKEN from
-`~/.config/json-rag/keys.env`, exported into the CLI's environment only; no kaggle.json is written. Datasets and
+`~/.config/jsonrag/keys.env`, exported into the CLI's environment only; no kaggle.json is written. Datasets and
 kernels are private and hold open unit texts only.
 
 - GPU precondition: push a smoke kernel that prints `torch.cuda.is_available()` and fetches one Hugging Face model
@@ -159,7 +159,7 @@ The user approved this card, its decisions D1 to D6 and the run going ahead with
 dry-run projection is within the budget above:
 - "i'll go w your recs for all except d5" (D1 nomic as the second model; D2 bge-small, nomic and 3-large on W-BIG;
   D3 the #52 rule above; D4 the 7 cells; D6 USD 3.00 cap, run proceeds when the projection is within cap and 12 h).
-  Transcript ~/.claude/projects/-home-sahil-projects-json-rag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 379.
+  Transcript ~/.claude/projects/-home-sahil-projects-jsonrag/70a55b55-f44a-4eb9-ab2f-800a38cf84e0.jsonl, line 379.
 - "d5b, do everything on kaggle. get this done" (D5 Kaggle GPU for every open workload). Same transcript, line 405.
   Restricted W-REST still never goes to Kaggle (repo rule), so it stays local.
 
@@ -170,3 +170,5 @@ embedding cache. No LLM call. No paid call except 3-large embeddings on texts no
 the cap. No W-REST or W-PM text on Kaggle. No deletion of cache entries. No test-suite runs. Secrets are read from
 keys.env into process environments only and never written to the subrepo. The subrepo is kept after Gate 2 (this repo
 keeps experiment subrepos).
+
+Edit: `json-rag -> jsonrag for consistency`

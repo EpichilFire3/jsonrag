@@ -2,8 +2,7 @@
 patch level are read natively; an unknown minor of a known major (openapi 3.2.0) is read under the
 nearest known version's rules with one `version.unknown` warning; an unknown major or no version
 field yields a graph holding only that diagnostic; a missing paths object gives
-`structure.missing_paths`, a warning for 2.0 and 3.0 and info for 3.1. None of them raises
-(.spec/p1-harness-core.md, requirements 2, 9 and 38; ticket criterion 8).
+`structure.missing_paths`, a warning for 2.0 and 3.0 and info for 3.1. None of them raises.
 """
 
 import pytest

@@ -1,7 +1,6 @@
 """The operation+component partition emits the operation segments plus one segment per component schema
 (3.x components/schemas, 2.0 definitions; reusable parameters and responses get none), and each component
-schema is linked to the operations that reference it by the unit graph's typed reference edges
-(.spec/p1-retrieval-build.md, Behaviour 3; ticket criterion 3; orchestrator rulings R3, R22b and R22c).
+schema is linked to the operations that reference it by the unit graph's typed reference edges.
 
 An operation references a component schema when its content reaches it through reference edges, directly
 or through other referenced content: an operation's content is its subtree and the path-level values it
@@ -10,8 +9,8 @@ schema it names or lies in. Only operations are referrers: a component that only
 references has none. A `$ref` inside an x- extension is an opaque value, not a typed edge, so it links
 nothing. Each case below is its own small document, named refs.json.
 
-Referrers are compared as sorted lists per component (ruling T9); their order is observed through expansion
-in test_component_expansion.py. Component segments attribute to no operation (orchestrator ruling R2).
+Referrers are compared as sorted lists per component; their order is observed through expansion in
+test_component_expansion.py. Component segments attribute to no operation.
 """
 
 import pytest

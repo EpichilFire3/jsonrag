@@ -1,10 +1,9 @@
-"""The 3-large drift check and its sample (.epf3/spec/p3-agent-card.md, requirements 41 and 46; Addendum 1,
-requirement 70; Addendum 7, requirement 80; ticket #99 criterion 6).
+"""The 3-large drift check and its sample.
 
 The drift check re-embeds 50 cached 3-large texts drawn by seed across workloads and passes when the median cosine to
-the cached vectors is at least 0.9999, every cosine is at least 0.999 and the dimension is unchanged (Addendum 7: the
-API itself answers one text with cosines down to 0.99936, by batch and by call). A failed drift check pauses the run
-with the reason "drift", and the pause reports which texts moved.
+the cached vectors is at least 0.9999, every cosine is at least 0.999 and the dimension is unchanged. One text may sit
+under the median's bound because the API itself answers one text with cosines down to 0.99936, by batch and by call. A
+failed drift check pauses the run with the reason "drift", and the pause reports which texts moved.
 
 Every vector is a literal. A cached row is a unit axis; a re-embedded row is the same axis turned by a hand-chosen
 angle, written as (cosine, sine), so its cosine to the cached row is the cosine literal. One text alone is judged
@@ -12,10 +11,10 @@ against the floor with three held texts beside it, so the median stays 1: 0.9995
 floor, and 0.998 (sine 0.063214, the shared `moved_drift` arrangement in conftest.py) is well under it. The median is
 judged on three texts all turned to 0.9995, each over the floor, the median under 0.9999. Cosines of exactly 0.999 or
 0.9999 are not tested: they are not exact in float32. The sample is drawn by seed only from texts that have a cached
-3-large vector, fewer than 50 such texts
-fails the check naming the shortfall (49 against 50 is the boundary), and nothing is dropped silently: a sampled text
-with no cached vector fails the drift check rather than passing on the rest. The sample's workloads are three lists of 30 texts named by workload, so where each drawn text came from
-is read off its name.
+3-large vector, fewer than 50 such texts fails the check naming the shortfall (49 against 50 is the boundary), and
+nothing is dropped silently: a sampled text with no cached vector fails the drift check rather than passing on the
+rest. The sample's workloads are three lists of 30 texts named by workload, so where each drawn text came from is read
+off its name.
 """
 
 import pytest

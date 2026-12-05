@@ -1,7 +1,7 @@
 """The waits between a remote call's attempts. The wait before attempt k + 1 is the backoff base times
 2 ** (k - 1) times the jitter draw, five attempts in all, so four waits at most. The base is configurable
-through the client factory's embedder for the re-check only: the routine's 1.0 s stays every other caller's
-default, and the P1 card's 15.0 s makes the four waits 15, 30, 60 and 120 s, about 4 minutes.
+through the client factory's embedder: a caller that gives none waits from the routine's 1.0 s default, and a
+base of 15.0 s makes the four waits 15, 30, 60 and 120 s, about 4 minutes.
 
 The clock and the jitter are the external boundaries here: jsonrag.remote waits through its time module and
 draws through its random module, and both are replaced for one test, so no test waits and each wait is a

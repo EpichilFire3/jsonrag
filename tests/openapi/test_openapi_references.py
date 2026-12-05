@@ -4,8 +4,7 @@ Pointer, becomes an unresolved edge plus a `ref.dangling` warning; a relative-fi
 the configured root, or with no root configured, becomes an unresolved edge plus a `ref.out_of_root`
 warning; a remote reference becomes an unresolved edge plus a `ref.remote` warning; reference cycles
 are found, each cycle edge carries its required-only, array or polymorphic flag, and `ref.cycle` is
-reported below error (.spec/p1-harness-core.md, requirements 7, 8, 9, 35, 36 and 37; ticket
-criteria 5, 6 and 7).
+reported below error.
 
 A ref edge's path, and a reference diagnostic's pointer, name the `$ref` member itself. Relative-file
 cases go through the loader, as a document enters the adapter, named by its path under the root it

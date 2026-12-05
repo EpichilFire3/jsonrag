@@ -1,0 +1,31 @@
+{
+  "pets": [
+    {
+      "name": "Rex",
+      "kind": "dog",
+      "age": 3,
+      "tags": [
+        "good",
+        "loud"
+      ]
+    },
+    {
+      "name": "Tom",
+      "kind": "cat",
+      "age": 5,
+      "tags": [
+        "calm"
+      ]
+    },
+    {
+      "name": "Mia",
+      "kind": "cat",
+      "age": 2,
+      "tags": []
+    }
+  ],
+  "shelter": {
+    "name": "Adoption Desk",
+    "open": true
+  }
+}

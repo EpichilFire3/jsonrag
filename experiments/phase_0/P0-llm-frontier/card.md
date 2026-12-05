@@ -19,7 +19,7 @@ The environment factor L, frontier bucket only, on the same two contrasts as P0-
 ## Arms
 
 - control: the carried pair's P0-llm-screen measurements, read (not re-run) from
-  /home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
+  /home/sahil/projects/jsonrag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and
   runs/medium.tsv (Gemma).
 - naive: none separate.
 - frontier: anthropic/claude-sonnet-5 through OpenRouter, `provider: {"data_collection": "deny"}`,
@@ -33,7 +33,7 @@ Cells: 40 tasks x 5 calls (4 renders + the stub-minified A/A repeat) = 200 calls
 
 ## Held fixed
 
-The harness, copied verbatim from /home/sahil/projects/json-rag/.experiment/P0-llm-screen at its tag
+The harness, copied verbatim from /home/sahil/projects/jsonrag/.experiment/P0-llm-screen at its tag
 `harness-lock` (`git archive harness-lock harness/`), including tasks.json (sha256 must match the
 source), the prompt template, the renders and the grader. New files may be added beside the copy
 (arms/frontier/arm.json, a spend-cap launcher, the agree/diverge comparison) but no copied file
@@ -82,7 +82,7 @@ Default (section 3). Only W-GURU content is sent. No model other than the fronti
 
 ## Credentials (operational, revised at dispatch 2026-11-09)
 
-API keys are in /home/sahil/.config/json-rag/keys.env (mode 600, shell KEY=value lines): GROQ_API_KEY,
+API keys are in /home/sahil/.config/jsonrag/keys.env (mode 600, shell KEY=value lines): GROQ_API_KEY,
 KAGGLE_API_TOKEN, OPENROUTER_API_KEY. There is no GEMINI_API_KEY and no kaggle.json. Load a key into
 the environment of the one process that needs it; never print, log, copy or commit a value, never
 put one on a command line (use curl -H @file or a library reading the environment), and never write
@@ -90,7 +90,7 @@ one into the subrepo. If a key an arm needs is absent or rejected when that arm 
 as not runnable for that reason, apply the decision rule to the arms that ran, mark the verdict
 partial, and say what the missing arm would add.
 
-## Context from docs/research/json-rag/experiments.md (verbatim; sections the card refers to)
+## Context from docs/research/jsonrag/experiments.md (verbatim; sections the card refers to)
 
 ### 2.2 Environment factors (we do not choose; screened in phase 0)
 
@@ -207,7 +207,7 @@ Notes that bear on validity:
 
 Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Hosted services
 for the rest (check current limits and prices before each run; they change often). Credentials are
-in /home/sahil/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
+in /home/sahil/.config/jsonrag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
 OPENROUTER_API_KEY. There is no Gemini key.
 
 - Public does not mean licensed, and many hosted endpoints log or train on inputs. So the Spotify
@@ -223,3 +223,5 @@ OPENROUTER_API_KEY. There is no Gemini key.
   environment variable), for open embedding models. GPU and internet in a kernel need a
   phone-verified account; an unverified account's kernel runs silently on CPU with no network.
   Only openly licensed W-GURU content is uploaded; W-REST and W-PM content never leaves the machine.
+
+Edit: `json-rag -> jsonrag for consistency`

@@ -1,11 +1,11 @@
 """The product ships a conformance suite per contract, runnable against any implementation,
 including experiment variants: a deliberately broken toy implementation fails it and a correct
-one passes (.spec/p1-harness-core.md, requirement 28; ticket criterion 10).
+one passes.
 
 The toys below are experiment variants written outside the product package. The correct embedder
 is the shared deterministic one, the hash_embedder fixture of tests/conftest.py. Only the embedders
-subclass their contract, because the default asynchronous embed is inherited (requirement 14);
-the others implement their Protocol structurally.
+subclass their contract, because the default asynchronous embed is inherited; the others implement
+their Protocol structurally.
 """
 
 import numpy as np
@@ -206,7 +206,7 @@ class _SilentTextBuilder:
 
 class _WorkedMappingAdapter:
     """Correct: a Postman Collection v2.1 adapter that detects version 2.1.0 from info.schema and
-    builds the unit graph hand-built from the spec's worked mapping, with the sha256 it is given."""
+    returns the unit graph mapped by hand in this directory's conftest.py, with the sha256 it is given."""
 
     def __init__(self, graph_payload: dict) -> None:
         self._graph_payload = graph_payload

@@ -1,6 +1,5 @@
 """The no-spend preflight: each step runs offline under its own fixed bound, and a step over its bound fails the
-preflight by name. No request leaves the machine: a connection to any other host fails the step
-(.epf3/spec/p3-agent-card.md, requirements 40 and 51)."""
+preflight by name. No request leaves the machine: a connection to any other host fails the step."""
 
 import ipaddress
 import os

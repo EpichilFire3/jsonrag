@@ -557,3 +557,5 @@ Addendum 11's diagnostic re-runs, in results_reruns/: R1 the two screen replies 
 | R3 | posterity | implicit | deepseek-v4.1-flash | big-stripe-015 | no row | plan, failure | 53 |
 
 Cost log USD 0.0041 under the re-runs' own cap USD 0.04.
+
+Edit: `json-rag -> jsonrag for consistency` (in row_resets.json)

@@ -92,7 +92,7 @@ from p2_assembly.verdict import write_verdict
 
 CARD = Path(__file__).parents[2]
 REPO = CARD.parents[2]
-KEYS = Path("~/.config/json-rag/keys.env")
+KEYS = Path("~/.config/jsonrag/keys.env")
 KEY_NAME = "OPENROUTER_API_KEY"
 RESULTS = CARD / "results"
 PLAN = CARD / "plan_2b.json"
@@ -630,3 +630,4 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

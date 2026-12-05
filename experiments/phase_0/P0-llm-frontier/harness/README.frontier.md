@@ -2,7 +2,7 @@
 
 The files README.md, analyze.py, common.py, grade.py, llm.py, render.py, run.py, selftest.py, tasks.json,
 tasks.py and verify_corpus.py are copied byte for byte from
-/home/sahil/projects/json-rag/.experiment/P0-llm-screen at tag `harness-lock`
+/home/sahil/projects/jsonrag/.experiment/P0-llm-screen at tag `harness-lock`
 (`git -C <P0-llm-screen> archive harness-lock harness/ | tar -x -C <this subrepo>`); README.md there is the
 copied harness's own README. Two files are added for this card and are frozen at this subrepo's
 `harness-lock`:
@@ -21,7 +21,7 @@ main repo's eval/corpus.
 ## Commands, one per stage
 
 ```sh
-cd /home/sahil/projects/json-rag/.experiment/P0-llm-frontier
+cd /home/sahil/projects/jsonrag/.experiment/P0-llm-frontier
 export PYTHONDONTWRITEBYTECODE=1
 # gate: tasks.json identical to the source
 sha256sum harness/tasks.json   # must be feb42aaeb24dae3c60048075f614828501bd56c4e5086d8f035927ecf5791ab1
@@ -49,3 +49,5 @@ The only harness change: compare.py's `--frontier-model` default is now `anthrop
 `compare.py` command above selects the revised arm's rows. No copied file changed. Rows voided: the
 harness-lock gate rows (tasks sha, selftest, verify before and after) are rerun at harness-lock-2; the
 sonnet-5.5 gate row belongs to the superseded card.
+
+Edit: `json-rag -> jsonrag for consistency`

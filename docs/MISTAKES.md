@@ -9,7 +9,7 @@ Status: `candidate` (seen once), `recurring` (seen twice or more, mechanism pend
 
 This file also records classes of test mistake: tests that were wrong, slow or bloated rather than code
 that was. Their `Seen` lines cite the tickets whose run-tests rounds hit them, or the test-suite audit of
-2026-11-25 (.epf3/audit/test-debloat-2026-11-25.md) where the class was found by reading rather than by a
+2026-11-25 (a working file, not in the repository) where the class was found by reading rather than by a
 failure. Where an `implement-tests` profile rule caused the class, `Origin` names the rule; that profile
 lives in the epf3-skills repo and changes there.
 
@@ -34,16 +34,16 @@ Status:   encoded (the case budget in tests/suite_checks.py fails collection of 
 ## heavy-setup: one-assertion tests re-run an expensive setup
 
 Pattern:  a function-scoped fixture builds a corpus, a plan or a whole stage run, and each one-assertion test pays for it again
-Where:    tests/p2_assembly/, tests/p1_retrieval/
+Where:    tests/ (first seen in the archived experiment tests, docs/experiments/experiment-tests.zip)
 Origin:   guideline (one test function per matrix row; the author runs nothing and never sees the cost)
 Instead:  module-scope or build_once the shared build, or build a hand plan small enough that its cost does not matter
 Seen:     audit 2026-11-25 (53 files; the top 50 tests hold 73% of not-slow time)
-Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 30 CPU seconds outside the realdata and p1 tiers; the limit is off while a run measures coverage)
+Status:   encoded (the CPU limit in tests/suite_checks.py fails a setup or call phase, or a shared fixture's build, over 30 CPU seconds outside the realdata tier; the limit is off while a run measures coverage)
 
 ## shape-pin: a test pins a whole shape that a later ticket legitimately grows
 
 Pattern:  full header equality, positional dataclass construction or a table count ("four tables") breaks when a later ticket adds a field, column or table
-Where:    tests/p2_assembly/
+Where:    tests/ (first seen in the archived experiment tests, docs/experiments/experiment-tests.zip)
 Origin:   guideline (implement-tests python-pytest.md: "Response bodies compared whole against a literal dict where the spec gives the shape")
 Instead:  assert the named fields the ticket's spec items state; compare a whole shape only in the ticket that owns that contract's freeze
 Seen:     #59; #63; #81; #82; #83; #84
@@ -79,7 +79,7 @@ Status:   recurring (no clean hook point for a mechanism; see the debloat ledger
 ## constant-echo: a test asserts a constant equals its own literal
 
 Pattern:  a test asserts BUDGETS, NODE_CAP, LINE or a seed equals the value the spec states, which fails only when someone edits both and proves no behaviour
-Where:    tests/p2_assembly/
+Where:    tests/ (first seen in the archived experiment tests, docs/experiments/experiment-tests.zip)
 Origin:   guideline (test-author invariant 1, "A bound in the spec is a literal in the test", read as asserting the constant itself)
 Instead:  observe the bound through behaviour: the input at the bound passes and one over it stops
 Seen:     audit 2026-11-25 (27 files)

@@ -241,7 +241,7 @@ Ubuntu 22.04.1 on WSL2, kernel 5.15.167.4-microsoft-standard-WSL2, AMD Ryzen 5 5
 cpufreq governor exposed, 7.6 GB RAM (0.3-5.5 GB available during the run), 2 GB swap. Python 3.12, uv 0.13.7,
 onnxruntime 1.31.1, fastembed 0.9.1, tokenizers 0.23.3, tiktoken 0.14.0, numpy 2.5.4. Kaggle CLI 2.2.5 via uvx.
 Kaggle kernel: Tesla T4, torch 2.11.0+cu130, onnxruntime-gpu 1.31.1 (CUDAExecutionProvider on every item). Main repo
-/home/sahil/projects/json-rag at e3c9f60 at the start and 3934876 at the end (commits by others); no tracked file changed by
+/home/sahil/projects/jsonrag at e3c9f60 at the start and 3934876 at the end (commits by others); no tracked file changed by
 this run; untracked docs/CONTEXT.md and docs/mvp-brainstorm.md appeared during the run, not from this run. Corpus verified with eval/corpus/verify.py: 0 failures. Partitioner re-run
 reproduced all six unit hashes. P0-llm-screen and P0-llm-frontier ran beside this experiment (LLM API calls). Retrieval
 quality is deterministic and unaffected by machine load.
@@ -278,3 +278,5 @@ quality is deterministic and unaffected by machine load.
   W-REST A/A rebuild, a fresh control W-REST rebuild for the replay, and 200-unit equivalence samples.
 - Ledger: results.tsv rows for dryrun, gate, amend, aa, measure and replay. Twelve gate rows and the replay row written
   after the amendment show harness_tag harness-lock by a helper bug. A correction row is appended; see Rulings.
+
+Edit: `json-rag -> jsonrag for consistency`

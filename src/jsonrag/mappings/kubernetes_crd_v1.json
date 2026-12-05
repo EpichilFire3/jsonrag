@@ -1,0 +1,156 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "crd_version": {
+      "path": "$.spec.versions[*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.spec.names.kind",
+          "root": "document"
+        },
+        {
+          "kind": "values",
+          "path": "$.name"
+        }
+      ]
+    },
+    "field": {}
+  },
+  "primary_unit_type": "field",
+  "views": {
+    "name": [
+      {
+        "kind": "display_name"
+      }
+    ]
+  },
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "metadata.name",
+        "path": "$.metadata.name"
+      },
+      {
+        "kind": "values",
+        "label": "apiVersion",
+        "path": "$.apiVersion"
+      },
+      {
+        "kind": "values",
+        "label": "kind",
+        "path": "$.kind"
+      },
+      {
+        "kind": "values",
+        "label": "spec.group",
+        "path": "$.spec.group"
+      },
+      {
+        "kind": "values",
+        "label": "spec.scope",
+        "path": "$.spec.scope"
+      },
+      {
+        "kind": "tally",
+        "label": "deprecated",
+        "unit_type": "crd_version",
+        "path": "$.deprecated"
+      },
+      {
+        "kind": "tally",
+        "label": "served",
+        "unit_type": "crd_version",
+        "path": "$.served"
+      },
+      {
+        "kind": "tally",
+        "label": "storage",
+        "unit_type": "crd_version",
+        "path": "$.storage"
+      },
+      {
+        "kind": "count",
+        "label": "Fields",
+        "unit_type": "field"
+      }
+    ],
+    "trim": [
+      {
+        "label": "storage",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "served",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "deprecated",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "name_map_keys": [
+    "annotations",
+    "definitions",
+    "dependencies",
+    "labels",
+    "patternProperties",
+    "properties"
+  ],
+  "filter_keys": [
+    "blockOwnerDeletion",
+    "controller",
+    "deprecated",
+    "enum",
+    "exclusiveMaximum",
+    "exclusiveMinimum",
+    "format",
+    "kind",
+    "nullable",
+    "optionalOldSelf",
+    "preserveUnknownFields",
+    "required",
+    "served",
+    "storage",
+    "type",
+    "uniqueItems",
+    "x-kubernetes-embedded-resource",
+    "x-kubernetes-int-or-string",
+    "x-kubernetes-preserve-unknown-fields"
+  ],
+  "text_keys": [
+    "description",
+    "title"
+  ],
+  "component_schemas": {
+    "paths": [
+      "$.spec.versions[*].schema.openAPIV3Schema"
+    ],
+    "dialect": "https://jsonrag.invalid/oas/3.0/schema-object/2024-10-18",
+    "field_units": "field"
+  },
+  "recognition": {
+    "path": "$.kind",
+    "pattern": "CustomResourceDefinition"
+  },
+  "tools": {
+    "find": "find_fields",
+    "get": "get_field",
+    "filters": {}
+  }
+}

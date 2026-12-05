@@ -372,3 +372,5 @@ The user's ruling on this verdict:
 - P3-agent carries `inline-stub + minified` as a comparison arm beside the default.
 
 Why: the rule was fixed before the run, and its default is about 10% smaller than the anchor at p95 (2,918 against 3,241 o200k_base tokens). Its doubts are unresolved, not losses: DeepSeek's three depth-0 factual misses beyond its A/A floor, gpt-oss-20b at request depth 2, and an interval reaching -7.6 points. P3 tests full result lists at scale, where minified beside unquoted settles them.
+
+Edit: `json-rag -> jsonrag for consistency` (in preflight.json)

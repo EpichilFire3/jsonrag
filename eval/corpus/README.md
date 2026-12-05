@@ -1,6 +1,6 @@
 # Retrieval evaluation corpus
 
-Pinned, read-only corpus for the shared workloads in `docs/research/json-rag/experiments.md` ("4. Workloads").
+Pinned, read-only corpus for the shared workloads in `docs/research/jsonrag/experiments.md` ("4. Workloads").
 This directory holds only tooling and material we authored. Every third-party file is fetched from a pinned commit
 into `data/` (gitignored) and checked against a recorded sha256; nothing third-party lives outside `data/`.
 
@@ -118,6 +118,12 @@ Spotify: 40 operations, 57 queries; TMDB: 54 operations, 100 queries (the paper'
 query). Six upstream gold calls did not match the spec and are corrected (`annotations/w-rest/gold_corrections.json`):
 4 had stray whitespace; `GET /track/{id}` -> `GET /tracks/{id}` (rest-spotify-040);
 `GET /person/{movie_id}/movie_credits` -> `GET /person/{person_id}/movie_credits` (rest-tmdb-099).
+
+The OpenAPI description files of Spotify and TMDB, two public API descriptions, were used as documents to retrieve over.
+No music, film or user data was used. The first experiment, the phase 0 embedding screen (P0-embed-screen,
+2026-11-09), cut the text of both files into pieces and embedded it through a hosted embedding service with data
+collection turned off, and only scores were published. No text of either file is in this repository; `fetch.py`
+downloads them.
 
 ## w-soc: SOCBench-D
 
@@ -302,10 +308,10 @@ validation (above). No query has been validated by a human.
 
 ## Licence of the annotations
 
-Not chosen yet. The annotations this project authored (queries, query metadata, sampling and licence records, auth
-fixtures, gold corrections) will take a licence when the repository's code licence is chosen; until then none is
-granted. Files derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and
-those notices travel with the files.
+CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag. This covers the annotations
+this project authored (queries, query metadata, sampling and licence records, auth fixtures, gold corrections). Files
+derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and those notices travel
+with the files.
 
 ## Validation
 

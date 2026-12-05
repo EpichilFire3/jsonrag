@@ -1,0 +1,86 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "spec_card": {
+      "path": "$",
+      "display_name": [{"kind": "values", "path": "$.info.title"}]
+    },
+    "path_item": {
+      "path": "$.paths[*]",
+      "display_name": [{"kind": "token", "token": -1}]
+    },
+    "operation": {
+      "path": "$.paths[*]['get', 'put', 'post', 'delete', 'options', 'head', 'patch']",
+      "display_name": [{"kind": "token", "token": -1, "is_upper": true}, {"kind": "token", "token": -2}]
+    },
+    "schema": {
+      "path": "$.definitions[*]",
+      "display_name": [{"kind": "token", "token": -1, "prefix": "schema:"}]
+    },
+    "parameter": {
+      "path": "$.parameters[*]",
+      "display_name": [{"kind": "token", "token": -1, "prefix": "parameter:"}]
+    },
+    "response": {
+      "path": "$.responses[*]",
+      "display_name": [{"kind": "token", "token": -1, "prefix": "response:"}]
+    }
+  },
+  "primary_unit_type": "operation",
+  "views": {
+    "terse": [{"kind": "display_name"}, {"kind": "values", "path": "$.summary"}],
+    "descriptive": [
+      {"kind": "values", "path": "$.info.title", "root": "document"},
+      {"kind": "display_name"},
+      {"kind": "values", "path": "$.summary"},
+      {"kind": "values", "path": "$.description"},
+      {"kind": "values", "path": "$.parameters[*].name", "prefix": "parameters: "}
+    ],
+    "full": [
+      {"kind": "display_name"},
+      {"kind": "json", "omit_keys": ["example", "examples"], "keep_under": ["properties"]}
+    ]
+  },
+  "inherited_context": [
+    {"unit_type": "operation", "ancestor": "path_item", "key": "parameters", "identity": ["name", "in"]}
+  ],
+  "document_card": {
+    "fields": [
+      {"kind": "values", "label": "Title", "path": "$.info.title"},
+      {"kind": "values", "label": "Version", "path": "$.info.version"},
+      {"kind": "concatenated", "label": "Servers", "paths": ["$.host", "$.basePath"]},
+      {"kind": "entries", "label": "Auth", "path": "$.securityDefinitions", "detail": "$.type"},
+      {"kind": "count", "label": "Operations", "unit_type": "operation"},
+      {"kind": "tally", "label": "Tags", "unit_type": "operation", "path": "$.tags[*]"}
+    ],
+    "trim": [{"label": "Tags", "keep": 0, "by": "item"}, {"label": "Servers", "keep": 1, "by": "all"}]
+  },
+  "render_header": [{"kind": "display_name"}],
+  "stub_line": [{"kind": "display_name"}, {"kind": "values", "path": "$.summary"}],
+  "name_map_keys": ["properties", "patternProperties", "definitions", "$defs", "dependentSchemas", "schemas"],
+  "filter_keys": [
+    "in",
+    "type",
+    "format",
+    "style",
+    "required",
+    "deprecated",
+    "operationId",
+    "tags",
+    "enum",
+    "const",
+    "readOnly",
+    "writeOnly"
+  ],
+  "text_keys": ["summary", "description", "title", "x-llm-description"],
+  "component_schemas": {"paths": ["$.definitions[*]"]},
+  "version": {"path": "$.swagger", "accepts": "2\\.0"},
+  "tools": {
+    "find": "find_operations",
+    "get": "get_operation",
+    "filters": {
+      "method": {"description": "Only operations with this HTTP method.", "value": {"kind": "token", "token": -1, "is_upper": true}},
+      "tag": {"description": "Only operations with this tag.", "value": {"kind": "values", "path": "$.tags[*]"}}
+    }
+  }
+}

@@ -2,8 +2,7 @@
 embedder's routine, and their vectors come back into the shared embedding cache under the keys the
 local embedder uses, once the kernel's vectors agree with the CPU's at a per-text cosine of at least
 0.999 over up to 200 texts. Every upload passes the routing guard as a hosted embedding call, so
-restricted content raises before anything is sent (.spec/p1-harness-core.md, requirements 15 and 27,
-failure 39; ticket criteria 1 to 3).
+restricted content raises before anything is sent.
 
 The Kaggle command line is the one external boundary. Every filler here is built with
 fake_kaggle_cli.py, the file beside this one, as its cli. It plays the Kaggle side in a directory of
@@ -59,8 +58,8 @@ from jsonrag_eval.filler import FillError, GpuCacheFiller
 from jsonrag_eval.routing import RoutingError
 
 FAKE_KAGGLE_CLI = Path(__file__).with_name("fake_kaggle_cli.py")
-FILL_NAME = "toy-researcher/json-rag-cache-fill"
-FILL_KERNEL = "toy-researcher/json-rag-cache-fill-kernel"
+FILL_NAME = "toy-researcher/jsonrag-cache-fill"
+FILL_KERNEL = "toy-researcher/jsonrag-cache-fill-kernel"
 KERNEL_SEED = 2026
 
 BGE_SMALL_MODEL = "BAAI/bge-small-en-v1.5"
@@ -71,8 +70,8 @@ SHA256_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 SHA256_HELLO = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
 SHA256_HELLO_WORLD = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
 
-# Requirement 15: every per-text cosine between the CPU and the CUDA provider is at least 0.999,
-# over the same 200 texts.
+# The kernel's vectors are accepted when every per-text cosine between the CPU and the CUDA provider is
+# at least 0.999, over a sample of up to 200 texts.
 SAMPLE_SIZE = 200
 ONE_ABOVE_THE_BOUND = 0.9991
 ONE_BELOW_THE_BOUND = 0.9989
@@ -263,8 +262,8 @@ class FakeKaggle:
 @pytest.fixture
 def kaggle(monkeypatch, tmp_path):
     """The fake Kaggle side, with nothing received and no kernel output yet. A stub token and an
-    empty Kaggle configuration directory mean nothing the filler starts can find the user's own
-    credentials."""
+    empty Kaggle configuration directory mean nothing the filler starts can find real Kaggle
+    credentials on the machine."""
     config = tmp_path / "kaggle-config"
     config.mkdir()
     monkeypatch.setenv("KAGGLE_API_TOKEN", "kaggle-token-stub")
@@ -360,7 +359,7 @@ def test_kernel_script_the_upload_sends_writes_the_local_embedder_keys_and_vecto
 ):
     open_filler.upload(THREE_TEXTS, mode)
     input_root = tmp_path / "kaggle-input"
-    mounted = input_root / "json-rag-cache-fill"
+    mounted = input_root / "jsonrag-cache-fill"
     mounted.mkdir(parents=True)
     (mounted / "texts.jsonl").write_bytes((kaggle.root / "received" / "dataset" / "texts.jsonl").read_bytes())
     output_cache = tmp_path / "kaggle-working" / "cache"

@@ -1,6 +1,6 @@
 # Phase 0: environment screens
 
-Phase 0 of the plan in `docs/research/json-rag/experiments.md` (sections 1-5 and the P0 cards) asks
+Phase 0 of the plan in `docs/research/jsonrag/experiments.md` (sections 1-5 and the P0 cards) asks
 whether the two environment factors, the embedding model and the LLM, change which design choices
 win. A factor whose buckets rank the contrasting choices the same way is collapsed to one level for
 the later phases; otherwise its two most divergent levels are carried.
@@ -69,3 +69,5 @@ The Spotify and TMDB specs (W-REST) and the W-PM Twitter API v2 collection go on
 machine, to Groq, or to OpenRouter with `provider.data_collection = "deny"`. The LLM experiments send
 only W-GURU content (openly licensed). P0-embed-screen embeds W-REST locally and uploads only W-GURU
 unit texts to Kaggle.
+
+Edit: `json-rag -> jsonrag for consistency`

@@ -15,7 +15,7 @@ SUB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAIN = os.path.abspath(os.path.join(SUB, "..", ".."))
 CORPUS = os.path.join(MAIN, "eval", "corpus")
 GURU = os.path.join(CORPUS, "data", "w-guru")
-KEYS = "/home/sahil/.config/json-rag/keys.env"
+KEYS = "/home/sahil/.config/jsonrag/keys.env"
 WORK = os.path.join(SUB, "work")          # gitignored: renders, raw responses, cache
 CACHE = os.path.join(WORK, "cache")
 SEED = 20261109
@@ -115,3 +115,4 @@ def operation_unit(doc, method, path):
 
 def is_swagger2(doc):
     return str(doc.get("swagger")) == "2.0"
+# Edit: `json-rag -> jsonrag for consistency`

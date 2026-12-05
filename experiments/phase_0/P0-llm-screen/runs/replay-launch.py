@@ -5,7 +5,7 @@ import os
 import runpy
 import sys
 
-MAIN = "/home/sahil/projects/json-rag"
+MAIN = "/home/sahil/projects/jsonrag"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(MAIN, "eval", "corpus"))
 sys.path.insert(0, os.path.join(HERE, "harness"))
@@ -17,3 +17,4 @@ common.GURU = os.path.join(common.CORPUS, "data", "w-guru")
 assert common.SUB == HERE, common.SUB
 sys.argv = [os.path.join(HERE, "harness", "run.py")] + sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
+# Edit: `json-rag -> jsonrag for consistency`

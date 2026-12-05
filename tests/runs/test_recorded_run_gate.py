@@ -1,12 +1,11 @@
 """A recorded run starts only when the working tree is clean, HEAD is reachable from `development`,
 and no contract of the frozen tier is still at a 0.x version; otherwise it refuses to start and
-says which condition failed. A git that fails is never read as a clean tree
-(.spec/p1-harness-core.md, requirements 24 and 41).
+says which condition failed. A git that fails is never read as a clean tree.
 
-Every frozen-tier contract is at 1.0 since PHC-08 (the suites in tests/contracts assert this), so a
-clean tree at a commit reachable from `development` gets a permit, and a refusal never names a
-contract. No contract of the frozen tier can be at 0.x from a black box, so the refusal for a 0.x
-contract is not tested here.
+Every frozen-tier contract is at 1.0 (the suites in tests/contracts assert this), so a clean tree at a
+commit reachable from `development` gets a permit, and a refusal never names a contract. No
+contract of the frozen tier can be at 0.x from a black box, so the refusal for a 0.x contract is not
+tested here.
 """
 
 import re

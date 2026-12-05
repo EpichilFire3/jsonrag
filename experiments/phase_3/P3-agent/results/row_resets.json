@@ -11,7 +11,7 @@
   "superseded_responses": "superseded_gemma_shared_pool_responses",
   "rows_kept": 2005,
   "user_words": {
-   "transcript": "~/.claude/projects/-home-sahil-projects-json-rag/a03439ff-19a3-4730-8a49-d2c2e0c5ca64.jsonl",
+   "transcript": "~/.claude/projects/-home-sahil-projects-jsonrag/a03439ff-19a3-4730-8a49-d2c2e0c5ca64.jsonl",
    "line": 4185,
    "words": "- remove the old gemma rows\n- resume the run but redo all the gemma rows (whatever order you prefer)\n- do not redo the other models"
   },

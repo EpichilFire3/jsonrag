@@ -1,5 +1,5 @@
 """Pausable stage limits: a stage that outlasts its wall-clock limit or makes no progress for the stall time pauses
-the run, never stops it (.epf3/spec/p3-agent-card.md, requirements 37 and 46)."""
+the run, never stops it."""
 
 import _thread
 import math
@@ -38,7 +38,7 @@ class _PaidCalls:
 def paid_call() -> Iterator[None]:
     """Held by a client from the moment a paid request is sent until its reply is cached. A watchdog's interrupt that
     falls due inside it waits for the call to end, so a pause lands between calls or after the reply is cached and a
-    resume never sends, and pays for, the same request again (spec requirement 47)."""
+    resume never sends, and pays for, the same request again."""
     with _PaidCalls.lock:
         _PaidCalls.in_flight += 1
     try:

@@ -1,0 +1,11 @@
+All rights reserved, for now.
+
+Copyright (c) 2026 Sahil Shah https://github.com/EpichilFire3/jsonrag
+
+The paper drafts of this repository, and the cards of the three phase 0 experiments, are readable by anyone. Until the
+author says otherwise, no licence to copy, distribute, adapt or build on them is granted, except that short quotations
+are allowed without asking when they carry the credit "Sahil Shah" with a link to
+https://github.com/EpichilFire3/jsonrag.
+
+The reservation only keeps the paper free for a venue and guards against misuse. If you would like to quote more, reuse
+or build on the drafts, please ask, by opening an issue on the repository: the answer will very likely be yes.

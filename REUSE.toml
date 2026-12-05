@@ -1,0 +1,50 @@
+version = 1
+
+# One licence per directory, by path (REUSE 3.3). Later entries override earlier ones, so each directory's entry
+# follows the general one it narrows. No file carries its own licence header, and the experiment directories, which
+# are pinned by checksum, gain no file: the experiments take three entries here instead, the records and the code split
+# by extension in two, and the three phase 0 cards, reserved, by path in the third.
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["README.md", "docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# The archived experiment tests are code, so they take the code's licence, not the documentation's
+[[annotations]]
+path = "docs/experiments/experiment-tests.zip"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "MIT"
+
+# gold_corrections.json quotes gold calls from RestBench (RestGPT), whose MIT notice is in eval/corpus/annotations/NOTICE
+[[annotations]]
+path = "eval/corpus/annotations/w-rest/gold_corrections.json"
+SPDX-FileCopyrightText = ["2026 Sahil Shah https://github.com/EpichilFire3/jsonrag", "2023 Yifan Song"]
+SPDX-License-Identifier = "CC-BY-4.0 AND MIT"
+
+[[annotations]]
+path = "experiments/**"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["experiments/**/*.py", "experiments/**/*.R", "experiments/**/*.sh", "experiments/**/pyproject.toml", "experiments/**/.gitignore", "experiments/**/.gitattributes"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/research/jsonrag/paper.md", "docs/research/jsonrag/claims.md", "docs/research/jsonrag/matrix.md", "docs/research/jsonrag/experiments.md"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
+
+# Most of each card of the three phase 0 experiments repeats experiments.md, so the cards are reserved like the drafts;
+# the entry follows the experiments' entries so that it wins
+[[annotations]]
+path = ["experiments/phase_0/P0-embed-screen/card.md", "experiments/phase_0/P0-llm-screen/card.md", "experiments/phase_0/P0-llm-frontier/card.md"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "LicenseRef-Paper-Drafts"

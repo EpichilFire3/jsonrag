@@ -28,7 +28,7 @@ import numpy as np
 from analyze import MARGIN, RENDERS, boot_ci, effect, perm_p, sign
 from common import SEED, SUB
 
-SRC = "/home/sahil/projects/json-rag/.experiment/P0-llm-screen"
+SRC = "/home/sahil/projects/jsonrag/.experiment/P0-llm-screen"
 CARRIED = {"deepseek": (os.path.join(SRC, "runs", "control.tsv"), "deepseek/deepseek-v4.1-flash"),
            "gemma": (os.path.join(SRC, "runs", "medium.tsv"), "google/gemma-4-31b-it")}
 CELLS = [(r, "rep1") for r in RENDERS] + [("stub-minified", "rep2")]
@@ -126,3 +126,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

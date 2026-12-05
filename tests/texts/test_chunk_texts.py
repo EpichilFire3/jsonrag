@@ -1,5 +1,4 @@
-"""A window-512 or recursive-json chunk's text: the chunk's own text, under the breadcrumb
-(.spec/p1-retrieval-build.md, Behaviour 5; ticket criterion 8; orchestrator ruling R1).
+"""A window-512 or recursive-json chunk's text: the chunk's own text, under the breadcrumb.
 
 - none: the chunk's own text, as it is.
 - long: one line above it, the document title, the owning operation's "<METHOD> <path>" when the longest
@@ -7,8 +6,8 @@
   prefix, joined by " > ". The prefix is taken over whole reference tokens: /paths/~1alerts/post/summary
   and /paths/~1alerts~1{id}/get/operationId share /paths, not /paths/~1alerts; responses/200 and
   responses/206 share responses, not responses/20. An empty part is left out, the root pointer included.
-  A chunk keeps ruling R1 even under a path item with a summary: /alerts has one, and it is not part of a
-  chunk's breadcrumb (orchestrator ruling R24b).
+  Those three parts are all there is even under a path item with a summary: /alerts has one, and it is not
+  part of a chunk's breadcrumb.
 - short: the owning operation's "<METHOD> <path>" when there is one, else nothing.
 
 The hits are hand-built against the documents of conftest.py and named as their graphs name them; two more

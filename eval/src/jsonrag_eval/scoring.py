@@ -70,7 +70,7 @@ def counts_for(hit: Hit, operation: Operation) -> bool:
     """Whether the hit's covered pointers overlap the operation's own subtree, /paths/<path>/<method>. Content
     under components (2.0: definitions, parameters, responses) or under a path item's parameters lies outside
     every such subtree and credits no operation, however many reference it: transitive credit let a query-blind
-    list of the most-referenced components score recall@10 0.985 (P1 card, Addendum 1)."""
+    list of the most-referenced components score recall@10 0.985 in P1."""
     root = operation_root(operation)
     return hit.document == operation.file and any(overlaps(pointer, root) for pointer in hit.pointers)
 

@@ -1,8 +1,8 @@
-"""The real-data and phase 1 tiers (.epf3/spec/test-suite-debloat.md, requirements 1, 2, 4 and 20), run in-process by
-pytest's own plugin tester over a sample module holding one test of each tier combination.
+"""The real-data tier, run in-process by pytest's own plugin tester over a sample module holding one test of each
+combination of the tier's marker and another marker.
 
-A `realdata` test that a run selects is reported deselected and never executes, whichever way it was selected; the sample's
-real-data tests fail when they run, so a test that ran shows as a failure, not as a missing pass."""
+Without `--realdata`, a `realdata` test is reported deselected and never executes, whichever way it was selected;
+the sample's real-data tests fail when they run, so a test that ran shows as a failure, not as a missing pass."""
 
 import pytest
 
@@ -16,12 +16,12 @@ def test_realdata():
     raise AssertionError("a real-data test ran")
 
 @pytest.mark.realdata
-@pytest.mark.p1
-def test_realdata_and_p1():
-    raise AssertionError("a real-data p1 test ran")
+@pytest.mark.other
+def test_realdata_and_other():
+    raise AssertionError("a real-data test of another marker ran")
 
-@pytest.mark.p1
-def test_p1():
+@pytest.mark.other
+def test_other():
     pass
 
 def test_hand_input():
@@ -38,7 +38,14 @@ def test_other_realdata():
 
 @pytest.fixture(name="sample")
 def build_sample(pytester):
-    pytester.makeconftest('pytest_plugins = ["tiers"]')
+    pytester.makeconftest(
+        """
+        pytest_plugins = ["tiers"]
+
+        def pytest_configure(config):
+            config.addinivalue_line("markers", "other: a marker that names no tier")
+        """
+    )
     pytester.makepyfile(test_sample=SAMPLE, test_other=REALDATA_ONLY)
     return pytester
 
@@ -47,7 +54,7 @@ def build_sample(pytester):
     "selection",
     [
         pytest.param(["test_sample.py::test_realdata"], id="node-id"),
-        pytest.param(["test_sample.py::test_realdata_and_p1"], id="node-id-of-a-realdata-p1-test"),
+        pytest.param(["test_sample.py::test_realdata_and_other"], id="node-id-of-a-test-with-another-marker-too"),
         pytest.param(["test_other.py"], id="file"),
         pytest.param(["-m", "realdata"], id="marker-expression"),
         pytest.param(["test_other.py", "test_sample.py::test_realdata"], id="several-files-as-the-radius-selects"),
@@ -69,24 +76,15 @@ def test_the_flag_alone_runs_every_test_the_run_selects_and_the_realdata_tier(sa
 
 
 def test_the_flag_with_another_marker_expression_lifts_only_the_deselection(sample):
-    result = sample.runpytest_inprocess("--realdata", "-m", "p1")
+    result = sample.runpytest_inprocess("--realdata", "-m", "other")
     result.assert_outcomes(failed=1, passed=1, deselected=3)
 
 
-def test_no_flag_runs_the_hand_input_and_p1_tests_only(sample):
+def test_no_flag_runs_the_tests_outside_the_realdata_tier_only(sample):
     result = sample.runpytest_inprocess()
     result.assert_outcomes(passed=2, deselected=3)
 
 
-def test_a_test_marked_realdata_and_p1_is_deselected_without_the_flag_whatever_the_expression(sample):
-    result = sample.runpytest_inprocess("-m", "p1")
+def test_a_test_marked_realdata_and_another_marker_is_deselected_without_the_flag_whatever_the_expression(sample):
+    result = sample.runpytest_inprocess("-m", "other")
     result.assert_outcomes(passed=1, deselected=4)
-
-
-def test_every_test_under_p1_retrieval_carries_the_p1_marker(request):
-    unmarked = [
-        item.nodeid
-        for item in request.session.items
-        if "p1_retrieval" in item.path.parts and item.get_closest_marker("p1") is None
-    ]
-    assert unmarked == []

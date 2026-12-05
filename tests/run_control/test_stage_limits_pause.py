@@ -1,14 +1,14 @@
-"""Pausable stage limits (.epf3/spec/p3-agent-card.md, requirements 37 and 46; ticket #99 criteria 1 and 2).
+"""Pausable stage limits.
 
 Each LLM stage's wall-clock limit is its projection x 1.25; the first slice, before any projection exists, runs under
 the stall rule only; a stall is 10 minutes without progress. Every stop condition is a pause: a stage over its limit,
 or a stall, raises RunPaused carrying the reason ("wall clock" or "stall") and the stage.
 
-The limit here is wall_clock_limit of an 800-second projection, so 1,000 seconds by the card's factor: 1,001 seconds
+The limit here is wall_clock_limit of an 800-second projection, so 1,000 seconds by the 1.25 factor: 1,001 seconds
 pauses and 999 does not. Progress is reported every 500 seconds where only the limit should decide, under the
-600-second stall time. Elapsed time exactly at a limit is not tested: "exceeds" and "10 minutes pass" do not say
-whether equality pauses. A stage inside one long step reports nothing, so the watchdog pauses it; the long step is a
-bounded pure-Python loop (the shared `take_a_long_step`, conftest.py), which the watchdog's interrupt reaches.
+600-second stall time. Elapsed time exactly at a limit is not tested: whether equality pauses is left open. A stage
+inside one long step reports nothing, so the watchdog pauses it; the long step is a bounded pure-Python loop (the
+shared `take_a_long_step`, conftest.py), which the watchdog's interrupt reaches.
 """
 
 import pytest

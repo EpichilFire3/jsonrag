@@ -1,5 +1,4 @@
-"""Hand-written golden fixtures pin the exact unit graph output (.spec/p1-harness-core.md,
-requirement 29; ticket criterion 11).
+"""Hand-written golden fixtures pin the exact unit graph output.
 
 Each expected graph below was derived by hand from its document under golden/: a unit for every
 operation, path item, component schema (2.0 definitions included), reusable parameter and reusable
@@ -17,8 +16,8 @@ document has a null position.
 
 The comparison is exact on every field except a diagnostic's free-text message. A record's size is
 derived here, independently of the adapter, as the o200k_base count of the unit's own content in
-minified JSON: its subtree with each child unit cut out (conftest.own_content). Lists whose order the
-spec does not state (units, children, edges, inherited values, diagnostics) are compared sorted.
+minified JSON: its subtree with each child unit cut out (conftest.own_content). Lists whose order is not
+part of the output's contract (units, children, edges, inherited values, diagnostics) are compared sorted.
 """
 
 import json
@@ -40,7 +39,7 @@ def sort_key(item):
 
 
 def canonical(graph):
-    """The graph with every list whose order the spec leaves open sorted."""
+    """The graph with every list whose order is not part of the output's contract sorted."""
     units = [
         {
             **record,

@@ -1,35 +1,27 @@
-"""The four text builders for segments of the operation and operation+component partitions, terse,
-descriptive, full and multi-view, as the P1 card's section 2.1 defines each level
-(.spec/p1-retrieval-build.md, Behaviour 4; ticket criteria 1 to 4).
-
-The card's E row: "terse: method + path + summary; descriptive: service title + method + path + summary +
-description + parameter names; full: whole operation minus examples and requestBody; multi-view: max score
-over terse, descriptive and full."
+"""The four text builders for segments of the operation and operation+component partitions: terse,
+descriptive, full and multi-view.
 
 - terse holds the operation's method, path and summary only: "<METHOD> <path>", then the summary.
 - descriptive holds the service title, "<METHOD> <path>", the summary, the description and the names of
   the parameters that apply, the path-level ones the operation inherits ahead of its own. The service title
-  is the spec card's display name, info.title (orchestrator ruling R17e). A $ref parameter is named by the
-  parameter it references, by that parameter's name.
+  is the spec card's display name, info.title. A $ref parameter is named by the parameter it references, by
+  that parameter's name.
 - full holds "<METHOD> <path>", then the whole operation as JSON minus its examples and its requestBody,
   with the path-level parameters it inherits copied in ahead of its own and every $ref kept as written. An
   example is any "example" or "examples" member; a schema property of either name is not an example, nor
   is an x-example, x-examples or x-ms-examples extension, and a Swagger 2.0 body or formData parameter is
-  not a requestBody (orchestrator ruling R24c).
+  not a requestBody.
 - multi-view yields the terse, descriptive and full texts of the segment, in that order, for the ranking to
   take the maximum score over.
 
-Every text here is under breadcrumb none, so each is the builder's own output (criterion 6). The layout,
-one part per line and "parameters: " ahead of the comma-separated names, is the format the implementation's
-printed examples show (the ledger's surface facts); the content comes from the criteria. A full text is
-compared as its first line and the JSON object after it, so key order and spacing, which the spec does not
-state, decide nothing.
+Every text here is under breadcrumb none, so each is the builder's own output. The layout is one part per
+line, with "parameters: " ahead of the comma-separated names. A full text is compared as its first line and
+the JSON object after it, so key order and spacing, which carry no meaning in JSON, decide nothing.
 
-The card says nothing about a component segment's text; orchestrator ruling R24a settles it. Only component
-schemas become segments (R22b). A schema reads each level the way an operation does: its display name
-("schema:<name>", R17e) stands for method and path, its JSON Schema title for the summary, its description
-for the description, and its own property names, written "properties: a, b" with no nested ones, for the
-parameter names. terse is the display name and the title; descriptive is the service title, the display
+Of the components, only schemas become segments. A schema reads each level the way an operation does: its
+display name ("schema:<name>") stands for method and path, its JSON Schema title for the summary, its
+description for the description, and its own property names, written "properties: a, b" with no nested ones,
+for the parameter names. terse is the display name and the title; descriptive is the service title, the display
 name, the title, the description and the property names; full is the display name and the whole schema
 minus examples; multi-view yields the three. A part the schema lacks is left out.
 """
@@ -392,7 +384,7 @@ def test_full_text_leaves_out_every_example(operation, without_examples, build_g
     assert tuple(map(read_full, texts)) == (("GET /alerts", without_examples),)
 
 
-# A member of "properties" is a schema property, not an example, whatever its name; the card drops examples,
+# A member of "properties" is a schema property, not an example, whatever its name; full drops only examples,
 # so properties named "example" and "examples" stay, while the example inside the first one goes.
 
 
@@ -446,8 +438,9 @@ def test_full_text_keeps_schema_properties_named_example_and_examples(build_grap
     )
 
 
-# Orchestrator ruling R24c reads "minus examples and requestBody" literally: a Swagger 2.0 body or formData
-# parameter is not a requestBody, and an x-example, x-examples or x-ms-examples extension is not an example.
+# full leaves out the members named requestBody, example and examples, and nothing that only resembles them: a
+# Swagger 2.0 body or formData parameter is not a requestBody, and an x-example, x-examples or x-ms-examples
+# extension is not an example.
 
 
 @pytest.mark.parametrize(

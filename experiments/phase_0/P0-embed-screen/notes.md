@@ -14,7 +14,7 @@ Started 2026-11-09 13:15:31 IST. Budget 90 minutes wall clock (card).
 - Models (Hugging Face, cached in <subrepo>/cache/models): Qdrant/bge-small-en-v1.5-onnx-Q
   (model_optimized.onnx), nomic-ai/nomic-embed-text-v1.5 (onnx/model.onnx),
   jinaai/jina-embeddings-v2-base-code (onnx/model.onnx).
-- Main repo: /home/sahil/projects/json-rag at c099550b0c92188c6bce99cb23cedad03d1e0d76, clean
+- Main repo: /home/sahil/projects/jsonrag at c099550b0c92188c6bce99cb23cedad03d1e0d76, clean
   (git status --porcelain empty at start).
 - Control copied from: nothing to copy. The main repo has no retrieval or embedding code yet
   (only eval/corpus/ tooling). The control is a model choice (bge-small-en-v1.5), defined in
@@ -31,7 +31,7 @@ Ruling: leaf record text is "<RFC 9535 Normalized Path>: <value>" with scalars a
 Ruling: retrieval scope is the query's own document (units of that doc only) - every W-GURU and W-REST query names its doc and the gold ops live in it - a cross-document scope would give lower absolute recall; the order question is unaffected as long as every arm uses the same scope.
 Ruling: the harness was not locked and no arm was gated - the dry run on the control could not fit the budget (below), and the stage 1 rule is that the control has to fit the per-run budget before lock - nothing was measured, so nothing is voided.
 Ruling: card rejected, not partial - with the measured throughput the three runnable open-model arms need about 8 hours of CPU (about 4 hours even if length-sorted batching doubles the probe rate) against a 90-minute cap and the section 3 default of 5 minutes per run; even W-REST alone needs about 97 minutes; a control-only partial cannot answer a question about rank stability across models - if a faster machine had been intended, the card should say where the embeddings run.
-Ruling: frontier arm not runnable - /home/sahil/.config/json-rag/ exists but keys.env is absent, so GEMINI_API_KEY is not available (checked without reading any value) - this alone would have made the verdict partial; it would have added the frontier bucket on W-GURU only (see next).
+Ruling: frontier arm not runnable - /home/sahil/.config/jsonrag/ exists but keys.env is absent, so GEMINI_API_KEY is not available (checked without reading any value) - this alone would have made the verdict partial; it would have added the frontier bucket on W-GURU only (see next).
 Ruling: the frontier arm can never run on W-REST under the card as written - section 3 (the card's out-of-bounds default) forbids sending the Spotify and TMDB specs to a free hosted tier that may train on inputs, which includes the Gemini free tier - a revised card should restrict the frontier arm to W-GURU and say how the stability rule treats a model with fewer strata.
 
 ## Feasibility measurements (dry run and probe)
@@ -72,7 +72,7 @@ Stopped 2026-11-09 15:41 IST at the card's Kaggle GPU precondition. Card intact
 - Kaggle CLI: `uvx --from kaggle==2.2.5 --with six kaggle` through harness/kaggle.sh. Account epichilfire3.
   Quota before: GPU 0.00 h used of 30 h (refresh 2026-11-14), TPU 0 of 20 h.
 - Kaggle kernel image seen by the smoke kernel: Python 3.13, torch 2.11.0+cpu.
-- Main repo: /home/sahil/projects/json-rag at e3c9f60e018b9406b0df92bcc7a04e57814f3594, clean at start and at end.
+- Main repo: /home/sahil/projects/jsonrag at e3c9f60e018b9406b0df92bcc7a04e57814f3594, clean at start and at end.
 - Control from: nothing copied (the main repo has no embedding code); arms/control/arm.json pins the fastembed
   0.9.1 files for BAAI/bge-small-en-v1.5 (Qdrant/bge-small-en-v1.5-onnx-Q @ aa8f8b06, model_optimized.onnx).
 - Pinned revisions: nomic-ai/nomic-embed-text-v1.5 @ e9b67630 (onnx/model.onnx), jinaai/jina-embeddings-v2-base-code
@@ -122,7 +122,7 @@ Ruling: embedding vectors built before the harness lock are reused after it only
 
 - OS, kernel, CPU, governor, Python and library versions: as run 2 (same venv, same model files at the same pinned
   revisions). Load 0.6-12 during the run (P0-llm-screen ran beside it: LLM API calls, light CPU).
-- Main repo: /home/sahil/projects/json-rag at e3c9f60e018b9406b0df92bcc7a04e57814f3594. Dirty: one untracked file,
+- Main repo: /home/sahil/projects/jsonrag at e3c9f60e018b9406b0df92bcc7a04e57814f3594. Dirty: one untracked file,
   docs/CONTEXT.md, not created by this run (seen at 16:43; absent at run 2's start). No tracked file modified.
 - Corpus verified at 16:43 with eval/corpus/verify.py through harness/verify_corpus.py: 0 failures.
 - Partitioner re-run at 16:44: all six units files hash-identical to harness/units.sha256.json.
@@ -147,3 +147,5 @@ Ruling: the replay reuses the verified W-GURU Kaggle vectors and rebuilds only t
 Ruling: OpenRouter balance at the end (18:03:32) shows total_usage 2.031656, 1.117 above the reading taken right after the frontier arm; this card made no paid call after 16:41 (costs.tsv) - P0-llm-screen and P0-llm-frontier share the account and were spending - the balance delta overstates this card's spend; costs.tsv (USD 0.629215) is the number.
 Ruling: ledger rows written after the amendment by my row helper (8 gate rows at 17:46:50, 4 at 17:51:00, the replay row at 18:03:30) carry harness_tag harness-lock instead of harness-lock-2, because the sed edit meant to update the helper's tag did not match; they ran on harness-lock-2 code (the tag and commit b538229 came first, 17:41:59) - the ledger is append-only, so a correction row (stage amend, status ok, no harness change) was appended instead of editing them - a reader who trusts the tag column alone would think those gates predate the amendment.
 Ruling: the machine shut down at about 18:05 IST after the replay row and before the verdict was committed; resumed at 18:08 from disk (HEAD 793be28, tags intact, uncommitted notes.md, results.tsv and verdict.md checked complete, no processes or lock left); replay/ and cache/kaggle/{out,push} were already gone after the restart; no measurement was rerun because none was in flight - none.
+
+Edit: `json-rag -> jsonrag for consistency`

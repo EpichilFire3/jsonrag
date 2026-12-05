@@ -1,15 +1,14 @@
 """The embedding cache is content-addressed by (model id, model revision, input mode, sha256 of the
 exact input text). A text already embedded under a key comes back from the cache and no model call is
-made; a text under another revision or input mode is a different key, a miss, and is embedded again
-(.spec/p1-harness-core.md, requirements 18 and 45).
+made; a text under another revision or input mode is a different key, a miss, and is embedded again.
 
-Keys are built by hand from requirement 18's definition, with the published sha256 digests of the
-texts' UTF-8 bytes. The model behind embed_cached here is mostly an experiment-variant embedder,
-written outside the product package the way the PHC-01 conformance tests write theirs: it returns
-literal float32 rows from a table, so a vector from the cache is told apart from one the model made,
-and it records each text that reaches it, because requirement 18 states "no model call is made" as
-behaviour. A text outside its table is an error. The local embedder's own path through the cache is
-the first embed_cached test, proven by value: the model cannot produce a three-wide vector.
+Keys are built by hand from those four parts, with the published sha256 digests of the texts' UTF-8
+bytes. The model behind embed_cached here is mostly an experiment-variant embedder, written outside
+the product package the way the conformance tests write theirs: it returns literal float32 rows from
+a table, so a vector from the cache is told apart from one the model made, and it records each text
+that reaches it, because making no model call for a cached text is the behaviour under test. A text
+outside its table is an error. The local embedder's own path through the cache is the first
+embed_cached test, proven by value: the model cannot produce a three-wide vector.
 """
 
 import numpy as np

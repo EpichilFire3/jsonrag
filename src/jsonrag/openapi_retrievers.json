@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.1.0",
+  "entries": [
+    {
+      "class": "Swagger20Retriever",
+      "metaschema": "http://swagger.io/v2/schema.json",
+      "mapping": "mappings/swagger_2_0.json"
+    },
+    {
+      "class": "OpenAPI30Retriever",
+      "metaschema": "https://spec.openapis.org/oas/3.0/schema/2024-10-18",
+      "mapping": "mappings/openapi_3_0.json"
+    },
+    {
+      "class": "OpenAPI31Retriever",
+      "metaschema": "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23",
+      "mapping": "mappings/openapi_3_1.json"
+    }
+  ]
+}

@@ -113,7 +113,7 @@ Default (section 3). No frontier call. Only W-GURU content is sent anywhere.
 
 ## Credentials (operational, revised at dispatch 2026-11-09)
 
-API keys are in /home/sahil/.config/json-rag/keys.env (mode 600, shell KEY=value lines): GROQ_API_KEY,
+API keys are in /home/sahil/.config/jsonrag/keys.env (mode 600, shell KEY=value lines): GROQ_API_KEY,
 KAGGLE_API_TOKEN, OPENROUTER_API_KEY. There is no GEMINI_API_KEY and no kaggle.json. Load a key into
 the environment of the one process that needs it; never print, log, copy or commit a value, never
 put one on a command line (use curl -H @file or a library reading the environment), and never write
@@ -121,7 +121,7 @@ one into the subrepo. If a key an arm needs is absent or rejected when that arm 
 as not runnable for that reason, apply the decision rule to the arms that ran, mark the verdict
 partial, and say what the missing arm would add.
 
-## Context from docs/research/json-rag/experiments.md (verbatim; sections the card refers to)
+## Context from docs/research/jsonrag/experiments.md (verbatim; sections the card refers to)
 
 ### 2.2 Environment factors (we do not choose; screened in phase 0)
 
@@ -229,7 +229,7 @@ Notes that bear on validity:
 
 Local machine: 12 CPU cores, about 7 GB RAM (about 3 GB free), no GPU, no Docker. Hosted services
 for the rest (check current limits and prices before each run; they change often). Credentials are
-in /home/sahil/.config/json-rag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
+in /home/sahil/.config/jsonrag/keys.env (mode 600): GROQ_API_KEY, KAGGLE_API_TOKEN,
 OPENROUTER_API_KEY. There is no Gemini key.
 
 - Public does not mean licensed, and many hosted endpoints log or train on inputs. So the Spotify
@@ -277,3 +277,5 @@ Budget: 60 minutes wall clock. Groq free tier: 1,000 requests per day, 8,000 tok
 Out of bounds: as above, plus no CPU-heavy work (no test suites, builds or benchmarks beyond the
 harness selftest and corpus verify): the machine is hosting a recorded run that measures retrieval
 latency.
+
+Edit: `json-rag -> jsonrag for consistency`

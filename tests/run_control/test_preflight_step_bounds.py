@@ -1,13 +1,13 @@
-"""The bounded no-spend preflight (.epf3/spec/p3-agent-card.md, requirements 40 and 51; ticket #99 criteria 3 and 4).
+"""The bounded no-spend preflight.
 
 Before any paid call an offline preflight runs every step with network refused and no spend. Each step has a fixed
-bound, 60 seconds unless the card names another; a step over its bound fails the preflight by name, and a failed
+bound, 60 seconds unless the step names another; a step over its bound fails the preflight by name, and a failed
 step prevents the first paid call. A step that opens a connection off this machine's loopback is refused and fails.
 
 A step is the test's own work: it sets the test's clock to the time it takes and reports progress, or reports none
 and takes one long step, which the watchdog ends. One second either side of a bound is tested, not the bound itself:
-"over its bound" does not say whether equality fails. The off-machine cases dial documentation addresses (192.0.2.1,
-2001:db8::1) as P2's preflight tests do, so a guard that let the connection through would send one packet to an
+whether a step that takes exactly its bound fails is left open. The off-machine cases dial documentation addresses
+(192.0.2.1, 2001:db8::1), so a guard that let the connection through would send one packet to an
 address no host answers and fail on a socket error or the two-second timeout, never reach a provider.
 """
 

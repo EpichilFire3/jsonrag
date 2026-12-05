@@ -1,0 +1,6 @@
+{
+  "id": "https://jsonrag.invalid/oas/3.0/schema-object/2024-10-18",
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "description": "The OpenAPI 3.0 Schema Object alone: the Schema definition of the bundled OpenAPI 3.0 schema, as a root, for a document that embeds schemas of that dialect (a Kubernetes CRD's openAPIV3Schema).",
+  "$ref": "https://spec.openapis.org/oas/3.0/schema/2024-10-18#/definitions/Schema"
+}

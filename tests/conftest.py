@@ -1,7 +1,7 @@
 """Shared by every test directory: the data contracts the two packages list, how a test reads the
-version the code declares for one (.spec/p1-harness-core.md, requirement 10: each subclass declares
-its version as the schema_version default), the one deterministic embedder for open text, and the
-local bge-small-en-v1.5 embedder, and the built corpus.
+version the code declares for one (each subclass declares its version as the schema_version default),
+the one deterministic embedder for open text, and the local bge-small-en-v1.5 embedder, and the built
+corpus.
 
 A test that takes `data_contract` runs once per data contract the two packages list, so a contract
 added to either package's CONTRACTS joins every such test without an edit here. The deterministic
@@ -19,48 +19,46 @@ collection time what to collect from it without finding the corpus by a rule of 
 The JSON Pointer oracles are shared by every directory that checks pointers against an original
 document: an RFC 6901 resolver, the leaf walk (a leaf is a scalar, an empty object or an empty array),
 and the two hit checks, which pointers name nothing and which operations no pointer covers. An
-operation is the subtree /paths/<path>/<method> (.spec/p1-harness-core.md, requirement 20); the hits
-cover it when one of their pointers is the operation, lies inside it, or contains it, because a
-minimal set names a wholly covered subtree by its root. They are written from RFC 6901 and requirement
-20 rather than taken from a helper of the product or evaluation package, so a slip the code under test
-shares with such a helper cannot pass. Tests and directory conftests get them through fixtures, as
-they get read_version. Loading a document the way it enters the adapter (the loader, named by its path
-relative to a root, then the adapter) is shared the same way, as build_loaded.
+operation is the subtree /paths/<path>/<method>; the hits cover it when one of their pointers is the
+operation, lies inside it, or contains it, because a minimal set names a wholly covered subtree by its
+root. They are written from RFC 6901 and that definition of cover rather than taken from a helper of the
+product or evaluation package, so a slip the code under test shares with such a helper cannot pass. Tests
+and directory conftests get them through fixtures, as they get read_version. Loading a document the way it
+enters the adapter (the loader, named by its path relative to a root, then the adapter) is shared the same
+way, as build_loaded.
 
-Temporary git repositories, run directories and run endings are shared by the run tests and the P1
-verdict tests, which both finish a recorded run.
+Temporary git repositories, run directories and run endings are shared by the run tests (tests/runs),
+which check when a recorded run may start and what a finished run writes.
 
 The run gate reads git in the repository it is given, and a recorded run reads the corpus checksum
 list there, so each test builds its own repository through git itself: an integration branch named
-`development` (.spec/p1-harness-core.md, requirement 24), a .gitignore that ignores the corpus data
-directory the way the pinned corpus is ignored, and the corpus checksum list at
-eval/corpus/SHA256SUMS. Git runs with no global or system configuration, a fixed identity, a pinned
-commit date and a ceiling at the test's temporary directory, all set in the environment so the code
-under test runs git the same way, and neither the user's git settings, the clock, nor a repository
-above the test reaches a result.
+`development`, a .gitignore that ignores the corpus data directory the way the pinned corpus is
+ignored, and the corpus checksum list at eval/corpus/SHA256SUMS. Git runs with no global or system
+configuration, a fixed identity, a pinned commit date and a ceiling at the test's temporary directory,
+all set in the environment so the code under test runs git the same way, and neither the machine's git
+settings, the clock, nor a repository above the test reaches a result.
 
 A ToyRepository method arranges one working tree, one HEAD position or one broken repository; the
 tests choose among them in their parametrize tables.
 
-The provider stub is shared by the remote-client tests and the card runner tests, which point the
-embedding re-check at it (.spec/p1-harness-core.md, requirements 16, 22, 23 and 26). It is the external
-boundary the surface declares: an OpenAI-compatible provider on 127.0.0.1 at a free port, laid out
+The provider stub is shared by the remote-client tests (tests/remote). It stands in for the one
+external service the clients call: an OpenAI-compatible provider on 127.0.0.1 at a free port, laid out
 like OpenRouter's API, whose root is /api/v1 with /embeddings, /chat/completions and /credits beneath
 it. No test reaches a hosted endpoint and none reads a real keys file. A test scripts the answers it
 needs, in order, per endpoint, each in the full shape the provider sends; every request the stub
 receives is recorded, so a test can assert that nothing was sent or how many attempts reached the
 provider. An unscripted embeddings request is answered with one deterministic unit-length vector per
-input text, so the embedder conformance suite can run against the stub; any other unscripted request
-is answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of
-another scope builds its own through `make_provider_stub`.
+input text, so the embedder conformance suite can run against the stub; any other unscripted request is
+answered 404 and fails the test that made it. `provider_stub` serves for one test; a fixture of another
+scope builds its own through `make_provider_stub`.
 
-The stub can also stand in for OpenRouter for several models at once, as the P2-assembly gates need
-(.spec/p2-assembly-card.md, Failure 36 to 38, Addendum 8 requirement 72): a standing answer per
-requested model (a whole completion naming the model and the provider a test sets, its content chosen
-by the request's last user turn, or a refusal sent every time), OpenRouter's endpoint listing for a
-model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing credits balance. A scripted
-answer still goes first; a standing answer serves what no script does. A test that scripts a reply itself
-builds its body with `build_completion_body`, and reads what a cost log holds with `read_logged_costs`.
+The stub can also stand in for OpenRouter for several models at once. It then holds a standing answer
+per requested model (a whole completion naming the model and the provider a test sets, its content
+chosen by the request's last user turn, or a refusal sent every time), OpenRouter's endpoint listing
+for a model at GET /api/v1/models/<author>/<slug>/endpoints, and a standing credits balance. A scripted
+answer still goes first; a standing answer serves what no script does. A test that scripts a reply
+itself builds its body with `build_completion_body`, and reads what a cost log holds with
+`read_logged_costs`.
 
 The wire-fault endpoint is shared by the remote-client tests that need a fault the provider stub cannot
 make: a connection dropped or reset, or a reply cut short. It lives in tests/wire_faults.py, beside this
@@ -74,13 +72,22 @@ guard with this machine's loopback let through, for tests served by the provider
 of a wider scope raises the guard itself through `refuse_connections`, which also returns the
 addresses it refused, or through `refuse_off_loopback_with`, the same with the loopback let through.
 
-The real-data and phase 1 tiers are the plugin tests/tiers.py, loaded here.
+Importing a Python file codegen writes is shared by the codegen and retriever tests: `import_file` imports one for
+the length of a test and drops it from sys.modules after, and a fixture of a wider scope does the same through
+`importing_files`, entered with a MonkeyPatch it holds.
+
+A retriever built without an embedder ranks with bge-base and caches in the default cache directory.
+`fake_default_embedder` keeps both out of every test that is not marked `realdata`.
+
+The real-data tier is the plugin tests/tiers.py, loaded here.
 """
 
+import contextlib
 import csv
 import ctypes
 import gc
 import hashlib
+import importlib
 import ipaddress
 import json
 import math
@@ -88,6 +95,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 from collections import deque
 from collections.abc import Callable
@@ -102,6 +110,7 @@ import pytest
 from wire_faults import FaultyEndpoint
 
 from jsonrag import contracts as product_contracts
+from jsonrag import retriever as product_retriever
 from jsonrag.loader import load
 from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.openapi import OpenApiAdapter
@@ -112,8 +121,8 @@ pytest_plugins = ["tiers", "suite_checks"]
 
 DATA_CONTRACTS = (*product_contracts.CONTRACTS, *evaluation_contracts.CONTRACTS)
 
-# Version changes a reader refuses while the code is at 0.x (requirement 11: another major, or any
-# part while at 0.x), as (dotted part, step) for move_version_part.
+# Version changes a reader refuses while the code is at 0.x (another major, or any part while at 0.x),
+# as (dotted part, step) for move_version_part.
 VERSION_CHANGES = {
     "major-newer": (0, 1),
     "minor-newer": (1, 1),
@@ -310,6 +319,38 @@ def off_loopback_refusal_fixture():
     return partial(refuse_connections, allows=is_on_loopback)
 
 
+@contextlib.contextmanager
+def importing_files(patch):
+    """Import Python files by their names, the way a caller with their directory on the path does: each directory is
+    put on the path through patch, and every module imported is dropped from sys.modules when the block ends."""
+    imported = []
+
+    def load(path):
+        patch.syspath_prepend(str(path.parent))
+        imported.append(path.stem)
+        return importlib.import_module(path.stem)
+
+    try:
+        yield load
+    finally:
+        for name in imported:
+            sys.modules.pop(name, None)
+
+
+@pytest.fixture
+def import_file(monkeypatch):
+    """Import a Python file by its name, the way a caller with its directory on the path does."""
+    with importing_files(monkeypatch) as load:
+        yield load
+
+
+@pytest.fixture(name="importing_files", scope="session")
+def importing_files_fixture():
+    """importing_files, for a fixture of another scope than one test: enter it with a MonkeyPatch the fixture holds for
+    as long as the modules should stay imported, and import with the function it gives."""
+    return importing_files
+
+
 _PREFIXES = {"document": "passage: ", "query": "query: "}
 
 
@@ -350,6 +391,48 @@ def hash_embedder():
 def make_hash_embedder_fixture():
     """The class of hash_embedder, for a fixture of another scope than one test: call it for an embedder."""
     return _HashEmbedder
+
+
+REAL_DEFAULTS = {
+    "load_default_embedder": product_retriever.load_default_embedder,
+    "DEFAULT_CACHE_DIRECTORY": product_retriever.DEFAULT_CACHE_DIRECTORY,
+}
+
+
+def replace_defaults(patch, defaults):
+    for name, value in defaults.items():
+        patch.setattr(product_retriever, name, value)
+
+
+@pytest.fixture(scope="session")
+def fake_defaults(tmp_path_factory):
+    """The hash embedder and a temporary cache directory, under the names of the defaults they stand in for."""
+    directory = tmp_path_factory.mktemp("default-embedding-cache")
+    return {"load_default_embedder": _HashEmbedder, "DEFAULT_CACHE_DIRECTORY": directory}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def fake_default_embedder(request, fake_defaults):
+    """A retriever built without an embedder gets the hash embedder and a temporary cache, never bge-base and the
+    default cache directory. It is module-scoped because module-scoped fixtures build retrievers too, and they are set
+    up before any fixture of one test.
+
+    The way out is the `realdata` marker: a marked module is left on the real defaults, and real_default_embedder gives
+    them back to a marked test of another module. Such a test passes its embedder and cache directory, or means the real
+    default."""
+    with pytest.MonkeyPatch.context() as patch:
+        if request.node.get_closest_marker("realdata") is None:
+            replace_defaults(patch, fake_defaults)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def real_default_embedder(request, fake_default_embedder):
+    """The real defaults for a test marked `realdata`, whatever its module (see fake_default_embedder)."""
+    with pytest.MonkeyPatch.context() as patch:
+        if request.node.get_closest_marker("realdata") is not None:
+            replace_defaults(patch, REAL_DEFAULTS)
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -643,7 +726,7 @@ ENDPOINTS = {
 EMBEDDING_MODEL = "openai/text-embedding-3-small"
 CHAT_MODEL = "meta-llama/llama-3.3-70b-instruct"
 # The content of a standing answer to a user turn a test gave no content for: no grader of a request
-# accepts it, phase 0's included.
+# accepts it.
 UNSCRIPTED_CONTENT = "not json"
 LISTED_ENDPOINTS = re.compile(rf"{API_ROOT}/models/(?P<model>.+)/endpoints")
 
@@ -680,10 +763,12 @@ def count_words_and_special_tokens(text: str) -> int:
 
 
 class ProviderStub:
-    """An OpenAI-compatible provider on a free loopback port. base_url is its API root."""
+    """An OpenAI-compatible provider on a free loopback port. base_url is its API root. `user_agents` has the
+    User-Agent header of each request, None for a request without one."""
 
     def __init__(self) -> None:
         self.received: list[Received] = []
+        self.user_agents: list[str | None] = []
         self._scripts: dict[str, deque[Answer]] = {endpoint: deque() for endpoint in ENDPOINTS.values()}
         self._models: dict[str, Callable[[dict], Answer]] = {}
         self._listings: dict[str, str] = {}
@@ -964,6 +1049,7 @@ def _handler_for(stub: ProviderStub):
 
         def _reply(self, method: str) -> None:
             length = int(self.headers.get("Content-Length") or 0)
+            stub.user_agents.append(self.headers.get("User-Agent"))
             answer = stub.respond(method, self.path, self.rfile.read(length))
             encoded = answer.body.encode()
             self.send_response(answer.status)

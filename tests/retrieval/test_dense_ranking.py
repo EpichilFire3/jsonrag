@@ -1,6 +1,5 @@
-"""dense ranks by exact in-process brute-force cosine over the embedder's vectors
-(.spec/p1-retrieval-build.md, Behaviour 6): the order equals the cosine order and two runs agree
-(ticket criterion 3), and a multi-view segment scores by its best view (ticket criterion 5).
+"""dense ranks by exact in-process brute-force cosine over the embedder's vectors: the order equals the
+cosine order and two runs agree, and a multi-view segment scores by its best view.
 
 The vectors are not unit length and one cosine is negative, so a dot product or a distance ranks
 them differently from cosine. Every expected value is the hand-computed cosine to the query vector

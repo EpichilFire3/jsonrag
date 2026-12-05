@@ -1,9 +1,8 @@
 """Spend control: every paid call's cost is appended to the run's cost log; the run stops when the
-logged total reaches the card's hard cap and reports the cap and the logged total; the cost log is
+logged total reaches the run's hard cap and reports the cap and the logged total; the cost log is
 written even then; a paid reply without usage.cost is logged at the configured price per token,
 marked estimated, and counts toward the cap, and with no price it fails closed; and the OpenRouter
-credit balance is read before and after (.spec/p1-harness-core.md, requirement 23 and failure 40;
-ticket criteria 5 and 6).
+credit balance is read before and after.
 
 Paid calls go through clients the client factory builds for an open workload, standing the stub up
 as a local model, whose answers carry usage the way OpenRouter's do. The credit balance is read

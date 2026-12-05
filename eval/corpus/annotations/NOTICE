@@ -1,11 +1,11 @@
-Annotations for the json-rag retrieval evaluation corpus.
+Annotations for the jsonrag retrieval evaluation corpus.
 
-The project has not chosen a licence for the annotations it authored; until it does, no licence is granted
-for them. This file lists the notices of third-party sources that some annotations derive from, which
-apply to those derived files whatever the project chooses.
+The annotations the jsonrag project authored are under CC BY 4.0, credit "Sahil Shah" with a link to
+https://github.com/EpichilFire3/jsonrag (see the root NOTICE). This file lists the notices of third-party sources
+that some annotations derive from, which apply to those derived files.
 
 The queries, query metadata, sampling and licence records, and Postman auth fixtures in this directory were
-authored or derived by the json-rag project. They reference third-party documents (operation paths, request names,
+authored or derived by the jsonrag project. They reference third-party documents (operation paths, request names,
 JSON Pointers) but contain no copy of those documents; the documents are fetched from their pinned sources by
 fetch.py (see ../sources.lock.json for each file's licence and holder).
 

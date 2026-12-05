@@ -9,7 +9,7 @@ Started 2026-11-09 15:31 IST (10:01 UTC). Budget 120 minutes wall clock, spend c
 - Python 3.12.16 (uv 0.13.7 venv in the subrepo); tiktoken 0.14.0 (o200k_base), jsonschema 4.26.0,
   referencing 0.37.0, httpx 0.28.1, numpy 2.5.4, ruamel.yaml 0.19.1, jsonpointer 3.10, exrex 0.12.0
   (selftest only).
-- Main repo: /home/sahil/projects/json-rag at e3c9f60e018b9406b0df92bcc7a04e57814f3594, clean.
+- Main repo: /home/sahil/projects/jsonrag at e3c9f60e018b9406b0df92bcc7a04e57814f3594, clean.
 - Control: not copied code (the repo has no code; experiments.md section 1 says every control is a baseline).
   The control is the deepseek/deepseek-v4.1-flash arm of the card. Corpus read from
   eval/corpus/data/w-guru (built, verified: 421/421 SHA256SUMS, 0 failures, before the run).
@@ -50,3 +50,5 @@ Ruling: The ledger rows appended for addendum 1 have no separate unit column (th
 Ruling: The 9th block (the block cut by the daily limit on 2026-11-09, 4 calls done that day) was finished on 2026-11-17 from its cached calls plus fresh ones - the harness skips done cells - so 41 fresh calls ran on 2026-11-17 for the "9 blocks"; 159 rows are from 2026-11-09 - none.
 Ruling: analyze.py's own `carry` field (control + kimi) is the superseded per-arm rule; the addendum's size-class rule is applied by hand on the same point estimates - the card says the addendum wins - none.
 Environment: unchanged from above; corpus verify 0 failures before and after (work/VALIDATION.add1-before.json, add1-after.json). Groq 200,000 tokens/day allowed the run; 959 of 1,000 daily requests remained.
+
+Edit: `json-rag -> jsonrag for consistency`

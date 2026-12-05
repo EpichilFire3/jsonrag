@@ -53,13 +53,13 @@ from p3_agent.worst_case import cached_worst_case_picks, code_digest
 
 REPO = EXPERIMENTS.parent
 RESULTS = Path(__file__).parents[2] / "results"
-KEYS = Path("~/.config/json-rag/keys.env")
+KEYS = Path("~/.config/jsonrag/keys.env")
 KEY_NAME = "OPENROUTER_API_KEY"
 VERIFY_SCRIPT = Path("eval/corpus/verify.py")
 VERIFY_TIMEOUT_SECONDS = 600
 # The preflight's worst-case picks, cached by corpus and code (worst_case.cached_worst_case_picks): searching them
 # renders every operation the run reads, about 14 minutes of each start and resume.
-PICKS_CACHE = Path("~/.cache/json-rag/p3_worst_case")
+PICKS_CACHE = Path("~/.cache/jsonrag/p3_worst_case")
 PICKS_CODE = (
     REPO / "src/jsonrag",
     REPO / "experiments/phase_2/P2-assembly/src",
@@ -323,3 +323,4 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+# Edit: `json-rag -> jsonrag for consistency`

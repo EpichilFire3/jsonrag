@@ -3,7 +3,7 @@
 Status: inconclusive
 Recommend: none (the card recommends no design). Rule outcome "neither": C1 agrees in sign with both carried arms, but the frontier's C2 is -2.5 points (one task of 40) against carried C2 effects of exactly 0, outside the A/A floor of 0 and inside the 3-point margin, so neither "agree" nor "diverge" holds as written; the carry decision goes to the user.
 Stopped by: completion (about 13 of 30 minutes; USD 1.116 of the USD 1.50 cap).
-Measured under: harness tag harness-lock-2 (one amendment, below). Main repo 9c3106a2ee1482eefb542685fd2fd45836006a8c, dirty only by untracked docs/CONTEXT.md. Control: no code; carried rows read from /home/sahil/projects/json-rag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and runs/medium.tsv (Gemma), P0-llm-screen commit 3cc526c7; harness copied from P0-llm-screen tag harness-lock (b83e8c8d).
+Measured under: harness tag harness-lock-2 (one amendment, below). Main repo 9c3106a2ee1482eefb542685fd2fd45836006a8c, dirty only by untracked docs/CONTEXT.md. Control: no code; carried rows read from /home/sahil/projects/jsonrag/.experiment/P0-llm-screen/runs/control.tsv (DeepSeek) and runs/medium.tsv (Gemma), P0-llm-screen commit 3cc526c7; harness copied from P0-llm-screen tag harness-lock (b83e8c8d).
 
 This is the second run of this subrepo. The first (verdict at commit f60ff38) returned card rejected because OpenRouter makes reasoning mandatory for anthropic/claude-sonnet-5.5; the card was revised to anthropic/claude-sonnet-5 with reasoning effort "none" and re-approved (tag `card`, commit 9584594, verified intact).
 
@@ -110,8 +110,8 @@ None. The card fixes one pass with no replay.
 
 - OS: Linux 5.15.167.4-microsoft-standard-WSL2 (WSL2), x86_64. CPU: AMD Ryzen 5 5500U, 12 logical cores; no scaling_governor file.
 - Python 3.12.16 (uv venv in the subrepo); tiktoken 0.14.0, jsonschema 4.26.0, referencing 0.37.0, httpx 0.28.1, numpy 2.5.4, ruamel.yaml 0.19.1, jsonpointer 3.10, exrex 0.12.0.
-- Main repo /home/sahil/projects/json-rag at 9c3106a2ee1482eefb542685fd2fd45836006a8c, dirty only by untracked docs/CONTEXT.md.
-- Harness copied from /home/sahil/projects/json-rag/.experiment/P0-llm-screen tag harness-lock (b83e8c8d), 11 files byte-identical; tasks.json sha256 feb42aaeb24dae3c60048075f614828501bd56c4e5086d8f035927ecf5791ab1.
+- Main repo /home/sahil/projects/jsonrag at 9c3106a2ee1482eefb542685fd2fd45836006a8c, dirty only by untracked docs/CONTEXT.md.
+- Harness copied from /home/sahil/projects/jsonrag/.experiment/P0-llm-screen tag harness-lock (b83e8c8d), 11 files byte-identical; tasks.json sha256 feb42aaeb24dae3c60048075f614828501bd56c4e5086d8f035927ecf5791ab1.
 - Corpus eval/corpus/data/w-guru: verify 421/421 SHA256SUMS, 0 failures before and after.
 - Load average 12 to 14.6 on 12 cores during the run (parallel P0-embed-screen). The metric is validity, which CPU load cannot move; the measurement lock was held 11:15:17 -> 11:24:41 UTC.
 
@@ -127,3 +127,5 @@ None. The card fixes one pass with no replay.
 
 - Wall clock: 11:13:47 -> about 11:28 UTC, about 14 minutes of the 30-minute budget (the first, rejected run took a further 6 minutes earlier).
 - Calls: 200 rows, of which the first 25 are the 5-task dry run (kept and reused by the measured run, which added 175); 195 fresh paid calls and 5 cache hits. Paid spend USD 1.116094 logged, equal to the balance delta.
+
+Edit: `json-rag -> jsonrag for consistency`

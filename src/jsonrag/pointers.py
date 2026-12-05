@@ -1,6 +1,7 @@
 """RFC 6901 JSON Pointers into a parsed document."""
 
 import re
+from urllib.parse import unquote
 
 from pydantic import JsonValue
 
@@ -14,6 +15,17 @@ def escape(token: str) -> str:
 
 def unescape(token: str) -> str:
     return token.replace("~1", "/").replace("~0", "~")
+
+
+def is_within(pointer: str, root: str) -> bool:
+    """Whether the pointer is the root or names a node inside it."""
+    return pointer == root or pointer.startswith(f"{root}/")
+
+
+def read_pointer(text: str) -> str:
+    """The RFC 6901 pointer of an argument: the text itself, or for a `#`-prefixed reference as written its URI-encoded
+    fragment decoded."""
+    return unquote(text[1:]) if text.startswith("#") else text
 
 
 def resolve(document: JsonValue, pointer: str) -> JsonValue:
@@ -30,3 +42,30 @@ def resolve(document: JsonValue, pointer: str) -> JsonValue:
         else:
             raise LookupError(f"{pointer} names no node")
     return node
+
+
+def read_reference(document: JsonValue, value: dict[str, JsonValue]) -> tuple[str, str, JsonValue] | None:
+    """The `$ref` as written, the pointer it names and the node there, for an object that holds a local reference (one
+    starting with `#`) that resolves; None for any other object, which is plain data."""
+    ref = value.get("$ref")
+    if not isinstance(ref, str) or not ref.startswith("#"):
+        return None
+    target = read_pointer(ref)
+    try:
+        return ref, target, resolve(document, target)
+    except LookupError:
+        return None
+
+
+def follow_references(document: JsonValue, value: JsonValue) -> tuple[str | None, JsonValue] | None:
+    """Where the chain of local references that `value` starts ends: the pointer there (None when `value` is not a
+    reference) and the node, which is the last object that is no reference that resolves. None for a chain that leads
+    back to a reference it has followed."""
+    followed: set[str] = set()
+    end = None
+    while isinstance(value, dict) and (reference := read_reference(document, value)) is not None:
+        _, end, value = reference
+        if end in followed:
+            return None
+        followed.add(end)
+    return end, value

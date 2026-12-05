@@ -1,5 +1,4 @@
-"""A pause never lands inside a paid call (.epf3/spec/p3-agent-card.md, requirement 47; ticket #105 criterion 9, "no call
-is paid twice").
+"""A pause never lands inside a paid call, so no call is paid twice.
 
 A stage limit or a stall reached while a paid request is in flight must not interrupt it before its reply is cached: the
 interrupt waits, and the pause lands after the call, so a resume answers the request from the response cache and sends

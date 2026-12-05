@@ -1,8 +1,10 @@
 """The embedding cache: numpy shards plus one JSONL manifest per model revision, the one format the
 local embedder, the HTTP embedder and the GPU cache filler all write."""
 
+import logging
 import re
 import subprocess
+import threading
 import uuid
 from collections.abc import Sequence
 from hashlib import sha256
@@ -14,7 +16,10 @@ from numpy.typing import NDArray
 from jsonrag.contracts import EmbeddingCacheEntry, InputMode
 from jsonrag.protocols import CacheKey, Embedder, EmbeddingCache, Vectors
 
+logger = logging.getLogger(__name__)
+
 MANIFEST = "manifest.jsonl"
+PART = 256  # texts embedded, then put, together: each put is a shard file, and a build stopped part way keeps its parts
 
 
 def make_cache_key(embedder: Embedder, mode: InputMode, text: str) -> CacheKey:
@@ -48,13 +53,16 @@ def _sanitise_name(part: str) -> str:
 class FileEmbeddingCache(EmbeddingCache):
     """<root>/<model>/<revision>/ holds manifest.jsonl and shard-<id>.npy. Every put writes one new
     shard under a random name, so a shard is never rewritten, no other write can take its name, and
-    a reader never sees a half-written row."""
+    a reader never sees a half-written row. One instance may be shared by threads: its index and the appends of its
+    own puts are serialised by one lock, because `_read_entries` rewrites the index in place and a read of the
+    manifest between the halves of a put's append would parse a torn last line."""
 
     def __init__(self, root: Path) -> None:
         root = root.resolve()
         if not _is_untracked_location(root):
             raise ValueError(f"the cache directory {root} is inside a git checkout and not ignored by it")
         self._root = root
+        self._lock = threading.Lock()
         # Per directory: bytes consumed (complete lines only), the entries parsed from them, the last
         # bytes consumed, and the file's (inode, size, mtime) when read. An unchanged stat means nothing
         # was written; otherwise the last bytes show whether the file is still the one that was read.
@@ -110,6 +118,10 @@ class FileEmbeddingCache(EmbeddingCache):
         return served
 
     def get(self, keys: Sequence[CacheKey]) -> list[NDArray[np.float32] | None]:
+        with self._lock:
+            return self._get(keys)
+
+    def _get(self, keys: Sequence[CacheKey]) -> list[NDArray[np.float32] | None]:
         found: list[NDArray[np.float32] | None] = []
         indexes: dict[Path, dict[tuple[InputMode, str], EmbeddingCacheEntry]] = {}
         shards: dict[Path, NDArray[np.float32]] = {}
@@ -147,19 +159,29 @@ class FileEmbeddingCache(EmbeddingCache):
                 for row, p in enumerate(positions)
             ]
             path = directory / MANIFEST
-            with open(path, "a+b") as manifest:
+            with self._lock, open(path, "a+b") as manifest:
                 manifest.seek(0, 2)
                 unterminated = manifest.tell() > 0 and (manifest.seek(-1, 2), manifest.read(1))[1] != b"\n"
                 manifest.write((b"\n" if unterminated else b"") + ("\n".join(lines) + "\n").encode())
 
 
 def embed_cached(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> Vectors:
-    """Only the texts the cache lacks reach the model, each once."""
+    """Only the texts the cache lacks reach the model, each once, in parts of at most PART texts that are put before the
+    next begins. The parts are cut from the texts by length, so that a model padding a batch to its longest text meets
+    texts of one size."""
     keys = [make_cache_key(embedder, mode, text) for text in texts]
     found = cache.get(keys)
     missing = {key: text for key, text, hit in zip(keys, texts, found, strict=True) if hit is None}
     if missing:
-        cache.put(list(missing), embedder.embed(list(missing.values()), mode))
+        ordered = sorted(missing, key=lambda key: len(missing[key]))
+        is_long = len(ordered) > PART
+        if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
+            logger.warning("embedding %d texts; later builds read the vector cache", len(ordered))
+        for start in range(0, len(ordered), PART):
+            part = ordered[start : start + PART]
+            cache.put(part, embedder.embed([missing[key] for key in part], mode))
+            if is_long:
+                logger.info("embedded texts %d to %d of %d", start + 1, start + len(part), len(ordered))
         found = cache.get(keys)
     return np.stack(found) if found else np.zeros((0, 0), dtype=np.float32)
 
