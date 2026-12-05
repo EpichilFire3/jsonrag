@@ -13,6 +13,10 @@ prints the score over the questions answered and their number, the cost per ques
 size of the paired sample that cost allows (two runs together under USD 2.00); a pilot is this command with
 `--count 10`. It writes `run.json` to `--output` with the commit it ran on, and `--baseline run.json` of an earlier run
 adds the comparison on the questions both answered.
+
+A run started again with the same `--output` resumes: the cache in `responses` answers every request already paid for at
+no cost, `cost.tsv` keeps its total, so `--limit` counts the earlier spend once, and `agent_rows.jsonl` is written afresh,
+one row per question. A pilot and the run after it share one `--output`, and the run replays the pilot's questions.
 """
 
 import argparse
@@ -175,7 +179,7 @@ def main() -> None:
                 raise Unbuildable(str(error)) from error
         return held[patient]
 
-    with (arguments.output / "agent_rows.jsonl").open("a") as out:
+    with (arguments.output / "agent_rows.jsonl").open("w") as out:
 
         def record(row: AnswerRow) -> None:
             out.write(json.dumps(row.model_dump()) + "\n")
