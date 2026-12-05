@@ -3,8 +3,9 @@ order alone, loads no embedding model and embeds no text, at build or at query t
 without one. No class defaults to it: the default stays hybrid.
 
 That no model is loaded is read from the default embedder's loader, jsonrag.retriever.load_default_embedder, the seam
-tests/conftest.py already stands in for: here each load is kept in a list. That nothing is embedded is read from a
-recording embedder given to the build, the external boundary.
+tests/conftest.py already stands in for: its default_loads keeps each load in a list. That nothing is embedded is read
+from a recording embedder given to the build, the external boundary. The measured find tool, find_operations, answers
+under the lexical ranking as retrieve does: a query that matches no word of any view text finds nothing.
 
 ORCHARD has five operations whose bm25-ident order is known by hand. Every summary has six words and every path one, and
 the three query words are each in one operation's summary, so term frequency alone orders bm25-ident: oak (rebate, 4
@@ -19,7 +20,6 @@ import pytest
 from matching_fixtures import OrderEmbedder, RecordingEmbedder, fill
 from saved_build_fixtures import PETS_TEXT, QUERY
 
-from jsonrag import retriever as product_retriever
 from jsonrag.known_retrievers import CycloneDX15Retriever, KubernetesCRDV1Retriever
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.retriever import Retriever
@@ -54,19 +54,6 @@ CLASSES = [
     pytest.param("3.0", OpenAPI30Retriever, id="openapi-3.0"),
     pytest.param("3.1", OpenAPI31Retriever, id="openapi-3.1"),
 ]
-
-
-@pytest.fixture
-def default_loads(hash_embedder, monkeypatch):
-    """Every load of the default embedder, kept in the list returned. A load gets the hash embedder."""
-    loads = []
-
-    def load(*arguments, **options):
-        loads.append((arguments, options))
-        return hash_embedder
-
-    monkeypatch.setattr(product_retriever, "load_default_embedder", load)
-    return loads
 
 
 def test_lexical_build_loads_no_embedding_model(default_loads, tmp_path):
@@ -112,6 +99,23 @@ def test_lexical_ranking_orders_results_by_bm25_ident_alone(tmp_path):
 def test_lexical_query_matching_no_word_returns_no_ranked_results(tmp_path, document, query):
     retriever = OpenAPI30Retriever(json.dumps(document), cache_directory=tmp_path, ranking="lexical")
     assert list(retriever.retrieve(query).results) == []
+
+
+def find_under_lexical(directory, query):
+    """The ORCHARD paths the find tool of a lexical retriever lists for the query, in ORCHARD's order, and its error
+    flag."""
+    retriever = OpenAPI30Retriever(json.dumps(ORCHARD), cache_directory=directory, ranking="lexical")
+    text, is_error = retriever.call_tool("find_operations", {"query": query})
+    return [path for path in ORCHARD_SUMMARIES if path in text], is_error
+
+
+def test_lexical_find_tool_with_a_query_matching_no_word_finds_no_operation(tmp_path):
+    assert find_under_lexical(tmp_path, "zebra quagga okapi") == ([], False)
+
+
+def test_lexical_find_tool_with_a_query_word_lists_the_operation_holding_it(tmp_path):
+    found, is_error = find_under_lexical(tmp_path, "rebate")
+    assert ("/oak" in found, is_error) == (True, False), found
 
 
 @pytest.fixture

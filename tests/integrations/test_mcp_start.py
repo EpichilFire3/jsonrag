@@ -1,5 +1,6 @@
 """How the MCP server starts: a load or a build by the content of its second argument, its flags, its usage text, and
-the starts it refuses.
+the starts it refuses. Its `--ranking` flag takes "hybrid", "dense" or "lexical", and a start under the lexical ranking
+loads no embedding model and embeds nothing.
 
 The tests check what a line or an error says and not its wording, so a case looks for a few key words alone. The
 document is PETS of tests/retriever/saved_build_fixtures.py: its default list is over 400 tokens.
@@ -38,6 +39,45 @@ WITH_THE_SCHEMA_SET = sorted(
     [*MEASURED_AND_RETRIEVE, "aggregate", "expand", "get", "list_values", "search", "search_options"]
 )
 BUILD_BEGINS = "-- the constructor is called --"
+
+# A child process has no fake default embedder, so the `--ranking` cases give it a caller's class, RefusingRetriever,
+# whose embedder raises at the first text it is asked to embed; the module also replaces the default embedder's loader
+# with one that raises. Both errors carry REFUSED, so a run whose stderr announces the build and holds no REFUSED embedded
+# nothing and loaded no model.
+REFUSED = "REFUSED-BY-THE-RANKING-TEST"
+REFUSING_CLASS = "refusing_retrievers:RefusingRetriever"
+REFUSING_MODULE = f'''"""A caller's class whose embedder refuses to embed, with no default embedder to load."""
+
+from pathlib import Path
+
+from saved_build_fixtures import NamedEmbedder
+
+from jsonrag import OpenAPI30Retriever
+from jsonrag import retriever as product_retriever
+
+
+class EmbeddingRefused(Exception):
+    """What the embedder and the default loader raise."""
+
+
+class RefusingEmbedder(NamedEmbedder):
+    def embed(self, texts, mode):
+        raise EmbeddingRefused("{REFUSED}: the embedder was asked for texts")
+
+
+def refuse_to_load(*arguments, **options):
+    raise EmbeddingRefused("{REFUSED}: the default embedder was loaded")
+
+
+product_retriever.load_default_embedder = refuse_to_load
+
+OWN = {{"embedder": RefusingEmbedder(), "cache_directory": Path(__file__).parent / "vectors"}}
+
+
+class RefusingRetriever(OpenAPI30Retriever):
+    def __init__(self, document, **options):
+        super().__init__(document, **{{**options, **OWN}})
+'''
 
 # Prints the text of the error that importing the class raises.
 PRINT_IMPORT_ERROR = """
@@ -153,6 +193,13 @@ def test_budget_caps_the_context_of_a_load_or_a_build(sources, source, budget, i
 
 
 @pytest.mark.parametrize("source", ["saved", "document"])
+def test_lexical_start_of_a_load_or_a_build_loads_no_embedding_model(sources, default_loads, source):
+    retriever = start_retriever(OpenAPI30Retriever, str(getattr(sources, source)), None, ranking="lexical")
+    retriever.retrieve(QUERY)
+    assert default_loads == []
+
+
+@pytest.mark.parametrize("source", ["saved", "document"])
 def test_budget_of_zero_is_refused_rather_than_read_as_omitted(sources, source):
     # The refusal of a budget below the card names the card's tokens.
     with pytest.raises(ValueError, match=rf"\b{count(sources.card)}\b"):
@@ -243,6 +290,39 @@ def test_budget_flag_caps_the_context(served):
 def test_server_run_on_a_document_announces_the_build_on_stderr_alone(desk):
     completed = run_server(DESK_CLASS, "pets.json", cwd=desk.directory)
     assert ("building" in completed.stderr.lower(), completed.stdout) == (True, ""), completed.stderr
+
+
+@pytest.fixture(scope="module")
+def refusing(tmp_path_factory):
+    """A directory a caller runs the server in: the module of RefusingRetriever and PETS."""
+    directory = tmp_path_factory.mktemp("refusing")
+    write_text(directory / "refusing_retrievers.py", REFUSING_MODULE)
+    write_text(directory / "pets.json", saved_builds.PETS_TEXT)
+    return directory
+
+
+@pytest.mark.parametrize(
+    ("flags", "is_embedded"),
+    [
+        pytest.param(("--ranking", "lexical"), False, id="lexical-embeds-nothing"),
+        pytest.param(("--ranking", "dense"), True, id="dense-embeds"),
+        pytest.param(("--ranking", "hybrid"), True, id="hybrid-embeds"),
+        pytest.param((), True, id="default-embeds"),
+    ],
+)
+def test_server_embeds_view_texts_unless_started_with_ranking_lexical(refusing, flags, is_embedded):
+    completed = run_server(REFUSING_CLASS, "pets.json", *flags, cwd=refusing)
+    assert ("building" in completed.stderr.lower(), REFUSED in completed.stderr) == (True, is_embedded), (
+        completed.stderr
+    )
+
+
+@pytest.mark.parametrize(
+    "value", [pytest.param("sparse", id="unknown-value"), pytest.param("LEXICAL", id="wrong-case")]
+)
+def test_server_refuses_a_ranking_outside_the_three(refusing, value):
+    completed = run_server(REFUSING_CLASS, "pets.json", "--ranking", value, cwd=refusing)
+    assert (completed.returncode != 0, completed.stdout) == (True, ""), completed.stderr
 
 
 def test_server_does_not_start_with_a_name_that_does_not_resolve(desk):

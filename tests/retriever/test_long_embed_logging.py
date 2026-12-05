@@ -25,6 +25,8 @@ from jsonrag.protocols import Embedder
 SHELVES = json.dumps(
     fill({"openapi": "3.0.3", "info": {"title": "Shelves", "version": "1.0.0"}, "paths": {}}, operations=200)
 )
+# Each WARNING names the way to build without embedding, ranking="lexical", in either quote.
+LEXICAL = re.compile(r"""ranking=["']lexical["']""")
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +68,12 @@ def test_build_that_embeds_more_than_256_texts_logs_one_warning_with_their_count
     warnings = [record.getMessage() for record in built.records if record.levelno >= logging.WARNING]
     assert (sum(built.parts), len(warnings)) == (missing, 1)
     assert count in re.findall(r"\d+", warnings[0])
+
+
+def test_warning_names_ranking_lexical_as_the_way_to_build_without_embedding(build_missing):
+    built = build_missing(257)
+    warnings = [record.getMessage() for record in built.records if record.levelno == logging.WARNING]
+    assert [LEXICAL.search(message) is not None for message in warnings] == [True]
 
 
 def test_warning_says_that_later_builds_read_the_vector_cache(build_missing):
@@ -153,6 +161,12 @@ def test_warning_of_an_uncached_build_says_that_no_vector_is_kept_and_every_buil
     warnings = [record.getMessage().lower() for record in built.records if record.levelno == logging.WARNING]
     facts = ("no vector", "every build", "again")
     assert [[fact in message for fact in facts] for message in warnings] == [[True, True, True]]
+
+
+def test_warning_of_an_uncached_build_names_ranking_lexical_as_the_way_to_build_without_embedding(build_uncached):
+    built = build_uncached(86)
+    warnings = [record.getMessage() for record in built.records if record.levelno == logging.WARNING]
+    assert [LEXICAL.search(message) is not None for message in warnings] == [True]
 
 
 def test_info_line_of_an_uncached_build_is_logged_after_the_embedder_returns(build_uncached):
