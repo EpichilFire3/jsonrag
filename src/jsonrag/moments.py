@@ -41,17 +41,14 @@ def _micros(moment: datetime) -> int:
     return (moment - _EPOCH) // timedelta(microseconds=1)
 
 
-def _next_month(first: datetime) -> datetime:
-    return datetime(first.year + (first.month == 12), first.month % 12 + 1, 1, tzinfo=UTC)
-
-
 def read_moment(text: str) -> Moment | None:
     """The moment the text writes, None when it is not an ISO 8601 date or date-time."""
     try:
         if partial := _PARTIAL.fullmatch(text):
             year, month = int(partial[1]), int(partial[2]) if partial[2] else None
             first = datetime(year, month or 1, 1, tzinfo=UTC)
-            after = datetime(year + 1, 1, 1, tzinfo=UTC) if month is None else _next_month(first)
+            after_year, after_month = (year + 1, 1) if month is None else (year + month // 12, month % 12 + 1)
+            after = datetime(after_year, after_month, 1, tzinfo=UTC)
             return Moment(_micros(first), _micros(after) - 1, year, month)
         if "T" not in text and " " not in text:
             day = date.fromisoformat(text)
