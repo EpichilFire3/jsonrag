@@ -205,7 +205,7 @@ def measure_document(path: Path, corpus: Path) -> Measured:
         eager = {key: result for key, result in renderer.memo.items() if key[1] == "default"}
         retrieval = []
         for query in retrieve_queries:
-            renderer.memo, renderer.stubs = dict(eager), {}
+            renderer.memo, renderer.stub_memo, renderer.unexpanded = dict(eager), {}, {}
             started = time.perf_counter()
             retriever.retrieve(query)
             retrieval.append(time.perf_counter() - started)

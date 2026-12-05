@@ -38,7 +38,7 @@ _HAS_ALNUM = re.compile(r"[^\W_]").search
 @dataclass(frozen=True)
 class Result:
     """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
-    the render left closed or marked, as written."""
+    the render left closed or marked, as written (not a `Stub`, which is a unit's one-line stand-in)."""
 
     pointer: str
     text: str
@@ -332,7 +332,8 @@ class Renderer:
         self.components: dict[str, Result] = {}
         self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
-        self.stubs: dict[str, Stub] = {}
+        self.stub_memo: dict[str, Stub] = {}
+        self.unexpanded: dict[str, Result] = {}
 
     def list_primary(self) -> list[str]:
         types = self.mapping.primary_unit_types
@@ -425,18 +426,25 @@ class Renderer:
 
     def write_share(self, pointer: str, tokens: int) -> Result | None:
         default = self.get(pointer)
-        node, header = self.read(pointer)
-        if self.render(pointer, header, node).tokens > tokens:
+        if self.render_unexpanded(pointer).tokens > tokens:
             return None
         walk = self.walks.get(pointer)
         if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
             return default
         reach = None if walk is None else walk.reach
+        node, header = self.read(pointer)
         return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
+
+    def render_unexpanded(self, pointer: str) -> Result:
+        """The unit as written, rendered once: every share a list gives it is judged against this one render."""
+        if pointer not in self.unexpanded:
+            node, header = self.read(pointer)
+            self.unexpanded[pointer] = self.render(pointer, header, node)
+        return self.unexpanded[pointer]
 
     def stub(self, pointer: str) -> Stub:
         """The unit's one-line stub and its tokens."""
-        if pointer not in self.stubs:
+        if pointer not in self.stub_memo:
             text = write_line(
                 self.mapping.stub_line,
                 display_name=self.units[pointer].display_name,
@@ -444,8 +452,8 @@ class Renderer:
                 node=resolve(self.document, pointer),
                 document=self.document,
             )
-            self.stubs[pointer] = Stub(text, count_tokens(text))
-        return self.stubs[pointer]
+            self.stub_memo[pointer] = Stub(text, count_tokens(text))
+        return self.stub_memo[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
