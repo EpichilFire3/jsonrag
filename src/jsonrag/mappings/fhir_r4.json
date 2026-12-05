@@ -1,0 +1,1251 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "patient": {
+      "path": "$.entry[?@.resource.resourceType=='Patient'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "condition": {
+      "path": "$.entry[?@.resource.resourceType=='Condition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "encounter": {
+      "path": "$.entry[?@.resource.resourceType=='Encounter'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_administration": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationAdministration'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_dispense": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationDispense'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_request": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_statement": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationStatement'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "observation": {
+      "path": "$.entry[?@.resource.resourceType=='Observation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "procedure": {
+      "path": "$.entry[?@.resource.resourceType=='Procedure'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "specimen": {
+      "path": "$.entry[?@.resource.resourceType=='Specimen'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "organization": {
+      "path": "$.entry[?@.resource.resourceType=='Organization'].resource",
+      "display_name": [
+        {
+          "kind": "pointer"
+        }
+      ]
+    },
+    "location": {
+      "path": "$.entry[?@.resource.resourceType=='Location'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.name"
+        }
+      ]
+    },
+    "medication": {
+      "path": "$.entry[?@.resource.resourceType=='Medication'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "bundle_entry": {
+      "path": "$.entry[*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.fullUrl"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "patient",
+  "further_primary_unit_types": [
+    "condition",
+    "encounter",
+    "medication_administration",
+    "medication_dispense",
+    "medication_request",
+    "medication_statement",
+    "observation",
+    "procedure",
+    "specimen",
+    "organization",
+    "location",
+    "medication"
+  ],
+  "views": {
+    "short": [
+      {
+        "kind": "display_name",
+        "tokens": 28
+      },
+      {
+        "kind": "values",
+        "path": "$.id",
+        "prefix": "id: ",
+        "tokens": 31
+      },
+      {
+        "kind": "values",
+        "path": "$.status",
+        "prefix": "status: ",
+        "tokens": 3
+      }
+    ]
+  },
+  "inherited_context": [
+    {
+      "unit_type": "patient",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "condition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "encounter",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_administration",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_dispense",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_statement",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "observation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "procedure",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "specimen",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "organization",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "location",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    }
+  ],
+  "links": [
+    {
+      "path": "$..[?match(@.reference, 'Patient/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "patient",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Patient/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Condition/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "condition",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Condition/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Encounter/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "encounter",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Encounter/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'MedicationAdministration/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "medication_administration",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "MedicationAdministration/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'MedicationDispense/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "medication_dispense",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "MedicationDispense/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'MedicationRequest/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "medication_request",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "MedicationRequest/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'MedicationStatement/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "medication_statement",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "MedicationStatement/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Observation/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "observation",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Observation/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Procedure/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "procedure",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Procedure/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Specimen/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "specimen",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Specimen/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Organization/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "organization",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Organization/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Location/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "location",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Location/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Medication/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "medication",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Medication/"
+      }
+    }
+  ],
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "resourceType",
+        "path": "$.resourceType"
+      },
+      {
+        "kind": "values",
+        "label": "type",
+        "path": "$.type"
+      },
+      {
+        "kind": "count",
+        "label": "patient count",
+        "unit_type": "patient"
+      },
+      {
+        "kind": "count",
+        "label": "condition count",
+        "unit_type": "condition"
+      },
+      {
+        "kind": "count",
+        "label": "encounter count",
+        "unit_type": "encounter"
+      },
+      {
+        "kind": "count",
+        "label": "medication_administration count",
+        "unit_type": "medication_administration"
+      },
+      {
+        "kind": "count",
+        "label": "medication_dispense count",
+        "unit_type": "medication_dispense"
+      },
+      {
+        "kind": "count",
+        "label": "medication_request count",
+        "unit_type": "medication_request"
+      },
+      {
+        "kind": "count",
+        "label": "medication_statement count",
+        "unit_type": "medication_statement"
+      },
+      {
+        "kind": "count",
+        "label": "observation count",
+        "unit_type": "observation"
+      },
+      {
+        "kind": "count",
+        "label": "procedure count",
+        "unit_type": "procedure"
+      },
+      {
+        "kind": "count",
+        "label": "specimen count",
+        "unit_type": "specimen"
+      },
+      {
+        "kind": "count",
+        "label": "organization count",
+        "unit_type": "organization"
+      },
+      {
+        "kind": "count",
+        "label": "location count",
+        "unit_type": "location"
+      },
+      {
+        "kind": "count",
+        "label": "medication count",
+        "unit_type": "medication"
+      },
+      {
+        "kind": "tally",
+        "label": "patient gender",
+        "unit_type": "patient",
+        "path": "$.gender"
+      },
+      {
+        "kind": "tally",
+        "label": "patient name.use",
+        "unit_type": "patient",
+        "path": "$.name[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "encounter identifier.use",
+        "unit_type": "encounter",
+        "path": "$.identifier[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "encounter status",
+        "unit_type": "encounter",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "medication_dispense dosageInstruction.timing.repeat.durationUnit",
+        "unit_type": "medication_dispense",
+        "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+      },
+      {
+        "kind": "tally",
+        "label": "medication_request dosageInstruction.timing.repeat.durationUnit",
+        "unit_type": "medication_request",
+        "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+      },
+      {
+        "kind": "tally",
+        "label": "observation status",
+        "unit_type": "observation",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "organization active",
+        "unit_type": "organization",
+        "path": "$.active"
+      },
+      {
+        "kind": "tally",
+        "label": "location status",
+        "unit_type": "location",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "medication text.status",
+        "unit_type": "medication",
+        "path": "$.text.status"
+      }
+    ],
+    "trim": [
+      {
+        "label": "medication text.status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "location status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "organization active",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "observation status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "medication_request dosageInstruction.timing.repeat.durationUnit",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "medication_dispense dosageInstruction.timing.repeat.durationUnit",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "encounter status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "encounter identifier.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "patient name.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "patient gender",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name",
+      "tokens": 28
+    },
+    {
+      "kind": "values",
+      "path": "$.id",
+      "prefix": "id: ",
+      "tokens": 31
+    },
+    {
+      "kind": "values",
+      "path": "$.status",
+      "prefix": "status: ",
+      "tokens": 3
+    }
+  ],
+  "name_map_keys": [],
+  "filter_keys": [
+    "abstract",
+    "action",
+    "active",
+    "actual",
+    "actuality",
+    "affectsState",
+    "allDay",
+    "allergenicIndicator",
+    "allowed",
+    "allowedBoolean",
+    "alternate",
+    "answerBoolean",
+    "appliesToAll",
+    "appointmentRequired",
+    "asNeededBoolean",
+    "assurance",
+    "authorizationRequired",
+    "autocreate",
+    "autodelete",
+    "base",
+    "cardinalityBehavior",
+    "caseSensitive",
+    "category",
+    "code",
+    "codeSearch",
+    "color",
+    "comparator",
+    "compositional",
+    "conditionalCreate",
+    "conditionalDelete",
+    "conditionalRead",
+    "conditionalUpdate",
+    "content",
+    "contextType",
+    "contributedToDeath",
+    "cors",
+    "criticality",
+    "deceasedBoolean",
+    "defaultValueBoolean",
+    "deleted",
+    "derivation",
+    "detailBoolean",
+    "direction",
+    "doNotPerform",
+    "durationUnit",
+    "enableBehavior",
+    "encodeRequestUrl",
+    "entryType",
+    "equivalence",
+    "estimatedAge",
+    "exact",
+    "exampleBoolean",
+    "exclude",
+    "excluded",
+    "experimental",
+    "exposureState",
+    "eye",
+    "fhirVersion",
+    "fixedBoolean",
+    "focal",
+    "gender",
+    "generation",
+    "groupMeasure",
+    "groupingBehavior",
+    "hierarchical",
+    "hierarchyMeaning",
+    "immutable",
+    "inactive",
+    "incomplete",
+    "inforce",
+    "initialSelected",
+    "initiatorActive",
+    "instance",
+    "intent",
+    "isActive",
+    "isDefault",
+    "isDefining",
+    "isDerived",
+    "isModifier",
+    "isSubpotent",
+    "isSummary",
+    "kind",
+    "language",
+    "license",
+    "lifecycleStatus",
+    "listMode",
+    "lockedDate",
+    "meaning",
+    "method",
+    "mode",
+    "multipleAnd",
+    "multipleBirthBoolean",
+    "multipleOr",
+    "multipleResultsAllowed",
+    "mustSupport",
+    "navigationLinks",
+    "needsMap",
+    "onHold",
+    "op",
+    "operationalStatus",
+    "operator",
+    "orderable",
+    "ordered",
+    "orientation",
+    "outcome",
+    "overbooked",
+    "paging",
+    "participantEffectiveGroupMeasure",
+    "patternBoolean",
+    "pause",
+    "periodUnit",
+    "precheckBehavior",
+    "preference",
+    "preferred",
+    "primarySource",
+    "productCategory",
+    "readHistory",
+    "readOnly",
+    "receiverActive",
+    "relationship",
+    "relationtype",
+    "repeats",
+    "reported",
+    "reportedBoolean",
+    "requestMethod",
+    "requestor",
+    "required",
+    "requiredBehavior",
+    "resourceType",
+    "response",
+    "responseRequired",
+    "responsible",
+    "result",
+    "role",
+    "rule",
+    "rules",
+    "scale",
+    "search",
+    "searchType",
+    "selectionBehavior",
+    "severity",
+    "sliceIsConstraining",
+    "state",
+    "status",
+    "strand",
+    "strength",
+    "studyEffectiveGroupMeasure",
+    "subrogation",
+    "subsumption",
+    "system",
+    "transform",
+    "translation",
+    "translations",
+    "type",
+    "typeMode",
+    "updateCreate",
+    "use",
+    "userSelected",
+    "validated",
+    "valueBoolean",
+    "variableType",
+    "verified",
+    "versionNeeded",
+    "versioning",
+    "warningOnly",
+    "wasSubstituted",
+    "xpathUsage"
+  ],
+  "text_keys": [
+    "div",
+    "name"
+  ],
+  "datetime_places": [
+    "ActivityDefinition.approvalDate",
+    "ActivityDefinition.date",
+    "ActivityDefinition.lastReviewDate",
+    "ActivityDefinition.timingDateTime",
+    "AdverseEvent.date",
+    "AdverseEvent.detected",
+    "AdverseEvent.recordedDate",
+    "AllergyIntolerance.lastOccurrence",
+    "AllergyIntolerance.onsetDateTime",
+    "AllergyIntolerance.recordedDate",
+    "AllergyIntolerance_Reaction.onset",
+    "Annotation.time",
+    "Appointment.created",
+    "Appointment.end",
+    "Appointment.start",
+    "AppointmentResponse.end",
+    "AppointmentResponse.start",
+    "Attachment.creation",
+    "AuditEvent.recorded",
+    "Basic.created",
+    "BiologicallyDerivedProduct_Collection.collectedDateTime",
+    "BiologicallyDerivedProduct_Manipulation.timeDateTime",
+    "BiologicallyDerivedProduct_Processing.timeDateTime",
+    "Bundle.timestamp",
+    "Bundle_Request.ifModifiedSince",
+    "Bundle_Response.lastModified",
+    "CapabilityStatement.date",
+    "CapabilityStatement_Software.releaseDate",
+    "CarePlan.created",
+    "CatalogEntry.lastUpdated",
+    "CatalogEntry.validTo",
+    "ChargeItem.enteredDate",
+    "ChargeItem.occurrenceDateTime",
+    "ChargeItemDefinition.approvalDate",
+    "ChargeItemDefinition.date",
+    "ChargeItemDefinition.lastReviewDate",
+    "Claim.created",
+    "ClaimResponse.created",
+    "ClaimResponse_AddItem.servicedDate",
+    "ClaimResponse_Payment.date",
+    "Claim_Accident.date",
+    "Claim_Item.servicedDate",
+    "Claim_Procedure.date",
+    "Claim_SupportingInfo.timingDate",
+    "ClinicalImpression.date",
+    "ClinicalImpression.effectiveDateTime",
+    "CodeSystem.date",
+    "CodeSystem_Property1.valueDateTime",
+    "Communication.received",
+    "Communication.sent",
+    "CommunicationRequest.authoredOn",
+    "CommunicationRequest.occurrenceDateTime",
+    "CompartmentDefinition.date",
+    "Composition.date",
+    "Composition_Attester.time",
+    "ConceptMap.date",
+    "Condition.abatementDateTime",
+    "Condition.onsetDateTime",
+    "Condition.recordedDate",
+    "Consent.dateTime",
+    "Consent_Verification.verificationDate",
+    "Contract.issued",
+    "Contract_Action.occurrenceDateTime",
+    "Contract_Answer.valueDate",
+    "Contract_Answer.valueDateTime",
+    "Contract_Answer.valueTime",
+    "Contract_ContentDefinition.publicationDate",
+    "Contract_Term.issued",
+    "Contract_ValuedItem.effectiveTime",
+    "Contract_ValuedItem.paymentDate",
+    "CoverageEligibilityRequest.created",
+    "CoverageEligibilityRequest.servicedDate",
+    "CoverageEligibilityResponse.created",
+    "CoverageEligibilityResponse.servicedDate",
+    "DataRequirement_DateFilter.valueDateTime",
+    "DetectedIssue.identifiedDateTime",
+    "DetectedIssue_Mitigation.date",
+    "Device.expirationDate",
+    "Device.manufactureDate",
+    "DeviceMetric_Calibration.time",
+    "DeviceRequest.authoredOn",
+    "DeviceRequest.occurrenceDateTime",
+    "DeviceUseStatement.recordedOn",
+    "DeviceUseStatement.timingDateTime",
+    "DiagnosticReport.effectiveDateTime",
+    "DiagnosticReport.issued",
+    "DocumentManifest.created",
+    "DocumentReference.date",
+    "EffectEvidenceSynthesis.approvalDate",
+    "EffectEvidenceSynthesis.date",
+    "EffectEvidenceSynthesis.lastReviewDate",
+    "ElementDefinition.defaultValueDate",
+    "ElementDefinition.defaultValueDateTime",
+    "ElementDefinition.defaultValueInstant",
+    "ElementDefinition.defaultValueTime",
+    "ElementDefinition.fixedDate",
+    "ElementDefinition.fixedDateTime",
+    "ElementDefinition.fixedInstant",
+    "ElementDefinition.fixedTime",
+    "ElementDefinition.maxValueDate",
+    "ElementDefinition.maxValueDateTime",
+    "ElementDefinition.maxValueInstant",
+    "ElementDefinition.maxValueTime",
+    "ElementDefinition.minValueDate",
+    "ElementDefinition.minValueDateTime",
+    "ElementDefinition.minValueInstant",
+    "ElementDefinition.minValueTime",
+    "ElementDefinition.patternDate",
+    "ElementDefinition.patternDateTime",
+    "ElementDefinition.patternInstant",
+    "ElementDefinition.patternTime",
+    "ElementDefinition_Example.valueDate",
+    "ElementDefinition_Example.valueDateTime",
+    "ElementDefinition_Example.valueInstant",
+    "ElementDefinition_Example.valueTime",
+    "EnrollmentRequest.created",
+    "EnrollmentResponse.created",
+    "EventDefinition.approvalDate",
+    "EventDefinition.date",
+    "EventDefinition.lastReviewDate",
+    "Evidence.approvalDate",
+    "Evidence.date",
+    "Evidence.lastReviewDate",
+    "EvidenceVariable.approvalDate",
+    "EvidenceVariable.date",
+    "EvidenceVariable.lastReviewDate",
+    "EvidenceVariable_Characteristic.participantEffectiveDateTime",
+    "ExampleScenario.date",
+    "ExplanationOfBenefit.created",
+    "ExplanationOfBenefit_Accident.date",
+    "ExplanationOfBenefit_AddItem.servicedDate",
+    "ExplanationOfBenefit_Item.servicedDate",
+    "ExplanationOfBenefit_Payment.date",
+    "ExplanationOfBenefit_Procedure.date",
+    "ExplanationOfBenefit_SupportingInfo.timingDate",
+    "Extension.valueDate",
+    "Extension.valueDateTime",
+    "Extension.valueInstant",
+    "Extension.valueTime",
+    "FamilyMemberHistory.bornDate",
+    "FamilyMemberHistory.date",
+    "FamilyMemberHistory.deceasedDate",
+    "Goal.startDate",
+    "Goal.statusDate",
+    "Goal_Target.dueDate",
+    "GraphDefinition.date",
+    "GuidanceResponse.occurrenceDateTime",
+    "HealthcareService_AvailableTime.availableEndTime",
+    "HealthcareService_AvailableTime.availableStartTime",
+    "ImagingStudy.started",
+    "ImagingStudy_Series.started",
+    "Immunization.expirationDate",
+    "Immunization.occurrenceDateTime",
+    "Immunization.recorded",
+    "ImmunizationEvaluation.date",
+    "ImmunizationRecommendation.date",
+    "ImmunizationRecommendation_DateCriterion.value",
+    "Immunization_Education.presentationDate",
+    "Immunization_Education.publicationDate",
+    "Immunization_Reaction.date",
+    "ImplementationGuide.date",
+    "Invoice.date",
+    "Library.approvalDate",
+    "Library.date",
+    "Library.lastReviewDate",
+    "List.date",
+    "List_Entry.date",
+    "Location_HoursOfOperation.closingTime",
+    "Location_HoursOfOperation.openingTime",
+    "MarketingStatus.restoreDate",
+    "Measure.approvalDate",
+    "Measure.date",
+    "Measure.lastReviewDate",
+    "MeasureReport.date",
+    "Media.createdDateTime",
+    "Media.issued",
+    "MedicationAdministration.effectiveDateTime",
+    "MedicationDispense.whenHandedOver",
+    "MedicationDispense.whenPrepared",
+    "MedicationRequest.authoredOn",
+    "MedicationStatement.dateAsserted",
+    "MedicationStatement.effectiveDateTime",
+    "Medication_Batch.expirationDate",
+    "MedicinalProductAuthorization.dateOfFirstAuthorization",
+    "MedicinalProductAuthorization.internationalBirthDate",
+    "MedicinalProductAuthorization.restoreDate",
+    "MedicinalProductAuthorization.statusDate",
+    "MedicinalProductAuthorization_Procedure.dateDateTime",
+    "MedicinalProduct_ManufacturingBusinessOperation.effectiveDate",
+    "MedicinalProduct_SpecialDesignation.date",
+    "MessageDefinition.date",
+    "Meta.lastUpdated",
+    "NamingSystem.date",
+    "NutritionOrder.dateTime",
+    "Observation.effectiveDateTime",
+    "Observation.effectiveInstant",
+    "Observation.issued",
+    "Observation.valueDateTime",
+    "Observation.valueTime",
+    "Observation_Component.valueDateTime",
+    "Observation_Component.valueTime",
+    "OperationDefinition.date",
+    "Parameters_Parameter.valueDate",
+    "Parameters_Parameter.valueDateTime",
+    "Parameters_Parameter.valueInstant",
+    "Parameters_Parameter.valueTime",
+    "Patient.birthDate",
+    "Patient.deceasedDateTime",
+    "PaymentNotice.created",
+    "PaymentNotice.paymentDate",
+    "PaymentReconciliation.created",
+    "PaymentReconciliation.paymentDate",
+    "PaymentReconciliation_Detail.date",
+    "Period.end",
+    "Period.start",
+    "Person.birthDate",
+    "PlanDefinition.approvalDate",
+    "PlanDefinition.date",
+    "PlanDefinition.lastReviewDate",
+    "PlanDefinition_Action.timingDateTime",
+    "Practitioner.birthDate",
+    "PractitionerRole_AvailableTime.availableEndTime",
+    "PractitionerRole_AvailableTime.availableStartTime",
+    "Procedure.performedDateTime",
+    "Provenance.occurredDateTime",
+    "Provenance.recorded",
+    "Questionnaire.approvalDate",
+    "Questionnaire.date",
+    "Questionnaire.lastReviewDate",
+    "QuestionnaireResponse.authored",
+    "QuestionnaireResponse_Answer.valueDate",
+    "QuestionnaireResponse_Answer.valueDateTime",
+    "QuestionnaireResponse_Answer.valueTime",
+    "Questionnaire_AnswerOption.valueDate",
+    "Questionnaire_AnswerOption.valueTime",
+    "Questionnaire_EnableWhen.answerDate",
+    "Questionnaire_EnableWhen.answerDateTime",
+    "Questionnaire_EnableWhen.answerTime",
+    "Questionnaire_Initial.valueDate",
+    "Questionnaire_Initial.valueDateTime",
+    "Questionnaire_Initial.valueTime",
+    "RelatedPerson.birthDate",
+    "RequestGroup.authoredOn",
+    "RequestGroup_Action.timingDateTime",
+    "ResearchDefinition.approvalDate",
+    "ResearchDefinition.date",
+    "ResearchDefinition.lastReviewDate",
+    "ResearchElementDefinition.approvalDate",
+    "ResearchElementDefinition.date",
+    "ResearchElementDefinition.lastReviewDate",
+    "ResearchElementDefinition_Characteristic.participantEffectiveDateTime",
+    "ResearchElementDefinition_Characteristic.studyEffectiveDateTime",
+    "RiskAssessment.occurrenceDateTime",
+    "RiskEvidenceSynthesis.approvalDate",
+    "RiskEvidenceSynthesis.date",
+    "RiskEvidenceSynthesis.lastReviewDate",
+    "SearchParameter.date",
+    "ServiceRequest.authoredOn",
+    "ServiceRequest.occurrenceDateTime",
+    "Signature.when",
+    "Slot.end",
+    "Slot.start",
+    "Specimen.receivedTime",
+    "Specimen_Collection.collectedDateTime",
+    "Specimen_Processing.timeDateTime",
+    "StructureDefinition.date",
+    "StructureMap.date",
+    "StructureMap_Source.defaultValueDate",
+    "StructureMap_Source.defaultValueDateTime",
+    "StructureMap_Source.defaultValueInstant",
+    "StructureMap_Source.defaultValueTime",
+    "Subscription.end",
+    "SubstanceSpecification_Code.statusDate",
+    "SubstanceSpecification_Official.date",
+    "Substance_Instance.expiry",
+    "SupplyDelivery.occurrenceDateTime",
+    "SupplyRequest.authoredOn",
+    "SupplyRequest.occurrenceDateTime",
+    "Task.authoredOn",
+    "Task.lastModified",
+    "Task_Input.valueDate",
+    "Task_Input.valueDateTime",
+    "Task_Input.valueInstant",
+    "Task_Input.valueTime",
+    "Task_Output.valueDate",
+    "Task_Output.valueDateTime",
+    "Task_Output.valueInstant",
+    "Task_Output.valueTime",
+    "TerminologyCapabilities.date",
+    "TestReport.issued",
+    "TestScript.date",
+    "TriggerDefinition.timingDate",
+    "TriggerDefinition.timingDateTime",
+    "ValueSet.date",
+    "ValueSet_Compose.lockedDate",
+    "ValueSet_Expansion.timestamp",
+    "ValueSet_Parameter.valueDateTime",
+    "VerificationResult.lastPerformed",
+    "VerificationResult.nextScheduled",
+    "VerificationResult.statusDate",
+    "VerificationResult_Attestation.date",
+    "VerificationResult_PrimarySource.validationDate",
+    "VisionPrescription.created",
+    "VisionPrescription.dateWritten"
+  ],
+  "recognition": {
+    "path": "$.resourceType",
+    "pattern": "Bundle"
+  },
+  "tools": {
+    "find": "find_unit",
+    "get": "get_unit",
+    "filters": {
+      "deceasedBoolean": {
+        "description": "Only patient units whose deceasedBoolean is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.deceasedBoolean"
+        }
+      },
+      "gender": {
+        "description": "Only patient units whose gender is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.gender"
+        }
+      },
+      "multipleBirthBoolean": {
+        "description": "Only patient units whose multipleBirthBoolean is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.multipleBirthBoolean"
+        }
+      },
+      "doNotPerform": {
+        "description": "Only medication_request units whose doNotPerform is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.doNotPerform"
+        }
+      },
+      "reportedBoolean": {
+        "description": "Only medication_request units whose reportedBoolean is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.reportedBoolean"
+        }
+      },
+      "valueBoolean": {
+        "description": "Only observation units whose valueBoolean is this value.",
+        "unit_type": "observation",
+        "value": {
+          "kind": "values",
+          "path": "$.valueBoolean"
+        }
+      },
+      "mode": {
+        "description": "Only location units whose mode is this value.",
+        "unit_type": "location",
+        "value": {
+          "kind": "values",
+          "path": "$.mode"
+        }
+      },
+      "patient_active": {
+        "description": "Only patient units whose active is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.active"
+        }
+      },
+      "patient_use": {
+        "description": "Only patient units whose name.use is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.name[*].use"
+        }
+      },
+      "encounter_use": {
+        "description": "Only encounter units whose identifier.use is this value.",
+        "unit_type": "encounter",
+        "value": {
+          "kind": "values",
+          "path": "$.identifier[*].use"
+        }
+      },
+      "encounter_status": {
+        "description": "Only encounter units whose status is this value.",
+        "unit_type": "encounter",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "medication_dispense_durationUnit": {
+        "description": "Only medication_dispense units whose dosageInstruction.timing.repeat.durationUnit is this value.",
+        "unit_type": "medication_dispense",
+        "value": {
+          "kind": "values",
+          "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+        }
+      },
+      "medication_request_durationUnit": {
+        "description": "Only medication_request units whose dosageInstruction.timing.repeat.durationUnit is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+        }
+      },
+      "observation_status": {
+        "description": "Only observation units whose status is this value.",
+        "unit_type": "observation",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "specimen_status": {
+        "description": "Only specimen units whose status is this value.",
+        "unit_type": "specimen",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "organization_active": {
+        "description": "Only organization units whose active is this value.",
+        "unit_type": "organization",
+        "value": {
+          "kind": "values",
+          "path": "$.active"
+        }
+      },
+      "location_status": {
+        "description": "Only location units whose status is this value.",
+        "unit_type": "location",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "medication_status": {
+        "description": "Only medication units whose text.status is this value.",
+        "unit_type": "medication",
+        "value": {
+          "kind": "values",
+          "path": "$.text.status"
+        }
+      }
+    }
+  }
+}

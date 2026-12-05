@@ -53,8 +53,10 @@ print(context.text)
 ```
 
 **Classes.** A retriever class is bound to one metaschema. `jsonrag` exports `OpenAPI30Retriever`, `OpenAPI31Retriever` and
-`Swagger20Retriever`. Four more are bundled in `jsonrag.known_retrievers`: `CycloneDX15Retriever`,
-`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. A class for another format is made from its
+`Swagger20Retriever`. Five more are bundled in `jsonrag.known_retrievers`: `CycloneDX15Retriever`, `FHIRR4Retriever`,
+`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. `FHIRR4Retriever` reads a FHIR R4 Bundle: its units
+are the resources, each resource type its own unit type, a reference `<Type>/<id>` is an edge to that `<Type>` resource, and an
+entry's `fullUrl` is context of its resource. A Bundle over the units cap needs `max_units`. A class for another format is made from its
 metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPTERS.md).
 
 **Building.** `Class(document, ...)` takes a path, the document's text, or a list of those (a document set, ranked together,
@@ -158,7 +160,7 @@ secondary indexes, which made them 191.7 MiB and 123.4 MiB in a measurement that
 python -m jsonrag.integrations.mcp <Class> <document or saved build> [--schema-tools] [--budget TOKENS]
 ```
 
-`<Class>` is a bare name, looked up among the classes `jsonrag` exports and the four bundled ones, or `module:Class`, which is
+`<Class>` is a bare name, looked up among the classes `jsonrag` exports and the five bundled ones, or `module:Class`, which is
 imported (the second form names a class you generated). The class is always named by you and never guessed from the document.
 The second argument is told apart by its content, not its extension: a zip that holds a manifest is a saved build and is loaded;
 anything else is a document and is built, after one line on stderr that says so. Save first for a large document, because a
