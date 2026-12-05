@@ -7,6 +7,7 @@ and the OpenRouter free variant answer: that takes a run of the script with real
 """
 
 import importlib.util
+import itertools
 import json
 import runpy
 import sys
@@ -179,6 +180,6 @@ def test_script_waits_between_its_calls_to_the_openrouter_route(provider_stub, r
     provider_stub.answer_model(OPENROUTER_MODEL, provider="stub", cost=0.0)
     ran = run_check("OPENROUTER_API_KEY")
     calls = [index for index, event in enumerate(ran.events) if event == "call"]
-    between = [ran.events[start + 1 : end] for start, end in zip(calls, calls[1:])]
+    between = [ran.events[start + 1 : end] for start, end in itertools.pairwise(calls)]
     waited = [any(seconds > 0 for seconds in gap) for gap in between]
     assert (len(calls) > 1, waited) == (True, [True] * (len(calls) - 1)), ran.events
