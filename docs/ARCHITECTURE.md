@@ -33,7 +33,7 @@ Modules are listed at module level, not file level.
   values; typed reference edges with Tarjan cycle flags; diagnostics);
   `pointers` resolves and escapes RFC 6901 pointers; `local_embedder` the ONNX embedder
   run through onnxruntime at a pinned Hugging Face revision; `embedding_cache`
-  the file cache (numpy shards plus a JSONL manifest per model revision) and
+  the file cache (numpy shards plus a JSONL manifest per model revision; one instance may be shared by threads) and
   the cached-embed and truncation helpers; `remote` the OpenAI-compatible
   HTTP embedder and the retrying request routine every remote call shares
   (private to the product; only the evaluation package's client factory
