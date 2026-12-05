@@ -18,6 +18,8 @@ def test_report_names_postman_beside_the_formats_derive_was_tuned_on():
     stating = [
         paragraph
         for paragraph in paragraphs
-        if all(re.search(word, paragraph, re.IGNORECASE) for word in (r"\bpostman\b", r"\bderive\b", r"\btun(ed|ing)\b"))
+        if all(
+            re.search(word, paragraph, re.IGNORECASE) for word in (r"\bpostman\b", r"\bderive\b", r"\btun(ed|ing)\b")
+        )
     ]
     assert stating != [], "no paragraph of the report names Postman, derive and tuning together"

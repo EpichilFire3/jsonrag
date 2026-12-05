@@ -37,24 +37,7 @@ from jsonrag_eval.fhir_transfer import (
 
 PATIENT = "p1"
 
-HEART_RATE = {
-    "resourceType": "Observation",
-    "id": "o1",
-    "meta": {"profile": [f"{PROFILES}mimic-observation-chartevents"]},
-    "status": "final",
-    "code": {"coding": [{"system": "https://codes.example", "code": "c1", "display": "Heart Rate"}]},
-    "subject": {"reference": f"Patient/{PATIENT}"},
-    "effectiveDateTime": "2150-03-01T08:00:00-05:00",
-    "valueQuantity": {"value": 71, "unit": "1/min"},
-    "referenceRange": [{"low": {"value": 60, "unit": "1/min"}, "high": {"value": 100, "unit": "1/min"}}],
-}
-
-BUNDLE = {
-    "resourceType": "Bundle",
-    "id": "ranges",
-    "type": "collection",
-    "entry": [{"fullUrl": "urn:uuid:3c6e1f27-8a4b-4d19-b5e2-9f0a7c3d2e81", "resource": HEART_RATE}],
-}
+BLANK = Pick(nth=None, window=None, visit=None)
 
 
 def collection(*resources):
@@ -70,8 +53,8 @@ def collection(*resources):
     }
 
 
-def heart_rate(identifier, value, when):
-    """A chartevents heart rate of the patient."""
+def heart_rate(identifier, value, when, **extra):
+    """A chartevents heart rate of the patient, with any further keys of the resource (a reference range)."""
     return {
         "resourceType": "Observation",
         "id": identifier,
@@ -81,6 +64,7 @@ def heart_rate(identifier, value, when):
         "subject": {"reference": f"Patient/{PATIENT}"},
         "effectiveDateTime": when,
         "valueQuantity": {"value": value, "unit": "1/min"},
+        **extra,
     }
 
 
@@ -124,10 +108,6 @@ def organism_of(identifier, test_id, name):
     }
 
 
-def blank():
-    return Pick(nth=None, window=None, visit=None)
-
-
 def plan(kind, family, picks, labels=(), **extra):
     return Plan(
         kind=kind,
@@ -151,30 +131,18 @@ def build(no_hosted_endpoint):
     return make
 
 
-@pytest.fixture
-def heart_rate_with_range(no_hosted_endpoint):
-    """The shipped FHIR class over the Bundle of one heart rate with a reference range."""
-    return FHIRR4Retriever(json.dumps(BUNDLE), embedder=StubEmbedder())
-
-
-def test_value_of_a_question_is_read_at_the_long_name_of_its_record_type(heart_rate_with_range):
-    plan = Plan(
-        kind="agg",
-        family=FAMILIES["chartevents"],
-        labels=("Heart Rate",),
-        route=None,
-        compare=None,
-        picks=(Pick(nth=None, window=None, visit=None),),
-        agg="AVG",
-        sort=None,
-        operator=None,
-        drugs=(),
-        stay="",
-        field="",
-        admitted_from=None,
+def test_value_of_a_question_is_read_at_the_long_name_of_its_record_type(build):
+    built = build(
+        heart_rate(
+            "o1",
+            71,
+            "2150-03-01T08:00:00-05:00",
+            referenceRange=[{"low": {"value": 60, "unit": "1/min"}, "high": {"value": 100, "unit": "1/min"}}],
+        )
     )
-    arguments, condition = select(heart_rate_with_range, plan, plan.picks[0])
-    values = read_values(heart_rate_with_range, plan, arguments, condition, is_one_path=False)
+    question = plan("agg", FAMILIES["chartevents"], (BLANK,), labels=("Heart Rate",), agg="AVG")
+    arguments, condition = select(built, question, question.picks[0])
+    values = read_values(built, question, arguments, condition, is_one_path=False)
     # 71 is the Observation's value; the reference range's 60 and 100 are other values of the short name.
     assert values.total == pytest.approx(71)
 
@@ -186,9 +154,7 @@ def test_group_by_calendar_month_question_is_answered_with_one_value_per_month(b
         heart_rate("o1", 71, "2150-03-01T08:00:00-05:00"),
         heart_rate("o2", 84, "2150-04-02T08:00:00-05:00"),
     )
-    question = plan(
-        "series", FAMILIES["chartevents"], (blank(),), labels=("Heart Rate",), agg="AVG", unit="month"
-    )
+    question = plan("series", FAMILIES["chartevents"], (BLANK,), labels=("Heart Rate",), agg="AVG", unit="month")
     reply = ask(built, question)
     assert is_answer("[[71] [84]]", str(reply.value)) is True
 
@@ -225,5 +191,5 @@ def test_specimen_chain_question_follows_the_links_from_a_specimen_of_its_type(b
         organism_of("g1", "t1", "Staphylococcus aureus"),
         organism_of("g2", "t2", "Escherichia coli"),
     )
-    question = plan("name", family, (blank(),), specimens=("Blood Culture",))
+    question = plan("name", family, (BLANK,), specimens=("Blood Culture",))
     assert sorted(read_chain_ids(built, question)) == ids

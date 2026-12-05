@@ -6,10 +6,12 @@ test is run after the changes with a documented `max_units`". What is read is th
 which argparse prints and then exits with status 0; nothing is built and no model is called.
 """
 
+import csv
+import json
 import sys
 
 import pytest
-from fhir_harness import ask
+from fhir_harness import OBSERVATIONS, PATIENT, ask
 
 from jsonrag_eval import fhir_agent, fhir_transfer
 from jsonrag_eval.fhir_transfer import summarise
@@ -35,6 +37,43 @@ def test_fhir_command_takes_the_max_units_option(monkeypatch, capsys, command, p
     with pytest.raises(SystemExit):
         command()
     assert "--max-units" in capsys.readouterr().out
+
+
+def test_agent_harness_records_its_max_units_in_run_json(monkeypatch, tmp_path, no_hosted_endpoint):
+    # Ticket criterion 3: "it takes `--max-units` and records the value in `run.json`". A stub run (`--stub-cost`, no key)
+    # of the agent harness over the one patient's file in `<work>/patients/`, which the --demo zip is not read for; 300
+    # questions so that the fixed sample of 300 is all of them, and `--count 1` to ask the first. `run.json` is written
+    # to --output.
+    work = tmp_path / "work"
+    patients = work / "patients"
+    patients.mkdir(parents=True)
+    lines = "".join(json.dumps(observation) + "\n" for observation in OBSERVATIONS)
+    (patients / f"{PATIENT}.ndjson").write_text(lines, encoding="utf-8")
+    questions = tmp_path / "questions.csv"
+    columns = [
+        "main_table_name",
+        "patient_fhir_id",
+        "proc_query",
+        "question_id",
+        "question",
+        "template",
+        "true_answer",
+        "val_dict",
+    ]
+    query = "select count(*) from chartevents"
+    with questions.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(columns)
+        for number in range(300):
+            writer.writerow(["chartevents", PATIENT, query, f"q{number:03d}", "How many?", "How many?", "[[2]]", "{}"])
+    output = tmp_path / "output"
+    output.mkdir()
+    arguments = ["--questions", questions, "--work", work, "--output", output, "--sample", tmp_path / "sample.txt"]
+    arguments += ["--limit", "1.00", "--seed", "1", "--stub-cost", "0.001", "--count", "1", "--max-units", "7777"]
+    monkeypatch.setattr(sys, "argv", ["jsonrag_eval.fhir_agent", *map(str, arguments)])
+    fhir_agent.main()
+    record = json.loads((output / "run.json").read_text(encoding="utf-8"))
+    assert record["max_units"] == 7777
 
 
 def test_scripted_summary_states_the_max_units_of_the_run_on_its_second_line(run_questions, tmp_path):
