@@ -511,7 +511,7 @@ def _is_datetime(schema: SchemaDict) -> bool:
         return False
     try:
         found = re.compile(pattern)
-    except re.error:  # an ECMA 262 pattern Python cannot read (`\\p{L}`) is not one that is known to accept dates
+    except re.error:  # an ECMA 262 pattern Python cannot read (`\p{L}`) is not one that is known to accept dates
         return False
     return any(found.search(text) for text in _DATES) and not any(found.search(text) for text in _NOT_DATES)
 
