@@ -670,7 +670,11 @@ def gold_pick(resources: Sequence[dict[str, JsonValue]], plan: Plan, at: Pick, k
     if kind == "time":
         return plain(normalise(moment(item, plan.family)))
     if kind == "name":
-        return plain(drug_names(resources, str(item["id"])) if plan.drugs else (texts(item, "display") or [None])[0])
+        return plain(
+            drug_names(resources, str(item["id"]))
+            if plan.family == FAMILIES["prescriptions"]
+            else (texts(item, "display") or [None])[0]
+        )
     return plain(number(item, plan.family))
 
 
@@ -1189,9 +1193,7 @@ def run(
             built.returned.clear()
             try:
                 reply = ask(built, plan)
-            except (
-                ValueError
-            ) as error:  # a call the core refuses (SearchRefused) is its group; any other is the script's
+            except ValueError as error:
                 yield {
                     "id": question.id,
                     "template": question.template,
