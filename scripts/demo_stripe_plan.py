@@ -2,7 +2,7 @@
 
     python -m jsonrag.download_metaschemas      # once, after installing
     uv run --with langchain-groq scripts/demo_stripe_plan.py groq:openai/gpt-oss-20b [--schema]
-    uv run --with langchain-openrouter scripts/demo_stripe_plan.py openrouter:google/gemma-4-31b-it:free
+    uv run --with langchain-openrouter scripts/demo_stripe_plan.py openrouter:google/gemini-2.5-flash-lite
 
 The model is a LangChain model string, so its provider's package and key are the caller's: `langchain-groq` and
 `GROQ_API_KEY` for the first line above, `langchain-openrouter` and `OPENROUTER_API_KEY` for the second. It fetches

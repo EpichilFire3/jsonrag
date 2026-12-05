@@ -389,7 +389,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   retriever, runs one task with the plan prompt of the agent experiment and the reply key `requests` (`--schema` adds
   the schema set) and prints the plan and how the reply was read; the second builds a `CycloneDX15Retriever` on a
   pinned public SBOM, asks one plain question and prints the answer. `scripts/check_tool_schemas.py` sends the tool
-  sets of a Stripe-built retriever to Groq's free tier and to `google/gemma-4-31b-it:free` on OpenRouter, pinned to
+  sets of a Stripe-built retriever to Groq's free tier and to `google/gemini-2.5-flash-lite` on OpenRouter, pinned to
   Google AI Studio, through the evaluation package's client factory and prints what each accepted; with
   `langchain-google-genai` installed it also runs that package's conversion of each tool, with no key and no call, and
   prints what the conversion removed or changed.

@@ -13,13 +13,14 @@ and no answer is printed, with the provider's own words for each refusal and eac
 request is "rejected"; a rate limit, an outage or a tool call the model wrote badly is "no answer" and judges no
 schema, and the run is made again later. A rejected schema is a fault of the core: nothing here rewrites one.
 
-The second API is `google/gemma-4-31b-it:free` on OpenRouter, through the factory's default address for that provider,
-with the request's provider routing pinned to Google AI Studio and fallbacks off. Google reads a tool schema as its own
-function declaration, and a schema that Groq takes may not be one it takes; a route that fell back to another provider
-would test that provider's reading instead. The document is open, so the factory's rule for restricted content does
-not apply. A free variant reports a cost of 0, and the cost meter fails closed on any other: a reply priced above 0
-stops the check with the meter's own error, which is neither "rejected" nor "no answer". A free variant takes about 20
-requests a minute, so the check waits between its calls to that route; the Groq route's rate is unchanged.
+The second API is `google/gemini-2.5-flash-lite` on OpenRouter, a paid model, through the factory's default address for
+that provider, with the request's provider routing pinned to Google AI Studio and fallbacks off. Google reads a tool
+schema as its own function declaration, and a schema that Groq takes may not be one it takes; a route that fell back to
+another provider would test that provider's reading instead. The document is open, so the factory's rule for
+restricted content does not apply. The cost meter stops the run when the cost logged reaches $0.05 of OpenRouter
+credit, with the meter's own error, which is neither "rejected" nor "no answer". The check does not meter the demo's
+spend, which runs through LangChain's package: the $0.05 is shared between one run of this check and one run of a demo
+script by hand. The calls are sent back to back: the client retries a rate limit, and one that persists is "no answer".
 
 LangChain's Gemini package is also run, on the machine, with no key and no request, over the same tools: its
 conversion of each tool into a Google function declaration is compared with the tool's parameters, by key path, and
@@ -33,7 +34,6 @@ import os
 import re
 import sys
 import tempfile
-import time
 import urllib.request
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -54,17 +54,15 @@ STRIPE_SPEC = (
 )
 KEY_VARIABLES = {"groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 GROQ_MODEL = "openai/gpt-oss-20b"
-OPENROUTER_MODEL = "google/gemma-4-31b-it:free"
-# OpenRouter's name for the endpoint is "Google AI Studio", which the repo's own records of this model carry as the
+OPENROUTER_MODEL = "google/gemini-2.5-flash-lite"
+# OpenRouter's name for the endpoint is "Google AI Studio", which the repo's own records of a Google model carry as the
 # provider of a reply (experiments/phase_0/P0-llm-screen/costs.tsv). The slug is believed to be that name in lower case
 # with hyphens and has not been confirmed by a request: a wrong slug leaves no allowed provider, so the control row
 # fails and no other row says anything.
 GOOGLE_PROVIDER_SLUG = "google-ai-studio"
-# A free variant on OpenRouter takes about 20 requests a minute, one every 3 seconds; the extra second is margin.
-OPENROUTER_PAUSE_SECONDS = 4.0
-# The cost log stops at a total that reaches its cap, so the smallest positive cap lets a cost of 0 through and stops
-# at any price above it.
-NO_COST_CAP = sys.float_info.min
+# The model is paid, so the cost log stops the run at this total of OpenRouter credit, in dollars. One run of this check
+# and one run of a demo script share it, which is why it is small.
+CREDIT_CAP = 0.05
 
 
 def try_tools(client: ChatClient, specs: Sequence[ToolSpec]) -> str:
@@ -149,7 +147,7 @@ def main() -> None:
     groups |= {f"{spec.name} alone": (spec,) for spec in (*specs.measured, *specs.schema)}
 
     with tempfile.TemporaryDirectory() as directory:
-        factory = ClientFactory("w-big", CostLog(Path(directory) / "cost.tsv", hard_cap=NO_COST_CAP))
+        factory = ClientFactory("w-big", CostLog(Path(directory) / "cost.tsv", hard_cap=CREDIT_CAP))
         clients: dict[str, ChatClient] = {}
         if keys["groq"]:
             clients["groq"] = factory.llm(
@@ -163,9 +161,7 @@ def main() -> None:
                 routing=ProviderPreferences(order=(GOOGLE_PROVIDER_SLUG,), allow_fallbacks=False),
             )
         for api, client in clients.items():
-            for position, (group, members) in enumerate(groups.items()):
-                if api == "openrouter" and position:
-                    time.sleep(OPENROUTER_PAUSE_SECONDS)
+            for group, members in groups.items():
                 print(f"{api}\t{group}\t{try_tools(client, members)}")
 
 
