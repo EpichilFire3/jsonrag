@@ -8,11 +8,11 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "bm25s>=0.3.16",
     "huggingface-hub>=2.4.0",
+    "jsonpath-rfc9535>=2.1.0",
     "jsonschema>=4.26.0",
     "numpy>=2.5",
     "onnxruntime>=1.31.1",
     "pydantic>=2.14",
-    "python-jsonpath>=2.3.0",
     "ruamel-yaml>=0.19.1",
     "tiktoken>=0.14.0",
     "tokenizers>=0.23.3",

@@ -313,7 +313,7 @@ def _checks(document: JsonValue, metaschema: dict[str, JsonValue], adapter: Adap
         raise MetaschemaError(f"the component schema dialect {components.dialect!r} is not a known $id")
     validator, read_place = _validator(dialect), make_place_reader(dialect)
     for path in components.paths:
-        checks.extend(_Check(validator, read_place, match.parts) for match in JSONPATH.finditer(path, document))
+        checks.extend(_Check(validator, read_place, match.location) for match in JSONPATH.finditer(path, document))
     return checks
 
 

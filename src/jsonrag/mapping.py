@@ -7,18 +7,36 @@ generalization phase's Gate 2.
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from keyword import iskeyword
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from jsonpath import JSONPathEnvironment, JSONPathError
+from jsonpath_rfc9535 import JSONPathEnvironment, JSONPathError, JSONPathNode, JSONPathRecursionError
 from pydantic import AfterValidator, ConfigDict, Field, StrictBool, StrictInt, StringConstraints, model_validator
 from pydantic.config import JsonDict
 
 from jsonrag.contracts import Contract, Frozen
 
-JSONPATH = JSONPathEnvironment(strict=True)  # RFC 9535 alone, without the library's own extensions
+
+class _Environment(JSONPathEnvironment):
+    """The library's limit on a descent is an error of its own, and the code that refuses a document nested too deep
+    (a path over it, and the walks) catches the RecursionError of Python, which the limit was a kind of."""
+
+    def finditer(self, expr: str, data: object) -> Iterable[JSONPathNode]:
+        try:
+            yield from super().finditer(expr, data)
+        except JSONPathRecursionError as error:
+            raise RecursionError(*error.args) from error
+
+    def findall(self, expr: str, data: object) -> list[object]:
+        try:
+            return super().findall(expr, data)
+        except JSONPathRecursionError as error:
+            raise RecursionError(*error.args) from error
+
+
+JSONPATH = _Environment()
 
 
 def _check_jsonpath(path: str) -> str:
