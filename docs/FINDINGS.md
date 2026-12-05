@@ -78,8 +78,8 @@ analysis term: the effect sits inside the 3-point margin.
 - Expected: the format the context is rendered in (pretty JSON, minified, unquoted, YAML) changes
   accuracy, and YAML or pretty JSON reads better for models.
 - Observed: pretty, unquoted and YAML are equivalent or within about 2 pts of minified JSON on all
-  three models. Replacing inline reference stubs with bare pointers costs 24 to 53 pts of factual
-  accuracy (Gemma -53.3, gpt-oss-20b -26.0, DeepSeek -24.0).
+  three models. Leaving each reference as a bare pointer, instead of writing its target in place, costs 24 to 53 pts
+  of factual accuracy (Gemma -53.3, gpt-oss-20b -26.0, DeepSeek -24.0).
 - Scope: P2 assembly, no tool loop: the model cannot follow a pointer, so a pointer is lost content.
   Compare F11, where an agent that can resolve pointers gains from them.
 - Source: experiments/phase_2/P2-assembly/results/VERDICT.md (Decision table).

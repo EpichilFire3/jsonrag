@@ -4,8 +4,7 @@ The local embedder runs bge-small-en-v1.5 on the CPU provider. It is built once 
 building its ONNX session is the expensive part and no test changes an embedder. The one at the
 embedder's default revision, bge_small, lives in tests/conftest.py, because the chunking tests read it
 too; the one at a named revision lives here. Neither input mode adds a prefix, so a token count is the
-text's own count in the model's tokenizer plus its special tokens (.spec/p1-harness-core.md,
-requirement 17).
+text's own count in the model's tokenizer plus its special tokens.
 
 The cache directory is an empty temporary directory per test, outside any git checkout.
 """

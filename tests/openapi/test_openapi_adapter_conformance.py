@@ -1,5 +1,5 @@
-"""The OpenAPI adapter passes the adapter conformance suite PHC-01 ships, on a document of each version
-it reads natively (.spec/p1-harness-core.md, requirement 28 through PHC-01; ticket criterion 13)."""
+"""The OpenAPI adapter passes the adapter conformance suite in jsonrag.conformance, on a document of each
+version it reads natively."""
 
 import pytest
 

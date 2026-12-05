@@ -1,7 +1,7 @@
 """What a query returns: the document card and the ranked primary units assembled under a budget into one prompt text.
 
 The list builder is a copy of the experiment record's (p3_agent.lists.build_list) over the renderer's results, with
-the stubs and the budget rules of the core-promotion spec (requirements 14, 36, 47 and 48) added; the product never
+the stubs and the budget rules added; the product never
 imports an experiment.
 """
 

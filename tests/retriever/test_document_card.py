@@ -1,7 +1,8 @@
-"""The document card is the spec card the experiments measured (core-promotion spec, requirements 13, 29 and 37).
+"""The document card is the spec card the experiments measured.
 
-It is compared with P3's own, p3_agent.spec_card.build_spec_card, on the same document. Over 800 o200k_base tokens the
-tags with the fewest operations go first, then the servers beyond the first, then the text is cut with a marker.
+It is compared with the agent experiment's own, p3_agent.spec_card.build_spec_card, on the same document. Over 800
+o200k_base tokens the tags with the fewest operations go first, then the servers beyond the first, then the text is cut
+with a marker.
 """
 
 import json

@@ -1,8 +1,8 @@
-"""The suite commands and markers the repository documents describe the test tree as it is, with none left that selects only
-the archived experiment tests (.epf3/spec/mvp.md, Behaviour 34; ticket criterion 3).
+"""The suite commands and markers the repository documents describe the test tree as it is, and none selects only the
+archived experiment tests.
 
-A command is a code span or a code block that runs pytest, in any of the three documents that name suite commands. `p1` was
-the marker of the phase 1 experiment's tests, and no other test had it."""
+A command is a code span or a code block that runs pytest, in any of the three documents that name suite commands. `p1`
+is the marker of the archived tests of the phase 1 experiment, and of no other test."""
 
 import re
 from pathlib import Path

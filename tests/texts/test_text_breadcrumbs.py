@@ -1,29 +1,22 @@
-"""The breadcrumb levels none, short and long, as the P1 card's section 2.1 defines them, on the texts of
-operation and component segments (.spec/p1-retrieval-build.md, Behaviour 5; ticket criteria 5 and 6).
-
-The card's H row: "none; long (method + path + full pointer + parent titles)"; short (method + path) is
-conditional, and which cells run it is PRB-07's and PRB-08's, not this ticket's.
+"""The breadcrumb levels none, short and long on the texts of operation and component segments.
 
 - long is one line above each text: the parent titles, the owning operation's "<METHOD> <path>" and the
   segment's full JSON Pointer, joined by " > ". The pointer is the unit's own pointer, escapes and all. The
-  parent titles are the titles of the operation's ancestors (orchestrator ruling R24b): the document title,
-  then the path item's summary when it has one. A path item's description is not a title. Leaves and chunks
-  keep ruling R1, with no path item summary (test_leaf_texts.py, test_chunk_texts.py).
+  parent titles are the titles of the operation's ancestors: the document title, then the path item's
+  summary when it has one. A path item's description is not a title. The long breadcrumb of a leaf or a
+  chunk holds no path item summary (test_leaf_texts.py, test_chunk_texts.py).
 - short is the owning operation's "<METHOD> <path>" alone, on one line above each text.
 - none adds nothing, so each text is the builder's own output; test_operation_texts.py asserts that, every
   text there being under none.
 
-A part that is empty is left out: a component schema (the only component that becomes a segment, R22b) lies
-in no operation's subtree, so its long breadcrumb is
-the title and its pointer, and its short breadcrumb is nothing. The document title is the spec card's
-display name, info.title, else the document's URI (orchestrator ruling R17e). The " > " separator and the
-one line above the text are the format of the implementation's printed examples (the ledger's surface
-facts).
+A part that is empty is left out: a component schema (the only component that becomes a segment) lies in no
+operation's subtree, so its long breadcrumb is the title and its pointer, and its short breadcrumb is
+nothing. The document title is the spec card's display name, info.title, else the document's URI.
 
 The embedded text and the BM25 text are the same string: a builder returns one texts tuple per segment,
 which the provisional Entry holds for both indexes, so an assertion on that tuple is an assertion on both.
-The card's breadcrumb fallback (none for the dense text, the breadcrumb kept in the BM25 field) pairs two
-levels' texts in the runner; each level's own text is what is tested here. Under multi-view each of the
+The experiment's breadcrumb fallback (none for the dense text, the breadcrumb kept in the BM25 field) pairs
+two levels' texts in the runner; each level's own text is what is tested here. Under multi-view each of the
 three texts carries the same breadcrumb.
 """
 

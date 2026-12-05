@@ -1,12 +1,11 @@
-"""What the mapping the derive command writes holds besides its unit types, and that codegen binds that file unedited
-(generalization spec, Behaviour 1, 2, 6, 7, 8 and 10; ticket criteria 2, 4 and 5).
+"""What the mapping the derive command writes holds besides its unit types, and that codegen binds that file unedited.
 
 The inputs are the catalog of derive_cases.py: one primary unit type, part_record, a closed key of each declared kind
 (an enum, a constant, a boolean, and an enum no sample uses), a name map, an object with properties, four-word summaries
 and three-word labels, strings at the root, one object deep and two objects deep, and a root constant every sample
 holds. The long catalog differs only in its 40-word summaries. The file is read as the JSON the command writes, the
-contract of src/jsonrag/schemas/Mapping.json, or through load_mapping. The spec fixes no card label and no path syntax,
-so a card field or a view part is found by the key its path names, as a whole word.
+contract of src/jsonrag/schemas/Mapping.json, or through load_mapping. A card field or a view part is found by the key
+its path names, as a whole word, so the tests depend on no card label and no path syntax.
 """
 
 import json
@@ -135,7 +134,7 @@ def test_units_under_20_words_of_prose_get_one_short_view(catalog_output):
 
 def test_units_with_20_or_more_words_of_prose_get_three_views(long_catalog_output):
     views = read_written(long_catalog_output)["views"].values()
-    # The name; the name and the prose; the unit as minified JSON. The spec states no order of the views.
+    # The name; the name and the prose; the unit as minified JSON. Sorted, because the order of the views is free.
     assert sorted(tuple(part["kind"] for part in view) for view in views) == [
         ("display_name",),
         ("display_name", "values"),

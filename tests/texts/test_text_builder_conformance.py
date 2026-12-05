@@ -1,14 +1,13 @@
 """Every text builder variant passes the product package's text builder conformance suite, and building texts
 leaves the unit graph's records as they were: the embedded text and the breadcrumb are composed at index
-time and never stored in a unit record (.spec/p1-retrieval-build.md, Behaviour 4, 5 and 8; ticket criteria 9
-and 10).
+time and never stored in a unit record.
 
 The variants are the twelve unit text builders, four embedded text levels by three breadcrumb levels, and
 the three leaf text builders, one per breadcrumb level. The chunk text composition takes a hit, not a
-segment, so it is outside the text builder contract; it is held to the unchanged-records criterion with the
-builders. The levels are the ones p1_retrieval.texts exports. The segments are hand-built from the documents
+segment, so it is outside the text builder contract; like the builders, it must leave the records unchanged.
+The levels are the ones p1_retrieval.texts exports. The segments are hand-built from the documents
 of conftest.py: every operation and component schema unit for the operation and operation+component
-partitions (only schemas become component segments, orchestrator ruling R22b), and leaves of every kind for
+partitions (only schemas become component segments), and leaves of every kind for
 the leaf partition.
 """
 

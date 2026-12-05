@@ -1,5 +1,5 @@
-"""The LangChain tools made from a built retriever: which tools, what each carries, and what a call sends and answers (MVP
-spec, Behaviour 10 and 11, Failure 41 and 43).
+"""The LangChain tools made from a built retriever: which tools, what each carries, and what a call sends and
+answers.
 """
 
 import asyncio

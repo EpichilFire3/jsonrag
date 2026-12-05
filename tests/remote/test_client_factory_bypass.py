@@ -1,8 +1,7 @@
 """The client factory is the only constructor of remote clients in a run: code that instantiated an
 HTTP embedder or an LLM client directly, took the repository's own raw sender, read the credit
 balance around the factory, or reached a provider through a generic HTTP client or a provider SDK,
-would bypass the routing guard (.spec/p1-harness-core.md, requirement 31 and Technical constraints;
-ticket criterion 7).
+would bypass the routing guard.
 
 Scope: the experiment code under experiments/ and the evaluation package under eval/src/, read for
 every kind of reach below; and the product package under src/, read for reach through the product's

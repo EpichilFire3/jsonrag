@@ -1,6 +1,5 @@
-"""bm25-ident finds a word inside an identifier, bm25-default does not (.spec/p1-retrieval-build.md,
-Behaviour 6; ticket criterion 2), and a multi-view segment matches through any of its views (ticket,
-What to build: "A segment with several embedded texts (multi-view) scores by its best view").
+"""bm25-ident finds a word inside an identifier, bm25-default does not, and a segment with several embedded
+texts (multi-view) matches through any of its views, because it scores by its best one.
 
 The segment under test sits at position 2 of 4, never at position 0, so a ranking that falls back
 to position order on a tie cannot put it first by accident. Every query word occurs in one segment

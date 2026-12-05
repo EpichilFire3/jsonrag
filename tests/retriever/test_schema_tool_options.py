@@ -1,5 +1,5 @@
-"""The search_options tool answers in at most 4,000 o200k_base tokens, and the retriever method returns everything
-(core-promotion spec, requirement 70).
+"""The search_options tool answers in at most 4,000 o200k_base tokens, and the retriever method returns
+everything.
 
 CATALOGUE has 1,200 keys that occur once, `x-filler-aaa` onwards, more than fit the cap at any layout that names them:
 each name alone is several tokens. `x-zebra` occurs three times, after all of them in document order and by name. None

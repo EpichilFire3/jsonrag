@@ -1,5 +1,5 @@
 """A filter integer outside the signed 64-bit range is refused, naming the filter, by the search and in the same words by the
-search tool (core-promotion spec, requirement 86). The range is -9223372036854775808 to 9223372036854775807.
+search tool. The range is -9223372036854775808 to 9223372036854775807.
 """
 
 import json

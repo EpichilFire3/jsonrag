@@ -1,5 +1,5 @@
 """A place declared with an enum or a constant and no type has the type of those values as its metaschema datatype, as
-an OpenAPI 3.1 parameter's `in` (generalization spec, Behaviour 19; ticket #131's criterion from #125)."""
+an OpenAPI 3.1 parameter's `in` does."""
 
 import json
 

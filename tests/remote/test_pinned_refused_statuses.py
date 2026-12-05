@@ -1,14 +1,12 @@
-"""A pinned stage 2b call answered with a status outside the transient list fails at once
-(.spec/p2-assembly-card.md, Addendum 2 Failure 53, the client half; ticket #72 criterion 1). Only transport
-errors, statuses 408, 409, 425, 429 and 5xx, and error payloads are retried; any other error status fails the
-call at once with the provider's own message, and no second request is sent. Retrying every error status was
-rejected because a refusal would surface only after eight attempts.
+"""A pinned call answered with a status outside the transient list fails at once. Only transport errors, statuses
+408, 409, 425, 429 and 5xx, and error payloads are retried; any other error status fails the call at once with
+the provider's own message, and no second request is sent. If every error status were retried, a refusal would
+surface only after eight attempts.
 
 The refusal is a ProviderError carrying the status and the provider's body whole, and it is not
-RetriesExhausted, which names a transient failure that used all its attempts (ledger ruling 4). The statuses
-below are the 4xx a provider sends for a refused call and the nearest neighbours of each member of the
-transient list: 407 and 410 around 408 and 409, 424 and 426 around 425, 428 and 431 around 429 (430 is
-unassigned, ruling 3), and 499 just below 5xx.
+RetriesExhausted, which names a transient failure that used all its attempts. The statuses below are the 4xx a
+provider sends for a refused call and the nearest neighbours of each member of the transient list: 407 and 410
+around 408 and 409, 424 and 426 around 425, 428 and 431 around 429 (430 is unassigned), and 499 just below 5xx.
 
 Answers come from the provider stub in tests/conftest.py. The clock is the external boundary for "at once":
 jsonrag.remote waits through its time module, which a test replaces to record each wait, so nothing waits.

@@ -1,8 +1,8 @@
-"""The transfer report after the FHIR rerun (generalization spec, Addendum 2, Behaviour 62; ticket criterion 14).
+"""The transfer report covers both FHIR runs: the first run's share, and the units limit raised for the second.
 
-No source gives the report's words. What is read is the markers the ticket names, in any case: the earlier share 18.4%, the
-limit the second run raised (said in words), and that the breadcrumb result on Postman is inconclusive. The two new shares and
-the counts are measured by the recorded runs and are not read; the reviewers read the rest.
+The report is free to choose its words. What is read is markers, in any case: the earlier share 18.4%, the limit the
+second run raised (said in words), and that the breadcrumb result on Postman is inconclusive. The two new shares and the
+counts are measured by the recorded runs and are not read.
 """
 
 import re

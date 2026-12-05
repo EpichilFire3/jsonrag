@@ -1,9 +1,8 @@
-# What transfers: the generalization report (requirements 29 to 33, 46 to 49)
+# What transfers: the generalization report
 
-Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question: does the derive command, tuned on seven
+Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question, the one the generalization spec asks (a working file, not in the repository): does the derive command, tuned on seven
 formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
-completely (FHIR, never seen by any rule or number)? It follows the spec `.epf3/spec/generalization.md` (body, requirements
-29 to 33, and Addendum 1, requirements 46 to 49). Every number below is quoted from a results file, from the ticket's
+completely (FHIR, never seen by any rule or number)? Every number below is quoted from a results file, from the ticket's
 ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned or re-derived to write this document, and the only run of a harness for it is the second, confirming run of the scripted FHIR test (see the FHIR section); no paid call
 was made (USD 0.00).
 
@@ -24,7 +23,7 @@ the breadcrumb result, and the drug questions). The first scripted result, 18.4%
 
 The SBOM, SARIF and CRD lines are #139's own measurements, not this ticket's: nothing on them was run, derived or re-run
 for this report. They are quoted from #139's done comment (`gh issue view 139`, merge 704d6bb of
-`feat/139-ship-postman-sbom-sarif-crd-mappings`) and its ledger, `/home/sahil/projects/json-rag/.epf3/implement/139.md`.
+`feat/139-ship-postman-sbom-sarif-crd-mappings`) and its ledger (a working file, not in the repository).
 Requirement 30's rule is "It passes when every answer is right", and each line is PASS by it.
 
 - The realdata tier at #139's final head 9dd32bd (`--realdata -m realdata` over the three realdata files of that ticket):
@@ -371,7 +370,7 @@ metaschemas and fix 854d8ee came with the merge.)
 Measured count: on 13 of 24 single OpenAPI 3.0 specs the rule picks the component schema; on the other 11 the best score
 is the path item's and the operation is at 98.4% to 99.8% of it. Nothing is tuned for the 13.
 
-The check, made here from `/home/sahil/projects/json-rag/.epf3/oneshot/epic-132.band/single_specs.tsv` (read only; 24
+The check, made here from the band's file `single_specs.tsv` (a working file, not committed; read only; 24
 lines, four columns: the file, the best score, the type that holds it, and the operation's share of that best score): 13
 lines name `Schema` as the best type and 11 name `PathItem`. On the 11 PathItem lines the operation's share runs from 0.9844
 (conjur) to 0.9977 (codesearch.debian.net), which is 98.4% to 99.8%; every one is at or above the 97% of requirement 46, so on
@@ -471,5 +470,5 @@ Times are measured on this machine's CPU, which was strained and shared: the hea
   `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`; and, from #153, the two reruns as
   `fhir-rerun-default-limit-*` and `fhir-rerun-raised-limit-*`, each a summary, a per-template and a per-question table). They hold
   ids, templates, counts and reasons; no collection text and no patient row.
-- Measurements for requirement 47: `.epf3/oneshot/epic-132.band/` (single_specs.tsv, out.json, window.json and their scripts), not
+- Measurements for requirement 47: the band's working files (single_specs.tsv, out.json, window.json and their scripts), not
   committed.

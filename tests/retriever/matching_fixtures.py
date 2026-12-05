@@ -1,5 +1,5 @@
-"""What the default matching tests share (core-promotion spec, requirements 7 to 15, 42, 47 and 48): the fake embedders, the
-hand document whose lists are known, and the experiment records' own list and user message for a document.
+"""What the default matching tests share: the fake embedders, the hand document whose lists are known, and the
+experiment records' own list and user message for a document.
 
 The embedder is the one external boundary. OrderEmbedder ranks operations in the order a test gives, so which results a
 list holds, and which of them fit, is known by hand. RecordingEmbedder keeps the texts another embedder was asked for.
@@ -213,7 +213,7 @@ def list_original_ids(paths):
 
 
 def write_original_views(graph):
-    """The pointer of every operation of the graph and the three texts P1 embedded for it."""
+    """The pointer of every operation of the graph and the three texts the retrieval experiment embedded for it."""
     builder = UnitText("multi-view", "none")
     return {
         unit.id.partition("#")[2]: builder.build(Segment(units=(unit.id,), leaf=None), graph)
@@ -222,7 +222,7 @@ def write_original_views(graph):
     }
 
 
-# The pairs P3 ran with: 8,000 tokens either way.
+# The pairs the agent experiment ran with: 8,000 tokens either way.
 CHOICES = (
     Choice(size_class="small", budget=8_000, rule="rank-greedy", is_fallback=False),
     Choice(size_class="large", budget=8_000, rule="equal-split", is_fallback=False),
@@ -230,13 +230,13 @@ CHOICES = (
 
 
 def build_original_list(graph, paths):
-    """P3's list for any query whose ranking is the GET operations of paths."""
+    """The agent experiment's list for any query whose ranking is the GET operations of paths."""
     ranking = list_original_ids(paths)
     return size_class_list(graph, CHOICES, lambda _query: ranking)
 
 
 class OneReplyModel:
-    """P3's model boundary: keeps the messages it was sent and answers with an empty plan."""
+    """The agent experiment's model boundary: keeps the messages it was sent and answers with an empty plan."""
 
     def __init__(self):
         self.messages = ()
@@ -258,8 +258,8 @@ class OneReplyModel:
 
 
 def write_original_message(graph, paths, cache_root):
-    """P3's implicit user message for QUERY over the ranking given, without its final `Task:` line and the blank line
-    before it."""
+    """The agent experiment's implicit user message for QUERY over the ranking given, without its final `Task:` line and
+    the blank line before it."""
     model = OneReplyModel()
     index = OperationIndex(graph, Embeddings(OrderEmbedder(paths), FileEmbeddingCache(cache_root)))
     run_agent_task(

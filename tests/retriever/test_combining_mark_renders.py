@@ -1,5 +1,4 @@
-"""A pass just under the 4,000-token cap is kept in a script with combining marks, as the experiment kept it (core-promotion
-spec, requirement 82).
+"""A pass just under the 4,000-token cap is kept in a script with combining marks, as the experiment kept it.
 
 The size estimate that abandons a pass early must not be above the real count. In these scripts a word is cut at its
 marks by anything that counts runs of letters, while o200k_base holds a letter and its marks in one token.

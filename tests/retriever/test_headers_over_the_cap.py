@@ -1,5 +1,5 @@
-"""A unit whose header line alone fills the 4,000-token cap has its header cut, in get, in expand and in a search hit
-(core-promotion spec, requirements 46, 76, 85 and 89).
+"""A unit whose header line alone fills the 4,000-token cap has its header cut, in get, in expand and in a search hit,
+so that no result is over the cap.
 
 An operation's header is its method and path. A path of n words of "hello" is n o200k_base tokens and a few. The cut header
 ends in a marker that gives the tokens cut; its layout is not specified, so the tests look for the number.

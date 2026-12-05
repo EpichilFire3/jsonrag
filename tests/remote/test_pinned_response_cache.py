@@ -1,15 +1,14 @@
-"""Resuming a paused stage 2b run from the response cache (.spec/p2-assembly-card.md, Failure 39 and Addendum 1
-Failure 45; ticket #64 criterion 6). A pause is a clean stop; rerunning the same command resumes it: calls
-already in the response cache are not sent again and cost nothing, so the logged cost rises only by the new
-calls. The cache keeps one entry per accepted reply, keyed by the endpoint and the full request body.
+"""Resuming a paused run of pinned calls from the response cache. A pause is a clean stop; rerunning the same
+command resumes it: calls already in the response cache are not sent again and cost nothing, so the logged cost
+rises only by the new calls. The cache keeps one entry per accepted reply, keyed by the endpoint and the full
+request body.
 
-A reply names the model and provider that served it (spec Verification: "Every 2b row names the model and
-provider that served it"), and a pinned call returns those, whether it was sent now or answered from the cache.
-The served-provider cases script a reply that reports a model and provider other than the pin's, so a client
-that returned the pin instead would fail them. A pinned call also returns the usage its reply reported (prompt
+A reply names the model and provider that served it, and a pinned call returns those, whether it was just sent or
+answered from the cache, so a result can always name the deployment behind it. The served-provider cases script a
+reply that reports a model and provider other than the pin's, so a client that returned the pin instead would fail
+them. A pinned call also returns the usage its reply reported (prompt
 tokens, completion tokens as its output tokens, reasoning tokens and cost; None where the reply reports none),
-and the cache keeps it, so a reply answered from the cache prices as it did when sent (Addendum 8
-requirement 72: the dry run's projection prices its largest output).
+and the cache keeps it, so a reply answered from the cache prices as it did when sent.
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory,
 as a second process would build them. The paused first run is arranged through the same pinned client: one
@@ -17,10 +16,10 @@ call answered and cached at USD 0.25, then a call whose eight attempts all fail,
 come from the provider stub in tests/conftest.py, scripted per attempt, and name the requested model and its
 pinned provider unless a case says otherwise. Costs are binary-exact.
 
-The A/A repeat's own cache key (Addendum 2 requirement 52; Addendum 1 requirement 45): a pinned client's call takes
-a tag that keeps a call repeating another's request apart in the cache. The repeat is sent as its own call and stored
-under a key of its own; the tag is never sent, so the repeat's request body is the anchor's byte for byte. The key is
-the endpoint, the full request body and the tag, and a resumed run answers the repeat from its key.
+An A/A repeat, the anchor call's own request sent a second time, has a cache key of its own: a pinned client's call
+takes a tag that keeps a call repeating another's request apart in the cache. The repeat is sent as its own call and
+stored under a key of its own; the tag is never sent, so the repeat's request body is the anchor's byte for byte. The
+key is the endpoint, the full request body and the tag, and a resumed run answers the repeat from its key.
 """
 
 import json

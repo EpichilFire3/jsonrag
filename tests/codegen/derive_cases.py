@@ -1,12 +1,12 @@
-"""Small metaschemas and sample documents for the derive command (generalization spec, Behaviour 1 to 10, Failure 34),
-and how a test writes them into a codegen test project.
+"""Small metaschemas and sample documents for the derive command, and how a test writes them into a codegen test
+project.
 
 The catalog is a made-up parts list: its parts are the members of a list, each a `partRecord`. Its two samples hold
 three parts each. Every code differs, so the code is the most distinct declared string of a part; each summary has four
 words and each label three, so the summaries are prose and the labels are not; no part holds 20 words of prose, so the
 catalog's parts get one short view. The long catalog is the same with 40-word summaries. Nothing here is a real format.
 
-A metaschema is passed to the derive command as an absolute path (ledger ruling).
+A metaschema is passed to the derive command as an absolute path.
 """
 
 import subprocess

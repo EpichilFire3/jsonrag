@@ -4,8 +4,7 @@ covered pointers attribute to that method and path. Under a pooled condition a h
 than the gold operation's never counts. A gold operation counts as retrieved when it, or an equivalent
 listed for it, is attributed by a hit, and the full-set measure counts a multi-operation query when
 every gold operation, or an equivalent, is attributed in the top k. A pointer under /components credits
-no operation but still counts for pointer recall (.spec/p1-harness-core.md, requirements 20 and 21;
-ticket criteria 1, 3, 4 and 5). Every hit is hand-built (requirement 31).
+no operation but still counts for pointer recall. Every hit is hand-built.
 
 Ranks are 1-based positions in the hit list. Recall at k is the share of a query's gold operations
 retrieved in the top k, and the reciprocal rank is one over the first rank that retrieves the gold
@@ -74,8 +73,8 @@ def test_query_without_a_gold_pointer_has_no_pointer_measure():
     assert result.pointer is None
 
 
-# Orchestrator ruling R13c: a covered pointer equal to, an ancestor of, or a descendant of the gold pointer
-# counts for pointer recall. Ancestry is by whole reference tokens, not by string prefix.
+# A covered pointer equal to, an ancestor of, or a descendant of the gold pointer counts for pointer recall.
+# Ancestry is by whole reference tokens, not by string prefix.
 
 
 @pytest.mark.parametrize(

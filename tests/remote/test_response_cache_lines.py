@@ -1,7 +1,7 @@
-"""The response cache as JSON Lines (P3 card Addendum 12, a QoL change under epic #97): a reply is appended to
-response_cache.jsonl as it is accepted; `pack` moves the cache's own replies into response_cache.jsonl.gz, P2's packed
-form, and removes the log; a cache reads its pack, its log and an older cache's one-file-per-reply entries; a seed is
-read and never written; a log line a crash cut short is dropped, and the next reply starts a line of its own."""
+"""The response cache as JSON Lines: a reply is appended to response_cache.jsonl as it is accepted; `pack` moves the
+cache's own replies into response_cache.jsonl.gz, the gzip form, and removes the log; a cache reads its pack, its log
+and an older cache's one-file-per-reply entries; a seed is read and never written; a log line a crash cut short is
+dropped, and the next reply starts a line of its own."""
 
 import gzip
 import json

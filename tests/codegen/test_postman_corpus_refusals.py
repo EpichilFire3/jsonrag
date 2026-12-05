@@ -1,10 +1,10 @@
-"""The real Postman collections against the Postman metaschema, in the real-data tier (generalization spec, behaviour 15
-to 17; ticket criteria 1 and 3).
+"""The real Postman collections against the Postman metaschema, in the real-data tier: which are refused, what a refusal
+lists, and that a refused collection builds with the fixes its refusal proposes.
 
-The class is one codegen writes for this test: the Postman metaschema of the generalization probes with the test
-project's own mapping, whose units are the collection's top-level items and which accepts any version. The metaschema
-and the 20 collections are read by absolute path from the main checkout and never copied into the repository. Every
-build passes the hash embedder and a temporary cache, so no model loads. These tests run only with --realdata.
+The class is one codegen writes for this test: the Postman metaschema with the test project's own mapping, whose units
+are the collection's top-level items and which accepts any version. The metaschema and the 20 collections are read by
+absolute path from the main checkout and never copied into the repository. Every build passes the hash embedder and a
+temporary cache, so no model loads. These tests run only with --realdata.
 """
 
 import json

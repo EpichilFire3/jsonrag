@@ -1,10 +1,10 @@
-"""What is too deep to walk is refused by name, never with a RecursionError (core-promotion spec, requirements 84 and 86).
+"""What is too deep to walk is refused by name, never with a RecursionError.
 
 A recursive walk takes at least one of Python's 1,000 stack frames a level. A chain of 1,000 schemas, each the items of the
 one before, is therefore too deep for every such walk, while its text is a few tokens a level. In CHAIN no operation
 refers to the chain, so the build, which renders the operations, does not walk it.
 
-A RecursionError of the caller's own embedder says nothing about the document and reaches the caller (requirement 35).
+A RecursionError of the caller's own embedder says nothing about the document and reaches the caller.
 """
 
 import json

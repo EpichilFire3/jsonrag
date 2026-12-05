@@ -2,7 +2,7 @@
 documents are module-level constants built at import time and a fixture cannot reach them there.
 
 Keys are sorted at every level, so an operation's minified text is the same whether or not the minifier
-sorts keys (ruling T13). The module is not a test module; pytest's default import mode puts this directory
+sorts keys. The module is not a test module; pytest's default import mode puts this directory
 on the import path for the test modules and the conftest.py beside it.
 """
 

@@ -1,5 +1,5 @@
-"""Declared links and aggregation over a set of two SBOM documents (generalization spec, Behaviour 23, 24, 26 and 27,
-Failure 38 and 41 on a set).
+"""Declared links and aggregation over a set of two SBOM documents: a link stays inside its own document, and an
+aggregate covers the units of every document.
 
 Both documents use the SBOM metaschema and mapping of linked_fixtures and are given as files, so each is named by its
 path as the caller gave it (`specs/apps.json`, `specs/libs.json`) and every id of the set is `<document>#<pointer>`.
@@ -12,7 +12,7 @@ path as the caller gave it (`specs/apps.json`, `specs/libs.json`) and every id o
     apps: curl depends on openssl; nginx on openssl and pkg:zlib, which only libs holds.
     libs: git depends on openssl and zlib.
 
-Both documents hold a component `pkg:openssl`. Behaviour 23 looks a value up in the link's own document, so each
+Both documents hold a component `pkg:openssl`. A link's value is looked up in the link's own document, so each
 document's dependents link to their own openssl only, and nginx's `pkg:zlib` names no unit of its document.
 """
 
@@ -88,7 +88,7 @@ def locate_link_diagnostics(retriever):
     ],
 )
 def test_links_of_a_set_take_and_name_units_as_document_and_pointer(sbom_set, arguments, expected):
-    # Behaviour 24 on a set; Behaviour 23 "The value is looked up in the link's own document": one openssl each.
+    # A value is looked up in the link's own document, so the dependents of one openssl are not the other's.
     assert list_hits(sbom_set.search(**arguments)) == sorted(expected)
 
 
@@ -105,7 +105,7 @@ def test_value_naming_a_unit_only_the_other_document_holds_is_no_edge(sbom_set, 
 
 
 def test_value_naming_a_unit_only_the_other_document_holds_is_a_diagnostic_of_its_document(sbom_set):
-    # Failure 38: a value that names no unit is a diagnostic with its pointer; apps' /dependencies/1 holds pkg:zlib.
+    # A value that names no unit is a diagnostic with its pointer; apps' /dependencies/1 holds pkg:zlib.
     assert locate_link_diagnostics(sbom_set) == {(APPS, "/dependencies/1")}
 
 
@@ -130,14 +130,14 @@ def test_pointer_inside_a_unit_of_a_set_stands_for_that_unit(sbom_set, arguments
     ],
 )
 def test_link_pointer_with_no_document_name_states_the_form(sbom_set, argument, pointer):
-    # Failure 41: "a pointer with no document name raises an error that states the form `<document>#<pointer>`".
+    # A plain pointer does not say which document it is in, so the error states the form `<document>#<pointer>`.
     with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
         sbom_set.search(**{argument: pointer})
 
 
 @pytest.mark.parametrize("argument", ["links_to", "linked_from"])
 def test_link_pointer_of_a_document_the_set_does_not_hold_names_the_closest(sbom_set, argument):
-    # Failure 41: "A name the set does not hold raises an error with the five closest names"; the set holds two.
+    # A name the set does not hold raises an error with the five closest names; the set holds two.
     with pytest.raises(ValueError) as refusal:
         sbom_set.search(**{argument: "specs/app.json#/components/0"})
     assert APPS in str(refusal.value)
@@ -145,7 +145,7 @@ def test_link_pointer_of_a_document_the_set_does_not_hold_names_the_closest(sbom
 
 @pytest.mark.parametrize("argument", ["links_to", "linked_from"])
 def test_link_pointer_naming_no_node_of_a_held_document_raises_the_error_of_get(sbom_set, argument):
-    # Failure 41: one that names no node raises the error `get` raises, so get on the set is the oracle.
+    # A pointer that names no node raises the error `get` raises, so get on the set is the oracle.
     pointer = f"{APPS}#/components/9"
     with pytest.raises(ValueError, match=r"\S") as from_get:
         sbom_set.get(pointer)

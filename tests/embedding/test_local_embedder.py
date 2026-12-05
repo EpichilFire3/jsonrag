@@ -1,11 +1,10 @@
 """The local embedder: one vector per text from bge-small-en-v1.5 at a pinned revision on the CPU
-provider, its input limit, token counts in the model's own tokenizer, and truncation by the model
-(.spec/p1-harness-core.md, requirements 14, 15, 17 and 43).
+provider, its input limit, token counts in the model's own tokenizer, and truncation by the model.
 
 Every token count is hand-derived from the model's WordPiece tokenizer: [CLS] and [SEP] add two
 tokens to every text, whitespace and punctuation split words, and "hello" and "world" are one token
 each. Neither input mode adds a prefix, so a text counts the same in both. The input limit is the
-512 tokens at which requirement 17 reports bge-small-en-v1.5 truncating W-GURU operation segments.
+512 tokens at which bge-small-en-v1.5 truncates a text.
 A pinned revision is a 40-hex commit id, because a branch or tag can move.
 """
 
@@ -23,7 +22,7 @@ BGE_SMALL_PINNED_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 INPUT_LIMIT = 512
 COMMIT_REVISION = re.compile(r"[0-9a-f]{40}")
 
-# Requirement 15's bound for two embeddings of the same input to count as the same vector.
+# The lowest cosine at which two embeddings of the same input count as the same vector.
 SAME_VECTOR_COSINE = 0.999
 
 # 600 one-token words: 602 tokens with the two special tokens, 90 over the input limit.

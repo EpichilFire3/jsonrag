@@ -1,6 +1,5 @@
 """The frozen tier is at version 1.0, the provisional contracts stay provisional, and the rule for a
-breaking change after the freeze is written where contract changes are made
-(.spec/p1-harness-core.md, requirements 11 and 12; ticket PHC-08 criteria 1, 4 and 5)."""
+breaking change after the freeze is written where contract changes are made."""
 
 from pathlib import Path
 
@@ -20,8 +19,8 @@ PROVISIONAL_CONTRACTS = [
 
 
 def states_the_breaking_change_rule(text):
-    """Whether the text names a major version bump and a note: the spec's rule is only that a breaking
-    change requires a major version bump with a note."""
+    """Whether the text names a major version bump and a note: the rule is only that a breaking change
+    requires a major version bump with a note."""
     lowered = text.lower()
     return all(word in lowered for word in ("major", "bump", "note"))
 

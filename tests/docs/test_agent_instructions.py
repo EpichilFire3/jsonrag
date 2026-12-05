@@ -1,7 +1,8 @@
-"""The repository's instructions for agents, CLAUDE.md, say that the recall parity file runs once before each merge into main
-(generalization spec, Addendum 2, Behaviour 64; ticket criterion 1).
+"""The repository's instructions for agents, CLAUDE.md, say that the recall parity file runs once before each
+merge into main.
 
-No source gives the words. What is read is the file the ticket names and the branch, in one line or list item, any case.
+The instructions are free to choose their words. What is read is the file's name, the branch, and the words once,
+before and merge, all in one paragraph or list item, in any case.
 """
 
 import re

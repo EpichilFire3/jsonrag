@@ -1,6 +1,5 @@
-"""The exported schema of the validation module's contracts (CoercionDiagnostic is one) agrees with the code
-(core-promotion spec, requirement 5: each coercion is a diagnostic; the product's schemas are committed beside the
-others and checked for drift, as the mapping's are)."""
+"""The exported schema of the validation module's contracts (CoercionDiagnostic is one) agrees with the code. The
+schemas are committed files, so a contract changed without a new export fails here."""
 
 from jsonrag import contracts as product_contracts
 from jsonrag import validation

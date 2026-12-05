@@ -1,5 +1,5 @@
-"""Each datatype vocabulary is inlined in the search tool's JSON Schema, or not, by its own size (core-promotion spec,
-requirement 63): one over 20 values leaves the other's enum in place, and the schema still accepts its datatypes.
+"""Each datatype vocabulary is inlined in the search tool's JSON Schema, or not, by its own size: one over 20 values
+leaves the other's enum in place, and the schema still accepts its datatypes.
 
 Every field of Item has a format or is a plain integer, so `array`, `boolean` and `object` can only come from the
 metaschema. `string` and `integer` are datatypes of both vocabularies.

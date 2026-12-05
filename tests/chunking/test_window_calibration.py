@@ -1,9 +1,8 @@
 """The window size W of window-512 is the largest multiple of 32 for which at most 5 percent of the corpus's
 windows exceed the model limit of bge-small-en-v1.5, 512 tokens, and the calibration returns W with the
-measured share (.spec/p1-retrieval-build.md, Behaviour 3; ticket criterion 1). The calibration counts
-through the embedder, the repo's one definition of the model limit: its input_limit, and its count_tokens
-for a document-side input, special tokens included (orchestrator ruling R18b). Without documents there is
-no share to measure, and the calibration refuses.
+measured share. The calibration counts through the embedder, the repo's one definition of the model limit:
+its input_limit, and its count_tokens for a document-side input, special tokens included. Without documents
+there is no share to measure, and the calibration refuses.
 
 The embedder is the local bge-small-en-v1.5 at its pinned revision on the CPU provider, tests/conftest.py's
 bge_small. Its input limit is 512, and it counts a text as its WordPiece tokens plus [CLS] and [SEP], each

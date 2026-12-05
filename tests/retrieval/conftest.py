@@ -1,11 +1,11 @@
-"""Shared harness for the P1 retriever tests (.spec/p1-retrieval-build.md, Behaviour 6 and 8).
+"""Shared harness for the tests of the four retrievers the retrieval experiment compares.
 
 The dense retriever's one external boundary is the embedder contract, so the embedders are the only
 fakes: the table embedder below, and tests/conftest.py's hash embedder for open text. The four
-retrievers are the card's levels, each built fresh through p1_retrieval.retrievers.build_retriever.
+retrievers are the experiment's levels, each built fresh through p1_retrieval.retrievers.build_retriever.
 
 Every test in this directory runs behind tests/conftest.py's shared network guard: the tests call
-no hosted endpoint (ticket criterion 10).
+no hosted endpoint.
 """
 
 from types import SimpleNamespace
@@ -61,7 +61,7 @@ def table_embedder():
 
 @pytest.fixture(params=RETRIEVER_LEVELS, ids=list(RETRIEVER_LEVELS))
 def retriever_level(request):
-    """Each of the card's four retriever levels. A test that needs a literal per level overrides this
+    """Each of the experiment's four retriever levels. A test that needs a literal per level overrides this
     by parametrising retriever_level itself."""
     return request.param
 

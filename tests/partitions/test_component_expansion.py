@@ -1,13 +1,12 @@
 """The operation+component partition expands component hits: when the ranked list reaches a component
 segment, the operations referencing that component enter the result list in its place, ordered by their own
 score and skipping operations already listed, taking rank slots up to k, and their tokens count as injected
-tokens (.spec/p1-retrieval-build.md, Behaviour 3; ticket criteria 4, 5 and 6; orchestrator rulings R3 and
-R22d).
+tokens.
 
 Only operations inside the candidate set (the query's scope, less what its filters exclude) enter; those the
 ranking does not score follow the scored ones in document order; a component never yields a result of its
 own, whether or not any operation references it. An operation already listed takes no second slot when its
-own rank comes (ruling T4). The result list is positions into the segments, read back here as each listed
+own rank comes. The result list is positions into the segments, read back here as each listed
 segment's units.
 
 The expansion document has three operations referencing Pet (a, b and c), one referencing nothing (e), and
@@ -16,9 +15,9 @@ rank 2 brings in c (.7) then b (.5), a being listed already; Pet takes no slot; 
 are listed when their own ranks come. So the list is a, c, b, e, cut at k.
 
 Injected tokens are counted over each listed segment's hit text, an operation's subtree as minified JSON
-with its $refs left as pointers (R22a, project_hits). The expansion document is ASCII with its keys sorted at
+with its $refs left as pointers (project_hits). The expansion document is ASCII with its keys sorted at
 every level and no inherited values, so each operation's text is the literal below whatever the minifier's
-key order (ruling T13).
+key order.
 """
 
 import pytest

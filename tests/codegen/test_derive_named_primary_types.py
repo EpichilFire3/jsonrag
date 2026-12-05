@@ -1,5 +1,5 @@
-"""The derive command's option that names the primary unit type (generalization spec, Addendum 2, Behaviour 56, Failure 68;
-ticket criterion 8).
+"""The derive command's option that names the primary unit types: the named candidates replace the rule's picks, and an
+unknown, ambiguous or repeated name stops the command with the candidates listed.
 
 The small cases are those of test_derive_unit_types.py, whose picks without the option that file states: the noted book's
 rule picks `note`, the report's `finding` and then `check`. The OpenAPI spec is written here: three operations of a few
@@ -135,8 +135,8 @@ def test_name_of_no_candidate_stops_the_command_listing_the_candidates(project, 
 
 
 def test_candidate_named_twice_stops_the_command_naming_it(project, no_hosted_endpoint):
-    # Criterion 8: "an unknown, ambiguous or repeated name stops the command with the candidates listed". The noted
-    # book's candidates are `chapter` and `note`; `chapter` is the one named twice.
+    # A repeated name stops the command with the candidates listed, as an unknown one does. The noted book's candidates
+    # are `chapter` and `note`; `chapter` is the one named twice.
     message = refuse_named(project, NOTED_BOOK, "chapter", "chapter")
     assert [name for name in ("chapter", "note") if not re.search(rf"\b{name}\b", message)] == []
 

@@ -1,16 +1,14 @@
 """The filter applies the extracted filter first, to compute the candidate set the retriever ranks: a
 segment or chunk stays when any operation its covered pointers attribute to passes the filter, and one
-that attributes to no operation is never excluded (.spec/p1-retrieval-build.md, Behaviour 7; orchestrator
-ruling R2; ticket criteria 1, 2, 4, 5 and 6). Selection.candidates are hit indices; the spec states no
-order for them, so they are compared sorted.
+that attributes to no operation is never excluded. Selection.candidates are hit indices in no promised
+order, so they are compared sorted.
 
 The segment and window scopes are laid out in conftest.py. In every case below some candidate that
 attributes to an operation passes, so no query reruns and the candidate set is the filtered one.
 
-Criterion 4 reads "operations whose path contains it": a fragment from the middle or the end of a path
-selects that path's operations, matched at whole path segments (R11c). Terms of different kinds in one
-query form one filter a candidate must meet whole (p1_retrieval.constraints.admits: "meets every
-constraint").
+A path fragment selects the operations whose path contains it: a fragment from the middle or the end of a
+path selects that path's operations, matched at whole path segments. Terms of different kinds in one query
+form one filter a candidate must meet whole (p1_retrieval.constraints.admits: "meets every constraint").
 """
 
 import pytest

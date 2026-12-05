@@ -1,7 +1,6 @@
-"""The tool specs a retriever emits: the preset, the reply reader, the two sets and what their JSON Schemas inline
-(core-promotion spec, requirements 25, 26, 40, 50, 58, 62, 63, 69 and 70).
+"""The tool specs a retriever emits: the preset, the reply reader, the two sets and what their JSON Schemas inline.
 
-No source says where in a schema an enum sits, so the tests read every enum of a spec and compare the values.
+The tests do not pin where in a schema an enum sits: they read every enum of a tool spec and compare the values.
 """
 
 import dataclasses

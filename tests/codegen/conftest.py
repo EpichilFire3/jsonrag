@@ -1,5 +1,5 @@
 """Small projects for codegen to read: an adapter manifest, a local metaschema and a hand-written mapping, all
-about a recipe book, so nothing in them is an OpenAPI fact (core-promotion spec, requirements 1 and 27).
+about a recipe book, so nothing in them is an OpenAPI fact.
 
 A project lives in its own directory under the test's temporary directory, and the adapter modules a manifest
 names live in another, so "codegen writes nothing" is checked by comparing every file of the project before and

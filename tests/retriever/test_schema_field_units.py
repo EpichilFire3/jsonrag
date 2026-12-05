@@ -1,5 +1,5 @@
-"""The fields of a component schema that nothing else uses are units (generalization spec, Behaviour 22), observed through
-the CRD mapping the package ships and a retriever's public calls.
+"""The fields of a component schema that nothing else uses are units, observed through the CRD mapping the package
+ships and a retriever's public calls.
 
 A field is a schema reached from the component schema's root, the root left out, through properties, items and
 additionalProperties. It is a unit when it has a description; when no field above it and none below it has one; or when
@@ -8,8 +8,8 @@ field's own keywords and its children's names; `get` on its pointer gives the wh
 unit is ranked by holds the same; it is read at the Embedder boundary, from the texts a recording hash embedder gets.
 
 The CRDs here are written by hand, a few fields each, and the retriever class is bound to a minimal metaschema written
-here (ledger ruling). The described schema has exactly ten field units, so a top 10 restricted to the field type holds all
-of them; the schema without descriptions has seven fields.
+here. The described schema has exactly ten field units, so a top 10 restricted to the field type holds all of them; the
+schema without descriptions has seven fields.
 """
 
 import json

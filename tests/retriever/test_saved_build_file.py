@@ -1,9 +1,8 @@
-"""The file `save` writes: its parts, its manifest, and what it leaves at the target when it is stopped or refused (MVP
-spec, Behaviour 18, 19 and 21, Addendum 1 requirement 52, Addendum 5 requirement 66, Failure 44).
+"""The file `save` writes: its parts, its manifest, and what it leaves at the target when it is stopped or refused.
 
-The layout of the parts is the one the module docstring of `jsonrag.saved_build` fixes, since the spec leaves it to the
-build. A stopped save is a real one: a child process whose files may not grow past 64 KiB saves a build of over 200 KB,
-so the system stops the write in the middle, either by killing the process or by failing the write.
+The layout of the parts is the one the module docstring of `jsonrag.saved_build` fixes. A stopped save is a
+real one: a child process whose files may not grow past 64 KiB saves a build of over 200 KB, so the system stops the
+write in the middle, either by killing the process or by failing the write.
 """
 
 import io
@@ -194,7 +193,7 @@ def test_manifest_records_the_name_and_sha256_of_each_document_in_order(specs, t
 
 
 def test_manifest_records_the_sha256_of_a_document_given_as_text(pets):
-    # The spec does not say how a document given alone as text is named.
+    # A document given alone as text has no file name, so only its hash is compared.
     assert [record["sha256"] for record in read_manifest(pets.path)["documents"]] == [hash_bytes(PETS_TEXT.encode())]
 
 
@@ -216,7 +215,7 @@ def test_manifest_records_the_default_arguments_of_the_build(pets):
         pytest.param("max_bytes", 1_000_000, id="byte-limit"),
         pytest.param("max_depth", 50, id="depth-limit"),
         pytest.param("max_aliases", 7, id="alias-limit"),
-        # Addendum 1, Verification: "A saved build made with a raised `max_units` records that value in its manifest."
+        # Above the default of 13,524: the manifest records the raised value.
         pytest.param("max_units", 20_000, id="raised-units-limit"),
     ],
 )
@@ -226,7 +225,7 @@ def test_manifest_records_the_argument_the_build_was_given(tmp_path, argument, v
 
 
 def test_manifest_records_the_approved_fixes(specs, tmp_path):
-    # No boolean converts from "maybe", so the refusal proposes a fix (generalization spec, Behaviour 16).
+    # No boolean converts from "maybe", so the refusal proposes a fix.
     document = describe("Pets", "/pets", "adoption desk")
     document["paths"]["/pets"]["get"]["deprecated"] = "maybe"
     documents = [write_document("pets.json", document)]

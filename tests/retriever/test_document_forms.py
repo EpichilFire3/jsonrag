@@ -1,5 +1,4 @@
-"""The forms a document arrives in, and the documents that build as written (core-promotion spec, requirements 4, 61, 68
-and 73).
+"""The forms a document arrives in, and the documents that build as written.
 
 A path names a JSON or YAML file; a str or bytes is the document's own text and never a path.
 """

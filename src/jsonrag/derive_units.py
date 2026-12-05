@@ -1,9 +1,9 @@
 """The unit rule of the derive command: which objects of the samples are units, of what type, and the path that selects
-each type. Requirements 3 to 5 of the generalization spec; the metaschema decides the places and forms (`places`), the
+each type. The metaschema decides the places and forms (`places`), the
 samples decide which are units.
 
 The four numbers of the rule (the 90% band, the 10% floor, the sibling band and the split halves) are tuned on the
-seven formats of the spec's table and on no other.
+seven formats of the transfer report and on no other.
 """
 
 import re
@@ -272,7 +272,7 @@ def _list_candidates(
 
 
 def _pick(types: list[_Type], samples: Sequence[Sample]) -> tuple[list[_Type], list[Repetition]]:
-    """The primary types, by the spec's rule: the best score, or among those within BAND of it the most numerous list
+    """The primary types: the best score, or among those within BAND of it the most numerous list
     or map member, unless the best is one that sibling keys declare; then the samples they leave unexplained again.
     With the candidates of each repetition."""
     picked: list[_Type] = []

@@ -1,9 +1,8 @@
 """No measured tool has a filter named `query`, which is the find tool's own argument: a mapping that declares one is refused
-when it is loaded, and the derive command never writes one (generalization spec, Addendum 2, Failure 70; ticket criterion
-12).
+when it is loaded, and the derive command never writes one.
 
-A closed key called `query` gives an argument with its type's name in front, as two places that share a key do. How the two
-are joined the spec does not say, so the argument is read for its start and its end.
+A closed key called `query` gives an argument with its type's name in front, as two places that share a key do. How the
+two are joined does not matter, so the argument is read for its start and its end.
 """
 
 import copy

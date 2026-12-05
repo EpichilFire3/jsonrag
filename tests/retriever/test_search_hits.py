@@ -1,8 +1,7 @@
-"""A search hit is a pruned tree of at most 4,000 tokens: the routes to its matches first, then what the matches hold
-(core-promotion spec, requirements 21, 56, 67 and 71).
+"""A search hit is a pruned tree of at most 4,000 tokens: the routes to its matches first, then what the matches hold.
 
-The spec gives neither the count of elided siblings nor the marker of a cut string a layout, so the tests look for the
-number. A text of n words of "hello" is n o200k_base tokens.
+The tests pin no layout for the count of elided siblings or for the marker of a cut string; they look for the number
+alone. A text of n words of "hello" is n o200k_base tokens.
 """
 
 import json

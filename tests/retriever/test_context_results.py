@@ -1,6 +1,6 @@
-"""What a Context holds (core-promotion spec, requirements 12, 37 and 48): the prompt text and its o200k_base token count,
-and per result its pointers, display name, rank score, rendered text and that text's token count, JSON value, reference
-stubs, and whether it was pruned or became a one-line stub.
+"""What a Context holds: the prompt text and its o200k_base token count, and per result its pointers, display name, rank
+score, rendered text and that text's token count, JSON value, reference stubs, and whether it was pruned or became a
+one-line stub.
 
 The rank scores are checked in test_hybrid_scores.py and the pruned result in test_matching_parity.py. A text of n words of
 "hello" is n o200k_base tokens, so of the three long operations two fit 8,000 tokens and the third is a stub.

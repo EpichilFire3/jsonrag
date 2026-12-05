@@ -1,5 +1,4 @@
-"""Direct search by keyword: what matches, which unit a match belongs to, and the order and number of the hits
-(core-promotion spec, requirements 9, 16, 17, 20, 21, 37, 40, 49, 51, 52, 55 and 67).
+"""Direct search by keyword: what matches, which unit a match belongs to, and the order and number of the hits.
 
 In SHOP the word "refund" is in three descriptions: with "policy" in two words, alone in two words, and alone in 31. The
 three operations are in a different order in the document, by relevance and by display name.

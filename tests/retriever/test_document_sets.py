@@ -1,6 +1,5 @@
 """A retriever built from a set of documents: one index and one ranking, every result, hit and diagnostic carrying its
-document's name as `<document>#<pointer>`, the set's card, and the documents a recognising class skips (generalization
-spec, Behaviour 13 and 14).
+document's name as `<document>#<pointer>`, the set's card, and the documents a recognising class skips.
 
 A document's name is its path as the caller gave it, with its position for a document of a stream; text is named by its
 position in the list. Every file is given as `specs/<name>`, relative to the test's directory.
@@ -145,7 +144,7 @@ def test_document_of_a_stream_is_named_by_its_path_and_position(specs):
         describe("Orders", "/orders", "shipping desk"),
     )
     hits = OpenAPI30Retriever(stream).search("desk")
-    # The spec says a stream's document is named by its position, not whether counting starts at 0 or at 1: accept both.
+    # A stream's document is named by its position; whether counting starts at 0 or at 1 is left free, so accept both.
     assert {hit.pointer for hit in hits} in (
         {"specs/pair.yaml[0]#/paths/~1pets/get", "specs/pair.yaml[1]#/paths/~1orders/get"},
         {"specs/pair.yaml[1]#/paths/~1pets/get", "specs/pair.yaml[2]#/paths/~1orders/get"},
@@ -213,7 +212,7 @@ def test_stream_lists_its_documents_of_another_kind_as_skipped(specs, pets_retri
         describe_kind("Pets", "Stores", "/stores", "adoption fair"),
     )
     retriever = pets_retriever(stream)
-    # The spec says a stream's document is named by its position, not whether counting starts at 0 or at 1: accept both.
+    # A stream's document is named by its position; whether counting starts at 0 or at 1 is left free, so accept both.
     assert set(retriever.skipped) in (
         {SkippedDocument(name="specs/install.yaml[1]", found="Orders")},
         {SkippedDocument(name="specs/install.yaml[2]", found="Orders")},
@@ -241,7 +240,7 @@ def test_set_card_gives_the_number_of_documents(specs):
 def test_set_card_has_a_line_for_each_document(specs):
     card = OpenAPI30Retriever(write_four()).card
     lines = card.splitlines()
-    # The spec does not say what a document's line holds, so a line holding the document's name or its title counts.
+    # What a document's line holds is left free, so a line holding the document's name or its title counts.
     names_and_titles = [(f"specs/{name}", title) for name, title, _path in FOUR]
     without_a_line = [
         name for name, title in names_and_titles if not any(name in line or title in line for line in lines)
@@ -282,10 +281,10 @@ def test_size_rule_counts_primary_units_over_the_set(specs):
     embedder = OrderEmbedder(["/second"])
     alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
     together = OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
-    # Behaviour 13: the size rule counts 120 primary units over the set, not the 60 of either document. Under the
-    # rule for few units the top result keeps its whole render (1,000 tokens of reference); under the rule for many
-    # units it gets an equal share of the 8,000-token list (800 tokens), so the 1,000-token reference is not shown
-    # whole. The spec states no marker for a reference cut by the share, so only the reference's text is observed.
+    # The size rule counts 120 primary units over the set, not the 60 of either document. Under the rule for few units
+    # the top result keeps its whole render (1,000 tokens of reference); under the rule for many units it gets an equal
+    # share of the 8,000-token list (800 tokens), so the 1,000-token reference is not shown whole. How a reference cut
+    # by the share is marked is left free, so only the reference's text is observed.
     assert (alone.pointers[0], hello(1000) in alone.text) == ("/paths/~1second/get", True)
     assert (together.pointers[0], hello(1000) in together.text) == ("specs/second.json#/paths/~1second/get", False)
 
@@ -327,7 +326,7 @@ def test_reference_left_closed_by_get_names_its_document_and_is_taken_back(specs
     retriever = OpenAPI30Retriever(documents)
     result = retriever.get("specs/folders.json#/paths/~1folders/get")
     marker = "specs/folders.json#/components/schemas/Record"
-    # Behaviour 13: a reference of a set's result is `<document>#<pointer>`, as a call that takes a pointer takes it.
+    # A reference of a set's result is `<document>#<pointer>`, as a call that takes a pointer takes it.
     assert (result.stubs, marker in result.text, give_back(retriever, marker)) == ((marker,), True, (marker, False))
 
 

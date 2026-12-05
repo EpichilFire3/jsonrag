@@ -1,5 +1,5 @@
-"""A JSONPath is evaluated over the reference-transparent view, and its matches are pointers into the document
-(core-promotion spec, requirements 18, 64 and 65, with requirement 8's revisit rule).
+"""A JSONPath is evaluated over the reference-transparent view, and its matches are pointers into the document. A path
+that leads back into a reference target it is already inside selects nothing there, so a reference cycle ends.
 
 Dog references Owner, and Owner references Dog. Two responses of one operation reference Dog.
 """

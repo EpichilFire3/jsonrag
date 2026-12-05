@@ -1,6 +1,6 @@
 """Counting the tokens of a large batch in one call holds memory bounded by its batch and returns one
-count per text (ticket #35, PRB-12: 224,017 W-GURU leaf texts counted in one call ran a 7 GB machine
-out of memory).
+count per text. A count that held every encoding ran a 7 GB machine out of memory on the 224,017 leaf
+texts of one real workload, W-GURU.
 
 The count runs in a child interpreter, so a count that holds every encoding at once costs the child,
 not the test session, and its peak is the child's alone. The child builds bge-small-en-v1.5 at the
@@ -11,10 +11,8 @@ resident set just before the call, with the counts.
 The batch is 50,000 texts of 200 one-token words, 202 tokens each with [CLS] and [SEP]: 10,100,000
 tokens. Holding every encoding at once keeps all of them alive, at least 32 bytes each in ids, masks
 and offsets before any token string, over 300 MB. One batch of up to about a thousand such texts is a
-few tens of MB. The ticket gives no number for the bound, only that the count "should hold memory
-bounded by its batch, as embedding already does", so the budget of 128 MiB sits between the two: a
-count that holds every encoding exceeds it, and one that holds a batch of up to about a thousand
-texts stays under it. The texts are one string repeated, so the input list itself is 400 KB and lies
+few tens of MB. The budget of 128 MiB sits between the two: a count that holds every encoding exceeds
+it, and one that holds a batch of up to about a thousand texts stays under it. The texts are one string repeated, so the input list itself is 400 KB and lies
 under the resident set before the call.
 """
 

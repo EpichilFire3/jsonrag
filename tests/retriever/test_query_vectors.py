@@ -1,5 +1,5 @@
 """A query's vector is read from the vector cache but never written to it, and the last 256 distinct queries are kept in
-memory (core-promotion spec, requirement 80).
+memory.
 
 What reaches the embedder is read from a recording embedder, the external boundary.
 """

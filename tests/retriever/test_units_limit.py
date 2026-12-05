@@ -1,5 +1,5 @@
-"""The units limit of a build, `max_units`, and the total byte limit of a YAML stream (generalization spec, Addendum 2,
-Behaviour 57 and 58, Failure 69; ticket criteria 9 and 10).
+"""The units limit of a build, `max_units`, which each document is held to, and the total byte limit of a YAML stream,
+four times the limit of one document.
 
 The documents of the units limit are SBOMs under the metaschema and mapping of linked_fixtures with no dependency entries,
 so a document has as many units as it has components. A stream's documents are small OpenAPI ones, padded with spaces, which

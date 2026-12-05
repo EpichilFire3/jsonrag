@@ -1,11 +1,11 @@
-"""The repository's licences: LICENSE, NOTICE, LICENSES, REUSE.toml, the licence files the package metadata names, and the
-committed texts about them (mvp spec, Behaviour 30, 31, 32 and 35, and Addendum 1 requirement 50; ticket criteria 1 to 8).
+"""The repository's licences: LICENSE, NOTICE, LICENSES, REUSE.toml, the licence files the package metadata names, and
+the committed texts about them.
 
 The MIT text is written out below from its published form. REUSE.toml is read by its published format (reuse.software,
 version 3.3): an annotation's path is a glob or a list of globs, `*` stops at a slash and `**` does not, and the last
-annotation that matches a file decides its licence. No source gives the words of the notice or of the corpus README's
-paragraph, so what is read there is the words the ticket names, in any case. The licence field of the package metadata is
-tests/contracts/test_package_licence.py's.
+annotation that matches a file decides its licence. The notice and the corpus README's paragraph are free to choose
+their sentences, so what is read there is the words and names that carry the terms, in any case. The licence field of
+the package metadata is tests/contracts/test_package_licence.py's.
 """
 
 import re
@@ -36,9 +36,9 @@ MIT_BODY = (
     "IN THE SOFTWARE."
 )
 
-# The licence is said to be open: "not yet chosen", "not chosen", "chosen yet" and "none granted", in the wording of the
-# five stale texts ("no licence chosen yet", "has not chosen a licence", "until it does, no licence is granted", "Not
-# chosen yet"). "no licence" alone is not read: the corpus records say it of other projects' documents.
+# The licence is said to be open: "not yet chosen", "not chosen", "chosen yet" and "none granted", in wordings such as
+# "no licence chosen yet", "has not chosen a licence", "until it does, no licence is granted" and "Not chosen yet".
+# "no licence" alone is not read: the corpus records say it of other projects' documents.
 NOT_CHOSEN = (
     r"licen[cs]e\b[^.]{0,80}\b(not (yet )?(been )?(chosen|decided)|yet to be chosen|none (yet )?granted)\b"
     r"|\bno licen[cs]e (yet|chosen|is chosen|has been chosen)\b"
@@ -181,8 +181,8 @@ def test_reuse_file_puts_each_kind_of_file_under_its_licence(directory, suffix, 
     ],
 )
 def test_reuse_file_puts_each_kind_of_experiment_file_under_its_licence(suffixes, licence):
-    """The code is under MIT; the records beside it are under CC BY 4.0 (mvp spec, Behaviour 30). The three phase 0
-    cards are reserved instead (Addendum 6, requirement 68) and are checked apart."""
+    """The code is under MIT; the records beside it are under CC BY 4.0. The three phase 0 cards are reserved instead
+    and are checked apart."""
     annotations = read_annotations()
     files = [
         path
@@ -195,8 +195,8 @@ def test_reuse_file_puts_each_kind_of_experiment_file_under_its_licence(suffixes
 
 
 def test_reuse_file_puts_the_three_phase_0_cards_under_the_drafts_reservation():
-    """Requirement 68 (spec mvp, Addendum 6): the cards of P0-embed-screen, P0-llm-screen and P0-llm-frontier get the
-    four paper drafts' LicenseRef- licence, and none is under CC BY 4.0."""
+    """The cards of P0-embed-screen, P0-llm-screen and P0-llm-frontier get the four paper drafts' LicenseRef- licence,
+    and none is under CC BY 4.0."""
     annotations = read_annotations()
     drafts = find_licences("docs/research/json-rag/paper.md", annotations)
     assert [licence.startswith("LicenseRef-") for licence in drafts] == [True], drafts
@@ -205,8 +205,8 @@ def test_reuse_file_puts_the_three_phase_0_cards_under_the_drafts_reservation():
 
 
 def test_reuse_file_leaves_the_other_phase_0_records_under_cc_by_or_mit():
-    """Requirement 68 (spec mvp, Addendum 6): the other records of the three experiments stay under CC BY 4.0 or MIT;
-    a verdict.md or README.md of P0-embed-screen is under CC BY 4.0."""
+    """Only the cards are reserved: the other records of the three experiments are under CC BY 4.0 or MIT, and a
+    verdict.md or README.md of P0-embed-screen is under CC BY 4.0."""
     annotations = read_annotations()
     prefixes = tuple(f"experiments/phase_0/{name}/" for name in PHASE_0)
     files = [path for path in list_tracked_files() if path.startswith(prefixes) and path not in CARDS]
@@ -237,8 +237,8 @@ def test_reuse_file_puts_every_annotation_file_under_cc_by_4_0():
 
 
 def test_reuse_file_puts_the_four_paper_drafts_under_one_reservation():
-    """Requirement 64: paper.md, claims.md, matrix.md and experiments.md are reserved, none under CC BY 4.0. All rights
-    reserved is no SPDX licence: REUSE's name for such terms starts with LicenseRef-."""
+    """paper.md, claims.md, matrix.md and experiments.md are reserved, none under CC BY 4.0. All rights reserved is no
+    SPDX licence: REUSE's name for such terms starts with LicenseRef-."""
     annotations = read_annotations()
     drafts = ("paper.md", "claims.md", "matrix.md", "experiments.md")
     found = {name: find_licences(f"docs/research/json-rag/{name}", annotations) for name in drafts}
@@ -314,14 +314,14 @@ def test_notice_names_each_of_the_four_paper_drafts(draft):
 
 @pytest.mark.parametrize("name", PHASE_0)
 def test_notice_names_each_of_the_three_phase_0_cards(name):
-    """Requirement 68 (spec mvp, Addendum 6): the notice file names the three cards that are reserved."""
+    """The cards are reserved, so the notice file names each of the three."""
     near = rf"{name}.{{0,300}}\bcards?\b|\bcards?\b.{{0,300}}{name}"
     assert re.search(near, read_collapsed(NOTICE), re.IGNORECASE)
 
 
 def test_notice_says_the_experiment_tests_archive_is_under_mit():
-    """Requirement 68 and Behaviour 30 (spec mvp, Addendum 6; "The code is under MIT."): one sentence of the notice
-    names the archive under docs/experiments and the MIT licence."""
+    """The archive holds code, and the code is under MIT: one sentence of the notice names the archive under
+    docs/experiments and the MIT licence."""
     parts = re.split(r"(?<=[.!?:])\s+|\n\s*\n|\n\s*[-*]\s", NOTICE.read_text(encoding="utf-8"))
     sentences = [collapse(part) for part in parts]
     assert [text for text in sentences if "experiment-tests.zip" in text and re.search(r"\bMIT\b", text)]
@@ -355,7 +355,7 @@ def test_transfer_results_notice_keeps_each_third_party(markers):
 
 
 def test_transfer_results_notice_names_the_one_patient_record_value_under_odbl():
-    """Requirement 63: the refusal messages quote "Mitral stenosis", which stays under ODbL-1.0."""
+    """The refusal messages quote "Mitral stenosis" from a patient record, which stays under ODbL-1.0."""
     notice = read_collapsed(ROOT / "docs" / "research" / "generalization" / "results" / "NOTICE").lower()
     wanted = ("mitral stenosis", "odbl-1.0", "reasons", "per-template")
     assert [marker for marker in wanted if marker not in notice] == []
@@ -376,9 +376,8 @@ def test_transfer_results_notice_names_the_one_patient_record_value_under_odbl()
     ],
 )
 def test_experiments_record_keeps_each_local_only_sentence_with_a_dated_correction(sentence):
-    """Requirements 65 and 67 (spec mvp, Addendum 4 and 6): the sentence stays as written; within 600 characters after
-    it a correction dated 2026-12-04 names P0-embed-screen and 2026-11-09, the hosted service and data collection, and
-    does not say "later experiment"."""
+    """The sentence stays as written; within 600 characters after it a correction dated 2026-12-04 names
+    P0-embed-screen and 2026-11-09, the hosted service and data collection, and does not say "later experiment"."""
     text = read_collapsed(ROOT / "docs" / "research" / "json-rag" / "experiments.md").lower()
     stated = collapse(sentence).lower()
     start = text.find(stated)
@@ -390,15 +389,15 @@ def test_experiments_record_keeps_each_local_only_sentence_with_a_dated_correcti
 
 
 def test_experiment_summary_page_no_longer_says_the_descriptions_were_never_uploaded():
-    """Requirement 67 (spec mvp, Addendum 6): docs/experiments/p0-embed-screen.md is corrected in place, and names the
-    embedding through a hosted service."""
+    """docs/experiments/p0-embed-screen.md names the embedding through a hosted service, and does not say "never
+    uploaded"."""
     page = read_collapsed(ROOT / "docs" / "experiments" / "p0-embed-screen.md").lower()
     assert "never uploaded" not in page
     assert "hosted" in page
 
 
 def test_package_licence_files_leave_out_the_paper_reservation_text():
-    """The wheel holds no paper draft, so licence-files does not name the reservation's text (requirement 50)."""
+    """The wheel holds no paper draft, so licence-files does not name the reservation's text."""
     matched = [path.name for paths in read_package_licence_files().values() for path in paths]
     assert "LicenseRef-Paper-Drafts.txt" not in matched
 
@@ -411,9 +410,8 @@ def test_no_committed_text_says_the_licence_is_not_chosen():
 
 
 def test_corpus_readme_explains_the_spotify_and_tmdb_files_in_one_paragraph():
-    """Requirements 35 and 67 (spec mvp, Behaviour 35 and Addendum 6): the paragraph names the phase 0 embedding screen
-    P0-embed-screen and 2026-11-09, says the text of both files was cut into pieces and embedded through a hosted
-    service with data collection off, and does not say "excerpts"."""
+    """The paragraph names the phase 0 embedding screen P0-embed-screen and 2026-11-09, says the text of both files was
+    cut into pieces and embedded through a hosted service with data collection off, and does not say "excerpts"."""
     markers = (
         r"\bSpotify\b",
         r"\bTMDB\b",

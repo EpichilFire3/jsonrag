@@ -1,8 +1,8 @@
-"""Default matching gives what the experiments measured (core-promotion spec, requirements 9, 11, 14, 15, 42 and 48).
+"""Default matching gives what the experiments measured.
 
 The view texts, the rankings and the prompt text are compared with the experiment records' own functions on hand
-documents under fake embedders. A result pruned to the 4,000-token cap, which P3 sent whole, and the results after it in
-its list are exempt; the results before it are not.
+documents under fake embedders. A result pruned to the 4,000-token cap, which the experiment sent whole, and the results
+after it in its list are exempt; the results before it are not.
 
 The documents and the operations' sizes are described in matching_fixtures.py.
 """
@@ -121,7 +121,7 @@ QUERIES = pytest.mark.parametrize(
 
 @pytest.fixture(scope="module")
 def original_views(build_original_graph):
-    """The pointer of every operation of the large grounds document and the texts P1 embedded for it."""
+    """The pointer of every operation of the large grounds document and the texts the experiment embedded for it."""
     return write_original_views(build_original_graph(LARGE_GROUNDS))
 
 
@@ -137,7 +137,7 @@ def grounds_index(original_views, make_hash_embedder):
 
 @pytest.fixture(scope="module")
 def rank_originally(original_views, make_hash_embedder):
-    """P1's ranking of the operations at one level of its retrievers, as (position, score)."""
+    """The experiment's ranking of the operations at one level of its retrievers, as (position, score)."""
 
     def rank(level, query, limit):
         original = build_retriever(level, make_hash_embedder())
@@ -229,7 +229,7 @@ def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(b
 
 @pytest.fixture(scope="module")
 def over_cap(build_original_graph, tmp_path_factory):
-    """The Context whose third result is over the cap, P3's entries for the same ranking and P3's user message."""
+    """The Context whose third result is over the cap, and the experiment's entries and user message for its ranking."""
     retriever = OpenAPI30Retriever(json.dumps(GROUNDS), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense")
     graph = build_original_graph(GROUNDS)
     entries = build_original_list(graph, OVER_CAP_THIRD).entries(QUERY)
@@ -240,7 +240,7 @@ def over_cap(build_original_graph, tmp_path_factory):
 def test_prompt_text_before_a_pruned_result_is_the_experiment_text(over_cap):
     context, entries, message = over_cap
     before, whole, _after = message.partition(entries[2].text)
-    # P3 sent the third result whole.
+    # The experiment sent the third result whole.
     assert (hello(4500) in whole, context.text.startswith(before)) == (True, True)
 
 

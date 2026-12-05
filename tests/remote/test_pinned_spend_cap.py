@@ -1,18 +1,16 @@
-"""The spend cap and cost log of stage 2b's pinned calls (.spec/p2-assembly-card.md, Failure 38, Addendum 1
-Failure 45 and Technical constraints; ticket #64 criterion 7). When logged cost reaches USD 3.00, the run stops
-before the next call starts; the cost log records the model and provider of every paid call; a resumed run
-continues with what remained of the cap.
+"""The spend cap and cost log of pinned calls. When logged cost reaches USD 3.00, the run stops before the next
+call starts; the cost log records the model and provider of every paid call; a resumed run continues with what
+remained of the cap.
 
 Spend already logged is arranged through the cost log's own append, and a rerun is a new cost log over the
 same file, which continues it. The cap of USD 3.00 is passed to the cost log by each test, as the run passes
-it (ledger ruling 7); whether the call whose own cost reaches the cap returns or stops is not asserted (ruling
-8). Replies come from the provider stub in tests/conftest.py, name the requested model and the provider
-OpenRouter reports for its pinned endpoint (ruling 6), and the cost log is read back as the tab-separated file
-it is published as, by its header's columns. Costs are binary-exact where a sum is compared.
+it; whether the call whose own cost reaches the cap returns or stops is not asserted. Replies come from the
+provider stub in tests/conftest.py, name the requested model and the provider OpenRouter reports for its pinned
+endpoint, and the cost log is read back as the tab-separated file it is published as, by its header's columns.
+Costs are binary-exact where a sum is compared.
 
-The cost log shows which deployment was paid for (spec Technical constraints: "The cost log records model and
-provider for every paid call ... Rules out: a cost log that cannot show which deployment was paid for."), so
-one case scripts a reply that reports a model and provider other than the pin's, and the row must name those.
+The cost log must show which deployment was paid for, not which one was asked for, so one case scripts a reply
+that reports a model and provider other than the pin's, and the row must name those.
 """
 
 import csv

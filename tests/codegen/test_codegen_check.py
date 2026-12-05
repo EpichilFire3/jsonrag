@@ -1,5 +1,5 @@
 """The check on generated classes: it passes when the committed module is what codegen writes from the manifest, and
-fails when it is not (core-promotion spec, requirement 3 and the codegen constraint)."""
+fails when it is not."""
 
 import subprocess
 import sys

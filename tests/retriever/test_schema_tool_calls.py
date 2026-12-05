@@ -1,7 +1,7 @@
-"""Calls of the schema tools arrive at the retriever methods of the same names, and a refusal is an answer (core-promotion
-spec, requirements 25, 38, 41, 54, 66, 69 and 70). The search_options tool's answer is in test_schema_tool_options.py.
+"""Calls of the schema tools arrive at the retriever methods of the same names, and a refusal is an answer. The
+search_options tool's answer is in test_schema_tool_options.py.
 
-No source gives the layout of an answer's text, so the tests read the values it holds. The values of `x-kind` have no
+The layout of an answer's text is not fixed, so the tests read the values it holds. The values of `x-kind` have no
 digits, so every number in a list_values answer is a count.
 """
 

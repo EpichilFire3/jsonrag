@@ -1,4 +1,4 @@
-"""Readers of a run directory's outputs, shared by the harness and the card's run-end tests."""
+"""Readers of a run directory's outputs, shared by the tests that check what a finished run leaves there."""
 
 from pydantic import ValidationError
 

@@ -1,16 +1,15 @@
-"""Shared by the graph partition tests (.spec/p1-retrieval-build.md, Behaviour 3 and 8).
+"""Shared by the graph partition tests.
 
 The operation, operation+component and leaf partitions read the unit graph, so each test builds its graph
 from a hand-written API description through the real OpenAPI adapter, the way tests/openapi does, named by
 the path a workload directory would give it: that name is the document part of every unit id and the
-document a hit carries (orchestrator ruling R12g). The adapter gets a deep copy, so no test can change a
-document another test reads.
+document a hit carries. The adapter gets a deep copy, so no test can change a document another test reads.
 
 The pointer oracles (RFC 6901 resolution, the leaf walk, unresolved_pointers and uncovered_operations) are
 tests/conftest.py's, shared with the chunking and OpenAPI tests. The two checks only these tests make are
 built on them here, handed out by fixtures:
 
-- declared_operations: an operation is the subtree /paths/<path>/<method> for the eight HTTP methods (R13a);
+- declared_operations: an operation is the subtree /paths/<path>/<method> for the eight HTTP methods;
   a path key starting with x- is an extension, not a path.
 - leaf_of: a hit covers a leaf when one of its pointers is the leaf or contains it, comparing whole reference
   tokens. A minimal set names a wholly covered subtree by its root, so the hit of a leaf that is the only

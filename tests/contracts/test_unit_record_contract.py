@@ -1,8 +1,7 @@
 """The unit record contract: an id that is the document URI plus an RFC 6901 JSON Pointer, a
 separate display name, filterable, text and other values keyed by path relative to the unit root,
 inherited values keyed by (source unit id, relative path) with their leaf class, outgoing edges, a
-size in tokens and a nullable source position, and no embedded text and no breadcrumb
-(.spec/p1-harness-core.md, requirements 4 and 5)."""
+size in tokens and a nullable source position, and no embedded text and no breadcrumb."""
 
 import json
 

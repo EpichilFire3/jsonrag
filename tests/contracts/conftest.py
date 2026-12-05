@@ -1,11 +1,11 @@
 """Hand-built data contract payloads shared by the contract tests.
 
-Every value is a literal in the shape .spec/p1-harness-core.md gives: a unit id is a document URI
-plus an RFC 6901 JSON Pointer, values are keyed by path relative to the unit root, and inherited
-values by (source unit id, path relative to the source unit's root) with their leaf class
-(requirements 4 and 5). The Postman Collection v2.1 payloads follow the worked mapping of
-requirement 32. Payloads are JSON-shaped and carry the schema_version of their own contract, so a
-test can serialise one as an artifact and compare what a contract reads back with what was written.
+Every value is a literal in the shape the contracts give: a unit id is a document URI plus an RFC 6901
+JSON Pointer, values are keyed by path relative to the unit root, and inherited values by (source unit
+id, path relative to the source unit's root) with their leaf class. The Postman Collection v2.1 payloads
+are one collection mapped onto units by hand, the worked mapping. Payloads are JSON-shaped and carry the
+schema_version of their own contract, so a test can serialise one as an artifact and compare what a
+contract reads back with what was written.
 
 Each builder takes `read_version`, the shared fixture of tests/conftest.py, from the fixture that
 calls it. The `data_contract` parametrization and the `data_contracts` fixture live there too.
@@ -165,8 +165,8 @@ def _openapi_graph(read_version):
     }
 
 
-# A Postman Collection v2.1 file after requirement 32's worked mapping: the collection root in the
-# spec card role, two folders three levels deep with one overriding the collection's apikey auth
+# The worked mapping, a Postman Collection v2.1 file as units: the collection root as the unit that
+# describes the whole API, two folders three levels deep with one overriding the collection's apikey auth
 # with bearer, a request inheriting that auth and the collection's and folder's scripts, a request
 # set to noauth, and name-based variable edges, one of them unresolved because an environment
 # outside the collection supplies the variable.

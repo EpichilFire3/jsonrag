@@ -1,7 +1,7 @@
-"""The repair parser reads a reply as P3's does, with the fallback key the caller's (core-promotion spec, requirement 26a).
+"""The repair parser reads a reply as the agent experiment's does, with the fallback key the caller's.
 
 An object opener is a `{` followed, after optional whitespace, by `"` or `}`, so the brace in `/render/{renderId}` is not
-one. P3's parser takes phase 0's harness, which is loaded from a corpus of one hand document.
+one. The experiment's parser takes the phase 0 harness, which is loaded from a corpus of one hand document.
 """
 
 import json

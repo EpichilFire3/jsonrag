@@ -1,10 +1,10 @@
-"""The Kubernetes CRD v1 mapping the package ships and its bundled class (generalization spec, Behaviour 11, with
-requirements 14 and 36 it leans on; ticket #139 criterion 3).
+"""The Kubernetes CRD v1 mapping the package ships and its bundled class.
 
-Criterion 3: `openAPIV3Schema` is a component schema of the OAS 3.0 Schema Object dialect, the field is the only primary
-unit type, and the CRD version is a non-primary one. Each is observed through the mapping file loaded by load_mapping and
-through find_pointers on a CRD of two versions built by the bundled class, so a path that selects the wrong place fails
-however it is written. The CRDs are written here by hand, a few fields each; the default embedder is the hash embedder of
+`openAPIV3Schema` is a component schema of the OAS 3.0 Schema Object dialect, the field is the only primary unit type,
+and the CRD version is a non-primary one. Each is observed through the mapping file loaded by load_mapping and through
+find_pointers on a CRD of two versions built by the bundled class, so a path that selects the wrong place fails however
+it is written. The class holds the CRDs it is given, skips the other documents beside them and refuses an input with no
+CRD. The CRDs are written here by hand, a few fields each; the default embedder is the hash embedder of
 tests/conftest.py.
 """
 
@@ -94,10 +94,10 @@ def resolve_in_bundled(bundled, base, schema):
 
 
 def test_component_schemas_of_the_crd_mapping_are_read_under_the_oas_3_0_schema_dialect(crd_mapping):
-    # Ruling: the spec does not say which URI names the dialect; ComponentSchemas.dialect is the $id a schema is
-    # validated against, so it must be the $id of a bundled metaschema that is the Schema Object, not the OpenAPI
-    # document's metaschema (a key starting with OAS_3_0_SCHEMA). The Schema Object is recognised by two fields only
-    # it declares in OAS 3.0, `nullable` and `discriminator`, read on the schema the dialect's metaschema resolves to.
+    # The test pins no URI for the dialect. ComponentSchemas.dialect is the $id a schema is validated against, so it
+    # must be the $id of a bundled metaschema that is the Schema Object, not the OpenAPI document's metaschema (a key
+    # starting with OAS_3_0_SCHEMA). The Schema Object is recognised by two fields only it declares in OAS 3.0,
+    # `nullable` and `discriminator`, read on the schema the dialect's metaschema resolves to.
     dialect = crd_mapping.component_schemas.dialect
     bundled = load_known()
     assert dialect in bundled
@@ -128,10 +128,10 @@ def specs(tmp_path, monkeypatch):
 
 
 def test_crd_class_lists_a_document_of_another_kind_in_a_stream_as_skipped(specs):
-    # Requirement 14: a document that is not recognised is skipped and listed with its name and the value found.
+    # A document that is not recognised is skipped and listed with its name and the value found.
     stream = write_stream("install.yaml", describe_crd("v1"), CONFIG_MAP)
     retriever = KubernetesCRDV1Retriever(stream)
-    # A stream's document is named by its position; whether counting starts at 0 or 1 the spec does not say.
+    # A stream's document is named by its position; the test accepts a count that starts at 0 or at 1.
     assert set(retriever.skipped) in (
         {SkippedDocument(name="specs/install.yaml[1]", found="ConfigMap")},
         {SkippedDocument(name="specs/install.yaml[2]", found="ConfigMap")},
@@ -146,13 +146,13 @@ def test_crd_class_holds_the_crd_of_a_stream_with_another_kind(specs):
 
 
 def test_crd_class_refuses_one_document_of_another_kind_passed_alone():
-    # Requirement 36: "One document passed alone that is not recognised is refused."
+    # One document passed alone that is not recognised is refused, not listed as skipped.
     with pytest.raises(DocumentRefused):
         KubernetesCRDV1Retriever(json.dumps(CONFIG_MAP))
 
 
 def test_crd_class_refuses_a_set_with_no_crd_naming_the_value_found_in_each(specs):
-    # Requirement 36: "A set with no recognised document is refused, with the value found in each."
+    # A set with no recognised document is refused, with the value found in each.
     stream = write_stream("install.yaml", CONFIG_MAP, SECRET)
     with pytest.raises(DocumentRefused) as refusal:
         KubernetesCRDV1Retriever(stream)

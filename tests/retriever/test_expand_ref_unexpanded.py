@@ -1,5 +1,5 @@
-"""expand_ref answers as P3's tool does for a component that fits 4,000 tokens as written and no deeper (core-promotion
-spec, requirement 25): the component as it is, with every `$ref` and the keys beside it.
+"""expand_ref answers as the agent experiment's tool does for a component that fits 4,000 tokens as written and no
+deeper: the component as it is, with every `$ref` and the keys beside it.
 
 Folder has two references. The record behind one is 5,000 tokens, so one hop already passes the cap. The key beside that
 reference is one the record lacks (`title`), so it cannot replace the record's description and make the hop small.
@@ -50,7 +50,7 @@ def test_component_no_hop_of_which_fits_is_answered_as_the_experiment_tool(
     vectors = Embeddings(make_hash_embedder(), FileEmbeddingCache(tmp_path))
     original = OperationIndex(build_original_graph(ARCHIVE), vectors)
     call = ToolCall(id="call-1", name="expand_ref", arguments=ARGUMENTS)
-    # The last argument builds the list of P3's retriever tool, which is not called here.
+    # The last argument builds the list of the experiment's retriever tool, which is not called here.
     assert tuple(answer) == tuple(answer_call(call, ("expand_ref",), original, str))
 
 

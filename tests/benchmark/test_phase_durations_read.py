@@ -1,4 +1,4 @@
-"""The benchmark reads the phase durations a build logs at DEBUG (core-promotion spec, Technical constraints).
+"""The benchmark reads the phase durations a build logs at DEBUG.
 
 A duration line is "<phase> in <seconds> s", the seconds being the record's last argument. The seam is PhaseLog of
 scripts/benchmark.py, a logging handler.

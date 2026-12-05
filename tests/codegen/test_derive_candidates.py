@@ -1,5 +1,4 @@
-"""The derive command prints the candidates for a primary unit type, and what it prints does not change the mapping file
-(generalization spec, Addendum 2, Behaviour 55; ticket criterion 7).
+"""The derive command prints the candidates for a primary unit type, and what it prints does not change the mapping file.
 
 A list opens with a line that names its samples, and each candidate is a line: its name, its score, its share of the best
 score, its number of units, and `picked` or `not picked`. The report is the one of test_derive_unit_types.py: findings fill
@@ -169,8 +168,8 @@ def test_share_is_the_score_over_the_best_score(nested_list):
 
 
 def test_command_that_stops_for_a_best_score_under_10_percent_prints_the_candidates(project, no_hosted_endpoint):
-    # Requirements 55 and 3: the rule ends when the best score is under 10%, and the command prints the candidates. The
-    # one candidate here, the note, has 2 units and holds under 10% of the bytes and none of the prose, so it is not picked.
+    # The rule ends when the best score is under 10%, and the command still prints the candidates. The one candidate
+    # here, the note, has 2 units and holds under 10% of the bytes and none of the prose, so it is not picked.
     metaschema, samples = write_case(project, SMALL_CANDIDATE)
     completed = run_derive(metaschema, project.root / OUTPUT, *samples)
     printed = completed.stdout + completed.stderr
@@ -190,7 +189,8 @@ def test_command_that_stops_for_a_best_score_under_10_percent_prints_the_candida
     ],
 )
 def test_mapping_file_is_the_one_the_command_wrote_before_it_printed(project, no_hosted_endpoint, case, sha256):
-    # Each sha256 is of the file the command wrote for these samples at the commit before this addendum's work.
+    # Each sha256 is of the file a command that prints no candidates wrote for these samples, so printing them changes
+    # no byte of the mapping.
     metaschema, samples = write_case(project, case)
     output = write_mapping(str(metaschema), samples, project.root / OUTPUT)
     assert hashlib.sha256(output.read_bytes()).hexdigest() == sha256

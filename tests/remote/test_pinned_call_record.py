@@ -1,17 +1,16 @@
-"""A pinned call's whole record (.spec/p2-assembly-card.md, Addendum 1 requirement 45, Addendum 5 requirement 64,
-Addendum 8 requirement 71; implementer ruling D7, tested as the code's documented contract).
+"""What a pinned call records about itself, from its first attempt to its reply.
 
 A pinned client's call returns the call's whole record: the reply's content, model, provider and usage, its finish
 reason, when it was sent, how long it took from the first attempt to the reply, how many attempts it used, and whether it
 was answered from the cache. A reply answered from the cache keeps the sent call's time, duration and attempts and says
 so, so a paused ceiling sample extrapolates from the durations measured when its calls were sent, never from replies the
-cache served (requirement 64). For the stall rule the start and the end of every attempt of a call count as progress, a
-retried attempt included (requirement 71): the client reports each as it happens through on_attempt.
+cache served. For the stall rule the start and the end of every attempt of a call count as progress, a retried attempt
+included: the client reports each as it happens through on_attempt.
 
 A rerun is a new client factory, cost log and response cache over the same cost log path and cache directory, as a
 second process would build them. Replies come from the provider stub in tests/conftest.py, scripted per attempt, each
 a whole completion from DeepSeek's pinned endpoint (build_completion_body, tests/conftest.py) at USD 0.125; a 503 is a
-transient failure, retried (requirement 53). Every client has a zero backoff base, so no test waits.
+transient failure, retried. Every client has a zero backoff base, so no test waits.
 """
 
 import pytest

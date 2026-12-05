@@ -1,12 +1,11 @@
-"""Each question of the scripted FHIR test is in one group, and the units limit of the run decides which patients are refused
-(generalization spec, Addendum 2, Behaviour 60 and 61; ticket criterion 13).
+"""Each question of the scripted FHIR test is in one group, and the units limit of the run decides which patients are
+refused.
 
 Nothing here is FHIR data: the metaschema declares the few definitions the script's calls name, the mapping is written by
 hand with a resource as its only unit, and the one patient has three invented observations, two of them heart rates. So the
 patient's document has three units. The three questions are one that counts the heart rates, one about a care unit, whose
 record (a Location) no patient's document holds, and one the script does not translate. A drug's name is in the patient's
-document (requirement 60 and the patient files), so a drug question is no case of a record that is not there. Every
-connection is refused.
+document, so a drug question is no case of a record that is not there. Every connection is refused.
 """
 
 import json

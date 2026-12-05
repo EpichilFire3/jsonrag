@@ -1,5 +1,5 @@
 """One JSONPath may read a reference more than once: in a filter and then on the way, as a match and then for what is
-behind it, or twice in one filter (core-promotion spec, requirements 8, 18 and 65).
+behind it, or twice in one filter.
 
 The 200 response answers Kennel, whose items are a reference to Litter, which has items of its own. The 201 response
 answers Dog in one media type and Cat in another.

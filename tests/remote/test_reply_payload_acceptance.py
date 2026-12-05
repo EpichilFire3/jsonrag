@@ -2,7 +2,7 @@
 key a good reply must carry with a non-empty value; a reply without it is tried again inside the five
 attempts, raises ProviderError when they run out, and is never metered, because the meter runs only on an
 accepted reply. A 200 whose body is valid JSON but not an object fails the same way whether or not a key is
-named. The chat client names no key and behaves as before on a 200.
+named. The chat client names no key, so what a `data` key holds never makes it refuse a 200.
 
 Replies come from the provider stub in tests/conftest.py. Embedders are built with a zero backoff base. The
 chat client and the credit read take no backoff argument, so their tests run at the routine's own default

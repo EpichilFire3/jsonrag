@@ -1,7 +1,6 @@
 """When the extracted filter leaves zero candidates, the query is rerun over every candidate without it
-and its record flags the rerun (.spec/p1-retrieval-build.md, Behaviour 7 and Failure 16; ticket
-criterion 7). The record still says what was extracted, so the runner can count the query toward the
-filter false-negative rate as the card defines it (ticket, What to build).
+and its record flags the rerun. The record still says what was extracted, so the runner can count the
+query toward the filter's false-negative rate.
 
 Three scopes over the pets document (conftest.py) leave zero candidates, none of them holding a
 candidate that attributes to no operation:
@@ -14,11 +13,10 @@ candidate that attributes to no operation:
   operation;
 - one window-512 chunk attributing to DELETE /pets/{petId} (tag pets) and GET /store/orders (tag store),
   and the query naming DELETE and store: a chunk passes when one of its operations passes the whole
-  filter (orchestrator ruling R2), and neither does.
+  filter, and neither does.
 
-Orchestrator ruling R20a: zero counts only the candidates the filter judges, those attributing to an
-operation, so the full segment scope, which holds three candidates attributing to none, still reruns
-when no judged candidate passes.
+Zero counts only the candidates the filter judges, those attributing to an operation, so the full segment
+scope, which holds three candidates attributing to none, still reruns when no judged candidate passes.
 """
 
 import pytest

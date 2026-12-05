@@ -1,17 +1,16 @@
 """A segment from any of the three graph partitions projects to a hit carrying the document and the minimal
 set of pointers its member units cover, from the evaluation package's shared locator helpers, every pointer
-resolving (RFC 6901) in the original document (.spec/p1-retrieval-build.md, Behaviour 3; ticket criterion 8;
-orchestrator ruling R12g).
+resolving (RFC 6901) in the original document.
 
 The hit's document name, pointer resolution and operation coverage are test_hit_invariants.py's. An operation
 segment's covered set is its own subtree and the sources of the values it inherits, its $refs left as pointers; a
 component segment's is its schema. The
 literal sets below come from the 3.0 Petstore of hand_documents.py, where every named node has two or more children
-and its parent is not wholly covered, so each set is the one minimal set (ruling T5): get and delete under
-/pets/{petId} inherit both path-level parameters, put inherits only the second.
+and its parent is not wholly covered, so each set is the one minimal set: get and delete under /pets/{petId}
+inherit both path-level parameters, put inherits only the second.
 
-For operation and component segments the criterion names the shared segment locator as the source of the
-pointers, so each hit's set is also compared with what SegmentLocator gives for that segment (ruling T12).
+For operation and component segments the shared segment locator is the source of the pointers, so each hit's
+set is also compared with what SegmentLocator gives for that segment.
 Leaf segments are checked against their literal leaf in test_leaf_partition.py.
 """
 

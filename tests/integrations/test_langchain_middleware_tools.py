@@ -1,5 +1,5 @@
 """The tools an agent has through the middleware: which the model is offered, how many calls a turn answers, and where
-they run (MVP spec, Behaviour 2, 3, 7, 8, 9 and 12, Addendum 1 requirement 59, Addendum 3 requirement 62).
+they run.
 """
 
 import json

@@ -1,6 +1,5 @@
-"""The three suite checks of tests/suite_checks.py (.epf3/spec/test-suite-debloat.md, requirements 15 to 17, 21 and 22),
-run in-process by pytest's own plugin tester: each check fails a deliberately bad test, naming its docs/MISTAKES.md
-entry, and passes a good one.
+"""The three suite checks of tests/suite_checks.py, run in-process by pytest's own plugin tester: each check fails a
+deliberately bad test, naming its docs/MISTAKES.md entry, and passes a good one.
 
 The CPU limit is lowered for these runs and a test burns a fraction of a second, so no test here costs real CPU."""
 

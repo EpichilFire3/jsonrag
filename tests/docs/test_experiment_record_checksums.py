@@ -1,4 +1,4 @@
-"""The experiment records keep their bytes (.epf3/spec/mvp.md, Behaviour 33 and 34; ticket criteria 1 and 2).
+"""The experiment records keep their bytes, so each stays the record of what was run.
 
 Four directories are pinned by checksum. Each lists its files in its PROVENANCE.md, under the heading below, as a sha256 and
 a path relative to the directory. The number of files each lists is written here, so a list that lost lines, or one that was

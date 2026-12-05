@@ -1,5 +1,4 @@
-"""The gold key of each request of a Postman collection, and the pointer of the request it names (generalization spec,
-Behaviour 29; ticket criterion 1).
+"""The gold key of each request of a Postman collection, and the pointer of the request it names.
 
 A gold key is the request's id when it has one, else its folder names and its own name joined by `/`, each with `~` and
 `/` escaped as in a JSON Pointer (`~` to `~0` first, `/` to `~1` second). A folder is an item holding `item`; a request

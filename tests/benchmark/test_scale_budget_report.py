@@ -1,9 +1,9 @@
-"""The benchmark's verdict on each scale budget, from figures given by hand (core-promotion spec, Technical constraints):
-cold-cache build at most 15 minutes, warm-cache build at most 3 minutes, ranking p95 at most 250 ms, retrieve p95 with a
-cold memo at most 1 s, peak memory at most 3 GB, for github_api and stripe.
+"""The benchmark's verdict on each scale budget, from figures given by hand: cold-cache build at most 15 minutes,
+warm-cache build at most 3 minutes, ranking p95 at most 250 ms, retrieve p95 with a cold memo at most 1 s, peak memory
+at most 3 GB, for github_api and stripe.
 
-No build is measured here. A GB is 1024^3 bytes. The spec fixes no unit for a measured value, so a value is looked for in
-each unit it could be given in.
+No build is measured here. A GB is 1024^3 bytes. The report may give a measured value in any unit, so a value is looked
+for in each unit it could be given in.
 """
 
 import re

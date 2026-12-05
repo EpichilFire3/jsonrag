@@ -1,5 +1,5 @@
-"""`aggregate`: counts, sum, mean and nearest-rank percentiles of a value over the units search selects, grouped by a key
-(generalization spec, Behaviour 26 and 27, Failure 39).
+"""`aggregate`: counts, sum, mean and nearest-rank percentiles of a value over the units search selects, grouped by a
+key, and the arguments it refuses.
 
 SBOM and its table of values are in linked_fixtures. Its five components are the primary units; its three dependency
 entries are units of another type, which a selection of no argument leaves out.
@@ -196,9 +196,9 @@ def build_licence_catalogue():
 
 
 def test_units_left_out_are_the_distinct_units_in_no_listed_group():
-    # Behaviour 26 with the ruling: a unit is left out when none of its groups is listed, once however many unlisted
-    # groups it is in. Only "both-unlisted" is: memberships of unlisted groups would give 3, units in any unlisted
-    # group 2, units not shown 2 (counting "no-licence").
+    # A unit is left out when none of its groups is listed, once however many unlisted groups it is in. Only
+    # "both-unlisted" is: memberships of unlisted groups would give 3, units in any unlisted group 2, units not shown 2
+    # (counting "no-licence").
     aggregation = build_licence_catalogue().aggregate(group="licence")
     keys = {group.key for group in aggregation.groups}
     expected_keys = {f"L{number:02d}" for number in range(20)}
@@ -206,8 +206,8 @@ def test_units_left_out_are_the_distinct_units_in_no_listed_group():
 
 
 def test_place_of_a_value_sums_the_values_its_key_does(sbom):
-    # Behaviour 20: an argument that takes a key also takes a place. `size` is declared only by the `component`
-    # definition of SBOM_METASCHEMA, so the place `component.size` holds the same five values as the key.
+    # An argument that takes a key also takes a place. `size` is declared only by the `component` definition of
+    # SBOM_METASCHEMA, so the place `component.size` holds the same five values as the key.
     assert read_statistics(sbom.aggregate(value="component.size")) == (5, 5, 0, 110, pytest.approx(22.0))
 
 
@@ -231,7 +231,7 @@ def test_place_of_a_group_groups_the_units_its_key_does(sbom):
     ],
 )
 def test_unknown_place_is_refused_with_the_closest(sbom, arguments, name, closest):
-    # Failure 39: "an unknown key or place, with the five closest"; the place one edit away is among them.
+    # The refusal names the closest places, so a caller can correct a slip; the place one edit away is among them.
     with pytest.raises(SearchRefused, match=rf"\b{name}\b") as refusal:
         sbom.aggregate(**arguments)
     assert closest in str(refusal.value)

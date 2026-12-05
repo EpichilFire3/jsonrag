@@ -1,11 +1,10 @@
-"""The 64-token bound of a derived short view, and the closed places of a primary type that are boolean or nested
-(generalization spec, Behaviour 6, 7, 8 and 9; ticket criterion 5).
+"""The 64-token bound of a derived short view, and the closed places of a primary type that are boolean or nested.
 
 The short view is read as the texts the built class embeds: a recording embedder (the external boundary, the hash
 embedder of the root conftest) keeps every document text the constructor embeds, and the long unit is longer than every
 sampled unit. A closed place is read from the mapping the command writes: a card field of the kind tally and a measured
-tool filter argument, each found by the key its path names, as a whole word (the spec fixes no label and no path
-syntax). The catalog of derive_cases.py holds a boolean closed place, `spare`; the nested catalog below adds an object
+tool filter argument, each found by the key its path names, as a whole word, so the test depends on no label and no path
+syntax. The catalog of derive_cases.py holds a boolean closed place, `spare`; the nested catalog below adds an object
 `mounting` of each part with a nested enum, `style`, and a nested boolean, `reinforced`.
 """
 

@@ -1,5 +1,4 @@
-"""A metaschema split over local files works the same at codegen and at build, and draft 3 anywhere stops codegen
-(generalization spec, Technical constraints on metaschema files; ticket #131's criteria from #121 and #122).
+"""A metaschema split over local files works the same at codegen and at build, and draft 3 anywhere stops codegen.
 
 Each metaschema holds an inventory whose components have a `measure`, declared behind a reference. A document whose
 measure is at the bound builds and one past it is refused, so the build can only tell them apart by resolving the

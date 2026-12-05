@@ -1,4 +1,4 @@
-"""The unit graph a retriever builds through its adapter (core-promotion spec, requirements 6 and 37).
+"""The unit graph a retriever builds through its adapter.
 
 Every unit is identified by its pointer into the document as its author wrote it: its id is <document>#<pointer>.
 """
@@ -24,7 +24,7 @@ def test_diagnostics_hold_the_graphs_own_beside_the_coercions(change_document, l
     changes = {("paths", "/pets", "get", "cache"): 60, ("paths", "/pets", "get", "responses"): MISSING_RESPONSE}
     retriever = OpenAPI30Retriever(json.dumps(change_document("3.0", changes)))
     own = [entry.pointer for entry in retriever.diagnostics if not isinstance(entry, CoercionDiagnostic)]
-    # The spec does not say whether the pointer is the reference object's or its $ref key's.
+    # The pointer may be the reference object's or its $ref key's: both name the dangling reference.
     assert (list_coercions(retriever), [pointer.removesuffix("/$ref") for pointer in own]) == (
         [("/paths/~1pets/get/cache", 60, "omitted")],
         [MISSING_SITE],
@@ -86,7 +86,7 @@ def test_dangling_reference_of_a_component_named_like_an_extension_is_diagnosed(
 ):
     document = change_document(version, {location: {"x-request-id": component}})
     diagnostics = retriever_class(json.dumps(document)).diagnostics
-    # The spec does not say whether the pointer is the reference object's or its $ref key's.
+    # The pointer may be the reference object's or its $ref key's: both name the dangling reference.
     assert [entry.pointer.removesuffix("/$ref") for entry in diagnostics] == [site]
 
 

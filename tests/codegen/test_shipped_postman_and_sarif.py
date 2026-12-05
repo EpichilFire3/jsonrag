@@ -1,6 +1,5 @@
 """The product ships classes for Postman 2.1 and SARIF 2.1.0 beside CycloneDX 1.5, and the $id of their downloaded
-metaschemas is accepted in a manifest and by the derive command (generalization spec, Addendum 2, Behaviour 53 and 54, with
-the primary unit types of the table of Behaviour 3; ticket criterion 5).
+metaschemas is accepted in a manifest and by the derive command.
 
 The documents are written here, a few fields each. Every build has every network connection refused and passes the hash
 embedder of tests/conftest.py as its default, which needs no download. The classes' metaschemas are read from this machine's

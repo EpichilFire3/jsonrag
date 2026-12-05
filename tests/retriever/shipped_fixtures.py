@@ -1,13 +1,12 @@
 """Where the real documents of the four shipped mappings live, and the caller's classes for the two formats whose
-metaschema is not bundled (generalization spec, Behaviour 11 and 30; ticket #139 criteria 1, 4 and 6).
+metaschema is not bundled.
 
 Everything real is read by absolute path from the main checkout, eval/corpus/data's root (the `corpus_root` fixture of
 tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. The
-Postman 2.1 metaschema is the probes' meta/postman.json, the same bytes as the file the download command leaves. The
-SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory (Addendum 2, Technical
-constraints: "Rules out: a SARIF mapping tested on one file and shipped with another"): a manifest in a temporary project
-names a copy of each with the mapping file the package ships, and codegen writes the two classes. CycloneDX 1.5 and
-Kubernetes CRD v1 are the shipped classes.
+Postman 2.1 metaschema is the one saved beside the real documents, the same bytes as the file the download command
+leaves. The SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory, so the SARIF
+mapping is tested on the file a caller gets: a manifest in a temporary project names a copy of each with the mapping
+file the package ships, and codegen writes the two classes. CycloneDX 1.5 and Kubernetes CRD v1 are the shipped classes.
 """
 
 import json
@@ -59,8 +58,8 @@ def is_definition(document):
 
 
 def count_request_items(items):
-    """The request items of a Postman item list, folders walked: the entries that hold `request` (the primary units,
-    Behaviour 3's table "Postman 2.1 | request item")."""
+    """The request items of a Postman item list, folders walked: the entries that hold `request`, which are a
+    collection's primary units."""
     return sum(
         1 if "request" in entry else count_request_items(entry.get("item") or [])
         for entry in items

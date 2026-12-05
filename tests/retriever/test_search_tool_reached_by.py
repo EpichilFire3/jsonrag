@@ -1,5 +1,5 @@
 """The search tool's text names at most 20 of the operations that reach a hit, in the hit's own order, and counts the
-rest; the hit of the retriever's own search names them all (the ruling on ticket #119).
+rest; the hit of the retriever's own search names them all.
 
 Every operation refers to one shared schema, the only place "galvanised" is in. The paths have no digits and are written
 in reverse order of name, so a number beside the pointers is a count, and a list put in another order is seen.

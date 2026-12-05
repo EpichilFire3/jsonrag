@@ -1,5 +1,5 @@
 """A view recipe can state that it follows two references, and then has the values behind the second one in the view
-text; the default stays one (generalization spec, Failure 45).
+text; the default is one.
 
 A component's supplier is a reference to Acme, whose parent is a reference to Holding Co, so the parent's name is behind
 the second reference. The view texts are read from a recording embedder, the external boundary, as

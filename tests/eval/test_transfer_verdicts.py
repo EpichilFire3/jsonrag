@@ -1,13 +1,12 @@
-"""The rules the Postman transfer report judges by, and the paired comparison they read (generalization spec, Behaviour 29
-and 33; ticket criteria 1 and 2).
+"""The rules the Postman transfer report judges by, and the paired comparison they read.
 
-Behaviour 29: the derived mapping passes when its recall@10 is not clearly worse than the hand-written reference's, at a
-3-point margin. Behaviour 33 re-tests OpenAPI findings: a finding that "X does not help" held when X is not more than 3
-points above, and a view number moves only when another number is at least 3 points above. Recall is a share of the gold
-requests, so 3 points is a difference of 0.03 (ledger ruling).
+The `pass` rule: the derived mapping passes when its recall@10 is not clearly worse than the hand-written
+reference's, at a 3-point margin. The other two rules re-test OpenAPI findings on Postman collections. `no-help`: a
+finding that "X does not help" held when X is not more than 3 points above. `moves`: a view number moves only when
+another number is at least 3 points above. Recall is a share of the gold requests, so 3 points is a difference of 0.03.
 
-No source gives the verdicts' words, only the rules' names (`pass`, `no-help`, `moves`), so each test reads whether two
-differences get the same verdict or different ones (ledger ruling).
+The wording of a verdict is not under test, only where it changes, so each test reads whether two differences get
+the same verdict or different ones.
 """
 
 import pytest

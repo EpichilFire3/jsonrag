@@ -2,11 +2,12 @@
 the digest of the corpus checksum list, model revisions, the run configuration, costs, the credit
 balance before and after, diagnostic counts per code per document, and a status of `complete`,
 `partial` (a cell failed, listed with the provider's error) or `stopped` (the spend cap, with any
-failed cells still listed) (.spec/p1-harness-core.md, requirements 9, 25, 40 and 42).
+failed cells still listed).
 
-A recorded run is finished with a RunPermit built here, because check_recordable refuses every
-repository while the frozen tier is at 0.x. A manifest at another contract version is refused by
-RunManifest's reader, which tests/contracts/test_schema_versions.py covers for every data contract.
+A recorded run is finished with a RunPermit built here, so these tests exercise finish_run alone; the
+start check that grants a permit is tested in tests/runs/test_recorded_run_gate.py. A manifest
+at another contract version is refused by RunManifest's reader, which
+tests/contracts/test_schema_versions.py covers for every data contract.
 """
 
 import pytest
