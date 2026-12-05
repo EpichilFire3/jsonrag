@@ -276,5 +276,11 @@ def _settle_document(
         raise LoadError(name, f"is a single value, not an object or an array{hint}")
     units = sum(1 for unit in mapping.unit_types.values() if unit.path for _ in JSONPATH.finditer(unit.path, value))
     if units > caps.units:
-        raise CapError(name, "units", caps.units, argument="max_units")
+        raise CapError(
+            name,
+            "units",
+            caps.units,
+            f"the document has {units:,} units, and every primary unit is embedded unless the ranking is "
+            '"lexical"; raise the cap with max_units',
+        )
     return ParsedDocument(name, value, boolean_text, sha256)
