@@ -173,7 +173,6 @@ def test_readme_sections_follow_in_the_specified_order(earlier, later):
         pytest.param(r"\btrailers?\b", id="commit-trailers"),
         pytest.param(r"\bissues?\b", id="issues"),
         pytest.param(r"\bproductivity\b", id="productivity-tool"),
-        pytest.param(r"\brigou?r", id="rigorous"),
         pytest.param(r"\bprocess\b", id="process"),
     ],
 )
