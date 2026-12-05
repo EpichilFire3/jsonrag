@@ -58,7 +58,7 @@ def is_at_or_under(pointer, holder):
 def group_units_by_type(retriever, *, is_primary):
     """The pointers of the units of each unit type that is (or is not) a primary unit type of the class's mapping, each
     group sorted, the groups sorted; the type names left out."""
-    primary_types = set(FHIRR4Retriever.adapter.mapping.primary_unit_types())
+    primary_types = set(FHIRR4Retriever.adapter.mapping.primary_unit_types)
     by_type = {}
     for unit in retriever.graph.units:
         if (unit.type in primary_types) is is_primary:
