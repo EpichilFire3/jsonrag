@@ -263,7 +263,7 @@ def _read_closed(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: f
         found += [
             ClosedPlace(kind.name, keys, path)
             for keys, path in sorted(places.items())
-            if all(re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in keys)
+            if all(re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in keys) and keys != (kind.told_apart_by,)
         ]
     return found
 

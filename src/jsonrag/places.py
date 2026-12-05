@@ -47,15 +47,26 @@ class Placed(NamedTuple):
     datatypes: tuple[str, ...]
 
 
+class Tell(NamedTuple):
+    """A key a schema constrains to one string, the string, and the name of the definition that does (empty when it is
+    not a named one)."""
+
+    key: str
+    value: str
+    definition: str
+
+
 class Shape(NamedTuple):
     """What the metaschema makes of an object or a list: the list, name map or sibling keys it is a member of (`place`,
     empty for none), those sibling keys (declared alike, as `get` and `post` declare an operation), the owner of the
-    first schema that declares properties for it (`form`) and the definitions it is checked against."""
+    first schema that declares properties for it (`form`), the definitions it is checked against and the constants it
+    holds that tell it from a node of another definition (`tells`)."""
 
     place: str
     siblings: tuple[str, ...]
     form: str
     definitions: tuple[str, ...]
+    tells: tuple[Tell, ...] = ()
 
 
 class Constant(NamedTuple):
@@ -504,7 +515,20 @@ class _Shaper(_Placer):
         place, siblings = self.members.pop(pointer, ("", ()))
         form = next((each.owner for each in effective if "properties" in each.schema), "")
         names = tuple(dict.fromkeys(name for each in effective if (name := self.definitions.get(id(each.schema)))))
-        self.shapes[pointer] = Shape(place, siblings, form, names)
+        tells = (
+            tuple(
+                dict.fromkeys(
+                    Tell(key, sub["const"], self.definitions.get(id(each.schema), ""))
+                    for each in effective
+                    if isinstance(properties := each.schema.get("properties"), dict)
+                    for key, sub in properties.items()
+                    if key in node and isinstance(sub, dict) and isinstance(sub.get("const"), str)
+                )
+            )
+            if isinstance(node, dict)
+            else ()
+        )
+        self.shapes[pointer] = Shape(place, siblings, form, names, tells)
         if isinstance(node, list):
             holder = next((each.owner for each in effective if isinstance(each.schema.get("items"), dict)), "")
             self.members |= {f"{pointer}/{index}": (f"{holder}[]" if holder else "", ()) for index in range(len(node))}
