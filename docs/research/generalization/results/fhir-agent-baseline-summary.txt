@@ -12,7 +12,8 @@ run
 pilot (--count 10, the first 10 of the same 100)
   score 0.7000 over 10 answered questions of 10; spent USD 0.0250 of 1.00; stopped by the limit: False
   cost per question USD 0.0025 (over the questions that reached the model: 10 of 10)
-  paired sample the rule allows: floor(2.00 / (2 x 0.0025)) = 300 questions, capped at the 300 of the sample file
+  paired sample the rule allows: floor(2.00 / (2 x 0.0025)) = 400 (399 at the unrounded pilot cost, 0.025028 / 10); the code caps
+  the sample at 300, so 300 questions
 
 baseline (--count 100)
   score 0.5700 over 100 answered questions of 100 (57 right); spent USD 0.1986 in all, the pilot included; stopped by the limit: False
@@ -23,8 +24,14 @@ baseline (--count 100)
   per question: fhir-agent-baseline-per-question.tsv (id, template, is_right, cost in USD, tool calls), in run order
 
 paired size decision
-  The rule allowed 300 questions. The run asks 100, because the user asked to reduce the data set and to run one question at a time
-  (2026-12-05). The after run (FHIR-09) asks the same first 100 (--count 100 on the same sample file) and compares through
+  The rule allowed 300 questions (the formula gives 399, the code caps the sample at 300). The run asks 100. The 100 is the run's
+  decision under the user's words, not a figure the user named. From the session transcript
+  /home/sahil/.claude/projects/-home-sahil-projects-jsonrag/63b93c16-6e9e-4ed2-ae84-05439cbda77c.jsonl:
+    line 2736: "reduce the dataset (unless the entiore thing is required)" and
+               "don't run those questions in parallel, one at a time is fine"
+    line 2794: "you have my permission to use the OR key for upto 4 USD, --keys OPENROUTER_API_KEY" and
+               "make sure the paid runs are checkpointed/caching, i don't want to lose progress in case some error occurs in either runs"
+  The after run (FHIR-09) asks the same first 100 (--count 100 on the same sample file) and compares through
   --baseline on the questions both answered. Both runs together at this rate: about USD 0.40, under the USD 2.00 of requirement 31.
 
 not committed
