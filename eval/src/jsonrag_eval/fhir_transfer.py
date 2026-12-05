@@ -1113,14 +1113,14 @@ def read_chain_ids(built: Retriever, plan: Plan) -> list[str]:
     organism to its test."""
     assert plan.specimens is not None
 
-    def profile(name: str) -> list[dict[str, JsonValue]]:
-        return [{"key": "profile", "equals": PROFILES + name}]
-
-    specimens = find_linked(built, [*profile("mimic-specimen"), {"key": "Coding.display", "in": list(plan.specimens)}])
-    tests = [test for each in specimens for test in find_linked(built, profile(MICRO_TEST.profile), each.pointer)]
+    of_specimen: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + "mimic-specimen"}]
+    of_test: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + MICRO_TEST.profile}]
+    specimens = find_linked(built, [*of_specimen, {"key": "Coding.display", "in": list(plan.specimens)}])
+    tests = [test for each in specimens for test in find_linked(built, of_test, each.pointer)]
     ends = tests
     if plan.family == MICRO_ORG:
-        ends = [org for test in tests for org in find_linked(built, profile(MICRO_ORG.profile), test.pointer)]
+        of_org: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + MICRO_ORG.profile}]
+        ends = [org for test in tests for org in find_linked(built, of_org, test.pointer)]
     return sorted({str(each) for hit in ends for each in find_values(hit.value, "id")})
 
 
@@ -1512,6 +1512,13 @@ def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path, 
     return "\n".join(lines)
 
 
+def refuse_lone_class_flag(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
+    """`--mapping` and `--metaschema` name the class together; one alone is the parser's error, not a class that is
+    another than the one named."""
+    if (arguments.mapping is None) != (arguments.metaschema is None):
+        parser.error("--mapping and --metaschema come together")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.fhir_transfer", description=__doc__)
     parser.add_argument("--zip", type=Path, required=True)
@@ -1528,6 +1535,7 @@ def main() -> None:
     )
     parser.add_argument("--summarise", action="store_true", help="write the tables from the rows in --output")
     arguments = parser.parse_args()
+    refuse_lone_class_flag(parser, arguments)
     if arguments.summarise:
         rows = [
             json.loads(line)

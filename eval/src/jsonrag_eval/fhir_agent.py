@@ -46,7 +46,14 @@ from jsonrag_eval.agent_run import (
     sample_questions,
 )
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.fhir_transfer import bundle, is_answer, read_resources, split_demo, template_ids
+from jsonrag_eval.fhir_transfer import (
+    bundle,
+    is_answer,
+    read_resources,
+    refuse_lone_class_flag,
+    split_demo,
+    template_ids,
+)
 from jsonrag_eval.pinned import Completion, ToolCall, Usage
 from jsonrag_eval.runs import RunRefused, check_recordable
 from jsonrag_eval.scripted_questions import make_class
@@ -142,6 +149,7 @@ def main() -> None:
     parser.add_argument("--max-units", type=int, help="the units limit of every build; default: the product's")
     parser.add_argument("--baseline", type=Path, help="the run.json of the run to compare this one with")
     arguments = parser.parse_args()
+    refuse_lone_class_flag(parser, arguments)
     commit = None
     if arguments.stub_cost is None:
         inside = arguments.output.resolve().is_relative_to(CHECKOUT)
