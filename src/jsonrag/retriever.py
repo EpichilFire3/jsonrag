@@ -250,13 +250,17 @@ class Retriever:
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
         for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
         embedder is loaded, and for a missing, unreadable or altered part."""
-        saved_ranking = read_ranking(Path(path))
-        ranking = saved_ranking if ranking is None else ranking
-        _require_ranking(ranking, embedder)
-        if ranking != "lexical" and saved_ranking == "lexical":
-            raise SavedBuildRefused(
-                'the file was built with ranking="lexical" and holds no vectors: load it with ranking="lexical"'
-            )
+        if ranking is not None:
+            _require_ranking(ranking, embedder)
+        if ranking != "lexical":
+            saved_ranking = read_ranking(Path(path))
+            if ranking is None:
+                ranking = saved_ranking
+                _require_ranking(ranking, embedder)
+            elif saved_ranking == "lexical":
+                raise SavedBuildRefused(
+                    'the file was built with ranking="lexical" and holds no vectors: load it with ranking="lexical"'
+                )
         embedder = _resolve_embedder(embedder, ranking)
         with _log_duration("read the saved build"):
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
