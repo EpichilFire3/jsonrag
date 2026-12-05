@@ -1,0 +1,55 @@
+{
+  "keys": [
+    "age",
+    "kind",
+    "name",
+    "open",
+    "pets",
+    "shelter",
+    "tags"
+  ],
+  "addresses": [],
+  "row_count": 23,
+  "count_values_kind": [
+    [
+      "cat",
+      2
+    ],
+    [
+      "dog",
+      1
+    ]
+  ],
+  "count_values_name": [
+    [
+      "Adoption Desk",
+      1
+    ],
+    [
+      "Mia",
+      1
+    ],
+    [
+      "Rex",
+      1
+    ],
+    [
+      "Tom",
+      1
+    ]
+  ],
+  "count_values_age": [
+    [
+      "2",
+      1
+    ],
+    [
+      "3",
+      1
+    ],
+    [
+      "5",
+      1
+    ]
+  ]
+}

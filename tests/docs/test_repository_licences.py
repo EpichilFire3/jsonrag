@@ -9,6 +9,7 @@ the package metadata is tests/contracts/test_package_licence.py's.
 """
 
 import re
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -64,13 +65,28 @@ def read_licence_body(path):
     return " ".join(body.split()).removeprefix("MIT License ")
 
 
+def require_checkout():
+    """Skip, naming what is missing, unless git is on PATH and the repository root is in a git checkout (Behaviour 76:
+    a source download has no .git, so git ls-files and git grep have nothing to read)."""
+    reason = "needs a git checkout of the repository: a source download without .git has no tracked files to list"
+    if shutil.which("git") is None:
+        pytest.skip(reason)
+    inside = subprocess.run(
+        ["git", "rev-parse", "--is-inside-work-tree"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        pytest.skip(reason)
+
+
 def list_tracked_files():
+    require_checkout()
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)
     return [path for path in listed.stdout.split("\0") if path]
 
 
 def find_tracked_text_files(pattern, *pathspecs):
     """The tracked text files with a line that matches the pattern, in any case. git grep exits 1 when there are none."""
+    require_checkout()
     command = ["git", "grep", "-I", "-l", "-i", "-z", "-E", pattern, "--", *pathspecs]
     found = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     assert found.returncode in (0, 1), found.stderr
