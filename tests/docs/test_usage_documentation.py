@@ -4,7 +4,7 @@ the extras `jsonrag[langchain]` and `jsonrag[mcp]`; and `python -m jsonrag.downl
 after installing and before a shipped class is imported.
 
 The guide is free to choose its words, so what is read is the quoted extras and command, a `git+` address of the
-repository (github.com/EpichilFire3/json-rag, or jsonrag once the repository is renamed), and markers in any case. Where
+repository (github.com/EpichilFire3/jsonrag), and markers in any case. Where
 the step stands is read by line: after the first line that installs from the Git address, before the first line that
 imports jsonrag.
 """
@@ -15,7 +15,7 @@ import pytest
 from documentation_files import README, USAGE, read_link_targets
 from test_repository_licences import ROOT, collapse
 
-GIT_ADDRESS = r"git\+(?:https://|ssh://git@)github\.com[/:]EpichilFire3/json-?rag\b"
+GIT_ADDRESS = r"git\+(?:https://|ssh://git@)github\.com[/:]EpichilFire3/jsonrag\b"
 COMMAND = "python -m jsonrag.download_metaschemas"
 IMPORT = r"^\s*(?:>>>\s*)?(?:from\s+jsonrag[\w.]*\s+import\b|import\s+jsonrag\b)"
 

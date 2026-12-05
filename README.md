@@ -130,7 +130,7 @@ checksums and the figures of the reports) is what keeps that speed from becoming
 
 Which licence covers which directory is assigned in [`REUSE.toml`](REUSE.toml), and [`NOTICE`](NOTICE) says the rest, including
 the third-party material. The credit asked for under CC BY 4.0 is "Sahil Shah" with a link to
-<https://github.com/EpichilFire3/json-rag>.
+<https://github.com/EpichilFire3/jsonrag>.
 
 **The paper drafts.** The drafts are readable by anyone. The reservation only keeps the paper free for a venue and guards
 against misuse. Anyone who wants to quote, reuse or build on the drafts should ask, and will very likely be told yes. Short

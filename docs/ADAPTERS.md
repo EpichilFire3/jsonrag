@@ -319,7 +319,7 @@ schema-base (its `$defs.dialect` also allows `https://spec.openapis.org/oas/3.1/
 `$defs.schema.properties.$schema` is the absolute URI, which jsonschema resolves) and the Kubernetes CRD v1 definitions (the
 28 definitions that `apiextensions.k8s.io/v1`'s CustomResourceDefinition reaches, each unchanged, under a root and the `$id`
 `urn:kubernetes:crd:v1`). Each says so in its `$comment`; where that comment says "See NOTICE", this section is the notice.
-`src/jsonrag/metaschemas/oas-3.0-schema-object.json` is written by json-rag, holds no third-party text and stays in the
+`src/jsonrag/metaschemas/oas-3.0-schema-object.json` is written by jsonrag, holds no third-party text and stays in the
 package: it names the Schema definition of the OpenAPI 3.0 schema as a root, for the CRD mapping's component schemas.
 
 | Metaschema (the `$id` a manifest or the derive command names) | Source | Licence |

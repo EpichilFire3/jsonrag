@@ -308,7 +308,7 @@ validation (above). No query has been validated by a human.
 
 ## Licence of the annotations
 
-CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/json-rag. This covers the annotations
+CC BY 4.0, credit "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag. This covers the annotations
 this project authored (queries, query metadata, sampling and licence records, auth fixtures, gold corrections). Files
 derived from third-party sources keep those sources' licences, listed in `annotations/NOTICE`, and those notices travel
 with the files.

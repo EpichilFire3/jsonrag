@@ -7,44 +7,44 @@ version = 1
 
 [[annotations]]
 path = "**"
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = ["README.md", "docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json"]
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # The archived experiment tests are code, so they take the code's licence, not the documentation's
 [[annotations]]
 path = "docs/experiments/experiment-tests.zip"
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "MIT"
 
 # gold_corrections.json quotes gold calls from RestBench (RestGPT), whose MIT notice is in eval/corpus/annotations/NOTICE
 [[annotations]]
 path = "eval/corpus/annotations/w-rest/gold_corrections.json"
-SPDX-FileCopyrightText = ["2026 Sahil Shah https://github.com/EpichilFire3/json-rag", "2023 Yifan Song"]
+SPDX-FileCopyrightText = ["2026 Sahil Shah https://github.com/EpichilFire3/jsonrag", "2023 Yifan Song"]
 SPDX-License-Identifier = "CC-BY-4.0 AND MIT"
 
 [[annotations]]
 path = "experiments/**"
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
 path = ["experiments/**/*.py", "experiments/**/*.R", "experiments/**/*.sh", "experiments/**/pyproject.toml", "experiments/**/.gitignore", "experiments/**/.gitattributes"]
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = ["docs/research/json-rag/paper.md", "docs/research/json-rag/claims.md", "docs/research/json-rag/matrix.md", "docs/research/json-rag/experiments.md"]
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
 
 # Most of each card of the three phase 0 experiments repeats experiments.md, so the cards are reserved like the drafts;
 # the entry follows the experiments' entries so that it wins
 [[annotations]]
 path = ["experiments/phase_0/P0-embed-screen/card.md", "experiments/phase_0/P0-llm-screen/card.md", "experiments/phase_0/P0-llm-frontier/card.md"]
-SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/json-rag"
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "LicenseRef-Paper-Drafts"
