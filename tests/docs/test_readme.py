@@ -4,8 +4,9 @@ What is read: the title `jsonrag`; the order of its parts, found by anchors (the
 the FHIR share 18.4%, the heading "How this was built", the first table row naming MIT, the first sentence that says no
 to contributions); the words of the section "How this was built"; the quoted LangChain lines and the absence of a
 LangChain logo; that no score is given for MCP and that a P3 score names the reply key `requests`; the FHIR shares
-beside the passes, and the link to the transfer report they are quoted from; the licence table; the terms beside the
-reservation of the paper drafts; and the links. The README is otherwise free to choose its words, so markers are read
+beside the passes, and the link to the transfer report they are quoted from; the licence table, and the README's own
+licence in it and in REUSE.toml (read by its published format, as tests/docs/test_repository_licences.py reads it); the
+terms beside the reservation of the paper drafts; and the links. The README is otherwise free to choose its words, so markers are read
 in any case. Sections are the blocks cut at level 1 and 2 headings, with fenced code blanked first so that a comment
 line in code is not read as a heading. Whether a figure is the record's own is measured by the recorded runs and is not
 read.
@@ -13,6 +14,7 @@ read.
 
 import posixpath
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -41,6 +43,8 @@ SCORE = r"\d\s*%|\b0\.\d{2,}\b"
 CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
 # The name written otherwise than `jsonrag`: with a hyphen or an underscore, or as one word in other letter cases.
 MISSPELT_NAME = re.compile(r"(?i:\bjson[-_]rag\b)|\b(?!jsonrag\b)(?i:jsonrag)\b")
+# The README itself, named in a table row: README, not as the last part of a path such as docs/experiments/README.md.
+THE_README = r"(?<![/\\])\bREADME\b"
 
 
 def read(path):
@@ -143,6 +147,39 @@ def locate_parts(text):
     refusals = find_refusals_of_contributions(text)
     parts["status and contributions"] = refusals[0] if refusals else None
     return parts
+
+
+def read_licence_table_rows(text):
+    """Each row, on one line, of the tables outside code that name MIT."""
+    tables = [table for table in read_tables(text) if re.search(r"\bMIT\b", table)]
+    return [collapse(row) for table in tables for row in table.splitlines()]
+
+
+def read_annotations():
+    """Each annotation of REUSE.toml, in order: the expression its globs make, and its licence expressions. Read by the
+    published format (reuse.software, version 3.3): a path is a glob or a list of globs, `*` stops at a slash and `**`
+    does not."""
+    annotations = tomllib.loads((ROOT / "REUSE.toml").read_text(encoding="utf-8"))["annotations"]
+    return [
+        (
+            "|".join(
+                re.escape(glob).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+                for glob in ([annotation["path"]] if isinstance(annotation["path"], str) else annotation["path"])
+            ),
+            (
+                [annotation["SPDX-License-Identifier"]]
+                if isinstance(annotation["SPDX-License-Identifier"], str)
+                else annotation["SPDX-License-Identifier"]
+            ),
+        )
+        for annotation in annotations
+    ]
+
+
+def find_licences(path, annotations):
+    """The licence expressions of the last annotation that matches the path; none when no annotation does."""
+    matching = [licences for globs, licences in annotations if re.fullmatch(globs, path)]
+    return matching[-1] if matching else []
 
 
 def test_readme_title_is_jsonrag():
@@ -260,6 +297,21 @@ def test_readme_does_not_say_it_works_on_any_json_schema_format():
 def test_readme_licence_table_names_each_licence(marker):
     tables = [table for table in read_tables(read(README)) if re.search(r"\bMIT\b", table)]
     assert [table for table in tables if re.search(marker, table, re.IGNORECASE)] != []
+
+
+def test_reuse_file_puts_the_readme_under_cc_by_4_0():
+    """Spec requirement 30 puts the documentation under CC BY 4.0, and the README joins that entry of REUSE.toml."""
+    assert find_licences("README.md", read_annotations()) == ["CC-BY-4.0"]
+
+
+def test_readme_licence_table_names_the_readme_in_the_cc_by_row():
+    rows = read_licence_table_rows(read(README))
+    assert [row for row in rows if re.search(CC_BY, row) and re.search(THE_README, row, re.IGNORECASE)] != []
+
+
+def test_readme_licence_table_leaves_the_readme_out_of_the_mit_row():
+    rows = read_licence_table_rows(read(README))
+    assert [row for row in rows if re.search(r"\bMIT\b", row) and re.search(THE_README, row, re.IGNORECASE)] == []
 
 
 def test_readme_says_it_takes_no_outside_contributions():
