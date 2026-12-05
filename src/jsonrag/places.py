@@ -41,10 +41,12 @@ _OPEN = ("additionalProperties", "unevaluatedProperties")  # the schemas of keys
 
 
 class Placed(NamedTuple):
-    """The addresses of the places a value is at and the datatypes those places declare."""
+    """The addresses of the places a value is at, the datatypes those places declare, and the long name of each address
+    (`names`, one for each address in the same order)."""
 
     addresses: tuple[str, ...]
     datatypes: tuple[str, ...]
+    names: tuple[str, ...] = ()
 
 
 class Tell(NamedTuple):
@@ -87,6 +89,17 @@ class Keywords(NamedTuple):
     datetime: tuple[str, ...]
 
 
+class Way(NamedTuple):
+    """How the walk got to a schema: the names a long name is written from, and the definitions entered since the
+    unit's root, which a path that re-enters one restarts from."""
+
+    trail: tuple[str, ...]
+    entered: tuple[str, ...]
+
+
+_NO_WAY = Way((), ())
+
+
 class _Context(NamedTuple):
     """A schema a value is checked against, the frame inside it and the owner of the keys it declares."""
 
@@ -94,6 +107,7 @@ class _Context(NamedTuple):
     frame: Frame
     owner: str
     scope: tuple[str, ...]  # the bases of the resources entered on the way, outermost first: where $dynamicRef looks
+    way: Way
 
 
 class _Target(NamedTuple):
@@ -162,9 +176,10 @@ def _read_branches(schema: SchemaDict, key: str) -> list[SchemaDict]:
 class _Placer:
     """The walk that gives every value of one document its places."""
 
-    def __init__(self, metaschema: Mapping[str, JsonValue]) -> None:
+    def __init__(self, metaschema: Mapping[str, JsonValue], unit_types: Mapping[str, str] | None = None) -> None:
         self.root, self.registry = read_registry(metaschema if isinstance(metaschema, Metaschema) else dict(metaschema))
-        self.top = _Context(dict(metaschema), self.root, "$", (self.root.base,))
+        self.top = _Context(dict(metaschema), self.root, "$", (self.root.base,), Way(("$",), ()))
+        self.unit_types = unit_types or {}
         files = list(metaschema.reading.files.values()) if isinstance(metaschema, Metaschema) else [dict(metaschema)]
         self.paths = metaschema.reading.paths if isinstance(metaschema, Metaschema) else {}
         names = Counter(
@@ -182,28 +197,35 @@ class _Placer:
         self.valid: dict[tuple[int, int], bool] = {}
         self.targets: dict[tuple[str, str], _Target | None] = {}
 
-    def make(self, schema: SchemaDict, outside: Frame, owner: str, scope: tuple[str, ...]) -> _Context:
+    def make(
+        self, schema: SchemaDict, outside: Frame, owner: str, scope: tuple[str, ...], way: Way = _NO_WAY
+    ) -> _Context:
         inside = outside.enter(schema)
-        return _Context(schema, inside, owner, scope if inside.base in scope else (*scope, inside.base))
+        return _Context(schema, inside, owner, scope if inside.base in scope else (*scope, inside.base), way)
 
-    def visit(self, node: JsonValue, pointer: str, contexts: list[_Context], addresses: tuple[str, ...]) -> None:
+    def visit(
+        self, node: JsonValue, pointer: str, contexts: list[_Context], declared: tuple[tuple[str, str], ...]
+    ) -> None:
+        """`declared` holds the (address, long name) of each property that declares the node."""
         if pointer in self.overrides:
             contexts = [self.overrides[pointer]]
             self.reached.add(pointer)
+        if (unit_type := self.unit_types.get(pointer)) is not None:
+            contexts = [each._replace(way=Way((unit_type,), ())) for each in contexts]
         effective = self.expand(contexts, node)
         self.note(pointer, node, effective)
         datatypes = tuple(dict.fromkeys(name for each in effective for name in _read_declared_types(each.schema)))
-        if addresses or datatypes:
-            placed = Placed(addresses, datatypes)
+        if declared or datatypes:
+            placed = Placed(tuple(a for a, _ in declared), datatypes, tuple(n for _, n in declared))
             self.placed[pointer] = self.interned.setdefault(placed, placed)
         if isinstance(node, dict):
             for key, value in node.items():
-                found, declared = self.find_members(effective, key)
-                if found or declared:
-                    self.visit(value, f"{pointer}/{escape(key)}", found, declared)
+                found, members = self.find_members(effective, key)
+                if found or members:
+                    self.visit(value, f"{pointer}/{escape(key)}", found, members)
         elif isinstance(node, list):
             for index, item in enumerate(node):
-                self.visit(item, f"{pointer}/{index}", self.find_items(effective, index), addresses)
+                self.visit(item, f"{pointer}/{index}", self.find_items(effective, index), declared)
 
     def note(self, pointer: str, node: JsonValue, effective: list[_Context]) -> None:
         """Called at every node the walk settles, with the schemas it is checked against."""
@@ -324,26 +346,28 @@ class _Placer:
                 here = self.make(sub, here.frame, owner, here.scope)
         return here.owner
 
-    def find_members(self, effective: list[_Context], key: str) -> tuple[list[_Context], tuple[str, ...]]:
-        """The contexts a member is checked against and the addresses of the properties that declare it."""
+    def find_members(self, effective: list[_Context], key: str) -> tuple[list[_Context], tuple[tuple[str, str], ...]]:
+        """The contexts a member is checked against and the (address, long name) of the properties that declare it."""
         found: list[_Context] = []
-        addresses: list[str] = []
+        declared: list[tuple[str, str]] = []
         for each in effective:
             schema = each.schema
             properties, patterns = schema.get("properties"), schema.get("patternProperties")
             is_matched = isinstance(properties, dict) and key in properties
+            named = Way((*each.way.trail, key), each.way.entered)
+            chosen = Way((*each.way.trail, "*"), each.way.entered)  # a key the document chooses is written `*`
             if isinstance(properties, dict) and is_matched:
-                addresses.append(f"{each.owner}.{key}")
+                declared.append((f"{each.owner}.{key}", ".".join(named.trail)))
                 if isinstance(properties[key], dict):
-                    found.append(self.make(properties[key], each.frame, f"{each.owner}.{key}", each.scope))
+                    found.append(self.make(properties[key], each.frame, f"{each.owner}.{key}", each.scope, named))
             for pattern, sub in patterns.items() if isinstance(patterns, dict) else ():
                 if isinstance(sub, dict) and re.search(pattern, key):
                     is_matched = True
-                    found.append(self.make(sub, each.frame, f"{each.owner}.*", each.scope))
+                    found.append(self.make(sub, each.frame, f"{each.owner}.*", each.scope, chosen))
             other = schema.get("additionalProperties")
             if not is_matched and isinstance(other, dict):
-                found.append(self.make(other, each.frame, f"{each.owner}.*", each.scope))
-        return found, tuple(dict.fromkeys(addresses))
+                found.append(self.make(other, each.frame, f"{each.owner}.*", each.scope, chosen))
+        return found, tuple(dict.fromkeys(declared))
 
     def find_items(self, effective: list[_Context], index: int) -> list[_Context]:
         found: list[_Context] = []
@@ -358,7 +382,7 @@ class _Placer:
             else:
                 sub = items
             if isinstance(sub, dict):
-                found.append(self.make(sub, each.frame, each.owner, each.scope))
+                found.append(self.make(sub, each.frame, each.owner, each.scope, each.way))
         return found
 
     def expand(self, contexts: list[_Context], node: JsonValue) -> list[_Context]:
@@ -377,16 +401,20 @@ class _Placer:
             pending.extend(reversed([target for target in following if target is not None]))
             if is_hidden:
                 continue
-            branches = [self.make(sub, frame, each.owner, each.scope) for sub in _read_branches(schema, "allOf")]
+            branches = [
+                self.make(sub, frame, each.owner, each.scope, each.way) for sub in _read_branches(schema, "allOf")
+            ]
             for word in ("anyOf", "oneOf"):
-                options = [self.make(sub, frame, each.owner, each.scope) for sub in _read_branches(schema, word)]
+                options = [
+                    self.make(sub, frame, each.owner, each.scope, each.way) for sub in _read_branches(schema, word)
+                ]
                 branches += self.choose(node, options)
             condition = schema.get("if")
             if isinstance(condition, dict):
                 applies = self.holds(node, self.make(condition, frame, each.owner, each.scope))
                 chosen = schema.get("then" if applies else "else")
                 if isinstance(chosen, dict):
-                    branches.append(self.make(chosen, frame, each.owner, each.scope))
+                    branches.append(self.make(chosen, frame, each.owner, each.scope, each.way))
             pending.extend(reversed(branches))
         return list(found.values())
 
@@ -405,7 +433,12 @@ class _Placer:
         if target is None:
             return None
         outside = Frame(target.uri, source.frame.file, source.frame.dialect)
-        return self.make(target.contents, outside, target.name or source.owner, source.scope)
+        way = source.way
+        if target.name in way.entered:
+            way = Way((target.name,), way.entered)
+        elif target.name:
+            way = Way(way.trail, (*way.entered, target.name))
+        return self.make(target.contents, outside, target.name or source.owner, source.scope, way)
 
     def find_target(self, base: str, reference: str) -> _Target | None:
         if (base, reference) not in self.targets:
@@ -602,15 +635,22 @@ def read_constants(metaschema: Mapping[str, JsonValue], document: dict[str, Json
 
 
 def read_places(
-    metaschema: Mapping[str, JsonValue], document: JsonValue, components: ComponentSchemas | None, roots: Iterable[str]
+    metaschema: Mapping[str, JsonValue],
+    document: JsonValue,
+    components: ComponentSchemas | None,
+    roots: Iterable[str],
+    unit_types: Mapping[str, str],
 ) -> dict[str, Placed]:
     """The places of every value of the document by its pointer; a value with none is left out. `roots` are the
     pointers of the component schemas, whose values the dialect that `components` names declares instead of the
-    metaschema, when it names one."""
-    placer = _Placer(metaschema)
+    metaschema, when it names one. `unit_types` is the type of the unit at each pointer, which its long names start
+    from."""
+    placer = _Placer(metaschema, unit_types)
     dialect = load_known().get(components.dialect) if components is not None and components.dialect else None
     if dialect is not None:
-        placer.overrides = {pointer: placer.make(dialect, Frame("", "", None), "$", ()) for pointer in roots}
+        placer.overrides = {
+            pointer: placer.make(dialect, Frame("", "", None), "$", (), Way(("$",), ())) for pointer in roots
+        }
     placer.visit(document, "", [placer.top], ())
     for pointer, context in placer.overrides.items():
         if pointer not in placer.reached:

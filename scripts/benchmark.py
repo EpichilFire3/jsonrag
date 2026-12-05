@@ -33,8 +33,8 @@ from statistics import fmean
 
 import numpy as np
 
-from jsonrag import local_embedder
-from jsonrag.context import SMALL_MAX_UNITS, TOP, assemble
+from jsonrag import local_embedder, provisional
+from jsonrag.context import TOP, assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
@@ -205,7 +205,7 @@ def measure_document(path: Path, corpus: Path) -> Measured:
         eager = {key: result for key, result in renderer.memo.items() if key[1] == "default"}
         retrieval = []
         for query in retrieve_queries:
-            renderer.memo, renderer.stubs = dict(eager), {}
+            renderer.memo, renderer.stub_memo, renderer.unexpanded = dict(eager), {}, {}
             started = time.perf_counter()
             retriever.retrieve(query)
             retrieval.append(time.perf_counter() - started)
@@ -354,13 +354,13 @@ def count_pruned(scope: Scope, ranked: Ranked) -> int:
     unit's own default render is pruned, which is an upper bound (the builder can send such a unit as a stub)."""
     if len(scope.files) == 1:
         (file,) = scope.files
-        pointers = [(scope.operations[position].pointer, value) for position, value in ranked]
         context = assemble(
             scope.renderers[file],
             scope.retrievers[file].card,
-            pointers,
+            [provisional.Ranked(position, value) for position, value in ranked],
+            [operation.pointer for operation in scope.operations],
             None,
-            is_large=len(scope.operations) > SMALL_MAX_UNITS,
+            size=len(scope.operations),
         )
         return sum(match.is_pruned for match in context.results)
     return sum(
