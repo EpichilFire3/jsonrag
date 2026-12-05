@@ -11,7 +11,9 @@ rates, 71 then 90 in the first hospital stay and 84 in the second, and one respi
 first. The resources are listed out of time order, so a first or a last read by document order is wrong.
 
 A prescription's gold name is the list `drug_names` gives, read from the coding of the NAME_SYSTEM code system, not
-from the first display. A visit question's gold is what its field (VISIT_FORMS) asks of the stays of its kind; a length
+from the first display, and from the MedicationDispense (authorizingPrescription) or the MedicationAdministration
+(request) that refers to it when the prescription holds no name of its own; a pick naming a drug selects such a
+prescription too. A visit question's gold is what its field (VISIT_FORMS) asks of the stays of its kind; a length
 of stay is in days, as the benchmark's SQL subtracts julian days. An emergency-room visit is a hospital stay whose
 hospitalization.admitSource.coding[0].code is the plan's admitted_from ("EMERGENCY ROOM"). A pick naming a drug the document does not hold is
 Empty.
@@ -223,6 +225,77 @@ def test_pick_naming_a_drug_the_document_does_not_hold_is_empty():
     question = plan("count", "prescriptions", picks=(blank(),), drugs=("Heparin",))
     with pytest.raises(Empty):
         pick(RESOURCES, question, blank())
+
+
+def lasix_coding(name):
+    """A product coding first, then the name in the NAME_SYSTEM coding, so a read of the first display is wrong."""
+    return {
+        "coding": [
+            {"system": "https://codes.example/ndc", "code": "0054-8299", "display": "Lasix 20 mg tablet"},
+            {"system": NAME_SYSTEM, "code": name, "display": name},
+        ]
+    }
+
+
+def unnamed_request(identifier, when):
+    """A prescription that holds no name in its own coding: the resource that refers to it holds the name."""
+    return {
+        "resourceType": "MedicationRequest",
+        "id": identifier,
+        "meta": {"profile": [f"{PROFILES}mimic-medication-request"]},
+        "subject": {"reference": f"Patient/{PATIENT}"},
+        "authoredOn": when,
+        "dosageInstruction": [{"doseAndRate": [{"doseQuantity": {"value": 20, "unit": "mg"}}]}],
+    }
+
+
+def dispense(identifier, request, name):
+    """A MedicationDispense that refers to the prescription by authorizingPrescription (FHIR R4)."""
+    return {
+        "resourceType": "MedicationDispense",
+        "id": identifier,
+        "meta": {"profile": [f"{PROFILES}mimic-medication-dispense"]},
+        "subject": {"reference": f"Patient/{PATIENT}"},
+        "medicationCodeableConcept": lasix_coding(name),
+        "authorizingPrescription": [{"reference": f"MedicationRequest/{request}"}],
+    }
+
+
+def administer(identifier, request, name):
+    """A MedicationAdministration that refers to the prescription by request (FHIR R4)."""
+    return {
+        "resourceType": "MedicationAdministration",
+        "id": identifier,
+        "meta": {"profile": [f"{PROFILES}mimic-medication-administration"]},
+        "subject": {"reference": f"Patient/{PATIENT}"},
+        "medicationCodeableConcept": lasix_coding(name),
+        "request": {"reference": f"MedicationRequest/{request}"},
+    }
+
+
+REFERRERS = [
+    pytest.param(dispense("d1", "m9", "Furosemide"), id="name-on-the-dispense"),
+    pytest.param(administer("a1", "m9", "Furosemide"), id="name-on-the-administration"),
+]
+
+
+@pytest.mark.parametrize("referrer", REFERRERS)
+def test_prescription_name_gold_is_the_name_the_resource_that_refers_to_it_holds(referrer):
+    question = plan("name", "prescriptions", picks=(nth("first"),))
+    resources = [referrer, unnamed_request("m9", "2150-03-01T09:00:00-05:00")]
+    assert gold(resources, question).value == ["Furosemide"]
+
+
+@pytest.mark.parametrize("referrer", REFERRERS)
+def test_pick_naming_a_drug_held_by_the_resource_that_refers_to_the_prescription_selects_it(referrer):
+    resources = [
+        referrer,
+        prescribe("m2", "Insulin", "2150-03-02T09:00:00-05:00"),
+        unnamed_request("m9", "2150-03-01T09:00:00-05:00"),
+    ]
+    question = plan("count", "prescriptions", picks=(blank(),), drugs=("Furosemide",))
+    assert [resource["id"] for resource in pick(resources, question, blank())] == ["m9"]
+    assert gold(resources, question).value == pytest.approx(1)
 
 
 def minute(time):
