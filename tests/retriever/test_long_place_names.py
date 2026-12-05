@@ -20,7 +20,15 @@ The OpenAPI 3.0 document is the retriever conftest's, with a POST whose request 
 import json
 
 import pytest
-from fhir_fixtures import FHIR_METASCHEMA, bind_bundle_class, observe, prescribe, write_bundle, write_mapping
+from fhir_fixtures import (
+    FHIR_METASCHEMA,
+    bind_bundle_class,
+    observe,
+    prescribe,
+    save_and_load,
+    write_bundle,
+    write_mapping,
+)
 from linked_fixtures import bind
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
@@ -98,6 +106,17 @@ def test_search_filter_takes_a_long_name(bundle):
 def test_datatype_filter_takes_a_long_name(bundle):
     hits = bundle.search(filters=[{"key": DOSE_VALUE, "datatype": "number"}])
     assert list_matches(hits) == [f"/medicationRequests/0{DOSE}/value", f"/medicationRequests/1{DOSE}/value"]
+
+
+def test_loaded_build_summarises_a_long_name_as_the_build_did(tmp_path):
+    observations = [
+        observe(0, valueQuantity={"value": 70, "unit": "beats/min"}),
+        observe(1, valueQuantity={"value": 80, "unit": "/min"}),
+    ]
+    loaded = save_and_load(bind_bundle_class(), write_bundle(observations, [prescribe(0, 2.5, "mg")]), tmp_path)
+    statistics = loaded.aggregate(value=OBSERVATION_VALUE).statistics
+    # The dose, 2.5, shares the short name Quantity.value and is not in the long name's mean.
+    assert (statistics.values, statistics.sum, statistics.mean) == (2, 150, pytest.approx(75.0))
 
 
 def list_values_of(retriever, name):

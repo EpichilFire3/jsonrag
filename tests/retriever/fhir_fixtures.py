@@ -17,6 +17,7 @@ metaschema; it is a datetime place only when the mapping lists `Observation.effe
 import json
 
 from linked_fixtures import bind
+from saved_build_fixtures import NamedEmbedder
 
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 STRING = {"type": "string"}
@@ -92,6 +93,13 @@ def write_mapping(datetime_places=()):
 def bind_bundle_class(datetime_places=()):
     """A retriever class bound to the Bundle metaschema and its mapping with the datetime places given."""
     return bind("BundleRetriever", FHIR_METASCHEMA, write_mapping(datetime_places))
+
+
+def save_and_load(retriever_class, text, directory):
+    """Build the text with the class under the named embedder, save it and load it back."""
+    built = retriever_class(text, embedder=NamedEmbedder(), cache_directory=directory / "cache")
+    built.save(directory / "bundle")
+    return retriever_class.load(directory / "bundle", embedder=NamedEmbedder(), cache_directory=directory / "cache")
 
 
 def write_bundle(observations, medication_requests=()):

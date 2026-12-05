@@ -17,7 +17,7 @@ Observation.effectiveDateTime. The range Bundle, with each value's instant or pe
 """
 
 import pytest
-from fhir_fixtures import DATETIME_PLACE, bind_bundle_class, observe_at, write_bundle
+from fhir_fixtures import DATETIME_PLACE, bind_bundle_class, observe_at, save_and_load, write_bundle
 
 from jsonrag.search_arguments import SearchRefused
 
@@ -229,6 +229,13 @@ def test_place_removed_from_the_datetime_list_compares_its_values_as_text():
     # instants six values would be.
     text = build(RANGE_VALUES, datetime_places=())
     assert search_range(text, {"min": "2020-05-04T00:00:00Z"}) == ["/observations/1", "/observations/4"]
+
+
+def test_loaded_build_compares_a_datetime_range_as_instants(tmp_path):
+    # The first is 03:30 UTC on 4 May; the third is 22:00 UTC on 3 May.
+    text = write_bundle(observe_at("2020-05-03T23:30:00-04:00", "2020-05-04T01:00:00Z", "2020-05-03T22:00:00Z"))
+    loaded = save_and_load(bind_bundle_class((DATETIME_PLACE,)), text, tmp_path)
+    assert search_range(loaded, {"min": "2020-05-04T00:00:00Z"}) == ["/observations/0", "/observations/1"]
 
 
 def test_search_options_list_datetime_among_the_datatypes(ranged):
