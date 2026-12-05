@@ -2,27 +2,34 @@
 order alone, loads no embedding model and embeds no text, at build or at query time, and a saved lexical build loads
 without one. No class defaults to it: the default stays hybrid.
 
+An embedder given together with the lexical ranking is refused, by the constructor and by load, naming both, before
+anything is built or read. A saved lexical build loaded with another ranking is refused, naming ranking="lexical",
+before any model is loaded; a saved build with vectors loaded with the lexical ranking ranks lexically and leaves them
+unused.
+
 That no model is loaded is read from the default embedder's loader, jsonrag.retriever.load_default_embedder, the seam
-tests/conftest.py already stands in for: its default_loads keeps each load in a list. That nothing is embedded is read
-from a recording embedder given to the build, the external boundary. The measured find tool, find_operations, answers
-under the lexical ranking as retrieve does: a query that matches no word of any view text finds nothing.
+tests/conftest.py already stands in for: its default_loads keeps each load in a list. A lexical retriever is given no
+embedder, so with no load there is nothing to embed with; that no vector is written is read from the vector cache
+directory the build is given. The measured find tool, find_operations, answers under the lexical ranking as retrieve
+does: a query that matches no word of any view text finds nothing.
 
 ORCHARD has five operations whose bm25-ident order is known by hand. Every summary has six words and every path one, and
 the three query words are each in one operation's summary, so term frequency alone orders bm25-ident: oak (rebate, 4
 times), pine (tariff, 3 times), ash (invoice, twice). Yew and elm hold none of them. The document order (yew first), the
-dense order of the embedder given (ash first) and the hybrid fusion of the two (ash first) all differ from it.
+dense order of the order embedder (ash first) and the hybrid fusion of the two (ash first) all differ from it.
 """
 
 import inspect
 import json
 
 import pytest
-from matching_fixtures import OrderEmbedder, RecordingEmbedder, fill
+from matching_fixtures import LEXICAL, OrderEmbedder, RecordingEmbedder, fill
 from saved_build_fixtures import PETS_TEXT, QUERY
 
 from jsonrag.known_retrievers import CycloneDX15Retriever, KubernetesCRDV1Retriever
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.retriever import Retriever
+from jsonrag.saved_build import SavedBuildRefused
 
 ORCHARD_QUERY = "invoice tariff rebate"
 ORCHARD_SUMMARIES = {
@@ -68,25 +75,25 @@ def test_lexical_retrieve_loads_no_embedding_model(default_loads, tmp_path):
 
 
 @pytest.mark.parametrize(("version", "cls"), CLASSES)
-def test_lexical_build_embeds_no_text_through_an_embedder_given(change_document, hash_embedder, tmp_path, version, cls):
-    embedder = RecordingEmbedder(hash_embedder)
-    cls(json.dumps(change_document(version, {})), embedder=embedder, cache_directory=tmp_path, ranking="lexical")
-    assert embedder.calls == []
+def test_lexical_build_of_any_class_loads_no_model_and_writes_no_vector(
+    change_document, default_loads, tmp_path, version, cls
+):
+    cls(json.dumps(change_document(version, {})), cache_directory=tmp_path, ranking="lexical")
+    vectors = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert (default_loads, vectors) == ([], [])
 
 
-def test_lexical_retrieve_embeds_no_query_through_an_embedder_given(hash_embedder, tmp_path):
-    embedder = RecordingEmbedder(hash_embedder)
-    retriever = OpenAPI30Retriever(SHELVES, embedder=embedder, cache_directory=tmp_path, ranking="lexical")
-    retriever.retrieve("read shelf")
-    assert embedder.calls == []
+def rank_orchard(directory, **options):
+    """The display names of the first three results ORCHARD built with the options gives for ORCHARD_QUERY."""
+    retriever = OpenAPI30Retriever(json.dumps(ORCHARD), cache_directory=directory, **options)
+    return [result.display_name for result in retriever.retrieve(ORCHARD_QUERY).results][:3]
 
 
 def test_lexical_ranking_orders_results_by_bm25_ident_alone(tmp_path):
-    retriever = OpenAPI30Retriever(
-        json.dumps(ORCHARD), embedder=OrderEmbedder(DENSE_ORDER), cache_directory=tmp_path, ranking="lexical"
-    )
-    names = [result.display_name for result in retriever.retrieve(ORCHARD_QUERY).results]
-    assert names[:3] == ["GET /oak", "GET /pine", "GET /ash"]
+    lexical = rank_orchard(tmp_path, ranking="lexical")
+    others = [rank_orchard(tmp_path, embedder=OrderEmbedder(DENSE_ORDER), ranking=name) for name in ("hybrid", "dense")]
+    assert lexical == ["GET /oak", "GET /pine", "GET /ash"]
+    assert lexical not in others, others
 
 
 @pytest.mark.parametrize(
@@ -137,6 +144,62 @@ def test_saved_lexical_build_answers_as_the_build_did(saved_lexical, tmp_path):
     built, path = saved_lexical
     loaded = OpenAPI30Retriever.load(path, cache_directory=tmp_path / "loaded-vectors", ranking="lexical")
     assert loaded.retrieve(QUERY) == built.retrieve(QUERY)
+
+
+@pytest.mark.parametrize(
+    "options", [pytest.param({}, id="default-ranking"), pytest.param({"ranking": "dense"}, id="dense-ranking")]
+)
+def test_saved_lexical_build_loaded_with_another_ranking_is_refused_naming_it_before_any_model_loads(
+    saved_lexical, default_loads, tmp_path, options
+):
+    _built, path = saved_lexical
+    with pytest.raises(SavedBuildRefused) as refusal:
+        OpenAPI30Retriever.load(path, cache_directory=tmp_path / "loaded-vectors", **options)
+    message = str(refusal.value)
+    assert (LEXICAL.search(message) is not None, default_loads) == (True, []), message
+
+
+def ranked(context):
+    """The pointers and the score of each result of a Context, in rank order."""
+    return [(result.pointers, result.score) for result in context.results]
+
+
+@pytest.mark.parametrize("ranking", ["hybrid", "dense"])
+def test_saved_build_with_vectors_loaded_with_ranking_lexical_ranks_as_a_lexical_build_without_a_model(
+    hash_embedder, default_loads, tmp_path, ranking
+):
+    saved = OpenAPI30Retriever(PETS_TEXT, embedder=hash_embedder, cache_directory=tmp_path / "vectors", ranking=ranking)
+    path = tmp_path / "pets.saved"
+    saved.save(path)
+    lexical = OpenAPI30Retriever(PETS_TEXT, cache_directory=tmp_path / "lexical-vectors", ranking="lexical")
+    loaded = OpenAPI30Retriever.load(path, cache_directory=tmp_path / "loaded-vectors", ranking="lexical")
+    assert (ranked(loaded.retrieve(QUERY)), default_loads) == (ranked(lexical.retrieve(QUERY)), [])
+
+
+def construct_with(directory, embedder):
+    # Text that does not parse: a constructor that read it before checking its arguments raises LoadError.
+    OpenAPI30Retriever("{", embedder=embedder, cache_directory=directory, ranking="lexical")
+
+
+def load_with(directory, embedder):
+    # A path that names no file: a load that read it before checking its arguments raises another error.
+    OpenAPI30Retriever.load(directory / "absent.saved", embedder=embedder, cache_directory=directory, ranking="lexical")
+
+
+# A message that names the embedder (any case) and ranking="lexical", in either order.
+EMBEDDER_AND_LEXICAL = rf"(?is)^(?=.*embedder).*{LEXICAL.pattern}"
+
+
+@pytest.mark.parametrize("start", [pytest.param(construct_with, id="constructor"), pytest.param(load_with, id="load")])
+def test_embedder_given_with_ranking_lexical_is_refused_naming_both_before_anything_is_read(
+    hash_embedder, tmp_path, start
+):
+    embedder = RecordingEmbedder(hash_embedder)
+    with pytest.raises(ValueError, match=EMBEDDER_AND_LEXICAL) as refusal:
+        start(tmp_path, embedder)
+    message = str(refusal.value)
+    named = ("embedder" in message.lower(), LEXICAL.search(message) is not None)
+    assert (isinstance(refusal.value, SavedBuildRefused), named, embedder.calls) == (False, (True, True), []), message
 
 
 @pytest.mark.parametrize(("version", "cls"), CLASSES)

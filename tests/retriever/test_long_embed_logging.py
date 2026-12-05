@@ -16,7 +16,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
-from matching_fixtures import RecordingEmbedder, fill
+from matching_fixtures import LEXICAL, RecordingEmbedder, fill
 
 from jsonrag import OpenAPI30Retriever
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
@@ -25,8 +25,6 @@ from jsonrag.protocols import Embedder
 SHELVES = json.dumps(
     fill({"openapi": "3.0.3", "info": {"title": "Shelves", "version": "1.0.0"}, "paths": {}}, operations=200)
 )
-# Each WARNING names the way to build without embedding, ranking="lexical", in either quote.
-LEXICAL = re.compile(r"""ranking=["']lexical["']""")
 
 
 @pytest.fixture(scope="module")
