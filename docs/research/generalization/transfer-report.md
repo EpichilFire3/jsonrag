@@ -467,7 +467,8 @@ Times are measured on this machine's CPU, which was strained and shared: the hea
   `scripted_questions.py`.
 - Results: `docs/research/generalization/results/` (`postman-transfer.md` with its comparisons, per-collection, per-query and
   hand-check files and `postman-derived.mapping.json`; `fhir-derived.mapping.json`, `fhir-transfer-summary.txt`,
-  `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`; and, from #153, the two reruns as
+  `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`; from #159 the agent baseline,
+  `fhir-agent-baseline-summary.txt` and `fhir-agent-baseline-per-question.tsv`; and, from #153, the two reruns as
   `fhir-rerun-default-limit-*` and `fhir-rerun-raised-limit-*`, each a summary, a per-template and a per-question table). They hold
   ids, templates, counts and reasons; no collection text and no patient row.
 - Measurements for requirement 47: the band's working files (single_specs.tsv, out.json, window.json and their scripts), not

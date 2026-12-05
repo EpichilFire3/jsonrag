@@ -1,0 +1,32 @@
+FHIR agent baseline (FHIR-03, requirement 31). Numbers and ids only; no answer, no gold value and no patient identifier is in this file or in fhir-agent-baseline-per-question.tsv.
+
+run
+  command  python -m jsonrag_eval.fhir_agent ... --count 100 --limit 1.00 --seed 20261204 --model deepseek/deepseek-v4.1-flash
+  commit   e532522d43f2bdd2b019074c1da49d512ae03f8d (clean tree; the run and the pilot ran on this commit)
+  ranking  lexical, no embedder
+  model    deepseek/deepseek-v4.1-flash
+  seed     20261204
+  limit    USD 1.00 (cost.tsv is cumulative over the pilot and the baseline, one --output)
+  sample   the first 100 questions of fhir-agent-sample.tsv, in that file's order (positions 1 to 100); the 300 ids of the file are unchanged
+
+pilot (--count 10, the first 10 of the same 100)
+  score 0.7000 over 10 answered questions of 10; spent USD 0.0250 of 1.00; stopped by the limit: False
+  cost per question USD 0.0025 (over the questions that reached the model: 10 of 10)
+  paired sample the rule allows: floor(2.00 / (2 x 0.0025)) = 300 questions, capped at the 300 of the sample file
+
+baseline (--count 100)
+  score 0.5700 over 100 answered questions of 100 (57 right); spent USD 0.1986 in all, the pilot included; stopped by the limit: False
+  cost per question USD 0.0025 (over the 81 questions that reached the model)
+  19 of the 100 questions cost USD 0.0000: their patient's Bundle is over the default units cap (13,524) and the core refused it, so
+  each was scored wrong without a model call. They stay in the 100. 57 of the 81 questions that reached the model were right.
+  tool calls 961 in all
+  per question: fhir-agent-baseline-per-question.tsv (id, template, is_right, cost in USD, tool calls), in run order
+
+paired size decision
+  The rule allowed 300 questions. The run asks 100, because the user asked to reduce the data set and to run one question at a time
+  (2026-12-05). The after run (FHIR-09) asks the same first 100 (--count 100 on the same sample file) and compares through
+  --baseline on the questions both answered. Both runs together at this rate: about USD 0.40, under the USD 2.00 of requirement 31.
+
+not committed
+  run.json and agent_rows.jsonl hold each question's answer text; they stay in .epf3/runs/fhir-baseline/ (gitignored, local only).
+  The MIMIC-IV-on-FHIR demo is restricted data (NOTICE): no patient value is recorded here.
