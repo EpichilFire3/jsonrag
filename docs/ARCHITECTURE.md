@@ -81,7 +81,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   parser, P3's five-step reading of a reply with the caller's key; `saved_build` the saved build, which `Retriever.save(path)` writes and
   `Class.load(path)` reads without building: one zip, stored without compression, of plain parts (JSON, text, `.npy`, SQLite bytes; never a
   pickle, so a load runs no code of the file). The parts, by name: `manifest.json` (format version 1, the `jsonrag` version, the sha256 of the
-  class's mapping and of its metaschema, both computed at save, the embedder's model and revision (none for a `lexical` build, which holds no vectors and loads only with `ranking="lexical"`), each document's name and the sha256 of its
+  class's mapping and of its metaschema, both computed at save, the embedder's model and revision (none for a `lexical` build, which holds no vectors and loads only with `ranking="lexical"`, any other ranking being refused before an embedder is loaded), each document's name and the sha256 of its
   source, every other part's name and sha256, and the build's arguments: strict, the approved fixes and the byte, depth, alias and unit
   limits); `card.txt` (the retriever's document card); `diagnostics.json` (the skipped documents and each document's diagnostics in build
   order); `views.json` (the view texts of every primary unit, one list per unit, in the set's order) and `vectors.npy` (their normalised

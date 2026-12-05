@@ -29,7 +29,7 @@ from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.render import Renderer, Result
-from jsonrag.saved_build import BuildArguments, SavedBuild, read_build, write_build
+from jsonrag.saved_build import BuildArguments, SavedBuild, read_build, refuse_lexical_build, write_build
 from jsonrag.search import SearchHit
 from jsonrag.search_arguments import (
     parse_aggregate_arguments,
@@ -80,13 +80,15 @@ def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[Non
         raise refusal(f"{subject}: its nesting or a chain of its references is too deep to walk") from error
 
 
-def _require_ranking(ranking: str) -> None:
+def _require_ranking(ranking: str, embedder: Embedder | None) -> None:
     if ranking not in get_args(Ranking):
         raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
+    if ranking == "lexical" and embedder is not None:
+        raise ValueError('embedder and ranking="lexical" cannot be given together: a lexical ranking embeds nothing')
 
 
 def _resolve_embedder(embedder: Embedder | None, ranking: Ranking) -> Embedder | None:
-    """The embedder to use: None under `lexical`, which embeds nothing, so no model is loaded and one given is ignored."""
+    """The embedder to use: None under `lexical`, which embeds nothing, so no model is loaded."""
     if ranking == "lexical":
         return None
     if embedder is not None:
@@ -147,13 +149,13 @@ class Retriever:
 
         The build forms the unit graph, writes the document card, embeds each primary unit's view texts through the
         vector cache and renders every primary unit by default; under `ranking="lexical"` it embeds nothing, loads no
-        model and ignores `embedder`. `embedder` is bge-base at its pinned revision by default; an error it raises
+        model; `embedder` is bge-base at its pinned revision by default; an error it raises
         reaches the caller. `cache_directory` defaults to the shared embedding cache, and
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
-        "lexical".
+        "lexical"; ValueError for `embedder` given with "lexical", before anything is built.
         """
-        _require_ranking(ranking)
+        _require_ranking(ranking, embedder)
         if max_units < 1:
             raise ValueError(f"max_units must be at least 1, not {max_units}")
         caps = Caps(bytes=max_bytes, depth=max_depth, units=max_units, aliases=max_aliases)
@@ -234,12 +236,15 @@ class Retriever:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
         table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
-        `ranking` is "lexical", which loads none and checks none; `cache_directory`, `budget` and `ranking` are the
-        constructor's. Raises SavedBuildRefused, naming what differs or the part, for a file whose format version,
+        `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
+        unused; `cache_directory`, `budget` and `ranking` are the constructor's. Raises ValueError for `embedder` given
+        with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
-        for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, and for a missing,
-        unreadable or altered part."""
-        _require_ranking(ranking)
+        for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
+        embedder is loaded, and for a missing, unreadable or altered part."""
+        _require_ranking(ranking, embedder)
+        if ranking != "lexical":
+            refuse_lexical_build(Path(path))
         embedder = _resolve_embedder(embedder, ranking)
         with _log_duration("read the saved build"):
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)

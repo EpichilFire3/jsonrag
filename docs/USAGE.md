@@ -63,7 +63,7 @@ whose results are named `<document>#<pointer>`). A document that is not an insta
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
 default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`) and the limits `max_bytes`, `max_depth`,
 `max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
-embedding model, and a query that shares no word with any view text returns no results. A build that must embed more than
+embedding model (an `embedder` given with it is refused), and a query that shares no word with any view text returns no results. A build that must embed more than
 256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
 default and a long build looks like a hang. A document over `max_units` (13,524 by default) is refused, and the refusal states its unit count, the cap
 and how to raise it.
@@ -132,7 +132,8 @@ documents, their unit graphs, default renders and leaf tables, the view texts an
 diagnostics. It is written beside the target and renamed, so a stopped save leaves no partial file. Loading parses, validates and
 embeds no document, and runs no code from the file, which holds no pickle. `load` takes the same `embedder`, `cache_directory`,
 `budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did. A build made with
-`ranking="lexical"` holds no vectors: it loads, with no embedding model, only with `ranking="lexical"`.
+`ranking="lexical"` holds no vectors: it loads, with no embedding model, only with `ranking="lexical"`; any other ranking is refused before an embedding model is loaded.
+A hybrid or dense build loaded with `ranking="lexical"` loads no model and leaves its saved vectors unused.
 
 `load` raises `SavedBuildRefused` (from `jsonrag.saved_build`) and never builds when the file is stale, naming what differs: the
 file format version, the `jsonrag` version (compared exactly while it is below 1.0), the class's mapping or metaschema hash, or

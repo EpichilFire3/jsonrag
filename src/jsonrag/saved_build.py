@@ -269,22 +269,31 @@ def _restore_renders(renderer: Renderer, data: bytes) -> None:
     renderer.restore_primary(RENDERS.validate_python(json.loads(data)))
 
 
-def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> SavedBuild:
-    """The saved build at `path`, its parts read into the retriever's structures and nothing built. Raises
-    SavedBuildRefused, naming what differs or the part, for a file whose format version, `jsonrag` version, mapping,
-    metaschema or embedder is not the loading side's, for a lexical build read with an embedder (`embedder` is None
-    for a lexical load), and for a missing, unreadable or altered part."""
+def _open(path: Path) -> zipfile.ZipFile:
     try:
-        archive = zipfile.ZipFile(path)
+        return zipfile.ZipFile(path)
     # NotImplementedError: an entry whose needed zip version this reader does not know, found while the directory is read.
     except (zipfile.BadZipFile, NotImplementedError) as error:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
-    with archive:
-        manifest = _read_manifest(archive)
-        if embedder is not None and manifest.embedder is None:
+
+
+def refuse_lexical_build(path: Path) -> None:
+    """Raises SavedBuildRefused for a build made with `ranking="lexical"`, which holds no vectors: `load` calls it
+    before it loads an embedder, so that a refusal costs no model."""
+    with _open(path) as archive:
+        if _read_manifest(archive).embedder is None:
             raise SavedBuildRefused(
-                'the file was built with ranking="lexical" and holds no vectors: load it with that ranking'
+                'the file was built with ranking="lexical" and holds no vectors: load it with ranking="lexical"'
             )
+
+
+def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> SavedBuild:
+    """The saved build at `path`, its parts read into the retriever's structures and nothing built. Raises
+    SavedBuildRefused, naming what differs or the part, for a file whose format version, `jsonrag` version, mapping,
+    metaschema or embedder is not the loading side's, and for a missing, unreadable or altered part. `embedder` is
+    None for a lexical load, which compares none."""
+    with _open(path) as archive:
+        manifest = _read_manifest(archive)
         _refuse_if_stale(manifest, mapping, metaschema, embedder)
         blobs = {part.name: _read_part(archive, part) for part in manifest.parts}
     diagnostics = _parse(blobs, DIAGNOSTICS, _read_diagnostics)
