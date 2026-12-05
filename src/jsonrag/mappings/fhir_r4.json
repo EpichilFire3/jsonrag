@@ -4780,6 +4780,7 @@
     "TerminologyCapabilities.date",
     "TestReport.issued",
     "TestScript.date",
+    "Timing.event",
     "TriggerDefinition.timingDate",
     "TriggerDefinition.timingDateTime",
     "ValueSet.date",
