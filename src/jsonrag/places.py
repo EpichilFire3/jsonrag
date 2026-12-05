@@ -50,8 +50,8 @@ class Placed(NamedTuple):
 
 
 class Tell(NamedTuple):
-    """A key a schema constrains to one string, the string, and the name of the definition that does (empty when it is
-    not a named one)."""
+    """A key a schema constrains to one string, the string, and the name of the definition that does: its definition
+    name, else its `title` (empty when it has neither)."""
 
     key: str
     value: str
@@ -274,11 +274,19 @@ class _Placer:
                         continue
                     address = f"{each.owner}.{key}"
                     context = self.make(sub, each.frame, address, each.scope)
-                    shapes = [one.schema for one in self.reach(context)]
+                    reached = self.reach(context)
+                    shapes = [one.schema for one in reached]
                     if any(_is_closed(shape) for shape in shapes):
                         filters.add(key)
                         closed.add(address)
-                    if any(_is_datetime(shape) for shape in shapes):
+                    if any(_is_datetime(shape) for shape in shapes) or any(
+                        isinstance(items := one.schema.get("items"), dict)
+                        and any(
+                            _is_datetime(item.schema)
+                            for item in self.reach(self.make(items, one.frame, address, one.scope))
+                        )
+                        for one in reached
+                    ):
                         datetimes.add(address)
                     if any(_is_name_map(shape) for shape in shapes):
                         name_maps.add(key)
@@ -531,9 +539,11 @@ def _is_closed(schema: SchemaDict) -> bool:
 # Fixed sets, never read from a sample: a pattern makes a place a datetime place when it accepts one of the first and
 # refuses all of the second. FHIR's `date` accepts "2020", so a bare year is among the dates and a bare number is not;
 # base64Binary accepts any four letters or digits, so a four-letter word and a base64 string are among the non-dates.
-_DATES = ("2020", "2020-05", "2020-05-03", "2020-05-03T10:15:30Z", "2020-05-03T10:15:30.5+02:00", "10:15:30")
+# A time of day is in neither set and `time` is not a listed format: `retriever` leaves a value that is no date or
+# date-time out of the datetime comparisons with a `datetime.not_a_date` diagnostic, so a place of times would only warn.
+_DATES = ("2020", "2020-05", "2020-05-03", "2020-05-03T10:15:30Z", "2020-05-03T10:15:30.5+02:00")
 _NOT_DATES = ("hello", "word", "aGVsbG8=", "Mitral stenosis", "42", "12345", "3.14", "2024.01", "1.2.3", "v1.0", "a-b")
-_DATE_FORMATS = ("date", "date-time", "time")
+_DATE_FORMATS = ("date", "date-time")
 
 
 def _is_datetime(schema: SchemaDict) -> bool:
@@ -547,6 +557,11 @@ def _is_datetime(schema: SchemaDict) -> bool:
     except re.error:  # an ECMA 262 pattern Python cannot read (`\p{L}`) is not one that is known to accept dates
         return False
     return any(found.search(text) for text in _DATES) and not any(found.search(text) for text in _NOT_DATES)
+
+
+def _read_title(schema: SchemaDict) -> str:
+    title = schema.get("title")
+    return title if isinstance(title, str) else ""
 
 
 def _is_name_map(schema: SchemaDict) -> bool:
@@ -578,7 +593,7 @@ class _Shaper(_Placer):
         tells = (
             tuple(
                 dict.fromkeys(
-                    Tell(key, sub["const"], self.definitions.get(id(each.schema), ""))
+                    Tell(key, sub["const"], self.definitions.get(id(each.schema)) or _read_title(each.schema))
                     for each in effective
                     if isinstance(properties := each.schema.get("properties"), dict)
                     for key, sub in properties.items()

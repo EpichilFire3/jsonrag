@@ -5,7 +5,9 @@ type, with the constant as a closed filter.
 
 Every metaschema and sample is written here and is no real format. Each definition's name is one lower-case word, so its
 unit type's name is the same word under the naming rule test_derive_unit_types.py checks. NODES is shaped like dbt's
-manifest, whose nodes sit in a name map keyed by their unique id and are told apart by `resource_type`. A unit type's path
+manifest, whose nodes sit in a name map keyed by their unique id and are told apart by `resource_type`; INLINE_NODES is
+dbt's real inline shape, titled forms with no definition name, each named after its title in snake case; SHARED_NODES is
+that shape with two forms sharing one constant, which are one type named after the value. A unit type's path
 is checked through the class codegen writes for the derived mapping, by the pointers its public find_pointers gives in
 the sample. Every derive runs with every network connection refused.
 """
@@ -121,6 +123,144 @@ NODES = Case(
     },
 )
 
+# dbt's real inline shape: the forms are written in an anyOf under the name map's additionalProperties, each with a
+# title and a resource_type constant, and the metaschema has no $defs, so no form has a definition name. Each unit type
+# is named after its form's title in snake case; HookNode's constant differs from its title, so the name is the title's.
+INLINE_NODES = Case(
+    {
+        "inline_nodes.schema.json": {
+            "$schema": DRAFT_2020_12,
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "anyOf": [
+                            {
+                                "title": "Seed",
+                                "type": "object",
+                                "required": ["resource_type", "name"],
+                                "properties": {"resource_type": {"const": "seed"}, "name": STRING, "path": STRING},
+                            },
+                            {
+                                "title": "Model",
+                                "type": "object",
+                                "required": ["resource_type", "name"],
+                                "properties": {
+                                    "resource_type": {"const": "model"},
+                                    "name": STRING,
+                                    "raw_code": STRING,
+                                },
+                            },
+                            {
+                                "title": "HookNode",
+                                "type": "object",
+                                "required": ["resource_type", "name"],
+                                "properties": {
+                                    "resource_type": {"const": "operation"},
+                                    "name": STRING,
+                                    "index": {"type": "integer"},
+                                },
+                            },
+                        ]
+                    },
+                }
+            },
+        }
+    },
+    "inline_nodes.schema.json",
+    {
+        "inline_nodes.json": {
+            "nodes": {
+                "model.shop.orders": {"resource_type": "model", "name": "orders", "raw_code": words("select", 20)},
+                "model.shop.customers": {"resource_type": "model", "name": "customers", "raw_code": words("from", 20)},
+                "model.shop.payments": {"resource_type": "model", "name": "payments", "raw_code": words("join", 20)},
+                "seed.shop.countries": {"resource_type": "seed", "name": "countries", "path": "seeds/countries.csv"},
+                "seed.shop.currencies": {"resource_type": "seed", "name": "currencies", "path": "seeds/currencies.csv"},
+                "operation.shop.start": {"resource_type": "operation", "name": "start", "index": 0},
+                "operation.shop.end": {"resource_type": "operation", "name": "end", "index": 1},
+            }
+        }
+    },
+)
+
+# dbt's inline shape again, where two titled forms share one constant, as dbt's SingularTest and GenericTest are both
+# resource_type `test`: forms of several definitions that share one value of the constant are one type named after the
+# value, so the tests of both forms are one unit type, `test`, and Model, with its own constant, is its own type.
+SHARED_NODES = Case(
+    {
+        "shared_nodes.schema.json": {
+            "$schema": DRAFT_2020_12,
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "anyOf": [
+                            {
+                                "title": "Model",
+                                "type": "object",
+                                "required": ["resource_type", "name"],
+                                "properties": {
+                                    "resource_type": {"const": "model"},
+                                    "name": STRING,
+                                    "raw_code": STRING,
+                                },
+                            },
+                            {
+                                "title": "SingularTest",
+                                "type": "object",
+                                "required": ["resource_type", "name"],
+                                "properties": {
+                                    "resource_type": {"const": "test"},
+                                    "name": STRING,
+                                    "raw_code": STRING,
+                                },
+                            },
+                            {
+                                "title": "GenericTest",
+                                "type": "object",
+                                "required": ["resource_type", "name", "column_name"],
+                                "properties": {
+                                    "resource_type": {"const": "test"},
+                                    "name": STRING,
+                                    "column_name": STRING,
+                                },
+                            },
+                        ]
+                    },
+                }
+            },
+        }
+    },
+    "shared_nodes.schema.json",
+    {
+        "shared_nodes.json": {
+            "nodes": {
+                "model.shop.orders": {"resource_type": "model", "name": "orders", "raw_code": words("select", 20)},
+                "model.shop.customers": {"resource_type": "model", "name": "customers", "raw_code": words("from", 20)},
+                "model.shop.payments": {"resource_type": "model", "name": "payments", "raw_code": words("join", 20)},
+                "test.shop.assert_positive_total": {
+                    "resource_type": "test",
+                    "name": "assert_positive_total",
+                    "raw_code": words("where", 20),
+                },
+                "test.shop.assert_no_refund": {
+                    "resource_type": "test",
+                    "name": "assert_no_refund",
+                    "raw_code": words("having", 20),
+                },
+                "test.shop.not_null_orders_id": {
+                    "resource_type": "test",
+                    "name": "not_null_orders_id",
+                    "column_name": "id",
+                },
+                "test.shop.unique_orders_id": {"resource_type": "test", "name": "unique_orders_id", "column_name": "id"},
+            }
+        }
+    },
+)
+
 # Every item is one definition, ticket, whose two unnamed branches are told apart by the constant `kind`.
 TICKETS = Case(
     {
@@ -158,6 +298,8 @@ TICKETS = Case(
         pytest.param(RECORDS, ["invoice", "visit"], id="list-items"),
         pytest.param(SLOTS, ["invoice", "visit"], id="one-property-deep"),
         pytest.param(NODES, ["model", "seed"], id="dbt-like-node-map"),
+        pytest.param(INLINE_NODES, ["hook_node", "model", "seed"], id="dbt-inline-titled-forms"),
+        pytest.param(SHARED_NODES, ["model", "test"], id="dbt-inline-forms-sharing-a-constant"),
     ],
 )
 def test_definitions_told_apart_by_a_constant_get_one_unit_type_each(project, no_hosted_endpoint, case, definitions):
@@ -199,6 +341,46 @@ def test_definitions_told_apart_by_a_constant_get_one_unit_type_each(project, no
             "seed",
             ["/nodes/seed.shop.countries", "/nodes/seed.shop.currencies"],
             id="dbt-like-seeds",
+        ),
+        pytest.param(
+            INLINE_NODES,
+            "inline_nodes.json",
+            "model",
+            ["/nodes/model.shop.orders", "/nodes/model.shop.customers", "/nodes/model.shop.payments"],
+            id="dbt-inline-models",
+        ),
+        pytest.param(
+            INLINE_NODES,
+            "inline_nodes.json",
+            "seed",
+            ["/nodes/seed.shop.countries", "/nodes/seed.shop.currencies"],
+            id="dbt-inline-seeds",
+        ),
+        pytest.param(
+            INLINE_NODES,
+            "inline_nodes.json",
+            "hook_node",
+            ["/nodes/operation.shop.start", "/nodes/operation.shop.end"],
+            id="dbt-inline-hook-nodes",
+        ),
+        pytest.param(
+            SHARED_NODES,
+            "shared_nodes.json",
+            "test",
+            [
+                "/nodes/test.shop.assert_positive_total",
+                "/nodes/test.shop.assert_no_refund",
+                "/nodes/test.shop.not_null_orders_id",
+                "/nodes/test.shop.unique_orders_id",
+            ],
+            id="dbt-inline-shared-constant-selects-the-nodes-of-both-forms",
+        ),
+        pytest.param(
+            SHARED_NODES,
+            "shared_nodes.json",
+            "model",
+            ["/nodes/model.shop.orders", "/nodes/model.shop.customers", "/nodes/model.shop.payments"],
+            id="dbt-inline-shared-constant-other-form-has-its-own-type",
         ),
     ],
 )
