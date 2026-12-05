@@ -146,12 +146,11 @@ def test_saved_lexical_build_answers_as_the_build_did(saved_lexical, tmp_path):
     assert loaded.retrieve(QUERY) == built.retrieve(QUERY)
 
 
-@pytest.mark.parametrize(
-    "options", [pytest.param({}, id="default-ranking"), pytest.param({"ranking": "dense"}, id="dense-ranking")]
-)
+@pytest.mark.parametrize("options", [pytest.param({"ranking": "dense"}, id="dense-ranking")])
 def test_saved_lexical_build_loaded_with_another_ranking_is_refused_naming_it_before_any_model_loads(
     saved_lexical, default_loads, tmp_path, options
 ):
+    # A plain load of a lexical save loads as lexical; that is covered by test_saved_build_format_two.py.
     _built, path = saved_lexical
     with pytest.raises(SavedBuildRefused) as refusal:
         OpenAPI30Retriever.load(path, cache_directory=tmp_path / "loaded-vectors", **options)
