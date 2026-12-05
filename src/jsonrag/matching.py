@@ -84,7 +84,7 @@ class Index:
         """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
         the embedder; with no cache every text does. `vectors` are the normalised ones of an earlier Index over the
         same views (`self.vectors`): nothing is embedded then. With no embedder the index is lexical only: no text
-        and no query is embedded, and `score_dense` is not to be called."""
+        and no query is embedded, and `score_dense` refuses."""
         self.views = views
         self.embedder = embedder
         self._cache = cache
@@ -127,15 +127,18 @@ class Index:
         """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
         A query is read from the cache and never written to it: every put is a shard file, and queries do not repeat
         across builds the way view texts do."""
+        embedder = self.embedder
+        if embedder is None:
+            raise ValueError('the dense ranking needs an embedder, and this index is lexical: use ranking="lexical"')
         with self._queries_lock:
             if query in self._queries:
                 self._queries.move_to_end(query)
                 return self._queries[query]
         vector = None
         if self._cache is not None:
-            (vector,) = self._cache.get([make_cache_key(self.embedder, "query", query)])
+            (vector,) = self._cache.get([make_cache_key(embedder, "query", query)])
         if vector is None:
-            (vector,) = self.embedder.embed([query], "query")
+            (vector,) = embedder.embed([query], "query")
         with self._queries_lock:
             self._queries[query] = vector
             if len(self._queries) > QUERIES_KEPT:
