@@ -13,11 +13,19 @@ in a JSON Schema draft. Not a component schema.
 **Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
 values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
 value's datatype is the one its place declares. A place is addressed as `<owner>.<key>`, the owner being the named
-definition that declares the key (`component.type`); an argument that takes a key also takes a place. Not a pointer, which
-locates a node in a document.
+definition that declares the key (`component.type`); an argument that takes a key also takes a place. That short name
+covers every path into the owner, so `Quantity.value` is both a lab value and a dose. A place's long name narrows it to one
+path: the metaschema's property names from the unit's own type down to the key
+(`MedicationRequest.dosageInstruction.doseAndRate.doseQuantity.value`), a key the document chooses written `*`, no list
+positions, and a path that re-enters a definition restarting from it. Not a pointer, which locates a node in a document.
 
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
+
+**Datetime place.** A place whose values are dates or times: the metaschema declares `format: date`, `date-time` or `time`
+there, or its pattern accepts ISO 8601 and refuses other text. The mapping lists them. A value written to less than full
+precision (`2020`, `2020-05`) is a period, not an instant: it matches a range it overlaps, sorts by its start, and is left out
+of a group finer than itself. Not a datatype the value declares itself.
 
 **Document set.** Several documents of one metaschema that one retriever indexes together: a list of files or the
 documents of a YAML stream. A result names its document and its pointer.
@@ -104,9 +112,10 @@ backend inside it.
 **Default matching.** How a retriever answers a query with no tools: hybrid ranking of primary units (dense multi-view
 fused with bm25-ident), assembled into a context. The priority path.
 
-**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity) or
-`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default. A constructor argument.
-Not the rank score, which is the number the ranking gives a unit.
+**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity),
+`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default, or `lexical` (the
+bm25-ident order alone, so nothing is embedded). A constructor argument. Not the rank score, which is the number the ranking
+gives a unit.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
 its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
