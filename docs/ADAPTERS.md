@@ -59,9 +59,11 @@ The metaschema is a known `$id` (a downloaded one, below) or a local file; the s
 not exist (the command names a file that does and leaves it unchanged). The command makes no network call and no model
 call, and the same input gives the same bytes. Rules alone decide the mapping: **the samples decide what is shown** (the
 unit types, their names, the views, the card and which strings are prose) and **the metaschema alone decides** the
-datatypes, the closed filters, the name maps and the datetime places (a place whose metaschema declares `format: date`,
-`date-time` or `time`, or whose pattern accepts at least one of a fixed set of ISO 8601 dates and times and refuses every one
-of a fixed set of non-dates: words, plain numbers, version strings such as `2024.01`). The command writes no link, no
+datatypes, the closed filters, the name maps and the datetime places (a place whose metaschema declares `format: date`
+or `date-time`, or whose pattern accepts at least one of a fixed set of ISO 8601 dates and date-times and refuses every one
+of a fixed set of non-dates: words, plain numbers, version strings such as `2024.01`). A place of times of day only
+(`format: time`, or a pattern that accepts nothing but a time) is not listed: its values are no dates, so listed they would only
+warn `datetime.not_a_date`; add one by hand if you want that. The command writes no link, no
 inheritance and no version check, and a sample is never a source of a datatype or of a date.
 
 It stops, writes nothing and names the cause when the metaschema is not a valid JSON Schema of draft 4 or later or
@@ -186,10 +188,11 @@ is for a mapping that builds and ranks badly.
   cost is that a string outside it is a value, not text, in search.
 
 **`datetime_places`.**
-- Lists the places whose strings are ISO 8601 dates and times, each a place `<owner>.<key>` or a long name. A hand-written
+- Lists the places whose strings are ISO 8601 dates and date-times, each a place `<owner>.<key>` or a long name. A hand-written
   mapping declares its own; a value at one is read as an instant or, at less than full precision, a period, and a value
   that is no date is kept as text with a `datetime.not_a_date` diagnostic.
-- Wrong when: a place whose strings only look like dates is listed. Instead: remove it; its values are text again.
+- Wrong when: a place whose strings only look like dates, or are times of day, is listed (a time of day is no date, so it
+  is kept as text and warns). Instead: remove it; its values are text again.
 
 **`document_card`.**
 - Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
@@ -422,8 +425,8 @@ file holds its 6 CRDs and lists its 40 other documents as skipped.
 Bundles being made from the MIMIC-IV-on-FHIR demo (one patient each: the Patient, up to eight resources of each other type
 that refer to it, and the resources those refer to; an entry carries its resource's `urn:uuid:<id>` as `fullUrl`; the Bundles
 are not committed). The command writes one primary unit type for each of the 13 resource definitions the Bundles hold
-(`patient`, `observation`, `medication_request` ...), each rooted at the entry's `resource`, and the 304 date, dateTime,
-instant and time places of the metaschema as `datetime_places`. It writes unit types only for the definitions a sample holds, so
+(`patient`, `observation`, `medication_request` ...), each rooted at the entry's `resource`, and the 280 date, dateTime
+and instant places of the metaschema as `datetime_places` (the `time` places are not listed). It writes unit types only for the definitions a sample holds, so
 a Bundle's other resource types are no units until a sample that has one is given to the command. Hand edits:
 - `unit_types.bundle_entry` (path `$.entry[*]`, display name its `fullUrl`, not primary): the entry is no unit once the
   resources are, and an inherited value needs an enclosing unit to come from.
