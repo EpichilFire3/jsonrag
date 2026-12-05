@@ -8,23 +8,30 @@ written to `--sample` as ids when the file is not there, and read from it when i
 paid call. Each question is asked of the product built over that patient's Bundle, with the product's tools. The key
 is read from the environment only. `--stub-cost C` replaces the model with a stub that answers at no cost and reports C
 as the cost of each reply, to check the harness. A question is graded by the benchmark's own answer: every value of it
-must appear in the agent's reply. The command prints the score over the questions answered and their number.
+must appear in the agent's reply. Every product is built with `ranking="lexical"`, which embeds nothing. The command
+prints the score over the questions answered and their number, the cost per question that reached the model, and the
+size of the paired sample that cost allows (two runs together under USD 2.00); a pilot is this command with
+`--count 10`. It writes `run.json` to `--output` with the commit it ran on, and `--baseline run.json` of an earlier run
+adds the comparison on the questions both answered.
 """
 
 import argparse
 import csv
 import json
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from jsonrag.loader import LoadError
 from jsonrag.mapping import load_mapping
+from jsonrag.matching import Ranking
 from jsonrag.retriever import Retriever
 from jsonrag.validation import DocumentRefused
 from jsonrag_eval.agent_run import (
     MODEL,
     AgentModel,
+    AgentReport,
     AnswerRow,
     Question,
     Unbuildable,
@@ -33,12 +40,22 @@ from jsonrag_eval.agent_run import (
     sample_questions,
 )
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.fhir_transfer import StubEmbedder, bundle, is_answer, read_resources, split_demo, template_ids
+from jsonrag_eval.fhir_transfer import bundle, is_answer, read_resources, split_demo, template_ids
 from jsonrag_eval.pinned import Completion, ToolCall, Usage
 from jsonrag_eval.scripted_questions import make_class
 
 SAMPLE_SIZE = 300
+PAIR_BUDGET = 2.00
+RANKING: Ranking = "lexical"
 HEADER = "position\tid\ttemplate\n"
+
+
+class RunRecord(AgentReport):
+    """A finished run as `run.json` keeps it: the report, with the commit it ran on and the size of its sample."""
+
+    commit: str
+    ranking: Ranking
+    count: int
 
 
 class StubModel:
@@ -72,6 +89,42 @@ def read_sample(path: Path, questions: Sequence[Question], seed: int) -> tuple[Q
     return tuple(by_id[question_id] for question_id in ids)
 
 
+def head_commit() -> str:
+    """HEAD's sha, marked `+dirty` when a tracked file differs from it, so a record names what it ran on."""
+    git = ["git", "-c", "core.quotePath=false"]
+    head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, timeout=30)
+    status = subprocess.run(
+        [*git, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=True, timeout=30
+    )
+    return head.stdout.strip() + ("+dirty" if status.stdout else "")
+
+
+def cost_per_question(report: AgentReport) -> float | None:
+    """The mean cost of the questions that reached the model: a refused question costs nothing in any run, and
+    counting it would understate what the paired sample has to pay for."""
+    paid = [row.cost for row in report.rows if row.cost > 0]
+    return sum(paid) / len(paid) if paid else None
+
+
+def paired_size(cost: float) -> int:
+    """The questions each of two runs asks so that the two together are expected to cost PAIR_BUDGET."""
+    return min(SAMPLE_SIZE, int(PAIR_BUDGET / (2 * cost)))
+
+
+def compare_runs(baseline: AgentReport, after: AgentReport) -> str:
+    """Both runs' scores over the questions both answered, and their number; a run that stopped early answered fewer."""
+    first = {row.question: row.is_right for row in baseline.rows}
+    second = {row.question: row.is_right for row in after.rows}
+    shared = first.keys() & second.keys()
+    if not shared:
+        return "compared on 0 questions both answered"
+    return (
+        f"compared on {len(shared)} questions both answered ({len(first)} in the baseline, {len(second)} in this run): "
+        f"baseline {sum(first[q] for q in shared) / len(shared):.4f}, "
+        f"this run {sum(second[q] for q in shared) / len(shared):.4f}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.fhir_agent", description=__doc__)
     for name in ("mapping", "metaschema", "questions", "work", "output", "sample"):
@@ -82,6 +135,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--stub-cost", type=float, help="run a stub model that reports this cost for each reply")
     parser.add_argument("--count", type=int, default=SAMPLE_SIZE, help="ask only the first questions of the sample")
+    parser.add_argument("--baseline", type=Path, help="the run.json of the run to compare this one with")
     arguments = parser.parse_args()
     patients = arguments.work / "patients"
     if not patients.exists():
@@ -115,7 +169,7 @@ def main() -> None:
             try:
                 held[patient] = cls(
                     bundle(read_resources(patients / f"{patient}.ndjson"), arguments.output / "bundle.json"),
-                    embedder=StubEmbedder(),
+                    ranking=RANKING,
                 )
             except (LoadError, DocumentRefused, ValueError) as error:
                 raise Unbuildable(str(error)) from error
@@ -136,11 +190,23 @@ def main() -> None:
             limit=arguments.limit,
             on_row=record,
         )
+    result = RunRecord(**report.model_dump(), commit=head_commit(), ranking=RANKING, count=len(sample))
+    (arguments.output / "run.json").write_text(result.model_dump_json(indent=2))
     score = "none" if report.score is None else f"{report.score:.4f}"
+    cost = cost_per_question(report)
     print(
         f"score {score} over {len(report.rows)} answered questions of {len(sample)}; "
-        f"spent USD {report.spent:.4f} of {report.limit:.2f}; stopped by the limit: {report.is_stopped}; seed {report.seed}"
+        f"spent USD {report.spent:.4f} of {report.limit:.2f}; stopped by the limit: {report.is_stopped}; "
+        f"seed {report.seed}; "
+        f"commit {result.commit}; ranking {RANKING}"
     )
+    if cost is not None:
+        print(
+            f"cost per question USD {cost:.4f}; a paired sample of {paired_size(cost)} questions "
+            f"keeps two runs under USD {PAIR_BUDGET:.2f}"
+        )
+    if arguments.baseline is not None:
+        print(compare_runs(RunRecord.model_validate_json(arguments.baseline.read_text()), result))
 
 
 if __name__ == "__main__":
