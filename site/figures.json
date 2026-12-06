@@ -276,15 +276,15 @@
       },
       {
        "l": "nomic, open, reads long inputs",
-       "k": null
+       "k": false
       },
       {
        "l": "jina, open, trained on code",
        "k": null
       },
       {
-       "l": "text-embedding-3-large, paid",
-       "k": true
+       "l": "text-embedding-3-large, paid; re-checks the final setup only",
+       "k": null
       }
      ]
     },
@@ -305,11 +305,11 @@
       },
       {
        "l": "Kimi, large",
-       "k": null
+       "k": false
       },
       {
-       "l": "Claude Sonnet 5, frontier",
-       "k": null
+       "l": "Claude Sonnet 5, frontier; a final re-check only",
+       "k": false
       }
      ]
     }
@@ -442,8 +442,8 @@
        "k": true
       },
       {
-       "l": "expanded to a token budget",
-       "k": null
+       "l": "expanded to a 1,000-token budget",
+       "k": false
       }
      ]
     },
@@ -456,7 +456,7 @@
       },
       {
        "l": "minified JSON",
-       "k": null
+       "k": true
       },
       {
        "l": "unquoted compact",
@@ -477,7 +477,7 @@
      ]
     }
    ],
-   "result": "The format barely matters: the survivors land within about 2 points of each other. References matter a lot: bare pointers cost a model that can only read 24 to 53 points. Written in place, in the unquoted compact format, went forward.",
+   "result": "The format barely matters: the survivors land within about 2 points of each other. References matter a lot: bare pointers cost a model that can only read 24 to 53 points. Written in place went forward in two formats: unquoted compact, the winner on how the text is written, and minified JSON, the winner on policy, which phase 3 ran again.",
    "source": "experiments/phase_2/P2-assembly/results/VERDICT.md; USD 1.04"
   },
   {
