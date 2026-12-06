@@ -1,8 +1,0 @@
-{"text": "What type does the redis cache name parameter have?", "op": "value", "paths": ["$.parameters.redisCacheName.type"]}
-{"text": "What is the default of the redis cache SKU parameter?", "op": "value", "paths": ["$.parameters.redisCacheSKU.defaultValue"]}
-{"text": "What is the default of the redis cache family parameter?", "op": "value", "paths": ["$.parameters.redisCacheFamily.defaultValue"]}
-{"text": "What is the default capacity of the cache?", "op": "value", "paths": ["$.parameters.redisCacheCapacity.defaultValue"]}
-{"text": "What does the non-SSL port parameter default to?", "op": "value", "paths": ["$.parameters.enableNonSslPort.defaultValue"]}
-{"text": "What default location does the location parameter use?", "op": "value", "paths": ["$.parameters.location.defaultValue"]}
-{"text": "What API version does the redis resource use?", "op": "value", "paths": ["$.resources[?@.type == 'Microsoft.Cache/redis'].apiVersion"]}
-{"text": "What API version do the diagnostic settings resource use?", "op": "value", "paths": ["$.resources[?@.type == 'Microsoft.Insights/diagnosticSettings'].apiVersion"]}
