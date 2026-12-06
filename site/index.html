@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsonrag findings</title>
+<meta name="description" content="How to search very large API specs so an AI agent can use them: what worked, what didn't, with the numbers.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#findings"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="9" width="28" height="14" rx="4" class="b-tint"/><path d="M12 6c-3.5 0-3.5 2.6-3.5 5v1.4c0 1.3-1 2-2.5 2.1 1.5.1 2.5.8 2.5 2.1V18c0 2.4 0 5 3.5 5M20 6c3.5 0 3.5 2.6 3.5 5v1.4c0 1.3 1 2 2.5 2.1-1.5.1-2.5.8-2.5 2.1V18c0 2.4 0 5-3.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>jsonrag</a>
+  <nav aria-label="Sections">
+    <a href="#findings">Findings</a>
+    <a href="#solution">Solution</a>
+    <a href="#method">Method</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Switch between light and dark">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</div></header>
+
+<main>
+<!-- FINDINGS -->
+<div class="view" id="v-findings">
+  <section class="sec hero"><div class="wrap">
+    <h1>An AI can't read a whole API manual. How you cut it up decides what it can do.</h1>
+    <div class="hero-grid">
+      <div>
+        <p class="lede">Companies describe their APIs in huge JSON files. Stripe's, GitHub's and Kubernetes's each list over 600 operations, far more than an AI model can read at once, so a search step picks the parts it sees.</p>
+        <p>We measured how that search should work, on four sets of real specs. Cutting the file into whole operations found the right one <mark>10 to 15 points</mark> more often than cutting it by size, on three of four workloads. Handing the agent those pieces beat making it search for itself, and four popular tricks did nothing.</p>
+        <div class="toggle" role="group" aria-label="How to cut the spec"><button type="button" data-m="size" aria-pressed="true">Cut by size</button><button type="button" data-m="op" aria-pressed="false">Cut by operation</button></div>
+        <p class="quiet" id="wall-cap"></p>
+        <p class="quiet" data-f="status"></p>
+      </div>
+      <div>
+        <div class="wall" id="wall" aria-label="An excerpt of Stripe's API spec, marked up into pieces"></div>
+        <p class="src">A real excerpt of Stripe's public spec, trimmed. The size cut is drawn every eight lines to show the idea; the splitter we tested cuts by characters.</p>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="folds wrap">
+    <div class="fold-ctl"><button type="button" class="all">Open all</button></div>
+
+    <details class="fold" id="units" open><summary><h2>Cut by operation, not by size</h2></summary><div class="fold-body finding">
+      <div>
+        <p>An operation is one thing the API does, such as "refund a charge": its address, its inputs and what it returns. Keeping each one whole put the right operation in the top 10 results more often on all four workloads. Cutting finer, one piece per field, did worse than cutting by size.</p>
+        <div class="chart">
+          <h3>Right operation in the top 10, %</h3>
+          <div class="legend"><span><i class="ring"></i>Cut by size</span><span><i class="dot"></i>Whole operations</span></div>
+          <div class="db" id="units-db"></div>
+        </div>
+        <div class="chart">
+          <h3>Each way of cutting, in points against the size cut</h3>
+          <div class="eff" id="units-eff"></div>
+          <p class="src" data-f="units.effects_source"></p>
+        </div>
+        <div class="acc"><details><summary>How this was measured</summary><div class="body">
+          <p>Every question has a known right answer, an operation in the spec. We counted how often it showed up in the top 10 results. The main test crossed 157 search setups on 600 questions, and anything inside 3 points counted as no effect.</p>
+          <p class="src" data-f="units.pairs_source"></p>
+        </div></details></div>
+      </div>
+      <div class="duel" data-set="retrieval" data-target="12">
+        <p class="q">Question: <b></b></p>
+        <div class="pick"></div>
+        <div class="streams"></div>
+        <p class="note"></p>
+      </div>
+    </div></details>
+
+    <details class="fold" id="agent"><summary><h2>Hand the agent the pieces. Don't make it hunt.</h2></summary><div class="fold-body finding">
+      <div>
+        <p>We gave AI agents real tasks, such as "plan the API calls to cancel this top-up", and graded the plans. One agent got the best-matching operations with its task. The other got only search tools and had to find everything itself.</p>
+        <p>Graded strictly, as set before the run, the agent left to search did far worse. A forgiving grader that fixes broken JSON in the reply closes the gap to <mark>2 points</mark> for DeepSeek, while gpt-oss-20b still trails by 27. The way answers were read decided which design won.</p>
+        <div class="chart">
+          <h3>Tasks done, %</h3>
+          <div class="legend"><span><i class="ring"></i>Tools only</span><span><i class="dot"></i>Pieces handed over</span></div>
+          <div class="db" id="agent-db"></div>
+          <p class="src" data-f="agent.big_strict"></p>
+          <p class="src" data-f="agent.source"></p>
+        </div>
+      </div>
+      <div class="duel" data-set="agent" data-target="22">
+        <p class="q">Task: <b></b></p>
+        <div class="pick"></div>
+        <div class="streams"></div>
+        <p class="note"></p>
+      </div>
+    </div></details>
+
+    <details class="fold" id="tricks"><summary><h2>Popular tricks that did nothing here</h2></summary><div class="fold-body">
+      <div class="finding">
+        <div>
+          <p>Retrieval guides recommend all of these. On API specs none of them helped, and filtering first made things worse: it threw away the right answer before the search began.</p>
+        </div>
+        <div class="duel" data-set="filter" data-target="12">
+          <p class="q">Question: <b></b></p>
+          <div class="pick"></div>
+          <div class="streams"></div>
+          <p class="note"></p>
+        </div>
+      </div>
+      <div id="myths">
+        <div class="myths"></div>
+        <div class="car-nav"><button type="button" data-act="prev">Previous</button><button type="button" data-act="next">Next</button><span></span></div>
+      </div>
+    </div></details>
+
+    <details class="fold" id="limits-sec"><summary><h2>What this does not show</h2></summary><div class="fold-body finding">
+      <div>
+        <p>Each result holds where it was measured. These are the edges we found, or could not test.</p>
+      </div>
+      <div class="acc" id="limits"></div>
+    </div></details>
+  </section>
+
+  <section class="sec"><div class="wrap">
+    <p class="more">Find out more here: <a href="https://github.com/EpichilFire3/jsonrag"><mark>github.com/EpichilFire3/jsonrag</mark></a></p>
+  </div></section>
+</div>
+
+<!-- SOLUTION -->
+<div class="view" id="v-solution" hidden>
+  <section class="sec head"><div class="wrap">
+    <h1>A retriever built on those results</h1>
+    <p class="lede" style="max-width:60ch">jsonrag reads a large JSON or YAML file through its schema, cuts it into the pieces the format names, and for each question hands back the few that matter, sized to fit a prompt. Developers call it from Python; agents reach it through LangChain or an MCP server.</p>
+  </div></section>
+
+  <section class="folds wrap">
+    <div class="fold-ctl"><button type="button" class="all">Open all</button></div>
+
+    <details class="fold" id="how" open><summary><h2>How it works</h2></summary><div class="fold-body">
+      <ol class="flow">
+        <li><b>Check</b><span>The file is validated against its format's schema. Faults are listed with a proposed fix, never guessed past.</span></li>
+        <li><b>Cut</b><span>Into whole operations, each with the schemas it refers to written in place.</span></li>
+        <li><b>Rank</b><span>Meaning search plus a quarter-weight keyword match, on a small local model. No paid calls.</span></li>
+        <li><b>Hand back</b><span>A short summary of the file, then the top 10 pieces, within 8,000 tokens.</span></li>
+      </ol>
+    </div></details>
+
+    <details class="fold" id="interfaces"><summary><h2>For developers and for agents</h2></summary><div class="fold-body two">
+      <div>
+        <h3>For developers</h3>
+        <p>From a spec to a context ready for a prompt. Python 3.12.</p>
+        <div class="code"><button class="copy" type="button">Copy</button><pre>from pathlib import Path
+from jsonrag import OpenAPI30Retriever
+
+retriever = OpenAPI30Retriever(Path("stripe.json"))
+context = retriever.retrieve("refund a charge")
+print(context.text)</pre></div>
+        <p class="quiet">What comes back, from a run on a three-operation test spec: a summary, then ranked operations headed by method and path, with references written in place.</p>
+        <div class="code"><pre>Title: Shop API
+Version: 1.0
+Operations: 3
+
+POST /charges/{id}/refunds
+{operationId:createRefund,summary:Refund a charge,parameters:[{name:id,in:path,required:true,schema:{type:string}}],responses:{"200":{description:The refund}}}
+POST /charges
+{operationId:createCharge,summary:Create a charge,requestBody:{content:{application/json:{schema:{type:object,properties:{amount:{type:integer,description:Amount in cents},currency:{type:string}}}}}}, ...}
+GET /customers
+{operationId:listCustomers,summary:List customers, ...}</pre></div>
+        <div class="acc">
+          <details><summary>Build once, start in seconds</summary><div class="body">
+            <div class="code"><button class="copy" type="button">Copy</button><pre>retriever.save(Path("stripe.build.zip"))
+retriever = OpenAPI30Retriever.load(Path("stripe.build.zip"))</pre></div>
+            <p>Building GitHub's spec took 28.8 s and Stripe's 84.1 s with cached vectors, 5 to 13 minutes from cold. Loading a saved build took 3.0 s and 1.7 s.</p>
+          </div></details>
+          <details><summary>Every piece points back into the original</summary><div class="body"><p>Each result carries a JSON Pointer such as <code>/paths/~1charges~1{id}~1refunds/post</code>, so a program can go from an answer to the exact spot in the source file.</p></div></details>
+        </div>
+      </div>
+      <div>
+        <h3>For agents</h3>
+        <p>The agent gets the retrieved pieces with its task, as the second finding recommends, plus tools to look up anything else.</p>
+        <div class="code"><button class="copy" type="button">Copy</button><pre>from langchain.agents import create_agent
+from jsonrag.integrations.langchain import RetrieverMiddleware
+
+agent = create_agent(
+    "groq:openai/gpt-oss-20b",
+    middleware=[RetrieverMiddleware(retriever)],
+)
+agent.invoke({"messages": [{"role": "user",
+    "content": "How do I refund a charge?"}]})</pre></div>
+        <p class="quiet">Or as an MCP server, for Claude and other MCP clients:</p>
+        <div class="code"><button class="copy" type="button">Copy</button><pre>python -m jsonrag.integrations.mcp OpenAPI30Retriever stripe.build.zip</pre></div>
+        <div class="acc"><details><summary>The tools an agent sees</summary><div class="body">
+          <div class="scroll"><table class="stack"><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>
+            <tr><td><code>retrieve</code></td><td>The parts most likely to matter for a question; called first, over MCP</td></tr>
+            <tr><td><code>find_operations</code></td><td>Operations matching a description, best first, with optional method and tag</td></tr>
+            <tr><td><code>get_operation</code></td><td>Read one operation</td></tr>
+            <tr><td><code>expand_ref</code></td><td>Read a component an operation refers to</td></tr>
+            <tr><td><code>search_text</code></td><td>Operations whose text contains given words</td></tr>
+          </tbody></table></div>
+          <p class="quiet">After 15 tool calls the tools stop answering and ask for the reply, which is read with the forgiving parser from the second finding.</p>
+        </div></details></div>
+      </div>
+    </div></details>
+
+    <details class="fold" id="defaults"><summary><h2>Every default traces to a measurement</h2></summary><div class="fold-body">
+      <div class="scroll"><table class="stack"><thead><tr><th>Default</th><th>Why</th><th>From</th></tr></thead><tbody>
+        <tr><td>Whole operations</td><td>13.3 points over cutting by size; one piece per field lost 9.8</td><td>F2</td></tr>
+        <tr><td>References written in place</td><td>Bare pointers cost a model that only reads 24 to 53 points</td><td>F7</td></tr>
+        <tr><td>No location prefix, no filter first</td><td>No effect, and a 5.9-point loss</td><td>F4, F5</td></tr>
+        <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone; tools on top led once replies were repaired</td><td>F8, F9</td></tr>
+        <tr><td>A tool to follow a reference</td><td>Pointers hurt a reader but help an agent that can follow them</td><td>F11</td></tr>
+        <tr><td>Quarter-weight keyword match</td><td>No effect on most specs; keyword search won on many tiny ones</td><td>F3</td></tr>
+        <tr><td>Compact notation</td><td>The format barely matters, so the shortest readable one</td><td>F7</td></tr>
+      </tbody></table></div>
+    </div></details>
+
+    <details class="fold" id="formats"><summary><h2>Formats it reads</h2></summary><div class="fold-body">
+      <div class="scroll"><table class="stack"><thead><tr><th>Format</th><th>Evidence</th></tr></thead><tbody>
+        <tr><td>OpenAPI 3.0, 3.1, Swagger 2.0</td><td>Every finding on this site</td></tr>
+        <tr><td>Postman Collection 2.1</td><td>Derived mapping scored 91.3%, against 91.8% for one written by hand</td></tr>
+        <tr><td>CycloneDX 1.5, software bills of materials</td><td>100 scripted questions, all right</td></tr>
+        <tr><td>SARIF 2.1.0, code scan results</td><td>100 scripted questions, all right</td></tr>
+        <tr><td>Kubernetes CRD v1</td><td>100 scripted questions, all right; 78.5% of pieces fit the budget</td></tr>
+      </tbody></table></div>
+      <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
+    </div></details>
+
+    <details class="fold" id="history"><summary><h2>From question to product</h2></summary><div class="fold-body two">
+      <div>
+        <ul class="time">
+          <li><b>Early November</b><span>Screens: does the embedding model change which way of cutting wins? No, the same order under all four.</span></li>
+          <li><b>Retrieval</b><span>157 setups on 600 questions: whole operations, no location prefix, no filter.</span></li>
+          <li><b>Prompt writing</b><span>References written in place; the format barely matters.</span></li>
+          <li><b>To 30 November</b><span>Agents: pieces up front beat tools alone, and the grader decided the rest.</span></li>
+          <li><b>2 to 5 December</b><span>The product: retriever, local embedder, four more formats, LangChain and MCP, version 0.1.0.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Not measured yet</h3>
+        <p>The agent results come from the research harness, not the shipped LangChain or MCP integrations, which differ in embedder, call limit and wording. No end-to-end score of the product exists yet, and the interfaces may still change.</p>
+      </div>
+    </div></details>
+
+    <details class="fold" id="guide"><summary><h2>Guide: searching big JSON files</h2></summary><div class="fold-body">
+      <p>The findings as a checklist. Each line names the finding behind it; the Findings tab has the numbers and the limits.</p>
+      <div class="guide">
+        <section class="yes"><h3>Do</h3><ul id="g-do"></ul></section>
+        <section><h3>Doesn't matter</h3><ul id="g-meh"></ul></section>
+        <section class="no"><h3>Don't</h3><ul id="g-dont"></ul></section>
+      </div>
+      <p class="src" style="margin-top:22px">Measured on OpenAPI specs, with questions mostly written with an LLM's help.</p>
+    </div></details>
+  </section>
+
+  <section class="sec"><div class="wrap">
+    <p class="more">Find out more here: <a href="https://github.com/EpichilFire3/jsonrag"><mark>github.com/EpichilFire3/jsonrag</mark></a></p>
+  </div></section>
+</div>
+
+<!-- METHOD -->
+<div class="view" id="v-method" hidden>
+  <section class="sec head"><div class="wrap">
+    <h1>How it was measured</h1>
+    <p class="lede" style="max-width:60ch">Four sets of real, public API specs, questions with known right answers, and four phases run in a fixed order. Every figure on this site comes from a committed experiment record, named beside it in <a href="figures.json">figures.json</a>.</p>
+  </div></section>
+
+  <section class="folds wrap">
+    <div class="fold-ctl"><button type="button" class="all">Open all</button></div>
+
+    <details class="fold" id="order" open><summary><h2>Why the phases run in this order</h2></summary><div class="fold-body two">
+      <div>
+        <p>A search system for API specs has many settings: how the file is cut, how pieces are ranked, how they are written into the prompt, how the agent gets them. Some of them change each other's effect. A small embedding model, for example, cuts off long pieces, so it can decide which way of cutting wins.</p>
+        <p>Testing one setting at a time, each time keeping the last winner, misses those interactions. Testing every combination would mean tens of thousands of runs, most of them paid calls that could not change a decision.</p>
+      </div>
+      <div>
+        <p>So the work was split into <b>screen, then converge</b>:</p>
+        <ol class="rules">
+          <li>First check whether the things a team can't choose, its embedding model and its AI model, change which method wins.</li>
+          <li>Then go from cheap to expensive. Search quality needs no AI model, so every option there was crossed with every other. Prompt and agent tests cost a call per try, so options were screened for free first.</li>
+          <li>Carry at most two choices out of each phase, so each phase starts from what the one before it settled.</li>
+        </ol>
+        <p class="quiet">In each phase below, <span class="kept">a kept option</span> went forward, <span class="dropped">a struck one</span> was ruled out, and a plain one was tied or not carried.</p>
+      </div>
+    </div></details>
+
+    <div id="phases"></div>
+
+    <details class="fold" id="workloads"><summary><h2>The four workloads</h2></summary><div class="fold-body">
+      <div class="scroll"><table class="stack"><thead><tr><th>Workload</th><th>What it is</th><th class="r">Operations</th><th class="r">Questions</th></tr></thead><tbody id="wl"></tbody></table></div>
+      <p class="src" data-f="workloads_source"></p>
+      <p class="quiet">Questions written by an AI model and questions written in a person's style were always reported apart, because writers who see the answer tend to reuse its words.</p>
+    </div></details>
+
+    <details class="fold" id="terms"><summary><h2>Terms used on this site</h2></summary><div class="fold-body">
+      <div class="acc">
+        <details open><summary>Top 10 recall</summary><div class="body"><p>For each question, did the operation that answers it appear in the top 10 search results? Shown as the share of questions.</p></div></details>
+        <details><summary>Points</summary><div class="body"><p>Percentage points: going from 60% to 70% is 10 points.</p></div></details>
+        <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that it names the right operation and builds a valid request, within 8 tool calls.</p></div></details>
+        <details><summary>Strict and forgiving grading</summary><div class="body"><p>Strict reads the model's final reply exactly as written: extra prose or a missing bracket fails. Forgiving first pulls the JSON out of the surrounding text and closes or quotes what is missing. Only strict was set before the run.</p></div></details>
+        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. Search results arrive in about 11 ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
+        <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large.</p></div></details>
+      </div>
+    </div></details>
+  </section>
+</div>
+</main>
+
+<footer class="site"><div class="wrap">
+  <span>jsonrag, figures as of <span data-f="as_of">6 December 2026</span>, in <a href="figures.json">figures.json</a>. Code: <a href="https://github.com/EpichilFire3/jsonrag">github.com/EpichilFire3/jsonrag</a></span>
+  <span>Text and figures CC BY 4.0</span>
+</div></footer>
+<script src="app.js"></script>
+</body>
+</html>

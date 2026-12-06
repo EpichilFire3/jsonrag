@@ -1,0 +1,537 @@
+{
+ "as_of": "6 December 2026",
+ "status": "Draft. The paper is being revised; figures may move when it is re-measured.",
+ "units": {
+  "pairs": [
+   {
+    "l": "W-GURU, 70 public APIs",
+    "a": 75.7,
+    "b": 90.4
+   },
+   {
+    "l": "W-BIG, Stripe, GitHub, Kubernetes",
+    "a": 54.8,
+    "b": 65.2
+   },
+   {
+    "l": "W-REST, Spotify and TMDB",
+    "a": 49.6,
+    "b": 64.3
+   },
+   {
+    "l": "W-SOC, 275 small services",
+    "a": 64.9,
+    "b": 69.1
+   }
+  ],
+  "pairs_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule (W-GURU decision set), Not decisive (W-BIG, own index), Confirmation on W-REST and W-SOC. Splitter = recursive-json dense; operation = operation.multi-view.none.dense; bge-small embeddings.",
+  "effects": [
+   {
+    "l": "One piece per field",
+    "v": -9.8
+   },
+   {
+    "l": "Fixed 512-token windows",
+    "v": 0.5
+   },
+   {
+    "l": "Whole operation",
+    "v": 13.3,
+    "hi": true
+   },
+   {
+    "l": "Operation plus its schemas",
+    "v": 13.4
+   }
+  ],
+  "effects_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Analysis, Level effects against the reference (model A). W-GURU, 600 questions, averaged over 157 setups; operation 95% interval 11.1 to 15.5."
+ },
+ "agent": {
+  "rows": [
+   {
+    "l": "DeepSeek, strict",
+    "a": 30.0,
+    "b": 61.3
+   },
+   {
+    "l": "gpt-oss-20b, strict",
+    "a": 22.0,
+    "b": 45.3
+   },
+   {
+    "l": "DeepSeek, forgiving",
+    "a": 64.0,
+    "b": 66.0
+   },
+   {
+    "l": "gpt-oss-20b, forgiving",
+    "a": 27.3,
+    "b": 54.7
+   }
+  ],
+  "big_strict": "On the three biggest specs alone the strict gap is 40 points for DeepSeek (57.3% vs 17.3%) and 9 points for gpt-oss-20b (44.0% vs 34.7%).",
+  "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (w-big all). 150 tasks over W-GURU and W-BIG, at most 8 tool calls."
+ },
+ "myths": [
+  {
+   "practice": "Mixing keyword search with meaning search",
+   "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
+   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The exception is W-SOC, many tiny specs, where plain keyword search won; the shipped retriever keeps a quarter keyword weight for that case.",
+   "big": "+0.3 pts",
+   "bigl": "hybrid over meaning-only, recall@10",
+   "f": "F3"
+  },
+  {
+   "practice": "Prefixing each piece with where it sits",
+   "expected": "Adding the path to each piece (contextual chunking) helps the search find it.",
+   "observed": "No effect on the grid (-0.52 points). On W-REST the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
+   "big": "-0.5 pts",
+   "bigl": "long breadcrumb against none",
+   "f": "F4"
+  },
+  {
+   "practice": "Filtering first, then ranking",
+   "expected": "Narrow by method or tag before ranking: a free precision gain.",
+   "observed": "It lowered recall by 5.9 points. The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
+   "big": "-5.9 pts",
+   "bigl": "filter on against off",
+   "f": "F5"
+  },
+  {
+   "practice": "Picking the right format: JSON, YAML, compact",
+   "expected": "Models read YAML or pretty JSON better than compact JSON.",
+   "observed": "Within about 2 points on factual questions for all three models. What mattered was references: leaving them as bare pointers cost 24 to 53 points.",
+   "big": "≤2 pts",
+   "bigl": "between formats; pointers cost up to 53",
+   "f": "F7"
+  },
+  {
+   "practice": "Fearing the 512-token embedding limit",
+   "expected": "A small embedder that cuts long operations at 512 tokens would miss them.",
+   "observed": "It cut 67% of operations short and still matched the long-context model. All four embedders ranked the piece types the same way.",
+   "big": "67%",
+   "bigl": "operations cut short, no loss",
+   "f": "F1"
+  }
+ ],
+ "limits": [
+  {
+   "title": "On small specs, pasting the whole thing works as well",
+   "body": "When the spec fits in the prompt (under 30,000 tokens), retrieval did no better than pasting it all: +0.0 points for DeepSeek, interval -11.3 to +11.3, over 62 tasks. The case for retrieval is specs too big to paste.",
+   "f": "F10",
+   "source": "P3 verdict, Decision (whole-spec vs implicit)"
+  },
+  {
+   "title": "The forgiving reading was written after the results",
+   "body": "Only the strict reading was fixed in advance. The forgiving one repairs broken JSON in the model's reply, and it was written after the first results were seen. Under it, giving both context and tools came out ahead on two of three models.",
+   "f": "F9",
+   "source": "P3 verdict, Second reading"
+  },
+  {
+   "title": "On many tiny specs, keyword search won",
+   "body": "On W-SOC, 550 questions over 275 small specs, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
+   "f": "F3",
+   "source": "P1 embed follow-up, DECISION.md (limit to state)"
+  },
+  {
+   "title": "Questions about a single field go the other way",
+   "body": "For questions aimed at one field inside a schema, generic pieces found it 63.3% of the time and whole operations 37.5%.",
+   "f": "P1",
+   "source": "P1 verdict, Full-set measure and pointer recall"
+  },
+  {
+   "title": "The best setup depends on the embedding model",
+   "body": "A setup chosen with a small free embedder was beaten by a plainer one once a stronger model was swapped in (91.7% against 96.2%). Screen cheaply, then re-check on the model you ship.",
+   "f": "F6",
+   "source": "P1 verdict, Embedding re-check"
+  },
+  {
+   "title": "Questions written by people are harder",
+   "body": "Retrieval found 98.7% on questions in an LLM's style and 82.2% on questions written as a person would ask. Most question sets here were written with an LLM's help.",
+   "f": "P1",
+   "source": "P1 verdict, Results per query style"
+  },
+  {
+   "title": "Other formats: promising, not proven",
+   "body": "Every finding comes from OpenAPI. The retriever also reads Postman, CycloneDX, SARIF and Kubernetes CRDs, but on FHIR health records it answered 43.7% against a 50% mark. Generalising needs more work.",
+   "f": "Generalization",
+   "source": "docs/research/generalization/transfer-report.md"
+  },
+  {
+   "title": "No score yet for the shipped product",
+   "body": "The agent results come from the research harness, not the shipped LangChain or MCP integrations, which differ in embedder, call limit and wording. No end-to-end score of the product has been measured.",
+   "f": "README",
+   "source": "README.md, docs/USAGE.md"
+  }
+ ],
+ "guide": {
+  "do": [
+   {
+    "t": "Make each operation, with its schemas, one retrievable piece.",
+    "f": "F2"
+   },
+   {
+    "t": "Write a reference's contents in place when the reader can't follow it.",
+    "f": "F7"
+   },
+   {
+    "t": "Put the retrieved context in the prompt up front.",
+    "f": "F8"
+   },
+   {
+    "t": "Repair the model's reply before grading it, and say that you did.",
+    "f": "F9"
+   },
+   {
+    "t": "Re-check your setup on the embedding model you ship.",
+    "f": "F6"
+   },
+   {
+    "t": "Test with questions people write, not only LLM-written ones.",
+    "f": "P1"
+   }
+  ],
+  "meh": [
+   {
+    "t": "Hybrid keyword and meaning search, on most API specs.",
+    "f": "F3"
+   },
+   {
+    "t": "Breadcrumbs on pieces that already name themselves.",
+    "f": "F4"
+   },
+   {
+    "t": "JSON, compact JSON, unquoted or YAML.",
+    "f": "F7"
+   },
+   {
+    "t": "A 512-token embedding limit on whole operations.",
+    "f": "F1"
+   },
+   {
+    "t": "Retrieval at all, when the spec is under 30k tokens.",
+    "f": "F10"
+   }
+  ],
+  "dont": [
+   {
+    "t": "Filter by method or tag before ranking.",
+    "f": "F5"
+   },
+   {
+    "t": "Cut the spec into one piece per field.",
+    "f": "F2"
+   },
+   {
+    "t": "Leave references as bare pointers for a model that only reads.",
+    "f": "F7"
+   },
+   {
+    "t": "Give the model tools alone with no context, if replies are graded strictly.",
+    "f": "F8"
+   }
+  ]
+ },
+ "workloads": [
+  {
+   "id": "W-BIG",
+   "plain": "Three of the largest public API specs: Stripe, GitHub, Kubernetes. 4 to 14 MB each; none fits in a prompt.",
+   "ops": "3,056",
+   "q": "300"
+  },
+  {
+   "id": "W-GURU",
+   "plain": "70 public API specs from the APIs.guru directory, tiny to large.",
+   "ops": "3,823",
+   "q": "900"
+  },
+  {
+   "id": "W-REST",
+   "plain": "Spotify and TMDB, with questions from the RestBench benchmark.",
+   "ops": "94",
+   "q": "157"
+  },
+  {
+   "id": "W-SOC",
+   "plain": "275 small service specs in 55 domains, questions from SOCBench.",
+   "ops": "2,750",
+   "q": "550"
+  }
+ ],
+ "workloads_source": "docs/research/jsonrag/experiments.md, section 4 Workloads; eval/corpus/data/VALIDATION.json",
+ "phases_source": "docs/research/jsonrag/experiments.md, sections 1 and 2 (the plan and its dimensions); each phase names its own record.",
+ "phases": [
+  {
+   "n": "0",
+   "title": "Screens: does the setup around the method change the answer?",
+   "question": "Some choices are not ours to make: which embedding model a team runs, which AI model reads the result. If those flipped the ranking of methods, every later test would have to be repeated for each one.",
+   "why": "First, because it decides how many times everything after it must run. It is cheap, small samples and about 2 dollars in all, and it only asks whether the order of the methods changes, not how high they score.",
+   "dims": [
+    {
+     "name": "Embedding model, the program that turns text into searchable numbers",
+     "levels": [
+      {
+       "l": "bge-small, small and open",
+       "k": true
+      },
+      {
+       "l": "nomic, open, reads long inputs",
+       "k": null
+      },
+      {
+       "l": "jina, open, trained on code",
+       "k": null
+      },
+      {
+       "l": "text-embedding-3-large, paid",
+       "k": true
+      }
+     ]
+    },
+    {
+     "name": "AI model reading the result",
+     "levels": [
+      {
+       "l": "gpt-oss-20b, small",
+       "k": true
+      },
+      {
+       "l": "Gemma 4 31B, medium",
+       "k": true
+      },
+      {
+       "l": "DeepSeek V4.1 Flash, large",
+       "k": true
+      },
+      {
+       "l": "Kimi, large",
+       "k": null
+      },
+      {
+       "l": "Claude Sonnet 5, frontier",
+       "k": null
+      }
+     ]
+    }
+   ],
+   "result": "All four embedding models put the methods in the same order: whole operations first, fixed windows next, one piece per field last. Every AI model gained from writing references in place; only the smallest reacted differently to the format. So the retrieval grid ran on the small embedding model and was re-checked on the paid one, and three AI models, one per size, went forward.",
+   "source": "experiments/phase_0/ (P0-embed-screen, P0-llm-screen, P0-llm-frontier DECISION.md files); USD 0.63, 0.29 and 1.12"
+  },
+  {
+   "n": "1",
+   "title": "Retrieval: which pieces come back?",
+   "question": "Everything downstream reads what the search returns, so this is where the spec gets cut and ranked. Whether the right operation is in the top 10 can be scored with no AI model at all.",
+   "why": "Second, because it is the base of everything else and the cheapest to measure: once the pieces are turned into numbers, trying a new ranking costs nothing. That made it affordable to cross every option with every other, 157 setups on 600 questions, and see where they interact.",
+   "dims": [
+    {
+     "name": "How the spec is cut",
+     "levels": [
+      {
+       "l": "fixed 512-token windows",
+       "k": false
+      },
+      {
+       "l": "a generic JSON splitter",
+       "k": false
+      },
+      {
+       "l": "whole operations",
+       "k": true
+      },
+      {
+       "l": "operations plus shared schemas",
+       "k": null
+      },
+      {
+       "l": "one piece per field",
+       "k": false
+      }
+     ]
+    },
+    {
+     "name": "Which text stands for each piece in the search",
+     "levels": [
+      {
+       "l": "address and summary",
+       "k": null
+      },
+      {
+       "l": "plus description and inputs",
+       "k": null
+      },
+      {
+       "l": "the whole operation",
+       "k": null
+      },
+      {
+       "l": "all three, best score wins",
+       "k": true
+      }
+     ]
+    },
+    {
+     "name": "Location prefix on each piece",
+     "levels": [
+      {
+       "l": "none",
+       "k": true
+      },
+      {
+       "l": "full path in the file",
+       "k": false
+      }
+     ]
+    },
+    {
+     "name": "How pieces are ranked",
+     "levels": [
+      {
+       "l": "keyword match",
+       "k": false
+      },
+      {
+       "l": "keyword match that splits names",
+       "k": false
+      },
+      {
+       "l": "meaning search",
+       "k": true
+      },
+      {
+       "l": "both, mixed",
+       "k": null
+      }
+     ]
+    },
+    {
+     "name": "Filter by method or tag first",
+     "levels": [
+      {
+       "l": "off",
+       "k": true
+      },
+      {
+       "l": "on",
+       "k": false
+      }
+     ]
+    }
+   ],
+   "result": "Whole operations, no prefix, no filter. Mixing keyword and meaning search made no difference on most specs. On the paid embedding model the best choice of text moved to all three views at once, which is why the small-model screen needs a re-check.",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md; experiments/phase_1/P1-embed-followup/DECISION.md"
+  },
+  {
+   "n": "2",
+   "title": "Assembly: how the pieces are written into the prompt",
+   "question": "An operation refers to shared definitions elsewhere in the file, and the result can be written as JSON, YAML or terser notations. Both change what the model sees and how many tokens it costs.",
+   "why": "Third, because it needs a fixed set of retrieved pieces to write out, and because each test here costs AI-model calls. So formats were first screened for free on token counts, and only the survivors were run against the three models.",
+   "dims": [
+    {
+     "name": "References to shared definitions",
+     "levels": [
+      {
+       "l": "a common library's expansion",
+       "k": false
+      },
+      {
+       "l": "left as bare pointers",
+       "k": false
+      },
+      {
+       "l": "written in place, loops marked",
+       "k": true
+      },
+      {
+       "l": "expanded to a token budget",
+       "k": null
+      }
+     ]
+    },
+    {
+     "name": "Format",
+     "levels": [
+      {
+       "l": "pretty JSON",
+       "k": null
+      },
+      {
+       "l": "minified JSON",
+       "k": null
+      },
+      {
+       "l": "unquoted compact",
+       "k": true
+      },
+      {
+       "l": "YAML",
+       "k": null
+      },
+      {
+       "l": "TypeScript-like",
+       "k": null
+      },
+      {
+       "l": "one line per field",
+       "k": null
+      }
+     ]
+    }
+   ],
+   "result": "The format barely matters: the survivors land within about 2 points of each other. References matter a lot: bare pointers cost a model that can only read 24 to 53 points. Written in place, in the unquoted compact format, went forward.",
+   "source": "experiments/phase_2/P2-assembly/results/VERDICT.md; USD 1.04"
+  },
+  {
+   "n": "3",
+   "title": "Agents: hand over the pieces, or let the agent search?",
+   "question": "An agent can be given the best pieces with its task, or given tools to search the spec itself, or both. This is the decision a product built on the method has to make.",
+   "why": "Last, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
+   "dims": [
+    {
+     "name": "How the agent gets the spec",
+     "levels": [
+      {
+       "l": "the whole spec, small specs only",
+       "k": null
+      },
+      {
+       "l": "one free-text search tool",
+       "k": null
+      },
+      {
+       "l": "pieces handed over",
+       "k": true
+      },
+      {
+       "l": "search tools only",
+       "k": false
+      },
+      {
+       "l": "a short summary plus tools",
+       "k": null
+      },
+      {
+       "l": "pieces handed over plus tools",
+       "k": true
+      }
+     ]
+    },
+    {
+     "name": "How the reply is read",
+     "levels": [
+      {
+       "l": "strict, set before the run",
+       "k": null
+      },
+      {
+       "l": "forgiving, added after",
+       "k": null
+      }
+     ]
+    }
+   ],
+   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
+   "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
+  }
+ ],
+ "phases_after": "Three smaller decisions were planned for last, one at a time, because they cannot change search quality: where the index is stored, how Postman collections are read, and strict tool schemas. None of them ran as an experiment; the product made those choices directly, and the paper lists them as unmeasured."
+}

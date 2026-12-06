@@ -1,0 +1,1090 @@
+{
+ "retrieval": [
+  {
+   "short": "Payroll staff list",
+   "query": "Our insurer wants a list of everybody currently on our payroll. Can I pull the whole staff list, just the active people?",
+   "speed": 1,
+   "arms": [
+    {
+     "label": "Cut by size",
+     "sub": "Generic JSON splitter",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  piece of POST /Employees/{EmployeeID} › responses › 200 › content › application/json › schema"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/Employees/{EmployeeID}\": {\"post\": {\"responses\": {\"2…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  piece of GET /Employees/{EmployeeID} › responses › 200 › content › application/json › schema"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/Employees/{EmployeeID}\": {\"get\": {\"responses\": {\"20…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  piece of schema Employee › properties › BankAccounts (+4 more)"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"Employee\": {\"properties\": {\"BankAcc…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  piece of GET /Settings › responses › 200 › content › application/json › schema"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/Settings\": {\"get\": {\"responses\": {\"200\": {\"content\"…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  piece of schema Employee › properties › IsAuthorisedToApproveTimesheets (+7 more)"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"Employee\": {\"properties\": {\"IsAutho…"
+      }
+     ],
+     "verdict": "Right answer not in the top 10",
+     "ok": false,
+     "clock": "about 12 ms"
+    },
+    {
+     "label": "Whole operations",
+     "sub": "Same small embedding model",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#1  GET /Employees  right answer"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"getEmployees\",\"parameters\":[{\"$ref\":\"#/component…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  POST /Employees"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"createEmployee\",\"requestBody\":{\"content\":{\"appli…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  GET /Employees/{EmployeeID}"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"getEmployee\",\"parameters\":[{\"$ref\":\"#/components…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  GET /PayrollCalendars"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"getPayrollCalendars\",\"parameters\":[{\"$ref\":\"#/co…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  /Settings"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"getSettings\",\"responses\":{\"200\":{\"content\":{\"app…"
+      }
+     ],
+     "verdict": "Right answer at rank 1",
+     "ok": true,
+     "clock": "about 11 ms"
+    }
+   ],
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+  },
+  {
+   "short": "Roll back a warehouse",
+   "query": "Somebody wiped a bunch of our sales data yesterday. Can we roll the whole data warehouse back to how it looked earlier this morning?",
+   "speed": 1,
+   "arms": [
+    {
+     "label": "Cut by size",
+     "sub": "Generic JSON splitter",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  piece of schema TableRestoreStatus › properties › progressInMegaBytes (+3 more)"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"TableRestoreStatus\": {\"properties\":…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  piece of schema IamRoleArn ›  (+7 more)"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"TableRestoreStatus\": {\"properties\":…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  piece of schema RecoveryPoint › description (+2 more)"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"RecoveryPoint\": {\"properties\": {\"to…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  piece of schema RestoreFromSnapshotRequest › properties › workgroupName (+1 more)"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"RestoreFromSnapshotRequest\": {\"prop…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  piece of schema TableRestoreStatus › properties › sourceSchemaName (+2 more)"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"components\": {\"schemas\": {\"TableRestoreStatus\": {\"properties\":…"
+      }
+     ],
+     "verdict": "Right answer not in the top 10",
+     "ok": false,
+     "clock": "about 12 ms"
+    },
+    {
+     "label": "Whole operations",
+     "sub": "Same small embedding model",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  /…RestoreTableFromSnapshot"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"RestoreTableFromSnapshot\",\"description\":\"Restore…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#2  /…RestoreFromRecoveryPoint  right answer"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"RestoreFromRecoveryPoint\",\"description\":\"Restore…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  /…RestoreFromSnapshot"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"RestoreFromSnapshot\",\"description\":\"Restores a n…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  /…DeleteNamespace"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"DeleteNamespace\",\"description\":\"Deletes a namesp…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  /…DeleteUsageLimit"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"DeleteUsageLimit\",\"description\":\"Deletes a usage…"
+      }
+     ],
+     "verdict": "Right answer at rank 2",
+     "ok": false,
+     "clock": "about 11 ms"
+    }
+   ],
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+  },
+  {
+   "short": "Delete a call log",
+   "query": "I'd like to remove a specific call log entry for one of our team members because it's no longer needed and we're clearing out old data.",
+   "speed": 1,
+   "arms": [
+    {
+     "label": "Cut by size",
+     "sub": "Generic JSON splitter",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  piece of GET /phone/reports/operationlogs › responses › 200 › content › application/json › examples › response › value › operation_logs › 0"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/phone/reports/operationlogs\": {\"get\": {\"responses\":…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  piece of DELETE /phone/users/{userId}/settings/{settingType} › parameters"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/phone/users/{userId}/settings/{settingType}\": {\"del…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#3  piece of DELETE /phone/users/{userId}/call_logs/{callLogId} › description  right answer"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/phone/users/{userId}/call_logs/{callLogId}\": {\"dele…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  piece of DELETE /phone/call_queues/{callQueueId}/members/{memberId} › description"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/phone/call_queues/{callQueueId}/members/{memberId}\"…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#5  piece of DELETE /phone/users/{userId}/call_logs/{callLogId} › parameters  right answer"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"paths\": {\"/phone/users/{userId}/call_logs/{callLogId}\": {\"dele…"
+      }
+     ],
+     "verdict": "Right answer at rank 3",
+     "ok": false,
+     "clock": "about 12 ms"
+    },
+    {
+     "label": "Whole operations",
+     "sub": "Same small embedding model",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#1  DELETE /phone/users/{userId}/call_logs/{callLogId}  right answer"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Delete a user's [call log](https://support.zoom.…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  DELETE /phone/call_queues/{callQueueId}/members/{memberId}"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Use this API to remove a member from a Call Queu…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  DELETE /phone/call_queues/{callQueueId}/members"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Use this API to remove all members from a Call Q…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  /meetings/{meetingId}/recordings/{recordingId}"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Delete a sprecific recording file from a meeting…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  DELETE /phone/shared_line_groups/{sharedLineGroupId}/members/{memberId}"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Members of the [shared line group](https://suppo…"
+      }
+     ],
+     "verdict": "Right answer at rank 1",
+     "ok": true,
+     "clock": "about 11 ms"
+    }
+   ],
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+  }
+ ],
+ "agent": [
+  {
+   "short": "Kubernetes: delete old controllers",
+   "query": "We still have a pile of those old-style controllers that keep N copies of an app running in one project area. Can I delete them all in one go?",
+   "arms": [
+    {
+     "label": "Tools only",
+     "sub": "Starts with nothing; searches the spec with tools",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 1.28,
+       "kind": "thought",
+       "prefix": "",
+       "text": "I'll help you find the operation to delete multiple controllers at once.\n\n"
+      },
+      {
+       "t": 1.28,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "find_operations({\"query\": \"delete multiple controllers in one project area\"})"
+      },
+      {
+       "t": 1.28,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "search_text({\"query\": \"delete controllers bulk\"})"
+      },
+      {
+       "t": 1.28,
+       "d": 0.21,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "/paths/~1apis~1apps~1v1~1namespaces~1{namespace}~1controllerrevisions/delete DELETE /apis/apps/v1/namespaces/{namespace}/controllerrevisions /paths/~1…"
+      },
+      {
+       "t": 1.49,
+       "d": 0.21,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "/paths/~1api~1v1~1nodes~1{name}~1proxy/delete DELETE /api/v1/nodes/{name}/proxy /paths/~1api~1v1~1nodes~1{name}~1proxy~1{path}/delete DELETE /api/v1/n…"
+      },
+      {
+       "t": 1.71,
+       "d": 1.41,
+       "kind": "thought",
+       "prefix": "",
+       "text": "The task mentions \"old-style controllers that keep N copies of an app running in one project area\" — that's a ReplicationController (the legacy controller that maintains N replicas of a pod in a namespace). Let me look at the collection delete operation.\n\n"
+      },
+      {
+       "t": 3.11,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "get_operation({\"id\": \"/paths/~1api~1v1~1namespaces~1{namespace}~1replicationcontrollers/delete\"})"
+      },
+      {
+       "t": 3.11,
+       "d": 0.43,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "DELETE /api/v1/namespaces/{namespace}/replicationcontrollers {consumes:[*/*],description:delete collection of ReplicationController,operationId:delete…"
+      },
+      {
+       "t": 3.54,
+       "d": 1.37,
+       "kind": "thought",
+       "prefix": "",
+       "text": "This is the operation to delete a collection of ReplicationControllers in a namespace. The task doesn't specify a namespace name, so I'll use the placeholder from the path.\n\n"
+      },
+      {
+       "t": 4.91,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "get_operation({\"id\": \"/paths/~1api~1v1~1namespaces~1{namespace}~1replicationcontrollers/delete\"})"
+      },
+      {
+       "t": 4.91,
+       "d": 0.43,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "DELETE /api/v1/namespaces/{namespace}/replicationcontrollers {consumes:[*/*],description:delete collection of ReplicationController,operationId:delete…"
+      },
+      {
+       "t": 5.34,
+       "d": 1.63,
+       "kind": "answer",
+       "prefix": "answer  ",
+       "text": "The task describes deleting all ReplicationControllers (the legacy controllers that maintain N copies of an app) in a namespace in one go. The task doesn't provide a specific namespace name, so I'll use the path parameter placeholder.\n\n```json\n{\"requests\": [{\"method\": \"DELETE\", \"path\": \"/api/v1/namespaces/{namespace}/replicationcontrollers\", \"params\": {\"path_params\": {\"namespace\": \"{namespace}\"}, \"query\": {}, \"headers\": {}, \"cookies\": {}}, \"body\": {}}]}\n```"
+      }
+     ],
+     "verdict": "Fails strict grading: right answer, wrapped in prose. Passes forgiving.",
+     "ok": false
+    },
+    {
+     "label": "Pieces handed over",
+     "sub": "Gets the best-matching operations with the task",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.21,
+       "kind": "thought",
+       "wait": true,
+       "wait_label": "searching the spec and building the context…",
+       "text": "[context ready: spec summary + best-matching operations, about 5,246 tokens, sent with the task]"
+      },
+      {
+       "t": 0.21,
+       "d": 1.19,
+       "kind": "answer",
+       "prefix": "answer  ",
+       "text": "{\"requests\": [{\"method\": \"DELETE\", \"path\": \"/api/v1/namespaces/{namespace}/replicationcontrollers\", \"params\": {\"path_params\": {\"namespace\": \"{namespace}\"}, \"query\": {}, \"headers\": {}, \"cookies\": {}}, \"body\": {}}]}"
+      }
+     ],
+     "verdict": "Passes, strict and forgiving.",
+     "ok": true
+    }
+   ],
+   "note": "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
+  },
+  {
+   "short": "Stripe: cancel a top-up",
+   "query": "Cancel a pending top-up before the funds land in my balance.",
+   "arms": [
+    {
+     "label": "Tools only",
+     "sub": "Starts with nothing; searches the spec with tools",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 1.2,
+       "kind": "thought",
+       "prefix": "",
+       "text": "I'll look up the operations related to top-ups and cancellation.\n\n"
+      },
+      {
+       "t": 1.2,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "find_operations({\"query\": \"cancel a pending top-up\"})"
+      },
+      {
+       "t": 1.2,
+       "d": 0,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "search_text({\"query\": \"top-up cancel\"})"
+      },
+      {
+       "t": 1.2,
+       "d": 0.29,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "/paths/~1v1~1topups~1{topup}~1cancel/post POST /v1/topups/{topup}/cancel Cancel a top-up /paths/~1v1~1topups~1{topup}/post POST /v1/topups/{topup} Upd…"
+      },
+      {
+       "t": 1.49,
+       "d": 0.29,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "/paths/~1v1~1topups~1{topup}~1cancel/post POST /v1/topups/{topup}/cancel Cancel a top-up /paths/~1v1~1topups~1{topup}/post POST /v1/topups/{topup} Upd…"
+      },
+      {
+       "t": 1.78,
+       "d": 1.1300000000000001,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "get_operation({\"id\": \"/paths/~1v1~1topups~1{topup}~1cancel/post\"})"
+      },
+      {
+       "t": 2.91,
+       "d": 0.58,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "POST /v1/topups/{topup}/cancel Cancel a top-up"
+      },
+      {
+       "t": 3.49,
+       "d": 1.42,
+       "kind": "tool_call",
+       "prefix": "→ ",
+       "text": "expand_ref({\"pointer\": \"/paths/~1v1~1topups~1{topup}~1cancel/post\"})"
+      },
+      {
+       "t": 4.91,
+       "d": 0.58,
+       "kind": "tool_result",
+       "wait": true,
+       "wait_label": "for the tool…",
+       "prefix": "← ",
+       "text": "[error] Error: the pointer /paths/~1v1~1topups~1{topup}~1cancel/post is not a component an operation refers to"
+      },
+      {
+       "t": 5.49,
+       "d": 4.41,
+       "kind": "answer",
+       "prefix": "answer  ",
+       "text": "The operation takes a `topup` path parameter, but the task doesn't specify which top-up ID. Since the task gives no value for it, I'll include the request with the path parameter placeholder omitted... Actually, the task provides no ID, so I'll represent the request with the path parameter as given by the task (none). I'll include the request with an empty path_params.\n\n{\"requests\": [{\"method\": \"POST\", \"path\": \"/v1/topups/{topup}/cancel\", \"params\": {\"path_params\": {}, \"query\": {}, \"headers\": {}, \"cookies\": {}}, \"body\": {}}]}"
+      }
+     ],
+     "verdict": "Fails both gradings: right operation, path parameter left out.",
+     "ok": false
+    },
+    {
+     "label": "Pieces handed over",
+     "sub": "Gets the best-matching operations with the task",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 3.15,
+       "kind": "thought",
+       "wait": true,
+       "wait_label": "searching the spec and building the context…",
+       "text": "[context ready: spec summary + best-matching operations, about 3,477 tokens, sent with the task]"
+      },
+      {
+       "t": 3.15,
+       "d": 1.66,
+       "kind": "answer",
+       "prefix": "answer  ",
+       "text": "{\"requests\": [{\"method\": \"POST\", \"path\": \"/v1/topups/{topup}/cancel\", \"params\": {\"path_params\": {\"topup\": \"{{topup}}\"}, \"query\": {}, \"headers\": {}, \"cookies\": {}}, \"body\": {}}]}"
+      }
+     ],
+     "verdict": "Passes, strict and forgiving.",
+     "ok": true
+    }
+   ],
+   "note": "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
+  }
+ ],
+ "wall": [
+  {
+   "t": "\"/v1/refunds\": {",
+   "op": 0
+  },
+  {
+   "t": "  \"get\": {",
+   "op": 0
+  },
+  {
+   "t": "    \"description\": \"Returns a list of all refunds you created. We return the r…\",",
+   "op": 0
+  },
+  {
+   "t": "    \"operationId\": \"GetRefunds\",",
+   "op": 0
+  },
+  {
+   "t": "    \"parameters\": [\"charge\", \"created\", \"ending_before\", \"expand\", …],",
+   "op": 0
+  },
+  {
+   "t": "    \"responses\": { \"200\": {",
+   "op": 0
+  },
+  {
+   "t": "      \"schema\": { \"type\": \"object\", … }",
+   "op": 0
+  },
+  {
+   "t": "    } }",
+   "op": 0
+  },
+  {
+   "t": "  }",
+   "op": 0
+  },
+  {
+   "t": "  \"post\": {",
+   "op": 1
+  },
+  {
+   "t": "    \"description\": \"When you create a new refund, you must specify a Charge or…\",",
+   "op": 1
+  },
+  {
+   "t": "    \"operationId\": \"PostRefunds\",",
+   "op": 1
+  },
+  {
+   "t": "    \"requestBody\": { \"properties\": {",
+   "op": 1
+  },
+  {
+   "t": "      \"amount\": { \"type\": \"integer\" },",
+   "op": 1
+  },
+  {
+   "t": "      \"charge\": { \"type\": \"string\" },",
+   "op": 1
+  },
+  {
+   "t": "      \"currency\": { \"type\": \"string\" },",
+   "op": 1
+  },
+  {
+   "t": "      \"customer\": { \"type\": \"string\" },",
+   "op": 1
+  },
+  {
+   "t": "      …",
+   "op": 1
+  },
+  {
+   "t": "    } },",
+   "op": 1
+  },
+  {
+   "t": "    \"responses\": { \"200\": {",
+   "op": 1
+  },
+  {
+   "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
+   "op": 1
+  },
+  {
+   "t": "    } }",
+   "op": 1
+  },
+  {
+   "t": "  }",
+   "op": 1
+  },
+  {
+   "t": "},",
+   "op": 1
+  },
+  {
+   "t": "\"/v1/refunds/{refund}/cancel\": {",
+   "op": 2
+  },
+  {
+   "t": "  \"post\": {",
+   "op": 2
+  },
+  {
+   "t": "    \"description\": \"Cancels a refund with a status of requires_action…\",",
+   "op": 2
+  },
+  {
+   "t": "    \"operationId\": \"PostRefundsRefundCancel\",",
+   "op": 2
+  },
+  {
+   "t": "    \"parameters\": [\"refund\"],",
+   "op": 2
+  },
+  {
+   "t": "    \"requestBody\": { \"properties\": {",
+   "op": 2
+  },
+  {
+   "t": "      \"expand\": { \"type\": \"array\" },",
+   "op": 2
+  },
+  {
+   "t": "      …",
+   "op": 2
+  },
+  {
+   "t": "    } },",
+   "op": 2
+  },
+  {
+   "t": "    \"responses\": { \"200\": {",
+   "op": 2
+  },
+  {
+   "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
+   "op": 2
+  },
+  {
+   "t": "    } }",
+   "op": 2
+  },
+  {
+   "t": "  }",
+   "op": 2
+  },
+  {
+   "t": "},",
+   "op": 2
+  }
+ ],
+ "filter": [
+  {
+   "short": "Issue a new key",
+   "query": "Someone accidentally committed our chat service password to a public repo. How do I get a brand-new main key issued so the old one stops working?",
+   "speed": 1,
+   "arms": [
+    {
+     "label": "Filter off",
+     "sub": "Rank every operation",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#1  POST /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/SignalR/{resourceName}/regenerateKey  right answer"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Regenerate SignalR service access key. PrimaryKe…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  POST /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/SignalR/{resourceName}/listKeys"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get the access keys of the SignalR resource.\",\"o…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  PATCH /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Operation to update an exiting SignalR service.\"…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  POST /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}/restart"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Operation to restart a SignalR service.\",\"operat…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  POST /subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/locations/{location}/checkNameAvailability"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Checks that the SignalR name is valid and is not…"
+      }
+     ],
+     "verdict": "Right answer at rank 1",
+     "ok": true,
+     "clock": "about 12 ms"
+    },
+    {
+     "label": "Filter first",
+     "sub": "Filter: method=GET",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/signalR/{resourceName}"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get the SignalR service and its properties.\",\"op…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#2  GET /subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/locations/{location}/usages"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"List usage quotas for Azure SignalR service by l…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  GET /subscriptions/{subscriptionId}/providers/Microsoft.SignalRService/SignalR"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Handles requests to list all resources in a subs…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  GET /providers/Microsoft.SignalRService/operations"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Lists all of the available REST API operations o…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.SignalRService/SignalR"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Handles requests to list all resources in a reso…"
+      }
+     ],
+     "verdict": "Right answer not in the top 10",
+     "ok": false,
+     "clock": "about 12 ms"
+    }
+   ],
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+  },
+  {
+   "short": "What a role may do",
+   "query": "I need to check what one particular permission group, say 'Op', is allowed to do.",
+   "speed": 1,
+   "arms": [
+    {
+     "label": "Filter off",
+     "sub": "Rank every operation",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  GET /permissions"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get a list of permissions.\\n\\n*New in version 2.…"
+      },
+      {
+       "t": 1.5,
+       "d": 0.6,
+       "kind": "gold",
+       "text": "#2  GET /roles/{role_name}  right answer"
+      },
+      {
+       "t": 2.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get a role.\\n\\n*New in version 2.1.0*\\n\",\"operat…"
+      },
+      {
+       "t": 3.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#3  GET /roles"
+      },
+      {
+       "t": 3.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get a list of roles.\\n\\n*New in version 2.1.0*\\n…"
+      },
+      {
+       "t": 4.5,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#4  GET /config"
+      },
+      {
+       "t": 5.15,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"operationId\":\"get_config\",\"responses\":{\"200\":{\"content\":{\"appl…"
+      },
+      {
+       "t": 6.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#5  piece of PARAMETERS /roles/{role_name} › patch"
+      },
+      {
+       "t": 6.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Update a role.\\n\\n*New in version 2.1.0*\\n\",\"ope…"
+      }
+     ],
+     "verdict": "Right answer at rank 2",
+     "ok": false,
+     "clock": "about 12 ms"
+    },
+    {
+     "label": "Filter first",
+     "sub": "Filter: tag=Permission",
+     "steps": [
+      {
+       "t": 0.0,
+       "d": 0.6,
+       "kind": "tool_call",
+       "text": "#1  GET /permissions"
+      },
+      {
+       "t": 0.65,
+       "d": 0.6,
+       "kind": "tool_result",
+       "text": "    {\"description\":\"Get a list of permissions.\\n\\n*New in version 2.…"
+      }
+     ],
+     "verdict": "Right answer not in the top 10",
+     "ok": false,
+     "clock": "about 12 ms"
+    }
+   ],
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+  }
+ ]
+}
