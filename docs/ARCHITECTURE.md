@@ -132,8 +132,8 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
   file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's two unseen
-  formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, the sha256-checked fetch
-  into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
+  formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
+  and sha256-checks into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
   and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
   (field pointers and answers from JSONPath recipes, and the check over every key and value that a key is absent or
   null); `question_sets` the final comparison's question records (the five kinds, the stored, scripted and
