@@ -151,8 +151,10 @@ def questions_of(records: QuestionRecords, split: str, only_open: bool = False) 
 
 def tune(sweeper: Sweeper, records: QuestionRecords, output: Path) -> Choices:
     """The tuning questions swept, the choice made on them and written with the rows and the table. `output` must not hold
-    an earlier tuning."""
-    output.mkdir(parents=True)
+    an earlier tuning; an existing empty directory is accepted."""
+    output.mkdir(parents=True, exist_ok=True)
+    if any((output / name).exists() for name in ("rows.jsonl", "choices.json", "table.md")):
+        raise FileExistsError(f"{output} already holds a tuning")
     rows = list(sweep(sweeper, questions_of(records, "tuning")))
     write_rows(output / "rows.jsonl", rows)
     choices = choose(rows)
