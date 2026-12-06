@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
-from pydantic import JsonValue
+from pydantic import JsonValue, model_validator
 from ruamel.yaml import YAML, YAMLError
 
 from jsonrag.contracts import Frozen
@@ -85,7 +85,8 @@ ReadDocument = Callable[[str], JsonValue]
 
 
 class Candidate(Frozen):
-    """A question before its gold is confirmed: it holds a gold of its own or a recipe, never both."""
+    """A question before its gold is confirmed: it holds a gold of its own or a recipe, never both. One with neither (a
+    stored question whose unit the document lacks) is dropped by the build."""
 
     id: str
     format: Format
@@ -95,6 +96,12 @@ class Candidate(Frozen):
     source: str
     gold: Gold | None = None
     recipe: Recipe | None = None
+
+    @model_validator(mode="after")
+    def _has_not_both(self) -> "Candidate":
+        if self.gold is not None and self.recipe is not None:
+            raise ValueError(f"candidate {self.id} holds a gold and a recipe: a question has one or the other")
+        return self
 
 
 class Question(Frozen):
