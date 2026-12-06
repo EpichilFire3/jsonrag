@@ -13,7 +13,7 @@ from pydantic import Field, JsonValue
 from jsonrag.contracts import Frozen, Pointer
 from jsonrag.pointers import escape, resolve
 
-Operation = Literal["value", "list", "count", "absent", "null"]
+Operation = Literal["value", "list", "count", "absent", "null", "unit"]
 
 
 class Place(Frozen):
@@ -59,7 +59,8 @@ Gold = Annotated[UnitGold | FieldGold | AbsenceGold | BenchmarkGold, Field(discr
 
 class Recipe(Frozen):
     """What a writer proposes in place of an answer: JSONPaths and an operation. A join has one path per part of the
-    document it asks about, and its gold answer holds each path's value in path order; `key` serves absent and null."""
+    document it asks about, and its gold answer holds each path's value in path order; `key` serves absent and null; `unit`
+    has one path that selects the one object the question asks for."""
 
     op: Operation
     paths: tuple[str, ...] = ()
@@ -107,15 +108,20 @@ def _confirmed_answer(op: Operation, values: list[JsonValue]) -> JsonValue:
     return sorted(values, key=json.dumps)
 
 
-def compute_gold(document: JsonValue, name: str, recipe: Recipe) -> FieldGold | AbsenceGold | None:
+def compute_gold(document: JsonValue, name: str, recipe: Recipe) -> UnitGold | FieldGold | AbsenceGold | None:
     """The gold of a recipe over the document `name`, or None when the script cannot confirm it: a path that selects
-    nothing, a value that is not a single scalar, a list of non-scalars, a key whose absence or null does not hold. With
-    more than one path every path must be confirmed, and the answer is the list of their answers in path order."""
+    nothing, a value that is not a single scalar, a list of non-scalars, a key whose absence or null does not hold, a
+    `unit` that is not one path selecting exactly one object. With more than one path every path must be confirmed, and
+    the answer is the list of their answers in path order."""
     if recipe.op in ("absent", "null"):
         if recipe.key and confirm_absence(document, recipe.key, recipe.op):
             return AbsenceGold(key=recipe.key, state=recipe.op)
         return None
     selected = [_select(document, path) for path in recipe.paths]
+    if recipe.op == "unit":
+        if len(selected) != 1 or not selected[0] or len(selected[0]) != 1 or not isinstance(selected[0][0][1], dict):
+            return None
+        return UnitGold(places=(Place(document=name, pointer=selected[0][0][0]),))
     if not selected or any(not nodes for nodes in selected):
         return None
     answers = [_confirmed_answer(recipe.op, [value for _, value in nodes]) for nodes in selected]

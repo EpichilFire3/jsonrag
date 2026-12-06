@@ -135,7 +135,7 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
   and sha256-checks into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
   and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
-  (field pointers and answers from JSONPath recipes, and the check over every key and value that a key is absent or
+  (field pointers and answers, or the one unit's pointer, from JSONPath recipes, and the check over every key and value that a key is absent or
   null); `computed_gold` the gold of the computed-answer questions for SBOM, SARIF and CRD documents (a copy of
   `tests/retriever/computed_answer_gold.py`, computed from the raw files without the product) and `scripted_export` those
   questions as candidate rows, with the documents they are asked of written under the corpus data directory;

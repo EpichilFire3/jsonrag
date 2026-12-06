@@ -30,13 +30,19 @@ REPLY_TOKENS_PER_QUESTION = 90
 # docs/research/jsonrag/experiments.md, section B.
 PRICE_IN, PRICE_OUT = 0.14e-6, 0.42e-6
 KIND_ASKS: dict[Kind, str] = {
-    "find_unit": "a question whose answer is one unit of the document (one operation, request, component, feature, resource)",
+    "find_unit": (
+        "a question whose answer is one unit of the document (one operation, request, component, feature, resource): "
+        'give op "unit" and one path selecting that one unit, an object, never a leaf value'
+    ),
     "deep_fact": "a question about one value that sits several levels down or behind a reference",
     "count_list": "a question that counts, or lists, the values of one key across the document",
     "join": "a question that needs one fact from one part of the document and one from another part",
     "absent_null": "a question about a key or value the document does not hold, or holds with the value null",
 }
-OPERATIONS = "value (one scalar), list (several scalars), count (how many nodes), absent (no such key anywhere) or null"
+OPERATIONS = (
+    "value (one scalar), list (several scalars), count (how many nodes), unit (one object), absent (no such key anywhere) "
+    "or null"
+)
 
 
 def excerpt(text: str) -> str:
