@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import JsonValue
-from ruamel.yaml import YAML
+from ruamel.yaml import YAML, YAMLError
 
 from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
@@ -257,7 +257,7 @@ def build_questions(
     for candidate in candidates:
         try:
             gold = _confirm(candidate, read_document)
-        except OSError:
+        except (OSError, json.JSONDecodeError, YAMLError):
             gold = None
         if gold is None:
             dropped[candidate.format, candidate.kind] += 1

@@ -92,18 +92,24 @@ def write_document(root, name):
     return name
 
 
+def write_every_kind(fmt, source, name):
+    """The candidates and the unreadable counts of one stub call per kind, each kind asked for ENTRIES questions."""
+    results = [
+        write_restricted(StubClient(reply(kind, ENTRIES)), DEEPSEEK_FLASH, fmt, source, kind, name, TEXT, ENTRIES)
+        for kind in FIVE_KINDS
+    ]
+    candidates = [candidate for written, _unreadable in results for candidate in written]
+    return candidates, [(len(written), unreadable) for written, unreadable in results]
+
+
 @pytest.mark.parametrize(("source", "fmt"), RESTRICTED)
 def test_stub_written_questions_reach_27_confirmed_in_every_kind(tmp_path, guarded, source, fmt):
     name = write_document(tmp_path, f"{source}/fixture.json")
-    candidates = []
-    for kind in FIVE_KINDS:
-        written, unreadable = write_restricted(
-            StubClient(reply(kind, ENTRIES)), DEEPSEEK_FLASH, fmt, source, kind, name, TEXT, ENTRIES
-        )
-        assert (len(written), unreadable) == (ENTRIES, 0)
-        candidates.extend(written)
 
+    candidates, counts = write_every_kind(fmt, source, name)
     questions, dropped = build_questions(candidates, reader_under(tmp_path))
+
+    assert counts == [(ENTRIES, 0)] * len(FIVE_KINDS)
 
     assert Counter(question.kind for question in questions) == Counter(dict.fromkeys(FIVE_KINDS, 27))
     assert [row for row in shortfalls(questions) if row.format == fmt] == []
@@ -172,8 +178,8 @@ def test_restricted_document_goes_to_deepseek_flash_in_one_call_holding_the_brie
 def test_any_model_but_deepseek_flash_is_refused_before_a_call(guarded, model):
     client = StubClient(reply("deep_fact", 1))
 
-    with pytest.raises(ValueError):
-        write_restricted(client, model, "fhir", "fhir", "deep_fact", NAME, TEXT, 1)
+    with pytest.raises(ValueError, match=r"(?i)model|pinned|only"):
+        write_restricted(client, model,"fhir", "fhir", "deep_fact", NAME, TEXT, 1)
 
     assert client.calls == []
 
@@ -191,7 +197,7 @@ def test_any_model_but_deepseek_flash_is_refused_before_a_call(guarded, model):
 def test_a_source_that_is_not_restricted_is_refused_before_a_call(guarded, source, fmt):
     client = StubClient(reply("deep_fact", 1))
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"(?i)restricted"):
         write_restricted(client, DEEPSEEK_FLASH, fmt, source, "deep_fact", NAME, TEXT, 1)
 
     assert client.calls == []
