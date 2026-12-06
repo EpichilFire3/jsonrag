@@ -1,7 +1,7 @@
-"""The two unseen formats of the final comparison, GeoJSON and Azure ARM templates: their pinned sources, the fetch that
-checks every sha256, and the out-of-the-box result. The result is what the derive command and a build do with a format's
-metaschema and documents, no hand edit to the mapping and none substituted when one fails: either a retriever per
-document, or the failure and its message.
+"""The two unseen formats of the final comparison, GeoJSON and Azure ARM templates: their pinned sources and the
+out-of-the-box result. The result is what the derive command and a build do with a format's metaschema and documents, no
+hand edit to the mapping and none substituted when one fails: either a retriever per document, or the failure and its
+message.
 
     uv run eval/corpus/fetch_unseen.py
     uv run python -m jsonrag_eval.unseen_formats OUTPUT.json
@@ -28,7 +28,6 @@ from jsonrag_eval.queries import CORPUS
 from jsonrag_eval.scripted_questions import make_class
 
 LOCK = CORPUS.parent / "unseen_sources.lock.json"
-DATA = CORPUS / "unseen"
 UnseenFormat = Literal["geojson", "azure-arm"]
 
 
@@ -50,7 +49,7 @@ class UnseenSource(Frozen):
 
     @property
     def file(self) -> Path:
-        return DATA.parent / self.target
+        return CORPUS / self.target
 
 
 class _Lock(BaseModel):
@@ -65,8 +64,8 @@ class DocumentOutcome(Frozen):
 
 
 class OutOfTheBox(Frozen):
-    """One format's out-of-the-box result. `stage` names where it failed, `derive` or `build`; a derive that fails leaves
-    `documents` empty, since nothing was built on a mapping that was never written."""
+    """One format's out-of-the-box result. `stage` names where it failed, `derive` or `build`; a derive that fails, or a
+    mapping that builds no retriever class, leaves `documents` empty, since nothing was built on it."""
 
     format: UnseenFormat
     is_success: bool
@@ -81,9 +80,11 @@ def read_sources(lock: Path = LOCK) -> tuple[UnseenSource, ...]:
     return _Lock.model_validate_json(lock.read_text(encoding="utf-8")).entries
 
 
-def derive_and_build(
-    unseen: UnseenFormat, sources: Sequence[UnseenSource], work: Path, embedder: object | None = None
-) -> OutOfTheBox:
+def _message(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}"
+
+
+def derive_and_build(unseen: UnseenFormat, sources: Sequence[UnseenSource], work: Path) -> OutOfTheBox:
     """Derive one mapping from the format's documents with the derive command, then build a retriever on each document
     with the mapping as written. Every failure is the result, with its message."""
     own = [source for source in sources if source.format == unseen]
@@ -95,18 +96,19 @@ def derive_and_build(
             write_mapping(str(metaschema), documents, mapping_file)
         mapping = load_mapping(mapping_file)
     except Exception as error:  # noqa: BLE001  any derive failure is the format's result, with its message
-        return OutOfTheBox(format=unseen, is_success=False, stage="derive", message=f"{type(error).__name__}: {error}")
-    retriever_class = make_class(metaschema, mapping)
+        return OutOfTheBox(format=unseen, is_success=False, stage="derive", message=_message(error))
+    try:
+        retriever_class = make_class(metaschema, mapping)
+    except Exception as error:  # noqa: BLE001  a mapping that builds no retriever is the format's result, with its message
+        return OutOfTheBox(format=unseen, is_success=False, stage="build", message=_message(error))
     outcomes = []
     with tempfile.TemporaryDirectory() as cache:
         for document in documents:
             try:
-                retriever_class(document, embedder=embedder or StubEmbedder(), cache_directory=Path(cache))
+                retriever_class(document, embedder=StubEmbedder(), cache_directory=Path(cache))
                 outcomes.append(DocumentOutcome(document=document.name, built=True))
             except Exception as error:  # noqa: BLE001  any build failure is the document's result, with its message
-                outcomes.append(
-                    DocumentOutcome(document=document.name, built=False, message=f"{type(error).__name__}: {error}")
-                )
+                outcomes.append(DocumentOutcome(document=document.name, built=False, message=_message(error)))
     failed = [outcome for outcome in outcomes if not outcome.built]
     return OutOfTheBox(
         format=unseen,
