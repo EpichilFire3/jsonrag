@@ -58,7 +58,7 @@ def cost_log(directory: Path) -> CostLog:
 def pinned_client(name, provider, log, final, *, prices=FREE, cost=0.0, tool_calls=0, served_by=None) -> Client:
     """A ScriptedModel on its own pin: tool_calls tool requests (forever with None), then `final`."""
     model = ScriptedModel(name, provider, log, final, cost=cost, tool_calls=tool_calls, served_by=served_by)
-    return Client(name, model, Pin(provider=provider, quantization=None, reasoning={}), prices, log)
+    return Client(name, model, Pin(provider=provider, quantization=None, reasoning={}), prices)
 
 
 def judge_client(log) -> Client:

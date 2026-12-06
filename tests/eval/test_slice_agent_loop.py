@@ -112,7 +112,9 @@ def test_jq_agent_offers_three_tools(jq_agent):
 class LargeAnswers:
     """A toolbox of one tool whose every answer is the same text: what makes the conversation grow past a window."""
 
-    specs = (ToolSpec(name="lookup", description="Look the question up.", parameters={"type": "object", "properties": {}}),)
+    specs = (
+        ToolSpec(name="lookup", description="Look the question up.", parameters={"type": "object", "properties": {}}),
+    )
 
     def __init__(self, text):
         self.text = text

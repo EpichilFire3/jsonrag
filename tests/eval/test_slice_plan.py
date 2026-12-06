@@ -13,7 +13,7 @@ projection are built by hand with the costs each test states.
 """
 
 import pytest
-from sweep_fixtures import FIELD_GOLD, question
+from sweep_fixtures import question
 
 from jsonrag_eval.question_sets import RETRIEVAL_ONLY, UNSEEN, QuestionRecords, Shortfall
 from jsonrag_eval.slice_arms import ARMS

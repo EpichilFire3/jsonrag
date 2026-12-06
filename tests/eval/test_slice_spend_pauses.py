@@ -49,9 +49,7 @@ def run(directory, arms, output, questions, *, prices=None, served_by=None, cost
     options = {} if prices is None else {"prices": prices}
     client = pinned_client(ANSWERER, ANSWERER_PROVIDER, log, UNREADABLE, cost=cost, served_by=served_by, **options)
     guard = Guard(log, CAP, initial_row_cost=initial_row_cost)
-    return Slice(arms, {ANSWERER: client}, judge_client(log), guard, output).run(
-        questions, WHOLE_DOCUMENT, (ANSWERER,)
-    )
+    return Slice(arms, {ANSWERER: client}, judge_client(log), guard, output).run(questions, WHOLE_DOCUMENT, (ANSWERER,))
 
 
 @pytest.fixture

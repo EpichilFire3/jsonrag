@@ -16,7 +16,7 @@ import pytest
 from slice_fixtures import JUDGE_REPLY, UNREADABLE
 from sweep_fixtures import FIELD_GOLD
 
-from jsonrag_eval.slice_reply import ANSWER_KEY, judge_messages, read_answer, read_verdict, script_grade
+from jsonrag_eval.slice_reply import ANSWER_KEY, VERDICT_KEY, judge_messages, read_answer, read_verdict, script_grade
 
 QUESTION = "Which operation rotates a certificate?"
 
@@ -45,8 +45,26 @@ def test_answer_field_is_graded_against_the_gold(given, grade):
     assert script_grade(FIELD_GOLD, reply) == grade
 
 
+def fenced(value):
+    """One JSON object inside a json code fence, the form the repair parser accepts."""
+    return "```json\n" + json.dumps(value) + "\n```"
+
+
+def test_fenced_reply_holds_the_answer_field():
+    assert read_answer(fenced({ANSWER_KEY: "rotateCertificate"})) == (True, "rotateCertificate")
+
+
+def test_fenced_reply_that_matches_the_gold_is_graded_right():
+    assert script_grade(FIELD_GOLD, fenced({ANSWER_KEY: "rotateCertificate"})) == "right"
+
+
 def test_judge_reply_without_a_verdict_is_unreadable():
     assert read_verdict(JUDGE_REPLY) == "unreadable"
+
+
+@pytest.mark.parametrize("verdict", ["right", "wrong"])
+def test_fenced_judge_verdict_is_read_as_that_verdict(verdict):
+    assert read_verdict(fenced({VERDICT_KEY: verdict})) == verdict
 
 
 def judge_text(reply):

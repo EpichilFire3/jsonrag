@@ -73,9 +73,7 @@ REGISTRY_GOLD = FieldGold(
 def answer(directory, arms, questions, arm_names, *, models=(ANSWERER,), tool_calls=0, final=UNREADABLE):
     """Run the slice with one ScriptedModel client per model name, and read back the rows it stored."""
     log = cost_log(directory)
-    clients = {
-        name: pinned_client(name, ANSWERER_PROVIDER, log, final, tool_calls=tool_calls) for name in models
-    }
+    clients = {name: pinned_client(name, ANSWERER_PROVIDER, log, final, tool_calls=tool_calls) for name in models}
     output = directory / "slice"
     output.mkdir()
     Slice(arms, clients, judge_client(log), Guard(log, CAP), output).run(questions, arm_names, models)
