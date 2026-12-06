@@ -58,9 +58,10 @@ def brief(fmt: Format, kind: Kind, document: str, count: int) -> str:
     return (
         f"Below is a {fmt} document. Write {count} questions of this kind: {KIND_ASKS[kind]}.\n"
         "Ask as a person would, never naming a JSON path in the question. For each question give, on one line of JSON, "
-        '{"text": the question, "op": ' + OPERATIONS + ', "paths": RFC 9535 JSONPaths from the document root, the last '
-        'one selecting the values asked for (for a join, an earlier one selects the other part), "key": the bare key '
-        "for absent or null}. Do not write the answer: a script reads it from the document. Reply with the JSON lines "
+        '{"text": the question, "op": ' + OPERATIONS + ', "paths": RFC 9535 JSONPaths from the document root, '
+        'selecting the values asked for (for a join, one path per part, each selecting one value, and the answer holds '
+        'each in path order), "key": the bare key for absent or null}. '
+        "Do not write the answer: a script reads it from the document. Reply with the JSON lines "
         f"and nothing else.\n\nDocument:\n{document}"
     )
 

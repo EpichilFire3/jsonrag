@@ -58,8 +58,8 @@ Gold = Annotated[UnitGold | FieldGold | AbsenceGold | BenchmarkGold, Field(discr
 
 
 class Recipe(Frozen):
-    """What a writer proposes in place of an answer: JSONPaths and an operation. The last path holds the asked-for
-    values and any earlier path another part of the document the question joins; `key` serves absent and null."""
+    """What a writer proposes in place of an answer: JSONPaths and an operation. A join has one path per part of the
+    document it asks about, and its gold answer holds each path's value in path order; `key` serves absent and null."""
 
     op: Operation
     paths: tuple[str, ...] = ()
@@ -95,34 +95,37 @@ def _select(document: JsonValue, path: str) -> list[tuple[str, JsonValue]] | Non
         return None
 
 
-def _is_scalar(value: JsonValue) -> bool:
-    return isinstance(value, str | int | float | bool)
+def _confirmed_answer(op: Operation, values: list[JsonValue]) -> JsonValue:
+    """What one path's values give under the operation, or None when they are not a single scalar for `value` or not all
+    scalars for `list`."""
+    if op == "count":
+        return len(values)
+    if not all(isinstance(value, str | int | float | bool) for value in values):
+        return None
+    if op == "value":
+        return values[0] if len(values) == 1 else None
+    return sorted(values, key=json.dumps)
 
 
 def compute_gold(document: JsonValue, name: str, recipe: Recipe) -> FieldGold | AbsenceGold | None:
     """The gold of a recipe over the document `name`, or None when the script cannot confirm it: a path that selects
-    nothing, a value that is not a single scalar, a list of non-scalars, a key whose absence or null does not hold."""
+    nothing, a value that is not a single scalar, a list of non-scalars, a key whose absence or null does not hold. With
+    more than one path every path must be confirmed, and the answer is the list of their answers in path order."""
     if recipe.op in ("absent", "null"):
         if recipe.key and confirm_absence(document, recipe.key, recipe.op):
             return AbsenceGold(key=recipe.key, state=recipe.op)
         return None
-    if not recipe.paths:
-        return None
     selected = [_select(document, path) for path in recipe.paths]
-    if any(not nodes for nodes in selected):
+    if not selected or any(not nodes for nodes in selected):
         return None
-    nodes = selected[-1]
-    values = [value for _, value in nodes]
-    if recipe.op == "count":
-        answer: JsonValue = len(values)
-    elif not all(_is_scalar(value) for value in values) or (recipe.op == "value" and len(values) != 1):
+    answers = [_confirmed_answer(recipe.op, [value for _, value in nodes]) for nodes in selected]
+    if any(answer is None for answer in answers):
         return None
-    elif recipe.op == "value":
-        answer = values[0]
-    else:
-        answer = sorted(values, key=json.dumps)
     pointers = sorted({pointer for chosen in selected for pointer, _ in chosen})
-    return FieldGold(places=tuple(Place(document=name, pointer=pointer) for pointer in pointers), answer=answer)
+    return FieldGold(
+        places=tuple(Place(document=name, pointer=pointer) for pointer in pointers),
+        answer=answers[0] if len(answers) == 1 else answers,
+    )
 
 
 def confirm_places(document: JsonValue, places: tuple[Place, ...]) -> list[JsonValue] | None:
