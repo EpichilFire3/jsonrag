@@ -31,6 +31,7 @@ from jsonrag_eval.question_gold import (
     compute_gold,
     confirm_places,
 )
+from jsonrag_eval.routing import DATA_CLASSES
 
 Kind = Literal["find_unit", "deep_fact", "count_list", "join", "absent_null"]
 KINDS: tuple[Kind, ...] = ("find_unit", "deep_fact", "count_list", "join", "absent_null")
@@ -41,8 +42,9 @@ SHIPPED: tuple[Format, ...] = ("openapi-small", "openapi-large", "postman", "crd
 UNSEEN: tuple[Format, ...] = ("geojson", "azure-arm")
 # Absent and null questions run end-to-end only (spec Behaviour 15), so a format with no end-to-end run has none.
 RETRIEVAL_ONLY: tuple[Format, ...] = ("postman", "sarif")
-# The sources whose documents never leave the allowed route: FHIR and the W-REST and W-PM workloads (routing.DATA_CLASSES).
-RESTRICTED_SOURCES = ("fhir", "w-rest", "w-pm")
+# The sources whose documents never leave the allowed route: FHIR, which has no workload of its own, and every workload
+# routing.DATA_CLASSES classes restricted.
+RESTRICTED_SOURCES = ("fhir", *(workload for workload, each in DATA_CLASSES.items() if each == "restricted"))
 HELD_OUT_PERCENT = 30
 SHIPPED_MINIMUM = 27  # 30% of 27 is 8: at least 9 held out after the rounded-up share, so a drop or two leaves 8
 UNSEEN_MINIMUM = 8
