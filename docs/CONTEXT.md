@@ -22,8 +22,8 @@ positions, and a path that re-enters a definition restarting from it. Not a poin
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
 
-**Datetime place.** A place whose values are dates or times: the metaschema declares `format: date`, `date-time` or `time`
-there, or its pattern accepts ISO 8601 and refuses other text. The mapping lists them. A value written to less than full
+**Datetime place.** A place whose values are dates or date-times: the metaschema declares `format: date` or `date-time`
+there, or its pattern accepts ISO 8601 dates and refuses other text. A place of times of day only is not one. The mapping lists them. A value written to less than full
 precision (`2020`, `2020-05`) is a period, not an instant: it matches a range it overlaps, sorts by its start, and is left out
 of a group finer than itself. Not a datatype the value declares itself.
 

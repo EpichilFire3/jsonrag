@@ -53,7 +53,8 @@ FORMATS = [
     pytest.param(
         META / "ghworkflow.json", (DOCS / "ghw_pytorch.yml", DOCS / "ghw_cpython.yml"), {"jobs"}, id="github-actions"
     ),
-    pytest.param(META / "dbt.json", (DOCS / "dbt_manifest.json",), {"nodes"}, id="dbt"),
+    # dbt's node list splits by resource_type; the sample's nodes are tests, models and seeds only.
+    pytest.param(META / "dbt.json", (DOCS / "dbt_manifest.json",), {"model", "seed", "test"}, id="dbt"),
 ]
 
 
