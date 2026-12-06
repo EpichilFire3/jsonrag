@@ -8,6 +8,7 @@ set is written to the records and read by the final runs only.
 """
 
 import argparse
+import csv
 import hashlib
 import json
 from collections import Counter
@@ -21,6 +22,7 @@ from ruamel.yaml import YAML, YAMLError
 from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
 from jsonrag_eval.fhir_transfer import Kind as PlanKind
+from jsonrag_eval.fhir_transfer import NotScripted, Present, classify, read_questions
 from jsonrag_eval.queries import CORPUS, Query, Workload, load_queries
 from jsonrag_eval.question_gold import (
     BenchmarkGold,
@@ -33,6 +35,7 @@ from jsonrag_eval.question_gold import (
     confirm_places,
 )
 from jsonrag_eval.routing import DATA_CLASSES
+from jsonrag_eval.scripted_questions import NotExpressed
 
 Kind = Literal["find_unit", "deep_fact", "count_list", "join", "absent_null"]
 KINDS: tuple[Kind, ...] = ("find_unit", "deep_fact", "count_list", "join", "absent_null")
@@ -238,6 +241,33 @@ def from_benchmark(rows: Iterable[BenchmarkRow]) -> list[Candidate]:
     ]
 
 
+def read_benchmark(path: Path) -> tuple[list[BenchmarkRow], int]:
+    """The rows of FHIR-AgentBench's question file (the CSV `fhir_transfer.read_questions` reads: the asked question in
+    its `question` column) and the number left out. A question's kind comes from the plan kind the scripted FHIR test
+    gives it, which reads its template alone; one that test cannot plan has no kind in the fixed table and is left out.
+    Its document is the patient's Bundle, `fhir/<patient>.json`."""
+    csv.field_size_limit(10**9)
+    with path.open(newline="", encoding="utf-8") as file:
+        asked = {row["question_id"]: row["question"] for row in csv.DictReader(file)}
+    rows, left_out = [], 0
+    for question in read_questions(path):
+        # The kind rests on the template; this present keeps `classify` from refusing a question for a record that the
+        # patient's document, never read here, might lack.
+        present = Present(frozenset({"Location"}), frozenset({question.patient}))
+        try:
+            kind = classify(question, present).kind
+        except (NotExpressed, NotScripted):
+            left_out += 1
+            continue
+        document = f"fhir/{question.patient}.json"
+        rows.append(
+            BenchmarkRow(
+                id=question.id, plan_kind=kind, text=asked[question.id], answer=question.answer, document=document
+            )
+        )
+    return rows, left_out
+
+
 def _confirm(candidate: Candidate, read_document: ReadDocument) -> Gold | None:
     gold = candidate.gold
     if isinstance(gold, BenchmarkGold):
@@ -334,6 +364,9 @@ def main() -> None:
     stored = commands.add_parser("stored", help="write the stored sets' questions as candidates, one JSON per line")
     stored.add_argument("workloads", nargs="+", choices=sorted(FORMAT_OF_WORKLOAD))
     stored.add_argument("output", type=Path)
+    benchmark = commands.add_parser("benchmark", help="write FHIR-AgentBench's questions as candidates, JSON per line")
+    benchmark.add_argument("questions", type=Path, help="the benchmark's question file (CSV)")
+    benchmark.add_argument("output", type=Path)
     build = commands.add_parser("build", help="confirm candidates, split; write the question records")
     build.add_argument("output", type=Path)
     build.add_argument("candidates", nargs="+", type=Path, help="JSON Lines files of candidates")
@@ -344,6 +377,12 @@ def main() -> None:
         lines = [c.model_dump_json() for w in arguments.workloads for c in from_stored(load_queries(w), read)]
         arguments.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"{len(lines)} candidates")
+        return
+    if arguments.command == "benchmark":
+        rows, left_out = read_benchmark(arguments.questions)
+        lines = [c.model_dump_json() for c in from_benchmark(rows)]
+        arguments.output.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        print(f"{len(lines)} candidates, {left_out} left out: the scripted FHIR test gives them no plan kind")
         return
     candidates = [
         Candidate.model_validate_json(line)
