@@ -1,0 +1,16 @@
+{"text": "How many components list at least one license?", "op": "count", "paths": ["$.components[*].licenses"]}
+{"text": "How many license entries are there across all components?", "op": "count", "paths": ["$.components[*].licenses[*]"]}
+{"text": "How many hash entries do the components carry in total?", "op": "count", "paths": ["$.components[*].hashes[*]"]}
+{"text": "How many external references do the components have in total?", "op": "count", "paths": ["$.components[*].externalReferences[*]"]}
+{"text": "How many external references does body-parser have?", "op": "count", "paths": ["$.components[0].externalReferences[*]"]}
+{"text": "How many components are under the MIT license?", "op": "count", "paths": ["$.components[?@.licenses[0].license.id == 'MIT']"]}
+{"text": "How many components are under the ISC license?", "op": "count", "paths": ["$.components[?@.licenses[0].license.id == 'ISC']"]}
+{"text": "How many components are under the Apache-2.0 license?", "op": "count", "paths": ["$.components[?@.licenses[0].license.id == 'Apache-2.0']"]}
+{"text": "How many components are named debug?", "op": "count", "paths": ["$.components[?@.name == 'debug']"]}
+{"text": "How many components are at version 1.0.0?", "op": "count", "paths": ["$.components[?@.version == '1.0.0']"]}
+{"text": "How many references does the application's own component have?", "op": "count", "paths": ["$.metadata.component.externalReferences[*]"]}
+{"text": "How many tools produced the SBOM?", "op": "count", "paths": ["$.metadata.tools[*]"]}
+{"text": "How many components have a package URL?", "op": "count", "paths": ["$.components[*].purl"]}
+{"text": "How many components carry a description?", "op": "count", "paths": ["$.components[*].description"]}
+{"text": "Which hash algorithms are used across the components?", "op": "list", "paths": ["$.components[*].hashes[*].alg"]}
+{"text": "How many SHA-1 hashes are recorded?", "op": "count", "paths": ["$.components[*].hashes[?@.alg == 'SHA-1']"]}

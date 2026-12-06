@@ -1,0 +1,10 @@
+{"text": "What kind is Certificate, and what group is it in?", "op": "value", "paths": ["$.spec.names.kind", "$.spec.group"]}
+{"text": "What is the plural of Certificate, and what is its scope?", "op": "value", "paths": ["$.spec.names.plural", "$.spec.scope"]}
+{"text": "What is the list kind and the singular name of Certificate?", "op": "value", "paths": ["$.spec.names.listKind", "$.spec.names.singular"]}
+{"text": "What is the definition's name and the first version of Certificate?", "op": "value", "paths": ["$.metadata.name", "$.spec.versions[0].name"]}
+{"text": "What group and what short name does Certificate have?", "op": "value", "paths": ["$.spec.group", "$.spec.names.shortNames[0]"]}
+{"text": "What is the scope, and what is the kind?", "op": "value", "paths": ["$.spec.scope", "$.spec.names.kind"]}
+{"text": "What is the singular name, and what is the group?", "op": "value", "paths": ["$.spec.names.singular", "$.spec.group"]}
+{"text": "What is the metadata name, and the plural?", "op": "value", "paths": ["$.metadata.name", "$.spec.names.plural"]}
+{"text": "What is the first short name, and the list kind?", "op": "value", "paths": ["$.spec.names.shortNames[0]", "$.spec.names.listKind"]}
+{"text": "What is the first version, and the scope?", "op": "value", "paths": ["$.spec.versions[0].name", "$.spec.scope"]}

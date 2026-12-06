@@ -1,0 +1,12 @@
+{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
+{"text": "What is the id of the root operation, and how is it summarised?", "op": "value", "paths": ["$.paths['/'].get.operationId", "$.paths['/'].get.summary"]}
+{"text": "What is the id of the operation that lists global advisories, and of the one that gets a single advisory?", "op": "value", "paths": ["$.paths['/advisories'].get.operationId", "$.paths['/advisories/{ghsa_id}'].get.operationId"]}
+{"text": "How is listing global advisories summarised, and how is getting one?", "op": "value", "paths": ["$.paths['/advisories'].get.summary", "$.paths['/advisories/{ghsa_id}'].get.summary"]}
+{"text": "How is listing a user's automations summarised, and how is creating one for a repository?", "op": "value", "paths": ["$.paths['/agents/automations'].get.summary", "$.paths['/agents/repos/{owner}/{repo}/automations'].post.summary"]}
+{"text": "What server does the API run on, and where are its docs?", "op": "value", "paths": ["$.servers[0].url", "$.externalDocs.url"]}
+{"text": "Where are the terms of service, and who is the contact?", "op": "value", "paths": ["$.info.termsOfService", "$.info.contact.name"]}
+{"text": "What operation lists a repository's automations, and what operation lists its available tools?", "op": "value", "paths": ["$.paths['/agents/repos/{owner}/{repo}/automations'].get.operationId", "$.paths['/agents/repos/{owner}/{repo}/automations/available-tools'].get.operationId"]}
+{"text": "Which tag does the root operation carry, and which tag do advisories carry?", "op": "value", "paths": ["$.paths['/'].get.tags[0]", "$.paths['/advisories'].get.tags[0]"]}
+{"text": "Which tag is listed first, and which is listed second?", "op": "value", "paths": ["$.tags[0].name", "$.tags[1].name"]}
+{"text": "What is the licence called, and where is its text?", "op": "value", "paths": ["$.info.license.name", "$.info.license.url"]}
+{"text": "How is the API described, and what is its title?", "op": "value", "paths": ["$.info.description", "$.info.title"]}

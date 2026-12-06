@@ -1,0 +1,13 @@
+{"text": "Does the GitHub REST API description declare any webhooks in the OpenAPI sense?", "op": "absent", "key": "webhooks"}
+{"text": "Which security schemes does the GitHub REST API define?", "op": "absent", "key": "securitySchemes"}
+{"text": "What security requirement applies to every GitHub operation?", "op": "absent", "key": "security"}
+{"text": "Which GitHub operation documents callbacks?", "op": "absent", "key": "callbacks"}
+{"text": "Which GitHub response links to a follow-up operation?", "op": "absent", "key": "links"}
+{"text": "Which GitHub schema uses a discriminator to select a subtype?", "op": "absent", "key": "discriminator"}
+{"text": "Which GitHub schema has an XML representation hint?", "op": "absent", "key": "xml"}
+{"text": "Which GitHub example is loaded from an external value?", "op": "absent", "key": "externalValue"}
+{"text": "What OAuth token URL does GitHub list in the document?", "op": "absent", "key": "tokenUrl"}
+{"text": "Where are the OAuth flows of the GitHub API described?", "op": "absent", "key": "flows"}
+{"text": "Which GitHub path supports the TRACE method?", "op": "absent", "key": "trace"}
+{"text": "Which GitHub path answers HEAD requests?", "op": "absent", "key": "head"}
+{"text": "Which GitHub path answers OPTIONS requests?", "op": "absent", "key": "options"}

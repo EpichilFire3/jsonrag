@@ -1,0 +1,9 @@
+{"text": "What is the French name of the Brahmaputra, and of the Mekong?", "op": "value", "paths": ["$.features[0].properties.name_fr", "$.features[1].properties.name_fr"]}
+{"text": "What is the Wikidata id of the first river, and of the second?", "op": "value", "paths": ["$.features[0].properties.wikidataid", "$.features[1].properties.wikidataid"]}
+{"text": "What type is the document, and what is it called?", "op": "value", "paths": ["$.type", "$.name"]}
+{"text": "What geometry does the first feature have, and what does the second have?", "op": "value", "paths": ["$.features[0].geometry.type", "$.features[1].geometry.type"]}
+{"text": "What is the name of the first river, and the name of the third?", "op": "value", "paths": ["$.features[0].properties.name", "$.features[2].properties.name"]}
+{"text": "What is the scale rank of the first river and the minimum zoom of the second?", "op": "value", "paths": ["$.features[0].properties.scalerank", "$.features[1].properties.min_zoom"]}
+{"text": "What CRS does the document use, and what is the name of the fifth river?", "op": "value", "paths": ["$.crs.properties.name", "$.features[4].properties.name"]}
+{"text": "What is the German name of the first river and the German name of the fifth?", "op": "value", "paths": ["$.features[0].properties.name_de", "$.features[4].properties.name_de"]}
+{"text": "What is the feature class of the second river, and what is its label?", "op": "value", "paths": ["$.features[1].properties.featurecla", "$.features[1].properties.label"]}

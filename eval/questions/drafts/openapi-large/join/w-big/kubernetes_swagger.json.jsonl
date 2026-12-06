@@ -1,0 +1,11 @@
+{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
+{"text": "What is the id of the core API versions call, and of the core v1 resources call?", "op": "value", "paths": ["$.paths['/api/'].get.operationId", "$.paths['/api/v1/'].get.operationId"]}
+{"text": "What are the ids of the operations that list component statuses and read one?", "op": "value", "paths": ["$.paths['/api/v1/componentstatuses'].get.operationId", "$.paths['/api/v1/componentstatuses/{name}'].get.operationId"]}
+{"text": "What is the id of the operation that lists config maps for all namespaces, and which tag does the core v1 resource listing carry?", "op": "value", "paths": ["$.paths['/api/v1/configmaps'].get.operationId", "$.paths['/api/v1/'].get.tags[0]"]}
+{"text": "What is the id of the service account issuer discovery call, and of the core versions call?", "op": "value", "paths": ["$.paths['/.well-known/openid-configuration/'].get.operationId", "$.paths['/api/'].get.operationId"]}
+{"text": "Which tag does the core versions call carry, and which the config map listing?", "op": "value", "paths": ["$.paths['/api/'].get.tags[0]", "$.paths['/api/v1/configmaps'].get.tags[0]"]}
+{"text": "Which Swagger version is the document, and what is it called?", "op": "value", "paths": ["$.swagger", "$.info.title"]}
+{"text": "What kind of security does the bearer token definition use, and where is it sent?", "op": "value", "paths": ["$.securityDefinitions.BearerToken.type", "$.securityDefinitions.BearerToken.in"]}
+{"text": "What is the id of the component status listing, and of the config map listing?", "op": "value", "paths": ["$.paths['/api/v1/componentstatuses'].get.operationId", "$.paths['/api/v1/configmaps'].get.operationId"]}
+{"text": "What is the id of the core v1 resource call, and of reading one component status?", "op": "value", "paths": ["$.paths['/api/v1/'].get.operationId", "$.paths['/api/v1/componentstatuses/{name}'].get.operationId"]}
+{"text": "Which tag does the discovery call carry, and which the component statuses listing?", "op": "value", "paths": ["$.paths['/.well-known/openid-configuration/'].get.tags[0]", "$.paths['/api/v1/componentstatuses'].get.tags[0]"]}

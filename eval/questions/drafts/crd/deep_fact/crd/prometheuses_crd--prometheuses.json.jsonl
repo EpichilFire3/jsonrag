@@ -1,0 +1,9 @@
+{"text": "What kind of resource does the Prometheus operator definition create?", "op": "value", "paths": ["$.spec.names.kind"]}
+{"text": "What is the list kind of the Prometheus resource?", "op": "value", "paths": ["$.spec.names.listKind"]}
+{"text": "What is the plural name of Prometheus?", "op": "value", "paths": ["$.spec.names.plural"]}
+{"text": "What is the singular name of Prometheus?", "op": "value", "paths": ["$.spec.names.singular"]}
+{"text": "Which API group does Prometheus belong to?", "op": "value", "paths": ["$.spec.group"]}
+{"text": "What scope does the Prometheus resource have?", "op": "value", "paths": ["$.spec.scope"]}
+{"text": "What is the metadata name of the Prometheus definition?", "op": "value", "paths": ["$.metadata.name"]}
+{"text": "What is the first version served for Prometheus?", "op": "value", "paths": ["$.spec.versions[0].name"]}
+{"text": "What is the first short name of Prometheus?", "op": "value", "paths": ["$.spec.names.shortNames[0]"]}

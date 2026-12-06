@@ -1,0 +1,13 @@
+{"text": "How many paths does the Stripe API describe?", "op": "count", "paths": ["$.paths[*]"]}
+{"text": "How many operations use GET?", "op": "count", "paths": ["$.paths[*].get"]}
+{"text": "How many operations use POST?", "op": "count", "paths": ["$.paths[*].post"]}
+{"text": "How many operations use DELETE?", "op": "count", "paths": ["$.paths[*].delete"]}
+{"text": "What are the operation ids of the DELETE operations?", "op": "list", "paths": ["$.paths[*].delete.operationId"]}
+{"text": "How many schemas are declared in the components?", "op": "count", "paths": ["$.components.schemas[*]"]}
+{"text": "How many security schemes does the API declare?", "op": "count", "paths": ["$.components.securitySchemes[*]"]}
+{"text": "How many servers does it list?", "op": "count", "paths": ["$.servers[*]"]}
+{"text": "How many operations offer a default response?", "op": "count", "paths": ["$.paths[*][*].responses.default"]}
+{"text": "How many operations take a request body?", "op": "count", "paths": ["$.paths[*][*].requestBody"]}
+{"text": "How many operations take parameters?", "op": "count", "paths": ["$.paths[*][*].parameters"]}
+{"text": "How many parameters does the call that lists connected accounts accept?", "op": "count", "paths": ["$.paths['/v1/accounts'].get.parameters[*]"]}
+{"text": "How many security requirements does the API apply globally?", "op": "count", "paths": ["$.security[*]"]}

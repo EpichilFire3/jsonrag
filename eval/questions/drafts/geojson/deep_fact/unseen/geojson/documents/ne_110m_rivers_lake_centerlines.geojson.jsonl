@@ -1,0 +1,12 @@
+{"text": "What is the French name of the Brahmaputra feature?", "op": "value", "paths": ["$.features[0].properties.name_fr"]}
+{"text": "What is the German name of the first river?", "op": "value", "paths": ["$.features[0].properties.name_de"]}
+{"text": "What is the Wikidata id of the first feature?", "op": "value", "paths": ["$.features[0].properties.wikidataid"]}
+{"text": "At which zoom level does the first river appear?", "op": "value", "paths": ["$.features[0].properties.min_zoom"]}
+{"text": "What is the scale rank of the first river?", "op": "value", "paths": ["$.features[0].properties.scalerank"]}
+{"text": "What class of feature is the first one?", "op": "value", "paths": ["$.features[0].properties.featurecla"]}
+{"text": "What is the French name of the Mekong?", "op": "value", "paths": ["$.features[1].properties.name_fr"]}
+{"text": "What is the minimum label zoom of the Mekong?", "op": "value", "paths": ["$.features[1].properties.min_label"]}
+{"text": "What is the type of geometry of the first river?", "op": "value", "paths": ["$.features[0].geometry.type"]}
+{"text": "What type of GeoJSON object is the whole document?", "op": "value", "paths": ["$.type"]}
+{"text": "What is the layer name of the document?", "op": "value", "paths": ["$.name"]}
+{"text": "Which coordinate reference system does the document name?", "op": "value", "paths": ["$.crs.properties.name"]}

@@ -1,0 +1,10 @@
+{"text": "Does any feature carry an id of its own next to its properties?", "op": "absent", "key": "id"}
+{"text": "What is the estimated population of a feature?", "op": "absent", "key": "pop_est"}
+{"text": "What is the ISO 3166 alpha-3 code of a feature?", "op": "absent", "key": "iso_a3"}
+{"text": "Which feature is a geometry collection?", "op": "absent", "key": "geometries"}
+{"text": "Which feature has a title?", "op": "absent", "key": "title"}
+{"text": "Which feature has a description?", "op": "absent", "key": "description"}
+{"text": "What is the elevation of a feature?", "op": "absent", "key": "elevation"}
+{"text": "What is the area of a feature?", "op": "absent", "key": "area"}
+{"text": "Which alternative name is null for the features that have one?", "op": "null", "key": "name_alt"}
+{"text": "Which feature carries a stroke colour?", "op": "absent", "key": "stroke"}

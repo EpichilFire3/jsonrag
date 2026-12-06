@@ -1,0 +1,20 @@
+{"text": "Does the KumpeApps API declare any webhooks?", "op": "absent", "key": "webhooks"}
+{"text": "Which operation defines callbacks?", "op": "absent", "key": "callbacks"}
+{"text": "Which schema uses a discriminator?", "op": "absent", "key": "discriminator"}
+{"text": "Which schema has an XML representation hint?", "op": "absent", "key": "xml"}
+{"text": "Which schema is composed through oneOf?", "op": "absent", "key": "oneOf"}
+{"text": "Which schema is composed with allOf?", "op": "absent", "key": "allOf"}
+{"text": "Where does the API configure OAuth2 flows?", "op": "absent", "key": "flows"}
+{"text": "What OpenID Connect discovery URL does the API use?", "op": "absent", "key": "openIdConnectUrl"}
+{"text": "Which operation is deprecated?", "op": "absent", "key": "deprecated"}
+{"text": "Which operation supports the HEAD method?", "op": "absent", "key": "head"}
+{"text": "Which operation supports the OPTIONS method?", "op": "absent", "key": "options"}
+{"text": "Which response defines links?", "op": "absent", "key": "links"}
+{"text": "Which parameter defines how arrays are serialised through explode?", "op": "absent", "key": "explode"}
+{"text": "Which parameter has a style?", "op": "absent", "key": "style"}
+{"text": "Which header does a response define?", "op": "absent", "key": "headers"}
+{"text": "Which property is read-only?", "op": "absent", "key": "readOnly"}
+{"text": "Which number has an exclusive minimum?", "op": "absent", "key": "exclusiveMinimum"}
+{"text": "Which schema declares pattern properties?", "op": "absent", "key": "patternProperties"}
+{"text": "Is there a license URL in the API description?", "op": "absent", "key": "termsOfService"}
+{"text": "Which request body is marked required?", "op": "absent", "key": "requestBodies"}

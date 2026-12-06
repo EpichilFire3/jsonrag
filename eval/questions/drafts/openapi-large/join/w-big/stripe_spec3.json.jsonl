@@ -1,0 +1,11 @@
+{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
+{"text": "What is the id of the operation that retrieves the account, and how is it summarised?", "op": "value", "paths": ["$.paths['/v1/account'].get.operationId", "$.paths['/v1/account'].get.summary"]}
+{"text": "How is creating an account link summarised, and how is creating an account session?", "op": "value", "paths": ["$.paths['/v1/account_links'].post.summary", "$.paths['/v1/account_sessions'].post.summary"]}
+{"text": "How is listing connected accounts summarised, and how is creating one?", "op": "value", "paths": ["$.paths['/v1/accounts'].get.summary", "$.paths['/v1/accounts'].post.summary"]}
+{"text": "What is the id of the operation that deletes an account, and of the one that retrieves it?", "op": "value", "paths": ["$.paths['/v1/accounts/{account}'].delete.operationId", "$.paths['/v1/accounts/{account}'].get.operationId"]}
+{"text": "How is updating an account summarised, and how is creating an external account?", "op": "value", "paths": ["$.paths['/v1/accounts/{account}'].post.summary", "$.paths['/v1/accounts/{account}/bank_accounts'].post.summary"]}
+{"text": "Which server hosts the API, and who is the contact?", "op": "value", "paths": ["$.servers[0].url", "$.info.contact.name"]}
+{"text": "Where are the terms of service, and how is the API described?", "op": "value", "paths": ["$.info.termsOfService", "$.info.description"]}
+{"text": "What are the ids of the operations creating an account link and an account session?", "op": "value", "paths": ["$.paths['/v1/account_links'].post.operationId", "$.paths['/v1/account_sessions'].post.operationId"]}
+{"text": "What is the id of the operation creating an external bank account, and of the one creating an account?", "op": "value", "paths": ["$.paths['/v1/accounts/{account}/bank_accounts'].post.operationId", "$.paths['/v1/accounts'].post.operationId"]}
+{"text": "What type is the basic authentication scheme, and what type is the bearer one?", "op": "value", "paths": ["$.components.securitySchemes.basicAuth.type", "$.components.securitySchemes.bearerAuth.type"]}

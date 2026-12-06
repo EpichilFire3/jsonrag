@@ -1,0 +1,30 @@
+{"text": "Which dependencies does the Juice Shop SBOM declare between its components?", "op": "absent", "key": "dependencies"}
+{"text": "Which vulnerabilities does the SBOM report?", "op": "absent", "key": "vulnerabilities"}
+{"text": "Which services does the application call?", "op": "absent", "key": "services"}
+{"text": "How complete are the compositions listed in the SBOM?", "op": "absent", "key": "compositions"}
+{"text": "What does the formulation say about how the software was built?", "op": "absent", "key": "formulation"}
+{"text": "Which annotations are attached to the SBOM?", "op": "absent", "key": "annotations"}
+{"text": "What evidence supports the identity of a component?", "op": "absent", "key": "evidence"}
+{"text": "What is the pedigree of a component?", "op": "absent", "key": "pedigree"}
+{"text": "Which supplier provides a component?", "op": "absent", "key": "supplier"}
+{"text": "Who is the author of a component?", "op": "absent", "key": "author"}
+{"text": "Who publishes a component?", "op": "absent", "key": "publisher"}
+{"text": "Which group does a component belong to?", "op": "absent", "key": "group"}
+{"text": "Which component has a scope of optional?", "op": "absent", "key": "scope"}
+{"text": "What is the CPE of a component?", "op": "absent", "key": "cpe"}
+{"text": "What is the SWID tag of a component?", "op": "absent", "key": "swid"}
+{"text": "Is the SBOM digitally signed?", "op": "absent", "key": "signature"}
+{"text": "Which custom properties does a component hold?", "op": "absent", "key": "properties"}
+{"text": "What release notes does a component have?", "op": "absent", "key": "releaseNotes"}
+{"text": "Who manufactured the described application?", "op": "absent", "key": "manufacture"}
+{"text": "What copyright statement does a component state?", "op": "absent", "key": "copyright"}
+{"text": "What MIME type does a component declare?", "op": "absent", "key": "mime-type"}
+{"text": "Which component is marked with a modified flag?", "op": "absent", "key": "modified"}
+{"text": "What machine learning model card does the SBOM include?", "op": "absent", "key": "modelCard"}
+{"text": "What data does the SBOM describe?", "op": "absent", "key": "data"}
+{"text": "Which component is a nested sub-component of another?", "op": "absent", "key": "components_nested"}
+{"text": "What does the BOM link point to?", "op": "absent", "key": "bom-link"}
+{"text": "Which lifecycle phase is listed for the metadata?", "op": "absent", "key": "lifecycles"}
+{"text": "Which licensing details come with an acknowledgement?", "op": "absent", "key": "acknowledgement"}
+{"text": "Who are the authors listed in the SBOM metadata?", "op": "absent", "key": "authors"}
+{"text": "Which tag labels does a component have?", "op": "absent", "key": "tags"}

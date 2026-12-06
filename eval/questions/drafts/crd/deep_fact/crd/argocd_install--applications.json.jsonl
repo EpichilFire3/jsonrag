@@ -1,0 +1,10 @@
+{"text": "What kind of resource does the Argo CD applications definition create?", "op": "value", "paths": ["$.spec.names.kind"]}
+{"text": "What is the list kind of the Application resource?", "op": "value", "paths": ["$.spec.names.listKind"]}
+{"text": "What is the plural name of the Application resource?", "op": "value", "paths": ["$.spec.names.plural"]}
+{"text": "What is the singular name of the Application resource?", "op": "value", "paths": ["$.spec.names.singular"]}
+{"text": "Which API group does the Application resource belong to?", "op": "value", "paths": ["$.spec.group"]}
+{"text": "Is the Application resource namespaced or cluster scoped?", "op": "value", "paths": ["$.spec.scope"]}
+{"text": "What is the first version served for Application?", "op": "value", "paths": ["$.spec.versions[0].name"]}
+{"text": "What is the metadata name of the Application definition?", "op": "value", "paths": ["$.metadata.name"]}
+{"text": "How does the schema describe an Application?", "op": "value", "paths": ["$.spec.versions[0].schema.openAPIV3Schema.description"]}
+{"text": "What is the first short name of the Application resource?", "op": "value", "paths": ["$.spec.names.shortNames[0]"]}

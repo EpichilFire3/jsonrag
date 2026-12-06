@@ -1,0 +1,20 @@
+{"text": "Which rule does the first result report, and which does the second?", "op": "value", "paths": ["$.runs[0].results[0].ruleId", "$.runs[0].results[1].ruleId"]}
+{"text": "What is the message of the first result, and of the second?", "op": "value", "paths": ["$.runs[0].results[0].message.text", "$.runs[0].results[1].message.text"]}
+{"text": "Which tool produced the log, and what is the first rule it declares?", "op": "value", "paths": ["$.runs[0].tool.driver.name", "$.runs[0].tool.driver.rules[0].id"]}
+{"text": "What SARIF version is declared, and what is the tool's name?", "op": "value", "paths": ["$.version", "$.runs[0].tool.driver.name"]}
+{"text": "What is the first rule's id, and the second rule's id?", "op": "value", "paths": ["$.runs[0].tool.driver.rules[0].id", "$.runs[0].tool.driver.rules[1].id"]}
+{"text": "What rule is the first result, and what is the id of the first declared rule?", "op": "value", "paths": ["$.runs[0].results[0].ruleId", "$.runs[0].tool.driver.rules[0].id"]}
+{"text": "What is the second result's rule, and what is the second declared rule?", "op": "value", "paths": ["$.runs[0].results[1].ruleId", "$.runs[0].tool.driver.rules[1].id"]}
+{"text": "Which line does the first result start on, and which line does the second start on?", "op": "value", "paths": ["$.runs[0].results[0].locations[0].physicalLocation.region.startLine", "$.runs[0].results[1].locations[0].physicalLocation.region.startLine"]}
+{"text": "In which file is the first result, and in which is the second?", "op": "value", "paths": ["$.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri", "$.runs[0].results[1].locations[0].physicalLocation.artifactLocation.uri"]}
+{"text": "What level is the first result, and what level is the second?", "op": "value", "paths": ["$.runs[0].results[0].level", "$.runs[0].results[1].level"]}
+{"text": "How wide is the second result, and how wide is the third?", "op": "value", "paths": ["$.runs[0].results[1].locations[0].physicalLocation.region.charLength", "$.runs[0].results[2].locations[0].physicalLocation.region.charLength"]}
+{"text": "What column does the second result start at, and what column does the third?", "op": "value", "paths": ["$.runs[0].results[1].locations[0].physicalLocation.region.startColumn", "$.runs[0].results[2].locations[0].physicalLocation.region.startColumn"]}
+{"text": "What is the first result's message, and which rule is declared third?", "op": "value", "paths": ["$.runs[0].results[0].message.text", "$.runs[0].tool.driver.rules[2].id"]}
+{"text": "Which rule is the third result, and what does the third declared rule have as id?", "op": "value", "paths": ["$.runs[0].results[2].ruleId", "$.runs[0].tool.driver.rules[2].id"]}
+{"text": "Which text does the first result's fix insert, and which rule does the result break?", "op": "value", "paths": ["$.runs[0].results[0].fixes[0].artifactChanges[0].replacements[0].insertedContent.text", "$.runs[0].results[0].ruleId"]}
+{"text": "What is the first character offset, and what is the second result's offset?", "op": "value", "paths": ["$.runs[0].results[0].locations[0].physicalLocation.region.charOffset", "$.runs[0].results[1].locations[0].physicalLocation.region.charOffset"]}
+{"text": "What is the fourth declared rule, and the fifth?", "op": "value", "paths": ["$.runs[0].tool.driver.rules[3].id", "$.runs[0].tool.driver.rules[4].id"]}
+{"text": "What is the sixth declared rule, and the seventh?", "op": "value", "paths": ["$.runs[0].tool.driver.rules[5].id", "$.runs[0].tool.driver.rules[6].id"]}
+{"text": "What is the message of the third result and the message of the second?", "op": "value", "paths": ["$.runs[0].results[2].message.text", "$.runs[0].results[1].message.text"]}
+{"text": "What is the eighth declared rule, and the ninth?", "op": "value", "paths": ["$.runs[0].tool.driver.rules[7].id", "$.runs[0].tool.driver.rules[8].id"]}
