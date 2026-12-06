@@ -1,10 +1,13 @@
 # What Matters When Agents Read Large API Specifications: An Empirical Study of Schema-Aware Retrieval over JSON and YAML
 
 Technical report, jsonrag repository. Written 2026-12-06. Status: results of seven recorded experiments and one transfer study; the
-product numbers of section 4 are from the dated reports it names. The 2026-11-07 survey and reference design this report replaces
+product numbers of section 4 and the generalization figures of section 7 are from the free re-measurement of 2026-12-06 at one code
+head, [measurements.md](measurements.md); a number whose run was not made again is quoted from its earlier dated report, with that
+report's date and code head. The 2026-11-07 survey and reference design this report replaces
 is kept unchanged as [survey-2026-11-07.md](survey-2026-11-07.md). Companion files: [matrix.md](matrix.md) (library and product
 comparison, with the re-check of 2026-12-06), [claims.md](claims.md) (claim ledger, with the same re-check) and
-[experiments.md](experiments.md) (the pre-registered experiment plan, frozen).
+[experiments.md](experiments.md) (the pre-registered experiment plan, frozen) and [measurements.md](measurements.md) (the
+re-measurement).
 
 ## Abstract
 
@@ -13,11 +16,15 @@ Kubernetes run to 612 to 1,272 operations and 4 to 14 MB [Lock; Corpus]. We repo
 written before its results, that asked which design choices of a schema-aware retriever change what an agent can do with such a
 document. Two choices decide it: what counts as one unit of retrieval, and the reference policy. Retrieving whole operations
 beats schema-blind chunking by 10 to 13 points of recall@10 (+13.3 on the W-GURU decision set, +10.4 on W-BIG) [P1 verdict].
-Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on W-BIG: in the P3
-screen, DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b scored 44.0% against 34.7% [P3 verdict]. Hybrid ranking with
+Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on W-BIG, read
+strictly: in the P3 screen, DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b scored 44.0% against 34.7% [P3
+verdict]. Read through a repair parser written after the results were seen, and pooled over both workloads because the table has
+no split, the same comparison is 66.0% against 64.0% for DeepSeek and 54.7% against 27.3% for gpt-oss-20b, and tools alone are
+clearly worse than the lead of each reading on both models under both readings [P3 verdict, "Second reading"]. Hybrid ranking with
 BM25, breadcrumbs, filtering first and the choice of serialisation add nothing or lower accuracy [F3; F4; F5; F7]. The claim holds
-for OpenAPI descriptions, three open models in the agent arms and LLM-written queries; it is not shown for other formats. Three
-results went against expectation, a pre-registered hypothesis or our own prior: tools made the agent worse than injection [F8];
+for OpenAPI descriptions, open models (two in the screen that compared tools alone, three in the converge stage) and LLM-written
+queries; it is not shown for other formats. Three
+results went against expectation, a pre-registered hypothesis or our own prior: tools alone did not help the agent: read strictly they made it much worse than a Context handed over once, and under the repaired reading they lost to the lead on both models [F8];
 schema units finer than the operation retrieved worse than a generic splitter [F2]; and filtering on structured fields before
 ranking lowered recall, which contradicts the query planner of our own 2026-11-07 design [F5]. Generality is a secondary result with
 its limits stated: a derived mapping matched a hand mapping on a format the derivation was tuned on, question answering passed on
@@ -53,19 +60,28 @@ policy. We state the claim as three results and one scope.
    against the reference"]; the findings log rounds it to +13.3 [F2]. On W-BIG, the multi-view operation cell scores recall@10 0.652
    and the recursive-json cell 0.548 over the 300 W-BIG queries, a difference of 0.104, +10.4 points [P1 verdict, "Not decisive"].
    The two figures use different operation cells and different query sets, and we do not pool them.
-2. **Handing the Context over once.** An agent given a retrieved Context in its prompt and no tools beats an agent given tools
-   alone by 9 to 40 points of task success on W-BIG. The figures are the strict success at an analysis limit of 8 tool calls in the P3
+2. **Handing the Context over once.** Read strictly, an agent given a retrieved Context in its prompt and no tools beats an agent
+   given tools alone by 9 to 40 points of task success on W-BIG. The figures are the strict success at an analysis limit of 8 tool calls in the P3
    screen, on 75 W-BIG tasks per model: DeepSeek V4.1 Flash, `implicit` 57.3% against `explicit` 17.3%, a difference of 40.0 points;
    gpt-oss-20b, 44.0% against 34.7%, a difference of 9.3 points [P3 verdict, "Results: screen"]. Pooled over both screen models and
-   both workloads, the same ordering holds: implicit 53.3%, explicit 26.0% [P3 verdict, "Decision"].
+   both workloads, the same ordering holds: implicit 53.3%, explicit 26.0% [P3 verdict, "Decision"]. These are the strict figures,
+   the pre-registered reading. The repair parser and two grader fixes were written after the results were seen, and the table that
+   reports that second reading gives each cell per model over both workloads together and not per workload. Over both workloads,
+   at limit 8, `implicit` against `explicit` is, strict, 61.3% against 30.0% for DeepSeek (+31.3 points) and 45.3% against 22.0%
+   for gpt-oss-20b (+23.3); repaired, 66.0% against 64.0% (+2.0) and 54.7% against 27.3% (+27.4) [P3 verdict, "Second reading",
+   the `screen` rows, strict and second-reading columns; differences are the cells subtracted]. Under the repaired reading the
+   lead is `hybrid`, and `explicit` is clearly worse than it on both models (-14.0 and -33.3 points), as it is clearly worse than
+   the lead `implicit` on both models under the strict reading [P3 verdict, "Second reading"; "Decision"]. Under both readings, tools alone are
+   clearly worse than the lead on both models. That a Context with no tools beats tools alone holds under the strict reading on both
+   models; under the repaired reading it holds on gpt-oss-20b (+27.4) and on DeepSeek is +2.0, a contrast the verdict does not test.
 3. **What adds nothing.** Hybrid ranking against dense alone is +0.34 points in P1's model A and -0.15 in model B, both inside the
    3-point margin [F3]. A long breadcrumb against none is -0.52 and +0.02 [F4]. Filtering on structured fields before ranking costs
    5.9 points in model A and 4.4 in model B [F5]. The serialisation of a rendered operation (pretty, unquoted, YAML against
    minified JSON) is within about 2 points on all three models, whereas leaving each reference as a bare pointer costs 24 to 53
    points of factual accuracy [F7].
 
-**Scope.** The claim is about OpenAPI descriptions. The agent arms ran three open models (DeepSeek V4.1 Flash, Gemma 4 31B and
-gpt-oss-20b) in the experiment's own tool-call loop. The queries and tasks are written by language models and were not checked by
+**Scope.** The claim is about OpenAPI descriptions. The agent arms ran open models in the experiment's own tool-call loop: DeepSeek
+V4.1 Flash and gpt-oss-20b in the screen, where tools alone were compared, and those two with Gemma 4 31B in the converge stage. The queries and tasks are written by language models and were not checked by
 a person [Corpus, "How the queries were authored"]. A claim about a frontier model, about another format or about queries people
 write is not made here.
 
@@ -75,21 +91,21 @@ re-check of that survey, in section 3, only dates one of its statements.
 ### 1.3 The three largest surprises
 
 We list a result as a surprise when it went against an expectation written down before the run, a pre-registered hypothesis, or
-the authors' prior. The findings log records twelve such results [FINDINGS]. These three are the largest, by the distance
+the authors' prior. The findings log records thirteen such results [FINDINGS]. These three are the largest, by the distance
 between what the design expected and what was measured.
 
-- **Tools made the agent worse [F8].** The expectation was that an agent that can search, fetch and expand references on demand
-  beats one handed a retrieved Context once. In the P3 screen the cell with tools alone succeeded on 26.0% of tasks against 53.3%
-  for the cell with the Context in the prompt and no tools; explicit was 31.3 points below implicit on DeepSeek and 23.3 on
-  gpt-oss-20b [P3 verdict, "Decision"].
+- **Tools alone did not help, and read strictly made the agent worse [F8].** The expectation was that an agent that can search, fetch and
+  expand references on demand beats one handed a retrieved Context once. In the P3 screen, read strictly, the cell with tools
+  alone succeeded on 26.0% of tasks against 53.3% for the cell with the Context in the prompt and no tools; explicit was 31.3
+  points below implicit on DeepSeek and 23.3 on gpt-oss-20b [P3 verdict, "Decision"].
 - **Finer units retrieved worse than a generic splitter [F2].** The expectation was that smaller, schema-aligned units, one per
   leaf value, would be more precise. Leaf units scored 9.8 points below the recursive JSON splitter, while operation units scored
   13.3 above it [P1 verdict, "Level effects against the reference"]. The gain came from choosing the right unit, not from
   following the schema as such.
 - **Filtering first lowered recall [F5].** The survey design planned a filter-first query planner [Survey §11.4], and expected
   structured filters to be a free precision gain. Switching the filter on cost 5.9 points of recall@10 in model A and 4.4 in model
-  B, and on the filtered cells 8.8% of decision-set queries lost a gold operation to the filter against a 2% disqualification line
-  [P1 verdict, "Level effects against the reference"; "Filter false-negative rate"; F5].
+  B, and on the filtered cells 7.3 to 8.8% of decision-set queries lost a gold operation to the filter against a 2% disqualification line
+  [P1 verdict, "Level effects against the reference"; "Filter false-negative rate"; P1 page; F5].
 
 A fourth result is about measurement rather than design and deserves mention here: reading an agent's reply strictly or through a
 repair parser gave different winners, and the repair parser was written after the results were seen [F9]. Section 6.7 and the
@@ -97,11 +113,11 @@ limitations say what that means for every agent figure.
 
 ### 1.4 The shape of this report
 
-Section 2 gives the background a reader needs, and section 3 the related work and its re-check. Section 4 describes the system as
-built and section 5 the method. Section 6 reports the seven experiments, one subsection each. Section 7 reports what derive, the
-command that writes a mapping for a new format, achieved on other formats. Section 8 collects the findings and sets the 2026-11-07
-design against the outcome of each of its elements. Sections 9 and 10 give the limitations and the future work. Appendices cover
-the corpus, the models, the spend and the agent-driven workflow, including a statement of the use of AI.
+Sections 2 and 3 give the background and the related work with its re-check; section 4 the system as built; section 5 the method;
+section 6 the seven experiments; section 7 what derive, the command that writes a mapping for a new format, achieved on other
+formats; section 8 the findings and the 2026-11-07 design against the outcome of each of its elements; sections 9 and 10 the
+limitations and future work. Appendices cover the corpus, the models, the spend and the agent-driven workflow, with a statement of
+the use of AI.
 
 Vocabulary follows the project glossary [Glossary]: a unit is a subtree of a source document that the system treats as one
 retrievable thing; "chunk" is reserved for the pieces schema-blind baselines cut; the Context is what one query returns; a
@@ -154,12 +170,10 @@ empirical question, and the P3 experiment asks it (section 6.7).
 
 ### 2.4 How retrieval is measured here
 
-Recall@10 is computed against gold operations written for each query. A unit counts for the operations its source span overlaps;
-component content credits no operation from P1 on [Plan, section 3 and the P1 card's Addendum 1]. Differences are reported with
-paired bootstrap intervals over queries, because retrieval is deterministic and its only noise is the sampling of queries
-[Plan, section 3]. A margin of 3 points of recall or task success separates an effect from an inert one [Plan, section 3]. An
-agent is graded on a plan, a list of planned requests, each validated against its own gold operation; a task succeeds when every
-gold operation is covered by one valid request [Glossary, "Plan"; "Agent task"]. Section 5 gives the rules in full.
+Recall@10 is computed against gold operations written for each query, and a unit counts for the operations its source span
+overlaps; component content credits no operation from P1 on [Plan, section 3]. An agent is graded on a plan, a list of planned
+requests, each validated against its own gold operation; a task succeeds when every gold operation is covered by one valid request
+[Glossary, "Plan"; "Agent task"]. The statistics are in section 5.2.
 
 ## 3. Related work and the re-checked gap
 
@@ -185,9 +199,11 @@ paper on schema-guided chunking of JSON in general as of 2026-11-07 [Claims, T1-
 schema-blind baseline of this report, fills a chunk up to a size with whole subtrees and recurses into oversize ones [Claims,
 T1-038].
 
-What this report adds is a controlled comparison on documents that hold 612 to 1,272 operations each, against the 40 and 54 of
-Spotify and TMDB (11 to 32 times as many; computed from the counts in [Corpus, "w-rest" and "w-big"]), with several embedding
-models, fitted analysis models and a stated margin, and the same factors carried through assembly and an agent loop.
+What this report adds is a controlled comparison with several embedding models, fitted analysis models and a stated margin, on a
+decision set of 600 queries on the W-GURU descriptions with more than 10 operations, confirmed on two workloads written by
+other authors and carried to a scale stratum of three descriptions that hold 612 to 1,272 operations each, against the 40 and 54
+of Spotify and TMDB (11 to 32 times as many; computed from the counts in [Corpus, "w-rest" and "w-big"; Plan, section 4]). The
+same factors are carried through assembly and an agent loop.
 
 ### 3.2 Tool retrieval and agents
 
@@ -202,19 +218,21 @@ in prompts finds no significant aggregate effect of YAML, Markdown, JSON or TOON
 [Claims, T2-112]; section 6.6 reports the same for the serialisation of an operation, and a different result for references.
 
 On agents with tools versus retrieved text, the survey recommended a hybrid default built on a document card plus explicit tools
-[Survey §9.5; §11.6]. Whether tools help or hurt was open; section 6.7 is the first measurement of it on documents of this size.
+[Survey §9.5; §11.6]. Whether tools help or hurt was open; section 6.7 measures it.
 
 ### 3.3 The gap, re-checked on 2026-12-06
 
 The survey stated a gap: that no library or product combines retrieval by path, by enum value and by natural language with bounded
 reference expansion [Survey abstract; §7.3]. A claim of that form dates fast, and a design paper that rests on it would rest on a
-month-old search. On 2026-12-06 we re-read 15 of the closest systems, listed with their sources and access dates in the matrix and
-the claim ledger [Matrix, section 7; Claims, "Re-check, 2026-12-06", RC-001 to RC-015]. The systems are min-mcp, apifable,
-mcp-openapi-server, FastMCP, awslabs.openapi-mcp-server, openapi-spec-rag, API Ingest, libopenapi, dataknobs-xization, two
-LlamaIndex components, LangChain's recursive JSON splitter, openapi-haystack, the Cloudflare API MCP and Speakeasy Gram, which
-could not be re-checked because its documentation page returned 404.
+month-old search. On 2026-12-06 we re-checked 15 of the closest systems, listed with their sources and access dates in the matrix and
+the claim ledger [Matrix, section 7; Claims, "Re-check, 2026-12-06", RC-001 to RC-015]. For nine, the capabilities were re-read from
+a README, a documentation page or release notes: min-mcp, apifable, mcp-openapi-server, FastMCP, openapi-spec-rag, API Ingest,
+LlamaIndex's JSONNodeParser, LangChain's recursive JSON splitter (release notes only, which name no change to it) and the Cloudflare
+API MCP. For the other six only a release record or package-index entry was read, and the capabilities are those of the
+2026-11-07 rows: awslabs.openapi-mcp-server, libopenapi, dataknobs-xization, LlamaIndex's OpenAPIToolSpec, openapi-haystack and
+Speakeasy Gram, whose documentation page returned 404 and whose README says nothing about OpenAPI.
 
-The result is that none of them is stated, in the pages read, to combine the four. The nearest are apifable, which offers a lookup
+The result is that none of the 15 is stated, in the pages read, to combine the four. The nearest are apifable, which offers a lookup
 by method and path, keyword search and internal reference resolution but no enum filter and no stated bound, and min-mcp, which
 offers BM25 search, projection of a response by path and, in the 2026-11-07 code read, budgeted reference expansion, with no enum
 filter [Matrix, section 7; Claims, RC-002; RC-003]. The reads were README-level, made through a page-summary tool, and "not
@@ -225,9 +243,8 @@ re-check. If a later search finds a system that does combine the four, this repo
 ## 4. The system as built
 
 The product is the `jsonrag` package, version 0.1.0, a first public release whose interfaces may still change [README, "Status and
-contributions"]. It is built from the experiments' outcomes, so this section says what was carried and what was not. A reader who
-wants only the evidence can skip to section 5; the system matters here because the limitations of section 9 are mostly about how
-the shipped defaults differ from what was measured.
+contributions"]. This section says what the experiments' outcomes carried into it and what they did not; the limitations of
+section 9 are mostly about how the shipped defaults differ from what was measured.
 
 ### 4.1 One retriever class per format
 
@@ -300,25 +317,31 @@ unit type itself [ARCHITECTURE, "Invariants"].
 
 ### 4.6 Scale
 
-The scale benchmark builds and queries the largest two descriptions of W-BIG, github_api (1,272 operations) and stripe (612),
-each in a process of its own with bge-base on the CPU. It ran on 2026-12-02 at code head a05d578 and took 25 minutes; every budget
-passed [Bench]. A cold build, which embeds every view, took 753.9 s for github_api (3,816 view texts) and 306.7 s for stripe (1,836
-view texts), against budgets of at most 15 minutes. A warm build, with the vectors cached, took 15.1 s and 58.8 s, against at most
-3 minutes. The p95 of ranking alone was 187 ms and 160 ms, against at most 250 ms; the p95 of `retrieve` with a cold memo was 203 ms
-and 243 ms, against at most 1 s. Peak memory was 2.16 GB and 1.94 GB, against at most 3 GB [Bench, "Scale budgets"; "Where a
-build's time goes"]. Each figure is one run [Bench]. A saved build loaded in 3.0 s and 1.7 s against a 5 s target [Bench, "Saved
-build load"], which is why the usage documentation says to build once and save [USAGE].
+The scale benchmark builds and queries the two largest descriptions of W-BIG by file size, github_api (14,206,638 bytes, 1,272
+operations) and stripe (8,317,513 bytes, 612 operations) [Lock, `bytes`; Corpus, "w-big"], each in a process of its own with
+bge-base on the CPU. The figures below were re-measured on 2026-12-06 at code head 5c69ee226ef18ac5636c79f86cc6869ec5a57787; the
+run took 1,633 s and every budget passed [Measurements, "The runs"; "Scale benchmark"]. A cold build, which embeds every view, took
+798.2 s for github_api (3,816 view texts) and 330.5 s for stripe (1,836 view texts), against budgets of at most 15 minutes. A warm
+build, with the vectors cached, took 22.1 s and 75.9 s, against at most 3 minutes. The p95 of ranking alone was 169 ms and 161 ms,
+against at most 250 ms; the p95 of `retrieve` with a cold memo was 216 ms and 298 ms, against at most 1 s. Peak memory was 2.82 GB
+and 2.66 GB, against at most 3 GB. A saved build, measured in the same run, loaded in 2.2 s and 1.7 s against a 5 s target, from
+files of 191.7 MB and 123.4 MB [Measurements, "Scale benchmark"]. Each figure is one run. The usage documentation therefore says to
+build once and save [USAGE]. The earlier report of 2026-12-02 (code head a05d578) keeps its own run [Bench].
 
-The benchmark is the only measurement of the system here that is not an experiment. It measures cost, and its only quality figures are six W-SOC recalls set beside their recorded values [Bench, "W-SOC: direct
-search beside default matching"], so nothing in it bears on the primary claim.
+The recall parity file, which holds default matching to recall@10 within 0.5 points of twelve recorded figures, passed all 12 cases
+in the same re-measurement, and the SBOM, SARIF and CRD real-data tests passed all 41 [Measurements, "Recall parity"; "SBOM, SARIF
+and CRD real-data tests"].
+
+The benchmark is the only measurement of the system here that is not an experiment. It measures cost, and its only quality figures
+are six W-SOC recalls set beside their recorded values, which the re-measurement reproduced [Measurements, "Scale benchmark"], so
+nothing in it bears on the primary claim.
 
 ### 4.7 What the system is, against what was measured
 
-The shipped default differs from every configuration an agent experiment ran. P3's retrieval core was the multi-view dense cell
-on text-embedding-3-large vectors, in the experiment's own tool-call loop, at an analysis limit of 8 tool calls; the product runs
-bge-base locally with hybrid ranking and a limit of 15 calls, in LangChain, with a hint worded differently [README, "One measured
-result"]. The end-to-end run of what ships has not been made, so this report quotes no score of the integration or of the MCP
-server. This is limitation 1 of section 9, and it is the reason section 6.7 reports P3's scores as P3's.
+The shipped default differs from every configuration an agent experiment ran: P3 used text-embedding-3-large vectors, its own
+tool-call loop and an analysis limit of 8 calls; the product runs bge-base locally with hybrid ranking and a limit of 15 calls, in
+LangChain [README, "One measured result"]. No end-to-end score of what ships is quoted (limitation 1), which is why section 6.7
+reports P3's scores as P3's.
 
 ## 5. Method: the workloads, pre-registered rules and gates, and screen-then-converge
 
@@ -428,7 +451,7 @@ scored 0.974, 0.992 and 0.957. On W-REST, operation led under every model: 0.619
 [P0e page, "Result"]. Two caveats stand in the record. W-GURU recall@10 sits near its ceiling (0.90 to 0.99), which can hide a
 difference; and ordered by MRR instead of recall@10, window-512 and leaf swap on W-REST, though operation is first under every model
 on both metrics. bge-small truncates 67% of W-GURU operation units at 512 tokens, yet matches the long-context model on them [P0e
-page; F1]. The run cost USD 0.63 and 0.3 hours of Kaggle GPU [P0e page].
+page; F1].
 
 It changed one thing: phase 1 carried one embedding model, bge-small-en-v1.5, with text-embedding-3-large reserved for a re-check
 of the final configuration, and the operation as the unit that retrieval ranks was confirmed before the larger budget was spent. The
@@ -448,7 +471,7 @@ Inlining beat pointers for every model, from +5.0 points (DeepSeek) to +12.5 (Ki
 its 31 completed tasks; C2 was flat for the large and medium models. The C1 spread of 7.5 points exceeds the 3-point margin, so the
 rule called the result unstable and picked DeepSeek and Kimi; that difference between models is not significant (p 0.25) [P0s page,
 "Result"]. Groq's daily limit of 200,000 tokens stopped gpt-oss-20b at 31 of 40 tasks, and Addendum 1 completed that arm with no
-spend: the rule then carries the control and gpt-oss-20b in place of Gemma, by one task. The run cost USD 0.29 [P0s page].
+spend: the rule then carries the control and gpt-oss-20b in place of Gemma, by one task.
 
 Gate 2 ruled on 2026-11-09 for DeepSeek and Gemma and on 2026-11-17 to keep all three of DeepSeek V4.1 Flash, Gemma 4 31B and
 gpt-oss-20b, the models phases 2 and 3 ran on. It added no product code. Its C1 result is a first sign for the primary claim's
@@ -479,8 +502,7 @@ breadcrumb, the retriever (dense, BM25 with two tokenizers, or hybrid) and wheth
 A recorded run at commit de4f17d crossed a grid of 157 cells on the W-GURU decision set (600 queries) with bge-small-en-v1.5, scored
 by recall@10 with a 3-point margin [P1 verdict, header; P1 page]. A rule fixed in advance carried the leading cells, which were
 confirmed on W-REST and W-SOC and re-checked under text-embedding-3-large. Cells whose filter lost a gold operation in more than 2%
-of decision-set queries were disqualified. Two fitted models, A and B, put an effect and an interval on each factor. Spend was USD
-0.67 [P1 page].
+of decision-set queries were disqualified. Two fitted models, A and B, put an effect and an interval on each factor.
 
 The rule carried `operation.terse.long.hybrid.off` (0.877) and `operation.multi-view.none.dense.off` (0.904) [P1 page]. The effects
 in model A, as the average marginal effect on recall with the 95% interval [P1 verdict, "Level effects against the reference"]:
@@ -518,7 +540,7 @@ text-v1.5 and text-embedding-3-large, with a naive arm of BM25 alone, against ma
 The rules were fixed before the run: the lead passes to the multi-view cell when the best full-text cell beats it by more than 3
 points under nomic on W-GURU or W-REST; a candidate replaces bge-small when it beats it by more than 3 points on W-BIG pooled, on at
 least 2 of the 3 specifications, and loses no more than 3 on the W-GURU decision set. The control reproduced 30 of 30 earlier
-results exactly. Spend was USD 0.16 [P1f page].
+results exactly.
 
 Under nomic on W-GURU the best full-text cell beats the old lead by 4.4 points, so `operation.multi-view.none.dense.off` takes the
 lead. text-embedding-3-large is the only candidate that passes: +16.2 points over bge-small on W-BIG pooled, interval [+11.5, +21.0],
@@ -557,9 +579,9 @@ in minified form, against 1,044 for pointers and 3,853 for a 4,000-token budget 
 2026-11-24 chose inline-stub with unquoted notation, no second configuration for small models, a per-result budget of 4,000
 tokens whose accuracy was not tested in P2, and inline-stub with minified JSON as the comparison arm for P3 [P2 page, "What it
 changed"]. The product writes a Context that way (section 4.3). Because P2 had no tool loop, a pointer was lost content; P3 shows
-what pointers do when the consumer can follow them (section 6.7). P2's renders kept examples and `x-` keys, as
-the experiment's own renders did [ARCHITECTURE, "Codemap"], and P2 found the serialisation inert for accuracy, so the survey's
-plan to strip examples and render a compact format was not carried out (section 8.2) [Survey §11.5].
+what pointers do when the consumer can follow them (section 6.7). P2's own renders kept examples and `x-` keys
+[ARCHITECTURE, "Codemap"], so the survey's plan to strip examples from the Context was not carried out, and its compact format was
+replaced by unquoted notation, chosen after P2 found the serialisation inert for accuracy (section 8.2) [Survey §11.5; P2 page].
 
 ### 6.7 P3-agent: does an agent with tools beat a Context handed over once?
 
@@ -591,7 +613,8 @@ points over 62 tasks) and was unresolved on gpt-oss-20b (-9.7, [-22.6, +3.2]); t
 to do at least as well as implicit and is unresolved, so on specifications under 30,000 tokens the data cannot separate retrieval
 from pasting the whole document [P3 verdict, "Pre-registered hypotheses"; F10]. That is why the case for retrieval rests on the large descriptions.
 Explicit-pointers beat explicit by 10.0 points on DeepSeek [+1.3, +18.7] at slightly fewer tokens per task (12,163 against
-12,455) and was unresolved on gpt-oss-20b (-2.0): pointers hurt a reader that cannot follow them and help an agent that can [F11].
+12,455) and was unresolved on gpt-oss-20b (-2.0): pointers hurt a reader that cannot follow them and help an agent that can [F11]; under the repaired reading the DeepSeek difference is +5.3 and unresolved
+[P3 verdict, "Second reading"].
 
 **Converge.** The default stayed implicit. Retriever-tool was out on W-GURU (Gemma, -14.0 points [-23.0, -5.0]), the W-BIG veto was
 not triggered, and list budgets of 8k were chosen for both size classes, rank-greedy for the small class and equal split for the
@@ -613,11 +636,17 @@ Hybrid's rows come from a follow-up run on the same tasks [P3 page]. The verdict
 reply strictly, hybrid for one that repairs it [P3 verdict, "Dual verdict"]. The cells that need no tool loop write clean JSON; the
 tool-calling cells mostly do not [P3 verdict, "Dual verdict"; F9].
 
-The two readings do not change the part of the primary claim that is about tools alone: explicit and card+tools are out under both
-[F8]. They do change what can be said about a Context plus tools, and about the product's default preset (section 4.5).
+Under the repaired reading the screen's pooled success is hybrid 69.3%, implicit 60.3%, retriever-tool 58.7%, card+tools 48.3% and
+explicit 45.7%, the lead is `hybrid`, and the eliminated cells are explicit and retriever-tool, each clearly worse than the lead on
+both screen models [P3 verdict, "Second reading"]. Explicit is out under both readings. Card+tools is not: against the repaired
+lead it is 6.0 points below on DeepSeek, unresolved ([-13.3, +1.3]), and 36.0 below on gpt-oss-20b, clearly worse [P3 verdict,
+"Second reading"; F8]. An earlier statement that explicit and card+tools are out under both readings is corrected here. Under the
+repaired reading the W-BIG veto is triggered: `implicit` is clearly worse on W-BIG than `hybrid` on DeepSeek (-13.0 points,
+[-22.0, -4.0]) and unresolved on Gemma [P3 verdict, "Second reading"]. Explicit loses to the lead under both readings; its gap to implicit on
+DeepSeek falls from 31.3 to 2.0 points. The readings also change what can be said about a Context plus tools, and about the
+product's default preset (section 4.5).
 
-Spend was USD 2.40 in the cost log against a cap of USD 8.50, plus USD 0.67 for the Gemma calls, billed to a separate key outside
-that log, and the hybrid follow-up added USD 0.39 logged and USD 0.66 on that key [P3 page].
+Spend is in Appendix C.
 
 ## 7. Generalization
 
@@ -647,9 +676,10 @@ derived mapping passes when its recall@10 is no more than 3 points below the ref
 On hybrid ranking the derived mapping scored 0.9125 against the reference's 0.9175, a difference of -0.50 points with a paired
 bootstrap interval of -3.00 to +1.50; on dense ranking it scored 0.9175 against 0.9275, -1.00 point [Transfer, "Postman"]. It passes
 on the point difference. The low end of the hybrid interval sits on the margin, so the interval does not clear it, and the report
-says that a reader who wants it to would not call this a clear pass [Transfer, "Postman"]. The screens ran on source byte-identical
-to the report's frozen rule head, 8d5320d, and were not re-run after a later source fix, because the screen takes about 60 minutes;
-every number is kept as measured [Transfer, "Postman"].
+says that a reader who wants it to would not call this a clear pass [Transfer, "Postman"]. The transfer report's screens were run on 2026-12-04 on source
+byte-identical to its frozen rule head, 8d5320d [Transfer, "Postman"]. The screen was run again on 2026-12-06 at code head
+5c69ee226ef18ac5636c79f86cc6869ec5a57787, from an empty vector cache, and every figure above, the dense figures and the
+breadcrumb and short-view comparisons equals the earlier figure [Measurements, "Postman transfer screen"].
 
 The label matters. This is a result on a format derive was tuned on [ADAPTERS, "The unit rule, in short"]. The transfer report's
 own wording calls Postman a format derive "was not tuned on" [Transfer, introduction]; the adapter guide is the more specific source
@@ -662,13 +692,17 @@ For CycloneDX (SBOM), SARIF and Kubernetes CRD v1, the test is question answerin
 each format, over lookup, filter, count, group, percentile and, where the format has them, links, asked through `search`,
 `aggregate` and `list_values` against a gold computed by a script that imports nothing of the product. The rule is that it passes
 when every answer is right, and every answer was right for each of the three formats [Transfer, "Verdict per format"; README, "What
-it reads"]. The measurement was made by the ticket that shipped the mappings, at its head 9dd32bd, and the transfer report quotes it
-from that ticket's record [Transfer, "Verdict per format"]. The mappings were edited by hand where the command could not write what
+it reads"]. The measurement was first made by the ticket that shipped the mappings, at its head 9dd32bd, and the transfer report quotes it from
+that ticket's record [Transfer, "Verdict per format"]. The real-data tests were run again on 2026-12-06 at code head 5c69ee2: 41
+passed [Measurements, "SBOM, SARIF and CRD real-data tests"]; the run prints counts of tests, not of questions. The mappings were edited by hand where the command could not write what
 the format needs, and each hand edit is listed with its reason in the adapter guide: the unit-type path and a `dependsOn` link for
 CycloneDX, the reporting-descriptor path and a `ruleId` link for SARIF, and a longer list for CRDs [Transfer, "SBOM, SARIF and CRDs"
 under the hand-edit section; ADAPTERS, "The shipped mappings"]. SARIF links were asked of a log with its rules written into a
-temporary copy, because no sample log holds rules. For CRDs, 157 of 200 questions were visible at 8,000 tokens, 78.5%, which is the
-spec's figure with no margin [Transfer, "Verdict per format"].
+temporary copy, because no sample log holds rules. For CRDs, a separate test asks 200 questions through `retrieve` with no budget, so the list is the default 8,000 tokens, and
+counts a question visible when a result that is not a stub belongs to the gold's CRD and its tree shows the type and the
+description the CRD has at the gold pointer; it requires at least 157 of the 200 (78.5%) [Transfer, "Verdict per format";
+tests/retriever/test_crd_field_visibility.py]. It passed in the re-measurement [Measurements, "SBOM, SARIF and CRD real-data
+tests"].
 
 The label here is "hand-edited mappings, question answering". CycloneDX and SARIF are among the seven tuned formats; CRD is not
 [ADAPTERS, "The unit rule, in short"]. The test asks whether the product can answer when the mapping is right, not whether derive
@@ -679,37 +713,42 @@ writes the right mapping.
 One instance of generalization needs more work. FHIR, the format of health records, was tested as a held-out format against the
 2,931 questions of FHIR-AgentBench, and it fell short of its mark: 43.7% of the questions were answered right against a mark of 50%
 [Transfer, "Verdict per format"; README, "What it reads"]. The transfer report records that the test script was extended after its
-first result was read [Transfer, "Verdict per format"]. That held-out failure is the only evidence this report has about a format
-nothing was tuned on, and it is a failure; it is also the sixth limitation (section 9).
+first result was read [Transfer, "Verdict per format"]. That is the only format this report tested as held out, and the test is a failure; it is also
+the sixth limitation (section 9).
 
 Three results, with three labels: a derived mapping matched a hand mapping on a format derive was tuned on (Postman, -0.50 points);
 question answering passed on three formats with hand-edited mappings (SBOM, SARIF, CRDs); and one held-out format failed its mark.
-Four formats passing, with those labels, and one failing is the evidence there is [README, "What it reads"]. It does not support
-saying that the retriever works on any format that has a JSON Schema, and this report does not say it. Whether the findings of
-section 8, which come from OpenAPI, hold for other families is untested here, apart from the Postman screen's own comparisons.
+That is the evidence there is [README, "What it reads"]. It does not support saying that the retriever works on any format that has
+a JSON Schema, and this report does not say it. Whether the findings of section 8, which come from OpenAPI, hold for other families
+is untested here, apart from the Postman screen's own comparisons.
 
 ## 8. Findings, and the design against the outcome
 
 ### 8.1 The findings, by theme
 
 The findings log is the record of results that went against expectation, and this report cites it by id and does not copy its
-entries [FINDINGS]. Read together, the twelve entries say five things.
+entries [FINDINGS]. Read together, the thirteen entries say five things; five of them (F1, F2, F3, F4 and F8) also carry a later
+line dated 2026-12-06 that qualifies them, and F13 is new.
 
 - **On the unit.** The right unit is the operation, and the gain comes from the choice and not from following the schema as such;
-  a finer unit loses, and the embedding model does not change that order [F1; F2].
+  a finer unit loses, and the embedding model does not change that order. A longer-input model did not gain on the large
+  descriptions either, with a confound in its model file, and the right unit is derivable from the schema only in part [F1; F2].
 - **On retrieval.** Ranking refinements that are standard elsewhere add nothing here (hybrid fusion, breadcrumbs), or cost recall
   (filtering first), and the best embedded text depends on the embedding model [F3; F4; F5; F6]. F3 carries a scope the primary
-  claim keeps: on W-SOC, BM25 alone scored above every dense and hybrid cell.
+  claim keeps: on W-SOC, BM25 alone scored above every dense and hybrid cell, and the shipped hybrid gains over dense beyond the
+  margin only there. The breadcrumb result on Postman is inconclusive [F3; F4].
 - **On assembly.** References, not serialisation, decide what a model can use, for a consumer that cannot follow a pointer; for
-  an agent that can, pointers helped on one of two models [F7; F11].
-- **On agents.** Handing over the Context beat giving tools alone; on specifications under 30,000 tokens retrieval cannot be
-  separated from pasting the whole document; and how a reply is read decides which agent design wins [F8; F9; F10].
+  an agent that can, pointers helped on one of two models under the strict reading [F7; F11]. The library's full dereference, the
+  control, rendered nothing for any Stripe operation [F13].
+- **On agents.** Tools alone lost to the lead under both readings of a reply, though a card with tools is not out under the
+  repaired reading; on specifications under 30,000 tokens retrieval cannot be separated from pasting the
+  whole document; and how a reply is read decides which agent design wins [F8; F9; F10].
 - **On practice.** Claude's tokenizer counts about 1.58 times o200k_base on this content, so a cost estimate made with o200k_base
   ran short: USD 1.116 spent against an estimate of USD 0.80 [F12].
 
 Two qualifications keep these honest. First, each entry has a stated scope, and the scopes are narrower than the headlines: F1
 sits at a ceiling, F5 is about rule-extracted filters, F7 is about a consumer with no tool loop, and F9's second reading was
-written after the results. Second, every entry is from OpenAPI.
+written after the results. Second, every entry is from OpenAPI, except the Postman lines under F3 and F4 and the CRD clause under F2.
 
 ### 8.2 The 2026-11-07 design against the outcome
 
@@ -740,6 +779,8 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | Strict tool schemas for enums (Table 13, §11.4) | never measured | P4-enum-guard never ran [Plan, status line]; the schema set inlines enums up to 20 values [ARCHITECTURE, "Codemap"] |
 | YAML 1.2 with positions and an alias cap (Table 13, §11.2) | kept | The loader keeps positions under alias, byte, depth and unit caps [ARCHITECTURE, "Codemap"] |
 | LLM-facing description extensions and Overlays (Table 13) | never measured | No card of the plan names it [Plan, section 1.4] |
+| OpenAPI Reference Object sibling rules by version (§11.2) | never measured | No card of the plan names it [Plan, section 1.4] |
+| Name-based connections: discriminator mapping, tags, security scheme names, Link `operationId` (§11.2) | dropped | A mapping's `links` write `name` edges, and the shipped OpenAPI mappings declare none [src/jsonrag/contracts.py, `Edge`; src/jsonrag/mappings/openapi_3_1.json] |
 | Unit store (§11.3) | kept | Unit records and graph in memory, or in a saved build [USAGE, "Saved build"] |
 | Path index over pointers and path tokens (§11.3) | changed | A leaf table with pointer and Normalized Path, searched by JSONPath [ARCHITECTURE, "Codemap"] |
 | Value and enum index (§11.3) | changed | Filter keys with closed values in `search_options` and `list_values` [Glossary, "Search options"] |
@@ -771,14 +812,15 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | MVP: one dense view, local or hosted (§11.9) | changed | The multi-view cell led under two models [P1f page] |
 | MVP: evaluation harness on W-REST and W-GURU (§11.9) | kept | Five workloads were used [Corpus, "Summary"] |
 | Deferred: synthetic user questions as a view (§11.9) | never measured | LLM-written views were gated out of P1 [Plan, section 1.4] |
+| Deferred: OpenAPI 3.2 features, `$self`, the `query` method, hierarchical tags (§11.9) | kept | Still deferred: three OpenAPI classes ship, for 3.0, 3.1 and Swagger 2.0 [README, "What it reads"] |
 | Deferred: external and remote references (§11.9) | kept | P1's unit graph followed no reference to another file [P1 verdict, "#24 implementer 3"] |
 | Deferred: OpenAPI 2.0 through an upgrade step (§11.9) | changed | Read natively, with no conversion [Glossary, "Family"; Survey §11.9] |
 | Deferred: model-tier planner and strict schemas (§11.9) | never measured | P4-enum-guard never ran [Plan, status line] |
 | Deferred: multi-document registry (§11.9) | changed | A document set ranks several documents together [USAGE, "The Python surface"] |
 | Deferred: persistent store (§11.9) | changed | A saved build in one zip; there is no database [Glossary, "Saved build"]; P4-mvp-store never ran [Plan, status line] |
-| Deferred: allOf effective-property views, Arazzo edges, description augmentation (§11.9) | never measured | No card of the plan names them [Plan, section 1.4] |
+| Deferred: allOf effective-property views, per-variant oneOf units, Arazzo edges, description augmentation (§11.9) | never measured | No card of the plan names them [Plan, section 1.4] |
 
-The 58 rows count as kept 22, changed 16, dropped 11 and never measured 9 (computed by counting the outcome column of this table;
+The 61 rows count as kept 23, changed 16, dropped 12 and never measured 10 (computed by counting the outcome column of this table;
 no other file holds the count). The survey's statements that the records contradict are in the rows above: the filter-first planner, and stripping examples with a
 compact format. Its remark about its own method, that the run itself measured no design choice, described that run correctly [Survey §1.4]; the
 experiments of section 6 are what came after. What measurement did is easiest to see in the rows
@@ -805,7 +847,7 @@ quoted above.
    between the two styles is large: on W-BIG, `implicit` on DeepSeek succeeded on 72.0% of the 50 llm-style tasks and 36.0% of the
    50 human-persona tasks [P3 verdict, "Results: converge"; Corpus, "Query schema"]. A claim about queries people write is not made.
 5. **The primary claim covers OpenAPI only.** The unit, the reference policy and the agent comparison were measured on OpenAPI
-   descriptions; the findings are not shown for another family [F1 to F12 scopes; section 7.5].
+   descriptions; the findings are not shown for another family [F1 to F13 scopes; section 7.4].
 6. **Generalization beyond the tuned formats is unshown.** FHIR, the one held-out format, fell short of its mark (43.7% against
    50%) [Transfer, "Verdict per format"]. Postman, CycloneDX and SARIF are among the formats derive was tuned on, and the CRD test
    used a hand-edited mapping [ADAPTERS, "The unit rule, in short"; section 7].
@@ -813,9 +855,9 @@ quoted above.
 Narrower limits follow.
 
 7. **The range of 9 to 40 points rests on two models and one stage.** The screen had DeepSeek and gpt-oss-20b; Gemma 4 31B joined
-   at the converge stage, where `explicit` did not run [P3 page]. The converge stage compared the survivors.
+   at the converge stage, where `explicit` did not run [P3 page]. The 9 to 40 points are on the strict reading. The converge stage compared the survivors.
 8. **Many P3 contrasts are unresolved.** Of the eight pre-registered hypotheses, six are unresolved and two are not supported;
-   the A/A floor of DeepSeek on W-GURU moved 6 of 100 tasks, +2.0
+   the A/A floor of DeepSeek, over the 100 repeated converge tasks (50 per workload), moved 6 tasks, +2.0
    points with interval [-3.0, +7.0] [P3 verdict, "Pre-registered hypotheses"; "A/A floor"]. There is no W-REST confirmation for P3,
    because only 2 W-REST queries were eligible as agent tasks [P3 verdict, header].
 9. **P1's analysis was fitted where it was estimable.** The grid never runs the default BM25 tokenizer with the filter on, so the
@@ -826,8 +868,10 @@ Narrower limits follow.
 11. **Hosted models and routing.** The paid calls under data collection denied were routed to quantised deployments (DeepSeek on
     fp4, Kimi on int4, Gemma on fp4) in P0-llm-screen, so full-precision providers may differ [P0s verdict]. text-embedding-3-
     large has no immutable revision, so P3 checks for drift at the start of each run [P1f page].
-12. **Single runs.** The scale benchmark is one run and none was repeated [Bench]. The experiments' own noise floors are reported
-    where they were measured.
+12. **Single runs.** Each scale benchmark is one run: the run of 2026-12-02 and the re-measurement of 2026-12-06 differ (a cold build of
+    798.2 s against 753.9 s for github_api, peak memory 2.82 GB against 2.16 GB), at different code heads, and no run was repeated at
+    one head [Measurements; Bench]. The real-data tests and the Postman screen were run once in the re-measurement. The experiments'
+    own noise floors are reported where they were measured.
 
 The plan's resource was about USD 10 of credit for the whole plan [Plan, section 5]; Appendix C gives the spend.
 
@@ -876,12 +920,14 @@ Every number in this report comes from a committed file, named in brackets where
 | Bench | `docs/research/jsonrag/core-benchmark.md` |
 | Transfer | `docs/research/generalization/transfer-report.md` |
 | Corpus, Lock | `eval/corpus/README.md`, `eval/corpus/sources.lock.json` |
+| Measurements | `docs/research/jsonrag/measurements.md` (the re-measurement of 2026-12-06 at code head 5c69ee2) |
 
 The code heads of the dated reports quoted here: P0-embed-screen and P0-llm-screen ran against main-repository commit e3c9f60;
 P0-llm-frontier against 9c3106a; P1-retrieval is the recorded run at de4f17d; P1-embed-followup ran against b3c0a45; P2-assembly is
-the run at 43e994b; P3-agent is the run at e998bc1; the scale benchmark was measured on 2026-12-02 at a05d578; the transfer report
-was written on 2026-12-04 and its Postman screens ran on source identical to 8d5320d [the verdicts and provenance files named
-above; Bench; Transfer].
+the run at 43e994b; P3-agent is the run at e998bc1; the transfer report was written on 2026-12-04 and its Postman screens ran on source identical to 8d5320d; every
+re-measured figure (the scale benchmark, recall parity, the SBOM, SARIF and CRD real-data tests and the Postman screen) was made on
+2026-12-06 at 5c69ee226ef18ac5636c79f86cc6869ec5a57787, with the commands in the measurements document; the scale benchmark report
+of 2026-12-02 at a05d578 keeps its own earlier run [the verdicts and provenance files named above; Measurements; Bench; Transfer].
 
 Computed figures, each with its inputs and files:
 
@@ -889,10 +935,11 @@ Computed figures, each with its inputs and files:
 |---|---|
 | +10.4 points, multi-view against recursive-json on W-BIG | 0.652 minus 0.548, recall@10, both over 300 W-BIG queries [P1 verdict, "Not decisive"] |
 | +40.0 and +9.3 points, `implicit` against `explicit` on W-BIG | 57.3 minus 17.3 (DeepSeek) and 44.0 minus 34.7 (gpt-oss-20b) [P3 verdict, "Results: screen"] |
+| +31.3 and +23.3 points (strict), +2.0 and +27.4 points (repaired), `implicit` against `explicit`, both workloads | 61.3 minus 30.0 and 45.3 minus 22.0 (strict); 66.0 minus 64.0 and 54.7 minus 27.3 (repaired); DeepSeek then gpt-oss-20b [P3 verdict, "Second reading", `screen` rows] |
 | 4 to 14 MB | 4,343,786 bytes (Kubernetes `swagger.json`) to 14,206,638 bytes (GitHub `api.github.com.json`) [Lock, `bytes`] |
 | 11 to 32 times as many operations | 612 / 54 and 1,272 / 40 [Corpus, "w-big"; "w-rest"] |
 | 8.03 USD total spend | the sum of the figures of Appendix C [the pages named there] |
-| 58 rows: kept 22, changed 16, dropped 11, never measured 9 | a count of the outcome column of section 8.2 |
+| 61 rows: kept 23, changed 16, dropped 12, never measured 10 | a count of the outcome column of section 8.2 |
 
 ## Appendix B. The corpus
 
