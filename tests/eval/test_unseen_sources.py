@@ -11,6 +11,7 @@ ordinary file; reading it needs no network and reads no corpus document.
 import json
 import re
 from collections import Counter
+from urllib.parse import urlparse
 
 import pytest
 from pydantic import ValidationError
@@ -64,16 +65,21 @@ def test_lock_entry_with_another_licence_is_refused(tmp_path):
         read_sources(lock)
 
 
+def is_pinned_location(source):
+    """A pinned location is (URL, commit or version, sha256, licence): a 40-hex commit, a 64-hex sha256, and an absolute
+    https URL, which either holds the commit or is a fixed URL whose content the fetch checks by sha256 (Decision #175:
+    "a fixed URL whose content fetch checks by sha256 is a pinned location")."""
+    url = urlparse(source.raw_url)
+    return bool(
+        FULL_COMMIT.fullmatch(source.commit)
+        and FULL_SHA256.fullmatch(source.sha256)
+        and url.scheme == "https"
+        and url.netloc
+    )
+
+
 def test_every_committed_entry_is_pinned_to_a_commit_and_a_sha256():
-    unpinned = [
-        source.target
-        for source in read_sources()
-        if not (
-            FULL_COMMIT.fullmatch(source.commit)
-            and FULL_SHA256.fullmatch(source.sha256)
-            and source.commit in source.raw_url
-        )
-    ]
+    unpinned = [source.target for source in read_sources() if not is_pinned_location(source)]
     assert unpinned == []
 
 
