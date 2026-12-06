@@ -131,8 +131,16 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only); `schemas/` the
-  manifest's exported JSON Schema.
+  file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's two unseen
+  formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, the sha256-checked fetch
+  into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
+  and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
+  (field pointers and answers from JSONPath recipes, and the check over every key and value that a key is absent or
+  null); `question_sets` the final comparison's question records (the five kinds, the stored, scripted and
+  FHIR-AgentBench sources as candidates, the drop of what no script confirms, the 70/30 split by kind with the held-out
+  share rounded up, the seeded end-to-end draw, the per-kind minimums); `question_writing` the writer briefs and the
+  one paid path, DeepSeek V4.1 Flash on its pinned provider for restricted documents, behind an injected client;
+  `schemas/` the manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
