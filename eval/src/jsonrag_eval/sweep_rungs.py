@@ -16,7 +16,7 @@ from pydantic import JsonValue
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.matching import Index
 from jsonrag.matching import Ranking as ProductRanking
-from jsonrag.pointers import resolve
+from jsonrag.pointers import escape, read_pointer, resolve
 from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag.serialise import write
@@ -120,13 +120,87 @@ def recipe_pool(
     return Pool(pieces, retriever._index.views, embedder, cache)
 
 
-def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path) -> list[Piece]:
-    """The product's context under a budget: a unit it rendered is a unit piece, a stub a stub piece. A budget below the
-    card and the first result's stub is a context of nothing, which the caller records."""
+class BudgetRefused(ValueError):
+    """The product's refusal of a budget below the card, a separator and the first result's stub."""
+
+
+_MARKER_KEYS = ("$ref", "$circular", "$seen", "$omitted", "$elided")
+
+
+def _through_references(document: JsonValue, pointer: str, hops: int = 0) -> str:
+    """The pointer after following the `$ref` a node is, as the render inlines it."""
+    node = resolve(document, pointer)
+    ref = node.get("$ref") if isinstance(node, dict) else None
+    if isinstance(ref, str) and ref.startswith("#") and hops < 100:
+        try:
+            resolve(document, read_pointer(ref))
+        except LookupError:
+            return pointer
+        return _through_references(document, read_pointer(ref), hops + 1)
+    return pointer
+
+
+def _child(document: JsonValue, pointer: str, key: str, hops: int = 0) -> str | None:
+    """Where the document holds the member a render shows under `key` at `pointer`: at the node itself, or at the
+    definition its `$ref` was inlined from."""
+    node = resolve(document, pointer)
+    if isinstance(node, dict) and key in node:
+        return f"{pointer}/{escape(key)}"
+    ref = node.get("$ref") if isinstance(node, dict) else None
+    if isinstance(ref, str) and ref.startswith("#") and hops < 100:
+        try:
+            return _child(document, read_pointer(ref), key, hops + 1)
+        except LookupError:
+            return None
+    return None
+
+
+def held_pointers(value: JsonValue, document: JsonValue, pointer: str) -> list[str]:
+    """The document pointers of the leaves a render holds: a `$ref` the render inlined lies at its definition, and what a
+    marker or a `$elided` count stands for is not held."""
+    if isinstance(value, dict) and value:
+        held = []
+        for key, item in value.items():
+            child = None if key in _MARKER_KEYS else _child(document, pointer, key)
+            if child is not None:
+                held += held_pointers(item, document, child)
+        return held
+    if isinstance(value, list) and value:
+        base = _through_references(document, pointer)
+        return [
+            each
+            for index, item in enumerate(value)
+            if not (isinstance(item, dict) and set(item) <= {"$elided"})
+            for each in held_pointers(item, document, f"{base}/{index}")
+        ]
+    return [_through_references(document, pointer)]
+
+
+def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:
+    """The product's context under a budget: a stub names its unit and holds no value; a unit it rendered covers what the
+    render holds (inlined references at their definitions, a pruned tree's kept nodes only). BudgetRefused for a budget
+    below the card and the first result's stub, a context of nothing the caller records."""
+    try:
+        context = retriever.retrieve(query, budget)
+    except ValueError as refused:
+        if not str(refused).startswith(f"budget {budget} is below"):
+            raise
+        raise BudgetRefused(str(refused)) from refused
     pieces = []
-    for match in retriever.retrieve(query, budget).results:
+    for match in context.results:
         (unit_id,) = match.pointers
         name, pointer = _split_id(unit_id, root)
-        kind = "stub" if match.is_stub else "unit"
-        pieces.append(Piece(document=name, pointers=(pointer,), text=match.text, tokens=match.tokens, kind=kind))
+        if match.is_stub:
+            pointers = (pointer,)
+        else:
+            pointers = tuple(held_pointers(match.value, documents[name], pointer))
+        pieces.append(
+            Piece(
+                document=name,
+                pointers=pointers,
+                text=match.text,
+                tokens=match.tokens,
+                kind="stub" if match.is_stub else "unit",
+            )
+        )
     return pieces

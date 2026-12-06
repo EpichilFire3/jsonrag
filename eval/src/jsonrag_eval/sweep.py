@@ -22,6 +22,7 @@ from jsonrag_eval.sweep_chunkers import CHUNK_SIZES, CHUNKERS, Chunker, Piece
 from jsonrag_eval.sweep_rungs import (
     PRODUCT_RANKING,
     RANKINGS,
+    BudgetRefused,
     ClassFor,
     Documents,
     Pool,
@@ -216,8 +217,8 @@ class Sweeper:
         except RungUnavailable as unavailable:
             return make_row(question, "jsonrag", None, ranking, budget, None, note=str(unavailable))
         try:
-            context = jsonrag_context(retriever, question.text, budget, self._root)
-        except ValueError as refused:
+            context = jsonrag_context(retriever, question.text, budget, self._root, documents)
+        except BudgetRefused as refused:
             # The budget is below the card and the first stub: nothing reaches the context, and the row says why.
             return make_row(question, "jsonrag", None, ranking, budget, None, context=[], note=str(refused))
         return make_row(question, "jsonrag", None, ranking, budget, None, context=context)

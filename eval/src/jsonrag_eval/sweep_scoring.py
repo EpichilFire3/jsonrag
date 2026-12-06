@@ -1,7 +1,7 @@
 """Whether a context holds what a question's gold asks for: the every-field score and the fraction beside it.
 
-A field gold's fields all have to arrive; a find-the-unit gold arrives when any piece overlaps (is equal to, inside or
-around) any of its units' pointers (the rule earlier experiments scored by, so figures stay comparable). A question with
+A field gold's fields all have to arrive; a find-the-unit gold arrives when any piece, a stub included, overlaps (is equal
+to, inside or around) any of its units' pointers (the rule earlier experiments scored by, so figures stay comparable). A question with
 an absence gold, or FHIR-AgentBench's own answer, has no retrieval gold and no score.
 """
 
@@ -23,10 +23,11 @@ def retrieval_places(gold: Gold) -> tuple[Place, ...] | None:
     return gold.places if isinstance(gold, UnitGold | FieldGold) else None
 
 
-def _holds_field(piece: Piece, place: Place) -> bool:
-    """A piece holds a place it contains, lies inside or is the same as; a stub holds no value."""
+def _holds_field(piece: Piece, place: Place, is_unit_gold: bool) -> bool:
+    """A piece holds a place it contains, lies inside or is the same as. A stub names its unit and holds no value: it
+    arrives a find-the-unit gold and never a field."""
     return (
-        piece.kind != "stub"
+        (piece.kind != "stub" or is_unit_gold)
         and piece.document == place.document
         and any(overlaps(pointer, place.pointer) for pointer in piece.pointers)
     )
@@ -38,7 +39,7 @@ def score_context(gold: Gold, context: Sequence[Piece]) -> Arrival | None:
     if places is None:
         return None
     if isinstance(gold, UnitGold):
-        arrived = any(_holds_field(piece, place) for place in places for piece in context)
+        arrived = any(_holds_field(piece, place, True) for place in places for piece in context)
         return Arrival(every_field=arrived, fraction=float(arrived))
-    held = [any(_holds_field(piece, place) for piece in context) for place in places]
+    held = [any(_holds_field(piece, place, False) for piece in context) for place in places]
     return Arrival(every_field=all(held), fraction=sum(held) / len(held))
