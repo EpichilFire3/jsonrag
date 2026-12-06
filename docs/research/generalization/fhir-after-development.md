@@ -21,23 +21,29 @@ command:
 The `--summarise` text states the limit in its `max_units` line (the flag is given to it too), so the committed summary carries
 the value the figures were measured with: `max_units 1000000`.
 
-**What the after run read.** The after run is the shipped `FHIRR4Retriever` on #163's head (3c5fcb1), asked by the scripted test
-at two commits, and its 2,931 rows are the two parts together:
+**What the after run read.** The after run is the shipped `FHIRR4Retriever`, asked by the scripted test at two commits and on
+two versions of the product, and its 2,931 rows are the two parts together:
 
 - **2,075 rows at 135ad0c**, the scripted test as it stands on this branch, asked again with `--max-units 1000000`
-  (`rows.9.jsonl`). These are the questions whose translation 135ad0c changed (a comparison of the two versions' calls on every
-  question found 2,075 changed of the 2,677 that reach the product; the other 602 are the visit questions, whose windows are
-  JSONPath text, and the questions with no label, route, drug, specimen type or window).
+  (`rows.9.jsonl`). 135ad0c is the branch after #163 as merged (93b7648, merged into the branch in c2ec310 before this rerun;
+  `src/jsonrag/mappings/fhir_r4.json` there carries `Timing.event`), so these rows read the merged #163. They are the questions
+  whose translation 135ad0c changed (a comparison of the two versions' calls on every question found 2,075 changed of the 2,677
+  that reach the product).
 - **856 rows at e43c17d**, with the completion shards at 41c4df8: the first full rerun, six shards (rows 0 to 5) that the
   run's 7,200-second timeout cut at 2,374 rows and three more (rows 6 to 8) that asked the 557 missing questions of 21 patients.
-  The comparison found these 856 questions unchanged by 135ad0c (the 602 asked and the 254 not asked, which are not
-  expressed or not translated in both), so their rows are what 135ad0c gives for them.
+  These rows read #163's head (3c5fcb1), not the merged code. They are 254 questions that make no product call (not expressed
+  or not translated) and 602 asked questions whose calls 135ad0c did not change: 417 visit questions, whose windows are
+  JSONPath text, and 185 with no label, route, drug, specimen type or window.
 
-The 2,075 rows the first rerun held for the other questions were replaced, not mixed in. #163 as merged (93b7648) is not the
-head the run read: it differs from 3c5fcb1 in `places.py` (a time-of-day place is left unlisted, a place of lists of dates such
-as `Timing.event` is listed), in the shipped `mappings/fhir_r4.json` that follows from it (the time-of-day places go, and
-`Timing.event` is added) and in `derive_units.py` (derive reads a form's title as its name, which the built-in class does not
-run). The scripted run was not repeated on 93b7648, so what those changes do to these figures is not measured here.
+So the table mixes two product versions for those 602 asked rows; the other 254 make no product call, and the 2,075 read the
+merged code. The comparison of translations looked at the script's calls only, never at the product version, so it shows that
+the script's calls for the 602 did not change, not that the product's answers to them did not. #163 as merged (93b7648)
+differs from 3c5fcb1 in `places.py` (a time-of-day place is left unlisted, a place of lists of dates such as `Timing.event` is
+listed), in the shipped `mappings/fhir_r4.json` that follows from it (the time-of-day places go, and `Timing.event` is added)
+and in `derive_units.py` (derive reads a form's title as its name, which the built-in class does not run). What those changes
+do to the 602 is not measured here. The 602 ask visit questions by JSONPath and questions with none of the places that
+differ, which is why the difference is not expected to reach them, but that is a reading of what they ask, not a run. The 2,075
+rows the first rerun held for the other questions were replaced, not mixed in.
 
 The before figures are FHIR-01's raised-limit run (#157, head 84758d6, the mapping `jsonrag.derive` wrote, one unit type for
 the whole Bundle, `max_units` 1,000,000), as its `summary-raised.txt` has them. Each summary and per-template table is in
@@ -100,8 +106,8 @@ By one rule for each kind of question, never for an answer:
 - **A filter whose short name has several long names asks by a long name**, whatever its kind: a label is
   `observation.code.coding.display` (or the long name of the type that the kind reads: specimen, procedure, condition), a route is
   `medication_request.dosageInstruction.route.coding.code`, a specimen type is the specimen's `type.coding.display`, a drug name is
-  `coding.code` of the medication reference, of the unit type that the call's path belongs to (a dispense, an administration or a
-  request). The short names `Coding.display`, `Coding.code`, `Quantity.value` and `Period.start` each carry several long names
+  `<unit>.medicationCodeableConcept.coding.code`, with `<unit>` the unit type that the call's path belongs to (a dispense, an
+  administration or a request). The short names `Coding.display`, `Coding.code`, `Quantity.value` and `Period.start` each carry several long names
   in the shipped mapping, and a filter or a value on one of them was refused or read across resources.
 - **A value** is read at the long name of the record type the question is about, `observation.valueQuantity.value` for charts,
   labs and outputs and `medication_request.dosageInstruction.doseAndRate.doseQuantity.value` for doses, not the short name
@@ -113,9 +119,10 @@ By one rule for each kind of question, never for an answer:
 - **A filter on a place no unit holds reads as no unit.** A long name is a key only where some value is at it, and the build
   refuses a filter on a name that is no key of the search options with "is not a key of search options". The script now reads
   that refusal as no unit (the `is_absent` rule), as it already read "does not occur", and only for a refusal of a `filters[`
-  entry. It moved no question of the recorded run: the refused questions are the same 45 Bundles and 6 calls in the first rerun
-  and in the final one. What it prevented is measured on the implementer's smoke run of 3 small patients: without it, 12 of the
-  23 drug questions came back refused, because a patient's prescriptions often hold no coding of their own (the name is on the
+  entry. The recorded run cannot show what the rule changed: the drug-name long-name filters that need it arrived in the same
+  commit, and the first rerun asked `Coding.code`, a key every document holds, so it could never meet "is not a key of search
+  options". The measure of its effect is the implementer's smoke run of 3 small patients: without it, 12 of the 23 drug
+  questions came back refused, because a patient's prescriptions often hold no coding of their own (the name is on the
   dispense). A mistyped long name would also read as no unit; it would show as wrong answers against the gold, not hide.
 
 **A limit, not a fix:** a microbiology record names no visit. The micro-test, micro-org and specimen resources of the MIMIC
@@ -140,7 +147,7 @@ were not right are: 1,699 less 3 and plus 272 is 1,968. The 272 are 105 of the c
 product errors and 27 that were script errors. The benchmark mismatches grow from 580 to 623: 30 were product errors, 8 script
 errors, 3 right, and 2 not translated.
 
-### What the first rerun found, and the rerun that settled it
+### What the first rerun found, and the rerun after it
 
 A first full rerun (the scripted test at e43c17d, before the rules of long names for every filter and of the patient's own
 offset) gave right 1,936, benchmark mismatch 616 and product error 46, which is 37 product errors more than FHIR-01 had in
@@ -148,7 +155,9 @@ places (T01 10, T08 8, T22 5, T06 5, 9 others) among questions that were right o
 window read at no offset while the values carry -04:00 or -05:00, and the missing long names of some filters. Of the 2,075
 questions asked again at 135ad0c, 33 product errors became right, 6 became benchmark mismatches, 6 stayed product errors, and 1
 right became a benchmark mismatch; the refused set is the same before and after (37 Bundle questions and 5 calls among the
-2,075, and 45 and 6 in all). So the cause was the translation: 39 of the 45 product errors among the questions asked again changed group at 135ad0c, and 6 stay.
+2,075, and 45 and 6 in all). 39 of the 45 product errors among the questions asked again changed group at 135ad0c, and 6 stay. The script and the product
+both changed for those 39 (the merged #163 and the new rules of long names and offsets), so this run does not say which of the
+two removed the errors.
 
 Also: `aggregate` lists the 20 groups with the most units, so a calendar group over more than 20 days is cut by the product.
 
@@ -172,7 +181,8 @@ agent command takes `--max-units` and `run.json` keeps the value (beadedc), and 
   ruling; they are in the `refused` rows, and the refusal names the value's pointer, the pattern and the character. The 3 more
   refused Bundles after (45) are questions that were not expressed or not translated before (two calendar groups and one
   chain question), now reach the product and meet the same refusal.
-- A measure of what #163's merge (93b7648) changes in these figures: the run read its head, as said above.
+- A run of the 602 asked questions that the translation did not change on the merged code (93b7648): they read #163's head
+  (3c5fcb1), as said above, so the effect of the difference between the two on them is not measured.
 - The README's FHIR row.
 
 ## Files
