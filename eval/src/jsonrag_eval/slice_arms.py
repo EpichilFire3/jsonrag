@@ -18,13 +18,11 @@ from jsonrag_eval.question_sets import SplitQuestion
 from jsonrag_eval.slice_agent import JqAgent, Jsonrag, Toolbox
 from jsonrag_eval.slice_reply import KIND_FORMS, REPLY_FORM
 from jsonrag_eval.sweep import Sweeper, scope_names
-from jsonrag_eval.sweep_choice import Choices
-from jsonrag_eval.sweep_rungs import RungUnavailable, assemble
+from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices
+from jsonrag_eval.sweep_rungs import BudgetRefused, RungUnavailable, assemble, retrieve_within
 
 Arm = Literal["standard", "jsonrag-context", "jsonrag-tools", "jq-agent", "whole-document"]
 ARMS: tuple[Arm, ...] = ("standard", "jsonrag-context", "jsonrag-tools", "jq-agent", "whole-document")
-CONTEXT_TOKENS = 8_000
-HYBRID_MATCHING = "hybrid"  # the product's default ranking
 FRAMES: dict[Arm, str] = {
     "standard": "Parts of the document most likely to matter are given with the question.",
     "jsonrag-context": "A summary of the document and the parts most likely to matter are given with the question.",
@@ -67,17 +65,19 @@ class Arms:
             pool = self._sweeper.pool(documents, setting.pipeline.chunker, setting.pipeline.size)
             ranked = pool.rank(question.text, setting.pipeline.ranking)
             return self._messages(
-                question, arm, "\n\n".join(p.text for p in assemble(ranked, setting.k, CONTEXT_TOKENS)), None
+                question, arm, "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET)), None
             )
         if arm == "jq-agent":
+            if len(names) != 1:
+                raise NotBuilt(f"the question's document names {len(names)} files; the jq agent reads one")
             (name,) = names
             if name not in self._jq:
                 self._jq[name] = JqAgent(documents[name], Path(tempfile.mkdtemp(dir=self._scratch)))
             return self._messages(question, arm, "", self._jq[name])
         try:
-            retriever = self._sweeper.retriever(documents, HYBRID_MATCHING)
-            context = retriever.retrieve(question.text, CONTEXT_TOKENS).text
-        except (RungUnavailable, ValueError) as unavailable:
+            retriever = self._sweeper.retriever(documents, "hybrid")
+            context = retrieve_within(retriever, question.text, CHOICE_BUDGET).text
+        except (RungUnavailable, BudgetRefused) as unavailable:
             raise NotBuilt(str(unavailable)) from unavailable
         return self._messages(question, arm, context, Jsonrag(retriever) if arm == "jsonrag-tools" else None)
 

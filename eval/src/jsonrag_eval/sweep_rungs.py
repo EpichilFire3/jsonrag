@@ -13,6 +13,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from jsonrag.context import Context
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.matching import Index
 from jsonrag.matching import Ranking as ProductRanking
@@ -173,16 +174,21 @@ def held_pointers(value: JsonValue, document: JsonValue, pointer: str) -> list[s
     return [_through_references(document, pointer)]
 
 
-def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:
-    """The product's context under a budget: a stub names its unit and holds no value; a unit it rendered covers what the
-    render holds (inlined references at their definitions, a pruned tree's kept nodes only). BudgetRefused for a budget
-    below the card and the first result's stub, a context of nothing the caller records."""
+def retrieve_within(retriever: Retriever, query: str, budget: int) -> Context:
+    """The product's context under a budget. BudgetRefused for a budget below the card and the first result's stub, a
+    context of nothing the caller records."""
     try:
-        context = retriever.retrieve(query, budget)
+        return retriever.retrieve(query, budget)
     except ValueError as refused:
         if not str(refused).startswith(f"budget {budget} is below"):
             raise
         raise BudgetRefused(str(refused)) from refused
+
+
+def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:
+    """The product's context under a budget: a stub names its unit and holds no value; a unit it rendered covers what the
+    render holds (inlined references at their definitions, a pruned tree's kept nodes only)."""
+    context = retrieve_within(retriever, query, budget)
     pieces = []
     for match in context.results:
         (unit_id,) = match.pointers

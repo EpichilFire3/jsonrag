@@ -30,10 +30,10 @@ from jsonrag.local_embedder import default_embedder
 from jsonrag.protocols import Embedder
 from jsonrag.stage_limits import RunPaused
 from jsonrag.tokens import count_tokens
-from jsonrag_eval.agent_run import KEY_NAME
+from jsonrag_eval.agent_run import KEY_NAME, AgentModel
 from jsonrag_eval.clients import ChatMessage, ClientFactory, ListedPrices, ToolSpec
 from jsonrag_eval.fhir_transfer import StubEmbedder
-from jsonrag_eval.pinned import PINS, Completion, OffPinProvider, Pin, ResponseCache
+from jsonrag_eval.pinned import PINS, Completion, Pin, ResponseCache
 from jsonrag_eval.question_sets import (
     RETRIEVAL_ONLY,
     SHIPPED,
@@ -46,7 +46,7 @@ from jsonrag_eval.question_sets import (
     measured_kinds,
 )
 from jsonrag_eval.runs import RunEnd, build_manifest, write_manifest
-from jsonrag_eval.slice_agent import WINDOW_TOKENS, AgentModel, CallRecord, converse
+from jsonrag_eval.slice_agent import REPLY_ROOM, WINDOW_TOKENS, CallRecord, converse
 from jsonrag_eval.slice_arms import ARMS, Arm, Arms, NotBuilt
 from jsonrag_eval.slice_reply import JudgeGrade, judge_messages, read_verdict, script_grade
 from jsonrag_eval.slice_stub import ScriptedModel
@@ -66,8 +66,6 @@ BONUS_COUNT = 20
 BONUS_DOCUMENT = "w-big/stripe_spec3.json"
 BONUS_WINDOW = 1_000_000
 WHOLE_DOCUMENT: tuple[Arm, ...] = ("whole-document",)
-# The most a reply can bill in tokens: the loop's max_tokens (pinned.AGENT_SETTINGS).
-MAX_REPLY_TOKENS = 4_096
 # Listed prices per token in the experiment record's section B (docs/research/jsonrag/experiments.md); the judge's is ASSUMED
 # equal to DeepSeek's, the repo holding none. A real run reads the listed prices of each pinned endpoint instead.
 STUB_PRICES = {
@@ -185,8 +183,8 @@ def bonus_quota(_: Format) -> dict[Kind, int]:
 
 
 class Client:
-    """A model on its pin: a reply from another provider is never used, its cost is logged (when the client has not
-    already logged it) and the run pauses."""
+    """A model on its pin and its listed prices. A reply from another provider is never returned: the strict pinned client
+    and the scripted model both log its cost and raise OffPinProvider, which pauses the run."""
 
     def __init__(self, name: str, model: AgentModel, pin: Pin, prices: ListedPrices, log: CostLog) -> None:
         self.name = name
@@ -196,13 +194,7 @@ class Client:
         self._log = log
 
     def call(self, messages: Sequence[ChatMessage], tag: str = "", tools: Sequence[ToolSpec] = ()) -> Completion:
-        reply = self._model.call(messages, tag, tools)
-        if reply.provider != self.pin.provider:
-            # A strict pinned client raised before it got here; one that returned the reply did not log it.
-            if reply.usage and reply.usage.cost:
-                self._log.append(reply.usage.cost, False, self.name, reply.provider or "")
-            raise OffPinProvider(self.name, self.pin.provider, reply.provider)
-        return reply
+        return self._model.call(messages, tag, tools)
 
 
 class Guard:
@@ -216,7 +208,7 @@ class Guard:
         self._initial = initial_row_cost
 
     def before_call(self, client: Client, prompt_tokens: int) -> None:
-        bound = prompt_tokens * client.prices.prompt + MAX_REPLY_TOKENS * client.prices.completion
+        bound = prompt_tokens * client.prices.prompt + REPLY_ROOM * client.prices.completion
         if self._log.total + bound > self._cap:
             raise RunPaused(
                 "cap",
@@ -381,9 +373,7 @@ def stub_clients(log: CostLog) -> tuple[dict[str, Client], Client]:
     return {m: make(m, STUB_ANSWER) for m in ANSWERING}, make(JUDGE, '{"verdict": "wrong"}')
 
 
-def real_clients(
-    log: CostLog, cache: Path, judge_provider: str
-) -> tuple[dict[str, Client], Client, Callable[[], float]]:
+def real_clients(log: CostLog, judge_provider: str) -> tuple[dict[str, Client], Client, Callable[[], float]]:
     """The pinned clients through OpenRouter, built under the restricted workload's guard (FHIR rides in the slice; every pin
     denies data collection). Reads the key from the environment and the listed price of each pinned endpoint."""
 

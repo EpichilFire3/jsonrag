@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
-from jsonrag.repair import read_reply
+from jsonrag.repair import FENCE, read_reply
 from jsonrag_eval.clients import ChatMessage
 from jsonrag_eval.fhir_transfer import is_answer
 from jsonrag_eval.question_gold import AbsenceGold, BenchmarkGold, FieldGold, Gold, UnitGold
@@ -46,14 +46,24 @@ JUDGE_SYSTEM = (
 )
 
 
+def _read_object(reply: str | None, key: str) -> dict[str, JsonValue] | None:
+    """The JSON object the repair parser reads from the reply. "As sent" keeps a fence the parser only stripped to test it,
+    so the fence is stripped here too (as integrations/langchain.py does)."""
+    text, _ = read_reply(reply, key)
+    if text is None:
+        return None
+    fenced = FENCE.match(text.strip())
+    try:
+        parsed = json.loads(fenced.group(1) if fenced else text)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 def read_answer(reply: str | None) -> tuple[bool, JsonValue]:
     """Whether the reply holds an answer field and what it holds, as the repair parser reads the reply."""
-    text, _ = read_reply(reply, ANSWER_KEY)
-    try:
-        parsed = json.loads(text) if text is not None else None
-    except ValueError:
-        return False, None
-    if not isinstance(parsed, dict) or ANSWER_KEY not in parsed:
+    parsed = _read_object(reply, ANSWER_KEY)
+    if parsed is None or ANSWER_KEY not in parsed:
         return False, None
     return True, parsed[ANSWER_KEY]
 
@@ -138,10 +148,6 @@ def judge_messages(question: str, gold: Gold, reply: str | None) -> list[ChatMes
 
 def read_verdict(reply: str) -> JudgeGrade:
     """The verdict field of the judge's reply, "unreadable" when the reply holds none of the two."""
-    text, _ = read_reply(reply, VERDICT_KEY)
-    try:
-        parsed = json.loads(text) if text is not None else None
-    except ValueError:
-        return "unreadable"
-    verdict = parsed.get(VERDICT_KEY) if isinstance(parsed, dict) else None
+    parsed = _read_object(reply, VERDICT_KEY)
+    verdict = parsed.get(VERDICT_KEY) if parsed else None
     return verdict if verdict in ("right", "wrong") else "unreadable"

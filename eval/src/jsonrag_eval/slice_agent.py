@@ -9,7 +9,7 @@ import json
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -18,14 +18,19 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from jsonrag.contracts import Frozen
 from jsonrag.remote import ProviderError
 from jsonrag.retriever import Retriever
+from jsonrag.stage_limits import RunPaused
 from jsonrag.tokens import count_tokens, cut_tokens
 from jsonrag.tools import ToolAnswer
+from jsonrag_eval.agent_run import AgentModel
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.pinned import Completion, ToolCall, ToolCallRejected
+from jsonrag_eval.pinned import AGENT_SETTINGS, ToolCall, ToolCallRejected
 from jsonrag_eval.spend import MissingCost
 
 WINDOW_TOKENS = 131_072
-REPLY_ROOM = 4_096
+# The most a reply can bill in tokens, which the window check keeps room for.
+_max_tokens = AGENT_SETTINGS["max_tokens"]
+assert isinstance(_max_tokens, int)
+REPLY_ROOM = _max_tokens
 TOOL_CALL_LIMIT = 15
 CUT_TOKENS = 4_000
 JQ_SECONDS = 20
@@ -34,12 +39,6 @@ LIMIT_MESSAGE = (
 )
 OVERFLOW_WORDS = ("context length", "context_length", "maximum context", "too many tokens")
 Outcome = Literal["replied", "ran out of window", "does not fit the window"]
-
-
-class AgentModel(Protocol):
-    """What the loop needs of a model: a pinned ChatClient, or a stub."""
-
-    def call(self, messages: Sequence[ChatMessage], tag: str = "", tools: Sequence[ToolSpec] = ()) -> Completion: ...
 
 
 class Toolbox(Protocol):
@@ -105,10 +104,6 @@ def cut_output(text: str) -> str:
     )
 
 
-def _schema(model: type[BaseModel]) -> Mapping[str, JsonValue]:
-    return model.model_json_schema()
-
-
 class JqAgent:
     """jq, grep and a line range over one pretty-printed copy of the document, however the file was written: a minified
     file is one line, so grep on it would return the whole document. The copy is written read-only, no tool takes a path or
@@ -121,16 +116,20 @@ class JqAgent:
         self.path.chmod(0o444)
         self._lines = text.splitlines()
         self.specs = (
-            ToolSpec(name="jq", description="Run a jq expression over the document.", parameters=_schema(_Expression)),
+            ToolSpec(
+                name="jq",
+                description="Run a jq expression over the document.",
+                parameters=_Expression.model_json_schema(),
+            ),
             ToolSpec(
                 name="grep",
                 description="Lines of the pretty-printed document matching a regular expression, with line numbers.",
-                parameters=_schema(_Pattern),
+                parameters=_Pattern.model_json_schema(),
             ),
             ToolSpec(
                 name="read_lines",
                 description="Lines start to end (1-based, inclusive) of the pretty-printed document.",
-                parameters=_schema(_Range),
+                parameters=_Range.model_json_schema(),
             ),
         )
 
@@ -244,7 +243,9 @@ def converse(
         except ProviderError as refusal:
             if any(words in refusal.body.lower() for words in OVERFLOW_WORDS):
                 return finish("ran out of window" if llm_calls else "does not fit the window")
-            raise
+            # Not an overflow, and not already paused by the client's own retries (a refusal, another status it does not retry):
+            # the run pauses with every row kept, as it does when the retries are spent (Addendum 1, clarification 10).
+            raise RunPaused("provider", "the slice's model call", str(refusal)) from refusal
         llm_calls += 1
         providers.add(completion.provider or "")
         if completion.usage is None or completion.usage.cost is None:
