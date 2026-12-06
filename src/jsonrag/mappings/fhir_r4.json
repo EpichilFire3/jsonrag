@@ -1,0 +1,3260 @@
+{
+  "schema_version": "0.1.0",
+  "unit_types": {
+    "patient": {
+      "path": "$.entry[?@.resource.resourceType=='Patient'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "condition": {
+      "path": "$.entry[?@.resource.resourceType=='Condition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "encounter": {
+      "path": "$.entry[?@.resource.resourceType=='Encounter'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_administration": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationAdministration'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_dispense": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationDispense'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_request": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_statement": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationStatement'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "observation": {
+      "path": "$.entry[?@.resource.resourceType=='Observation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "procedure": {
+      "path": "$.entry[?@.resource.resourceType=='Procedure'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "specimen": {
+      "path": "$.entry[?@.resource.resourceType=='Specimen'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "organization": {
+      "path": "$.entry[?@.resource.resourceType=='Organization'].resource",
+      "display_name": [
+        {
+          "kind": "pointer"
+        }
+      ]
+    },
+    "location": {
+      "path": "$.entry[?@.resource.resourceType=='Location'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.name"
+        }
+      ]
+    },
+    "medication": {
+      "path": "$.entry[?@.resource.resourceType=='Medication'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "account": {
+      "path": "$.entry[?@.resource.resourceType=='Account'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "activity_definition": {
+      "path": "$.entry[?@.resource.resourceType=='ActivityDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "adverse_event": {
+      "path": "$.entry[?@.resource.resourceType=='AdverseEvent'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "allergy_intolerance": {
+      "path": "$.entry[?@.resource.resourceType=='AllergyIntolerance'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "appointment": {
+      "path": "$.entry[?@.resource.resourceType=='Appointment'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "appointment_response": {
+      "path": "$.entry[?@.resource.resourceType=='AppointmentResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "audit_event": {
+      "path": "$.entry[?@.resource.resourceType=='AuditEvent'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "basic": {
+      "path": "$.entry[?@.resource.resourceType=='Basic'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "binary": {
+      "path": "$.entry[?@.resource.resourceType=='Binary'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "biologically_derived_product": {
+      "path": "$.entry[?@.resource.resourceType=='BiologicallyDerivedProduct'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "body_structure": {
+      "path": "$.entry[?@.resource.resourceType=='BodyStructure'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "bundle": {
+      "path": "$.entry[?@.resource.resourceType=='Bundle'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "capability_statement": {
+      "path": "$.entry[?@.resource.resourceType=='CapabilityStatement'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "care_plan": {
+      "path": "$.entry[?@.resource.resourceType=='CarePlan'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "care_team": {
+      "path": "$.entry[?@.resource.resourceType=='CareTeam'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "catalog_entry": {
+      "path": "$.entry[?@.resource.resourceType=='CatalogEntry'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "charge_item": {
+      "path": "$.entry[?@.resource.resourceType=='ChargeItem'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "charge_item_definition": {
+      "path": "$.entry[?@.resource.resourceType=='ChargeItemDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "claim": {
+      "path": "$.entry[?@.resource.resourceType=='Claim'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "claim_response": {
+      "path": "$.entry[?@.resource.resourceType=='ClaimResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "clinical_impression": {
+      "path": "$.entry[?@.resource.resourceType=='ClinicalImpression'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "code_system": {
+      "path": "$.entry[?@.resource.resourceType=='CodeSystem'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "communication": {
+      "path": "$.entry[?@.resource.resourceType=='Communication'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "communication_request": {
+      "path": "$.entry[?@.resource.resourceType=='CommunicationRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "compartment_definition": {
+      "path": "$.entry[?@.resource.resourceType=='CompartmentDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "composition": {
+      "path": "$.entry[?@.resource.resourceType=='Composition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "concept_map": {
+      "path": "$.entry[?@.resource.resourceType=='ConceptMap'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "consent": {
+      "path": "$.entry[?@.resource.resourceType=='Consent'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "contract": {
+      "path": "$.entry[?@.resource.resourceType=='Contract'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "coverage": {
+      "path": "$.entry[?@.resource.resourceType=='Coverage'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "coverage_eligibility_request": {
+      "path": "$.entry[?@.resource.resourceType=='CoverageEligibilityRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "coverage_eligibility_response": {
+      "path": "$.entry[?@.resource.resourceType=='CoverageEligibilityResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "detected_issue": {
+      "path": "$.entry[?@.resource.resourceType=='DetectedIssue'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "device": {
+      "path": "$.entry[?@.resource.resourceType=='Device'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "device_definition": {
+      "path": "$.entry[?@.resource.resourceType=='DeviceDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "device_metric": {
+      "path": "$.entry[?@.resource.resourceType=='DeviceMetric'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "device_request": {
+      "path": "$.entry[?@.resource.resourceType=='DeviceRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "device_use_statement": {
+      "path": "$.entry[?@.resource.resourceType=='DeviceUseStatement'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "diagnostic_report": {
+      "path": "$.entry[?@.resource.resourceType=='DiagnosticReport'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "document_manifest": {
+      "path": "$.entry[?@.resource.resourceType=='DocumentManifest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "document_reference": {
+      "path": "$.entry[?@.resource.resourceType=='DocumentReference'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "effect_evidence_synthesis": {
+      "path": "$.entry[?@.resource.resourceType=='EffectEvidenceSynthesis'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "endpoint": {
+      "path": "$.entry[?@.resource.resourceType=='Endpoint'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "enrollment_request": {
+      "path": "$.entry[?@.resource.resourceType=='EnrollmentRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "enrollment_response": {
+      "path": "$.entry[?@.resource.resourceType=='EnrollmentResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "episode_of_care": {
+      "path": "$.entry[?@.resource.resourceType=='EpisodeOfCare'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "event_definition": {
+      "path": "$.entry[?@.resource.resourceType=='EventDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "evidence": {
+      "path": "$.entry[?@.resource.resourceType=='Evidence'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "evidence_variable": {
+      "path": "$.entry[?@.resource.resourceType=='EvidenceVariable'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "example_scenario": {
+      "path": "$.entry[?@.resource.resourceType=='ExampleScenario'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "explanation_of_benefit": {
+      "path": "$.entry[?@.resource.resourceType=='ExplanationOfBenefit'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "family_member_history": {
+      "path": "$.entry[?@.resource.resourceType=='FamilyMemberHistory'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "flag": {
+      "path": "$.entry[?@.resource.resourceType=='Flag'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "goal": {
+      "path": "$.entry[?@.resource.resourceType=='Goal'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "graph_definition": {
+      "path": "$.entry[?@.resource.resourceType=='GraphDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "group": {
+      "path": "$.entry[?@.resource.resourceType=='Group'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "guidance_response": {
+      "path": "$.entry[?@.resource.resourceType=='GuidanceResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "healthcare_service": {
+      "path": "$.entry[?@.resource.resourceType=='HealthcareService'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "imaging_study": {
+      "path": "$.entry[?@.resource.resourceType=='ImagingStudy'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "immunization": {
+      "path": "$.entry[?@.resource.resourceType=='Immunization'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "immunization_evaluation": {
+      "path": "$.entry[?@.resource.resourceType=='ImmunizationEvaluation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "immunization_recommendation": {
+      "path": "$.entry[?@.resource.resourceType=='ImmunizationRecommendation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "implementation_guide": {
+      "path": "$.entry[?@.resource.resourceType=='ImplementationGuide'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "insurance_plan": {
+      "path": "$.entry[?@.resource.resourceType=='InsurancePlan'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "invoice": {
+      "path": "$.entry[?@.resource.resourceType=='Invoice'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "library": {
+      "path": "$.entry[?@.resource.resourceType=='Library'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "linkage": {
+      "path": "$.entry[?@.resource.resourceType=='Linkage'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "list": {
+      "path": "$.entry[?@.resource.resourceType=='List'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "measure": {
+      "path": "$.entry[?@.resource.resourceType=='Measure'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "measure_report": {
+      "path": "$.entry[?@.resource.resourceType=='MeasureReport'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "media": {
+      "path": "$.entry[?@.resource.resourceType=='Media'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medication_knowledge": {
+      "path": "$.entry[?@.resource.resourceType=='MedicationKnowledge'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProduct'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_authorization": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductAuthorization'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_contraindication": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductContraindication'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_indication": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductIndication'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_ingredient": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductIngredient'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_interaction": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductInteraction'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_manufactured": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductManufactured'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_packaged": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductPackaged'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_pharmaceutical": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductPharmaceutical'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "medicinal_product_undesirable_effect": {
+      "path": "$.entry[?@.resource.resourceType=='MedicinalProductUndesirableEffect'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "message_definition": {
+      "path": "$.entry[?@.resource.resourceType=='MessageDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "message_header": {
+      "path": "$.entry[?@.resource.resourceType=='MessageHeader'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "molecular_sequence": {
+      "path": "$.entry[?@.resource.resourceType=='MolecularSequence'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "naming_system": {
+      "path": "$.entry[?@.resource.resourceType=='NamingSystem'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "nutrition_order": {
+      "path": "$.entry[?@.resource.resourceType=='NutritionOrder'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "observation_definition": {
+      "path": "$.entry[?@.resource.resourceType=='ObservationDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "operation_definition": {
+      "path": "$.entry[?@.resource.resourceType=='OperationDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "operation_outcome": {
+      "path": "$.entry[?@.resource.resourceType=='OperationOutcome'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "organization_affiliation": {
+      "path": "$.entry[?@.resource.resourceType=='OrganizationAffiliation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "parameters": {
+      "path": "$.entry[?@.resource.resourceType=='Parameters'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "payment_notice": {
+      "path": "$.entry[?@.resource.resourceType=='PaymentNotice'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "payment_reconciliation": {
+      "path": "$.entry[?@.resource.resourceType=='PaymentReconciliation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "person": {
+      "path": "$.entry[?@.resource.resourceType=='Person'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "plan_definition": {
+      "path": "$.entry[?@.resource.resourceType=='PlanDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "practitioner": {
+      "path": "$.entry[?@.resource.resourceType=='Practitioner'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "practitioner_role": {
+      "path": "$.entry[?@.resource.resourceType=='PractitionerRole'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "provenance": {
+      "path": "$.entry[?@.resource.resourceType=='Provenance'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "questionnaire": {
+      "path": "$.entry[?@.resource.resourceType=='Questionnaire'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "questionnaire_response": {
+      "path": "$.entry[?@.resource.resourceType=='QuestionnaireResponse'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "related_person": {
+      "path": "$.entry[?@.resource.resourceType=='RelatedPerson'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "request_group": {
+      "path": "$.entry[?@.resource.resourceType=='RequestGroup'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "research_definition": {
+      "path": "$.entry[?@.resource.resourceType=='ResearchDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "research_element_definition": {
+      "path": "$.entry[?@.resource.resourceType=='ResearchElementDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "research_study": {
+      "path": "$.entry[?@.resource.resourceType=='ResearchStudy'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "research_subject": {
+      "path": "$.entry[?@.resource.resourceType=='ResearchSubject'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "risk_assessment": {
+      "path": "$.entry[?@.resource.resourceType=='RiskAssessment'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "risk_evidence_synthesis": {
+      "path": "$.entry[?@.resource.resourceType=='RiskEvidenceSynthesis'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "schedule": {
+      "path": "$.entry[?@.resource.resourceType=='Schedule'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "search_parameter": {
+      "path": "$.entry[?@.resource.resourceType=='SearchParameter'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "service_request": {
+      "path": "$.entry[?@.resource.resourceType=='ServiceRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "slot": {
+      "path": "$.entry[?@.resource.resourceType=='Slot'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "specimen_definition": {
+      "path": "$.entry[?@.resource.resourceType=='SpecimenDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "structure_definition": {
+      "path": "$.entry[?@.resource.resourceType=='StructureDefinition'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "structure_map": {
+      "path": "$.entry[?@.resource.resourceType=='StructureMap'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "subscription": {
+      "path": "$.entry[?@.resource.resourceType=='Subscription'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance": {
+      "path": "$.entry[?@.resource.resourceType=='Substance'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_nucleic_acid": {
+      "path": "$.entry[?@.resource.resourceType=='SubstanceNucleicAcid'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_polymer": {
+      "path": "$.entry[?@.resource.resourceType=='SubstancePolymer'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_protein": {
+      "path": "$.entry[?@.resource.resourceType=='SubstanceProtein'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_reference_information": {
+      "path": "$.entry[?@.resource.resourceType=='SubstanceReferenceInformation'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_source_material": {
+      "path": "$.entry[?@.resource.resourceType=='SubstanceSourceMaterial'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "substance_specification": {
+      "path": "$.entry[?@.resource.resourceType=='SubstanceSpecification'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "supply_delivery": {
+      "path": "$.entry[?@.resource.resourceType=='SupplyDelivery'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "supply_request": {
+      "path": "$.entry[?@.resource.resourceType=='SupplyRequest'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "task": {
+      "path": "$.entry[?@.resource.resourceType=='Task'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "terminology_capabilities": {
+      "path": "$.entry[?@.resource.resourceType=='TerminologyCapabilities'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "test_report": {
+      "path": "$.entry[?@.resource.resourceType=='TestReport'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "test_script": {
+      "path": "$.entry[?@.resource.resourceType=='TestScript'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "value_set": {
+      "path": "$.entry[?@.resource.resourceType=='ValueSet'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "verification_result": {
+      "path": "$.entry[?@.resource.resourceType=='VerificationResult'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "vision_prescription": {
+      "path": "$.entry[?@.resource.resourceType=='VisionPrescription'].resource",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.id"
+        }
+      ]
+    },
+    "bundle_entry": {
+      "path": "$.entry[*]",
+      "display_name": [
+        {
+          "kind": "values",
+          "path": "$.fullUrl"
+        }
+      ]
+    }
+  },
+  "primary_unit_type": "patient",
+  "further_primary_unit_types": [
+    "condition",
+    "encounter",
+    "medication_administration",
+    "medication_dispense",
+    "medication_request",
+    "medication_statement",
+    "observation",
+    "procedure",
+    "specimen",
+    "organization",
+    "location",
+    "medication",
+    "account",
+    "activity_definition",
+    "adverse_event",
+    "allergy_intolerance",
+    "appointment",
+    "appointment_response",
+    "audit_event",
+    "basic",
+    "binary",
+    "biologically_derived_product",
+    "body_structure",
+    "bundle",
+    "capability_statement",
+    "care_plan",
+    "care_team",
+    "catalog_entry",
+    "charge_item",
+    "charge_item_definition",
+    "claim",
+    "claim_response",
+    "clinical_impression",
+    "code_system",
+    "communication",
+    "communication_request",
+    "compartment_definition",
+    "composition",
+    "concept_map",
+    "consent",
+    "contract",
+    "coverage",
+    "coverage_eligibility_request",
+    "coverage_eligibility_response",
+    "detected_issue",
+    "device",
+    "device_definition",
+    "device_metric",
+    "device_request",
+    "device_use_statement",
+    "diagnostic_report",
+    "document_manifest",
+    "document_reference",
+    "effect_evidence_synthesis",
+    "endpoint",
+    "enrollment_request",
+    "enrollment_response",
+    "episode_of_care",
+    "event_definition",
+    "evidence",
+    "evidence_variable",
+    "example_scenario",
+    "explanation_of_benefit",
+    "family_member_history",
+    "flag",
+    "goal",
+    "graph_definition",
+    "group",
+    "guidance_response",
+    "healthcare_service",
+    "imaging_study",
+    "immunization",
+    "immunization_evaluation",
+    "immunization_recommendation",
+    "implementation_guide",
+    "insurance_plan",
+    "invoice",
+    "library",
+    "linkage",
+    "list",
+    "measure",
+    "measure_report",
+    "media",
+    "medication_knowledge",
+    "medicinal_product",
+    "medicinal_product_authorization",
+    "medicinal_product_contraindication",
+    "medicinal_product_indication",
+    "medicinal_product_ingredient",
+    "medicinal_product_interaction",
+    "medicinal_product_manufactured",
+    "medicinal_product_packaged",
+    "medicinal_product_pharmaceutical",
+    "medicinal_product_undesirable_effect",
+    "message_definition",
+    "message_header",
+    "molecular_sequence",
+    "naming_system",
+    "nutrition_order",
+    "observation_definition",
+    "operation_definition",
+    "operation_outcome",
+    "organization_affiliation",
+    "parameters",
+    "payment_notice",
+    "payment_reconciliation",
+    "person",
+    "plan_definition",
+    "practitioner",
+    "practitioner_role",
+    "provenance",
+    "questionnaire",
+    "questionnaire_response",
+    "related_person",
+    "request_group",
+    "research_definition",
+    "research_element_definition",
+    "research_study",
+    "research_subject",
+    "risk_assessment",
+    "risk_evidence_synthesis",
+    "schedule",
+    "search_parameter",
+    "service_request",
+    "slot",
+    "specimen_definition",
+    "structure_definition",
+    "structure_map",
+    "subscription",
+    "substance",
+    "substance_nucleic_acid",
+    "substance_polymer",
+    "substance_protein",
+    "substance_reference_information",
+    "substance_source_material",
+    "substance_specification",
+    "supply_delivery",
+    "supply_request",
+    "task",
+    "terminology_capabilities",
+    "test_report",
+    "test_script",
+    "value_set",
+    "verification_result",
+    "vision_prescription"
+  ],
+  "views": {
+    "short": [
+      {
+        "kind": "display_name",
+        "tokens": 28
+      },
+      {
+        "kind": "values",
+        "path": "$.id",
+        "prefix": "id: ",
+        "tokens": 31
+      },
+      {
+        "kind": "values",
+        "path": "$.status",
+        "prefix": "status: ",
+        "tokens": 3
+      }
+    ]
+  },
+  "inherited_context": [
+    {
+      "unit_type": "patient",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "condition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "encounter",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_administration",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_dispense",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_statement",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "observation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "procedure",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "specimen",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "organization",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "location",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "account",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "activity_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "adverse_event",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "allergy_intolerance",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "appointment",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "appointment_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "audit_event",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "basic",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "binary",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "biologically_derived_product",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "body_structure",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "bundle",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "capability_statement",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "care_plan",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "care_team",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "catalog_entry",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "charge_item",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "charge_item_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "claim",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "claim_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "clinical_impression",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "code_system",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "communication",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "communication_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "compartment_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "composition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "concept_map",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "consent",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "contract",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "coverage",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "coverage_eligibility_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "coverage_eligibility_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "detected_issue",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "device",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "device_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "device_metric",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "device_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "device_use_statement",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "diagnostic_report",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "document_manifest",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "document_reference",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "effect_evidence_synthesis",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "endpoint",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "enrollment_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "enrollment_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "episode_of_care",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "event_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "evidence",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "evidence_variable",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "example_scenario",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "explanation_of_benefit",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "family_member_history",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "flag",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "goal",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "graph_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "group",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "guidance_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "healthcare_service",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "imaging_study",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "immunization",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "immunization_evaluation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "immunization_recommendation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "implementation_guide",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "insurance_plan",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "invoice",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "library",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "linkage",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "list",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "measure",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "measure_report",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "media",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medication_knowledge",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_authorization",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_contraindication",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_indication",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_ingredient",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_interaction",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_manufactured",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_packaged",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_pharmaceutical",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "medicinal_product_undesirable_effect",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "message_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "message_header",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "molecular_sequence",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "naming_system",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "nutrition_order",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "observation_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "operation_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "operation_outcome",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "organization_affiliation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "parameters",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "payment_notice",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "payment_reconciliation",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "person",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "plan_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "practitioner",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "practitioner_role",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "provenance",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "questionnaire",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "questionnaire_response",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "related_person",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "request_group",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "research_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "research_element_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "research_study",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "research_subject",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "risk_assessment",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "risk_evidence_synthesis",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "schedule",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "search_parameter",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "service_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "slot",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "specimen_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "structure_definition",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "structure_map",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "subscription",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_nucleic_acid",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_polymer",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_protein",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_reference_information",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_source_material",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "substance_specification",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "supply_delivery",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "supply_request",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "task",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "terminology_capabilities",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "test_report",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "test_script",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "value_set",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "verification_result",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    },
+    {
+      "unit_type": "vision_prescription",
+      "ancestor": "bundle_entry",
+      "key": "fullUrl",
+      "mode": "nearest"
+    }
+  ],
+  "links": [
+    {
+      "path": "$..[?match(@.reference, 'Patient/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "patient",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Patient/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Encounter/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "encounter",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Encounter/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Device/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "device",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Device/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'Practitioner/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "practitioner",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "Practitioner/"
+      }
+    },
+    {
+      "path": "$..[?match(@.reference, 'RelatedPerson/.*')]",
+      "target": {
+        "values": "$.reference",
+        "unit_type": "related_person",
+        "by": {
+          "kind": "id",
+          "path": "$.id"
+        },
+        "prefix": "RelatedPerson/"
+      }
+    }
+  ],
+  "document_card": {
+    "fields": [
+      {
+        "kind": "values",
+        "label": "resourceType",
+        "path": "$.resourceType"
+      },
+      {
+        "kind": "values",
+        "label": "type",
+        "path": "$.type"
+      },
+      {
+        "kind": "count",
+        "label": "patient count",
+        "unit_type": "patient"
+      },
+      {
+        "kind": "count",
+        "label": "condition count",
+        "unit_type": "condition"
+      },
+      {
+        "kind": "count",
+        "label": "encounter count",
+        "unit_type": "encounter"
+      },
+      {
+        "kind": "count",
+        "label": "medication_administration count",
+        "unit_type": "medication_administration"
+      },
+      {
+        "kind": "count",
+        "label": "medication_dispense count",
+        "unit_type": "medication_dispense"
+      },
+      {
+        "kind": "count",
+        "label": "medication_request count",
+        "unit_type": "medication_request"
+      },
+      {
+        "kind": "count",
+        "label": "medication_statement count",
+        "unit_type": "medication_statement"
+      },
+      {
+        "kind": "count",
+        "label": "observation count",
+        "unit_type": "observation"
+      },
+      {
+        "kind": "count",
+        "label": "procedure count",
+        "unit_type": "procedure"
+      },
+      {
+        "kind": "count",
+        "label": "specimen count",
+        "unit_type": "specimen"
+      },
+      {
+        "kind": "count",
+        "label": "organization count",
+        "unit_type": "organization"
+      },
+      {
+        "kind": "count",
+        "label": "location count",
+        "unit_type": "location"
+      },
+      {
+        "kind": "count",
+        "label": "medication count",
+        "unit_type": "medication"
+      },
+      {
+        "kind": "tally",
+        "label": "patient gender",
+        "unit_type": "patient",
+        "path": "$.gender"
+      },
+      {
+        "kind": "tally",
+        "label": "patient name.use",
+        "unit_type": "patient",
+        "path": "$.name[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "encounter identifier.use",
+        "unit_type": "encounter",
+        "path": "$.identifier[*].use"
+      },
+      {
+        "kind": "tally",
+        "label": "encounter status",
+        "unit_type": "encounter",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "medication_dispense dosageInstruction.timing.repeat.durationUnit",
+        "unit_type": "medication_dispense",
+        "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+      },
+      {
+        "kind": "tally",
+        "label": "medication_request dosageInstruction.timing.repeat.durationUnit",
+        "unit_type": "medication_request",
+        "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+      },
+      {
+        "kind": "tally",
+        "label": "observation status",
+        "unit_type": "observation",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "organization active",
+        "unit_type": "organization",
+        "path": "$.active"
+      },
+      {
+        "kind": "tally",
+        "label": "location status",
+        "unit_type": "location",
+        "path": "$.status"
+      },
+      {
+        "kind": "tally",
+        "label": "medication text.status",
+        "unit_type": "medication",
+        "path": "$.text.status"
+      }
+    ],
+    "trim": [
+      {
+        "label": "medication text.status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "location status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "organization active",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "observation status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "medication_request dosageInstruction.timing.repeat.durationUnit",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "medication_dispense dosageInstruction.timing.repeat.durationUnit",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "encounter status",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "encounter identifier.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "patient name.use",
+        "keep": 0,
+        "by": "item"
+      },
+      {
+        "label": "patient gender",
+        "keep": 0,
+        "by": "item"
+      }
+    ]
+  },
+  "render_header": [
+    {
+      "kind": "display_name"
+    }
+  ],
+  "stub_line": [
+    {
+      "kind": "display_name",
+      "tokens": 28
+    },
+    {
+      "kind": "values",
+      "path": "$.id",
+      "prefix": "id: ",
+      "tokens": 31
+    },
+    {
+      "kind": "values",
+      "path": "$.status",
+      "prefix": "status: ",
+      "tokens": 3
+    }
+  ],
+  "name_map_keys": [],
+  "filter_keys": [
+    "abstract",
+    "action",
+    "active",
+    "actual",
+    "actuality",
+    "affectsState",
+    "allDay",
+    "allergenicIndicator",
+    "allowed",
+    "allowedBoolean",
+    "alternate",
+    "answerBoolean",
+    "appliesToAll",
+    "appointmentRequired",
+    "asNeededBoolean",
+    "assurance",
+    "authorizationRequired",
+    "autocreate",
+    "autodelete",
+    "base",
+    "cardinalityBehavior",
+    "caseSensitive",
+    "category",
+    "code",
+    "codeSearch",
+    "color",
+    "comparator",
+    "compositional",
+    "conditionalCreate",
+    "conditionalDelete",
+    "conditionalRead",
+    "conditionalUpdate",
+    "content",
+    "contextType",
+    "contributedToDeath",
+    "cors",
+    "criticality",
+    "deceasedBoolean",
+    "defaultValueBoolean",
+    "deleted",
+    "derivation",
+    "detailBoolean",
+    "direction",
+    "doNotPerform",
+    "durationUnit",
+    "enableBehavior",
+    "encodeRequestUrl",
+    "entryType",
+    "equivalence",
+    "estimatedAge",
+    "exact",
+    "exampleBoolean",
+    "exclude",
+    "excluded",
+    "experimental",
+    "exposureState",
+    "eye",
+    "fhirVersion",
+    "fixedBoolean",
+    "focal",
+    "gender",
+    "generation",
+    "groupMeasure",
+    "groupingBehavior",
+    "hierarchical",
+    "hierarchyMeaning",
+    "immutable",
+    "inactive",
+    "incomplete",
+    "inforce",
+    "initialSelected",
+    "initiatorActive",
+    "instance",
+    "intent",
+    "isActive",
+    "isDefault",
+    "isDefining",
+    "isDerived",
+    "isModifier",
+    "isSubpotent",
+    "isSummary",
+    "kind",
+    "language",
+    "license",
+    "lifecycleStatus",
+    "listMode",
+    "lockedDate",
+    "meaning",
+    "method",
+    "mode",
+    "multipleAnd",
+    "multipleBirthBoolean",
+    "multipleOr",
+    "multipleResultsAllowed",
+    "mustSupport",
+    "navigationLinks",
+    "needsMap",
+    "onHold",
+    "op",
+    "operationalStatus",
+    "operator",
+    "orderable",
+    "ordered",
+    "orientation",
+    "outcome",
+    "overbooked",
+    "paging",
+    "participantEffectiveGroupMeasure",
+    "patternBoolean",
+    "pause",
+    "periodUnit",
+    "precheckBehavior",
+    "preference",
+    "preferred",
+    "primarySource",
+    "productCategory",
+    "readHistory",
+    "readOnly",
+    "receiverActive",
+    "relationship",
+    "relationtype",
+    "repeats",
+    "reported",
+    "reportedBoolean",
+    "requestMethod",
+    "requestor",
+    "required",
+    "requiredBehavior",
+    "resourceType",
+    "response",
+    "responseRequired",
+    "responsible",
+    "result",
+    "role",
+    "rule",
+    "rules",
+    "scale",
+    "search",
+    "searchType",
+    "selectionBehavior",
+    "severity",
+    "sliceIsConstraining",
+    "state",
+    "status",
+    "strand",
+    "strength",
+    "studyEffectiveGroupMeasure",
+    "subrogation",
+    "subsumption",
+    "system",
+    "transform",
+    "translation",
+    "translations",
+    "type",
+    "typeMode",
+    "updateCreate",
+    "use",
+    "userSelected",
+    "validated",
+    "valueBoolean",
+    "variableType",
+    "verified",
+    "versionNeeded",
+    "versioning",
+    "warningOnly",
+    "wasSubstituted",
+    "xpathUsage"
+  ],
+  "text_keys": [
+    "div",
+    "name"
+  ],
+  "datetime_places": [
+    "ActivityDefinition.approvalDate",
+    "ActivityDefinition.date",
+    "ActivityDefinition.lastReviewDate",
+    "ActivityDefinition.timingDateTime",
+    "AdverseEvent.date",
+    "AdverseEvent.detected",
+    "AdverseEvent.recordedDate",
+    "AllergyIntolerance.lastOccurrence",
+    "AllergyIntolerance.onsetDateTime",
+    "AllergyIntolerance.recordedDate",
+    "AllergyIntolerance_Reaction.onset",
+    "Annotation.time",
+    "Appointment.created",
+    "Appointment.end",
+    "Appointment.start",
+    "AppointmentResponse.end",
+    "AppointmentResponse.start",
+    "Attachment.creation",
+    "AuditEvent.recorded",
+    "Basic.created",
+    "BiologicallyDerivedProduct_Collection.collectedDateTime",
+    "BiologicallyDerivedProduct_Manipulation.timeDateTime",
+    "BiologicallyDerivedProduct_Processing.timeDateTime",
+    "Bundle.timestamp",
+    "Bundle_Request.ifModifiedSince",
+    "Bundle_Response.lastModified",
+    "CapabilityStatement.date",
+    "CapabilityStatement_Software.releaseDate",
+    "CarePlan.created",
+    "CatalogEntry.lastUpdated",
+    "CatalogEntry.validTo",
+    "ChargeItem.enteredDate",
+    "ChargeItem.occurrenceDateTime",
+    "ChargeItemDefinition.approvalDate",
+    "ChargeItemDefinition.date",
+    "ChargeItemDefinition.lastReviewDate",
+    "Claim.created",
+    "ClaimResponse.created",
+    "ClaimResponse_AddItem.servicedDate",
+    "ClaimResponse_Payment.date",
+    "Claim_Accident.date",
+    "Claim_Item.servicedDate",
+    "Claim_Procedure.date",
+    "Claim_SupportingInfo.timingDate",
+    "ClinicalImpression.date",
+    "ClinicalImpression.effectiveDateTime",
+    "CodeSystem.date",
+    "CodeSystem_Property1.valueDateTime",
+    "Communication.received",
+    "Communication.sent",
+    "CommunicationRequest.authoredOn",
+    "CommunicationRequest.occurrenceDateTime",
+    "CompartmentDefinition.date",
+    "Composition.date",
+    "Composition_Attester.time",
+    "ConceptMap.date",
+    "Condition.abatementDateTime",
+    "Condition.onsetDateTime",
+    "Condition.recordedDate",
+    "Consent.dateTime",
+    "Consent_Verification.verificationDate",
+    "Contract.issued",
+    "Contract_Action.occurrenceDateTime",
+    "Contract_Answer.valueDate",
+    "Contract_Answer.valueDateTime",
+    "Contract_ContentDefinition.publicationDate",
+    "Contract_Term.issued",
+    "Contract_ValuedItem.effectiveTime",
+    "Contract_ValuedItem.paymentDate",
+    "CoverageEligibilityRequest.created",
+    "CoverageEligibilityRequest.servicedDate",
+    "CoverageEligibilityResponse.created",
+    "CoverageEligibilityResponse.servicedDate",
+    "DataRequirement_DateFilter.valueDateTime",
+    "DetectedIssue.identifiedDateTime",
+    "DetectedIssue_Mitigation.date",
+    "Device.expirationDate",
+    "Device.manufactureDate",
+    "DeviceMetric_Calibration.time",
+    "DeviceRequest.authoredOn",
+    "DeviceRequest.occurrenceDateTime",
+    "DeviceUseStatement.recordedOn",
+    "DeviceUseStatement.timingDateTime",
+    "DiagnosticReport.effectiveDateTime",
+    "DiagnosticReport.issued",
+    "DocumentManifest.created",
+    "DocumentReference.date",
+    "EffectEvidenceSynthesis.approvalDate",
+    "EffectEvidenceSynthesis.date",
+    "EffectEvidenceSynthesis.lastReviewDate",
+    "ElementDefinition.defaultValueDate",
+    "ElementDefinition.defaultValueDateTime",
+    "ElementDefinition.defaultValueInstant",
+    "ElementDefinition.fixedDate",
+    "ElementDefinition.fixedDateTime",
+    "ElementDefinition.fixedInstant",
+    "ElementDefinition.maxValueDate",
+    "ElementDefinition.maxValueDateTime",
+    "ElementDefinition.maxValueInstant",
+    "ElementDefinition.minValueDate",
+    "ElementDefinition.minValueDateTime",
+    "ElementDefinition.minValueInstant",
+    "ElementDefinition.patternDate",
+    "ElementDefinition.patternDateTime",
+    "ElementDefinition.patternInstant",
+    "ElementDefinition_Example.valueDate",
+    "ElementDefinition_Example.valueDateTime",
+    "ElementDefinition_Example.valueInstant",
+    "EnrollmentRequest.created",
+    "EnrollmentResponse.created",
+    "EventDefinition.approvalDate",
+    "EventDefinition.date",
+    "EventDefinition.lastReviewDate",
+    "Evidence.approvalDate",
+    "Evidence.date",
+    "Evidence.lastReviewDate",
+    "EvidenceVariable.approvalDate",
+    "EvidenceVariable.date",
+    "EvidenceVariable.lastReviewDate",
+    "EvidenceVariable_Characteristic.participantEffectiveDateTime",
+    "ExampleScenario.date",
+    "ExplanationOfBenefit.created",
+    "ExplanationOfBenefit_Accident.date",
+    "ExplanationOfBenefit_AddItem.servicedDate",
+    "ExplanationOfBenefit_Item.servicedDate",
+    "ExplanationOfBenefit_Payment.date",
+    "ExplanationOfBenefit_Procedure.date",
+    "ExplanationOfBenefit_SupportingInfo.timingDate",
+    "Extension.valueDate",
+    "Extension.valueDateTime",
+    "Extension.valueInstant",
+    "FamilyMemberHistory.bornDate",
+    "FamilyMemberHistory.date",
+    "FamilyMemberHistory.deceasedDate",
+    "Goal.startDate",
+    "Goal.statusDate",
+    "Goal_Target.dueDate",
+    "GraphDefinition.date",
+    "GuidanceResponse.occurrenceDateTime",
+    "ImagingStudy.started",
+    "ImagingStudy_Series.started",
+    "Immunization.expirationDate",
+    "Immunization.occurrenceDateTime",
+    "Immunization.recorded",
+    "ImmunizationEvaluation.date",
+    "ImmunizationRecommendation.date",
+    "ImmunizationRecommendation_DateCriterion.value",
+    "Immunization_Education.presentationDate",
+    "Immunization_Education.publicationDate",
+    "Immunization_Reaction.date",
+    "ImplementationGuide.date",
+    "Invoice.date",
+    "Library.approvalDate",
+    "Library.date",
+    "Library.lastReviewDate",
+    "List.date",
+    "List_Entry.date",
+    "MarketingStatus.restoreDate",
+    "Measure.approvalDate",
+    "Measure.date",
+    "Measure.lastReviewDate",
+    "MeasureReport.date",
+    "Media.createdDateTime",
+    "Media.issued",
+    "MedicationAdministration.effectiveDateTime",
+    "MedicationDispense.whenHandedOver",
+    "MedicationDispense.whenPrepared",
+    "MedicationRequest.authoredOn",
+    "MedicationStatement.dateAsserted",
+    "MedicationStatement.effectiveDateTime",
+    "Medication_Batch.expirationDate",
+    "MedicinalProductAuthorization.dateOfFirstAuthorization",
+    "MedicinalProductAuthorization.internationalBirthDate",
+    "MedicinalProductAuthorization.restoreDate",
+    "MedicinalProductAuthorization.statusDate",
+    "MedicinalProductAuthorization_Procedure.dateDateTime",
+    "MedicinalProduct_ManufacturingBusinessOperation.effectiveDate",
+    "MedicinalProduct_SpecialDesignation.date",
+    "MessageDefinition.date",
+    "Meta.lastUpdated",
+    "NamingSystem.date",
+    "NutritionOrder.dateTime",
+    "Observation.effectiveDateTime",
+    "Observation.effectiveInstant",
+    "Observation.issued",
+    "Observation.valueDateTime",
+    "Observation_Component.valueDateTime",
+    "OperationDefinition.date",
+    "Parameters_Parameter.valueDate",
+    "Parameters_Parameter.valueDateTime",
+    "Parameters_Parameter.valueInstant",
+    "Patient.birthDate",
+    "Patient.deceasedDateTime",
+    "PaymentNotice.created",
+    "PaymentNotice.paymentDate",
+    "PaymentReconciliation.created",
+    "PaymentReconciliation.paymentDate",
+    "PaymentReconciliation_Detail.date",
+    "Period.end",
+    "Period.start",
+    "Person.birthDate",
+    "PlanDefinition.approvalDate",
+    "PlanDefinition.date",
+    "PlanDefinition.lastReviewDate",
+    "PlanDefinition_Action.timingDateTime",
+    "Practitioner.birthDate",
+    "Procedure.performedDateTime",
+    "Provenance.occurredDateTime",
+    "Provenance.recorded",
+    "Questionnaire.approvalDate",
+    "Questionnaire.date",
+    "Questionnaire.lastReviewDate",
+    "QuestionnaireResponse.authored",
+    "QuestionnaireResponse_Answer.valueDate",
+    "QuestionnaireResponse_Answer.valueDateTime",
+    "Questionnaire_AnswerOption.valueDate",
+    "Questionnaire_EnableWhen.answerDate",
+    "Questionnaire_EnableWhen.answerDateTime",
+    "Questionnaire_Initial.valueDate",
+    "Questionnaire_Initial.valueDateTime",
+    "RelatedPerson.birthDate",
+    "RequestGroup.authoredOn",
+    "RequestGroup_Action.timingDateTime",
+    "ResearchDefinition.approvalDate",
+    "ResearchDefinition.date",
+    "ResearchDefinition.lastReviewDate",
+    "ResearchElementDefinition.approvalDate",
+    "ResearchElementDefinition.date",
+    "ResearchElementDefinition.lastReviewDate",
+    "ResearchElementDefinition_Characteristic.participantEffectiveDateTime",
+    "ResearchElementDefinition_Characteristic.studyEffectiveDateTime",
+    "RiskAssessment.occurrenceDateTime",
+    "RiskEvidenceSynthesis.approvalDate",
+    "RiskEvidenceSynthesis.date",
+    "RiskEvidenceSynthesis.lastReviewDate",
+    "SearchParameter.date",
+    "ServiceRequest.authoredOn",
+    "ServiceRequest.occurrenceDateTime",
+    "Signature.when",
+    "Slot.end",
+    "Slot.start",
+    "Specimen.receivedTime",
+    "Specimen_Collection.collectedDateTime",
+    "Specimen_Processing.timeDateTime",
+    "StructureDefinition.date",
+    "StructureMap.date",
+    "StructureMap_Source.defaultValueDate",
+    "StructureMap_Source.defaultValueDateTime",
+    "StructureMap_Source.defaultValueInstant",
+    "Subscription.end",
+    "SubstanceSpecification_Code.statusDate",
+    "SubstanceSpecification_Official.date",
+    "Substance_Instance.expiry",
+    "SupplyDelivery.occurrenceDateTime",
+    "SupplyRequest.authoredOn",
+    "SupplyRequest.occurrenceDateTime",
+    "Task.authoredOn",
+    "Task.lastModified",
+    "Task_Input.valueDate",
+    "Task_Input.valueDateTime",
+    "Task_Input.valueInstant",
+    "Task_Output.valueDate",
+    "Task_Output.valueDateTime",
+    "Task_Output.valueInstant",
+    "TerminologyCapabilities.date",
+    "TestReport.issued",
+    "TestScript.date",
+    "Timing.event",
+    "TriggerDefinition.timingDate",
+    "TriggerDefinition.timingDateTime",
+    "ValueSet.date",
+    "ValueSet_Compose.lockedDate",
+    "ValueSet_Expansion.timestamp",
+    "ValueSet_Parameter.valueDateTime",
+    "VerificationResult.lastPerformed",
+    "VerificationResult.nextScheduled",
+    "VerificationResult.statusDate",
+    "VerificationResult_Attestation.date",
+    "VerificationResult_PrimarySource.validationDate",
+    "VisionPrescription.created",
+    "VisionPrescription.dateWritten"
+  ],
+  "recognition": {
+    "path": "$.resourceType",
+    "pattern": "Bundle"
+  },
+  "tools": {
+    "find": "find_unit",
+    "get": "get_unit",
+    "filters": {
+      "deceasedBoolean": {
+        "description": "Only patient units whose deceasedBoolean is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.deceasedBoolean"
+        }
+      },
+      "gender": {
+        "description": "Only patient units whose gender is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.gender"
+        }
+      },
+      "multipleBirthBoolean": {
+        "description": "Only patient units whose multipleBirthBoolean is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.multipleBirthBoolean"
+        }
+      },
+      "doNotPerform": {
+        "description": "Only medication_request units whose doNotPerform is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.doNotPerform"
+        }
+      },
+      "reportedBoolean": {
+        "description": "Only medication_request units whose reportedBoolean is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.reportedBoolean"
+        }
+      },
+      "valueBoolean": {
+        "description": "Only observation units whose valueBoolean is this value.",
+        "unit_type": "observation",
+        "value": {
+          "kind": "values",
+          "path": "$.valueBoolean"
+        }
+      },
+      "mode": {
+        "description": "Only location units whose mode is this value.",
+        "unit_type": "location",
+        "value": {
+          "kind": "values",
+          "path": "$.mode"
+        }
+      },
+      "patient_active": {
+        "description": "Only patient units whose active is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.active"
+        }
+      },
+      "patient_use": {
+        "description": "Only patient units whose name.use is this value.",
+        "unit_type": "patient",
+        "value": {
+          "kind": "values",
+          "path": "$.name[*].use"
+        }
+      },
+      "encounter_use": {
+        "description": "Only encounter units whose identifier.use is this value.",
+        "unit_type": "encounter",
+        "value": {
+          "kind": "values",
+          "path": "$.identifier[*].use"
+        }
+      },
+      "encounter_status": {
+        "description": "Only encounter units whose status is this value.",
+        "unit_type": "encounter",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "medication_dispense_durationUnit": {
+        "description": "Only medication_dispense units whose dosageInstruction.timing.repeat.durationUnit is this value.",
+        "unit_type": "medication_dispense",
+        "value": {
+          "kind": "values",
+          "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+        }
+      },
+      "medication_request_durationUnit": {
+        "description": "Only medication_request units whose dosageInstruction.timing.repeat.durationUnit is this value.",
+        "unit_type": "medication_request",
+        "value": {
+          "kind": "values",
+          "path": "$.dosageInstruction[*].timing.repeat.durationUnit"
+        }
+      },
+      "observation_status": {
+        "description": "Only observation units whose status is this value.",
+        "unit_type": "observation",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "specimen_status": {
+        "description": "Only specimen units whose status is this value.",
+        "unit_type": "specimen",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "organization_active": {
+        "description": "Only organization units whose active is this value.",
+        "unit_type": "organization",
+        "value": {
+          "kind": "values",
+          "path": "$.active"
+        }
+      },
+      "location_status": {
+        "description": "Only location units whose status is this value.",
+        "unit_type": "location",
+        "value": {
+          "kind": "values",
+          "path": "$.status"
+        }
+      },
+      "medication_status": {
+        "description": "Only medication units whose text.status is this value.",
+        "unit_type": "medication",
+        "value": {
+          "kind": "values",
+          "path": "$.text.status"
+        }
+      }
+    }
+  }
+}

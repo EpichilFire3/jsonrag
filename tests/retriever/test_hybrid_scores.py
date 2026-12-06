@@ -89,3 +89,36 @@ def test_fusion_at_equal_weight_gives_the_experiment_order_where_the_default_wei
     # Elm, 1/65 + 1/61, passes dogwood, 1/64 + 1/62.
     by_hand = [f"/paths/~1{name}/get" for name in ("alder", "elm", "dogwood", "birch", "cedar")]
     assert ([pointers[position] for position in order], order) == (by_hand, expected)
+
+
+@pytest.mark.parametrize(
+    ("ranking", "names", "scores"),
+    [
+        pytest.param(
+            "hybrid",
+            ("alder", "dogwood", "elm", "birch", "cedar"),
+            [
+                0.75 / (60 + 1) + 0.25 / (60 + 3),
+                0.75 / (60 + 4) + 0.25 / (60 + 2),
+                0.75 / (60 + 5) + 0.25 / (60 + 1),
+                0.75 / (60 + 2),
+                0.75 / (60 + 3),
+            ],
+            id="hybrid",
+        ),
+        # The cosines of 0.01 to 0.05 radians.
+        pytest.param(
+            "dense",
+            ("alder", "birch", "cedar", "dogwood", "elm"),
+            [0.99995, 0.9998, 0.99955, 0.9992, 0.99875],
+            id="dense",
+        ),
+    ],
+)
+def test_index_rank_gives_each_segment_by_its_position_and_score(build_original_graph, ranking, names, scores):
+    views = write_original_views(build_original_graph(ACCOUNTS))
+    index = Index(list(views.values()), OrderEmbedder(DENSE_ORDER), None)
+    ranked = index.rank(QUERY, ranking, 5)
+    pointers = list(views)
+    assert [pointers[segment.position] for segment in ranked] == [f"/paths/~1{name}/get" for name in names]
+    assert [segment.score for segment in ranked] == pytest.approx(scores, abs=1e-6)

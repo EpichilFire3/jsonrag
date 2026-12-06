@@ -73,6 +73,7 @@ class UnitKind:
     display_name: tuple[NamePart, ...]
     is_primary: bool
     members: list[Member]
+    told_apart_by: str = ""  # the constant key that told its definition from the others', when it was split off by one
 
 
 def _walk_strings(node: JsonValue, pointer: str = "", key: str = "") -> Iterator[tuple[str, str, str]]:
@@ -144,6 +145,11 @@ class _Type:
     is_split: bool = False
     # Per sample, over the units of the type; nested units of the type count once in the shares.
     stats: dict[int, Stats] = field(default_factory=dict)
+    # Set on a type that a constant split off its list: the name of its definition, the path that selects only it
+    # and the constant's key.
+    name: str = ""
+    path: str = ""
+    told_apart_by: str = ""
 
     def is_sibling(self) -> bool:
         return sum(bool(member.shape.siblings) for member in self.members) * 2 > len(self.members)
@@ -303,6 +309,8 @@ def _pick(types: list[_Type], samples: Sequence[Sample]) -> tuple[list[_Type], l
 
 def read_candidate_name(each: _Type) -> str:
     """The name the type has alone: the definition its units share, else the key that holds them."""
+    if each.name:
+        return each.name
     shared = set.intersection(*(set(member.shape.definitions) for member in each.members))
     base = next((name for name in each.members[0].shape.definitions if name in shared), "")
     return _snake(base or _holder(each.members[0])) or "unit"
@@ -502,6 +510,88 @@ def write_path(name: str, each: _Type, samples: Sequence[Sample]) -> str:
     return path
 
 
+def _read_definitions(roots: list[Member], key: str) -> dict[str, set[str]]:
+    """For each value of the constant key, the definitions that constrain a root to it."""
+    definitions: dict[str, set[str]] = defaultdict(set)
+    for member in roots:
+        for tell in member.shape.tells:
+            if tell.key == key:
+                definitions[tell.value].add(tell.definition)
+    return definitions
+
+
+def _name_part(value: str, definitions: set[str]) -> str:
+    """The name of the type of a constant's value: its definition, or the value itself when forms of several
+    definitions share it, as dbt's singular and generic tests share `test`, since no path tells them apart."""
+    return _snake(next(iter(definitions)) if len(definitions) == 1 else value)
+
+
+def _is_told_by_definitions(key: str, roots: list[Member]) -> bool:
+    """Whether the constant under the key has several values and each belongs to a named definition (a definition
+    name, else a title), with names of its own: a constant that only tells the branches of one definition apart leaves
+    its items one type."""
+    definitions = _read_definitions(roots, key)
+    names = [_name_part(value, found) for value, found in definitions.items()]
+    return (
+        len(definitions) > 1
+        and all(found and "" not in found for found in definitions.values())
+        and len(set(names)) == len(names)
+    )
+
+
+def _read_parts(each: _Type, via: str | None, samples: Sequence[Sample]) -> list[_Type]:
+    """The types a constant splits the members of a type into, rooted at the members or, with `via`, at the object
+    under that key of each: one for each value of a constant key that every root holds, empty when no key tells them
+    apart or no path selects exactly the parts."""
+    roots: list[Member] = []
+    for member in each.members:
+        node = member.node if via is None else member.node.get(via)
+        pointer = member.pointer if via is None else f"{member.pointer}/{escape(via)}"
+        shape = samples[member.sample].shapes.get(pointer)
+        if not isinstance(node, dict) or shape is None:
+            return []
+        roots.append(Member(member.sample, pointer, node, shape))
+    held = [{tell.key: tell for tell in member.shape.tells} for member in roots]
+    shared = set.intersection(*(set(tells) for tells in held))
+    key = next((key for key in sorted(shared) if _is_told_by_definitions(key, roots)), None)
+    if key is None:
+        return []
+    try:
+        base = write_path(read_candidate_name(each), each, samples)
+    except DeriveError:
+        return []
+    if not base.endswith("[*]"):
+        return []
+    holder = "" if via is None else child_path(via)[1:]
+    definitions = _read_definitions(roots, key)
+    parts: list[_Type] = []
+    for value in dict.fromkeys(tells[key].value for tells in held):
+        members = [member for member, tells in zip(roots, held, strict=True) if tells[key].value == value]
+        path = f"{base.removesuffix('[*]')}[?@{holder}{child_path(key)[1:]}=={_quote(value)}]{holder if via else ''}"
+        part = _Type(
+            f"{each.key}={value}", members, name=_name_part(value, definitions[value]), path=path, told_apart_by=key
+        )
+        for member in members:
+            part.by_sample[member.sample].append(member)
+        if any(
+            _select(path, sample.document) != {member.pointer for member in part.by_sample.get(index, ())}
+            for index, sample in enumerate(samples)
+        ):
+            return []
+        parts.append(part)
+    return parts
+
+
+def _split(each: _Type, samples: Sequence[Sample]) -> list[_Type]:
+    """The types of a list or name map whose members are, or hold under one property, nodes of different named
+    definitions told apart by a constant: one for each definition, rooted at those nodes. A type whose members share
+    one definition, or are told apart by nothing, is returned alone."""
+    for via in (None, *sorted(each.members[0].node)):
+        if parts := _read_parts(each, via, samples):
+            return parts
+    return [each]
+
+
 def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[list[UnitKind], list[Repetition]]:
     """The unit types of the samples, primary first, with the candidates of each repetition of the rule. The primary
     types are the `named` candidates, in order, when any are named, and the rule picks none; the one list is then over
@@ -542,17 +632,19 @@ def read_units(samples: Sequence[Sample], named: Sequence[str] = ()) -> tuple[li
         holds = [member for member in each.members if member.pointer in enclosing[member.sample]]
         if each.is_split or holds and _tells_apart(each, samples):
             kinds.append(each)
-    names = _name_types(kinds)
+    parts = [(whole in primary, each) for whole in kinds for each in _split(whole, samples)]
+    names = _name_types([each for _, each in parts])
     try:
         units = [
             UnitKind(
                 names[id(each)],
-                write_path(names[id(each)], each, samples),
+                each.path or write_path(names[id(each)], each, samples),
                 _read_display(each, samples),
-                each in primary,
+                is_primary,
                 each.members,
+                each.told_apart_by,
             )
-            for each in kinds
+            for is_primary, each in parts
         ]
     except DeriveError as error:  # the author needs the list to name a type whose path is right
         raise DeriveError(f"{error}\n{describe_candidates(repetitions)}") from error
