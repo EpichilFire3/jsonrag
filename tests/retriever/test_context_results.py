@@ -1,5 +1,5 @@
 """What a Context holds: the prompt text and its o200k_base token count, and per result its pointers, display name, rank
-score, rendered text and that text's token count, JSON value, reference stubs, and whether it was pruned or became a
+score, rendered text and that text's token count, JSON value, closed references, and whether it was pruned or became a
 one-line stub.
 
 The rank scores are checked in test_hybrid_scores.py and the pruned result in test_matching_parity.py. A text of n words of
@@ -79,9 +79,9 @@ def test_result_value_is_the_structure_its_text_serialises(pets):
     }
 
 
-def test_result_holds_the_reference_stubs_of_its_render(pets):
+def test_result_holds_the_closed_references_of_its_render(pets):
     # File alone is over the 4,000-token cap.
-    assert [result.stubs for result in pets.results] == [(), ("#/components/schemas/File",)]
+    assert [result.closed_references for result in pets.results] == [(), ("#/components/schemas/File",)]
 
 
 def test_context_tokens_count_the_whole_prompt_text_card_included(pets, build_original_graph):
@@ -92,7 +92,7 @@ def test_context_tokens_count_the_whole_prompt_text_card_included(pets, build_or
 def test_result_that_does_not_fit_is_marked_as_a_stub_without_value_or_references(long_retriever, build_original_graph):
     *_, stub = long_retriever.retrieve("read a part").results
     line = format_stub(build_original_graph(LONG), f"document#{find_pointer('/third')}")
-    assert (stub.is_stub, stub.text, stub.tokens, stub.value, stub.stubs, stub.is_pruned) == (
+    assert (stub.is_stub, stub.text, stub.tokens, stub.value, stub.closed_references, stub.is_pruned) == (
         True,
         line,
         count(line),

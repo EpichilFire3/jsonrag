@@ -103,7 +103,7 @@ def build_result(pointers, display_name, score, text, tokens, *, is_pruned=False
         text=text,
         tokens=tokens,
         value=None if is_stub else {"name": display_name},
-        stubs=(),
+        closed_references=(),
         is_pruned=is_pruned,
         is_stub=is_stub,
     )

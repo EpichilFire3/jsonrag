@@ -138,11 +138,15 @@ def locate_directory(home):
 
 
 def make_home(home, *missing):
-    """Make a home directory whose metaschema directory holds every file but those named, and return that directory."""
+    """Make a home directory whose metaschema directory holds every file of FILES but those named, and nothing else, and
+    return that directory. The directory of this machine is shared by every checkout, so it may hold a file another
+    checkout's command fetched; only the files of FILES are copied from it."""
+    names = {entry.name for entry in FILES}
+    assert set(missing) <= names, f"not a metaschema file: {sorted(set(missing) - names)}"
     directory = locate_directory(home)
-    shutil.copytree(metaschema_directory(), directory)
-    for name in missing:
-        (directory / name).unlink()
+    directory.mkdir(parents=True)
+    for name in names - set(missing):
+        shutil.copy2(metaschema_directory() / name, directory / name)
     return directory
 
 

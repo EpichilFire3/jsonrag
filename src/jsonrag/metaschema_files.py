@@ -137,6 +137,14 @@ FILES = (
         "c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e",
         None,
     ),
+    MetaschemaFile(
+        "fhir-r4-schema.json",
+        "http://hl7.org/fhir/json-schema/4.0",
+        "https://hl7.org/fhir/R4/fhir.schema.json",
+        "2230406893b4cf002a4ee1e5e2bbeca22ac5d2d4931b3e9ef7b9594bbc376a01",
+        "2230406893b4cf002a4ee1e5e2bbeca22ac5d2d4931b3e9ef7b9594bbc376a01",
+        None,
+    ),
 )
 BY_NAME = {each.name: each for each in FILES}
 BY_ID = {each.id: each for each in FILES}

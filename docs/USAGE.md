@@ -53,17 +53,22 @@ print(context.text)
 ```
 
 **Classes.** A retriever class is bound to one metaschema. `jsonrag` exports `OpenAPI30Retriever`, `OpenAPI31Retriever` and
-`Swagger20Retriever`. Four more are bundled in `jsonrag.known_retrievers`: `CycloneDX15Retriever`,
-`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. A class for another format is made from its
+`Swagger20Retriever`. Five more are bundled in `jsonrag.known_retrievers`: `CycloneDX15Retriever`, `FHIRR4Retriever`,
+`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. `FHIRR4Retriever` reads a FHIR R4 Bundle: its units
+are the resources, each resource type its own unit type, a reference `<Type>/<id>` is an edge to that `<Type>` resource, and an
+entry's `fullUrl` is context of its resource. A Bundle over the units cap needs `max_units`. A class for another format is made from its
 metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPTERS.md).
 
 **Building.** `Class(document, ...)` takes a path, the document's text, or a list of those (a document set, ranked together,
 whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
 `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"` or `"dense"`) and the limits `max_bytes`, `max_depth`,
-`max_aliases` and `max_units`. A build that must embed more than 256 texts logs one WARNING with the count, because
-Python shows nothing below WARNING by default and a long build looks like a hang.
+default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`) and the limits `max_bytes`, `max_depth`,
+`max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
+embedding model (an `embedder` given with it is refused), and a query that shares no word with any view text returns no results. A build that must embed more than
+256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
+default and a long build looks like a hang. A document over `max_units` (13,524 by default) is refused, and the refusal states its unit count, the cap
+and how to raise it.
 
 **Asking.** `retrieve(query, budget=None, types=None)` returns a `Context`: `text` (what goes into a prompt), `tokens`, and
 `results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags. `card` is the
@@ -71,6 +76,16 @@ document card, a short description of the document. The other calls are `get(poi
 `aggregate(...)`, `find_pointers(jsonpath)`, `search_options()` and `list_values(key)`. `skipped` lists the documents of a set that
 were not recognised and `diagnostics` the coercions the build made. The same calls are offered to a model as tools:
 `tool_specs()` gives each tool's name, description and JSON Schema, and `call_tool(name, arguments)` runs one.
+
+Every argument that takes a key also takes a place, `<owner>.<key>`, which covers every path into the owner, or a long
+name, which selects one path: the metaschema's property names from the unit's type down to the key
+(`operation.requestBody.content.*.schema.type`), a key the document chooses written `*`, no list positions, and a path
+that re-enters a definition restarting from it (`Schema.type`). When a long name is also a place, the place wins.
+`search_options()` lists the long names of a place that has several. A place the mapping lists in `datetime_places` holds
+ISO 8601 dates and times: a `range` filter compares them as instants (a value written to less than full precision, such
+as `2020-05`, is a period that matches a range it overlaps; a value with no offset is UTC), `aggregate` orders them as
+instants in `min`, `max` and percentiles, and `group_by="day"`, `"month"` or `"year"` groups a datetime `group` by the date
+as written in the value's own offset. A value coarser than the group is in no group.
 
 ## The LangChain integration
 
@@ -128,7 +143,9 @@ A saved build is one zip of plain parts (JSON, text, NumPy arrays and SQLite byt
 documents, their unit graphs, default renders and leaf tables, the view texts and their vectors, the card, the skipped list and the
 diagnostics. It is written beside the target and renamed, so a stopped save leaves no partial file. Loading parses, validates and
 embeds no document, and runs no code from the file, which holds no pickle. `load` takes the same `embedder`, `cache_directory`,
-`budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did.
+`budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did. A build made with
+`ranking="lexical"` holds no vectors: a `load` that names no ranking ranks as the build did, so it loads as lexical with no embedding model, and any other ranking named is refused before an embedding model is loaded.
+A hybrid or dense build loaded with `ranking="lexical"` loads no model and leaves its saved vectors unused.
 
 `load` raises `SavedBuildRefused` (from `jsonrag.saved_build`) and never builds when the file is stale, naming what differs: the
 file format version, the `jsonrag` version (compared exactly while it is below 1.0), the class's mapping or metaschema hash, or
@@ -153,7 +170,7 @@ secondary indexes, which made them 191.7 MiB and 123.4 MiB in a measurement that
 python -m jsonrag.integrations.mcp <Class> <document or saved build> [--schema-tools] [--budget TOKENS]
 ```
 
-`<Class>` is a bare name, looked up among the classes `jsonrag` exports and the four bundled ones, or `module:Class`, which is
+`<Class>` is a bare name, looked up among the classes `jsonrag` exports and the five bundled ones, or `module:Class`, which is
 imported (the second form names a class you generated). The class is always named by you and never guessed from the document.
 The second argument is told apart by its content, not its extension: a zip that holds a manifest is a saved build and is loaded;
 anything else is a document and is built, after one line on stderr that says so. Save first for a large document, because a

@@ -1,0 +1,21 @@
+questions 2931
+max_units default
+not expressed 222
+not translated 32
+refused 708
+right 1041
+wrong 928
+not expressed, a record that is not in the patient's document: 222
+group benchmark mismatch: 324
+group script error: 13
+group product error: 589
+group refused: 710
+asked with no gold: 0 of 1969
+share expressed (not 'not expressed') 0.9243
+share expressed and answered right, against the benchmark's own answer 0.3552
+right of the 1969 asked, against the benchmark's own answer 0.5287
+ceiling if every not-translated question were right 0.6827
+wrong answers right when the same call takes one path only 38 (of 367 asked again, 0 raised)
+right answers that needed the script to order, choose, compare or subtract 199 of 1041
+beside it: of the 1967 asked with a gold from the raw resources, the product gives it in 1351
+script gold agrees with the benchmark's own answer in 1305 of 1967 asked with a gold

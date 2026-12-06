@@ -263,7 +263,7 @@ def _read_closed(kinds: Sequence[UnitKind], samples: Sequence[Sample], closed: f
         found += [
             ClosedPlace(kind.name, keys, path)
             for keys, path in sorted(places.items())
-            if all(re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in keys)
+            if all(re.fullmatch(r"[A-Za-z0-9_-]+", key) for key in keys) and keys != (kind.told_apart_by,)
         ]
     return found
 
@@ -398,6 +398,7 @@ def derive_mapping(
         name_map_keys=keywords.name_maps,
         filter_keys=keywords.filters,
         text_keys=tuple(sorted(prose_keys)),
+        datetime_places=keywords.datetime,
         recognition=_read_recognition(metaschema, samples),
         tools=_write_tools(primary, closed),
     ), repetitions

@@ -123,7 +123,7 @@ class DocumentSet:
 
     def wrap(self, part: Part, result: Result) -> Result:
         """The result as the retriever returns it: its pointer carries the document. The part's renderer has written
-        the references of its text and stubs the same way."""
+        the references of its text and its closed references the same way."""
         return replace(result, pointer=self.compose(part, result.pointer)) if self.is_set else result
 
     def get(self, pointer: str) -> Result:
@@ -200,7 +200,7 @@ class DocumentSet:
 
     @cached_property
     def keys(self) -> set[str]:
-        return {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
+        return {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
 
     def search(self, arguments: SearchArguments) -> list[SearchHit]:
         """The hits of every document in the order one document gives them, cut to the limit together. A keyword's
@@ -229,7 +229,9 @@ class DocumentSet:
         self._searcher(self.parts[0]).check_keys(arguments)
         chosen, arguments = self._narrow(arguments)
         units = [self.compose(part, unit) for part in chosen for unit in self._searcher(part).select_units(arguments)]
-        return summarise(self._read_cells, units, arguments.value, arguments.group, arguments.percentiles)
+        return summarise(
+            self._read_cells, units, arguments.value, arguments.group, arguments.percentiles, arguments.group_by
+        )
 
     def _narrow[S: Selection](self, arguments: S) -> tuple[list[Part], S]:
         """The documents a search of a set looks in and its arguments with the pointers it names read in their own

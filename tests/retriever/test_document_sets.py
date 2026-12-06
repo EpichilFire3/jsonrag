@@ -327,7 +327,11 @@ def test_reference_left_closed_by_get_names_its_document_and_is_taken_back(specs
     result = retriever.get("specs/folders.json#/paths/~1folders/get")
     marker = "specs/folders.json#/components/schemas/Record"
     # A reference of a set's result is `<document>#<pointer>`, as a call that takes a pointer takes it.
-    assert (result.stubs, marker in result.text, give_back(retriever, marker)) == ((marker,), True, (marker, False))
+    assert (result.closed_references, marker in result.text, give_back(retriever, marker)) == (
+        (marker,),
+        True,
+        (marker, False),
+    )
 
 
 def test_reference_omitted_by_expand_names_its_document_and_is_taken_back(specs):
@@ -336,7 +340,7 @@ def test_reference_omitted_by_expand_names_its_document_and_is_taken_back(specs)
     result = retriever.expand("specs/chain.json#/components/schemas/Crate")
     marker = "specs/chain.json#/components/schemas/Tag"
     omitted = result.value["properties"]["box"]["properties"]["tag"]["$omitted"]
-    assert (omitted, result.stubs, marker in result.text, give_back(retriever, marker)) == (
+    assert (omitted, result.closed_references, marker in result.text, give_back(retriever, marker)) == (
         marker,
         (marker,),
         True,

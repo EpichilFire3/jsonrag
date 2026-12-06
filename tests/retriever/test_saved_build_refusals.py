@@ -75,7 +75,7 @@ def names(message, word):
 
 
 def test_file_of_another_format_version_is_refused_naming_the_format(saved, copy, refuse):
-    assert names(refuse(change_manifest(saved, copy, format_version=2)), "format")
+    assert names(refuse(change_manifest(saved, copy, format_version=1)), "format")
 
 
 def test_file_of_another_jsonrag_version_is_refused_naming_it(saved, copy, refuse):

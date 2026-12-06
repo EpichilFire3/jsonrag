@@ -37,8 +37,8 @@ _HAS_ALNUM = re.compile(r"[^\W_]").search
 
 @dataclass(frozen=True)
 class Result:
-    """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
-    the render left closed or marked, as written."""
+    """A node as the retriever returns it. `value` is the structure `text` serialises; `closed_references` are the
+    references the render did not inline, left as `$ref` or marked, each as written."""
 
     pointer: str
     text: str
@@ -47,7 +47,7 @@ class Result:
     # never validated this field, and a saved render's comes out of json.loads, so it is JSON already.
     value: Annotated[JsonValue, SkipValidation]
     is_pruned: bool
-    stubs: tuple[str, ...]
+    closed_references: tuple[str, ...]
 
 
 Policy = Literal["default", "share"]
@@ -300,16 +300,41 @@ def walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None,
         place += 1
 
 
-def _find_stubs(value: JsonValue) -> Iterator[str]:
+def find_fitting(load: Callable[[int], int], fits: Callable[[int], bool]) -> int:
+    """The most items, from the first, whose tree still fits the cap: the count doubles until one fails, then is
+    bisected. `load(count)` reads items up to `count` and gives how many there are so far, fewer than `count` when
+    the source has no more; `fits(count)` is whether the first `count` fit."""
+    fitting, failing, step = 0, None, 1
+    while failing is None:
+        if (loaded := load(step)) < step:
+            if fits(loaded):
+                fitting = loaded
+            else:
+                failing = loaded
+            break
+        if fits(step):
+            fitting, step = step, step * 2
+        else:
+            failing = step
+    while failing is not None and failing - fitting > 1:
+        middle = (fitting + failing) // 2
+        if fits(middle):
+            fitting = middle
+        else:
+            failing = middle
+    return fitting
+
+
+def _find_closed_references(value: JsonValue) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
             if (key in MARKERS or key == "$ref") and isinstance(item, str):
                 yield item
             else:
-                yield from _find_stubs(item)
+                yield from _find_closed_references(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _find_stubs(item)
+            yield from _find_closed_references(item)
 
 
 class Renderer:
@@ -332,7 +357,8 @@ class Renderer:
         self.components: dict[str, Result] = {}
         self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
-        self.stubs: dict[str, Stub] = {}
+        self.stub_memo: dict[str, Stub] = {}
+        self.unexpanded: dict[str, Result] = {}
 
     def list_primary(self) -> list[str]:
         types = self.mapping.primary_unit_types
@@ -426,7 +452,9 @@ class Renderer:
     def write_share(self, pointer: str, tokens: int) -> Result | None:
         default = self.get(pointer)
         node, header = self.read(pointer)
-        if self.render(pointer, header, node).tokens > tokens:
+        if pointer not in self.unexpanded:  # once for every share the unit is listed under
+            self.unexpanded[pointer] = self.render(pointer, header, node)
+        if self.unexpanded[pointer].tokens > tokens:
             return None
         walk = self.walks.get(pointer)
         if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
@@ -436,7 +464,7 @@ class Renderer:
 
     def stub(self, pointer: str) -> Stub:
         """The unit's one-line stub and its tokens."""
-        if pointer not in self.stubs:
+        if pointer not in self.stub_memo:
             text = write_line(
                 self.mapping.stub_line,
                 display_name=self.units[pointer].display_name,
@@ -444,8 +472,8 @@ class Renderer:
                 node=resolve(self.document, pointer),
                 document=self.document,
             )
-            self.stubs[pointer] = Stub(text, count_tokens(text))
-        return self.stubs[pointer]
+            self.stub_memo[pointer] = Stub(text, count_tokens(text))
+        return self.stub_memo[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
@@ -568,7 +596,9 @@ class Renderer:
         document here and nowhere else, so that a render's tokens are those of the text a call gets."""
         tree = name_references(self.name, tree)
         text = f"{header}\n{write(tree)}"
-        return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
+        return Result(
+            pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_closed_references(tree)))
+        )
 
     def budget(
         self,
@@ -625,10 +655,10 @@ class Renderer:
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
         source = walk_breadth_first(node)
 
-        def have(count: int) -> bool:
+        def load(count: int) -> int:
             while len(nodes) < count and (following := next(source, None)):
                 nodes.append(following)
-            return len(nodes) >= count
+            return len(nodes)
 
         def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
             """The first count nodes, the last one replaced by `last` when that is given."""
@@ -658,27 +688,9 @@ class Renderer:
         def fits(tree: JsonValue) -> bool:
             return self.render(pointer, header, tree).tokens <= CAP
 
-        fitting, failing = 0, None
-        step = 1
-        while failing is None:
-            if not have(step):
-                if fits(build_tree(len(nodes))):
-                    fitting = len(nodes)
-                else:
-                    failing = len(nodes)
-                break
-            if fits(build_tree(step)):
-                fitting, step = step, step * 2
-            else:
-                failing = step
-        while failing is not None and failing - fitting > 1:
-            middle = (fitting + failing) // 2
-            if fits(build_tree(middle)):
-                fitting = middle
-            else:
-                failing = middle
+        fitting = find_fitting(load, lambda count: fits(build_tree(count)))
         tree = build_tree(fitting) if fitting else None
-        if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
+        if load(fitting + 1) > fitting and isinstance(following := nodes[fitting][2], str):
             cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
                 tree = build_tree(fitting + 1, cut)

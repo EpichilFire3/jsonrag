@@ -13,11 +13,19 @@ in a JSON Schema draft. Not a component schema.
 **Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
 values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
 value's datatype is the one its place declares. A place is addressed as `<owner>.<key>`, the owner being the named
-definition that declares the key (`component.type`); an argument that takes a key also takes a place. Not a pointer, which
-locates a node in a document.
+definition that declares the key (`component.type`); an argument that takes a key also takes a place. That short name
+covers every path into the owner, so `Quantity.value` is both a lab value and a dose. A place's long name narrows it to one
+path: the metaschema's property names from the unit's own type down to the key
+(`MedicationRequest.dosageInstruction.doseAndRate.doseQuantity.value`), a key the document chooses written `*`, no list
+positions, and a path that re-enters a definition restarting from it. Not a pointer, which locates a node in a document.
 
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
+
+**Datetime place.** A place whose values are dates or date-times: the metaschema declares `format: date` or `date-time`
+there, or its pattern accepts ISO 8601 dates and refuses other text. A place of times of day only is not one. The mapping lists them. A value written to less than full
+precision (`2020`, `2020-05`) is a period, not an instant: it matches a range it overlaps, sorts by its start, and is left out
+of a group finer than itself. Not a datatype the value declares itself.
 
 **Document set.** Several documents of one metaschema that one retriever indexes together: a list of files or the
 documents of a YAML stream. A result names its document and its pointer.
@@ -104,9 +112,13 @@ backend inside it.
 **Default matching.** How a retriever answers a query with no tools: hybrid ranking of primary units (dense multi-view
 fused with bm25-ident), assembled into a context. The priority path.
 
-**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity) or
-`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default. A constructor argument.
-Not the rank score, which is the number the ranking gives a unit.
+**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity),
+`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default, or `lexical` (the
+bm25-ident order alone, so nothing is embedded). A constructor argument. Not the rank score, which is the number the ranking
+gives a unit.
+
+**Ranked segment.** A primary unit's place in a ranking and the rank score that put it there (`provisional.Ranked`: position
+and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
 its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
@@ -176,7 +188,7 @@ without building. Not a store: there is no database.
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
 **Context.** What one query of a retriever returns: the document card, the ranked results assembled under the budget into
-one prompt-ready text, its token count, and each result's pointers and reference stubs.
+one prompt-ready text, its token count, and each result's pointers and closed references.
 
 **Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
 text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
@@ -192,10 +204,11 @@ without it. Not an explicit filter.
 
 **Stub.** The one-line stand-in of a unit (its display name, pointer and the mapping's stub line) that a Context writes for a
 result that does not fit its share or the budget left. A result written as one is marked as a stub, and `get` still returns
-the unit's default render. Not a reference stub.
+the unit's default render. Not a closed reference.
 
-**Reference stub.** The marker a render writes in place of a reference it does not inline: `$circular`, `$seen` or
-`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion.
+**Closed reference.** A reference a render does not inline: left as its `$ref`, or replaced by a marker, `$circular`,
+`$seen` or `$omitted`, that carries the `$ref` as written. `expand` on its target continues the expansion. In code a
+render's `closed_references` list them; `Stub` is only the one-line stand-in of a unit.
 
 **Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
 document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
