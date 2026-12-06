@@ -105,7 +105,7 @@ class _Expand(Frozen):
 
 
 class _ListValues(Frozen):
-    key: str = Field(description="A key of search_options, or a place of one written <owner>.<key>.")
+    key: str = Field(description="A key of search options, a place of one written <owner>.<key>, or a long name.")
     prefix: str | None = Field(default=None, description="Only the values that start with it.")
 
 
@@ -297,8 +297,13 @@ def _write_options(options: SearchOptions) -> str:
         f"places of {key}: {', '.join(f'{place} ({count})' for place, count in found.items())}"
         for key, found in options.places.items()
     ]
+    longs = [
+        f"long names of {key}: {', '.join(f'{name} ({count})' for name, count in found.counts.items())}"
+        f"{f'; {found.rest} more long names' if found.rest else ''}"
+        for key, found in options.long_names.items()
+    ]
     keys = [f"{key}: {count}" for key, count in options.keys.items()]
-    total = sum(len(items) for _, items, _, _ in first) + len(places) + len(keys)
+    total = sum(len(items) for _, items, _, _ in first) + len(places) + len(longs) + len(keys)
 
     def write(shown: int) -> str:
         left = shown
@@ -314,6 +319,10 @@ def _write_options(options: SearchOptions) -> str:
                 f"{len(places) - left} more keys with several places; list_values gives the values of a place."
             )
         left = max(0, left - len(places))
+        lines += longs[:left]
+        if len(longs) > left:
+            lines.append(f"{len(longs) - left} more places with several long names; a long name is a place's argument.")
+        left = max(0, left - len(longs))
         lines.append("other keys, most frequent first, with their number of distinct values:")
         lines += keys[:left]
         if len(keys) > left:
@@ -435,11 +444,12 @@ class Toolbox:
                     "aggregate",
                     (
                         "Count the units a search of the same arguments would return, with no limit; with no keyword, "
-                        "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
+                        "jsonpath, filter or link, every primary unit. Give a value (a key, a place of search_options or a long name) for the "
                         "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
-                        "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
-                        f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
-                        "group values counts in both groups; a unit is left out only when none of its groups is listed."
+                        "numbers, strings or datetimes, which order as instants, each a value of the document with its pointer), and a "
+                        f"group (a key, a place or a long name) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                        "group values counts in both groups; a unit is left out only when none of its groups is listed. A group that is a "
+                        "datetime place can be grouped by day, month or year with group_by."
                     ),
                     _write_schema(AGGREGATE_SCHEMA),
                 ),
@@ -488,7 +498,8 @@ class Toolbox:
                     "search_options",
                     (
                         "List the filter keys with their values, the other keys by how often they occur, the places of a key "
-                        "that has several, the datatypes and the sorts. A long list is cut; a keyword over keys finds a key "
+                        "that has several, the long names of a place that has several, the datatypes (datetime among them) "
+                        "and the sorts. A long list is cut; a keyword over keys finds a key "
                         "left out."
                     ),
                     _write_schema(_NoArguments.model_json_schema()),

@@ -92,8 +92,9 @@ def is_saved_build(path: str) -> bool:
         return True  # a zip whose directory is damaged can only be a saved build gone wrong: the load words the refusal
 
 
-def start_retriever(cls: type[Retriever], source: str, budget: int | None, ranking: Ranking = "hybrid") -> Retriever:
-    """Load a saved build, or build from a document after one line on stderr. A refusal propagates as it was raised."""
+def start_retriever(cls: type[Retriever], source: str, budget: int | None, ranking: Ranking | None = None) -> Retriever:
+    """Load a saved build, or build from a document after one line on stderr. A refusal propagates as it was raised. A
+    ranking left out is the saved build's own, and hybrid for a document."""
     if is_saved_build(source):
         return cls.load(source, budget=budget, ranking=ranking)
     print(
@@ -101,7 +102,7 @@ def start_retriever(cls: type[Retriever], source: str, budget: int | None, ranki
         "a saved build starts in seconds (save first)",
         file=sys.stderr,
     )
-    return cls(Path(source), budget=budget, ranking=ranking)
+    return cls(Path(source), budget=budget, ranking=ranking or "hybrid")
 
 
 def build_server(retriever: Retriever, *, schema_tools: bool = False) -> Server:
@@ -171,7 +172,9 @@ def main() -> None:
     parser.add_argument("--schema-tools", action="store_true", help="offer the schema set of tools too")
     parser.add_argument("--budget", type=int, help="the token budget of every Context the server returns")
     parser.add_argument(
-        "--ranking", choices=get_args(Ranking), default="hybrid", help="how units are ranked; lexical embeds nothing"
+        "--ranking",
+        choices=get_args(Ranking),
+        help="how units are ranked, hybrid unless a saved build says otherwise; lexical embeds nothing",
     )
     arguments = parser.parse_args()
     try:

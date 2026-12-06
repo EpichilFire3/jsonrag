@@ -38,11 +38,12 @@ from jsonrag.document_set import Part
 from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable
 from jsonrag.mapping import Mapping
+from jsonrag.matching import Ranking
 from jsonrag.protocols import Embedder, Vectors
 from jsonrag.render import PrimaryRenders, Renderer
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 MANIFEST = "manifest.json"
 CARD = "card.txt"
 DIAGNOSTICS = "diagnostics.json"
@@ -85,6 +86,7 @@ class Manifest(Frozen):
     jsonrag_version: str
     mapping_sha256: str
     metaschema_sha256: str
+    ranking: Ranking  # a plain load ranks as the build did
     embedder: Identity | None  # None for a build made with ranking="lexical": it holds no vectors
     is_set: bool
     documents: tuple[Record, ...]
@@ -153,7 +155,9 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
     return parts
 
 
-def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> None:
+def write_build(
+    path: Path, saved: SavedBuild, mapping: Mapping, metaschema: object, embedder: Embedder | None, ranking: Ranking
+) -> None:
     """Writes the file beside `path` under a temporary name and renames it, so a stopped write leaves nothing at `path`.
     Raises FileExistsError, and leaves the file there as it is, when `path` exists. Raises SavedBuildRefused, before
     anything is written, for an embedder that declares no model or no revision: `load` compares them, so a file
@@ -168,6 +172,7 @@ def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: obj
         jsonrag_version=version("jsonrag"),
         mapping_sha256=_hash_json(mapping.model_dump(mode="json")),
         metaschema_sha256=_hash_json(metaschema),
+        ranking=ranking,
         embedder=None if embedder is None else Identity(model=embedder.model, revision=embedder.revision),
         is_set=saved.is_set,
         documents=tuple(Record(name=part.name, sha256=part.graph.sha256) for part in saved.parts),
@@ -277,14 +282,10 @@ def _open(path: Path) -> zipfile.ZipFile:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
 
 
-def refuse_lexical_build(path: Path) -> None:
-    """Raises SavedBuildRefused for a build made with `ranking="lexical"`, which holds no vectors: `load` calls it
-    before it loads an embedder, so that a refusal costs no model."""
+def read_ranking(path: Path) -> Ranking:
+    """The ranking the build was made with, read before an embedder is loaded so that a refusal costs no model."""
     with _open(path) as archive:
-        if _read_manifest(archive).embedder is None:
-            raise SavedBuildRefused(
-                'the file was built with ranking="lexical" and holds no vectors: load it with ranking="lexical"'
-            )
+        return _read_manifest(archive).ranking
 
 
 def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> SavedBuild:
