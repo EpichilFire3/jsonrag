@@ -167,6 +167,16 @@ def test_command_fills_an_empty_directory_and_lists_every_file_with_its_address(
     assert (read_directory(ran.directory) == expected, unlisted) == (True, []), ran.output
 
 
+def test_home_lacking_every_file_has_an_empty_directory_though_the_shared_one_holds_another_checkouts_file(
+    tmp_path, monkeypatch
+):
+    # The directory is shared by every checkout, so it can hold a file that the command of another checkout fetched.
+    shared = make_home(tmp_path / "shared")
+    (shared / "fetched-by-another-checkout.json").write_bytes(b"{}")
+    monkeypatch.setenv("HOME", str(tmp_path / "shared"))
+    assert read_directory(make_home(tmp_path / "home", *[entry.name for entry in FILES])) == {}
+
+
 def test_download_makes_the_directory_when_there_is_none(connect, tmp_path):
     connect({SWAGGER.url: read_published(SWAGGER)})
     absent = tmp_path / "cache" / "metaschemas"
