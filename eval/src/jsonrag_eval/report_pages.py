@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from jsonrag_eval.report_charts import ARM_LABELS, pct, short_tokens
 from jsonrag_eval.report_tables import HEADLINE_ARMS, Headline
@@ -65,9 +66,15 @@ def apply_block(readme: str, block: str) -> str:
     return readme.rstrip("\n") + "\n\n" + block
 
 
-def summary_page(result: Headline, report: str, loss_counts: tuple[int, int], agreement: float | None) -> str:
-    """The experiment's page in the earlier pages' shape: question, design, result and what it changed. `loss_counts` is
-    (end-to-end cells, retrieval cells): how many cells of each kind a rival matched or beat full jsonrag in."""
+class LossCounts(NamedTuple):
+    """How many cells of each kind a rival matched or beat full jsonrag in."""
+
+    end_to_end: int
+    retrieval: int
+
+
+def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreement: float | None) -> str:
+    """The experiment's page in the earlier pages' shape: question, design, result and what it changed."""
     lines = [
         "# Final comparison: does jsonrag beat what you would build yourself?",
         "",
@@ -102,7 +109,7 @@ def summary_page(result: Headline, report: str, loss_counts: tuple[int, int], ag
         ]
         lines += table(headline_header(), headline_rows(result, report))
     lines += [
-        f"{loss_counts[0]} end-to-end cells and {loss_counts[1]} retrieval cells are where a rival matched or beat full jsonrag; "
+        f"{loss_counts.end_to_end} end-to-end cells and {loss_counts.retrieval} retrieval cells are where a rival matched or beat full jsonrag; "
         "the report lists each. "
         + (f"The script and judge grades agree on {pct(agreement)} of replies. " if agreement is not None else "")
         + (

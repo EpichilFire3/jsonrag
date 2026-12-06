@@ -29,6 +29,7 @@ from jsonrag_eval.report_charts import (
     scatter,
 )
 from jsonrag_eval.report_pages import (
+    LossCounts,
     add_index_row,
     apply_block,
     headline_header,
@@ -482,7 +483,7 @@ def main(argv: list[str] | None = None) -> None:
         page = summary_page(
             result,
             relative(report_path, arguments.summary_dir),
-            (len(losses(rows)), len(retrieval_losses(sweep_rows, records))),
+            LossCounts(end_to_end=len(losses(rows)), retrieval=len(retrieval_losses(sweep_rows, records))),
             sum(a.agreed for a in graded) / total if total else None,
         )
         (arguments.summary_dir / SUMMARY).write_text(page, encoding="utf-8")
