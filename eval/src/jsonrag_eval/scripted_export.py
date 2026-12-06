@@ -18,9 +18,9 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import yaml
 from jsonpath_rfc9535 import finditer
 from pydantic import JsonValue
+from ruamel.yaml import YAML
 
 from jsonrag.pointers import escape, resolve
 from jsonrag_eval.computed_gold import (
@@ -47,12 +47,11 @@ CRD_FILES = ("argocd_install.yaml", "certmanager_install.yaml", "prometheuses_cr
 SBOM_QUESTIONS = 50
 
 
-def _pointer(location: tuple[str | int, ...]) -> str:
-    return "/" + "/".join(escape(str(part)) for part in location) if location else ""
-
-
 def _select(document: JsonValue, path: str) -> list[tuple[str, JsonValue]]:
-    return [(_pointer(node.location), node.value) for node in finditer(path, document)]
+    return [
+        ("/" + "/".join(escape(str(part)) for part in node.location) if node.location else "", node.value)
+        for node in finditer(path, document)
+    ]
 
 
 def _occurrences(node: JsonValue, key: str, base: str = "") -> Iterator[str]:
@@ -119,7 +118,7 @@ def _sbom_text(question: Question, document: JsonValue) -> str:
     if "percentiles" in arguments:
         return "What are the lowest, the median and the highest component version, in sorted order?"
     if "filters" in arguments:
-        return f'How many components are of type "{arguments["filters"][0]["equals"]}"?'  # type: ignore[index]
+        return f'How many components are of type "{arguments["filters"][0]["equals"]}"?'
     return "How many components does the SBOM list?"
 
 
@@ -142,7 +141,7 @@ def _sarif_text(question: Question, document: JsonValue) -> str:
     if arguments.get("jsonpath") == DRIVER_RULES:
         return "How many rules does the tool driver declare?"
     if "filters" in arguments:
-        each = arguments["filters"][0]  # type: ignore[index]
+        each = arguments["filters"][0]
         return f'How many results have the {each["key"]} "{each["equals"]}"?'
     return "How many results does the log hold?"
 
@@ -161,7 +160,7 @@ def _crd_text(question: Question, kinds: dict[str, str]) -> str:
     if "percentiles" in arguments:
         return f"What are the first, the middle and the last field format of the {kind} schema, in sorted order?"
     if "filters" in arguments:
-        return f'How many fields of the {kind} schema have the type "{arguments["filters"][0]["equals"]}"?'  # type: ignore[index]
+        return f'How many fields of the {kind} schema have the type "{arguments["filters"][0]["equals"]}"?'
     version = re.search(r"/versions/(\d+)/", str(arguments["within"]))
     return f"How many fields does version {version.group(1) if version else 0} of the {kind} schema declare?"
 
@@ -218,7 +217,7 @@ def sarif_records(probe: Path, root: Path) -> list[ScriptedRecord]:
 def crd_records(crd_directory: Path, root: Path) -> list[ScriptedRecord]:
     named, documents, kinds = [], {}, {}
     for file in CRD_FILES:
-        stream = yaml.safe_load_all((crd_directory / file).read_text(encoding="utf-8"))
+        stream = YAML(typ="safe").load_all((crd_directory / file).read_text(encoding="utf-8"))
         for definition in stream:
             if isinstance(definition, dict) and definition.get("kind") == "CustomResourceDefinition":
                 name = f"crd/{Path(file).stem}--{definition['spec']['names']['plural']}.json"
@@ -245,7 +244,8 @@ def crd_records(crd_directory: Path, root: Path) -> list[ScriptedRecord]:
             )
             continue
         if question.call == "search":
-            (target,) = question.gold.pointers  # type: ignore[union-attr]
+            assert isinstance(question.gold, Pointers)
+            (target,) = question.gold.pointers
             name, _, pointer = target.partition("#")
             records.append(
                 ScriptedRecord(
@@ -257,12 +257,7 @@ def crd_records(crd_directory: Path, root: Path) -> list[ScriptedRecord]:
                 )
             )
             continue
-        within = str(question.arguments["within"])
-        question_text = _crd_text(question, kinds)
-        records.append(_record(question, documents[question.document], question.document, question_text))
-        records[-1] = records[-1].model_copy(
-            update={"places": (Place(document=question.document, pointer=within.partition("#")[2]),)}
-        )
+        records.append(_record(question, documents[question.document], question.document, _crd_text(question, kinds)))
     return records
 
 
