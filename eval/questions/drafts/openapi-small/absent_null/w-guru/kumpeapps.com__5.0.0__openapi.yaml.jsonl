@@ -16,5 +16,3 @@
 {"text": "Which property is read-only?", "op": "absent", "key": "readOnly"}
 {"text": "Which number has an exclusive minimum?", "op": "absent", "key": "exclusiveMinimum"}
 {"text": "Which schema declares pattern properties?", "op": "absent", "key": "patternProperties"}
-{"text": "Is there a license URL in the API description?", "op": "absent", "key": "termsOfService"}
-{"text": "Which request body is marked required?", "op": "absent", "key": "requestBodies"}

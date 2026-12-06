@@ -7,7 +7,5 @@
 {"text": "How many numbers make up the bounding box?", "op": "count", "paths": ["$.bbox[*]"]}
 {"text": "Which names do the features have?", "op": "list", "paths": ["$.features[*].properties.name"]}
 {"text": "How many features appear before zoom level 3?", "op": "count", "paths": ["$.features[?@.properties.min_zoom < 3]"]}
-{"text": "How many features are named after a river whose scale rank is 3?", "op": "count", "paths": ["$.features[?@.properties.scalerank == 3]"]}
 {"text": "How many features have a label zoom of at most 4?", "op": "count", "paths": ["$.features[?@.properties.min_label <= 4]"]}
 {"text": "How many features carry a Wikidata id?", "op": "count", "paths": ["$.features[*].properties.wikidataid"]}
-{"text": "How many names does the first feature carry in other languages, counting its English one?", "op": "count", "paths": ["$.features[0].properties.name_en"]}

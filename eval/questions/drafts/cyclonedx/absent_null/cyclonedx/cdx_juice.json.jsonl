@@ -22,8 +22,6 @@
 {"text": "Which component is marked with a modified flag?", "op": "absent", "key": "modified"}
 {"text": "What machine learning model card does the SBOM include?", "op": "absent", "key": "modelCard"}
 {"text": "What data does the SBOM describe?", "op": "absent", "key": "data"}
-{"text": "Which component is a nested sub-component of another?", "op": "absent", "key": "components_nested"}
-{"text": "What does the BOM link point to?", "op": "absent", "key": "bom-link"}
 {"text": "Which lifecycle phase is listed for the metadata?", "op": "absent", "key": "lifecycles"}
 {"text": "Which licensing details come with an acknowledgement?", "op": "absent", "key": "acknowledgement"}
 {"text": "Who are the authors listed in the SBOM metadata?", "op": "absent", "key": "authors"}
