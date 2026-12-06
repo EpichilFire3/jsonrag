@@ -273,3 +273,16 @@ stubs; equal split: each of k results gets an equal share). Not the per-result b
 
 **Plan.** An agent's final answer to an agent task: a list of planned requests, each graded against its own gold operation.
 A task succeeds when every gold operation is covered by one valid request.
+
+**Standard pipeline.** A schema-blind way of retrieving over a JSON document that someone without jsonrag would build: a chunker
+(fixed windows, LangChain's recursive JSON splitter, flattened `path: value` lines, LlamaIndex's JSON node parser) feeding a keyword,
+embedding or hybrid ranker. The bottom rung of the final comparison.
+
+**Recipe pipeline.** jsonrag's units and view texts placed in an ordinary vector store and ranked there, without the rest of the library
+(budgeted rendering, reference resolution, tools). The middle rung of the final comparison, between the standard pipeline and full jsonrag.
+
+**Tuning set.** The questions every choice of an experiment is made on: which standard pipeline is best, which prompt shape to use.
+Not a validation set in the ML sense of a set held back.
+
+**Held-out set.** The questions, and in the final comparison the two never-touched formats, that nobody looks at or tunes on until the
+final run. A product fix made after reading the results is re-measured on it once.
