@@ -1,6 +1,108 @@
 {
  "as_of": "6 December 2026",
  "status": "Draft. The paper is being revised; figures may move when it is re-measured.",
+ "facts": {
+  "big_ops": {
+   "v": "over 600",
+   "source": "eval/corpus/data/VALIDATION.json: W-BIG holds 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
+  },
+  "cut_gain": {
+   "v": "10 to 15 points",
+   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+  },
+  "cut_gain_workloads": {
+   "v": "three of four",
+   "source": "units.pairs: the gain is 10 points or more on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+  },
+  "grid_setups": {
+   "v": "157",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule on the grid, 157 cells"
+  },
+  "grid_questions": {
+   "v": "600",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: W-GURU decision set, 600 questions"
+  },
+  "grid_margin": {
+   "v": "3",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the margin is 3 points of recall@10"
+  },
+  "leaf_loss": {
+   "v": "9.8",
+   "source": "units.effects_source: one piece per field against the size cut, -9.8 points"
+  },
+  "filter_loss": {
+   "v": "5.9",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Level effects against the reference, filter on against off, -0.0592"
+  },
+  "pointer_cost": {
+   "v": "24 to 53 points",
+   "source": "experiments/phase_2/P2-assembly/results/VERDICT.md: factual accuracy of pointers + minified, -24.0 for DeepSeek and -53.3 for Gemma"
+  },
+  "forgiving_gap_deepseek": {
+   "v": "2",
+   "source": "agent.rows, forgiving reading: DeepSeek 66.0 with the pieces handed over against 64.0 with tools only"
+  },
+  "forgiving_gap_gptoss": {
+   "v": "27",
+   "source": "agent.rows, forgiving reading: gpt-oss-20b 54.7 with the pieces handed over against 27.3 with tools only"
+  },
+  "tool_cap_grading": {
+   "v": "8",
+   "source": "experiments/phase_3/P3-agent/results/VERDICT.md: eight tool calls is the analysis limit"
+  },
+  "tool_cap_shipped": {
+   "v": "15",
+   "source": "src/jsonrag/integrations/langchain.py: tool_call_limit defaults to 15; the research run stops an agent at 15 too"
+  },
+  "list_budget": {
+   "v": "8,000",
+   "source": "src/jsonrag/context.py: LIST_BUDGET, in o200k_base tokens"
+  },
+  "search_ms": {
+   "v": "11",
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: operation.multi-view.none.dense.off p50 11.4 ms, recursive-json.none.dense.off 11.5 ms"
+  },
+  "build_github": {
+   "v": "28.8 s",
+   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+  },
+  "build_stripe": {
+   "v": "84.1 s",
+   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+  },
+  "build_cold": {
+   "v": "5 to 13 minutes",
+   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md: cold builds of 753.9 s for GitHub and 306.7 s for Stripe"
+  },
+  "load_github": {
+   "v": "3.0 s",
+   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+  },
+  "load_stripe": {
+   "v": "1.7 s",
+   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+  },
+  "postman_derived": {
+   "v": "91.3%",
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: derived mapping 0.9125 recall@10"
+  },
+  "postman_hand": {
+   "v": "91.8%",
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: hand-made mapping 0.9175 recall@10"
+  },
+  "scripted_questions": {
+   "v": "100",
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: SBOM, SARIF and CRD, 100 scripted questions each"
+  },
+  "crd_fit": {
+   "v": "78.5%",
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: CRD, 157 of 200 pieces visible at 8,000 tokens"
+  },
+  "full_cross": {
+   "v": "tens of thousands",
+   "source": "docs/research/jsonrag/experiments.md, section 1.2: crossing every factor and every level gives tens of thousands of cells"
+  }
+ },
  "units": {
   "pairs": [
    {

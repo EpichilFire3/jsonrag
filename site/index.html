@@ -31,8 +31,8 @@
     <h1>An AI can't read a whole API manual. How you cut it up decides what it can do.</h1>
     <div class="hero-grid">
       <div>
-        <p class="lede">Companies describe their APIs in huge JSON files. Stripe's, GitHub's and Kubernetes's each list over 600 operations, far more than an AI model can read at once, so a search step picks the parts it sees.</p>
-        <p>We measured how that search should work, on four sets of real specs. Cutting the file into whole operations found the right one <mark>10 to 15 points</mark> more often than cutting it by size, on three of four workloads. Handing the agent those pieces beat making it search for itself, and four popular tricks did nothing.</p>
+        <p class="lede">Companies describe their APIs in huge JSON files. Stripe's, GitHub's and Kubernetes's each list <span data-f="facts.big_ops.v"></span> operations, far more than an AI model can read at once, so a search step picks the parts it sees.</p>
+        <p>We measured how that search should work, on four sets of real specs. Cutting the file into whole operations found the right one <mark data-f="facts.cut_gain.v"></mark> more often than cutting it by size, on <span data-f="facts.cut_gain_workloads.v"></span> workloads. Handing the agent those pieces beat making it search for itself, and four popular tricks did nothing.</p>
         <div class="toggle" role="group" aria-label="How to cut the spec"><button type="button" data-m="size" aria-pressed="true">Cut by size</button><button type="button" data-m="op" aria-pressed="false">Cut by operation</button></div>
         <p class="quiet" id="wall-cap"></p>
         <p class="quiet" data-f="status"></p>
@@ -61,7 +61,7 @@
           <p class="src" data-f="units.effects_source"></p>
         </div>
         <div class="acc"><details><summary>How this was measured</summary><div class="body">
-          <p>Every question has a known right answer, an operation in the spec. We counted how often it showed up in the top 10 results. The main test crossed 157 search setups on 600 questions, and anything inside 3 points counted as no effect.</p>
+          <p>Every question has a known right answer, an operation in the spec. We counted how often it showed up in the top 10 results. The main test crossed <span data-f="facts.grid_setups.v"></span> search setups on <span data-f="facts.grid_questions.v"></span> questions, and anything inside <span data-f="facts.grid_margin.v"></span> points counted as no effect.</p>
           <p class="src" data-f="units.pairs_source"></p>
         </div></details></div>
       </div>
@@ -76,7 +76,7 @@
     <details class="fold" id="agent"><summary><h2>Hand the agent the pieces. Don't make it hunt.</h2></summary><div class="fold-body finding">
       <div>
         <p>We gave AI agents real tasks, such as "plan the API calls to cancel this top-up", and graded the plans. One agent got the best-matching operations with its task. The other got only search tools and had to find everything itself.</p>
-        <p>Graded strictly, as set before the run, the agent left to search did far worse. A forgiving grader that fixes broken JSON in the reply closes the gap to <mark>2 points</mark> for DeepSeek, while gpt-oss-20b still trails by 27. The way answers were read decided which design won.</p>
+        <p>Graded strictly, as set before the run, the agent left to search did far worse. A forgiving grader that fixes broken JSON in the reply closes the gap to <mark><span data-f="facts.forgiving_gap_deepseek.v"></span> points</mark> for DeepSeek, while gpt-oss-20b still trails by <span data-f="facts.forgiving_gap_gptoss.v"></span>. The way answers were read decided which design won.</p>
         <div class="chart">
           <h3>Tasks done, %</h3>
           <div class="legend"><span><i class="ring"></i>Tools only</span><span><i class="dot"></i>Pieces handed over</span></div>
@@ -138,7 +138,7 @@
         <li><b>Check</b><span>The file is validated against its format's schema. Faults are listed with a proposed fix, never guessed past.</span></li>
         <li><b>Cut</b><span>Into whole operations, each with the schemas it refers to written in place.</span></li>
         <li><b>Rank</b><span>Meaning search plus a quarter-weight keyword match, on a small local model. No paid calls.</span></li>
-        <li><b>Hand back</b><span>A short summary of the file, then the top 10 pieces, within 8,000 tokens.</span></li>
+        <li><b>Hand back</b><span>A short summary of the file, then the top 10 pieces, within <span data-f="facts.list_budget.v"></span> tokens.</span></li>
       </ol>
     </div></details>
 
@@ -167,7 +167,7 @@ GET /customers
           <details><summary>Build once, start in seconds</summary><div class="body">
             <div class="code"><button class="copy" type="button">Copy</button><pre>retriever.save(Path("stripe.build.zip"))
 retriever = OpenAPI30Retriever.load(Path("stripe.build.zip"))</pre></div>
-            <p>Building GitHub's spec took 28.8 s and Stripe's 84.1 s with cached vectors, 5 to 13 minutes from cold. Loading a saved build took 3.0 s and 1.7 s.</p>
+            <p>Building GitHub's spec took <span data-f="facts.build_github.v"></span> and Stripe's <span data-f="facts.build_stripe.v"></span> with cached vectors, <span data-f="facts.build_cold.v"></span> from cold. Loading a saved build took <span data-f="facts.load_github.v"></span> and <span data-f="facts.load_stripe.v"></span>.</p>
           </div></details>
           <details><summary>Every piece points back into the original</summary><div class="body"><p>Each result carries a JSON Pointer such as <code>/paths/~1charges~1{id}~1refunds/post</code>, so a program can go from an answer to the exact spot in the source file.</p></div></details>
         </div>
@@ -194,16 +194,16 @@ agent.invoke({"messages": [{"role": "user",
             <tr><td><code>expand_ref</code></td><td>Read a component an operation refers to</td></tr>
             <tr><td><code>search_text</code></td><td>Operations whose text contains given words</td></tr>
           </tbody></table></div>
-          <p class="quiet">After 15 tool calls the tools stop answering and ask for the reply, which is read with the forgiving parser from the second finding.</p>
+          <p class="quiet">After <span data-f="facts.tool_cap_shipped.v"></span> tool calls the tools stop answering and ask for the reply, which is read with the forgiving parser from the second finding.</p>
         </div></details></div>
       </div>
     </div></details>
 
     <details class="fold" id="defaults"><summary><h2>Every default traces to a measurement</h2></summary><div class="fold-body">
       <div class="scroll"><table class="stack"><thead><tr><th>Default</th><th>Why</th><th>From</th></tr></thead><tbody>
-        <tr><td>Whole operations</td><td>13.3 points over cutting by size; one piece per field lost 9.8</td><td>F2</td></tr>
-        <tr><td>References written in place</td><td>Bare pointers cost a model that only reads 24 to 53 points</td><td>F7</td></tr>
-        <tr><td>No location prefix, no filter first</td><td>No effect, and a 5.9-point loss</td><td>F4, F5</td></tr>
+        <tr><td>Whole operations</td><td><span data-f="units.effects.2.v"></span> points over cutting by size; one piece per field lost <span data-f="facts.leaf_loss.v"></span></td><td>F2</td></tr>
+        <tr><td>References written in place</td><td>Bare pointers cost a model that only reads <span data-f="facts.pointer_cost.v"></span></td><td>F7</td></tr>
+        <tr><td>No location prefix, no filter first</td><td>No effect, and a <span data-f="facts.filter_loss.v"></span>-point loss</td><td>F4, F5</td></tr>
         <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone; tools on top led once replies were repaired</td><td>F8, F9</td></tr>
         <tr><td>A tool to follow a reference</td><td>Pointers hurt a reader but help an agent that can follow them</td><td>F11</td></tr>
         <tr><td>Quarter-weight keyword match</td><td>No effect on most specs; keyword search won on many tiny ones</td><td>F3</td></tr>
@@ -214,10 +214,10 @@ agent.invoke({"messages": [{"role": "user",
     <details class="fold" id="formats"><summary><h2>Formats it reads</h2></summary><div class="fold-body">
       <div class="scroll"><table class="stack"><thead><tr><th>Format</th><th>Evidence</th></tr></thead><tbody>
         <tr><td>OpenAPI 3.0, 3.1, Swagger 2.0</td><td>Every finding on this site</td></tr>
-        <tr><td>Postman Collection 2.1</td><td>Derived mapping scored 91.3%, against 91.8% for one written by hand</td></tr>
-        <tr><td>CycloneDX 1.5, software bills of materials</td><td>100 scripted questions, all right</td></tr>
-        <tr><td>SARIF 2.1.0, code scan results</td><td>100 scripted questions, all right</td></tr>
-        <tr><td>Kubernetes CRD v1</td><td>100 scripted questions, all right; 78.5% of pieces fit the budget</td></tr>
+        <tr><td>Postman Collection 2.1</td><td>Derived mapping scored <span data-f="facts.postman_derived.v"></span>, against <span data-f="facts.postman_hand.v"></span> for one written by hand</td></tr>
+        <tr><td>CycloneDX 1.5, software bills of materials</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
+        <tr><td>SARIF 2.1.0, code scan results</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
+        <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget</td></tr>
       </tbody></table></div>
       <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
     </div></details>
@@ -226,7 +226,7 @@ agent.invoke({"messages": [{"role": "user",
       <div>
         <ul class="time">
           <li><b>Early November</b><span>Screens: does the embedding model change which way of cutting wins? No, the same order under all four.</span></li>
-          <li><b>Retrieval</b><span>157 setups on 600 questions: whole operations, no location prefix, no filter.</span></li>
+          <li><b>Retrieval</b><span><span data-f="facts.grid_setups.v"></span> setups on <span data-f="facts.grid_questions.v"></span> questions: whole operations, no location prefix, no filter.</span></li>
           <li><b>Prompt writing</b><span>References written in place; the format barely matters.</span></li>
           <li><b>To 30 November</b><span>Agents: pieces up front beat tools alone, and the grader decided the rest.</span></li>
           <li><b>2 to 5 December</b><span>The product: retriever, local embedder, four more formats, LangChain and MCP, version 0.1.0.</span></li>
@@ -266,7 +266,7 @@ agent.invoke({"messages": [{"role": "user",
     <details class="fold" id="order" open><summary><h2>Why the phases run in this order</h2></summary><div class="fold-body two">
       <div>
         <p>A search system for API specs has many settings: how the file is cut, how pieces are ranked, how they are written into the prompt, how the agent gets them. Some of them change each other's effect. A small embedding model, for example, cuts off long pieces, so it can decide which way of cutting wins.</p>
-        <p>Testing one setting at a time, each time keeping the last winner, misses those interactions. Testing every combination would mean tens of thousands of runs, most of them paid calls that could not change a decision.</p>
+        <p>Testing one setting at a time, each time keeping the last winner, misses those interactions. Testing every combination would mean <span data-f="facts.full_cross.v"></span> of runs, most of them paid calls that could not change a decision.</p>
       </div>
       <div>
         <p>So the work was split into <b>screen, then converge</b>:</p>
@@ -291,9 +291,9 @@ agent.invoke({"messages": [{"role": "user",
       <div class="acc">
         <details open><summary>Top 10 recall</summary><div class="body"><p>For each question, did the operation that answers it appear in the top 10 search results? Shown as the share of questions.</p></div></details>
         <details><summary>Points</summary><div class="body"><p>Percentage points: going from 60% to 70% is 10 points.</p></div></details>
-        <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that it names the right operation and builds a valid request, within 8 tool calls.</p></div></details>
+        <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that it names the right operation and builds a valid request, within <span data-f="facts.tool_cap_grading.v"></span> tool calls.</p></div></details>
         <details><summary>Strict and forgiving grading</summary><div class="body"><p>Strict reads the model's final reply exactly as written: extra prose or a missing bracket fails. Forgiving first pulls the JSON out of the surrounding text and closes or quotes what is missing. Only strict was set before the run.</p></div></details>
-        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. Search results arrive in about 11 ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
+        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. Search results arrive in about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
         <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large.</p></div></details>
       </div>
     </div></details>
