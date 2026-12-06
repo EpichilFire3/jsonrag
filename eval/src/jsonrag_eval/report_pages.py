@@ -75,6 +75,7 @@ class LossCounts(NamedTuple):
 
 def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreement: float | None) -> str:
     """The experiment's page in the earlier pages' shape: question, design, result and what it changed."""
+    end_to_end, retrieval = loss_counts
     lines = [
         "# Final comparison: does jsonrag beat what you would build yourself?",
         "",
@@ -109,7 +110,7 @@ def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreeme
         ]
         lines += table(headline_header(), headline_rows(result, report))
     lines += [
-        f"{loss_counts.end_to_end} end-to-end cells and {loss_counts.retrieval} retrieval cells are where a rival matched or beat full jsonrag; "
+        f"{end_to_end} end-to-end cells and {retrieval} retrieval cells are where a rival matched or beat full jsonrag; "
         "the report lists each. "
         + (f"The script and judge grades agree on {pct(agreement)} of replies. " if agreement is not None else "")
         + (
