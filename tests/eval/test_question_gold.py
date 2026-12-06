@@ -63,7 +63,7 @@ def test_absence_or_null_is_confirmed_over_every_key_of_the_document(document, k
         pytest.param(Recipe(op="value", paths=("$.flags.waitlist",)), 0, {"/flags/waitlist"}, id="zero-is-an-answer"),
         pytest.param(
             Recipe(op="value", paths=("$.info.version", "$.info.title")),
-            "Shelter API",
+            ["1.0.0", "Shelter API"],
             {"/info/version", "/info/title"},
             id="join-holds-both-parts",
         ),
