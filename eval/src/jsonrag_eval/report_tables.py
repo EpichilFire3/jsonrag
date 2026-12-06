@@ -13,21 +13,23 @@ from statistics import fmean
 from typing import NamedTuple
 
 from jsonrag.contracts import Frozen
-from jsonrag_eval.question_sets import Format, Kind, QuestionRecords
+from jsonrag_eval.question_sets import KINDS, Format, Kind, QuestionRecords
 from jsonrag_eval.slice_arms import Arm
 from jsonrag_eval.slice_run import FORMATS
 from jsonrag_eval.slice_run import Row as SliceRow
+from jsonrag_eval.sweep import RUNGS, Rung
 from jsonrag_eval.sweep import Row as SweepRow
-from jsonrag_eval.sweep import Rung
-from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices
+from jsonrag_eval.sweep_chunkers import Chunker
+from jsonrag_eval.sweep_rungs import RANKINGS, Ranking
 
 STRUCTURE_KINDS: tuple[Kind, ...] = ("deep_fact", "count_list", "absent_null")
 HEADLINE_ARMS: tuple[Arm, ...] = ("jsonrag-tools", "standard", "jq-agent")
 FULL_JSONRAG: Arm = "jsonrag-tools"
-# Behaviour 12 names the arms that can beat full jsonrag: a standard pipeline, the jq agent and the whole document; the
+# Addendum 1 Clarification 12 names the arms that can beat full jsonrag: a standard pipeline, the jq agent and the whole document; the
 # jsonrag-context arm is full jsonrag without its tools, so it is not a competitor.
 RIVAL_ARMS: tuple[Arm, ...] = ("standard", "jq-agent", "whole-document")
 NO_FIT = "does not fit the window"
+NOT_BUILT = "not built"
 
 
 class Tally(NamedTuple):
@@ -55,7 +57,7 @@ class Tally(NamedTuple):
 
 def tally(rows: Iterable[SliceRow]) -> Tally:
     counts = Counter(row.outcome for row in rows)
-    return Tally(counts["right"], counts["wrong"], counts["ran out of window"], counts[NO_FIT], counts["not built"])
+    return Tally(counts["right"], counts["wrong"], counts["ran out of window"], counts[NO_FIT], counts[NOT_BUILT])
 
 
 def judge_rate(rows: Sequence[SliceRow]) -> float | None:
@@ -64,7 +66,10 @@ def judge_rate(rows: Sequence[SliceRow]) -> float | None:
 
 
 def tokens_per_answer(rows: Sequence[SliceRow]) -> float:
-    return fmean(row.prompt_tokens + row.output_tokens for row in rows)
+    """The prompt and output tokens of the answering calls, averaged over the rows that made a call: a row that does not
+    fit the window or was not built made none, so it is not an answer of zero tokens."""
+    answered = [row for row in rows if row.outcome not in (NO_FIT, NOT_BUILT)]
+    return fmean(row.prompt_tokens + row.output_tokens for row in answered) if answered else 0.0
 
 
 def mean_over_models(rows: Sequence[SliceRow]) -> float | None:
@@ -92,7 +97,6 @@ class Bar(Frozen):
     arm: Arm
     rate: float
     tokens: float
-    questions: int
 
 
 class LeftOff(Frozen):
@@ -147,7 +151,6 @@ def headline(rows: Sequence[SliceRow]) -> Headline:
                 arm=arm,
                 rate=rates[arm],
                 tokens=tokens_per_answer(found),
-                questions=len({r.question for r in found}),
             )
             for arm, found in by_arm.items()
         ]
@@ -204,56 +207,109 @@ def losses(rows: Sequence[SliceRow]) -> list[Loss]:
 
 
 class RetrievalLoss(Frozen):
-    """A group (a format, W-GURU, W-SOC and W-REST apart within OpenAPI small) by question kind where the chosen standard
-    pipeline or the recipe pipeline matched or beat full jsonrag on the every-field score."""
+    """A group (a format, W-GURU, W-SOC and W-REST apart within OpenAPI small) by question kind, budget and ranking where
+    a standard or recipe setting matched or beat full jsonrag on the every-field score. The rival is the best such setting
+    of the cell; `k` and the chunker and size are null where the rung has none."""
 
     group: str
     kind: Kind
+    budget: int
+    ranking: Ranking
     rung: Rung
+    chunker: Chunker | None
+    size: int | None
+    k: int | None
     questions: int
     jsonrag: float
     rival_rate: float
 
 
-def retrieval_losses(rows: Iterable[SweepRow], records: QuestionRecords, choices: Choices) -> list[RetrievalLoss]:
-    """Compared at the end-to-end budget. Full jsonrag is its hybrid ranking, the preset the slice runs; the standard
-    pipeline is the format's chosen one (its chunker, size, ranking and top-k); the recipe pipeline is its hybrid ranking
-    at that chosen top-k. A row of a rung that could not be built counts as every field missing."""
+def retrieval_losses(rows: Iterable[SweepRow], records: QuestionRecords) -> list[RetrievalLoss]:
+    """Every cell where some rival setting matched or beat full jsonrag (spec Addendum 1, Clarification 14). A cell is a
+    group by question kind, budget and ranking; full jsonrag is compared under the same ranking and budget (its top-k is
+    its own, so it does not vary), against every standard and recipe setting of that cell at any chunker, size and top-k,
+    and the cell names the best of them (a tie keeps the sweep's own order). A row of a rung that could not be built counts
+    as every field missing."""
     document_of = {q.id: q.document for q in records.questions}
-    chosen = {choice.format: choice.setting for choice in choices.choices}
-    cells: dict[tuple[str, Kind, Rung], list[bool]] = defaultdict(list)
+    cells: dict[tuple, dict[tuple, list[bool]]] = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        setting = chosen.get(row.format)
-        is_jsonrag = row.rung == "jsonrag" and row.ranking == "hybrid"
-        is_standard = (
-            row.rung == "standard"
-            and setting is not None
-            and (row.chunker, row.size, row.ranking, row.k)
-            == (setting.pipeline.chunker, setting.pipeline.size, setting.pipeline.ranking, setting.k)
-        )
-        is_recipe = row.rung == "recipe" and row.ranking == "hybrid" and setting is not None and row.k == setting.k
-        if row.budget == CHOICE_BUDGET and (is_jsonrag or is_standard or is_recipe):
-            workload = document_of[row.question].split("/")[0]
-            group = workload if row.format == "openapi-small" else row.format
-            cells[group, row.kind, row.rung].append(row.every_field is True)
+        workload = document_of[row.question].split("/")[0]
+        group = workload if row.format == "openapi-small" else row.format
+        setting = (RUNGS.index(row.rung), row.chunker or "", row.size or 0, row.k or 0)
+        cells[group, row.kind, row.budget, row.ranking][setting].append(row.every_field is True)
     found = []
-    for (group, kind, rung), ours in cells.items():
-        if rung != "jsonrag":
+    for (group, kind, budget, ranking), settings in cells.items():
+        mine = settings.get((RUNGS.index("jsonrag"), "", 0, 0))
+        rivals = {setting: fmean(each) for setting, each in settings.items() if setting[0] != RUNGS.index("jsonrag")}
+        if mine is None or not rivals:
             continue
-        for rival in ("standard", "recipe"):
-            theirs = cells.get((group, kind, rival))
-            if theirs and fmean(theirs) >= fmean(ours):
-                found.append(
-                    RetrievalLoss(
-                        group=group,
-                        kind=kind,
-                        rung=rival,
-                        questions=len(ours),
-                        jsonrag=fmean(ours),
-                        rival_rate=fmean(theirs),
-                    )
+        best = min(rivals, key=lambda setting: (-rivals[setting], setting))
+        if rivals[best] >= fmean(mine):
+            rung, chunker, size, k = best
+            found.append(
+                RetrievalLoss(
+                    group=group,
+                    kind=kind,
+                    budget=budget,
+                    ranking=ranking,
+                    rung=RUNGS[rung],
+                    chunker=chunker or None,
+                    size=size or None,
+                    k=k or None,
+                    questions=len(mine),
+                    jsonrag=fmean(mine),
+                    rival_rate=rivals[best],
                 )
-    return sorted(found, key=lambda loss: (loss.group, loss.kind, loss.rung))
+            )
+    return sorted(found, key=lambda loss: (loss.group, loss.kind, loss.budget, RANKINGS.index(loss.ranking)))
+
+
+class KindCell(Frozen):
+    """One line of the per-kind retrieval table: a rung at a setting over one format's questions of one kind."""
+
+    format: Format
+    kind: Kind
+    rung: Rung
+    chunker: Chunker | None
+    size: int | None
+    ranking: Ranking
+    budget: int
+    k: int | None
+    questions: int
+    every_field: float
+    fraction: float
+
+
+def kind_cells(rows: Iterable[SweepRow]) -> list[KindCell]:
+    """Every rung and setting with its every-field and fraction means per format and question kind: the breakdown the
+    sweep's own table, which pools the kinds, does not show. A row that could not be built counts as every field missing."""
+    grouped: dict[tuple, list[SweepRow]] = defaultdict(list)
+    for row in rows:
+        grouped[row.format, row.kind, row.rung, row.chunker, row.size, row.ranking, row.budget, row.k].append(row)
+    keys = sorted(
+        grouped,
+        key=lambda k: (
+            (k[0], KINDS.index(k[1]), RUNGS.index(k[2]), k[3] or "", k[4] or 0)
+            + (RANKINGS.index(k[5]), k[6], k[7] or 0)
+        ),
+    )
+    return [
+        KindCell(
+            format=fmt,
+            kind=kind,
+            rung=rung,
+            chunker=chunker,
+            size=size,
+            ranking=ranking,
+            budget=budget,
+            k=k,
+            questions=len(grouped[key]),
+            every_field=fmean(r.every_field is True for r in grouped[key]),
+            fraction=fmean(r.fraction or 0.0 for r in grouped[key]),
+        )
+        for key in keys
+        for fmt, kind, rung, chunker, size, ranking, budget, k in [key]
+    ]
 
 
 class Agreement(Frozen):

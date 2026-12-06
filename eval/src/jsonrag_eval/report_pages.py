@@ -66,7 +66,8 @@ def apply_block(readme: str, block: str) -> str:
 
 
 def summary_page(result: Headline, report: str, loss_counts: tuple[int, int], agreement: float | None) -> str:
-    """The experiment's page in the earlier pages' shape: question, design, result and what it changed."""
+    """The experiment's page in the earlier pages' shape: question, design, result and what it changed. `loss_counts` is
+    (end-to-end cells, retrieval cells): how many cells of each kind a rival matched or beat full jsonrag in."""
     lines = [
         "# Final comparison: does jsonrag beat what you would build yourself?",
         "",

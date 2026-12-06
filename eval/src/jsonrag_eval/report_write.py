@@ -45,6 +45,7 @@ from jsonrag_eval.report_tables import (
     disagreements,
     headline,
     judge_rate,
+    kind_cells,
     losses,
     mean_over_models,
     retrieval_losses,
@@ -149,12 +150,30 @@ def _tables_section(rows: Sequence[SliceRow], sweep_rows: Sequence[SweepRow], ch
     )
     lines += ["### Retrieval sweep, by format, rung and setting (every-field score and fraction)", ""]
     lines += [write_table(tabulate(sweep_rows, choices))]
+    lines += ["### Retrieval sweep, by format, question kind, rung and setting (every-field score and fraction)", ""]
+    lines += table(
+        ["format", "kind", "rung", "chunker", "size", "ranking", "budget", "k", "questions", "every field", "fraction"],
+        [
+            [
+                c.format,
+                c.kind,
+                c.rung,
+                c.chunker or "-",
+                c.size or "-",
+                c.ranking,
+                c.budget,
+                c.k or "-",
+                c.questions,
+                f"{c.every_field:.3f}",
+                f"{c.fraction:.3f}",
+            ]
+            for c in kind_cells(sweep_rows)
+        ],
+    )
     return lines
 
 
-def _loss_sections(
-    rows: Sequence[SliceRow], sweep_rows: Sequence[SweepRow], records: QuestionRecords, choices: Choices
-) -> list[str]:
+def _loss_sections(rows: Sequence[SliceRow], sweep_rows: Sequence[SweepRow], records: QuestionRecords) -> list[str]:
     lines = [
         "## Where we lose",
         "",
@@ -205,17 +224,44 @@ def _loss_sections(
         "### Retrieval sweep",
         "",
         (
-            f"Every format (W-GURU, W-SOC and W-REST apart within OpenAPI small) by question kind where the format's chosen standard "
-            f"pipeline or the recipe pipeline matched or beat full jsonrag on the every-field score at {CHOICE_BUDGET:,} tokens. "
-            "Full jsonrag and the recipe pipeline are read under hybrid ranking, the recipe at the chosen top-k."
+            "Every format (W-GURU, W-SOC and W-REST apart within OpenAPI small) by question kind, budget and ranking where any "
+            "standard pipeline setting (chunker, size, top-k) or any recipe pipeline setting matched or beat full jsonrag on the "
+            "every-field score, full jsonrag read under the same ranking and budget. Each line names the best rival setting."
         ),
         "",
     ]
-    cells = retrieval_losses(sweep_rows, records, choices)
+    cells = retrieval_losses(sweep_rows, records)
     lines += (
         table(
-            ["group", "kind", "rival rung", "questions", "full jsonrag", "rival"],
-            [[c.group, c.kind, c.rung, c.questions, pct(c.jsonrag), pct(c.rival_rate)] for c in cells],
+            [
+                "group",
+                "kind",
+                "budget",
+                "ranking",
+                "rival rung",
+                "chunker",
+                "size",
+                "k",
+                "questions",
+                "full jsonrag",
+                "rival",
+            ],
+            [
+                [
+                    c.group,
+                    c.kind,
+                    c.budget,
+                    c.ranking,
+                    c.rung,
+                    c.chunker or "-",
+                    c.size or "-",
+                    c.k or "-",
+                    c.questions,
+                    pct(c.jsonrag),
+                    pct(c.rival_rate),
+                ]
+                for c in cells
+            ],
         )
         if cells
         else ["Neither matched nor beat full jsonrag in any cell.", ""]
@@ -380,7 +426,7 @@ def write_report(
         ["# The final comparison: jsonrag against standard retrieval", ""],
         _headline_section(rows, headline(rows)),
         _tables_section(rows, sweep_rows, choices),
-        _loss_sections(rows, sweep_rows, records, choices),
+        _loss_sections(rows, sweep_rows, records),
         _points_section(rows),
         _cost_section(rows, records),
         _bonus_section(bonus),
@@ -436,7 +482,7 @@ def main(argv: list[str] | None = None) -> None:
         page = summary_page(
             result,
             relative(report_path, arguments.summary_dir),
-            (len(losses(rows)), len(retrieval_losses(sweep_rows, records, choices))),
+            (len(losses(rows)), len(retrieval_losses(sweep_rows, records))),
             sum(a.agreed for a in graded) / total if total else None,
         )
         (arguments.summary_dir / SUMMARY).write_text(page, encoding="utf-8")
