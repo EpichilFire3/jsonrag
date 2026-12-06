@@ -108,9 +108,7 @@ def test_recipe_the_script_cannot_confirm_gives_no_gold(recipe):
 @pytest.mark.parametrize(
     ("recipe", "expected"),
     [
-        pytest.param(
-            Recipe(op="absent", key="licence"), AbsenceGold(key="licence", state="absent"), id="absent-key"
-        ),
+        pytest.param(Recipe(op="absent", key="licence"), AbsenceGold(key="licence", state="absent"), id="absent-key"),
         pytest.param(Recipe(op="null", key="owner"), AbsenceGold(key="owner", state="null"), id="null-key"),
     ],
 )

@@ -179,7 +179,7 @@ def test_any_model_but_deepseek_flash_is_refused_before_a_call(guarded, model):
     client = StubClient(reply("deep_fact", 1))
 
     with pytest.raises(ValueError, match=r"(?i)model|pinned|only"):
-        write_restricted(client, model,"fhir", "fhir", "deep_fact", NAME, TEXT, 1)
+        write_restricted(client, model, "fhir", "fhir", "deep_fact", NAME, TEXT, 1)
 
     assert client.calls == []
 
