@@ -3,7 +3,14 @@ name = "jsonrag-eval"
 version = "0.1.0"
 description = "Evaluation harness for jsonrag: scoring, data routing, spend control and run records. Never shipped inside jsonrag."
 requires-python = ">=3.12,<3.13"
-dependencies = ["jsonrag"]
+dependencies = [
+    "bm25s>=0.3.16",
+    "jsonrag",
+    "langchain-text-splitters>=1.1.3",
+    "llama-index-core>=0.14",
+    "numpy>=2.5",
+    "tiktoken>=0.14.0",
+]
 
 [tool.uv.sources]
 jsonrag = { workspace = true }
