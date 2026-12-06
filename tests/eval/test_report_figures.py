@@ -8,7 +8,8 @@ format where full jsonrag does not beat both other arms is left off); Failure 32
 answers over all questions of its cell, "ran out of window" and "does not fit the window" their own segments; the
 whole-document arm also rated over the questions that fit); Addendum 1 clarifications 10 (an unreadable judge verdict is
 counted and listed), 12 (end-to-end losses per format, kind and model, ties included, judge grade beside) and 14
-(retrieval losses at the end-to-end budget).
+(retrieval losses: every cell of a group, kind, budget and ranking where any standard or recipe setting matched or beat
+full jsonrag, the best rival setting named); Behaviour 28's full tables also break the retrieval sweep down by kind.
 
 Every expected figure is a literal derived by hand from the rows each test builds (report_fixtures).
 """
@@ -30,7 +31,7 @@ from report_fixtures import (
     slice_row,
     sweep_row,
 )
-from sweep_fixtures import FIRST_PIPELINE, SECOND_PIPELINE, question
+from sweep_fixtures import FIRST_PIPELINE, question
 
 from jsonrag_eval.question_gold import Place, UnitGold
 from jsonrag_eval.question_sets import QuestionRecords
@@ -41,6 +42,7 @@ from jsonrag_eval.report_tables import (
     disagreements,
     headline,
     is_structure_row,
+    kind_cells,
     losses,
     oversize_questions,
     retrieval_losses,
@@ -49,9 +51,11 @@ from jsonrag_eval.report_tables import (
     token_costs,
 )
 from jsonrag_eval.slice_run import FORMATS
-from jsonrag_eval.sweep_choice import Choice, Choices, Setting
 
-# Outcomes and their tallies
+# The standard pipelines' rows carry their pipeline's ranking, so full jsonrag and the recipe pipeline are compared with
+# them under that ranking; the other ranking is any one the first pipeline does not use.
+RANKING = FIRST_PIPELINE.ranking
+OTHER_RANKING = next(name for name in ("keyword", "embedding", "hybrid") if name != RANKING)
 
 
 def test_tally_counts_each_outcome_as_its_own_segment():
@@ -89,9 +93,6 @@ def test_rate_of_a_cell_with_no_questions_is_none():
     assert tally([]).rate is None
 
 
-# Which questions are structure cases
-
-
 def test_oversize_questions_are_the_whole_document_arms_no_fit_questions():
     rows = [
         slice_row("q-big", "whole-document", MODEL_A, NO_FIT),
@@ -117,9 +118,6 @@ def test_oversize_questions_are_the_whole_document_arms_no_fit_questions():
 def test_structure_row_is_a_structure_kind_or_an_oversize_question(kind, oversize, is_structure):
     row = slice_row("q-0", "jsonrag-tools", MODEL_A, R, kind=kind)
     assert is_structure_row(row, oversize) is is_structure
-
-
-# The README headline
 
 
 def test_headline_charts_only_the_format_full_jsonrag_beat_on_structure_cases():
@@ -156,9 +154,6 @@ def test_headline_counts_find_unit_questions_on_an_oversize_document():
 
 def test_bar_chart_is_svg():
     assert "<svg" in bar_chart(headline(charted_and_tied_rows()))
-
-
-# Where we lose, end to end (Addendum 1 clarification 12)
 
 
 def losing_rows():
@@ -201,9 +196,6 @@ def test_loss_carries_the_judge_grade_of_full_jsonrag():
     assert found == [pytest.approx(1 / 3)]
 
 
-# Where we lose, retrieval (Addendum 1 clarification 14)
-
-
 def retrieval_records():
     return QuestionRecords(
         seed=7,
@@ -212,64 +204,114 @@ def retrieval_records():
     )
 
 
-def retrieval_choices():
-    return Choices(
-        choices=(
-            Choice(
-                format=CHARTED, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=1.0, wins=None
-            ),
-        )
-    )
+def sweep_cells():
+    """Four cells of the openapi-small find-unit questions sw-0 and sw-1, each a budget and a ranking.
+
+    8,000 tokens under RANKING: full jsonrag 1 of 2; the first pipeline at top-k 10 0 of 2 (worse), at top-k 5 2 of 2
+    (beats, the best rival), the recipe pipeline at top-k 10 1 of 2 (a tie). 8,000 under OTHER_RANKING: full jsonrag 2
+    of 2, the recipe pipeline 1 of 2 (worse, so the cell is not named). 4,000 under RANKING: full jsonrag 0 of 2, the
+    recipe pipeline 1 of 2 (beats). 4,000 under OTHER_RANKING: full jsonrag 1 of 2, the recipe pipeline 1 of 2 (a tie).
+    """
+    return [
+        sweep_row("sw-0", "jsonrag", RANKING, True),
+        sweep_row("sw-1", "jsonrag", RANKING, False),
+        sweep_row("sw-0", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=10),
+        sweep_row("sw-1", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=10),
+        sweep_row("sw-0", "standard", RANKING, True, pipeline=FIRST_PIPELINE, k=5),
+        sweep_row("sw-1", "standard", RANKING, True, pipeline=FIRST_PIPELINE, k=5),
+        sweep_row("sw-0", "recipe", RANKING, True, k=10),
+        sweep_row("sw-1", "recipe", RANKING, False, k=10),
+        sweep_row("sw-0", "jsonrag", OTHER_RANKING, True),
+        sweep_row("sw-1", "jsonrag", OTHER_RANKING, True),
+        sweep_row("sw-0", "recipe", OTHER_RANKING, True, k=10),
+        sweep_row("sw-1", "recipe", OTHER_RANKING, False, k=10),
+        sweep_row("sw-0", "jsonrag", RANKING, False, budget=4000),
+        sweep_row("sw-1", "jsonrag", RANKING, False, budget=4000),
+        sweep_row("sw-0", "recipe", RANKING, True, k=10, budget=4000),
+        sweep_row("sw-1", "recipe", RANKING, False, k=10, budget=4000),
+        sweep_row("sw-0", "jsonrag", OTHER_RANKING, True, budget=4000),
+        sweep_row("sw-1", "jsonrag", OTHER_RANKING, False, budget=4000),
+        sweep_row("sw-0", "recipe", OTHER_RANKING, False, k=10, budget=4000),
+        sweep_row("sw-1", "recipe", OTHER_RANKING, True, k=10, budget=4000),
+    ]
 
 
-def test_retrieval_loss_compares_the_chosen_settings_at_the_end_to_end_budget():
-    """Full jsonrag hybrid at 8,000 tokens: 1 of 2. The chosen standard pipeline (first pipeline, top-k 10): 0 of 2. The
-    recipe pipeline hybrid at top-k 10: 1 of 2, a tie. Every other setting, ranking, top-k or budget scores otherwise and
-    must not be mixed in."""
-    rows = [
-        sweep_row("sw-0", "jsonrag", "hybrid", True),
-        sweep_row("sw-1", "jsonrag", "hybrid", False),
-        sweep_row("sw-0", "jsonrag", "keyword", False),
-        sweep_row("sw-1", "jsonrag", "keyword", False),
-        sweep_row("sw-0", "jsonrag", "hybrid", False, budget=4000),
-        sweep_row("sw-1", "jsonrag", "hybrid", False, budget=4000),
-        sweep_row("sw-0", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10),
-        sweep_row("sw-1", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10),
-        sweep_row("sw-0", "standard", SECOND_PIPELINE.ranking, True, pipeline=SECOND_PIPELINE, k=10),
-        sweep_row("sw-1", "standard", SECOND_PIPELINE.ranking, True, pipeline=SECOND_PIPELINE, k=10),
-        sweep_row("sw-0", "standard", FIRST_PIPELINE.ranking, True, pipeline=FIRST_PIPELINE, k=5),
-        sweep_row("sw-1", "standard", FIRST_PIPELINE.ranking, True, pipeline=FIRST_PIPELINE, k=5),
-        sweep_row("sw-0", "standard", FIRST_PIPELINE.ranking, True, pipeline=FIRST_PIPELINE, k=10, budget=4000),
-        sweep_row("sw-1", "standard", FIRST_PIPELINE.ranking, True, pipeline=FIRST_PIPELINE, k=10, budget=4000),
-        sweep_row("sw-0", "recipe", "hybrid", True, k=10),
-        sweep_row("sw-1", "recipe", "hybrid", False, k=10),
-        sweep_row("sw-0", "recipe", "keyword", False, k=10),
-        sweep_row("sw-1", "recipe", "keyword", False, k=10),
-        sweep_row("sw-0", "recipe", "hybrid", False, k=5),
-        sweep_row("sw-1", "recipe", "hybrid", False, k=5),
-    ]
-    found = [
-        (loss.rung, loss.kind, loss.questions, loss.jsonrag, loss.rival_rate)
-        for loss in retrieval_losses(rows, retrieval_records(), retrieval_choices())
-    ]
-    assert found == [("recipe", "find_unit", 2, pytest.approx(0.5), pytest.approx(0.5))]
+def test_retrieval_loss_names_every_cell_some_setting_matched_or_beat():
+    found = {
+        (loss.budget, loss.ranking, loss.kind, loss.rung, loss.questions, loss.jsonrag, loss.rival_rate)
+        for loss in retrieval_losses(sweep_cells(), retrieval_records())
+    }
+    assert found == {
+        (8000, RANKING, "find_unit", "standard", 2, 0.5, 1.0),
+        (4000, RANKING, "find_unit", "recipe", 2, 0.0, 0.5),
+        (4000, OTHER_RANKING, "find_unit", "recipe", 2, 0.5, 0.5),
+    }
+
+
+def test_retrieval_loss_states_the_best_rival_setting_of_its_cell():
+    found = {
+        (loss.budget, loss.ranking): (loss.rung, loss.chunker, loss.size, loss.k)
+        for loss in retrieval_losses(sweep_cells(), retrieval_records())
+    }
+    assert found == {
+        (8000, RANKING): ("standard", FIRST_PIPELINE.chunker, FIRST_PIPELINE.size, 5),
+        (4000, RANKING): ("recipe", None, None, 10),
+        (4000, OTHER_RANKING): ("recipe", None, None, 10),
+    }
 
 
 def test_retrieval_rung_that_could_not_be_built_counts_as_every_field_missing():
     rows = [
-        sweep_row("sw-0", "jsonrag", "hybrid", None, note="derive failed"),
-        sweep_row("sw-1", "jsonrag", "hybrid", None, note="derive failed"),
-        sweep_row("sw-0", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10),
-        sweep_row("sw-1", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10),
+        sweep_row("sw-0", "jsonrag", RANKING, None, note="derive failed"),
+        sweep_row("sw-1", "jsonrag", RANKING, None, note="derive failed"),
+        sweep_row("sw-0", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=10),
+        sweep_row("sw-1", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=10),
     ]
-    found = [
-        (loss.rung, loss.jsonrag, loss.rival_rate)
-        for loss in retrieval_losses(rows, retrieval_records(), retrieval_choices())
-    ]
+    found = [(loss.rung, loss.jsonrag, loss.rival_rate) for loss in retrieval_losses(rows, retrieval_records())]
     assert found == [("standard", pytest.approx(0.0), pytest.approx(0.0))]
 
 
-# Script and judge agreement (Behaviour 27, Addendum 1 clarification 10)
+def test_kind_cells_give_the_means_of_each_format_kind_and_setting():
+    """The first pipeline at top-k 10: find-unit sw-0 every field (fraction 1.0) and sw-1 not (0.5), means 0.5 and
+    0.75; deep-fact sd-0 and sd-1 every field, means 1.0 and 1.0 (pooled over both kinds the means would be 0.75 and
+    0.875). At top-k 5: find-unit sw-0 alone, not every field (0.0)."""
+    chunker, size = FIRST_PIPELINE.chunker, FIRST_PIPELINE.size
+    rows = [
+        sweep_row("sw-0", "standard", RANKING, True, pipeline=FIRST_PIPELINE, k=10, fraction=1.0),
+        sweep_row("sw-1", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=10, fraction=0.5),
+        sweep_row("sd-0", "standard", RANKING, True, pipeline=FIRST_PIPELINE, k=10, kind="deep_fact"),
+        sweep_row("sd-1", "standard", RANKING, True, pipeline=FIRST_PIPELINE, k=10, kind="deep_fact"),
+        sweep_row("sw-0", "standard", RANKING, False, pipeline=FIRST_PIPELINE, k=5, fraction=0.0),
+    ]
+    found = {
+        (
+            entry.format,
+            entry.kind,
+            entry.rung,
+            entry.chunker,
+            entry.size,
+            entry.ranking,
+            entry.budget,
+            entry.k,
+            entry.questions,
+            entry.every_field,
+            entry.fraction,
+        )
+        for entry in kind_cells(rows)
+    }
+    assert found == {
+        (CHARTED, "find_unit", "standard", chunker, size, RANKING, 8000, 10, 2, 0.5, 0.75),
+        (CHARTED, "deep_fact", "standard", chunker, size, RANKING, 8000, 10, 2, 1.0, 1.0),
+        (CHARTED, "find_unit", "standard", chunker, size, RANKING, 8000, 5, 1, 0.0, 0.0),
+    }
+
+
+def test_kind_cell_counts_a_row_that_could_not_be_built_as_every_field_missing():
+    rows = [
+        sweep_row("sw-0", "jsonrag", RANKING, None, note="derive failed"),
+        sweep_row("sw-1", "jsonrag", RANKING, True),
+    ]
+    assert [(entry.rung, entry.questions, entry.every_field) for entry in kind_cells(rows)] == [("jsonrag", 2, 0.5)]
 
 
 def graded_rows():
@@ -293,9 +335,6 @@ def test_agreement_counts_replies_whose_grades_match_per_format():
 
 def test_disagreements_are_the_replies_whose_grades_differ():
     assert {row.question for row in disagreements(graded_rows())} == {"judge-says-wrong", "judge-unreadable"}
-
-
-# The per-question cost of pasting an oversize document
 
 
 OVERSIZE = "w-guru/oversize.json"
@@ -327,9 +366,6 @@ def test_token_cost_averages_the_pasting_cost_over_an_oversize_documents_questio
     ]
     found = [(cost.document, cost.questions, cost.tokens) for cost in token_costs(rows, costed_records())]
     assert found == [(OVERSIZE, 2, 145_000)]
-
-
-# The accuracy-against-tokens scatter
 
 
 def test_scatter_point_is_the_script_rate_averaged_over_models_over_all_questions():

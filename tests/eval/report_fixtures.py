@@ -108,12 +108,27 @@ def charted_and_tied_rows():
     ]
 
 
-def sweep_row(question_id, rung, ranking, every_field, *, pipeline=None, k=None, budget=END_TO_END_BUDGET, note=None):
-    """One held-out retrieval row of an openapi-small find-unit question; every_field None is a rung not built."""
+def sweep_row(
+    question_id,
+    rung,
+    ranking,
+    every_field,
+    *,
+    pipeline=None,
+    k=None,
+    budget=END_TO_END_BUDGET,
+    note=None,
+    kind="find_unit",
+    fraction=None,
+):
+    """One held-out retrieval row of an openapi-small question, find-unit unless `kind` says otherwise; every_field None
+    is a rung not built. The fraction is the every-field score as a float unless `fraction` gives one."""
+    if fraction is None and every_field is not None:
+        fraction = float(every_field)
     return SweepRow(
         question=question_id,
         format=CHARTED,
-        kind="find_unit",
+        kind=kind,
         split="held_out",
         rung=rung,
         chunker=None if pipeline is None else pipeline.chunker,
@@ -122,7 +137,7 @@ def sweep_row(question_id, rung, ranking, every_field, *, pipeline=None, k=None,
         budget=budget,
         k=k,
         every_field=every_field,
-        fraction=None if every_field is None else float(every_field),
+        fraction=fraction,
         note=note,
     )
 
@@ -131,7 +146,9 @@ def choices_for_every_format():
     """The first standard pipeline at top-k 10, chosen for every slice format."""
     return Choices(
         choices=tuple(
-            Choice(format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=1.0, wins=None)
+            Choice(
+                format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=1.0, wins=None
+            )
             for fmt in FORMATS
         )
     )

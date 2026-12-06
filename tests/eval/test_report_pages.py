@@ -17,6 +17,7 @@ import re
 
 import pytest
 from report_fixtures import (
+    CHARTED,
     MODEL_A,
     MODEL_B,
     NO_FIT,
@@ -34,6 +35,7 @@ from report_fixtures import (
 )
 from sweep_fixtures import FIRST_PIPELINE
 
+from jsonrag_eval.report_charts import pct
 from jsonrag_eval.report_pages import (
     BLOCK_END,
     BLOCK_START,
@@ -43,7 +45,7 @@ from jsonrag_eval.report_pages import (
     readme_block,
     summary_page,
 )
-from jsonrag_eval.report_tables import headline
+from jsonrag_eval.report_tables import headline, kind_cells
 from jsonrag_eval.report_write import Change, main, write_report
 from jsonrag_eval.unseen_formats import DocumentOutcome, OutOfTheBox
 
@@ -91,6 +93,8 @@ def report_sweep_rows():
         sweep_row("sw-1", "standard", FIRST_PIPELINE.ranking, True, pipeline=FIRST_PIPELINE, k=10),
         sweep_row("sw-0", "recipe", "hybrid", True, k=10),
         sweep_row("sw-1", "recipe", "hybrid", False, k=10),
+        sweep_row("sd-0", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10, kind="deep_fact"),
+        sweep_row("sd-1", "standard", FIRST_PIPELINE.ranking, False, pipeline=FIRST_PIPELINE, k=10, kind="deep_fact"),
     ]
 
 
@@ -124,9 +128,6 @@ def report():
 @pytest.fixture
 def result():
     return headline(report_rows())
-
-
-# The full report
 
 
 def test_report_has_a_where_we_lose_section(report):
@@ -177,7 +178,21 @@ def test_report_refuses_a_tuning_row():
         write_report(records_for(rows), choices_for_every_format(), report_sweep_rows(), rows)
 
 
-# The README headline
+def test_report_holds_a_retrieval_row_per_format_and_kind(report):
+    cells = kind_cells(report_sweep_rows())
+    assert {(entry.format, entry.kind) for entry in cells} == {(CHARTED, "find_unit"), (CHARTED, "deep_fact")}
+    lines = report.splitlines()
+    missing = [
+        (entry.format, entry.kind, entry.rung)
+        for entry in cells
+        if not any(
+            entry.format in line
+            and (entry.kind in line or entry.kind.replace("_", " ") in line)
+            and pct(entry.every_field) in line
+            for line in lines
+        )
+    ]
+    assert missing == []
 
 
 def test_readme_block_links_the_report(result):
@@ -227,9 +242,6 @@ def test_apply_block_appends_the_block_when_the_readme_has_none():
     assert [text.startswith("# jsonrag\n\nIntro."), text.rstrip().endswith(NEW_BLOCK)] == [True, True]
 
 
-# The summary page and its index row
-
-
 INDEX = (
     "# Experiments\n\nEach experiment's summary page.\n\n"
     "| Experiment | Question | Result |\n| --- | --- | --- |\n"
@@ -262,9 +274,6 @@ def test_index_that_has_the_row_is_unchanged():
 
 def test_summary_page_links_the_report(result):
     assert REPORT_LINK in summary_page(result, REPORT_LINK, (2, 1), 0.5)
-
-
-# The writer's command
 
 
 def write_inputs(directory, rows):
