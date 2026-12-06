@@ -98,7 +98,9 @@ def ranked(*tokens):
 @pytest.mark.parametrize(
     ("pieces", "k", "budget", "expected"),
     [
-        pytest.param(ranked(100, 100, 100, 100, 100, 100), 5, 8000, ["p1", "p2", "p3", "p4", "p5"], id="k-reached-first"),
+        pytest.param(
+            ranked(100, 100, 100, 100, 100, 100), 5, 8000, ["p1", "p2", "p3", "p4", "p5"], id="k-reached-first"
+        ),
         pytest.param(ranked(100, 100, 100, 100, 100), 5, 8000, ["p1", "p2", "p3", "p4", "p5"], id="exactly-k-pieces"),
         pytest.param(ranked(900, 900, 900), 20, 2000, ["p1", "p2"], id="budget-reached-first"),
         pytest.param(ranked(1000, 1000, 1), 20, 2000, ["p1", "p2"], id="pieces-filling-the-budget-exactly"),

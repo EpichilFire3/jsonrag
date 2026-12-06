@@ -62,7 +62,9 @@ def failing_sweeper(tmp_path, hash_embedder, no_hosted_endpoint):
 
 def test_standard_pipeline_scores_every_chunker_size_ranking_budget_and_top_k_once(sweeper):
     rows = list(sweeper.rows(question("q-unit"), FULL_SELECTION))
-    settings = [(row.chunker, row.size, row.ranking, row.budget, row.k) for row in rows if rung_shape(row) == "standard"]
+    settings = [
+        (row.chunker, row.size, row.ranking, row.budget, row.k) for row in rows if rung_shape(row) == "standard"
+    ]
     assert (len(settings), len(set(settings))) == (216, 216)
 
 
@@ -141,7 +143,9 @@ def test_question_with_field_gold_gets_a_row_for_every_setting_of_every_rung(swe
             id="null-key",
         ),
         pytest.param(
-            question("q-benchmark", fmt="fhir", kind="deep_fact", document=PATIENT, gold=BenchmarkGold(answer="72 bpm")),
+            question(
+                "q-benchmark", fmt="fhir", kind="deep_fact", document=PATIENT, gold=BenchmarkGold(answer="72 bpm")
+            ),
             id="fhir-benchmark-answer-without-a-field-pointer",
         ),
     ],

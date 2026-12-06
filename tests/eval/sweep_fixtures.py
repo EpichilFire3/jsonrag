@@ -72,7 +72,9 @@ DOCUMENTS = {CERTS: CERTS_DOCUMENT, PATIENT: PATIENT_DOCUMENT, HARBOUR: HARBOUR_
 UNIT_GOLD = UnitGold(places=(Place(document=CERTS, pointer=ROTATION_POINTER),))
 FIELD_GOLD = FieldGold(places=(Place(document=CERTS, pointer=OPERATION_ID_POINTER),), answer="rotateCertificate")
 HARBOUR_GOLD = UnitGold(places=(Place(document=HARBOUR, pointer="/features/0"),))
-PATIENT_GOLD = FieldGold(places=(Place(document=PATIENT, pointer="/entry/0/resource/name/0/family"),), answer=PATIENT_MARKER)
+PATIENT_GOLD = FieldGold(
+    places=(Place(document=PATIENT, pointer="/entry/0/resource/name/0/family"),), answer=PATIENT_MARKER
+)
 
 PIPELINES = tuple(STANDARD_PIPELINES)
 FIRST_PIPELINE = PIPELINES[0]

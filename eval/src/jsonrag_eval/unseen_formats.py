@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from jsonrag.contracts import Frozen
 from jsonrag.derive import write_mapping
-from jsonrag.mapping import load_mapping
+from jsonrag.mapping import Mapping, load_mapping
 from jsonrag_eval.fhir_transfer import StubEmbedder
 from jsonrag_eval.queries import CORPUS
 from jsonrag_eval.scripted_questions import make_class
@@ -84,6 +84,14 @@ def _message(error: Exception) -> str:
     return f"{type(error).__name__}: {error}"
 
 
+def derive_mapping(metaschema: Path, documents: Sequence[Path], mapping_file: Path) -> Mapping:
+    """The mapping the derive command writes from the metaschema and the documents, loaded back as written. The command
+    prints its candidates, which nothing here keeps."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        write_mapping(str(metaschema), documents, mapping_file)
+    return load_mapping(mapping_file)
+
+
 def derive_and_build(unseen: UnseenFormat, sources: Sequence[UnseenSource], work: Path) -> OutOfTheBox:
     """Derive one mapping from the format's documents with the derive command, then build a retriever on each document
     with the mapping as written. Every failure is the result, with its message."""
@@ -92,9 +100,7 @@ def derive_and_build(unseen: UnseenFormat, sources: Sequence[UnseenSource], work
     documents = [source.file for source in own if source.role == "document"]
     mapping_file = work / f"{unseen}.mapping.json"
     try:
-        with contextlib.redirect_stdout(io.StringIO()):  # the command prints its candidates; the result keeps none
-            write_mapping(str(metaschema), documents, mapping_file)
-        mapping = load_mapping(mapping_file)
+        mapping = derive_mapping(metaschema, documents, mapping_file)
     except Exception as error:  # noqa: BLE001  any derive failure is the format's result, with its message
         return OutOfTheBox(format=unseen, is_success=False, stage="derive", message=_message(error))
     try:

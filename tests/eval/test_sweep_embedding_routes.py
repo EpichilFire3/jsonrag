@@ -68,7 +68,9 @@ def test_document_data_class_follows_its_source(document, data_class):
     assert data_class_of(document) == data_class
 
 
-def test_restricted_document_texts_are_listed_only_under_the_restricted_class(tmp_path, hash_embedder, no_hosted_endpoint):
+def test_restricted_document_texts_are_listed_only_under_the_restricted_class(
+    tmp_path, hash_embedder, no_hosted_endpoint
+):
     sweeper = build_sweeper(tmp_path, hash_embedder)
     questions = [
         question("q-cert"),
@@ -110,7 +112,9 @@ def fake_cli(root):
     return (sys.executable, str(FAKE_KAGGLE_CLI), str(root))
 
 
-def test_restricted_kaggle_fill_is_refused_before_anything_reaches_kaggle(bge_small, kaggle, tmp_path, no_hosted_endpoint):
+def test_restricted_kaggle_fill_is_refused_before_anything_reaches_kaggle(
+    bge_small, kaggle, tmp_path, no_hosted_endpoint
+):
     filler = kaggle_filler(bge_small, "restricted", FILL_NAME, tmp_path / "fill", cli=fake_cli(kaggle))
     with pytest.raises(RoutingError):
         filler.upload(RESTRICTED_TEXTS, "document")
@@ -152,7 +156,11 @@ def choice(fmt, pipeline, k):
 
 
 CHOICES = Choices(
-    choices=(choice("crd", FIRST_PIPELINE, 10), choice("geojson", SECOND_PIPELINE, 5), choice("fhir", THIRD_PIPELINE, 20))
+    choices=(
+        choice("crd", FIRST_PIPELINE, 10),
+        choice("geojson", SECOND_PIPELINE, 5),
+        choice("fhir", THIRD_PIPELINE, 20),
+    )
 )
 
 

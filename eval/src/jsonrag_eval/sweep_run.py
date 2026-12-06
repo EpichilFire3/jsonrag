@@ -23,7 +23,6 @@ from typing import get_args
 
 from pydantic import JsonValue
 
-from jsonrag.derive import write_mapping
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.known_retrievers import (
     CycloneDX15Retriever,
@@ -33,7 +32,6 @@ from jsonrag.known_retrievers import (
     SARIF210Retriever,
 )
 from jsonrag.local_embedder import LocalEmbedder, default_embedder
-from jsonrag.mapping import load_mapping
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
@@ -56,7 +54,7 @@ from jsonrag_eval.sweep_embedding import (
     texts_by_class,
 )
 from jsonrag_eval.sweep_rungs import RungUnavailable
-from jsonrag_eval.unseen_formats import UnseenFormat, read_sources
+from jsonrag_eval.unseen_formats import UnseenFormat, derive_mapping, read_sources
 
 SCRATCH_LABEL = "scratch"
 
@@ -121,8 +119,7 @@ class Classes:
         documents = [source.file for source in own if source.role == "document"]
         mapping_file = self._work / f"{unseen}.mapping.json"
         try:
-            write_mapping(str(metaschema), documents, mapping_file)
-            return make_class(metaschema, load_mapping(mapping_file))
+            return make_class(metaschema, derive_mapping(metaschema, documents, mapping_file))
         except Exception as error:  # noqa: BLE001  any derive or build failure is the format's result, with its message
             return RungUnavailable(f"{type(error).__name__}: {error}")
 
