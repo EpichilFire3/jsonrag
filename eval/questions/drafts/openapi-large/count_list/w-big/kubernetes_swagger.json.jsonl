@@ -1,0 +1,13 @@
+{"text": "How many paths does the Kubernetes API describe?", "op": "count", "paths": ["$.paths[*]"]}
+{"text": "How many operations use GET?", "op": "count", "paths": ["$.paths[*].get"]}
+{"text": "How many operations use POST?", "op": "count", "paths": ["$.paths[*].post"]}
+{"text": "How many operations use PUT?", "op": "count", "paths": ["$.paths[*].put"]}
+{"text": "How many operations use PATCH?", "op": "count", "paths": ["$.paths[*].patch"]}
+{"text": "How many operations use DELETE?", "op": "count", "paths": ["$.paths[*].delete"]}
+{"text": "How many operations use HEAD?", "op": "count", "paths": ["$.paths[*].head"]}
+{"text": "Which operation ids belong to the HEAD operations?", "op": "list", "paths": ["$.paths[*].head.operationId"]}
+{"text": "How many type definitions does the document hold?", "op": "count", "paths": ["$.definitions[*]"]}
+{"text": "How many shared parameters does the document define?", "op": "count", "paths": ["$.parameters[*]"]}
+{"text": "How many operations are tagged core_v1?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'core_v1']"]}
+{"text": "How many operations are tagged apps_v1?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'apps_v1']"]}
+{"text": "How many operations can respond with 401?", "op": "count", "paths": ["$.paths[*][*].responses['401']"]}

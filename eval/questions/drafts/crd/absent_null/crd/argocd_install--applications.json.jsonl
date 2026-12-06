@@ -1,0 +1,15 @@
+{"text": "What conversion strategy does the Application definition use between versions?", "op": "absent", "key": "conversion"}
+{"text": "Which webhook handles conversion of Application resources?", "op": "absent", "key": "webhook"}
+{"text": "Which CA bundle does the definition carry?", "op": "absent", "key": "caBundle"}
+{"text": "Which selectable fields does the Application definition expose?", "op": "absent", "key": "selectableFields"}
+{"text": "Which version of Application is deprecated?", "op": "absent", "key": "deprecated"}
+{"text": "What deprecation warning is shown to users of Application?", "op": "absent", "key": "deprecationWarning"}
+{"text": "Does the definition preserve unknown fields at the top level?", "op": "absent", "key": "preserveUnknownFields"}
+{"text": "Which validation block does the definition carry?", "op": "absent", "key": "validation"}
+{"text": "Which categories is the Application resource listed under?", "op": "absent", "key": "categories"}
+{"text": "Which field has a CEL validation rule?", "op": "absent", "key": "x-kubernetes-validations"}
+{"text": "Which field is a nullable one?", "op": "absent", "key": "nullable"}
+{"text": "Which field is an alternative among oneOf choices?", "op": "absent", "key": "oneOf"}
+{"text": "Which field combines schemas with allOf?", "op": "absent", "key": "allOf"}
+{"text": "Which field has a pattern restriction on its value?", "op": "absent", "key": "pattern"}
+{"text": "Which field has a minimum value?", "op": "absent", "key": "minimum"}

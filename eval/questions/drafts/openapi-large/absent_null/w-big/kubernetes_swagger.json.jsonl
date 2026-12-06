@@ -1,0 +1,13 @@
+{"text": "Which OpenAPI version does the Kubernetes document declare?", "op": "absent", "key": "openapi"}
+{"text": "What does the components section of the Kubernetes document contain?", "op": "absent", "key": "components"}
+{"text": "Which servers does the Kubernetes API list?", "op": "absent", "key": "servers"}
+{"text": "Does the Kubernetes document declare webhooks?", "op": "absent", "key": "webhooks"}
+{"text": "Which Kubernetes operation defines callbacks?", "op": "absent", "key": "callbacks"}
+{"text": "Which host does the Kubernetes document name?", "op": "absent", "key": "host"}
+{"text": "What is the base path of the Kubernetes API in the document?", "op": "absent", "key": "basePath"}
+{"text": "Which operation of the Kubernetes API takes a request body object?", "op": "absent", "key": "requestBody"}
+{"text": "Which definition marks a property as nullable?", "op": "absent", "key": "nullable"}
+{"text": "Which definition uses a discriminator?", "op": "absent", "key": "discriminator"}
+{"text": "What is the OpenID Connect URL for Kubernetes?", "op": "absent", "key": "openIdConnectUrl"}
+{"text": "What is the OAuth token URL in the Kubernetes document?", "op": "absent", "key": "tokenUrl"}
+{"text": "Where are the OAuth flows of Kubernetes described?", "op": "absent", "key": "flows"}

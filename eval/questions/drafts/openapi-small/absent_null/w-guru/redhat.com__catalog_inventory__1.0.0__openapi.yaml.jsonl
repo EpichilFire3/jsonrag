@@ -1,0 +1,20 @@
+{"text": "Does the Catalog Inventory API declare any webhooks?", "op": "absent", "key": "webhooks"}
+{"text": "Does any operation define callbacks?", "op": "absent", "key": "callbacks"}
+{"text": "Which schema uses a discriminator to pick between subtypes?", "op": "absent", "key": "discriminator"}
+{"text": "Is there any XML serialisation hint on a schema?", "op": "absent", "key": "xml"}
+{"text": "Does any example point to an external value?", "op": "absent", "key": "externalValue"}
+{"text": "Which schema is defined by combining others with allOf?", "op": "absent", "key": "allOf"}
+{"text": "Which schema accepts one of several alternatives through anyOf?", "op": "absent", "key": "anyOf"}
+{"text": "Where are the OAuth flows of the API configured?", "op": "absent", "key": "flows"}
+{"text": "What token URL does the API use for authorisation?", "op": "absent", "key": "tokenUrl"}
+{"text": "What are the terms of service of the API?", "op": "absent", "key": "termsOfService"}
+{"text": "Which response declares links to follow-up operations?", "op": "absent", "key": "links"}
+{"text": "Which operation is marked as deprecated?", "op": "absent", "key": "deprecated"}
+{"text": "Which schema restricts values with a pattern regex?", "op": "absent", "key": "pattern"}
+{"text": "Which property is limited by a maxLength?", "op": "absent", "key": "maxLength"}
+{"text": "Which number must be a multiple of something?", "op": "absent", "key": "multipleOf"}
+{"text": "Which schema requires its array items to be unique?", "op": "absent", "key": "uniqueItems"}
+{"text": "Which parameter allows reserved characters?", "op": "absent", "key": "allowReserved"}
+{"text": "Which parameter permits an empty value?", "op": "absent", "key": "allowEmptyValue"}
+{"text": "Which property is marked write-only?", "op": "absent", "key": "writeOnly"}
+{"text": "Which operation uses the TRACE method?", "op": "absent", "key": "trace"}

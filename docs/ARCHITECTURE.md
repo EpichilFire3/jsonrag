@@ -131,8 +131,21 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only); `schemas/` the
-  manifest's exported JSON Schema.
+  file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's two unseen
+  formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
+  and sha256-checks into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
+  and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
+  (field pointers and answers, or the one unit's pointer, from JSONPath recipes, and the check over every key and value that a key is absent or
+  null); `computed_gold` the gold of the computed-answer questions for SBOM, SARIF and CRD documents (a copy of
+  `tests/retriever/computed_answer_gold.py`, computed from the raw files without the product) and `scripted_export` those
+  questions as candidate rows, with the documents they are asked of written under the corpus data directory;
+  `question_sets` the final comparison's question records (the five kinds, the stored, scripted and
+  FHIR-AgentBench sources as candidates, the drop of what no script confirms, the 70/30 split by kind with the held-out
+  share rounded up, the per-kind minimums); `question_writing` the writer briefs and the
+  one paid path, DeepSeek V4.1 Flash on its pinned provider for restricted documents, behind an injected client;
+  `question_drafts` the loader of the hand-written open-data question drafts in `eval/questions/drafts/` (one JSON-line
+  file per format, kind and document: a question, an operation and JSONPaths, never the answer, which the gold scripts
+  compute), as candidates the build confirms or drops; `schemas/` the manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
@@ -398,8 +411,8 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment
   plan (`experiments.md`), the matrix and claim ledger with a dated re-check appended, the plan with a status header and status lines, `core-benchmark.md`, the benchmark
   script's report of 2026-12-02, and `measurements.md`, the re-measurement of 2026-12-06.
-- `eval/corpus/`: pinned sources (`sources.lock.json`), the
-  fetch, build and verify scripts, `SHA256SUMS`, and the annotations
+- `eval/corpus/`: pinned sources (`sources.lock.json`, and `unseen_sources.lock.json` for the two unseen formats), the
+  fetch, build and verify scripts (`fetch_unseen.py` for the unseen formats), `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; CC BY 4.0,
   third-party notices in `annotations/NOTICE`). The built
   corpus goes to `eval/corpus/data/`, which is gitignored.
@@ -433,7 +446,7 @@ Face download on first use) and reads and writes the shared embedding
 cache (`~/.cache/jsonrag/embeddings` by default). The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the benchmark script, the corpus scripts
-`eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
+`eval/corpus/fetch.py`, `build.py`, `verify.py` and `fetch_unseen.py`, run with `uv run`
 (each declares its dependencies inline), and each experiment's
 harness, whose commands are in its `harness/README.md`. The GPU cache
 filler drives the Kaggle CLI through `uvx`, with `KAGGLE_API_TOKEN` taken

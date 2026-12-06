@@ -1,0 +1,15 @@
+{"text": "How is requesting an app key summarised, and how is requesting an auth key?", "op": "value", "paths": ["$.paths['/appkey'].post.summary", "$.paths['/authkey'].get.summary"]}
+{"text": "What does deactivating an auth key do, and what does compromising one do?", "op": "value", "paths": ["$.paths['/authkey'].put.summary", "$.paths['/authkey'].patch.summary"]}
+{"text": "What does reading the allowance return, and what does adding to it do?", "op": "value", "paths": ["$.paths['/kkid/allowance'].get.summary", "$.paths['/kkid/allowance'].post.summary"]}
+{"text": "How is deleting a chore summarised, and how is updating one?", "op": "value", "paths": ["$.paths['/kkid/chorelist'].delete.summary", "$.paths['/kkid/chorelist'].put.summary"]}
+{"text": "What is the operation id for reading the wishlist, and for adding to it?", "op": "value", "paths": ["$.paths['/kkid/wishlist'].get.operationId", "$.paths['/kkid/wishlist'].post.operationId"]}
+{"text": "How is listing users summarised, and how is deleting a user?", "op": "value", "paths": ["$.paths['/kkid/userlist'].get.summary", "$.paths['/kkid/userlist'].delete.summary"]}
+{"text": "What does getting the user info do, and what does adding a master user do?", "op": "value", "paths": ["$.paths['/kkid/user'].get.summary", "$.paths['/kkid/masteruser'].post.summary"]}
+{"text": "How is creating a share link summarised, and how is the push notification call?", "op": "value", "paths": ["$.paths['/kkid/share'].get.summary", "$.paths['/kkid/apns'].post.summary"]}
+{"text": "What does the OTP check do, and what does the authentication login do?", "op": "value", "paths": ["$.paths['/authentication/verifyotp'].get.summary", "$.paths['/authentication/authkey'].get.summary"]}
+{"text": "How is deactivating an app key under authentication summarised, and at the root?", "op": "value", "paths": ["$.paths['/authentication/appkey'].put.summary", "$.paths['/appkey'].put.summary"]}
+{"text": "What is the operation id for deleting a wishlist item, and how is updating one summarised?", "op": "value", "paths": ["$.paths['/kkid/wishlist'].delete.operationId", "$.paths['/kkid/wishlist'].put.summary"]}
+{"text": "How is adding a child user summarised, and how is updating a user?", "op": "value", "paths": ["$.paths['/kkid/userlist'].post.summary", "$.paths['/kkid/userlist'].put.summary"]}
+{"text": "What are the operation ids for listing chores and for adding a chore?", "op": "value", "paths": ["$.paths['/kkid/chorelist'].get.operationId", "$.paths['/kkid/chorelist'].post.operationId"]}
+{"text": "What operation id does the root login call have, and what does the root authkey post have?", "op": "value", "paths": ["$.paths['/authkey'].get.operationId", "$.paths['/authkey'].post.operationId"]}
+{"text": "Which operation id compromises an authentication auth key, and which one deactivates it?", "op": "value", "paths": ["$.paths['/authentication/authkey'].patch.operationId", "$.paths['/authentication/authkey'].put.operationId"]}

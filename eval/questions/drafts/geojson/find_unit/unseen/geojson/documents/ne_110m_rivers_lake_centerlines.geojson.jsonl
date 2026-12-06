@@ -1,0 +1,10 @@
+{"text": "Show me the whole feature record for the Nile.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Nile']"]}
+{"text": "Which feature entry is the Mississippi river, in full?", "op": "unit", "paths": ["$.features[?@.properties.name == 'Mississippi']"]}
+{"text": "Find the feature that describes the Lena river.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Lena']"]}
+{"text": "I need the whole feature that is the Congo river.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Congo']"]}
+{"text": "Give me the feature entry for the Amazon, which the data names Amazonas.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Amazonas']"]}
+{"text": "Which feature is the Mekong river? Show it complete.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Mekong']"]}
+{"text": "Show the whole feature of the Danube, listed under its German name Donau.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Donau']"]}
+{"text": "Which feature in the collection is the Ob river?", "op": "unit", "paths": ["$.features[?@.properties.name == 'Ob']"]}
+{"text": "Give me the complete feature that stands for the Peace river.", "op": "unit", "paths": ["$.features[?@.properties.name == 'Peace']"]}
+{"text": "What is the line geometry drawn for the Brahmaputra, as one geometry object?", "op": "unit", "paths": ["$.features[?@.properties.name == 'Brahmaputra'].geometry"]}

@@ -1,0 +1,9 @@
+{"text": "What kind is Prometheus, and what group is it in?", "op": "value", "paths": ["$.spec.names.kind", "$.spec.group"]}
+{"text": "What is the plural of Prometheus, and what is its scope?", "op": "value", "paths": ["$.spec.names.plural", "$.spec.scope"]}
+{"text": "What is the definition's name and the first version of Prometheus?", "op": "value", "paths": ["$.metadata.name", "$.spec.versions[0].name"]}
+{"text": "What group and what short name does Prometheus have?", "op": "value", "paths": ["$.spec.group", "$.spec.names.shortNames[0]"]}
+{"text": "What is the scope, and what is the kind of Prometheus?", "op": "value", "paths": ["$.spec.scope", "$.spec.names.kind"]}
+{"text": "What is the singular name, and the group of Prometheus?", "op": "value", "paths": ["$.spec.names.singular", "$.spec.group"]}
+{"text": "What is the metadata name, and the plural of Prometheus?", "op": "value", "paths": ["$.metadata.name", "$.spec.names.plural"]}
+{"text": "What is the first short name, and the list kind of Prometheus?", "op": "value", "paths": ["$.spec.names.shortNames[0]", "$.spec.names.listKind"]}
+{"text": "What is the first version, and the scope of Prometheus?", "op": "value", "paths": ["$.spec.versions[0].name", "$.spec.scope"]}

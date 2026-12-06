@@ -1,0 +1,21 @@
+{"text": "Which version is body-parser, and which version is bytes?", "op": "value", "paths": ["$.components[0].version", "$.components[1].version"]}
+{"text": "What license does body-parser have, and what does content-type have?", "op": "value", "paths": ["$.components[0].licenses[0].license.id", "$.components[2].licenses[0].license.id"]}
+{"text": "How is debug described, and how is body-parser described?", "op": "value", "paths": ["$.components[3].description", "$.components[0].description"]}
+{"text": "Which version is the application, and which version is its dependency body-parser?", "op": "value", "paths": ["$.metadata.component.version", "$.components[0].version"]}
+{"text": "What does the SBOM's tool vendor name, and what package URL does debug have?", "op": "value", "paths": ["$.metadata.tools[0].vendor", "$.components[3].purl"]}
+{"text": "What is the application's license, and what is the license of archive-type?", "op": "value", "paths": ["$.metadata.component.licenses[0].license.id", "$.components[200].licenses[0].license.id"]}
+{"text": "What is the version of file-type, and of archive-type?", "op": "value", "paths": ["$.components[201].version", "$.components[200].version"]}
+{"text": "What are the descriptions of bytes and of content-type?", "op": "value", "paths": ["$.components[1].description", "$.components[2].description"]}
+{"text": "What is the package URL of body-parser, and of bytes?", "op": "value", "paths": ["$.components[0].purl", "$.components[1].purl"]}
+{"text": "Which spec version does the SBOM use, and which version is the generating tool?", "op": "value", "paths": ["$.specVersion", "$.metadata.tools[0].version"]}
+{"text": "What is the application's name, and the website of content-type?", "op": "value", "paths": ["$.metadata.component.name", "$.components[2].externalReferences[0].url"]}
+{"text": "What hash algorithm does debug use, and what hash algorithm does bytes use?", "op": "value", "paths": ["$.components[3].hashes[0].alg", "$.components[1].hashes[0].alg"]}
+{"text": "What is the application's description, and what is the description of file-type?", "op": "value", "paths": ["$.metadata.component.description", "$.components[201].description"]}
+{"text": "What is the first hash of body-parser, and the first hash of debug?", "op": "value", "paths": ["$.components[0].hashes[0].content", "$.components[3].hashes[0].content"]}
+{"text": "What is the SBOM's serial number, and when was it made?", "op": "value", "paths": ["$.serialNumber", "$.metadata.timestamp"]}
+{"text": "What is the version of content-type, and of debug?", "op": "value", "paths": ["$.components[2].version", "$.components[3].version"]}
+{"text": "What is the website of bytes, and of body-parser?", "op": "value", "paths": ["$.components[1].externalReferences[0].url", "$.components[0].externalReferences[0].url"]}
+{"text": "Which license does file-type have, and which does bytes have?", "op": "value", "paths": ["$.components[201].licenses[0].license.id", "$.components[1].licenses[0].license.id"]}
+{"text": "What is the package URL of archive-type, and of file-type?", "op": "value", "paths": ["$.components[200].purl", "$.components[201].purl"]}
+{"text": "What is the website of archive-type, and the website of file-type?", "op": "value", "paths": ["$.components[200].externalReferences[0].url", "$.components[201].externalReferences[0].url"]}
+{"text": "What name does the first component have, and what name does the second one have?", "op": "value", "paths": ["$.components[0].name", "$.components[1].name"]}

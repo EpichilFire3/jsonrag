@@ -1,0 +1,10 @@
+{"text": "How many results are reported at error level?", "op": "count", "paths": ["$.runs[0].results[?@.level == 'error']"]}
+{"text": "How many results are reported at warning level?", "op": "count", "paths": ["$.runs[0].results[?@.level == 'warning']"]}
+{"text": "How many artifacts does the run list?", "op": "count", "paths": ["$.runs[0].artifacts[*]"]}
+{"text": "How many results does the eofline rule report?", "op": "count", "paths": ["$.runs[0].results[?@.ruleId == 'eofline']"]}
+{"text": "How many results does the no-shadowed-variable rule report?", "op": "count", "paths": ["$.runs[0].results[?@.ruleId == 'no-shadowed-variable']"]}
+{"text": "How many results does the member-access rule report?", "op": "count", "paths": ["$.runs[0].results[?@.ruleId == 'member-access']"]}
+{"text": "How many fixes do the results offer in total?", "op": "count", "paths": ["$.runs[0].results[*].fixes[*]"]}
+{"text": "Which rule ids does the driver declare?", "op": "list", "paths": ["$.runs[0].tool.driver.rules[*].id"]}
+{"text": "How many results start on the first line of a file?", "op": "count", "paths": ["$.runs[0].results[?@.locations[0].physicalLocation.region.startLine == 1]"]}
+{"text": "How many results does the interface-name rule report?", "op": "count", "paths": ["$.runs[0].results[?@.ruleId == 'interface-name']"]}

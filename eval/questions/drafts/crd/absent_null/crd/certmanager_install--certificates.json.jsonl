@@ -1,0 +1,15 @@
+{"text": "What conversion webhook does the Certificate definition declare?", "op": "absent", "key": "webhook"}
+{"text": "Which CA bundle is configured for conversion of Certificate?", "op": "absent", "key": "caBundle"}
+{"text": "Which selectable fields does Certificate expose?", "op": "absent", "key": "selectableFields"}
+{"text": "What deprecation warning is attached to a Certificate version?", "op": "absent", "key": "deprecationWarning"}
+{"text": "Which Certificate field is a oneOf choice?", "op": "absent", "key": "oneOf"}
+{"text": "Which Certificate field combines schemas with allOf?", "op": "absent", "key": "allOf"}
+{"text": "Which Certificate field has a CEL validation rule?", "op": "absent", "key": "x-kubernetes-validations"}
+{"text": "Which Certificate field is nullable?", "op": "absent", "key": "nullable"}
+{"text": "Which Certificate field has a maximum value?", "op": "absent", "key": "maximum"}
+{"text": "Which Certificate field has a minimum length?", "op": "absent", "key": "minLength"}
+{"text": "Which Certificate field has a maximum length?", "op": "absent", "key": "maxLength"}
+{"text": "Which Certificate field has a default value?", "op": "absent", "key": "default"}
+{"text": "Which Certificate field lists an example?", "op": "absent", "key": "example"}
+{"text": "Which Certificate field has a title?", "op": "absent", "key": "title"}
+{"text": "Which Certificate field must have unique items?", "op": "absent", "key": "uniqueItems"}
