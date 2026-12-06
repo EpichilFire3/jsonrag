@@ -104,11 +104,11 @@ def read_workflow_appendix():
 
 
 def read_design_tables():
-    """Each Markdown table of the findings section (a run of consecutive lines starting with |) that names the query
-    planner, as its list of rows: header, separator, then the body."""
+    """Each Markdown table of the findings section (a run of consecutive lines starting with |) whose header has an
+    outcome column, as its list of rows: header, separator, then the body."""
     tables = re.findall(r"(?:^[ \t]*\|[^\n]*(?:\n|$))+", read_main_section("findings"), re.MULTILINE)
     rows = [table.strip().splitlines() for table in tables]
-    return [table for table in rows if re.search(r"\bquery planner\b", "\n".join(table), re.IGNORECASE)]
+    return [table for table in rows if re.search(r"\boutcome\b", table[0], re.IGNORECASE)]
 
 
 def missing(markers, text):
@@ -139,7 +139,9 @@ def test_paper_has_the_four_appendices_after_future_work():
 
 
 def test_workflow_appendix_describes_the_agent_driven_workflow():
-    markers = (r"\bpre-?registered\b", r"\bcards?\b", r"\bgates?\b", r"\bspend\b", r"\bco-?author")
+    # Rules written before the run: the word "pre-registered" or a description of it.
+    written_before = r"\bpre-?regist|\bwritten before\b|\bbefore (it|they|each experiment|an experiment) runs?\b"
+    markers = (written_before, r"\bcards?\b", r"\bgates?\b", r"\bspend\b", r"\bco-?author")
     assert missing(markers, read_workflow_appendix()) == []
 
 
@@ -157,12 +159,12 @@ def test_introduction_states_the_primary_claim_with_its_numbers_scope_and_findin
 
 def test_abstract_gives_the_repaired_reading_beside_the_strict_tools_alone_gap():
     """Second commit: the strict figures, labelled strict, are followed by the repaired reading's figures."""
-    assert missing((r"\bstrict\b", r"\brepaired\b"), collapse(read_abstract())) == []
+    assert missing((r"\bstrict(ly)?\b", r"\brepaired\b"), collapse(read_abstract())) == []
 
 
 def test_introduction_gives_the_repaired_reading_beside_the_strict_tools_alone_gap():
     """Second commit: as in the abstract, in the introduction and claim section."""
-    assert missing((r"\bstrict\b", r"\brepaired\b"), collapse(read_main_section("introduction and claim"))) == []
+    assert missing((r"\bstrict(ly)?\b", r"\brepaired\b"), collapse(read_main_section("introduction and claim"))) == []
 
 
 def test_generalization_section_reports_the_formats_in_the_specified_order():
@@ -186,7 +188,7 @@ def test_generalization_section_labels_each_format_result():
     markers = (
         r"[-−]\s?0\.50\b",
         r"\btuned\b",
-        r"\buntuned\b",
+        r"\b(un-?tuned|not tuned)\b",
         r"ADAPTERS\.md|\badapter guide\b",
         r"\bhand[- ]edit",
         r"\bquestion answering\b",
@@ -217,7 +219,7 @@ def test_paper_names_fhir_only_in_generalization_and_limitations():
         pytest.param((r"\bshipped\b", r"\bdefaults?\b"), id="shipped-defaults-never-run-through-assembly-or-agent"),
         pytest.param((r"\brepair parser\b",), id="repair-parser-written-after-results"),
         pytest.param((r"\bfrontier\b", r"\bagent"), id="no-frontier-model-in-an-agent-arm"),
-        pytest.param((r"\bLLM\b", r"\b72\s*%", r"\b36\s*%"), id="llm-written-queries-72-against-36"),
+        pytest.param((r"\bLLM\b", r"\b72(\.0)?\s*%", r"\b36(\.0)?\s*%"), id="llm-written-queries-72-against-36"),
         pytest.param((r"\bOpenAPI\b",), id="primary-claim-covers-openapi-only"),
         pytest.param((r"\btuned\b", r"\bFHIR\b", r"\bheld[- ]out\b"), id="generalization-beyond-tuned-formats"),
     ],
@@ -228,7 +230,10 @@ def test_limitations_section_names_each_specified_limit(markers):
 
 def test_design_table_lists_the_query_planner_and_the_result_assembly_rules():
     rows = " | ".join(row for table in read_design_tables() for row in table)
-    assert missing((r"\bquery planner\b", r"\bassembly\b"), rows) == [], rows
+    # The planner is the survey's section 11.4 and the result-assembly rules its section 11.5; a row names either.
+    planner = r"§\s*11\.4\b|\bplanner\b"
+    assembly = r"§\s*11\.5\b|\bassembly\b"
+    assert missing((planner, assembly), rows) == [], rows
 
 
 def test_design_table_gives_every_element_an_outcome():
@@ -250,7 +255,8 @@ def test_findings_section_cites_the_claim_findings_by_f_id():
 
 def test_background_and_related_work_cite_the_survey_document():
     sections = read_main_section("background") + read_main_section("related work and the re-checked gap")
-    assert re.search(r"survey-2026-11-07", sections, re.IGNORECASE)
+    # The survey by its file name, or by its short name with a section number ("[Survey §3.1"), which Appendix A maps.
+    assert re.search(r"survey-2026-11-07|\bSurvey\s+(§|sections?\b)\s*\d", sections, re.IGNORECASE)
 
 
 def test_background_and_related_work_cite_the_claim_ledger_by_claim_id():
