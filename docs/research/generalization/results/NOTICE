@@ -6,18 +6,15 @@ This file lists the third-party sources some of them refer to or quote, whose no
 
 FHIR-AgentBench (arXiv:2509.19319). Its questions are under the Creative Commons Attribution 4.0 International
 licence (CC-BY-4.0), the licence of the benchmark's repository.
-  - fhir-transfer-per-template.tsv, the fhir-rerun-*-per-template.tsv files and the
-    fhir-before-development-per-template.tsv and fhir-after-development-per-template.tsv files quote the benchmark's 76 question
+  - fhir-transfer-per-template.tsv and the fhir-rerun-*-per-template.tsv files quote the benchmark's 76 question
     templates in their `description` column, unchanged. Every other column is the project's.
   - fhir-transfer-per-question.tsv, the fhir-rerun-*-per-question.tsv files and fhir-agent-sample.tsv hold the benchmark's question ids and template ids.
-    They hold no question text, no answer and no gold query. fhir-agent-baseline-per-question.tsv adds, per id, whether the
-    agent's answer was right, its cost and its tool-call count; fhir-agent-baseline-summary.txt gives counts and costs only.
+    They hold no question text, no answer and no gold query.
 
 MIMIC-IV-on-FHIR demo, version 2.1.0, under the Open Database License 1.0 (ODbL-1.0).
-  - No patient record is in this directory. The `reasons` column of the five per-template tables
-    (fhir-transfer-per-template.tsv, fhir-rerun-default-limit-per-template.tsv,
-    fhir-rerun-raised-limit-per-template.tsv, fhir-before-development-per-template.tsv and
-    fhir-after-development-per-template.tsv) quotes the refusal messages of the scripted test, and those quote one
+  - No patient record is in this directory. The `reasons` column of the three per-template tables
+    (fhir-transfer-per-template.tsv, fhir-rerun-default-limit-per-template.tsv and
+    fhir-rerun-raised-limit-per-template.tsv) quotes the refusal messages of the scripted test, and those quote one
     value of the demo, the clinical term "Mitral stenosis". That term stays under the demo's licence, ODbL-1.0, and
     is not covered by the CC BY 4.0 grant above. The scripted test read the demo from a local copy;
     fhir-transfer-summary.txt and the rest of the tables give counts only.

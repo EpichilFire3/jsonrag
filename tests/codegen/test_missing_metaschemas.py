@@ -13,14 +13,12 @@ import re
 import pytest
 from metaschema_homes import COMMAND_MODULE, find_entry, make_home, run_python
 
-from jsonrag.metaschema_files import FILES, metaschema_directory
+from jsonrag.metaschema_files import metaschema_directory
 
 OAS_3_1 = "https://spec.openapis.org/oas/3.1/schema-base/2025-11-23"
 OAS_3_0 = "https://spec.openapis.org/oas/3.0/schema/2024-10-18"
 OAS_3_1_OWN_FILE = "oas-3.1-schema-base.json"
 OAS_3_1_REFERRED_FILE = "oas-3.1-meta.json"
-# The one downloadable file whose $id is HL7's FHIR schema, which FHIRR4Retriever uses.
-(FHIR_R4_FILE,) = [entry.name for entry in FILES if "hl7.org/fhir" in entry.id]
 
 # Prints what the import raised. The error's own text is read, since a traceback would quote the class's source lines.
 IMPORT_CLASS = """
@@ -39,7 +37,7 @@ def refuse(*arguments, **options):
     raise SystemExit("the import opened a connection")
 socket.socket.connect = socket.socket.connect_ex = socket.getaddrinfo = refuse
 from jsonrag.known_retrievers import (
-    CycloneDX15Retriever, FHIRR4Retriever, KubernetesCRDV1Retriever, Postman21Retriever, SARIF210Retriever
+    CycloneDX15Retriever, KubernetesCRDV1Retriever, Postman21Retriever, SARIF210Retriever
 )
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 print("imported")
@@ -140,22 +138,6 @@ def add_a_space(path):
             take_away,
             r"oas[-/]3\.0|crd|customresourcedefinition",
             id="dialect-of-the-component-schemas-missing",
-        ),
-        pytest.param(
-            "jsonrag.known_retrievers",
-            "FHIRR4Retriever",
-            FHIR_R4_FILE,
-            take_away,
-            r"fhir",
-            id="fhir-r4-file-missing",
-        ),
-        pytest.param(
-            "jsonrag.known_retrievers",
-            "FHIRR4Retriever",
-            FHIR_R4_FILE,
-            add_a_space,
-            r"fhir",
-            id="fhir-r4-file-changed",
         ),
     ],
 )

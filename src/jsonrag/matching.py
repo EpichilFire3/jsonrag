@@ -17,13 +17,12 @@ import bm25s.stopwords
 import numpy as np
 from numpy.typing import NDArray
 
-from jsonrag.embedding_cache import PART, SLOW_EMBED_HINT, embed_cached, make_cache_key
+from jsonrag.embedding_cache import PART, embed_cached, make_cache_key
 from jsonrag.protocols import Embedder, EmbeddingCache, Vectors
-from jsonrag.provisional import Ranked
 
 logger = logging.getLogger(__name__)
 
-Ranking = Literal["hybrid", "dense", "lexical"]
+Ranking = Literal["hybrid", "dense"]
 RRF_CONSTANT = 60  # P1's
 DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
 QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
@@ -31,7 +30,6 @@ QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
 _STOPWORDS = frozenset(bm25s.stopwords.STOPWORDS_EN)
 
 Scores = NDArray[np.float64]
-
 
 # A boundary inside an identifier: lower-case or digit before a capital ("getUser"), an acronym before a
 # capitalised word ("ID" and "List" of "userIDList"), or an underscore, which the default token pattern keeps inside a
@@ -79,14 +77,13 @@ class Index:
     def __init__(
         self,
         views: Sequence[Sequence[str]],
-        embedder: Embedder | None,
+        embedder: Embedder,
         cache: EmbeddingCache | None,
         vectors: Vectors | None = None,
     ) -> None:
         """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
         the embedder; with no cache every text does. `vectors` are the normalised ones of an earlier Index over the
-        same views (`self.vectors`): nothing is embedded then. With no embedder the index is lexical only: no text
-        and no query is embedded, and `score_dense` refuses."""
+        same views (`self.vectors`): nothing is embedded then."""
         self.views = views
         self.embedder = embedder
         self._cache = cache
@@ -98,29 +95,25 @@ class Index:
         if not views:
             return
         texts = [text for segment in views for text in segment]
-        if embedder is not None and vectors is None:
+        if vectors is None:
             started = time.perf_counter()
-            vectors = self._embed(embedder, texts)
+            vectors = self._embed(texts)
             self.vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
             logger.debug("embedded %d view texts in %.2f s", len(texts), time.perf_counter() - started)
-        elif embedder is not None and vectors is not None:
+        else:
             self.vectors = vectors
         started = time.perf_counter()
         self._lexical = bm25s.BM25()
         self._lexical.index([split_words(text) for text in texts], show_progress=False)
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
-    def _embed(self, embedder: Embedder, texts: Sequence[str]) -> Vectors:
+    def _embed(self, texts: Sequence[str]) -> Vectors:
         if self._cache is not None:
-            return embed_cached(embedder, self._cache, texts, "document")
+            return embed_cached(self.embedder, self._cache, texts, "document")
         is_long = len(texts) > PART
         if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
-            logger.warning(
-                "embedding %d texts; no vector is kept, so every build embeds them again; %s",
-                len(texts),
-                SLOW_EMBED_HINT,
-            )
-        vectors = embedder.embed(texts, "document")
+            logger.warning("embedding %d texts; no vector is kept, so every build embeds them again", len(texts))
+        vectors = self.embedder.embed(texts, "document")
         if is_long:
             logger.info("embedded texts 1 to %d of %d", len(texts), len(texts))
         return vectors
@@ -129,18 +122,15 @@ class Index:
         """The query's vector: the one of the last QUERIES_KEPT distinct queries, else the cache's, else the embedder's.
         A query is read from the cache and never written to it: every put is a shard file, and queries do not repeat
         across builds the way view texts do."""
-        embedder = self.embedder
-        if embedder is None:
-            raise ValueError('the dense ranking needs an embedder, and this index is lexical: use ranking="lexical"')
         with self._queries_lock:
             if query in self._queries:
                 self._queries.move_to_end(query)
                 return self._queries[query]
         vector = None
         if self._cache is not None:
-            (vector,) = self._cache.get([make_cache_key(embedder, "query", query)])
+            (vector,) = self._cache.get([make_cache_key(self.embedder, "query", query)])
         if vector is None:
-            (vector,) = embedder.embed([query], "query")
+            (vector,) = self.embedder.embed([query], "query")
         with self._queries_lock:
             self._queries[query] = vector
             if len(self._queries) > QUERIES_KEPT:
@@ -166,19 +156,15 @@ class Index:
         tokens = split_identifiers(query)
         return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
 
-    def rank(self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None) -> list[Ranked]:
-        """The first `limit` segments, best first, with the rank score: the cosine under `dense`, the fused score under
-        `hybrid`, the bm25 score under `lexical`, which lists no segment that shares no token with the query. With
-        `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
+    def rank(
+        self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None
+    ) -> list[tuple[int, float]]:
+        """The first `limit` segments as (position, rank score): the cosine under `dense`, the fused score under
+        `hybrid`. With `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
         if not self._count:
             return []
         positions = np.arange(self._count) if among is None else np.unique(np.asarray(among, dtype=np.intp))
-        if ranking == "lexical":
-            scores = self.score_lexical(query)[positions]
-            order = [place for place in order_best_first(scores) if scores[place] > 0]
-        else:
-            scores = self.score_dense(query)[positions]
-            if ranking == "hybrid":
-                scores = fuse(scores, self.score_lexical(query)[positions])
-            order = order_best_first(scores)
-        return [Ranked(int(positions[place]), float(scores[place])) for place in order[:limit]]
+        scores = self.score_dense(query)[positions]
+        if ranking == "hybrid":
+            scores = fuse(scores, self.score_lexical(query)[positions])
+        return [(int(positions[place]), float(scores[place])) for place in order_best_first(scores)[:limit]]

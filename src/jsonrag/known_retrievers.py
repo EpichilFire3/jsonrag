@@ -15,11 +15,6 @@ class CycloneDX15Retriever(jsonrag.retriever.Retriever):
     adapter = jsonrag.adapter.Adapter(jsonrag.mapping.load_mapping(_HERE / "mappings/cyclonedx_1_5.json"))
 
 
-class FHIRR4Retriever(jsonrag.retriever.Retriever):
-    metaschema = jsonrag.metaschema.load_metaschema("http://hl7.org/fhir/json-schema/4.0", _HERE)
-    adapter = jsonrag.adapter.Adapter(jsonrag.mapping.load_mapping(_HERE / "mappings/fhir_r4.json"))
-
-
 class KubernetesCRDV1Retriever(jsonrag.retriever.Retriever):
     metaschema = jsonrag.metaschema.load_metaschema("urn:kubernetes:crd:v1", _HERE)
     adapter = jsonrag.adapter.Adapter(jsonrag.mapping.load_mapping(_HERE / "mappings/kubernetes_crd_v1.json"))

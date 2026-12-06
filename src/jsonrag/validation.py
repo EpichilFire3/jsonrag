@@ -10,7 +10,6 @@ import ast
 import json
 import math
 import re
-import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -353,23 +352,10 @@ class _Occurrence:
         return self.place, json.dumps(self.value, default=str), self.message
 
 
-def _write_message(leaf: ValidationError) -> str:
-    """The error's message; a failed pattern also names the character that keeps the string from matching, the first
-    one whose replacement by a letter makes it match (a no-break space is a space on the page and fails FHIR's `\\S`)."""
-    text, pattern = leaf.instance, leaf.validator_value
-    if leaf.validator != "pattern" or not isinstance(text, str) or not isinstance(pattern, str):
-        return leaf.message
-    for position, char in enumerate(text):
-        if re.search(pattern, f"{text[:position]}a{text[position + 1 :]}"):
-            name = unicodedata.name(char, "unnamed")
-            return f"{leaf.message} (offending character {char!r}, U+{ord(char):04X} {name}, at position {position})"
-    return leaf.message
-
-
 def _merge(path: Location, place: str, leaves: list[ValidationError]) -> _Occurrence:
     keywords = tuple(dict.fromkeys(str(leaf.validator) for leaf in leaves))
     value = cast(JsonValue, leaves[0].instance)
-    message = " or ".join(dict.fromkeys(_write_message(leaf) for leaf in leaves))
+    message = " or ".join(dict.fromkeys(leaf.message for leaf in leaves))
     allowed: JsonValue = None
     if set(keywords) <= {"enum", "const"}:
         allowed = []

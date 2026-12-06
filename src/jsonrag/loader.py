@@ -45,8 +45,8 @@ class LoadError(Exception):
 
 
 class CapError(LoadError):
-    def __init__(self, document: str, cap: str, limit: int, advice: str = "") -> None:
-        super().__init__(document, f"exceeds the {cap} cap of {limit:,}" + (f"; {advice}" if advice else ""))
+    def __init__(self, document: str, cap: str, limit: int, argument: str | None = None) -> None:
+        super().__init__(document, f"exceeds the {cap} cap of {limit}" + (f", set by {argument}" if argument else ""))
         self.cap = cap
         self.limit = limit
 

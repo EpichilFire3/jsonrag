@@ -19,7 +19,6 @@ from jsonrag.protocols import CacheKey, Embedder, EmbeddingCache, Vectors
 logger = logging.getLogger(__name__)
 
 MANIFEST = "manifest.jsonl"
-SLOW_EMBED_HINT = 'ranking="lexical" builds without embedding'
 PART = 256  # texts embedded, then put, together: each put is a shard file, and a build stopped part way keeps its parts
 
 
@@ -177,7 +176,7 @@ def embed_cached(embedder: Embedder, cache: EmbeddingCache, texts: Sequence[str]
         ordered = sorted(missing, key=lambda key: len(missing[key]))
         is_long = len(ordered) > PART
         if is_long:  # a WARNING, because the default logging shows nothing below it and a long embed looks like a hang
-            logger.warning("embedding %d texts; later builds read the vector cache; %s", len(ordered), SLOW_EMBED_HINT)
+            logger.warning("embedding %d texts; later builds read the vector cache", len(ordered))
         for start in range(0, len(ordered), PART):
             part = ordered[start : start + PART]
             cache.put(part, embedder.embed([missing[key] for key in part], mode))

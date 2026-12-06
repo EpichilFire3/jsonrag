@@ -1,7 +1,6 @@
 """The MCP integration: one retriever served to a client that only calls tools, over stdio.
 
 python -m jsonrag.integrations.mcp <Class> <document or saved build> [--schema-tools] [--budget TOKENS]
-    [--ranking {hybrid,dense,lexical}]
 
 It reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and `card`, and names no tool but `retrieve`,
 which is the integration's own. Install it with the extra `jsonrag[mcp]`.
@@ -14,7 +13,6 @@ import zipfile
 from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
-from typing import get_args
 
 import anyio
 import anyio.to_thread
@@ -25,19 +23,12 @@ from mcp.server.stdio import stdio_server
 from pydantic import JsonValue
 
 import jsonrag
-from jsonrag.matching import Ranking
 from jsonrag.retriever import Retriever
 from jsonrag.saved_build import MANIFEST
 from jsonrag.tools import ToolAnswer
 
 RETRIEVE = "retrieve"
-BUNDLED = (
-    "CycloneDX15Retriever",
-    "FHIRR4Retriever",
-    "KubernetesCRDV1Retriever",
-    "Postman21Retriever",
-    "SARIF210Retriever",
-)
+BUNDLED = ("CycloneDX15Retriever", "KubernetesCRDV1Retriever", "Postman21Retriever", "SARIF210Retriever")
 FIRST = f"Call `{RETRIEVE}` first, with the question as its query: it returns the parts of the document most likely to matter."
 USAGE = (
     "Serves one retriever. <Class> is a bare name, looked up among the classes jsonrag exports and the bundled ones, or "
@@ -98,17 +89,16 @@ def is_saved_build(path: str) -> bool:
         return True  # a zip whose directory is damaged can only be a saved build gone wrong: the load words the refusal
 
 
-def start_retriever(cls: type[Retriever], source: str, budget: int | None, ranking: Ranking | None = None) -> Retriever:
-    """Load a saved build, or build from a document after one line on stderr. A refusal propagates as it was raised. A
-    ranking left out is the saved build's own, and hybrid for a document."""
+def start_retriever(cls: type[Retriever], source: str, budget: int | None) -> Retriever:
+    """Load a saved build, or build from a document after one line on stderr. A refusal propagates as it was raised."""
     if is_saved_build(source):
-        return cls.load(source, budget=budget, ranking=ranking)
+        return cls.load(source, budget=budget)
     print(
         f"building {source} with {cls.__name__}: this takes from 15 seconds to many minutes; "
         "a saved build starts in seconds (save first)",
         file=sys.stderr,
     )
-    return cls(Path(source), budget=budget, ranking=ranking or "hybrid")
+    return cls(Path(source), budget=budget)
 
 
 def build_server(retriever: Retriever, *, schema_tools: bool = False) -> Server:
@@ -177,17 +167,12 @@ def main() -> None:
     )
     parser.add_argument("--schema-tools", action="store_true", help="offer the schema set of tools too")
     parser.add_argument("--budget", type=int, help="the token budget of every Context the server returns")
-    parser.add_argument(
-        "--ranking",
-        choices=get_args(Ranking),
-        help="how units are ranked, hybrid unless a saved build says otherwise; lexical embeds nothing",
-    )
     arguments = parser.parse_args()
     try:
         cls = resolve_class(arguments.cls)
     except ClassNotResolved as error:
         sys.exit(str(error))
-    retriever = start_retriever(cls, arguments.source, arguments.budget, arguments.ranking)
+    retriever = start_retriever(cls, arguments.source, arguments.budget)
     anyio.run(serve, build_server(retriever, schema_tools=arguments.schema_tools))
 
 

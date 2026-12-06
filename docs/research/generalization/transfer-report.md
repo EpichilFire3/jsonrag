@@ -1,7 +1,7 @@
 # What transfers: the generalization report
 
 Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question, the one the generalization spec asks (a working file, not in the repository): does the derive command, tuned on seven
-formats, carry to Postman (scored against a hand-made mapping; one of the seven formats it was tuned on, see the correction below) and to one that was held out
+formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
 completely (FHIR, never seen by any rule or number)? Every number below is quoted from a results file, from the ticket's
 ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned or re-derived to write this document, and the only run of a harness for it is the second, confirming run of the scripted FHIR test (see the FHIR section); no paid call
 was made (USD 0.00).
@@ -9,13 +9,6 @@ was made (USD 0.00).
 Updated 2026-12-04 by ticket #153: the FHIR scripted test was extended and run twice more (section "FHIR, run again"), and three
 statements of this report are corrected there and where they stand (who names a place, the reason of the not-expressed questions,
 the breadcrumb result, and the drug questions). The first scripted result, 18.4%, stays below as it was.
-
-Corrected 2026-12-06 by ticket #165: this report said that Postman was a format derive was not tuned on. That is wrong:
-Postman is one of the seven formats derive was tuned on (its pick, `item`, is listed with the other six in "Requirement 47"
-below, and `docs/ADAPTERS.md` names the seven). The Postman line is a check of the derived mapping against the hand-made
-reference on a tuned format, not a transfer to an untuned one. FHIR was the one format held out when the first scripted
-result was taken; it is held out no longer, and its results after the FHIR transfer work are in
-[`fhir-after-development.md`](fhir-after-development.md), labelled as results after development on FHIR.
 
 ## Verdict per format
 
@@ -474,8 +467,7 @@ Times are measured on this machine's CPU, which was strained and shared: the hea
   `scripted_questions.py`.
 - Results: `docs/research/generalization/results/` (`postman-transfer.md` with its comparisons, per-collection, per-query and
   hand-check files and `postman-derived.mapping.json`; `fhir-derived.mapping.json`, `fhir-transfer-summary.txt`,
-  `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`; from #159 the agent baseline,
-  `fhir-agent-baseline-summary.txt` and `fhir-agent-baseline-per-question.tsv`; and, from #153, the two reruns as
+  `fhir-transfer-per-template.tsv`, `fhir-transfer-per-question.tsv`, `fhir-agent-sample.tsv`; and, from #153, the two reruns as
   `fhir-rerun-default-limit-*` and `fhir-rerun-raised-limit-*`, each a summary, a per-template and a per-question table). They hold
   ids, templates, counts and reasons; no collection text and no patient row.
 - Measurements for requirement 47: the band's working files (single_specs.tsv, out.json, window.json and their scripts), not

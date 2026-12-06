@@ -161,9 +161,9 @@ def test_file_saved_after_a_query_is_the_file_saved_before_it(tmp_path, call, ar
     assert read_parts(tmp_path / "after") == read_parts(tmp_path / "before")
 
 
-def test_manifest_records_format_version_2_and_the_package_version(pets):
+def test_manifest_records_format_version_1_and_the_package_version(pets):
     manifest = read_manifest(pets.path)
-    assert (manifest["format_version"], manifest["jsonrag_version"]) == (2, version("jsonrag"))
+    assert (manifest["format_version"], manifest["jsonrag_version"]) == (1, version("jsonrag"))
 
 
 def test_manifest_records_a_hash_of_the_mapping_and_another_of_the_metaschema(pets):

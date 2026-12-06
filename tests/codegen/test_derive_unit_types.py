@@ -389,8 +389,12 @@ REQUESTS = [
     "/entries/1/entries/2",
     "/entries/2",
 ]
-MODEL_NODES = ["/nodes/model.shop.orders", "/nodes/model.shop.customers"]
-TEST_NODES = ["/nodes/test.shop.unique_orders", "/nodes/test.shop.not_null_customers"]
+NODES = [
+    "/nodes/model.shop.orders",
+    "/nodes/model.shop.customers",
+    "/nodes/test.shop.unique_orders",
+    "/nodes/test.shop.not_null_customers",
+]
 FINDING_POINTERS = ["/findings/0", "/findings/1", "/findings/2", "/findings/3", "/findings/4"]
 
 
@@ -404,7 +408,7 @@ FINDING_POINTERS = ["/findings/0", "/findings/1", "/findings/2", "/findings/3", 
         pytest.param(OUTLINE, ["chapter"], id="best-list-member-far-above-a-numerous-trivial-one"),
         pytest.param(REPORT, ["check", "finding"], id="second-type-from-the-pooled-samples"),
         pytest.param(TAGGED_REPORT, ["finding"], id="pooling-stops-below-10-percent"),
-        pytest.param(PROJECT, ["model_node", "test_node"], id="forms-with-a-constant-one-type-per-definition"),
+        pytest.param(PROJECT, ["nodes"], id="forms-with-a-constant-named-after-the-map-key"),
         pytest.param(WORKFLOW, ["build_jobs"], id="forms-without-a-constant-named-after-the-map-key"),
         pytest.param(BOARD, ["widget"], id="whole-file-definition-named-after-the-file"),
         pytest.param(COLLECTION, ["request"], id="folder-splits-off-from-requests"),
@@ -428,9 +432,9 @@ def test_enclosing_member_is_a_non_primary_unit_type(project, no_hosted_endpoint
     assert (enclosing in mapping.unit_types, enclosing in mapping.primary_unit_types) == (True, False)
 
 
-def test_forms_told_apart_by_a_constant_are_one_type_each(project, no_hosted_endpoint):
+def test_forms_told_apart_by_a_constant_are_one_type(project, no_hosted_endpoint):
     mapping = load_mapping(derive_case(project, PROJECT))
-    assert sorted(set(mapping.unit_types) & {"nodes", "model_node", "test_node"}) == ["model_node", "test_node"]
+    assert sorted(set(mapping.unit_types) & {"nodes", "model_node", "test_node"}) == ["nodes"]
 
 
 def test_constant_that_tells_forms_apart_is_a_closed_filter(project, no_hosted_endpoint):
@@ -450,8 +454,7 @@ def test_constant_that_tells_forms_apart_is_a_closed_filter(project, no_hosted_e
             ["/endpoint/get", "/endpoint/post", "/endpoint/delete"],
             id="sibling-actions",
         ),
-        pytest.param(PROJECT, "project.json", "model_node", MODEL_NODES, id="constant-forms-models"),
-        pytest.param(PROJECT, "project.json", "test_node", TEST_NODES, id="constant-forms-tests"),
+        pytest.param(PROJECT, "project.json", "nodes", NODES, id="constant-forms"),
         pytest.param(
             WORKFLOW,
             "workflow.json",

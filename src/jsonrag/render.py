@@ -38,7 +38,7 @@ _HAS_ALNUM = re.compile(r"[^\W_]").search
 @dataclass(frozen=True)
 class Result:
     """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
-    the render left closed or marked, as written (not a `Stub`, which is a unit's one-line stand-in)."""
+    the render left closed or marked, as written."""
 
     pointer: str
     text: str
@@ -300,31 +300,6 @@ def walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None,
         place += 1
 
 
-def find_fitting(load: Callable[[int], int], fits: Callable[[int], bool]) -> int:
-    """The most items, from the first, whose tree still fits the cap: the count doubles until one fails, then is
-    bisected. `load(count)` reads items up to `count` and gives how many there are so far, fewer than `count` when
-    the source has no more; `fits(count)` is whether the first `count` fit."""
-    fitting, failing, step = 0, None, 1
-    while failing is None:
-        if (loaded := load(step)) < step:
-            if fits(loaded):
-                fitting = loaded
-            else:
-                failing = loaded
-            break
-        if fits(step):
-            fitting, step = step, step * 2
-        else:
-            failing = step
-    while failing is not None and failing - fitting > 1:
-        middle = (fitting + failing) // 2
-        if fits(middle):
-            fitting = middle
-        else:
-            failing = middle
-    return fitting
-
-
 def _find_stubs(value: JsonValue) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
@@ -357,8 +332,7 @@ class Renderer:
         self.components: dict[str, Result] = {}
         self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
-        self.stub_memo: dict[str, Stub] = {}
-        self.unexpanded: dict[str, Result] = {}
+        self.stubs: dict[str, Stub] = {}
 
     def list_primary(self) -> list[str]:
         types = self.mapping.primary_unit_types
@@ -452,9 +426,7 @@ class Renderer:
     def write_share(self, pointer: str, tokens: int) -> Result | None:
         default = self.get(pointer)
         node, header = self.read(pointer)
-        if pointer not in self.unexpanded:  # once for every share the unit is listed under
-            self.unexpanded[pointer] = self.render(pointer, header, node)
-        if self.unexpanded[pointer].tokens > tokens:
+        if self.render(pointer, header, node).tokens > tokens:
             return None
         walk = self.walks.get(pointer)
         if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
@@ -464,7 +436,7 @@ class Renderer:
 
     def stub(self, pointer: str) -> Stub:
         """The unit's one-line stub and its tokens."""
-        if pointer not in self.stub_memo:
+        if pointer not in self.stubs:
             text = write_line(
                 self.mapping.stub_line,
                 display_name=self.units[pointer].display_name,
@@ -472,8 +444,8 @@ class Renderer:
                 node=resolve(self.document, pointer),
                 document=self.document,
             )
-            self.stub_memo[pointer] = Stub(text, count_tokens(text))
-        return self.stub_memo[pointer]
+            self.stubs[pointer] = Stub(text, count_tokens(text))
+        return self.stubs[pointer]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
@@ -653,10 +625,10 @@ class Renderer:
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
         source = walk_breadth_first(node)
 
-        def load(count: int) -> int:
+        def have(count: int) -> bool:
             while len(nodes) < count and (following := next(source, None)):
                 nodes.append(following)
-            return len(nodes)
+            return len(nodes) >= count
 
         def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
             """The first count nodes, the last one replaced by `last` when that is given."""
@@ -686,9 +658,27 @@ class Renderer:
         def fits(tree: JsonValue) -> bool:
             return self.render(pointer, header, tree).tokens <= CAP
 
-        fitting = find_fitting(load, lambda count: fits(build_tree(count)))
+        fitting, failing = 0, None
+        step = 1
+        while failing is None:
+            if not have(step):
+                if fits(build_tree(len(nodes))):
+                    fitting = len(nodes)
+                else:
+                    failing = len(nodes)
+                break
+            if fits(build_tree(step)):
+                fitting, step = step, step * 2
+            else:
+                failing = step
+        while failing is not None and failing - fitting > 1:
+            middle = (fitting + failing) // 2
+            if fits(build_tree(middle)):
+                fitting = middle
+            else:
+                failing = middle
         tree = build_tree(fitting) if fitting else None
-        if load(fitting + 1) > fitting and isinstance(following := nodes[fitting][2], str):
+        if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
             cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
                 tree = build_tree(fitting + 1, cut)

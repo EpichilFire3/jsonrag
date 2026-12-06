@@ -12,7 +12,6 @@ from typing import Protocol
 from pydantic import JsonValue
 
 from jsonrag.contracts import UnitRecord
-from jsonrag.provisional import Ranked
 from jsonrag.render import CAP, Result, Stub
 from jsonrag.tokens import count_tokens
 
@@ -61,12 +60,11 @@ class Context:
     results: tuple[Match, ...]
 
 
-def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[Ranked], ids: Sequence[str]) -> int:
-    """The least budget a Context can keep: the card, then the separator and the stub of the first-ranked result.
-    `ids` are the primary units' ids, which a segment's position indexes."""
+def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[tuple[str, float]]) -> int:
+    """The least budget a Context can keep: the card, then the separator and the stub of the first-ranked result."""
     if not ranked:
         return card_tokens
-    return card_tokens + count_tokens(CARD_SEPARATOR) + renderer.stub(ids[ranked[0].position]).tokens
+    return card_tokens + count_tokens(CARD_SEPARATOR) + renderer.stub(ranked[0][0]).tokens
 
 
 def _list_separators(count: int) -> int:
@@ -107,18 +105,16 @@ def _assign_equally(renderer: Renderer, pointers: Sequence[str], budget: int, is
 def assemble(
     renderer: Renderer,
     card: str,
-    ranked: Sequence[Ranked],
-    ids: Sequence[str],
+    ranked: Sequence[tuple[str, float]],
     budget: int | None,
     *,
-    size: int,
+    is_large: bool,
 ) -> Context:
-    """The Context of the top results of `ranked`, in rank order, `ids` being the primary units' ids that a segment's
-    position indexes and `size` how many primary units were ranked: above SMALL_MAX_UNITS the list is equal-split,
-    else rank-greedy. Without a budget the list is 8,000 tokens with the card outside it and no result is dropped.
-    With one, it caps the whole text: the list budget is what the card and the separators leave, the lowest-ranked
-    results are dropped until a stub of each of the rest fits, and the division rule runs on those."""
-    top = [(ids[segment.position], segment.score) for segment in ranked[:TOP]]
+    """The Context of the top results of `ranked`, as (pointer, rank score) in rank order. Without a budget the list
+    is 8,000 tokens with the card outside it and no result is dropped. With one, it caps the whole text: the list
+    budget is what the card and the separators leave, the lowest-ranked results are dropped until a stub of each of
+    the rest fits, and the division rule runs on those."""
+    top = list(ranked[:TOP])
     list_budget = LIST_BUDGET
     if budget is not None:
         card_tokens = count_tokens(card)
@@ -129,7 +125,7 @@ def assemble(
     pointers = [pointer for pointer, _ in top]
     if not pointers:
         renders: list[Result | None] = []
-    elif size > SMALL_MAX_UNITS:
+    elif is_large:
         renders = _assign_equally(renderer, pointers, list_budget, budget is not None)
     else:
         renders = _assign_greedily(renderer, pointers, list_budget)

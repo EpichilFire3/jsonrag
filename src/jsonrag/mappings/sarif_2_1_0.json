@@ -175,16 +175,6 @@
     "markdown",
     "text"
   ],
-  "datetime_places": [
-    "artifact.lastModifiedTimeUtc",
-    "invocation.endTimeUtc",
-    "invocation.startTimeUtc",
-    "notification.timeUtc",
-    "resultProvenance.firstDetectionTimeUtc",
-    "resultProvenance.lastDetectionTimeUtc",
-    "threadFlowLocation.executionTimeUtc",
-    "versionControlDetails.asOfTimeUtc"
-  ],
   "recognition": {
     "path": "$.version",
     "pattern": "2\\.1\\.0"
