@@ -16,8 +16,8 @@ Annotations, committed results and documentation: CC BY 4.0
   The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag.
 
 Paper drafts: all rights reserved, for now
-  The four paper drafts (docs/research/jsonrag/paper.md, claims.md, matrix.md and experiments.md) are readable by
-  anyone, and all rights in them are reserved for now (LICENSES/LicenseRef-Paper-Drafts.txt). So are the cards of the
+  The five paper drafts (docs/research/jsonrag/paper.md, survey-2026-11-07.md, claims.md, matrix.md and experiments.md)
+  are readable by anyone, and all rights in them are reserved for now (LICENSES/LicenseRef-Paper-Drafts.txt). So are the cards of the
   three phase 0 experiments (experiments/phase_0/P0-embed-screen/card.md, P0-llm-screen/card.md and
   P0-llm-frontier/card.md), most of each of which repeats experiments.md; the other records of those experiments stay
   under CC BY 4.0. The reservation only keeps the paper free for a venue and guards against misuse. Anyone who wants

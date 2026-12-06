@@ -56,7 +56,7 @@ analysis term: the effect sits inside the 3-point margin.
 ## F5. Filtering on structured fields before retrieval lowers recall
 
 - Expected: a filter-first planner (narrow by method, tag or other filterable fields, then rank) is
-  a free precision gain; paper §11.9 plans one.
+  a free precision gain; the survey document (docs/research/jsonrag/survey-2026-11-07.md) §11.9 plans one.
 - Observed: filter on against off costs 5.9 pts (model A) and 4.4 pts (model B). On the filtered
   cells, 8.8% of decision-set queries lose a gold operation to the filter, against a 2% disqualification line.
 - Scope: rule-extracted filters on P1's queries. A model-tier planner (deferred) is untested.
