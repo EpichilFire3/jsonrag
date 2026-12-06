@@ -446,8 +446,8 @@ class Retriever:
             return self._set.wrap(part, part.renderer.get(located))
 
     def expand(self, pointer: str, depth: int | None = None) -> Result:
-        """The deepest expansion of the node that fits 4,000 tokens, each reference beyond it an `$omitted` stub;
-        expanding a stub's target continues. A depth bounds the hops followed. Raises ValueError for a pointer that
+        """The deepest expansion of the node that fits 4,000 tokens, each reference beyond it an `$omitted` marker;
+        expanding a marker's target continues. A depth bounds the hops followed. Raises ValueError for a pointer that
         names no node or one nested or chained by references too deep to walk, and for a negative depth."""
         if depth is not None and depth < 0:
             raise ValueError(f"depth must be at least 0, not {depth}")

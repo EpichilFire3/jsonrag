@@ -233,7 +233,11 @@ def test_render_of_exactly_4000_tokens_is_not_cut(build_render_of):
 
 def test_render_of_one_token_over_4000_falls_back_to_the_budgeted_pass(build_render_of):
     result = build_render_of(4001)
-    assert ("hello" in result.text, result.stubs, result.is_pruned) == (False, ("#/components/schemas/Pet",), False)
+    assert ("hello" in result.text, result.closed_references, result.is_pruned) == (
+        False,
+        ("#/components/schemas/Pet",),
+        False,
+    )
 
 
 def test_expansion_past_the_node_cap_is_abandoned_for_the_unexpanded_node(change_document, monkeypatch):

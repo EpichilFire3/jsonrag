@@ -39,7 +39,7 @@ class Renderer(Protocol):
 @dataclass(frozen=True)
 class Match:
     """One ranked primary unit in a Context. A stub holds the unit's one-line stub as its text, no value and no
-    reference stubs; `is_pruned` marks a tree cut to the cap."""
+    closed references; `is_pruned` marks a tree cut to the cap."""
 
     pointers: tuple[str, ...]
     display_name: str
@@ -47,7 +47,7 @@ class Match:
     text: str
     tokens: int
     value: JsonValue
-    stubs: tuple[str, ...]
+    closed_references: tuple[str, ...]
     is_pruned: bool
     is_stub: bool
 
@@ -146,5 +146,13 @@ def _write_match(renderer: Renderer, pointer: str, score: float, result: Result 
         stub = renderer.stub(pointer)
         return Match((pointer,), name, score, stub.text, stub.tokens, None, (), is_pruned=False, is_stub=True)
     return Match(
-        (pointer,), name, score, result.text, result.tokens, result.value, result.stubs, result.is_pruned, is_stub=False
+        (pointer,),
+        name,
+        score,
+        result.text,
+        result.tokens,
+        result.value,
+        result.closed_references,
+        result.is_pruned,
+        is_stub=False,
     )

@@ -28,7 +28,7 @@ def test_expansion_stops_at_the_last_pass_before_the_node_cap(change_document, m
         },
     )
     result = OpenAPI30Retriever(json.dumps(document)).expand("/paths/~1pets/get")
-    assert ("One small dog" in result.text, "breed-" in result.text, result.stubs, result.is_pruned) == (
+    assert ("One small dog" in result.text, "breed-" in result.text, result.closed_references, result.is_pruned) == (
         True,
         False,
         (BREED,),
