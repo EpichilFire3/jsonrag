@@ -10,7 +10,15 @@ The shelter document below is small and hand-written; every expected answer and 
 
 import pytest
 
-from jsonrag_eval.question_gold import AbsenceGold, Place, Recipe, compute_gold, confirm_absence, confirm_places
+from jsonrag_eval.question_gold import (
+    AbsenceGold,
+    Place,
+    Recipe,
+    UnitGold,
+    compute_gold,
+    confirm_absence,
+    confirm_places,
+)
 
 NAME = "shelter/shelter.json"
 
@@ -99,10 +107,30 @@ def test_recipe_gold_places_name_the_document():
         pytest.param(Recipe(op="count", paths=("$.dogs[*]",)), id="count-path-selects-nothing"),
         pytest.param(Recipe(op="value", paths=("$.kennels[",)), id="path-does-not-parse"),
         pytest.param(Recipe(op="value", paths=("$.info.release", "$.info.title")), id="join-part-selects-nothing"),
+        pytest.param(Recipe(op="unit", paths=("$.info.title",)), id="unit-path-selects-a-scalar"),
+        pytest.param(Recipe(op="unit", paths=("$.kennels",)), id="unit-path-selects-a-list"),
+        pytest.param(Recipe(op="unit", paths=("$.kennels[*]",)), id="unit-path-selects-several-objects"),
+        pytest.param(Recipe(op="unit", paths=("$.dogs",)), id="unit-path-selects-nothing"),
+        pytest.param(Recipe(op="unit", paths=("$.info", "$.flags")), id="unit-with-two-paths"),
+        pytest.param(Recipe(op="unit"), id="unit-with-no-path"),
+        pytest.param(Recipe(op="unit", paths=("$.kennels[",)), id="unit-path-does-not-parse"),
     ],
 )
 def test_recipe_the_script_cannot_confirm_gives_no_gold(recipe):
     assert compute_gold(SHELTER, NAME, recipe) is None
+
+
+@pytest.mark.parametrize(
+    ("path", "pointer"),
+    [
+        pytest.param("$.info", "/info", id="object-under-the-root"),
+        pytest.param("$.kennels[1]", "/kennels/1", id="object-in-a-list"),
+        pytest.param("$.paths['/kennels']", "/paths/~1kennels", id="object-under-a-key-holding-a-slash"),
+    ],
+)
+def test_unit_recipe_gold_is_the_one_object_the_path_selects(path, pointer):
+    gold = compute_gold(SHELTER, NAME, Recipe(op="unit", paths=(path,)))
+    assert gold == UnitGold(places=(Place(document=NAME, pointer=pointer),))
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,7 @@ import json
 import pytest
 
 from jsonrag_eval.queries import GoldOp, Query
-from jsonrag_eval.question_gold import BenchmarkGold, FieldGold, Place, Recipe
+from jsonrag_eval.question_gold import BenchmarkGold, FieldGold, Place, Recipe, UnitGold
 from jsonrag_eval.question_sets import (
     BENCHMARK_KINDS,
     SCRIPTED_KINDS,
@@ -150,6 +150,19 @@ def test_confirmed_questions_keep_the_order_given(read_document):
     ]
     questions, _ = build_questions(candidates, read_document)
     assert [question.id for question in questions] == ["c", "a", "b"]
+
+
+def test_find_unit_recipe_selecting_one_object_is_kept_with_unit_gold(read_document):
+    candidate = written("u1", "find_unit", Recipe(op="unit", paths=("$.spec.versions[1]",)))
+    questions, dropped = build_questions([candidate], read_document)
+    expected = UnitGold(places=(Place(document=WIDGETS, pointer="/spec/versions/1"),))
+    assert ([(question.id, question.gold) for question in questions], counted(dropped)) == ([("u1", expected)], set())
+
+
+def test_find_unit_recipe_selecting_a_scalar_is_dropped_and_counted_under_find_unit(read_document):
+    candidate = written("u2", "find_unit", Recipe(op="unit", paths=("$.spec.group",)))
+    questions, dropped = build_questions([candidate], read_document)
+    assert (questions, counted(dropped)) == ([], {("crd", "find_unit", 1)})
 
 
 def test_candidate_whose_document_is_missing_is_dropped(tmp_path):
