@@ -109,8 +109,7 @@ def test_comparison_with_choices_marks_only_the_formats_own_pipeline_at_its_chos
         scored_row(standard, "crd-q0", "crd", FIRST_PIPELINE, True, fraction=1.0, k=5, split="held_out"),
     ]
     marks = {
-        ((entry.chunker, entry.size, entry.ranking), entry.k): entry.is_chosen
-        for entry in compare(rows, rows, CHOICES)
+        ((entry.chunker, entry.size, entry.ranking), entry.k): entry.is_chosen for entry in compare(rows, rows, CHOICES)
     }
     assert marks == {
         (key(SECOND_PIPELINE), 5): True,
