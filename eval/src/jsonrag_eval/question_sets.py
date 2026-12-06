@@ -208,9 +208,7 @@ def from_scripted(fmt: Format, records: Iterable[ScriptedRecord]) -> list[Candid
             text=record.text,
             document=record.document,
             source="scripted",
-            gold=UnitGold(places=record.places)
-            if record.kind == "lookup"
-            else FieldGold(places=record.places, answer=record.answer),
+            gold=FieldGold(places=record.places, answer=record.answer),
         )
         for number, record in enumerate(records, 1)
     ]
