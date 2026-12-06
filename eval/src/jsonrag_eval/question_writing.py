@@ -12,9 +12,7 @@ runs at the attended run only.
 
 import argparse
 import json
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
 
 import tiktoken
 from pydantic import ValidationError
@@ -41,16 +39,11 @@ KIND_ASKS: dict[Kind, str] = {
 OPERATIONS = "value (one scalar), list (several scalars), count (how many nodes), absent (no such key anywhere) or null"
 
 
-class _Excerpt(Protocol):
-    def encode(self, text: str) -> list[int]: ...
-    def decode(self, tokens: Sequence[int]) -> str: ...
-
-
-def excerpt(text: str, limit: int = EXCERPT_TOKENS, encoding: _Excerpt | None = None) -> str:
-    """The document cut to its first `limit` tokens (o200k_base), the part a writer is shown."""
-    encoding = encoding or tiktoken.get_encoding("o200k_base")
+def excerpt(text: str) -> str:
+    """The document cut to its first EXCERPT_TOKENS tokens (o200k_base), the part a writer is shown."""
+    encoding = tiktoken.get_encoding("o200k_base")
     tokens = encoding.encode(text)
-    return text if len(tokens) <= limit else encoding.decode(tokens[:limit])
+    return text if len(tokens) <= EXCERPT_TOKENS else encoding.decode(tokens[:EXCERPT_TOKENS])
 
 
 def brief(fmt: Format, kind: Kind, document: str, count: int) -> str:
@@ -59,7 +52,7 @@ def brief(fmt: Format, kind: Kind, document: str, count: int) -> str:
         f"Below is a {fmt} document. Write {count} questions of this kind: {KIND_ASKS[kind]}.\n"
         "Ask as a person would, never naming a JSON path in the question. For each question give, on one line of JSON, "
         '{"text": the question, "op": ' + OPERATIONS + ', "paths": RFC 9535 JSONPaths from the document root, '
-        'selecting the values asked for (for a join, one path per part, each selecting one value, and the answer holds '
+        "selecting the values asked for (for a join, one path per part, each selecting one value, and the answer holds "
         'each in path order), "key": the bare key for absent or null}. '
         "Do not write the answer: a script reads it from the document. Reply with the JSON lines "
         f"and nothing else.\n\nDocument:\n{document}"
