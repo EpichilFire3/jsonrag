@@ -186,12 +186,11 @@ class Client:
     """A model on its pin and its listed prices. A reply from another provider is never returned: the strict pinned client
     and the scripted model both log its cost and raise OffPinProvider, which pauses the run."""
 
-    def __init__(self, name: str, model: AgentModel, pin: Pin, prices: ListedPrices, log: CostLog) -> None:
+    def __init__(self, name: str, model: AgentModel, pin: Pin, prices: ListedPrices) -> None:
         self.name = name
         self.pin = pin
         self.prices = prices
         self._model = model
-        self._log = log
 
     def call(self, messages: Sequence[ChatMessage], tag: str = "", tools: Sequence[ToolSpec] = ()) -> Completion:
         return self._model.call(messages, tag, tools)
@@ -368,7 +367,7 @@ def bonus_projection(document_tokens: int, answering: ListedPrices, judge: Liste
 def stub_clients(log: CostLog) -> tuple[dict[str, Client], Client]:
     def make(name: str, final: str) -> Client:
         pin = Pin(provider=STUB_PINS[name], quantization=None, reasoning={})
-        return Client(name, ScriptedModel(name, pin.provider, log, final), pin, STUB_PRICES[name], log)
+        return Client(name, ScriptedModel(name, pin.provider, log, final), pin, STUB_PRICES[name])
 
     return {m: make(m, STUB_ANSWER) for m in ANSWERING}, make(JUDGE, '{"verdict": "wrong"}')
 
@@ -385,7 +384,7 @@ def real_clients(log: CostLog, judge_provider: str) -> tuple[dict[str, Client], 
 
     def make(name: str, pin: Pin) -> Client:
         model = factory.pinned_llm(api_key=key, model=name, cache=responses, is_agent=True, pin=pin)
-        return Client(name, model, pin, factory.listed_prices(key, name, pin=pin), log)
+        return Client(name, model, pin, factory.listed_prices(key, name, pin=pin))
 
     judge_pin = Pin(provider=judge_provider, quantization=None, reasoning={"enabled": False})
     return {m: make(m, PINS[m]) for m in ANSWERING}, make(JUDGE, judge_pin), lambda: factory.credit(key)
