@@ -123,7 +123,7 @@ class DocumentSet:
 
     def wrap(self, part: Part, result: Result) -> Result:
         """The result as the retriever returns it: its pointer carries the document. The part's renderer has written
-        the references of its text and stubs the same way."""
+        the references of its text and its closed references the same way."""
         return replace(result, pointer=self.compose(part, result.pointer)) if self.is_set else result
 
     def get(self, pointer: str) -> Result:

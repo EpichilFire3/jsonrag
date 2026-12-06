@@ -37,8 +37,8 @@ _HAS_ALNUM = re.compile(r"[^\W_]").search
 
 @dataclass(frozen=True)
 class Result:
-    """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
-    the render left closed or marked, as written (not a `Stub`, which is a unit's one-line stand-in)."""
+    """A node as the retriever returns it. `value` is the structure `text` serialises; `closed_references` are the
+    references the render did not inline, left as `$ref` or marked, each as written."""
 
     pointer: str
     text: str
@@ -47,7 +47,7 @@ class Result:
     # never validated this field, and a saved render's comes out of json.loads, so it is JSON already.
     value: Annotated[JsonValue, SkipValidation]
     is_pruned: bool
-    stubs: tuple[str, ...]
+    closed_references: tuple[str, ...]
 
 
 Policy = Literal["default", "share"]
@@ -325,16 +325,16 @@ def find_fitting(load: Callable[[int], int], fits: Callable[[int], bool]) -> int
     return fitting
 
 
-def _find_stubs(value: JsonValue) -> Iterator[str]:
+def _find_closed_references(value: JsonValue) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
             if (key in MARKERS or key == "$ref") and isinstance(item, str):
                 yield item
             else:
-                yield from _find_stubs(item)
+                yield from _find_closed_references(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _find_stubs(item)
+            yield from _find_closed_references(item)
 
 
 class Renderer:
@@ -596,7 +596,9 @@ class Renderer:
         document here and nowhere else, so that a render's tokens are those of the text a call gets."""
         tree = name_references(self.name, tree)
         text = f"{header}\n{write(tree)}"
-        return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
+        return Result(
+            pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_closed_references(tree)))
+        )
 
     def budget(
         self,

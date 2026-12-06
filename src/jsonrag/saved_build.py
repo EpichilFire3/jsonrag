@@ -43,7 +43,7 @@ from jsonrag.protocols import Embedder, Vectors
 from jsonrag.render import PrimaryRenders, Renderer
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 MANIFEST = "manifest.json"
 CARD = "card.txt"
 DIAGNOSTICS = "diagnostics.json"

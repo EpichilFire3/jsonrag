@@ -188,7 +188,7 @@ without building. Not a store: there is no database.
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
 **Context.** What one query of a retriever returns: the document card, the ranked results assembled under the budget into
-one prompt-ready text, its token count, and each result's pointers and reference stubs.
+one prompt-ready text, its token count, and each result's pointers and closed references.
 
 **Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
 text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
@@ -204,11 +204,11 @@ without it. Not an explicit filter.
 
 **Stub.** The one-line stand-in of a unit (its display name, pointer and the mapping's stub line) that a Context writes for a
 result that does not fit its share or the budget left. A result written as one is marked as a stub, and `get` still returns
-the unit's default render. Not a reference stub.
+the unit's default render. Not a closed reference.
 
-**Reference stub.** The marker a render writes in place of a reference it does not inline: `$circular`, `$seen` or
-`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion. In code a render's
-`stubs` are these markers, and `Stub` is the one-line stand-in of a unit.
+**Closed reference.** A reference a render does not inline: left as its `$ref`, or replaced by a marker, `$circular`,
+`$seen` or `$omitted`, that carries the `$ref` as written. `expand` on its target continues the expansion. In code a
+render's `closed_references` list them; `Stub` is only the one-line stand-in of a unit.
 
 **Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
 document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
