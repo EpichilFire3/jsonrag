@@ -7,6 +7,7 @@ are allowed after a JSON value, so the size is all that differs.
 """
 
 import json
+import re
 
 import pytest
 from document_set_fixtures import describe, enter_specs, write_bytes, write_document
@@ -48,6 +49,27 @@ def test_document_over_13524_units_is_refused_by_default_naming_the_argument():
     with pytest.raises(CapError, match="max_units") as refusal:
         SbomRetriever(json.dumps(make_sbom(13_525)))
     assert (refusal.value.cap, refusal.value.limit) == ("units", 13_524)
+
+
+def test_document_of_52601_units_is_refused_by_default_naming_its_count_the_cap_lexical_and_max_units():
+    # The refusal states the count, the cap, that every primary unit is embedded unless the ranking is lexical, and how
+    # to raise the cap. A number is matched whole, with or without thousands separators.
+    with pytest.raises(CapError) as refusal:
+        SbomRetriever(json.dumps(make_sbom(52_601)))
+    message = str(refusal.value)
+    numbers = re.findall(r"\d+", message.replace(",", "").replace("_", ""))
+    assert list_missing(message, "lexical", "max_units") + list_missing(numbers, "52601", "13524") == []
+
+
+def test_lexical_build_over_13524_units_is_refused_by_default():
+    with pytest.raises(CapError, match="max_units") as refusal:
+        SbomRetriever(json.dumps(make_sbom(13_525)), ranking="lexical")
+    assert (refusal.value.cap, refusal.value.limit) == ("units", 13_524)
+
+
+def test_document_over_13524_units_builds_with_a_max_units_that_holds_it():
+    retriever = SbomRetriever(json.dumps(make_sbom(13_525)), max_units=13_525, ranking="lexical")
+    assert retriever.aggregate().units == 13_525
 
 
 def test_max_units_applies_to_each_document_of_a_set(specs):

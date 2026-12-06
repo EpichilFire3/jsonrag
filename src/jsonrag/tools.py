@@ -536,8 +536,9 @@ class Toolbox:
             return _refuse(name, str(unreadable))
 
     def _find(self, arguments: _Query) -> str:
-        """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given. The filters are
-        the mapping's, so they are read by name."""
+        """Up to 10 units ranked by the dense ranking (by bm25-ident when the index embeds nothing, which lists no unit
+        that shares no word with the query), among those that meet the filter arguments given. The filters are the
+        mapping's, so they are read by name."""
         given = {name: getattr(arguments, name, None) for name in self._admitted}
         wanted = {name: str(value) for name, value in given.items() if value}
         types = self._read_type(arguments)
@@ -547,8 +548,11 @@ class Toolbox:
             if (types is None or self._types[position] in types)
             and all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
         }
-        order = order_best_first(self._index.score_dense(arguments.query)) if candidates else []
-        ranked = [position for position in order if position in candidates][:LINES]
+        lexical = self._index.embedder is None
+        scores = (self._index.score_lexical if lexical else self._index.score_dense)(arguments.query)
+        order = order_best_first(scores) if candidates else []
+        matching = [position for position in order if position in candidates]
+        ranked = [position for position in matching if not lexical or scores[position] > 0][:LINES]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
     def _search_text(self, arguments: _Query) -> str:
