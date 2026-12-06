@@ -42,9 +42,11 @@ questions. The earlier report states 100 questions for each format and 157 of 20
 
 ## Scale benchmark
 
-The report the script wrote for this run is summarised here; its phase tables hold rows for the embedding step whose values read
-3,816.00 s and 1,836.00 s and `nan`, which are counts and not times (the table's `embedded 3816 view texts` row, 778.17 s cold, is
-the time), and those rows are left out. The new figures against the 2026-12-02 run [core-benchmark.md, "Scale budgets"]:
+The report the script wrote for this run is summarised here. Its phase tables also hold rows for the embedding step whose values
+read 3,816.00 s and 1,836.00 s and `nan`: the script read the embedder's progress lines as phase times, taking their text count as
+seconds, an error fixed in the script after this run, so a run now writes no such rows. Those rows are left out; the time of
+the embedding step is the table's `embedded 3816 view texts` row, 778.17 s cold. The new figures against the 2026-12-02 run
+[core-benchmark.md, "Scale budgets"]:
 
 | budget | limit | github_api (1,272 operations), 2026-12-06 | github_api, 2026-12-02 | stripe (612 operations), 2026-12-06 | stripe, 2026-12-02 |
 |---|---|---|---|---|---|
