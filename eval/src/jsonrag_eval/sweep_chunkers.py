@@ -18,6 +18,7 @@ from pydantic import JsonValue, TypeAdapter
 
 from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
+from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag_eval.locators import MinifiedText, locate_chunk
 
@@ -67,7 +68,11 @@ def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Piec
     key paths. A chunk can exceed size: the splitter does not count the ancestor keys it nests a value in. A scalar
     document has no keys to split at, and the splitter refuses it."""
     if not isinstance(document, dict | list):
-        raise ValueError(f"{name} is not a JSON object or array, so recursive-json has no keys to split at")  # noqa: TRY004
+        # The document's shape is the value in error, which the contract (ValueError) refuses.
+        raise ValueError(  # noqa: TRY004  the contract names ValueError, not TypeError
+            f"{name} is not a JSON object or array, so recursive-json has no keys to split at"
+        )
+    # split_json annotates a dict but converts a top-level list to one first when convert_lists is on.
     splitter_input = cast(dict[str, JsonValue], document)
     chunks = _CHUNKS.validate_python(_TokenSplitter(max_chunk_size=size).split_json(splitter_input, convert_lists=True))
     return [_piece(name, locate_chunk(chunk, document), json.dumps(chunk, ensure_ascii=False)) for chunk in chunks]
@@ -78,6 +83,16 @@ def _scalar_leaves(node: JsonValue, pointer: str = "") -> list[tuple[str, JsonVa
         return [leaf for key, value in node.items() for leaf in _scalar_leaves(value, f"{pointer}/{escape(key)}")]
     if isinstance(node, list):
         return [leaf for index, value in enumerate(node) for leaf in _scalar_leaves(value, f"{pointer}/{index}")]
+    return [(pointer, node)]
+
+
+def _flat_leaves(node: JsonValue, pointer: str = "") -> list[tuple[str, JsonValue]]:
+    """The leaves as the product's flat-paths writer walks them: an empty object or array is a leaf, the root's pointer is
+    empty."""
+    if isinstance(node, dict) and node:
+        return [leaf for key, value in node.items() for leaf in _flat_leaves(value, f"{pointer}/{escape(key)}")]
+    if isinstance(node, list) and node:
+        return [leaf for index, value in enumerate(node) for leaf in _flat_leaves(value, f"{pointer}/{index}")]
     return [(pointer, node)]
 
 
@@ -96,12 +111,9 @@ def _pack(name: str, lines: list[tuple[str, str]], size: int) -> list[Piece]:
 
 
 def flatten_path_lines(name: str, document: JsonValue, size: int) -> list[Piece]:
-    """One `path: value` line per scalar leaf, the path a JSON Pointer, packed in document order."""
-    return _pack(
-        name,
-        [(p, f"{p or '/'}: {v if isinstance(v, str) else json.dumps(v)}") for p, v in _scalar_leaves(document)],
-        size,
-    )
+    """One `path: value` line per leaf as the product's flat-paths writes it (the path a JSON Pointer, the value as JSON
+    so a string holding a newline stays on its line, an empty container a leaf), packed in document order."""
+    return _pack(name, [(p, f"{p}: {write(v, 'minified')}") for p, v in _flat_leaves(document)], size)
 
 
 def split_llamaindex_json(name: str, document: JsonValue, size: int) -> list[Piece]:
