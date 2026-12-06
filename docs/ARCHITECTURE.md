@@ -9,7 +9,7 @@ loader, adapter and embedders) and the evaluation package `jsonrag-eval`
 (scoring, data routing, spend control and run records), which depends on
 the product and is never shipped inside it. Beside them: its agent tooling
 (the commit gate, the ignore rules and the agent workflow pointers), the
-jsonrag research paper and experiment plan under `docs/research/jsonrag/`,
+jsonrag research papers (the technical report and the 2026-11-07 survey) and experiment plan under `docs/research/jsonrag/`,
 the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
 the experiments that have run, under `experiments/`.
 
@@ -394,9 +394,10 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   `langchain-google-genai` installed it also runs that package's conversion of each tool, with no key and no call, and
   prints what the conversion removed or changed.
 - `tests/`: the pytest suite for both packages.
-- `docs/research/jsonrag/`: the survey and reference design
-  (`paper.md`), the library matrix, the claim ledger and the experiment
-  plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
+- `docs/research/jsonrag/`: the technical report (`paper.md`), the survey and reference design of 2026-11-07
+  (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment
+  plan (`experiments.md`), the matrix and claim ledger with a dated re-check appended, the plan with a status header and status lines, `core-benchmark.md`, the benchmark
+  script's report of 2026-12-02, and `measurements.md`, the re-measurement of 2026-12-06.
 - `eval/corpus/`: pinned sources (`sources.lock.json`), the
   fetch, build and verify scripts, `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; CC BY 4.0,
@@ -416,7 +417,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   build, the MCP server, the demo scripts).
 - `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
   text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
-  CC BY 4.0 for annotations, results, docs and the README, and the four paper drafts and the three phase 0
+  CC BY 4.0 for annotations, results, docs and the README, and the five paper drafts and the three phase 0
   `card.md` files all rights reserved); no file carries a header.
   `tests/docs/test_repository_licences.py` checks them.
 

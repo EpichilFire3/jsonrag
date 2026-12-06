@@ -262,6 +262,37 @@ def test_reuse_file_puts_the_four_paper_drafts_under_one_reservation():
     assert len({licences[0] for licences in found.values()}) == 1, found
 
 
+FIVE_DRAFTS = tuple(
+    f"docs/research/jsonrag/{name}"
+    for name in ("paper.md", "survey-2026-11-07.md", "experiments.md", "matrix.md", "claims.md")
+)
+
+
+def test_reuse_file_puts_the_survey_under_the_paper_drafts_reservation():
+    """The survey, the 2026-11-07 paper kept by rename, carries the paper's LicenseRef- reservation."""
+    annotations = read_annotations()
+    survey = find_licences("docs/research/jsonrag/survey-2026-11-07.md", annotations)
+    paper = find_licences("docs/research/jsonrag/paper.md", annotations)
+    assert (survey, [licence.startswith("LicenseRef-") for licence in survey]) == (paper, [True])
+
+
+def test_reuse_file_reserves_exactly_the_five_paper_drafts_among_the_documents():
+    """Under docs/, the paper, the survey, the experiment plan, the matrix and the claim ledger are the tracked files
+    under the drafts' reservation, and no other is."""
+    annotations = read_annotations()
+    drafts = find_licences("docs/research/jsonrag/paper.md", annotations)
+    documents = [path for path in list_tracked_files() if path.startswith("docs/")]
+    assert {path for path in documents if find_licences(path, annotations) == drafts} == set(FIVE_DRAFTS)
+
+
+def test_reuse_file_puts_the_measurements_document_under_cc_by_4_0():
+    assert find_licences("docs/research/jsonrag/measurements.md", read_annotations()) == ["CC-BY-4.0"]
+
+
+def test_notice_names_the_survey_among_the_reserved_paper_drafts():
+    assert "survey-2026-11-07" in read_collapsed(NOTICE).lower()
+
+
 def test_licences_directory_holds_the_text_of_each_licence_in_use():
     expressions = [expression for _, licences in read_annotations() for expression in licences]
     named = {name for expression in expressions for name in re.findall(r"[\w.+-]+", expression)}

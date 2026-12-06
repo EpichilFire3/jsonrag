@@ -21,6 +21,7 @@ analysis term: the effect sits inside the 3-point margin.
 - Scope: W-GURU, where recall@10 sits near its ceiling (0.90-0.99), which can hide a difference.
   F7 shows the embedding model matters once configurations are compared, not partitions.
 - Source: experiments/phase_0/P0-embed-screen/DECISION.md (Notes).
+- Later (2026-12-06): on W-BIG, where recall is far from its ceiling, the long-input model gained nothing: nomic-embed-text-v1.5 at 8,192 tokens scores 0.638 pooled, 1.3 points below bge-small (interval -5.5 to +3.0), though bge-small truncates 49 to 56% of W-BIG's full texts at 512 tokens and nomic 0.2%. Confound: the published ONNX file lacks the model's long-input position scaling, so this is not a clean test of long input. Source: experiments/phase_1/P1-embed-followup/verdict.md (Hypothesis check, and its caveats).
 
 ## F2. Finer schema units retrieve worse than schema-blind chunking
 
@@ -30,6 +31,7 @@ analysis term: the effect sits inside the 3-point margin.
 - Scope: OpenAPI, P1 grid, model A. The gain comes from choosing the right unit, not from following the
   schema as such. That is the question for the generalization phase: can the right unit be derived from the schema?
 - Source: experiments/phase_1/P1-retrieval/VERDICT.md, "Level effects against the reference" (model A, partition).
+- Later (2026-12-06): the right unit is only partly derivable from the schema. The derive rule picks the component schema, which the adapter guide gives as the case where it is wrong, as the unit on 13 of 24 single OpenAPI 3.0 descriptions, and the Kubernetes CRD mapping needed hand edits. Source: docs/research/generalization/transfer-report.md (Requirement 47; the mapping fields that needed hand edits); docs/ADAPTERS.md (the unit rule, and the shipped mappings).
 
 ## F3. Hybrid BM25 + dense adds nothing over dense alone on API specs
 
@@ -41,6 +43,7 @@ analysis term: the effect sits inside the 3-point margin.
   (0.691) and the old hybrid lead (0.777). multi-view.none.hybrid is unmeasured there.
 - Source: experiments/phase_1/P1-retrieval/VERDICT.md (Level effects, retriever);
   experiments/phase_1/P1-embed-followup/DECISION.md (W-SOC limit).
+- Later (2026-12-06): the shipped hybrid ranking (bge-base, 0.75 dense and 0.25 bm25-ident) gains over dense beyond the margin only on W-SOC, 0.755 against 0.708 over 550 queries, where direct search with no embedder scores 0.763. On W-GURU and W-BIG it is flat to dense (0.927 against 0.929 and 0.728 against 0.722, the targets the recall parity file holds within 0.5 points), and on Postman hybrid stayed below dense (0.9125 against 0.9175 on the derived mapping, 0.9175 against 0.9275 on the hand mapping). The W-SOC and Postman figures were measured again on 2026-12-06 and are the same. Source: docs/research/jsonrag/core-benchmark.md (W-SOC: direct search beside default matching); tests/retriever/test_recall_parity.py; docs/research/generalization/transfer-report.md (Postman); docs/research/jsonrag/measurements.md.
 
 ## F4. Breadcrumbs (the unit's path in the document) do not help retrieval
 
@@ -52,11 +55,12 @@ analysis term: the effect sits inside the 3-point margin.
   breadcrumb may be redundant. It may matter for families whose units lack self-identifying fields;
   the generalization phase should re-test it.
 - Source: experiments/phase_1/P1-retrieval/VERDICT.md (Level effects, breadcrumb; Breadcrumb fallback).
+- Later (2026-12-06): on Postman, a format derive was tuned on, the breadcrumb result is inconclusive: against none it is +2.50 points on hybrid (interval -0.50 to +5.50) and +1.00 on dense (-2.00 to +4.00), so a gain above 3 points is not excluded and no gain is not excluded. Measured again on 2026-12-06 with the same figures. Source: docs/research/generalization/transfer-report.md (the findings table, F4 row); docs/research/jsonrag/measurements.md.
 
 ## F5. Filtering on structured fields before retrieval lowers recall
 
 - Expected: a filter-first planner (narrow by method, tag or other filterable fields, then rank) is
-  a free precision gain; paper §11.9 plans one.
+  a free precision gain; the survey document (docs/research/jsonrag/survey-2026-11-07.md) §11.9 plans one.
 - Observed: filter on against off costs 5.9 pts (model A) and 4.4 pts (model B). On the filtered
   cells, 8.8% of decision-set queries lose a gold operation to the filter, against a 2% disqualification line.
 - Scope: rule-extracted filters on P1's queries. A model-tier planner (deferred) is untested.
@@ -94,6 +98,7 @@ analysis term: the effect sits inside the 3-point margin.
 - Scope: strict reading of the final reply. Under the repair parser hybrid moves ahead (F9). Explicit
   and card+tools are out under both readings.
 - Source: experiments/phase_3/P3-agent/results/VERDICT.md (Decision).
+- Later (2026-12-06): under the repaired reading explicit is still eliminated on both screen models, but card+tools is not (DeepSeek -6.0 points against the repaired lead, interval -13.3 to +1.3, unresolved; gpt-oss-20b -36.0, clearly worse), and the pre-registered hypotheses that retriever-tool is the weakest tool cell on multi-operation tasks and that gpt-oss-20b gains less from tools than DeepSeek were not supported. Source: experiments/phase_3/P3-agent/results/VERDICT.md (Second reading; Pre-registered hypotheses 5 and 6).
 
 ## F9. The reply parser decides which agent design wins
 
@@ -133,3 +138,18 @@ analysis term: the effect sits inside the 3-point margin.
   counts about 1.58x o200k_base on this content.
 - Scope: practical, for budgeting. Later frontier estimates scale by the ratio.
 - Source: experiments/phase_0/P0-llm-frontier/DECISION.md (Notes).
+
+## F13. The library's full dereference renders nothing for any Stripe operation
+
+- Expected: P2's pre-registered hypothesis ("I. Hypotheses" of the card's addendum): "deref-control exceeds 16k tokens at p95
+  on Stripe. inline-stub is smaller than deref-control there." That is, the control, a general-purpose library's full
+  dereference, would produce renders to measure, and the project's inline policy would be the smaller.
+- Observed: all 612 Stripe operations' deref-control renders are over the cap, a render past 2,000,000 nodes that has no text,
+  so the hypothesis could not be judged (unresolved: no p95 exists). The inline-stub renders of the same operations are all over
+  the 131,072-token line, with a median of 330,599 tokens and a p95 of 365,843 on pretty JSON.
+- Scope: Stripe's description, 120 of whose 1,538 component schemas lie on reference cycles. On GitHub and Kubernetes the
+  control does render, and inline-stub is the smaller there (p95 15,591 against 24,878 and 46,856 against 118,583 tokens).
+  The control also failed on 21 operations of W-BIG and W-GURU. It was a baseline only.
+- Source: experiments/phase_2/P2-assembly/results/VERDICT.md (hypothesis 1, the per-document size table, "Baseline defect");
+  eval/corpus/README.md (w-big: the 120 of 1,538 schemas on cycles);
+  the hypothesis text is in docs/research/jsonrag/experiments.md (the P2 card's addendum, "I. Hypotheses").

@@ -1,5 +1,14 @@
 # Experiment plan: schema-aware retrieval over OpenAPI and Postman
 
+> **Status, 2026-12-06: frozen as the pre-registered plan.** The plan is kept as it was written, because it is the proof that
+> each experiment's rules were set before its results. On 2026-12-06 only this header and one status line under each card were
+> added. The newest dated entry in the text is the correction of 2026-12-04 in section 5; the cards carry their own dates. In this
+> document "paper" and "paper section N" mean the survey document, [survey-2026-11-07.md](survey-2026-11-07.md), not the current
+> [paper.md](paper.md). Six cards ran, each as an experiment record under `experiments/` with a summary page under
+> `docs/experiments/`; three never ran (their status lines say so). P1-embed-followup ran without a card of its own: it is recorded
+> inside the P1-retrieval card's addendum of 2026-11-27 ("P1 follow-up for #51 and #52"), and its record is
+> `experiments/phase_1/P1-embed-followup/` with the page `docs/experiments/p1-embed-followup.md`.
+
 Companion to [paper.md](paper.md). Drafted 2026-11-07 by the research run as ten single-question
 cards; restructured 2026-11-09 into a screen-then-converge plan. Phase 0 ran on 2026-11-09 (outcomes
 in section 2.2, code as it ran in experiments/phase_0/). Every later card still needs Gate 1 (user
@@ -305,6 +314,7 @@ OPENROUTER_API_KEY. There is no Gemini key.
 # Experiment: Does the embedding model change which chunk unit wins?
 
 Slug: P0-embed-screen
+Status: ran. Record `experiments/phase_0/P0-embed-screen/`; summary page `docs/experiments/p0-embed-screen.md`.
 Mode: implementation
 Caller: research, paper.md section 13; experiments.md section 1
 Drafted: 2026-11-09
@@ -430,6 +440,7 @@ is the order key, as run. MRR is reported, not decisive.
 # Experiment: Do LLMs of different capability respond to assembly choices the same way?
 
 Slug: P0-llm-screen
+Status: ran. Record `experiments/phase_0/P0-llm-screen/`; summary page `docs/experiments/p0-llm-screen.md`.
 Mode: implementation
 Caller: research, paper.md section 13; experiments.md section 1
 Drafted: 2026-11-09
@@ -545,6 +556,7 @@ Default (section 3). No frontier call. Only W-GURU content is sent anywhere.
 # Experiment: Does a frontier model respond to assembly choices the way the carried open models do?
 
 Slug: P0-llm-frontier
+Status: ran. Record `experiments/phase_0/P0-llm-frontier/`; summary page `docs/experiments/p0-llm-frontier.md`.
 Mode: implementation
 Caller: follow-up of P0-llm-screen (record experiments/phase_0/P0-llm-screen/verdict.md)
 Drafted: 2026-11-09
@@ -629,6 +641,7 @@ Default (section 3). Only W-GURU content is sent. No model other than the fronti
 # Experiment: Which retrieval configuration gives the best operation recall per injected token?
 
 Slug: P1-retrieval
+Status: ran. Record `experiments/phase_1/P1-retrieval/`; summary page `docs/experiments/p1-retrieval.md`.
 Mode: implementation
 Caller: research, paper.md sections 5, 11.2 and 11.3; answers chunk-unit, embed-fields,
 path-header and hybrid-filter
@@ -988,6 +1001,7 @@ final commit 87de284.
 # Experiment: Which reference policy and serialisation should assembly use?
 
 Slug: P2-assembly
+Status: ran. Record `experiments/phase_2/P2-assembly/`; summary page `docs/experiments/p2-assembly.md`.
 Mode: implementation
 Caller: research, paper.md sections 6, 10 and 11.5; answers ref-render and render-format
 Drafted: 2026-11-07 as two cards; merged 2026-11-09
@@ -1358,6 +1372,7 @@ Where this section differs from the sections above, this section wins.
 # Experiment: Implicit context injection, explicit retrieval tools, or both?
 
 Slug: P3-agent
+Status: ran. Record `experiments/phase_3/P3-agent/`; summary page `docs/experiments/p3-agent.md`.
 Mode: implementation
 Caller: research, paper.md section 9; answers injection-mode (and the pointer+tool variant of
 ref-render)
@@ -1733,6 +1748,7 @@ default or the carried LLMs.
 # Experiment: Strict tool schemas or validate-and-return against enum hallucination?
 
 Slug: P4-enum-guard
+Status: not run; no reason recorded.
 Mode: implementation
 Caller: research, paper.md section 9.4; answers enum-guard
 Drafted: 2026-11-07; amended 2026-11-09
@@ -1792,6 +1808,7 @@ Default (section 3).
 # Experiment: Normalise Postman collections natively or via conversion to OpenAPI-like records?
 
 Slug: P4-postman-normalise
+Status: not run; no reason recorded.
 Mode: implementation
 Caller: research, paper.md section 11.1; answers postman-normalise
 Drafted: 2026-11-07; amended 2026-11-09
@@ -1852,6 +1869,7 @@ Default (section 3).
 # Experiment: Which store for the MVP index?
 
 Slug: P4-mvp-store
+Status: not run; no reason recorded.
 Mode: implementation
 Caller: research, paper.md section 11.2; answers mvp-store
 Drafted: 2026-11-07; amended 2026-11-09

@@ -1,5 +1,11 @@
 # Claim ledger: schema-aware retrieval over JSON/YAML, OpenAPI and Postman
 
+> **Status, 2026-12-06: frozen.** The content of this document is dated 2026-11-07, with one later edit it records itself,
+> the post-generation edit of 2026-11-15 (#13) listed under "Verification summary" below. It is not refreshed: only this
+> header and the dated re-check section at the end were added on 2026-12-06, and the rows are as they were. In this document
+> "paper" and "paper section N" mean the survey document, [survey-2026-11-07.md](survey-2026-11-07.md), not the current
+> [paper.md](paper.md).
+
 Companion to [paper.md](paper.md). Generated 2026-11-07 from the research run's track ledgers and the two verification waves. Claim ids (for example T6-064) are cited throughout the paper.
 
 ## How to read this ledger
@@ -926,3 +932,27 @@ Saturation reached on research angles: "OpenAPI/CloudFormation/Terraform/SARIF/C
 | T8-098 | The K8s v2 aggregate carries no enum keys, so enum-like constraints sit in description prose there; CRD openAPIV3Schema and v3 docs can carry enum | derived from T8-004, T8-007 | 2026-11-07 | n/a | inference | med | - |
 | T8-099 | Two document kinds: describing documents (OpenAPI, AsyncAPI, CRD, CFN, tool lists, StructureDefinitions) versus instance data governed by a schema (SBOM, SARIF, dbt manifest, FHIR/STIX bundles, K8s manifests) | structure of rows above | 2026-11-07 | n/a | inference | high | - |
 | T8-100 | Cluster OpenAPI v3 is published per group-version, so the 2.1 MB core-v1 document is one unit among many rather than the single 4.3 MB aggregate | derived from T8-005, T8-006 | 2026-11-07 | n/a | inference | med | - |
+
+## Re-check, 2026-12-06
+
+Added on 2026-12-06 and dated apart: no row above was changed. It re-examines the gap claim of the survey document (abstract; section 7.3 and the question-and-answer table of Appendix A: "No library or product combines path, enum and NL retrieval with bounded reference expansion") against the 15 systems named in [matrix.md](matrix.md), section 7. Ids RC-nnn are new. Every row was read on 2026-12-06 (the accessed column) through a page-summary fetch tool; for nine of the 15 systems (RC-002 to RC-005, RC-007, RC-008, RC-011, RC-013 and RC-015's Cloudflare) the capabilities were re-read from a README, documentation page or release notes, and for the other six (RC-006, RC-009, RC-010, RC-012, RC-014 and Speakeasy Gram in RC-015) only a release record or index entry was read; "docs" is a README, documentation page, package index entry or GitHub API record, and the evidence is at that level, never a run of the system. Confidence is the re-checker's.
+
+| id | claim | source | accessed | source published/updated | evidence | confidence | verification |
+|---|---|---|---|---|---|---|---|
+| RC-001 | Gap claim, as dated 2026-11-07: the 15 systems of matrix.md section 7 are not stated to combine path, enum value and natural-language retrieval with bounded reference expansion; it holds at README and documentation level; no system was run. | the sources of RC-002 to RC-015 | 2026-12-06 | 2026-12-06 | inference from RC-002 to RC-015 | med | - |
+| RC-002 | min-mcp v0.3.0 (2026-11-01): `search_tools` (BM25, convention-aware tokenizer, no embeddings), `get_tool_details` by tool id, `call_tool` with response `fields` as dotted paths; the README states no enum filtering and no reference expansion. | https://github.com/andrewgoodchild/min-mcp | 2026-12-06 | pushed 2026-11-30 | docs | med | - |
+| RC-003 | apifable v1.2.0: `search_endpoints` (keyword, fuzzy fallback), `get_endpoint` by method and path or operationId, `search_schemas`; internal component `$ref` resolved, external unsupported; no enum filter and no depth bound stated. | https://github.com/ycs77/apifable | 2026-12-06 | pushed 2026-11-27 | docs | med | - |
+| RC-004 | mcp-openapi-server (ivo-toby) dynamic mode: three meta-tools; fully resolved `$ref` with circular detection; endpoint matching, enum filtering and a bound not stated. | https://github.com/ivo-toby/mcp-openapi-server | 2026-12-06 | pushed 2026-11-11 | docs | low | - |
+| RC-005 | FastMCP `from_openapi`: every endpoint a tool by default, ordered route maps filter by method, path regex and tags; allOf composition follows `$ref` members; no operation search, enum filter or bound stated on the OpenAPI page. fastmcp 4.2.7 released 2026-12-04. | https://gofastmcp.com/integrations/openapi; https://pypi.org/project/fastmcp/ | 2026-12-06 | 2026-12-04 | docs | med | - |
+| RC-006 | awslabs.openapi-mcp-server 1.1.9 released 2026-11-30; capabilities not re-read. | https://pypi.org/pypi/awslabs.openapi-mcp-server/json | 2026-12-06 | 2026-11-30 | docs (index entry only) | low | - |
+| RC-007 | openapi-spec-rag (ahmadrishi): custom OpenAPI-aware chunker and a LangGraph retrieval agent; natural-language questions; `$ref` resolved by a second retrieval hop with no stated bound; no path lookup or enum filter stated. | https://github.com/ahmadrishi/openapi-spec-rag | 2026-12-06 | pushed 2026-07-28 | docs | med | - |
+| RC-008 | API Ingest (mohidbt): per-endpoint markdown; chunks fetched by operationId, tag or schema; "No `$ref` chasing", schemas dereferenced inline. | https://github.com/mohidbt/api-ingest | 2026-12-06 | pushed 2026-04-24 | docs | med | - |
+| RC-009 | libopenapi v0.45.1 released 2026-11-30 (v0.42.3 on 2026-11-07); its capabilities (index, enums, cycle classes, no embeddings) are those of the 2026-11-07 code read, not re-read. | https://api.github.com/repos/pb33f/libopenapi | 2026-12-06 | 2026-11-30 | docs (release record only) | low | - |
+| RC-010 | dataknobs-xization 2.2.1 is still the latest release (2026-09-02); capabilities as on 2026-11-07. | https://pypi.org/pypi/dataknobs-xization/json | 2026-12-06 | 2026-09-02 | docs (index entry only) | low | - |
+| RC-011 | LlamaIndex JSONNodeParser: a top-level dict one node, a top-level list one node per item, each leaf a line prefixed by its key path; no schema, enum or `$ref` handling stated. llama-index-core 0.14.26 (2026-11-13). | https://developers.llamaindex.ai/python/framework-api-reference/node_parsers/json/ | 2026-12-06 | 2026-11-13 | docs | med | - |
+| RC-012 | llama-index-tools-openapi 0.8.0 (2026-11-14): the package says it lets the agent "retrieve endpoints and details about endpoints"; no search, enum or `$ref` handling stated. | https://pypi.org/pypi/llama-index-tools-openapi/json | 2026-12-06 | 2026-11-14 | docs (index entry only) | low | - |
+| RC-013 | langchain-text-splitters 1.2.0 (2026-11-23): the release notes list a Python 3.10 drop and dependency bumps; no change to RecursiveJsonSplitter read. | https://api.github.com/repos/langchain-ai/langchain/releases/tags/langchain-text-splitters%3D%3D1.2.0 | 2026-12-06 | 2026-11-23 | docs | med | - |
+| RC-014 | openapi-haystack 2.0.0 (2026-10-19) is the latest release on the index; capabilities not re-read. | https://pypi.org/pypi/openapi-haystack/json | 2026-12-06 | 2026-10-19 | docs (index entry only) | low | - |
+| RC-015 | Cloudflare API MCP: `search()` runs model-written JavaScript over a spec object whose `$ref` are all pre-resolved inline, filtering by path, product, tags or metadata; no embeddings or vector search stated. Speakeasy Gram could not be re-checked (documentation page 404, README silent on OpenAPI). | https://blog.cloudflare.com/code-mode-mcp/; https://raw.githubusercontent.com/speakeasy-api/gram/main/README.md | 2026-12-06 | 2026-02-20, modified 2026-07-15 | docs | med | - |
+
+No system was found that now combines the four, so the gap claim is not withdrawn and the new paper does not name a system as having closed it. The claim stays dated 2026-11-07 as a search result; the empirical claims of the new paper do not depend on it.
