@@ -130,7 +130,7 @@
        "t": 6.0,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#5  /Settings"
+       "text": "#5  GET /Settings"
       },
       {
        "t": 6.65,
@@ -228,7 +228,7 @@
        "t": 0.0,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#1  /…RestoreTableFromSnapshot"
+       "text": "#1  POST /…RestoreTableFromSnapshot"
       },
       {
        "t": 0.65,
@@ -240,7 +240,7 @@
        "t": 1.5,
        "d": 0.6,
        "kind": "gold",
-       "text": "#2  /…RestoreFromRecoveryPoint  right answer"
+       "text": "#2  POST /…RestoreFromRecoveryPoint  right answer"
       },
       {
        "t": 2.15,
@@ -252,7 +252,7 @@
        "t": 3.0,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#3  /…RestoreFromSnapshot"
+       "text": "#3  POST /…RestoreFromSnapshot"
       },
       {
        "t": 3.65,
@@ -264,7 +264,7 @@
        "t": 4.5,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#4  /…DeleteNamespace"
+       "text": "#4  POST /…DeleteNamespace"
       },
       {
        "t": 5.15,
@@ -276,7 +276,7 @@
        "t": 6.0,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#5  /…DeleteUsageLimit"
+       "text": "#5  POST /…DeleteUsageLimit"
       },
       {
        "t": 6.65,
@@ -410,7 +410,7 @@
        "t": 4.5,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#4  /meetings/{meetingId}/recordings/{recordingId}"
+       "text": "#4  DELETE /meetings/{meetingId}/recordings/{recordingId}"
       },
       {
        "t": 5.15,
@@ -474,7 +474,6 @@
        "d": 0.21,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "/paths/~1apis~1apps~1v1~1namespaces~1{namespace}~1controllerrevisions/delete DELETE /apis/apps/v1/namespaces/{namespace}/controllerrevisions /paths/~1…"
       },
@@ -483,7 +482,6 @@
        "d": 0.21,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "/paths/~1api~1v1~1nodes~1{name}~1proxy/delete DELETE /api/v1/nodes/{name}/proxy /paths/~1api~1v1~1nodes~1{name}~1proxy~1{path}/delete DELETE /api/v1/n…"
       },
@@ -506,7 +504,6 @@
        "d": 0.43,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "DELETE /api/v1/namespaces/{namespace}/replicationcontrollers {consumes:[*/*],description:delete collection of ReplicationController,operationId:delete…"
       },
@@ -529,7 +526,6 @@
        "d": 0.43,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "DELETE /api/v1/namespaces/{namespace}/replicationcontrollers {consumes:[*/*],description:delete collection of ReplicationController,operationId:delete…"
       },
@@ -552,9 +548,9 @@
        "t": 0.0,
        "d": 0.21,
        "kind": "thought",
-       "wait": true,
-       "wait_label": "searching the spec and building the context…",
-       "text": "[context ready: spec summary + best-matching operations, about 5,246 tokens, sent with the task]"
+       "prefix": "",
+       "text": "[context ready: spec summary + best-matching operations, about 5,246 tokens, sent with the task]",
+       "wait": true
       },
       {
        "t": 0.21,
@@ -604,7 +600,6 @@
        "d": 0.29,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "/paths/~1v1~1topups~1{topup}~1cancel/post POST /v1/topups/{topup}/cancel Cancel a top-up /paths/~1v1~1topups~1{topup}/post POST /v1/topups/{topup} Upd…"
       },
@@ -613,13 +608,12 @@
        "d": 0.29,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "/paths/~1v1~1topups~1{topup}~1cancel/post POST /v1/topups/{topup}/cancel Cancel a top-up /paths/~1v1~1topups~1{topup}/post POST /v1/topups/{topup} Upd…"
       },
       {
        "t": 1.78,
-       "d": 1.1300000000000001,
+       "d": 1.13,
        "kind": "tool_call",
        "prefix": "→ ",
        "text": "get_operation({\"id\": \"/paths/~1v1~1topups~1{topup}~1cancel/post\"})"
@@ -629,7 +623,6 @@
        "d": 0.58,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "POST /v1/topups/{topup}/cancel Cancel a top-up"
       },
@@ -645,7 +638,6 @@
        "d": 0.58,
        "kind": "tool_result",
        "wait": true,
-       "wait_label": "for the tool…",
        "prefix": "← ",
        "text": "[error] Error: the pointer /paths/~1v1~1topups~1{topup}~1cancel/post is not a component an operation refers to"
       },
@@ -668,9 +660,9 @@
        "t": 0.0,
        "d": 3.15,
        "kind": "thought",
-       "wait": true,
-       "wait_label": "searching the spec and building the context…",
-       "text": "[context ready: spec summary + best-matching operations, about 3,477 tokens, sent with the task]"
+       "prefix": "",
+       "text": "[context ready: spec summary + best-matching operations, about 3,477 tokens, sent with the task]",
+       "wait": true
       },
       {
        "t": 3.15,
@@ -685,160 +677,6 @@
     }
    ],
    "note": "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
-  }
- ],
- "wall": [
-  {
-   "t": "\"/v1/refunds\": {",
-   "op": 0
-  },
-  {
-   "t": "  \"get\": {",
-   "op": 0
-  },
-  {
-   "t": "    \"description\": \"Returns a list of all refunds you created. We return the r…\",",
-   "op": 0
-  },
-  {
-   "t": "    \"operationId\": \"GetRefunds\",",
-   "op": 0
-  },
-  {
-   "t": "    \"parameters\": [\"charge\", \"created\", \"ending_before\", \"expand\", …],",
-   "op": 0
-  },
-  {
-   "t": "    \"responses\": { \"200\": {",
-   "op": 0
-  },
-  {
-   "t": "      \"schema\": { \"type\": \"object\", … }",
-   "op": 0
-  },
-  {
-   "t": "    } }",
-   "op": 0
-  },
-  {
-   "t": "  }",
-   "op": 0
-  },
-  {
-   "t": "  \"post\": {",
-   "op": 1
-  },
-  {
-   "t": "    \"description\": \"When you create a new refund, you must specify a Charge or…\",",
-   "op": 1
-  },
-  {
-   "t": "    \"operationId\": \"PostRefunds\",",
-   "op": 1
-  },
-  {
-   "t": "    \"requestBody\": { \"properties\": {",
-   "op": 1
-  },
-  {
-   "t": "      \"amount\": { \"type\": \"integer\" },",
-   "op": 1
-  },
-  {
-   "t": "      \"charge\": { \"type\": \"string\" },",
-   "op": 1
-  },
-  {
-   "t": "      \"currency\": { \"type\": \"string\" },",
-   "op": 1
-  },
-  {
-   "t": "      \"customer\": { \"type\": \"string\" },",
-   "op": 1
-  },
-  {
-   "t": "      …",
-   "op": 1
-  },
-  {
-   "t": "    } },",
-   "op": 1
-  },
-  {
-   "t": "    \"responses\": { \"200\": {",
-   "op": 1
-  },
-  {
-   "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
-   "op": 1
-  },
-  {
-   "t": "    } }",
-   "op": 1
-  },
-  {
-   "t": "  }",
-   "op": 1
-  },
-  {
-   "t": "},",
-   "op": 1
-  },
-  {
-   "t": "\"/v1/refunds/{refund}/cancel\": {",
-   "op": 2
-  },
-  {
-   "t": "  \"post\": {",
-   "op": 2
-  },
-  {
-   "t": "    \"description\": \"Cancels a refund with a status of requires_action…\",",
-   "op": 2
-  },
-  {
-   "t": "    \"operationId\": \"PostRefundsRefundCancel\",",
-   "op": 2
-  },
-  {
-   "t": "    \"parameters\": [\"refund\"],",
-   "op": 2
-  },
-  {
-   "t": "    \"requestBody\": { \"properties\": {",
-   "op": 2
-  },
-  {
-   "t": "      \"expand\": { \"type\": \"array\" },",
-   "op": 2
-  },
-  {
-   "t": "      …",
-   "op": 2
-  },
-  {
-   "t": "    } },",
-   "op": 2
-  },
-  {
-   "t": "    \"responses\": { \"200\": {",
-   "op": 2
-  },
-  {
-   "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
-   "op": 2
-  },
-  {
-   "t": "    } }",
-   "op": 2
-  },
-  {
-   "t": "  }",
-   "op": 2
-  },
-  {
-   "t": "},",
-   "op": 2
   }
  ],
  "filter": [
@@ -1049,7 +887,7 @@
        "t": 6.0,
        "d": 0.6,
        "kind": "tool_call",
-       "text": "#5  piece of PARAMETERS /roles/{role_name} › patch"
+       "text": "#5  PATCH /roles/{role_name}"
       },
       {
        "t": 6.65,

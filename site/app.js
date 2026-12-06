@@ -199,9 +199,9 @@ function renderPhases(el, P, after, src) {
 const fill = F => { for (const el of $$('[data-f]')) { const v = el.dataset.f.split('.').reduce((o, k) => o?.[k], F); if (v !== undefined) el.textContent = v; } };
 
 const loadJson = url => fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
-const render = ([F, X]) => {
+const render = ([F, X, W]) => {
   fill(F);
-  renderWall($('#wall'), X.wall, $('#wall-cap'));
+  renderWall($('#wall'), W, $('#wall-cap'));
   renderDumbbells($('#units-db'), F.units.pairs);
   renderEffects($('#units-eff'), F.units.effects);
   renderDumbbells($('#agent-db'), F.agent.rows);
@@ -214,6 +214,6 @@ const render = ([F, X]) => {
   show();
 };
 const showLoadError = err => $('main').insertAdjacentHTML('afterbegin', `<p class="wrap quiet" style="padding-top:16px">The figures did not load (${esc(err.message)}). Open the page through a web server rather than as a file.</p>`);
-Promise.all(['figures.json', 'examples.json'].map(loadJson)).then(render, showLoadError);
+Promise.all(['figures.json', 'examples.json', 'wall.json'].map(loadJson)).then(render, showLoadError);
 show();
 }

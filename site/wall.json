@@ -1,0 +1,154 @@
+[
+ {
+  "t": "\"/v1/refunds\": {",
+  "op": 0
+ },
+ {
+  "t": "  \"get\": {",
+  "op": 0
+ },
+ {
+  "t": "    \"description\": \"Returns a list of all refunds you created. We return the r…\",",
+  "op": 0
+ },
+ {
+  "t": "    \"operationId\": \"GetRefunds\",",
+  "op": 0
+ },
+ {
+  "t": "    \"parameters\": [\"charge\", \"created\", \"ending_before\", \"expand\", …],",
+  "op": 0
+ },
+ {
+  "t": "    \"responses\": { \"200\": {",
+  "op": 0
+ },
+ {
+  "t": "      \"schema\": { \"type\": \"object\", … }",
+  "op": 0
+ },
+ {
+  "t": "    } }",
+  "op": 0
+ },
+ {
+  "t": "  }",
+  "op": 0
+ },
+ {
+  "t": "  \"post\": {",
+  "op": 1
+ },
+ {
+  "t": "    \"description\": \"When you create a new refund, you must specify a Charge or…\",",
+  "op": 1
+ },
+ {
+  "t": "    \"operationId\": \"PostRefunds\",",
+  "op": 1
+ },
+ {
+  "t": "    \"requestBody\": { \"properties\": {",
+  "op": 1
+ },
+ {
+  "t": "      \"amount\": { \"type\": \"integer\" },",
+  "op": 1
+ },
+ {
+  "t": "      \"charge\": { \"type\": \"string\" },",
+  "op": 1
+ },
+ {
+  "t": "      \"currency\": { \"type\": \"string\" },",
+  "op": 1
+ },
+ {
+  "t": "      \"customer\": { \"type\": \"string\" },",
+  "op": 1
+ },
+ {
+  "t": "      …",
+  "op": 1
+ },
+ {
+  "t": "    } },",
+  "op": 1
+ },
+ {
+  "t": "    \"responses\": { \"200\": {",
+  "op": 1
+ },
+ {
+  "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
+  "op": 1
+ },
+ {
+  "t": "    } }",
+  "op": 1
+ },
+ {
+  "t": "  }",
+  "op": 1
+ },
+ {
+  "t": "},",
+  "op": 1
+ },
+ {
+  "t": "\"/v1/refunds/{refund}/cancel\": {",
+  "op": 2
+ },
+ {
+  "t": "  \"post\": {",
+  "op": 2
+ },
+ {
+  "t": "    \"description\": \"Cancels a refund with a status of requires_action…\",",
+  "op": 2
+ },
+ {
+  "t": "    \"operationId\": \"PostRefundsRefundCancel\",",
+  "op": 2
+ },
+ {
+  "t": "    \"parameters\": [\"refund\"],",
+  "op": 2
+ },
+ {
+  "t": "    \"requestBody\": { \"properties\": {",
+  "op": 2
+ },
+ {
+  "t": "      \"expand\": { \"type\": \"array\" },",
+  "op": 2
+ },
+ {
+  "t": "      …",
+  "op": 2
+ },
+ {
+  "t": "    } },",
+  "op": 2
+ },
+ {
+  "t": "    \"responses\": { \"200\": {",
+  "op": 2
+ },
+ {
+  "t": "      \"schema\": {\"$ref\": \"#/components/schemas/refund\"}",
+  "op": 2
+ },
+ {
+  "t": "    } }",
+  "op": 2
+ },
+ {
+  "t": "  }",
+  "op": 2
+ },
+ {
+  "t": "},",
+  "op": 2
+ }
+]
