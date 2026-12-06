@@ -54,9 +54,9 @@ Status:   recurring
 Pattern:  the test steers a clock, cache key or hand corpus through the wrong seam, so the condition it claims to test never happens and the assertion checks something else
 Where:    tests/
 Origin:   guideline (black-box authoring: the failing-change column is reasoned, never observed)
-Instead:  assert that the arrangement reached the condition (the stop fired, the cache missed, the file exists) before asserting the outcome
-Seen:     #18; #38; #43; #58; #61; #63; #64; #66; #68; #69; #72; #79; #80; #81; #83; #86
-Status:   recurring
+Instead:  see .claude/rules/tests.md
+Seen:     #18; #38; #43; #58; #61; #63; #64; #66; #68; #69; #72; #79; #80; #81; #83; #86; #169
+Status:   encoded: path-scoped rule .claude/rules/tests.md (rung 6; reaching the condition needs judgement no lint can make)
 
 ## wall-clock-bound: a test asserts a real-time limit
 
