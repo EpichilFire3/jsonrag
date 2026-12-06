@@ -1,14 +1,15 @@
-"""The agent run on the derived FHIR mapping, as one command.
+"""The agent run on the FHIR product, as one command: the built-in `FHIRR4Retriever`, or the class of `--metaschema` and `--mapping`.
 
-    OPENROUTER_API_KEY=... uv run python -m jsonrag_eval.fhir_agent --mapping M --metaschema S --questions qa.csv \
-        --work DIR --output DIR --model deepseek/deepseek-v4.1-flash --limit 2.00 --seed 20261204
+    OPENROUTER_API_KEY=... uv run python -m jsonrag_eval.fhir_agent --questions qa.csv \
+        --work DIR --output DIR --model deepseek/deepseek-v4.1-flash --limit 2.00 --seed 20261204 [--max-units N]
 
 The sample is fixed first: 300 questions in proportion to their templates, in a random order, from the seed; it is
 written to `--sample` as ids when the file is not there, and read from it when it is, so the order never changes after a
 paid call. Each question is asked of the product built over that patient's Bundle, with the product's tools. The key
 is read from the environment only. `--stub-cost C` replaces the model with a stub that answers at no cost and reports C
 as the cost of each reply, to check the harness. A question is graded by the benchmark's own answer: every value of it
-must appear in the agent's reply. Every product is built with `ranking="lexical"`, which embeds nothing. The command
+must appear in the agent's reply. Every product is built with `ranking="lexical"`, which embeds nothing, and with `--max-units` as its units limit
+(default: the product's); a Bundle over the limit is a question the model is never asked, and `run.json` keeps the value. The command
 prints the score over the questions answered and their number, the cost per question that reached the model, and the
 size of the paired sample that cost allows (two runs together under USD 2.00); a pilot is this command with
 `--count 10`. It writes `run.json` to `--output`, and `--baseline run.json` of an earlier run adds the comparison on the questions
@@ -45,7 +46,14 @@ from jsonrag_eval.agent_run import (
     sample_questions,
 )
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.fhir_transfer import bundle, is_answer, read_resources, split_demo, template_ids
+from jsonrag_eval.fhir_transfer import (
+    bundle,
+    is_answer,
+    read_resources,
+    refuse_lone_class_flag,
+    split_demo,
+    template_ids,
+)
 from jsonrag_eval.pinned import Completion, ToolCall, Usage
 from jsonrag_eval.runs import RunRefused, check_recordable
 from jsonrag_eval.scripted_questions import make_class
@@ -64,6 +72,7 @@ class RunRecord(AgentReport):
     commit: str | None
     ranking: Ranking
     count: int
+    max_units: int | None = None
 
 
 class StubModel:
@@ -125,16 +134,22 @@ def compare_runs(baseline: AgentReport, after: AgentReport) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.fhir_agent", description=__doc__)
-    for name in ("mapping", "metaschema", "questions", "work", "output", "sample"):
+    for name in ("questions", "work", "output", "sample"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument(
+        "--metaschema", type=Path, help="with --mapping, the class codegen would write; else the built-in"
+    )
+    parser.add_argument("--mapping", type=Path, help="a mapping to ask; default: `FHIRR4Retriever`, as shipped")
     parser.add_argument("--demo", type=Path, help="the demo zip, read once to split it into patients")
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--limit", type=float, required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--stub-cost", type=float, help="run a stub model that reports this cost for each reply")
     parser.add_argument("--count", type=int, default=SAMPLE_SIZE, help="ask only the first questions of the sample")
+    parser.add_argument("--max-units", type=int, help="the units limit of every build; default: the product's")
     parser.add_argument("--baseline", type=Path, help="the run.json of the run to compare this one with")
     arguments = parser.parse_args()
+    refuse_lone_class_flag(parser, arguments)
     commit = None
     if arguments.stub_cost is None:
         inside = arguments.output.resolve().is_relative_to(CHECKOUT)
@@ -156,7 +171,12 @@ def main() -> None:
     patient_of = {row["question_id"]: row["patient_fhir_id"] for row in rows}
     questions = [Question(id=row["question_id"], template=ids[row["template"]], text=row["question"]) for row in rows]
     sample = read_sample(arguments.sample, questions, arguments.seed)[: arguments.count]
-    cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
+    if arguments.mapping is None:
+        from jsonrag.known_retrievers import FHIRR4Retriever  # downloads the FHIR schema at first import
+
+        cls: type[Retriever] = FHIRR4Retriever
+    else:
+        cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
     arguments.output.mkdir(parents=True, exist_ok=True)
     model: AgentModel
     if arguments.stub_cost is not None:
@@ -165,6 +185,7 @@ def main() -> None:
         model = connect(
             "w-big", arguments.output / "responses", arguments.output / "cost.tsv", arguments.limit, arguments.model
         )
+    limits = {} if arguments.max_units is None else {"max_units": arguments.max_units}
     held: dict[str, Retriever] = {}
 
     def open_toolbox(question: Question) -> Retriever:
@@ -175,6 +196,7 @@ def main() -> None:
                 held[patient] = cls(
                     bundle(read_resources(patients / f"{patient}.ndjson"), arguments.output / "bundle.json"),
                     ranking=RANKING,
+                    **limits,
                 )
             except (LoadError, DocumentRefused, ValueError) as error:
                 raise Unbuildable(str(error)) from error
@@ -195,7 +217,9 @@ def main() -> None:
             limit=arguments.limit,
             on_row=record,
         )
-    result = RunRecord(**report.model_dump(), commit=commit, ranking=RANKING, count=len(sample))
+    result = RunRecord(
+        **report.model_dump(), commit=commit, ranking=RANKING, count=len(sample), max_units=arguments.max_units
+    )
     (arguments.output / "run.json").write_text(result.model_dump_json(indent=2))
     score = "none" if report.score is None else f"{report.score:.4f}"
     cost = cost_per_question(report)
@@ -203,7 +227,7 @@ def main() -> None:
         f"score {score} over {len(report.rows)} answered questions of {len(sample)}; "
         f"spent USD {report.spent:.4f} of {report.limit:.2f}; stopped by the limit: {report.is_stopped}; "
         f"seed {report.seed}; "
-        f"commit {result.commit}; ranking {RANKING}"
+        f"commit {result.commit}; ranking {RANKING}; max_units {arguments.max_units or 'default'}"
     )
     if cost is not None:
         print(

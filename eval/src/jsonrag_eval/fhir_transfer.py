@@ -3,8 +3,10 @@ FHIR-AgentBench (76 templates) turned into calls of `search` and `aggregate` on 
 it wrote it, and compared with the benchmark's own answer. No model is called and the embedder is a stub that ranks
 nothing: every call is a filter.
 
-    uv run python -m jsonrag_eval.fhir_transfer --zip demo.zip --questions qa.csv --metaschema fhir.schema.json \
-        --mapping fhir-derived.mapping.json --work DIR --output DIR [--max-units N] [--shard I/N]
+    uv run python -m jsonrag_eval.fhir_transfer --zip demo.zip --questions qa.csv --work DIR --output DIR \
+        [--max-units N] [--shard I/N] [--metaschema fhir.schema.json --mapping fhir-derived.mapping.json]
+
+Without `--mapping` the class tested is the built-in `FHIRR4Retriever`.
 
 Every argument of `search` and `aggregate` is used, a JSONPath included, and the result of one call goes into the next
 (the Encounter a question names is found by one call and its observations by the next). Every value the script uses
@@ -29,8 +31,18 @@ answering calls returned, so the script's translation or arithmetic put them wro
 `refused` (the core refused a call, or a patient's Bundle, with its reason kept). The summary counts each group. Rows
 hold ids, groups, golds and numbers: no question text. A gold is a patient's value, so the output directory is scratch.
 
+The questions use the features of the product by a rule for each kind of question, never for an answer: a group by day,
+month or year is `aggregate`'s `group_by` on a datetime place; a window is a `range` filter on a datetime place, whose
+bounds are ISO 8601 instants with the UTC offset the patient's own values carry on that date (the benchmark's windows
+are local times); a short name that carries several long names is asked by the long name of the record type the question
+is about, which starts with the resource's unit type (`observation.valueQuantity.value`), so that doses, reference
+ranges and other resources' quantities are not in it; the organism, test and result questions follow the links, from the specimens of a type to the
+tests that name them (`links_to`) and from those to the organisms derived from them. A microbiology question scoped to a
+visit is `not expressed`: no microbiology record names an Encounter.
+
 `--max-units` raises the units limit of the build (default: the product's); the report runs the script twice, once
-without it and once with it raised until no Bundle is refused for it.
+without it and once with it raised until no Bundle is refused for it. `--summarise` takes the same flag and states the
+value in the summary's `max_units` line, so the figures carry the limit they were measured with.
 """
 
 import argparse
@@ -47,16 +59,17 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
 import numpy as np
 from pydantic import JsonValue
 
-from jsonrag.aggregate import Aggregation
+from jsonrag.aggregate import Aggregation, Group
 from jsonrag.loader import LoadError
 from jsonrag.mapping import load_mapping
+from jsonrag.moments import read_moment
 from jsonrag.protocols import InputMode
 from jsonrag.retriever import Retriever
 from jsonrag.search import SearchHit
@@ -67,7 +80,19 @@ from jsonrag_eval.scripted_questions import NotExpressed, make_class
 PROFILES = "http://mimic.mit.edu/fhir/mimic/StructureDefinition/"
 Bucket = Literal["not expressed", "not translated", "refused", "right", "wrong"]
 Kind = Literal[
-    "exists", "count", "time", "value", "total", "name", "gender", "agg", "extreme", "change", "compare", "visit"
+    "exists",
+    "count",
+    "time",
+    "value",
+    "total",
+    "name",
+    "gender",
+    "agg",
+    "extreme",
+    "change",
+    "compare",
+    "visit",
+    "series",
 ]
 GROUPS = ("benchmark mismatch", "script error", "product error", "refused")
 Row = dict[str, JsonValue]
@@ -76,16 +101,34 @@ NTH = {"first": (False, 0), "last": (True, 0), "second": (False, 1), "second to 
 
 @dataclass(frozen=True)
 class Family:
-    """Where a table of the benchmark sits in the resources: the profile, the key of its time and its labels' place."""
+    """Where a table of the benchmark sits in the resources: the profile, the key of its time and the path of its value.
+    The places a call names are long names, which start with `unit`, the name of the resource's unit type in the mapping,
+    so that `observation.valueQuantity.value` holds an observation's value and not a dose or a reference range."""
 
     profile: str
     time: str
     has_value: bool = True
-    value_path: str = (
-        "valueQuantity.value"  # in the resource, one path, which `Quantity.value` also holds with other paths
-    )
+    value_path: str = "valueQuantity.value"
+    unit: str = "observation"
+    time_path: str = ""  # the time's path in the resource when it is not directly under it
+    name_path: str = "code.coding.display"
+
+    @property
+    def time_place(self) -> str:
+        return f"{self.unit}.{self.time_path or self.time}"
+
+    @property
+    def name_place(self) -> str:
+        return f"{self.unit}.{self.name_path}"
+
+    @property
+    def value_place(self) -> str:
+        return f"{self.unit}.{LIST_POSITION.sub('', self.value_path)}"
 
 
+LIST_POSITION = re.compile(r"\[\d+\]")
+MICRO_TEST = Family("mimic-observation-micro-test", "effectiveDateTime", has_value=False)
+MICRO_ORG = Family("mimic-observation-micro-org", "effectiveDateTime", has_value=False)
 FAMILIES = {
     "chartevents": Family("mimic-observation-chartevents", "effectiveDateTime"),
     "labevents": Family("mimic-observation-labevents", "effectiveDateTime"),
@@ -95,11 +138,19 @@ FAMILIES = {
         "authoredOn",
         has_value=False,
         value_path="dosageInstruction[0].doseAndRate[0].doseQuantity.value",
+        unit="medication_request",
     ),
-    "microbiologyevents": Family("mimic-specimen", "collectedDateTime", has_value=False),
-    "procedures_icd": Family("mimic-procedure", "performedDateTime", has_value=False),
-    "diagnoses_icd": Family("mimic-condition", "", has_value=False),
-    "patients": Family("mimic-patient", "", has_value=False),
+    "microbiologyevents": Family(
+        "mimic-specimen",
+        "collectedDateTime",
+        has_value=False,
+        unit="specimen",
+        time_path="collection.collectedDateTime",
+        name_path="type.coding.display",
+    ),
+    "procedures_icd": Family("mimic-procedure", "performedDateTime", has_value=False, unit="procedure"),
+    "diagnoses_icd": Family("mimic-condition", "", has_value=False, unit="condition"),
+    "patients": Family("mimic-patient", "", has_value=False, unit="patient"),
 }
 
 
@@ -172,6 +223,7 @@ class Question:
     operator: str | None  # > or < between two values
     admitted_from: str | None
     answer: str
+    unit: Literal["day", "month", "year"] | None = None  # a series question: the calendar group
 
 
 @dataclass(frozen=True)
@@ -189,8 +241,11 @@ class Plan:
     stay: str = "hosp"  # a visit question: the kind of Encounter, hosp or icu
     field: str = ""  # a visit question: start, end, type, length or list
     admitted_from: str | None = None
+    unit: Literal["day", "month", "year"] | None = None  # a series question: the calendar group
+    specimens: tuple[str, ...] | None = None  # a microbiology question: the specimen types its chain starts from
 
 
+CALENDAR: dict[str, Literal["day", "month", "year"]] = {"daily": "day", "monthly": "month", "yearly": "year"}
 VISIT_TYPE = re.compile(r"rel-(hosp|icu)-(first|last|cur)")
 
 
@@ -257,6 +312,7 @@ def read_questions(path: Path) -> list[Question]:
                 operator=compare["sql"] if compare else None,
                 admitted_from=admitted[1] if admitted else None,
                 answer=row["true_answer"],
+                unit=CALENDAR[ops["unit_average"]["type"]] if "unit_average" in ops else None,
             )
         )
     return questions
@@ -304,11 +360,6 @@ def refuse_unexpressed(question: Question, present: Present) -> None:
             "a record that is not in the patient's document: the current visit is an Encounter with no period.end, "
             "and the patient's Bundle holds none"
         )
-    if "[unit_average]" in text:
-        raise NotExpressed(
-            "a function the product does not have: a group by calendar day, month or year, which the group of "
-            "`aggregate` (the distinct values of a key) cannot make"
-        )
 
 
 def classify(question: Question, present: Present) -> Plan:
@@ -334,6 +385,7 @@ def classify(question: Question, present: Present) -> Plan:
             question.sort,
             question.operator,
             drugs=drugs,
+            unit=question.unit,
         )
 
     if question.table == "patients":
@@ -345,7 +397,9 @@ def classify(question: Question, present: Present) -> Plan:
     if question.table == "microbiologyevents" and re.search(
         r"organism|test result|name of the microbiology test", text
     ):
-        raise NotScripted("organism and result: the chain through the test and the specimen is not translated")
+        return classify_micro(question, picks)
+    if question.unit:
+        return plan("series")
     if "[sort]" in text:
         if question.sort is None or picks[0].nth is None:
             raise NotScripted("a sort without a first or last in the question")
@@ -369,6 +423,18 @@ def classify(question: Question, present: Present) -> Plan:
     if kind in ("time", "value", "name") and picks[0].nth is None:
         raise NotScripted("no first or last in the question")
     return plan(kind)
+
+
+def classify_micro(question: Question, picks: tuple[Pick, ...]) -> Plan:
+    """An organism, a test result or the name of a test: an Observation of the test or of the organism, which a
+    specimen type selects through the links (a test names its specimen, an organism derives from its test)."""
+    if any(each.visit for each in picks):
+        raise NotExpressed("a record that is not in the patient's document: a microbiology result names no Encounter")
+    kind: Kind = "exists" if question.text.startswith("Has_verb") else "name"
+    if kind == "name" and picks[0].nth is None:
+        raise NotScripted("no first or last in the question")
+    family = MICRO_ORG if "organism" in question.text else MICRO_TEST
+    return Plan(kind, family, (), None, None, picks, specimens=question.labels or None)
 
 
 VISIT_FORMS = (
@@ -577,12 +643,38 @@ def drug_names(resources: Sequence[dict[str, JsonValue]], request: str) -> list[
     return sorted(found)
 
 
+def chain_ids(resources: Sequence[dict[str, JsonValue]], plan: Plan) -> set[str]:
+    """The ids of the tests, or of the organisms found in them, that start from a specimen of the plan's types: a test
+    names its specimen and an organism derives from its test."""
+    assert plan.specimens is not None
+    specimens = {
+        f"Specimen/{each['id']}"
+        for each in resources
+        if has_profile(each, "mimic-specimen") and set(plan.specimens) & set(texts(each, "display"))
+    }
+    tests = {
+        str(each["id"])
+        for each in resources
+        if has_profile(each, MICRO_TEST.profile) and dig(each, "specimen.reference") in specimens
+    }
+    if plan.family == MICRO_TEST:
+        return tests
+    return {
+        str(each["id"])
+        for each in resources
+        if has_profile(each, MICRO_ORG.profile)
+        and {f"Observation/{test}" for test in tests} & set(texts(each.get("derivedFrom", []), "reference"))
+    }
+
+
 def pick(resources: Sequence[dict[str, JsonValue]], plan: Plan, at: Pick) -> list[dict[str, JsonValue]]:
     """The gold's selection: the resources of the plan's profile, drugs, visit, label, route, window and comparison.
     Raises Empty when the visit or the drug the pick names is not in the document."""
     visit = visit_references(resources, at.visit) if at.visit else None
     requests = request_ids(resources, plan.drugs) if plan.drugs else None
-    if plan.drugs and not requests:
+    if plan.specimens is not None:
+        requests = chain_ids(resources, plan)
+    if (plan.drugs or plan.specimens is not None) and not requests:
         raise Empty
     found = []
     for resource in resources:
@@ -639,6 +731,20 @@ def holds(value: float | None, compare: tuple[str, float]) -> bool:
     return value < compare[1] if compare[0] == "<" else value > compare[1]
 
 
+def read_series(chosen: Sequence[dict[str, JsonValue]], plan: Plan) -> list[float]:
+    """The gold of a calendar group: the aggregate of the values in each day, month or year as the time writes it, in
+    the order of the groups."""
+    assert plan.unit is not None
+    size = {"day": 10, "month": 7, "year": 4}[plan.unit]
+    groups: dict[str, list[float]] = defaultdict(list)
+    for item in chosen:
+        written = moment(item, plan.family)[:size]
+        if len(written) == size and (value := number(item, plan.family)) is not None:
+            groups[written].append(value)
+    pick_one = {"AVG": lambda each: sum(each) / len(each), "MIN": min, "MAX": max}[str(plan.agg)]
+    return [pick_one(groups[key]) for key in sorted(groups)]
+
+
 def gold_pick(resources: Sequence[dict[str, JsonValue]], plan: Plan, at: Pick, kind: str) -> Gold:
     """The gold of one pick: what a plan of this kind answers over the resources the pick selects."""
     try:
@@ -651,6 +757,8 @@ def gold_pick(resources: Sequence[dict[str, JsonValue]], plan: Plan, at: Pick, k
         return plain(len(chosen))
     if kind == "gender":
         return plain(str(chosen[0].get("gender")) if chosen else None)
+    if kind == "series":
+        return plain(read_series(chosen, plan))
     values = [value for item in chosen if (value := number(item, plan.family)) is not None]
     if kind in ("total", "agg", "extreme") and not values:
         return plain(None)
@@ -670,11 +778,21 @@ def gold_pick(resources: Sequence[dict[str, JsonValue]], plan: Plan, at: Pick, k
     item = ordered[at.nth[1]]
     if kind == "time":
         return plain(normalise(moment(item, plan.family)))
+    if kind == "name" and plan.family == MICRO_ORG:  # one test can find several organisms at one time
+        return plain(
+            sorted(
+                {
+                    str(texts(each["code"], "display")[0])
+                    for each in chosen
+                    if moment(each, plan.family) == moment(item, plan.family)
+                }
+            )
+        )
     if kind == "name":
         return plain(
             drug_names(resources, str(item["id"]))
             if plan.family == FAMILIES["prescriptions"]
-            else (texts(item, "display") or [None])[0]
+            else (texts(item.get("code", item.get("type", {})), "display") or [None])[0]
         )
     return plain(number(item, plan.family))
 
@@ -828,7 +946,7 @@ class StubEmbedder:
 ENCOUNTER_SYSTEM = "http://mimic.mit.edu/fhir/mimic/identifier/encounter-"
 NAME_SYSTEM = "http://mimic.mit.edu/fhir/mimic/CodeSystem/mimic-medication-name"
 Arguments = dict[str, JsonValue]
-EMPTY: dict[str, object] = {"exists": False, "count": 0, "total": None}
+EMPTY: dict[str, object] = {"exists": False, "count": 0, "total": None, "series": []}
 
 
 class Empty(Exception):
@@ -844,21 +962,55 @@ class Reply:
     is_scripted: bool = False
 
 
-def filters(plan: Plan, pick: Pick, extra: Sequence[dict[str, JsonValue]] = ()) -> list[dict[str, JsonValue]]:
+def range_bounds(window: tuple[str, str], offsets: Sequence[tuple[datetime, str]]) -> dict[str, JsonValue]:
+    """The bounds of a window as a `range` filter reads them. The window is in the patient's local time, so each bound is
+    a full instant (a partial date is its period's first or last microsecond, the window's `~` marking an inclusive end,
+    and an instant that ends the window is excluded by stopping a microsecond before it) with the offset of the patient's
+    value nearest to it: a bound with no offset is UTC, and the values carry -04:00 in summer and -05:00 in winter."""
+
+    def write(text: str, *, is_end: bool, gap: int = 0) -> str:
+        moment = read_moment(text)
+        assert moment is not None and moment.start is not None and moment.end is not None
+        local = datetime(1970, 1, 1) + timedelta(microseconds=moment.end if is_end else moment.start)
+        local -= timedelta(microseconds=gap)
+        offset = min(offsets, key=lambda each: abs(each[0] - local))[1] if offsets else ""
+        return local.isoformat() + offset
+
+    low, high = window
+    bounds: dict[str, JsonValue] = {"min": write(low, is_end=False)} if low else {}
+    if high.endswith("~") and high != "~":
+        bounds["max"] = write(high.removesuffix("~"), is_end=True)
+    elif high != "~":
+        bounds["max"] = write(high, is_end=False, gap=1)
+    return bounds
+
+
+def read_offsets(built: Retriever, family: Family) -> list[tuple[datetime, str]]:
+    """The local time and the UTC offset of each value of the family's time place, from what a search shows of it, in
+    time order: the offsets the patient's own values carry on each date."""
+    held: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + family.profile}]
+    trees = read_hits(built, path(None, f".resource.{family.time_path or family.time}"), held)
+    written = [datetime.fromisoformat(text) for tree in trees for text in texts(tree, family.time)]
+    return sorted((each.replace(tzinfo=None), each.isoformat()[-6:]) for each in written if each.tzinfo)
+
+
+def filters(
+    plan: Plan, pick: Pick, offsets: Sequence[tuple[datetime, str]], extra: Sequence[dict[str, JsonValue]] = ()
+) -> list[dict[str, JsonValue]]:
     found: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + plan.family.profile}]
     if plan.labels:
-        found.append({"key": "Coding.display", "in": list(plan.labels)})
+        found.append({"key": plan.family.name_place, "in": list(plan.labels)})
     if plan.route:
-        found.append({"key": "Coding.code", "equals": plan.route})
+        found.append({"key": f"{plan.family.unit}.dosageInstruction.route.coding.code", "equals": plan.route})
     if pick.window:
-        found.append({"key": plan.family.time, "range": {"min": pick.window[0], "max": pick.window[1]}})
+        found.append({"key": plan.family.time_place, "range": range_bounds(pick.window, offsets)})
     if plan.compare:
         bound = (
             {"max": math.nextafter(plan.compare[1], -math.inf)}
             if plan.compare[0] == "<"
             else {"min": math.nextafter(plan.compare[1], math.inf)}
         )
-        found.append({"key": "Quantity.value", "range": bound})
+        found.append({"key": plan.family.value_place, "range": bound})
     return found + list(extra)
 
 
@@ -879,10 +1031,10 @@ def read_hits(built: Retriever, jsonpath: str, held: Sequence[dict[str, JsonValu
 
 def read_stays(built: Retriever, stay: str, extra: str = "") -> list[dict[str, JsonValue]]:
     """The visits of a kind (hosp, icu or ed) that an extra condition (`" && ..."`) holds for: their id, period, priority
-    and partOf, as a search shows them."""
+    and partOf, as a search shows them (a unit is the resource, so its tree starts there)."""
     condition = f"@.resource.identifier[0].system=={quote(ENCOUNTER_SYSTEM + stay)}{extra}"
     trees = read_hits(built, path(condition, ".resource['id','period','partOf','priority']"))
-    return [each for tree in trees for each in find_values(tree, "resource") if isinstance(each, dict)]
+    return [tree for tree in trees if isinstance(tree, dict)]
 
 
 def read_period(encounter: dict[str, JsonValue], end: str) -> str:
@@ -922,12 +1074,19 @@ def read_scope(built: Retriever, visit: tuple[str, str]) -> str:
     )
 
 
+def is_absent(refusal: SearchRefused) -> bool:
+    """Whether a filter was refused for naming what the document does not hold, a value or (a long name is a key only
+    where some value is at it) a place, which is read as no unit."""
+    text = str(refusal)
+    return "does not occur" in text or (text.startswith("filters[") and "is not a key of search options" in text)
+
+
 def read_without_absent(built: Retriever, jsonpath: str, held: Sequence[dict[str, JsonValue]]) -> list[JsonValue]:
-    """`read_hits`, where a filter value the document does not hold is refused by name, which is read as no unit."""
+    """`read_hits`, where a filter naming what the document does not hold is read as no unit."""
     try:
         return read_hits(built, jsonpath, held)
     except SearchRefused as refusal:
-        if "does not occur" not in str(refusal):
+        if not is_absent(refusal):
             raise
         return []
 
@@ -937,14 +1096,14 @@ def read_request_ids(built: Retriever, names: Sequence[str]) -> list[str]:
     or not at all, and then the dispense or the administration that refers to it holds it."""
     found: set[str] = set()
     for name in names:
-        by_name = {"key": "Coding.code", "equals": name}
         own = {"key": "profile", "equals": PROFILES + "mimic-medication-request"}
-        for tail, held in (
-            (".resource.authorizingPrescription..reference", [by_name]),
-            (".resource.request..reference", [by_name]),
-            (".resource.id", [by_name, own]),
+        for tail, unit, extra in (
+            (".resource.authorizingPrescription..reference", "medication_dispense", []),
+            (".resource.request..reference", "medication_administration", []),
+            (".resource.id", "medication_request", [own]),
         ):
-            trees = read_without_absent(built, path(None, tail), held)
+            by_name = {"key": f"{unit}.medicationCodeableConcept.coding.code", "equals": name}
+            trees = read_without_absent(built, path(None, tail), [by_name, *extra])
             found |= {
                 str(each).removeprefix("MedicationRequest/")
                 for tree in trees
@@ -976,12 +1135,43 @@ def read_filters(arguments: Arguments) -> list[dict[str, JsonValue]]:
     return [each for each in held if isinstance(each, dict)]
 
 
+def find_linked(built: Retriever, held: list[dict[str, JsonValue]], links_to: str | None = None) -> list[SearchHit]:
+    """The units the filters select that link to the unit at a pointer, each with the id it holds."""
+    selection: Arguments = {"jsonpath": path(None, ".resource.id"), "filters": held, "links_to": links_to}
+    units = built.aggregate(**selection).units
+    return built.search(**selection, limit=units) if units else []
+
+
+def read_chain_ids(built: Retriever, plan: Plan) -> list[str]:
+    """The ids of the tests, or of the organisms found in them, that start from a specimen of the plan's types, each step
+    by the links the mapping declares: `links_to` gives the units that link to a unit, a test to its specimen and an
+    organism to its test."""
+    assert plan.specimens is not None
+
+    of_specimen: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + "mimic-specimen"}]
+    of_test: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + MICRO_TEST.profile}]
+    specimens = find_linked(
+        built, [*of_specimen, {"key": FAMILIES["microbiologyevents"].name_place, "in": list(plan.specimens)}]
+    )
+    tests = [test for each in specimens for test in find_linked(built, of_test, each.pointer)]
+    ends = tests
+    if plan.family == MICRO_ORG:
+        of_org: list[dict[str, JsonValue]] = [{"key": "profile", "equals": PROFILES + MICRO_ORG.profile}]
+        ends = [org for test in tests for org in find_linked(built, of_org, test.pointer)]
+    return sorted({str(each) for hit in ends for each in find_values(hit.value, "id")})
+
+
 def select(built: Retriever, plan: Plan, pick: Pick) -> tuple[Arguments, str | None]:
     """The arguments that select a pick's units, and the visit's condition when it has one, for a call made after it."""
-    ids = read_request_ids(built, plan.drugs) if plan.drugs else []
-    if plan.drugs and not ids:
+    owner, ids = "", []
+    if plan.drugs:
+        owner, ids = "MedicationRequest", read_request_ids(built, plan.drugs)
+    elif plan.specimens is not None:
+        owner, ids = "Observation", read_chain_ids(built, plan)
+    if owner and not ids:
         raise Empty
-    arguments: Arguments = {"filters": filters(plan, pick, [{"key": "MedicationRequest.id", "in": ids}] if ids else [])}
+    offsets = read_offsets(built, plan.family) if pick.window else []
+    arguments: Arguments = {"filters": filters(plan, pick, offsets, [{"key": f"{owner}.id", "in": ids}] if ids else [])}
     if not pick.visit:
         return arguments, None
     condition = read_scope(built, pick.visit)
@@ -1012,9 +1202,9 @@ class Values:
 def read_values(
     built: Retriever, plan: Plan, arguments: Arguments, condition: str | None, *, is_one_path: bool
 ) -> Values:
-    """The numbers of the selected units, by one call of `aggregate` over the place `Quantity.value`, which also holds
-    the bounds of a reference range, or (`is_one_path`) from what a search shows of the one path that is the unit's own
-    value, the script adding them up."""
+    """The numbers of the selected units, by one call of `aggregate` over the long name of the value (a place the other
+    resources' quantities and the bounds of a reference range are not in), or (`is_one_path`) from what a search shows of
+    the one path that is the unit's own value, the script adding them up."""
     if is_one_path:
         trees = read_hits(built, path(condition, f".resource.{plan.family.value_path}"), read_filters(arguments))
         found = [float(each) for tree in trees for each in find_values(tree, "value") if isinstance(each, int | float)]
@@ -1022,7 +1212,7 @@ def read_values(
         return Values(
             len(found), sum(found) if found else None, mean, min(found, default=None), max(found, default=None)
         )
-    stats = built.aggregate(**arguments, value="Quantity.value", percentiles=[0, 100]).statistics
+    stats = built.aggregate(**arguments, value=plan.family.value_place, percentiles=[0, 100]).statistics
     if stats is None:
         return Values(0, None, None, None, None)
     edges = {each.percentile: each.value for each in stats.percentiles}
@@ -1041,9 +1231,23 @@ def narrow_to_value(
 ) -> Arguments:
     """The units that hold the value, by the place or (`is_one_path`) by the one path."""
     if not is_one_path:
-        return narrow(arguments, {"key": "Quantity.value", "equals": edge})
+        return narrow(arguments, {"key": plan.family.value_place, "equals": edge})
     held = f"@.resource.{plan.family.value_path}=={json.dumps(edge)}"
     return {**arguments, "jsonpath": path(f"({condition}) && {held}" if condition else held)}
+
+
+def read_series_values(groups: Sequence[Group], plan: Plan) -> list[float]:
+    """The aggregate the question asks of each group, in the order of the groups' dates: a group with no number has none."""
+    values = []
+    for group in sorted(groups, key=lambda each: each.key):
+        stats = group.statistics
+        if stats is None or stats.values == stats.not_numbers:
+            continue
+        edges = {each.percentile: each.value for each in stats.percentiles}
+        found = stats.mean if plan.agg == "AVG" else edges[0] if plan.agg == "MIN" else edges[100]
+        if isinstance(found, int | float):
+            values.append(float(found))
+    return values
 
 
 def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path: bool = False) -> object:
@@ -1057,7 +1261,7 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
     except Empty:
         return EMPTY.get(kind)
     except SearchRefused as refusal:
-        if "does not occur" not in str(refusal):
+        if not is_absent(refusal):
             raise
         return EMPTY.get(kind)
     if kind == "exists":
@@ -1068,6 +1272,16 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         with answering(built):
             groups = built.aggregate(**arguments, group="gender").groups
         return groups[0].key if groups else None
+    if kind == "series":
+        with answering(built):
+            groups = built.aggregate(
+                **arguments,
+                value=plan.family.value_place,
+                group=plan.family.time_place,
+                group_by=plan.unit,
+                percentiles=[0, 100],
+            ).groups
+        return read_series_values(groups, plan)
     if kind in ("total", "agg", "extreme"):
         with answering(built, is_on=kind != "extreme"):
             values = read_values(built, plan, arguments, condition, is_one_path=is_one_path)
@@ -1081,12 +1295,12 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         at = narrow_to_value(arguments, plan, condition, edge or 0.0, is_one_path=is_one_path)
         with answering(built):
             times = built.aggregate(
-                **at, value=plan.family.time, percentiles=[0 if pick.nth and not pick.nth[0] else 100]
+                **at, value=plan.family.time_place, percentiles=[0 if pick.nth and not pick.nth[0] else 100]
             )
         return normalise(times.statistics.percentiles[0].value) if times.statistics else None
     if pick.nth is None or units <= pick.nth[1]:
         return None
-    time = plan.family.time
+    time = plan.family.time_place
     with answering(built, is_on=kind == "time"):
         stats = built.aggregate(**arguments, value=time, percentiles=[rank_percent(units, pick.nth)]).statistics
     assert stats is not None
@@ -1098,7 +1312,9 @@ def ask_pick(built: Retriever, plan: Plan, pick: Pick, kind: str, *, is_one_path
         if plan.family == FAMILIES["prescriptions"]:
             return read_drug_names(built, at, condition)
         with answering(built):
-            groups = built.aggregate(**at, group="Coding.display").groups
+            groups = built.aggregate(**at, group=plan.family.name_place).groups
+        if plan.family == MICRO_ORG:
+            return [group.key for group in groups]
         return groups[0].key if groups else None
     with answering(built):
         return read_values(built, plan, at, condition, is_one_path=is_one_path).mean
@@ -1163,7 +1379,7 @@ def ask(built: Retriever, plan: Plan, *, is_one_path: bool = False) -> Reply:
         return Reply(answer, is_scripted=True)
     return Reply(
         ask_pick(built, plan, plan.picks[0], plan.kind, is_one_path=is_one_path),
-        is_scripted=any(each.visit for each in plan.picks),
+        is_scripted=plan.kind == "series" or any(each.visit for each in plan.picks),
     )
 
 
@@ -1263,9 +1479,10 @@ def mask_patient(reason: str) -> str:
     return re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<patient>", reason)
 
 
-def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path) -> str:
+def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path, max_units: int | None = None) -> str:
     """The per-question and per-template tables, and the totals as text. A template's reason is the one its
-    questions gave most; a template with some of each says both in its counts."""
+    questions gave most; a template with some of each says both in its counts. `max_units` is the limit the run
+    used (None: the product's), stated on the second line."""
     output.mkdir(parents=True, exist_ok=True)
     bucket = {str(row["id"]): row for row in rows}
     template_text = {question.template: question.text for question in questions}
@@ -1300,7 +1517,8 @@ def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path) 
             )
     total = Counter(str(row["bucket"]) for row in bucket.values())
     expressed = len(questions) - total["not expressed"]
-    lines = [f"questions {len(questions)}"] + [f"{name} {total[name]}" for name in names]
+    lines = [f"questions {len(questions)}", f"max_units {'default' if max_units is None else max_units}"]
+    lines += [f"{name} {total[name]}" for name in names]
     kinds = Counter(str(row["reason"]).partition(":")[0] for row in bucket.values() if row["bucket"] == "not expressed")
     lines += [f"not expressed, {kind}: {count}" for kind, count in kinds.most_common()]
     asked = [row for row in bucket.values() if row["bucket"] in ("right", "wrong")]
@@ -1332,12 +1550,21 @@ def summarise(rows: Sequence[Row], questions: Sequence[Question], output: Path) 
     return "\n".join(lines)
 
 
+def refuse_lone_class_flag(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
+    """`--mapping` and `--metaschema` name the class together; one alone is the parser's error, not a class that is
+    another than the one named."""
+    if (arguments.mapping is None) != (arguments.metaschema is None):
+        parser.error("--mapping and --metaschema come together")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.fhir_transfer", description=__doc__)
     parser.add_argument("--zip", type=Path, required=True)
     parser.add_argument("--questions", type=Path, required=True)
-    parser.add_argument("--metaschema", type=Path, required=True)
-    parser.add_argument("--mapping", type=Path, required=True)
+    parser.add_argument(
+        "--metaschema", type=Path, help="with --mapping, the class codegen would write; else the built-in"
+    )
+    parser.add_argument("--mapping", type=Path, help="a mapping to test; default: `FHIRR4Retriever`, as shipped")
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--shard", default="0/1")
@@ -1346,19 +1573,25 @@ def main() -> None:
     )
     parser.add_argument("--summarise", action="store_true", help="write the tables from the rows in --output")
     arguments = parser.parse_args()
+    refuse_lone_class_flag(parser, arguments)
     if arguments.summarise:
         rows = [
             json.loads(line)
             for path in sorted(arguments.output.glob("rows.*.jsonl"))
             for line in path.read_text().splitlines()
         ]
-        print(summarise(rows, read_questions(arguments.questions), arguments.output))
+        print(summarise(rows, read_questions(arguments.questions), arguments.output, arguments.max_units))
         return
     patients = arguments.work / "patients"
     if not patients.exists():
         patients.mkdir(parents=True)
         split_demo(arguments.zip, patients)
-    cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
+    if arguments.mapping is None:
+        from jsonrag.known_retrievers import FHIRR4Retriever  # downloads the FHIR schema at first import
+
+        cls: type[Retriever] = FHIRR4Retriever
+    else:
+        cls = make_class(arguments.metaschema, load_mapping(arguments.mapping))
     index, count = map(int, arguments.shard.split("/"))
     every = read_questions(arguments.questions)
     mine = set(sorted({question.patient for question in every})[index::count])

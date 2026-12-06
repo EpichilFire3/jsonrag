@@ -2,8 +2,10 @@
 questions for `run`.
 
 Nothing here is FHIR data: the metaschema declares the few definitions the script's calls name, the mapping is written by
-hand with a resource as its only unit, and the one patient has three invented observations, two of them heart rates. So
-the patient's document has three units.
+hand with one unit type, `observation`, the name the script's `Family.unit` gives an observation (as the shipped fhir_r4
+mapping does), so that the long names the script's calls ask by, such as `observation.code.coding.display`, are places
+of this mapping. The one patient has three invented observations, two of them heart rates. So the patient's document
+has three units.
 """
 
 from jsonrag_eval.fhir_transfer import PROFILES, Question
@@ -45,10 +47,12 @@ METASCHEMA = {
 
 MAPPING = {
     "schema_version": "0.1.0",
-    "unit_types": {"resource": {"path": "$.entry[*].resource", "display_name": [{"kind": "values", "path": "$.id"}]}},
-    "primary_unit_type": "resource",
+    "unit_types": {
+        "observation": {"path": "$.entry[*].resource", "display_name": [{"kind": "values", "path": "$.id"}]}
+    },
+    "primary_unit_type": "observation",
     "views": {"short": [{"kind": "display_name"}]},
-    "document_card": {"fields": [{"kind": "count", "label": "Resources", "unit_type": "resource"}]},
+    "document_card": {"fields": [{"kind": "count", "label": "Resources", "unit_type": "observation"}]},
     "render_header": [{"kind": "display_name"}],
     "stub_line": [{"kind": "display_name"}],
     "name_map_keys": [],
