@@ -35,21 +35,7 @@ Keywords: retrieval for agents; semi-structured documents; OpenAPI; JSON Schema;
 
 ## 1. Introduction and claim
 
-### 1.1 The problem
-
-A description of a web API in OpenAPI is a JSON or YAML document with a fixed schema. It lists operations (a method on a path),
-the parameters, bodies and responses of each, and a graph of reusable component schemas that the operations reach through `$ref`
-references. Large descriptions are common and they do not fit a prompt. An agent that is to write a request against one needs the
-right operation, with the parts of its schemas that the request depends on, and as little else as the budget allows.
-
-Two cheap routes exist and both lose what makes the document useful. A text splitter cuts it at lengths and hands the model half an
-operation and none of the schema it refers to. A tool list gives the model an operation per tool and leaves it to search. Between
-them lies a design space with many choices: what the unit of retrieval is, what text is embedded for it, how it is ranked, whether
-queries are narrowed by structured fields, how references are written into the prompt, in which serialisation, and whether the
-model receives the text pushed once or pulls it through tools. The 2026-11-07 survey and reference design chose one point in that
-space by reading the literature [Survey §11]. This report is about what happened when each choice was measured.
-
-### 1.2 The primary claim
+### 1.1 The primary claim
 
 On large API descriptions (612 to 1,272 operations, 4 to 14 MB), two choices decide what an agent can do with the document: what counts as one unit, and the reference
 policy. We state the claim as three results and one scope.
@@ -88,7 +74,7 @@ write is not made here.
 The wording above is the claim's only form. It is empirical, so it does not rest on any survey of what other systems do; the
 re-check of that survey, in section 3, only dates one of its statements.
 
-### 1.3 The three largest surprises
+### 1.2 The three largest surprises
 
 We list a result as a surprise when it went against an expectation written down before the run, a pre-registered hypothesis, or
 the authors' prior. The findings log records thirteen such results [FINDINGS]. These three are the largest, by the distance
@@ -97,7 +83,9 @@ between what the design expected and what was measured.
 - **Tools alone did not help, and read strictly made the agent worse [F8].** The expectation was that an agent that can search, fetch and
   expand references on demand beats one handed a retrieved Context once. In the P3 screen, read strictly, the cell with tools
   alone succeeded on 26.0% of tasks against 53.3% for the cell with the Context in the prompt and no tools; explicit was 31.3
-  points below implicit on DeepSeek and 23.3 on gpt-oss-20b [P3 verdict, "Decision"].
+  points below implicit on DeepSeek and 23.3 on gpt-oss-20b [P3 verdict, "Decision"; "Second reading"]. Read through the repair
+  parser, the same comparison is 2.0 points below on DeepSeek (64.0% against 66.0%) and 27.4 below on gpt-oss-20b (27.3% against
+  54.7%) [P3 verdict, "Second reading"].
 - **Finer units retrieved worse than a generic splitter [F2].** The expectation was that smaller, schema-aligned units, one per
   leaf value, would be more precise. Leaf units scored 9.8 points below the recursive JSON splitter, while operation units scored
   13.3 above it [P1 verdict, "Level effects against the reference"]. The gain came from choosing the right unit, not from
@@ -110,6 +98,20 @@ between what the design expected and what was measured.
 A fourth result is about measurement rather than design and deserves mention here: reading an agent's reply strictly or through a
 repair parser gave different winners, and the repair parser was written after the results were seen [F9]. Section 6.7 and the
 limitations say what that means for every agent figure.
+
+### 1.3 The problem
+
+A description of a web API in OpenAPI is a JSON or YAML document with a fixed schema. It lists operations (a method on a path),
+the parameters, bodies and responses of each, and a graph of reusable component schemas that the operations reach through `$ref`
+references. Large descriptions are common and they do not fit a prompt. An agent that is to write a request against one needs the
+right operation, with the parts of its schemas that the request depends on, and as little else as the budget allows.
+
+Two cheap routes exist and both lose what makes the document useful. A text splitter cuts it at lengths and hands the model half an
+operation and none of the schema it refers to. A tool list gives the model an operation per tool and leaves it to search. Between
+them lies a design space with many choices: what the unit of retrieval is, what text is embedded for it, how it is ranked, whether
+queries are narrowed by structured fields, how references are written into the prompt, in which serialisation, and whether the
+model receives the text pushed once or pulls it through tools. The 2026-11-07 survey and reference design chose one point in that
+space by reading the literature [Survey §11]. This report is about what happened when each choice was measured.
 
 ### 1.4 The shape of this report
 
@@ -712,9 +714,8 @@ writes the right mapping.
 
 One instance of generalization needs more work. FHIR, the format of health records, was tested as a held-out format against the
 2,931 questions of FHIR-AgentBench, and it fell short of its mark: 43.7% of the questions were answered right against a mark of 50%
-[Transfer, "Verdict per format"; README, "What it reads"]. The transfer report records that the test script was extended after its
-first result was read [Transfer, "Verdict per format"]. That is the only format this report tested as held out, and the test is a failure; it is also
-the sixth limitation (section 9).
+[Transfer, "Verdict per format"; README, "What it reads"]. It is the only format this report tested as held out, the transfer
+report records that its test script was extended after the first result was read, and the failure is the sixth limitation (section 9).
 
 Three results, with three labels: a derived mapping matched a hand mapping on a format derive was tuned on (Postman, -0.50 points);
 question answering passed on three formats with hand-edited mappings (SBOM, SARIF, CRDs); and one held-out format failed its mark.
@@ -781,6 +782,11 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | LLM-facing description extensions and Overlays (Table 13) | never measured | No card of the plan names it [Plan, section 1.4] |
 | OpenAPI Reference Object sibling rules by version (§11.2) | never measured | No card of the plan names it [Plan, section 1.4] |
 | Name-based connections: discriminator mapping, tags, security scheme names, Link `operationId` (§11.2) | dropped | A mapping's `links` write `name` edges, and the shipped OpenAPI mappings declare none [src/jsonrag/contracts.py, `Edge`; src/jsonrag/mappings/openapi_3_1.json] |
+| Path-level parameters and servers copied into each operation's effective context (§11.2) | kept | An operation carries the path item's parameters and servers, unless it overrides them [src/jsonrag/openapi.py, `list_inherited`; ADAPTERS, "The reference adapters"] |
+| 3.0 `nullable` and 3.1 type arrays mapped to one nullability flag (§11.2) | dropped | Nothing is converted between versions; each class is bound to one metaschema and keeps the document as given [ADAPTERS, "The idea"] |
+| Postman effective auth, per request, never secret values (§11.2) | kept | The mapping's `inherited_context` takes the nearest `auth` from the request, a folder or the collection [ADAPTERS, "The shipped mappings", Postman 2.1] |
+| Postman variable names with scopes, script chain as text and folder breadcrumb per request (§11.2) | never measured | The mapping writes none of them, and P4-postman-normalise never ran [ADAPTERS, "The shipped mappings", Postman 2.1; Plan, status line] |
+| Drop the duplicated `originalRequest` inside saved Postman responses (§11.2) | dropped | The shipped mapping lists places under `response.originalRequest` as it does for any other path [src/jsonrag/mappings/postman_2_1.json] |
 | Unit store (§11.3) | kept | Unit records and graph in memory, or in a saved build [USAGE, "Saved build"] |
 | Path index over pointers and path tokens (§11.3) | changed | A leaf table with pointer and Normalized Path, searched by JSONPath [ARCHITECTURE, "Codemap"] |
 | Value and enum index (§11.3) | changed | Filter keys with closed values in `search_options` and `list_values` [Glossary, "Search options"] |
@@ -819,8 +825,17 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | Deferred: multi-document registry (§11.9) | changed | A document set ranks several documents together [USAGE, "The Python surface"] |
 | Deferred: persistent store (§11.9) | changed | A saved build in one zip; there is no database [Glossary, "Saved build"]; P4-mvp-store never ran [Plan, status line] |
 | Deferred: allOf effective-property views, per-variant oneOf units, Arazzo edges, description augmentation (§11.9) | never measured | No card of the plan names them [Plan, section 1.4] |
+| ruamel.yaml for YAML in round-trip mode (§11.10) | kept | A declared dependency, used by the loader and the serialiser [pyproject.toml; src/jsonrag/loader.py] |
+| `referencing` Registry for identifier resolution, no network (§11.10) | kept | Metaschemas resolve through a `Registry` built by the metaschema module [src/jsonrag/metaschema.py] |
+| openapi-spec-validator for validation (§11.10) | dropped | A document is validated against the class's metaschema with `jsonschema`; the validator is not a dependency [pyproject.toml; ADAPTERS, "The idea"] |
+| openapi-pydantic typed models (§11.10, optional) | dropped | Not a dependency; the adapter reads the document into its own unit graph [pyproject.toml; ARCHITECTURE, "Codemap"] |
+| python-jsonpath for path queries (§11.10) | changed | `jsonpath-rfc9535` is the dependency, for the same standard, RFC 9535 [pyproject.toml; src/jsonrag/search.py] |
+| tiktoken for budget accounting (§11.10) | kept | A declared dependency, used for every token count [pyproject.toml; src/jsonrag/tokens.py; F12 for the Claude count] |
+| An in-process store first, a database later (§11.10) | kept | Memory first and a saved build in one zip; the database was never built and P4-mvp-store never ran [USAGE, "Saved build"; Plan, status line] |
+| Generic adapter that derives unit roots and leaf classes from a JSON Schema (§11.11) | changed | The derive command writes a mapping file from a metaschema and samples by fixed rules; tuned on seven formats, held out on one that failed [ADAPTERS, "The unit rule, in short"; Transfer, "Verdict per format"] |
+| Schema-less fallback: recursive splitter, path index and BM25 (§11.11) | dropped | A class is bound to one metaschema and refuses a document that is not its instance; the splitter exists only as the P1 baseline [ADAPTERS, "The idea"; P1 verdict] |
 
-The 61 rows count as kept 23, changed 16, dropped 12 and never measured 10 (computed by counting the outcome column of this table;
+The 75 rows count as kept 29, changed 18, dropped 17 and never measured 11 (computed by counting the outcome column of this table;
 no other file holds the count). The survey's statements that the records contradict are in the rows above: the filter-first planner, and stripping examples with a
 compact format. Its remark about its own method, that the run itself measured no design choice, described that run correctly [Survey §1.4]; the
 experiments of section 6 are what came after. What measurement did is easiest to see in the rows
@@ -864,7 +879,7 @@ Narrower limits follow.
    pre-registered formula could not be fitted as written and each contrast is computed where it can be [P1 verdict, "Fit
    procedure"]. P1's W-BIG figures are a scale stratum and were never decisive [P1 verdict, "Not decisive"].
 10. **The W-GURU and W-BIG figures of the unit come from different cells.** +13.3 is the operation partition against recursive-json
-    in model A; +10.4 is the multi-view cell against it on W-BIG (section 1.2); they are not pooled.
+    in model A; +10.4 is the multi-view cell against it on W-BIG (section 1.1); they are not pooled.
 11. **Hosted models and routing.** The paid calls under data collection denied were routed to quantised deployments (DeepSeek on
     fp4, Kimi on int4, Gemma on fp4) in P0-llm-screen, so full-precision providers may differ [P0s verdict]. text-embedding-3-
     large has no immutable revision, so P3 checks for drift at the start of each run [P1f page].
@@ -899,7 +914,7 @@ Every number in this report comes from a committed file, named in brackets where
 | name | file |
 |---|---|
 | README | `README.md` |
-| FINDINGS, F1 to F12 | `docs/FINDINGS.md` |
+| FINDINGS, F1 to F13 | `docs/FINDINGS.md` |
 | Glossary | `docs/CONTEXT.md` |
 | ARCHITECTURE | `docs/ARCHITECTURE.md` |
 | USAGE | `docs/USAGE.md` |
@@ -939,7 +954,7 @@ Computed figures, each with its inputs and files:
 | 4 to 14 MB | 4,343,786 bytes (Kubernetes `swagger.json`) to 14,206,638 bytes (GitHub `api.github.com.json`) [Lock, `bytes`] |
 | 11 to 32 times as many operations | 612 / 54 and 1,272 / 40 [Corpus, "w-big"; "w-rest"] |
 | 8.03 USD total spend | the sum of the figures of Appendix C [the pages named there] |
-| 61 rows: kept 23, changed 16, dropped 12, never measured 10 | a count of the outcome column of section 8.2 |
+| 75 rows: kept 29, changed 18, dropped 17, never measured 11 | a count of the outcome column of section 8.2 |
 
 ## Appendix B. The corpus
 
