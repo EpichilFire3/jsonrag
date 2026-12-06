@@ -8,7 +8,6 @@
 {"text": "How is creating a share link summarised, and how is the push notification call?", "op": "value", "paths": ["$.paths['/kkid/share'].get.summary", "$.paths['/kkid/apns'].post.summary"]}
 {"text": "What does the OTP check do, and what does the authentication login do?", "op": "value", "paths": ["$.paths['/authentication/verifyotp'].get.summary", "$.paths['/authentication/authkey'].get.summary"]}
 {"text": "How is deactivating an app key under authentication summarised, and at the root?", "op": "value", "paths": ["$.paths['/authentication/appkey'].put.summary", "$.paths['/appkey'].put.summary"]}
-{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
 {"text": "What is the operation id for deleting a wishlist item, and how is updating one summarised?", "op": "value", "paths": ["$.paths['/kkid/wishlist'].delete.operationId", "$.paths['/kkid/wishlist'].put.summary"]}
 {"text": "How is adding a child user summarised, and how is updating a user?", "op": "value", "paths": ["$.paths['/kkid/userlist'].post.summary", "$.paths['/kkid/userlist'].put.summary"]}
 {"text": "What are the operation ids for listing chores and for adding a chore?", "op": "value", "paths": ["$.paths['/kkid/chorelist'].get.operationId", "$.paths['/kkid/chorelist'].post.operationId"]}

@@ -1,6 +1,5 @@
 {"text": "What kind is the Application resource, and what group is it in?", "op": "value", "paths": ["$.spec.names.kind", "$.spec.group"]}
 {"text": "What is the plural of Application, and what is its scope?", "op": "value", "paths": ["$.spec.names.plural", "$.spec.scope"]}
-{"text": "What is the list kind, and what is the singular name?", "op": "value", "paths": ["$.spec.names.listKind", "$.spec.names.singular"]}
 {"text": "What is the definition's name, and the version it serves first?", "op": "value", "paths": ["$.metadata.name", "$.spec.versions[0].name"]}
 {"text": "What group and what first short name does the Application resource have?", "op": "value", "paths": ["$.spec.group", "$.spec.names.shortNames[0]"]}
 {"text": "What is the scope, and what is the schema's description?", "op": "value", "paths": ["$.spec.scope", "$.spec.versions[0].schema.openAPIV3Schema.description"]}

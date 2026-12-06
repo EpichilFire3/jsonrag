@@ -1,4 +1,3 @@
-{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
 {"text": "What is the id of the root operation, and how is it summarised?", "op": "value", "paths": ["$.paths['/'].get.operationId", "$.paths['/'].get.summary"]}
 {"text": "What is the id of the operation that lists global advisories, and of the one that gets a single advisory?", "op": "value", "paths": ["$.paths['/advisories'].get.operationId", "$.paths['/advisories/{ghsa_id}'].get.operationId"]}
 {"text": "How is listing global advisories summarised, and how is getting one?", "op": "value", "paths": ["$.paths['/advisories'].get.summary", "$.paths['/advisories/{ghsa_id}'].get.summary"]}

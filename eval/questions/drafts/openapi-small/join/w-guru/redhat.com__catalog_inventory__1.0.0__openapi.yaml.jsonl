@@ -3,7 +3,6 @@
 {"text": "How is the tags listing summarised, and how is the tasks listing summarised?", "op": "value", "paths": ["$.paths['/tags'].get.summary", "$.paths['/tasks'].get.summary"]}
 {"text": "What does the GraphQL query operation do, and what does the documentation operation return?", "op": "value", "paths": ["$.paths['/graphql'].post.summary", "$.paths['/openapi.json'].get.summary"]}
 {"text": "What is the id of the operation that lists a source's tasks, and of the one that lists a source's service plans?", "op": "value", "paths": ["$.paths['/sources/{id}/tasks'].get.operationId", "$.paths['/sources/{id}/service_plans'].get.operationId"]}
-{"text": "What is the API called, and which version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
 {"text": "How is tagging an inventory summarised, and how is untagging it summarised?", "op": "value", "paths": ["$.paths['/service_inventories/{id}/tag'].post.summary", "$.paths['/service_inventories/{id}/untag'].post.summary"]}
 {"text": "What is the summary of listing sources, and of showing one source?", "op": "value", "paths": ["$.paths['/sources'].get.summary", "$.paths['/sources/{id}'].get.summary"]}
 {"text": "What are the ids of the operations that list service instances and that show a single service instance?", "op": "value", "paths": ["$.paths['/service_instances'].get.operationId", "$.paths['/service_instances/{id}'].get.operationId"]}

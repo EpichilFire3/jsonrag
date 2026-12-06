@@ -1,4 +1,3 @@
-{"text": "What is the API called, and what version is it?", "op": "value", "paths": ["$.info.title", "$.info.version"]}
 {"text": "What is the id of the core API versions call, and of the core v1 resources call?", "op": "value", "paths": ["$.paths['/api/'].get.operationId", "$.paths['/api/v1/'].get.operationId"]}
 {"text": "What are the ids of the operations that list component statuses and read one?", "op": "value", "paths": ["$.paths['/api/v1/componentstatuses'].get.operationId", "$.paths['/api/v1/componentstatuses/{name}'].get.operationId"]}
 {"text": "What is the id of the operation that lists config maps for all namespaces, and which tag does the core v1 resource listing carry?", "op": "value", "paths": ["$.paths['/api/v1/configmaps'].get.operationId", "$.paths['/api/v1/'].get.tags[0]"]}
