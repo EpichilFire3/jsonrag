@@ -51,7 +51,7 @@ space by reading the literature [Survey §11]. This report is about what happene
 
 ### 1.2 The primary claim
 
-On large API descriptions, two choices decide what an agent can do with the document: what counts as one unit, and the reference
+On large API descriptions (612 to 1,272 operations, 4 to 14 MB), two choices decide what an agent can do with the document: what counts as one unit, and the reference
 policy. We state the claim as three results and one scope.
 
 1. **The unit.** Whole-operation units beat schema-blind chunking by 10 to 13 points of recall@10. The two figures are computed from
