@@ -1,5 +1,5 @@
 """The final comparison's question records: five kinds over nine formats, every gold confirmed by a script, the confirmed
-questions split 70/30 into a tuning set and a held-out set, and the seeded draw of the end-to-end questions.
+questions split 70/30 into a tuning set and a held-out set.
 
 A question arrives as a `Candidate`: with its own gold (a stored set, a scripted question, FHIR-AgentBench) or with a
 `Recipe` a writer proposed. `build_questions` runs the gold scripts and drops, and counts, every candidate whose gold a
@@ -10,7 +10,6 @@ set is written to the records and read by the final runs only.
 import argparse
 import hashlib
 import json
-import random
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
@@ -47,7 +46,6 @@ RESTRICTED_SOURCES = ("fhir", "w-rest", "w-pm")
 HELD_OUT_PERCENT = 30
 SHIPPED_MINIMUM = 27  # 30% of 27 is 8: at least 9 held out after the rounded-up share, so a drop or two leaves 8
 UNSEEN_MINIMUM = 8
-PER_KIND_END_TO_END = 8
 SEED = 20261206
 FORMAT_OF_WORKLOAD: dict[Workload, Format] = {
     "w-guru": "openapi-small",
@@ -125,12 +123,11 @@ class Shortfall(Frozen):
 
 
 class QuestionRecords(Frozen):
-    """What the final runs read: every question with its set, what was dropped, and the end-to-end draw with its seed."""
+    """What the final runs read: every question with its set, what was dropped, and the seed the split ranked by."""
 
     seed: int
     questions: tuple[SplitQuestion, ...]
     dropped: tuple[Dropped, ...]
-    end_to_end: tuple[str, ...]
 
 
 class ScriptedRecord(Frozen):
@@ -285,12 +282,12 @@ def shortfalls(questions: Sequence[Question]) -> list[Shortfall]:
     return found
 
 
-def _ranked(questions: Iterable[Question], seed: int) -> list[Question]:
+def _ranked(questions: Iterable[Question]) -> list[Question]:
     """The questions in a seeded order that depends on each id alone, so an added question moves no other one."""
-    return sorted(questions, key=lambda each: hashlib.sha256(f"{seed}:{each.id}".encode()).hexdigest())
+    return sorted(questions, key=lambda each: hashlib.sha256(f"{SEED}:{each.id}".encode()).hexdigest())
 
 
-def split_questions(questions: Iterable[Question], seed: int = SEED) -> list[SplitQuestion]:
+def split_questions(questions: Iterable[Question]) -> list[SplitQuestion]:
     """A shipped format's questions, 70/30 by kind with the held-out share rounded up; an unseen format's all held out.
     No question lands in both sets."""
     grouped: dict[tuple[Format, Kind], list[Question]] = {}
@@ -298,33 +295,13 @@ def split_questions(questions: Iterable[Question], seed: int = SEED) -> list[Spl
         grouped.setdefault((question.format, question.kind), []).append(question)
     split = []
     for (fmt, _), group in grouped.items():
-        ranked = _ranked(group, seed)
+        ranked = _ranked(group)
         held_out = len(ranked) if fmt in UNSEEN else -(-len(ranked) * HELD_OUT_PERCENT // 100)
         split += [
             SplitQuestion(**each.model_dump(), split="held_out" if index < held_out else "tuning")
             for index, each in enumerate(ranked)
         ]
     return split
-
-
-def draw_end_to_end(
-    split: Iterable[SplitQuestion], formats: Sequence[Format], seed: int = SEED, per_kind: int = PER_KIND_END_TO_END
-) -> list[str]:
-    """The ids of the end-to-end questions: per format and kind, a seeded random draw of `per_kind` from the held-out set
-    (fewer when the set holds fewer)."""
-    held_out: dict[tuple[Format, Kind], list[str]] = {}
-    for question in split:
-        if question.split == "held_out" and question.format in formats:
-            held_out.setdefault((question.format, question.kind), []).append(question.id)
-    drawn: list[str] = []
-    for key in sorted(held_out):
-        pool = sorted(held_out[key])
-        drawn += random.Random(f"{seed}:{key}").sample(pool, min(per_kind, len(pool)))
-    return drawn
-
-
-def write_records(path: Path, records: QuestionRecords) -> None:
-    path.write_text(records.model_dump_json(indent=1) + "\n", encoding="utf-8")
 
 
 def reader_under(root: Path) -> ReadDocument:
@@ -346,7 +323,7 @@ def main() -> None:
     stored = commands.add_parser("stored", help="write the stored sets' questions as candidates, one JSON per line")
     stored.add_argument("workloads", nargs="+", choices=sorted(FORMAT_OF_WORKLOAD))
     stored.add_argument("output", type=Path)
-    build = commands.add_parser("build", help="confirm candidates, split, draw; write the question records")
+    build = commands.add_parser("build", help="confirm candidates, split; write the question records")
     build.add_argument("output", type=Path)
     build.add_argument("candidates", nargs="+", type=Path, help="JSON Lines files of candidates")
     build.add_argument("--root", type=Path, default=CORPUS, help="the directory the documents are named from")
@@ -365,12 +342,9 @@ def main() -> None:
     ]
     confirmed, dropped = build_questions(candidates, reader_under(arguments.root))
     split = split_questions(confirmed)
-    drawn = draw_end_to_end(split, [fmt for fmt in (*SHIPPED, *UNSEEN) if fmt not in RETRIEVAL_ONLY])
-    write_records(
-        arguments.output,
-        QuestionRecords(seed=SEED, questions=tuple(split), dropped=tuple(dropped), end_to_end=tuple(drawn)),
-    )
-    print(f"{len(confirmed)} confirmed, {sum(d.count for d in dropped)} dropped, {len(drawn)} drawn for end-to-end")
+    records = QuestionRecords(seed=SEED, questions=tuple(split), dropped=tuple(dropped))
+    arguments.output.write_text(records.model_dump_json(indent=1) + "\n", encoding="utf-8")
+    print(f"{len(confirmed)} confirmed, {sum(d.count for d in dropped)} dropped")
     for gap in shortfalls(confirmed):
         print(f"short: {gap.format} {gap.kind} has {gap.have} of {gap.need}")
 

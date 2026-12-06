@@ -141,7 +141,7 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   questions as candidate rows, with the documents they are asked of written under the corpus data directory;
   `question_sets` the final comparison's question records (the five kinds, the stored, scripted and
   FHIR-AgentBench sources as candidates, the drop of what no script confirms, the 70/30 split by kind with the held-out
-  share rounded up, the seeded end-to-end draw, the per-kind minimums); `question_writing` the writer briefs and the
+  share rounded up, the per-kind minimums); `question_writing` the writer briefs and the
   one paid path, DeepSeek V4.1 Flash on its pinned provider for restricted documents, behind an injected client;
   `question_drafts` the loader of the hand-written open-data question drafts in `eval/questions/drafts/` (one JSON-line
   file per format, kind and document: a question, an operation and JSONPaths, never the answer, which the gold scripts
