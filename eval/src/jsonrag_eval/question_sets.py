@@ -20,6 +20,7 @@ from ruamel.yaml import YAML, YAMLError
 
 from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
+from jsonrag_eval.fhir_transfer import Kind as PlanKind
 from jsonrag_eval.queries import CORPUS, Query, Workload, load_queries
 from jsonrag_eval.question_gold import (
     BenchmarkGold,
@@ -58,7 +59,8 @@ FORMAT_OF_WORKLOAD: dict[Workload, Format] = {
 }
 # The kind of a scripted question, fixed once (spec Addendum 1, item 6): a lookup finds the unit, a filter, count, group or
 # percentile counts or lists, a links question joins a result to its rule or a component to its dependency.
-SCRIPTED_KINDS: dict[str, Kind] = {
+ScriptedKind = Literal["lookup", "filter", "count", "group", "percentile", "links"]
+SCRIPTED_KINDS: dict[ScriptedKind, Kind] = {
     "lookup": "find_unit",
     "filter": "count_list",
     "count": "count_list",
@@ -67,7 +69,7 @@ SCRIPTED_KINDS: dict[str, Kind] = {
     "links": "join",
 }
 # The kind of a FHIR-AgentBench template, by the plan kind the scripted FHIR test reads from its text, fixed once.
-BENCHMARK_KINDS: dict[str, Kind] = {
+BENCHMARK_KINDS: dict[PlanKind, Kind] = {
     "exists": "find_unit",
     "time": "deep_fact",
     "value": "deep_fact",
@@ -142,7 +144,7 @@ class QuestionRecords(Frozen):
 class ScriptedRecord(Frozen):
     """A scripted question as the computed-answer scripts state it, over a document, with the places its answer rests on."""
 
-    kind: str
+    kind: ScriptedKind
     document: str
     text: str
     places: tuple[Place, ...]
@@ -151,7 +153,7 @@ class ScriptedRecord(Frozen):
 
 class BenchmarkRow(Frozen):
     id: str
-    plan_kind: str
+    plan_kind: PlanKind
     text: str
     answer: str
     document: str
