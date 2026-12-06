@@ -355,7 +355,7 @@ package: it names the Schema definition of the OpenAPI 3.0 schema as a root, for
 | Kubernetes CRD v1, `urn:kubernetes:crd:v1` (edited) | github.com/yannh/kubernetes-json-schema, `v1.31.0/_definitions.json`, commit a64000ec7cec | Apache-2.0, the Kubernetes Authors; the JSON Schema form is Copyright 2017 Gareth Rushgrove and Yann Hamon |
 | Postman Collection 2.1.0, `https://schema.getpostman.com/json/collection/v2.1.0/` | https://schema.postman.com/json/collection/v2.1.0/collection.json, as the publisher serves it | no notice in the published file; the Apache-2.0 repository holds its split sources |
 | SARIF 2.1.0 (errata 01), `https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json` | github.com/oasis-tcs/sarif-spec, `Schemata/sarif-schema-2.1.0.json`, commit ffa72eb4d4d7 | OASIS; the repository states only the OASIS IPR policy |
-| FHIR R4 (4.0.1), `http://hl7.org/fhir/json-schema/4.0` | https://hl7.org/fhir/R4/fhir.schema.json, as the publisher serves it (the file inside `fhir.schema.json.zip` beside it) | CC0 1.0 "No Rights Reserved", Health Level Seven International, by the licence page of the specification, https://hl7.org/fhir/R4/license.html (checked 2026-12-05); the file carries no notice of its own and the page does not name it, so the CC0 grant is that of the specification it is published with. Unchanged and not stored in the package, so the page's terms for altered versions do not apply; HL7, FHIR and the FHIR flame design are registered trademarks of Health Level Seven International, and their use here implies no endorsement |
+| FHIR R4 (4.0.1), `http://hl7.org/fhir/json-schema/4.0` | https://hl7.org/fhir/R4/fhir.schema.json, as the publisher serves it (the file inside `fhir.schema.json.zip` beside it) | CC0 1.0 "No Rights Reserved", Health Level Seven International, by the licence page of the specification, https://hl7.org/fhir/R4/license.html (checked 2026-12-05); the file carries no notice of its own and the page does not name it, so the CC0 grant is that of the specification it is published with. Not yet confirmed by a person: confirm before a release. Unchanged and not stored in the package, so the page's terms for altered versions do not apply; HL7, FHIR and the FHIR flame design are registered trademarks of Health Level Seven International, and their use here implies no endorsement |
 
 The package's own licence field is `MIT`; none of the Apache-2.0 files is in the package, so it carries no Apache-2.0 notice.
 The SARIF file is stricter than the copy the first tests used; the shipped mapping and its tests run under it.
@@ -438,17 +438,18 @@ resource definitions of the metaschema (`Patient` to `VisionPrescription`), and 
   counts toward `max_units`: a Bundle of 1,771 resources has 3,542 units.
 - `inherited_context`: one for each of the 146 resource types, `fullUrl` in `nearest` mode from `bundle_entry`. The command writes no
   inheritance; the metaschema declares `fullUrl` on the entry, outside the unit, and says nothing of what it governs.
-- `links`: one for each of the 146 types, an edge from the resource that holds a Reference whose `reference` is
-  `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`). The holder's path selects only the
-  references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to another type gives no diagnostic from
-  this link. The command writes no link; the metaschema types `reference` as a string. A reference by absolute URL or by
-  `fullUrl` (`urn:uuid:...`) is no link and stays text that search finds, since the mechanism names units by `id` and the
-  `fullUrl` sits on the entry outside the unit; a `<Type>/<id>` whose target is not in the document gives one
-  `link.unresolved` diagnostic and the build goes on. The 146 links walk the document 146 times. A Bundle of 1,771 resources
-  (3,542 units) built in 50, 65 and 73 seconds of one core with `ranking="lexical"` (no model loaded) on 2026-12-06, on a machine
-  that other work kept busy (load average 2 to 4); it built in 29 seconds on 2026-12-05 with the same 146 links, before the branch
-  merged development (the datetime build of the retriever among its changes; the difference was not traced). Allow about a
-  minute, and raise `max_units` to hold the entries as well as the resources.
+- `links`: one for each of FHIR's five compartment types (`Patient`, `Encounter`, `RelatedPerson`, `Practitioner`,
+  `Device`, the resources FHIR itself groups others around), an edge from the resource that holds a Reference whose
+  `reference` is `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`). The holder's path
+  selects only the references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to another type gives
+  no diagnostic from this link. The command writes no link; the metaschema types `reference` as a string. Each link walks the
+  whole document once, and that walk is most of a build: with a link for each of the 146 types, a Bundle of 1,701 resources
+  built in 34 seconds of one core with `ranking="lexical"`; with the five, in 8 (2026-12-06, idle machine). A reference to any
+  other type (`Specimen/<id>`, `MedicationRequest/<id>`) is no edge and stays text that search finds, as does a reference by
+  absolute URL or by `fullUrl` (`urn:uuid:...`), since the mechanism names units by `id` and the `fullUrl` sits on the entry
+  outside the unit. A person can add a link for another type in the same form. A `<Type>/<id>` whose target is not in the
+  document gives one `link.unresolved` diagnostic and the build goes on. Raise `max_units` to hold the entries as well as the
+  resources.
 A string the metaschema's pattern refuses, such as `Mitral<NBSP>stenosis` where FHIR's `string` is `^[ \r\n\t\S]+$`, stops the
 build as any invalid document does, and the refusal names the pointer, the pattern and the character (`U+00A0 NO-BREAK SPACE`).
 
