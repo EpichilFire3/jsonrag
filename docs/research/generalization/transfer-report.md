@@ -16,6 +16,25 @@ below, and `docs/ADAPTERS.md` names the seven). The Postman line is a check of t
 reference on a tuned format, not a transfer to an untuned one. FHIR was the one format held out when the first scripted
 result was taken; it is held out no longer, since the product now ships a FHIR R4 class developed against it.
 
+Updated 2026-12-06 under epic #156: the scripted FHIR test after the FHIR work, at the product's default units cap
+(13,524), on `development` at 38a6787. No model was called and nothing was spent. Three runs:
+
+| run | script | mapping | right | wrong | refused | not translated | right of all 2,931 | right of those asked |
+|---|---|---|---|---|---|---|---|---|
+| shipped class | `fhir_transfer.py` of ae3bd6e (written for the shipped class) | `FHIRR4Retriever` as shipped | 1,085 | 396 | 1,196 | 32 | 37.0% | 73.3% of 1,481 |
+| untuned check | `fhir_transfer.py` of this commit, unchanged since the first run | `results/fhir-derived.mapping.json` | 1,279 | 566 | 648 | 164 | 43.6% | 69.3% of 1,845 |
+| no entry units | as the shipped-class run | the shipped mapping without its entry units | 1,041 | 928 | 708 | 32 | 35.5% | 52.9% of 1,969 |
+
+The untuned check repeats the default-limit run below (1,280 right) within one question; that one question fails the
+same way on the code before the FHIR work, so nothing regressed on the derived path. The shipped class answers more of
+the questions it is asked, but refuses nearly twice as many, because it counts each resource twice: once as the resource
+and once as its Bundle entry, a unit that carries the entry's `fullUrl`. Removing the entry units brings the refusals
+back down but loses more answers than it gains: a JSONPath that selects an entry (`$.entry[?@.resource...]`) then finds
+no resource unit (the search answers with the document's root). The shipped class keeps its entry units, and a large patient needs `max_units`. The shipped-class script was
+written while reading this dataset's wrong answers, so its figures are results after development on FHIR, not a
+held-out transfer. Summaries: `fhir-final-shipped-class-summary.txt`, `fhir-final-derived-mapping-summary.txt`,
+`fhir-final-no-entry-units-summary.txt`.
+
 ## Verdict per format
 
 | format | requirement | verdict | the number |
