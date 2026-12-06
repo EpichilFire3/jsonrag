@@ -19,15 +19,21 @@ import argparse
 import gzip
 import json
 import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple, NotRequired, TypedDict
 
+from pydantic import BaseModel
+
+from jsonrag.contracts import UnitGraph
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
 from jsonrag.openapi import OpenApiAdapter
 from jsonrag.pointers import unescape
 from jsonrag_eval.pinned import ToolCall
-from jsonrag_eval.queries import load_queries
+from jsonrag_eval.queries import Query, load_queries
 from jsonrag_eval.scoring import counts_for
 from p1_retrieval.contracts import Cell
 from p1_retrieval.indexes import Build, Embeddings, Piece, Scope
@@ -35,8 +41,8 @@ from p1_retrieval.measures import answer
 from p3_agent.agent_task import size_class_list
 from p3_agent.cells import CELLS
 from p3_agent.lists import Renders
-from p3_agent.stage_3a import CORE, Retrieval
-from p3_agent.tools import OperationIndex, answer_call
+from p3_agent.stage_3a import CORE, Choice, Retrieval
+from p3_agent.tools import OperationIndex, ToolAnswer, answer_call
 from p3_agent.verdict import read_choices
 
 REPO = Path(__file__).resolve().parents[1]
@@ -47,14 +53,21 @@ TEXT_EMBEDDING_3_LARGE = ("openai/text-embedding-3-large", "openrouter-api", 819
 SHOWN = 5
 WINDOW = 224
 
-# (label, sub-label, P1 cell, recorded p50 ms of that cell over the 600 decision queries)
+
+class ArmSpec(NamedTuple):
+    label: str
+    sub_label: str
+    cell: str  # the P1 cell, partition.embedded_text.breadcrumb.retriever.filter
+    p50_ms: float  # that cell's recorded p50 over the 600 decision queries
+
+
 SIZE_VS_OPERATION = [
-    ("Cut by size", "Generic JSON splitter", "recursive-json..none.dense.off", 11.5),
-    ("Whole operations", "Same small embedding model", "operation.multi-view.none.dense.off", 11.4),
+    ArmSpec("Cut by size", "Generic JSON splitter", "recursive-json..none.dense.off", 11.5),
+    ArmSpec("Whole operations", "Same small embedding model", "operation.multi-view.none.dense.off", 11.4),
 ]
 FILTER_OFF_ON = [
-    ("Filter off", "Rank every operation", "operation.full.none.dense.off", 11.6),
-    ("Filter first", "", "operation.full.none.dense.on", 11.7),
+    ArmSpec("Filter off", "Rank every operation", "operation.full.none.dense.off", 11.6),
+    ArmSpec("Filter first", "", "operation.full.none.dense.on", 11.7),
 ]
 RETRIEVAL_QUERIES = {
     "guru-67-18": "Payroll staff list",
@@ -82,6 +95,122 @@ AGENT_NOTE = (
     "are split from the recorded task total. Tool outputs are regenerated from the same index."
 )
 OPERATION_POINTER = re.compile(r"^/paths/(.+)/(get|post|put|patch|delete|head|options|trace)$")
+ToolRunner = Callable[[str, ToolCall], ToolAnswer]
+
+
+class TextStep(TypedDict):
+    t: float
+    d: float
+    kind: str
+    text: str
+
+
+class AgentStep(TypedDict):
+    t: float
+    d: float
+    kind: str
+    prefix: str
+    text: str
+    wait: NotRequired[bool]
+
+
+class RetrievalArm(TypedDict):
+    label: str
+    sub: str
+    steps: list[TextStep]
+    verdict: str
+    ok: bool
+    clock: str
+
+
+class AgentArm(TypedDict):
+    label: str
+    sub: str
+    steps: list[AgentStep]
+    verdict: str
+    ok: bool
+
+
+class RetrievalSet(TypedDict):
+    short: str
+    query: str
+    speed: int
+    arms: list[RetrievalArm]
+    note: str
+
+
+class AgentSet(TypedDict):
+    short: str
+    query: str
+    arms: list[AgentArm]
+    note: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A step as the run's timeline has it, before it is shaped for the page."""
+
+    t: float
+    d: float
+    kind: str
+    text: str
+    is_wait: bool = False
+
+
+class RecordedCall(BaseModel):
+    name: str
+    arguments: str
+
+
+class Grade(BaseModel):
+    is_success: bool
+
+
+class AgentRun(BaseModel):
+    task: str
+    cell: str
+    model: str
+    plan: str | None
+    calls: list[RecordedCall]
+    prompt_tokens: int
+    output_tokens: int
+    seconds: float
+
+
+class GradedRow(BaseModel):
+    stage: str
+    agent: AgentRun
+    grade: Grade
+
+
+class SecondReading(BaseModel):
+    stage: str
+    label: str
+    model: str
+    task: str
+    grade: Grade
+
+
+class Tokens(BaseModel):
+    prompt_tokens: int
+    output_tokens: int
+
+
+class Reply(BaseModel):
+    """One model reply of response_cache.jsonl.gz, the part of it the replay reads."""
+
+    content: str
+    usage: Tokens
+    tool_calls: list[ToolCall] = []
+    sent_at: str
+    duration_seconds: float
+
+
+@dataclass(frozen=True)
+class Recording:
+    rows: list[GradedRow]
+    replies: list[Reply]
+    forgiving: dict[tuple[str, str, str], bool]  # (task, cell, model) to the second reading's verdict
 
 
 class CachedOnly:
@@ -120,8 +249,8 @@ def label_hit(pointers: list[str]) -> str:
     return " › ".join(segments) + more
 
 
-def retrieval_arm(label, sub_label, spec, p50_ms, query, graphs, vectors) -> dict:
-    partition, embedded_text, breadcrumb, retriever, filtering = spec.split(".")
+def build_retrieval_arm(arm: ArmSpec, query: Query, graphs: dict[str, UnitGraph], vectors: Embeddings) -> RetrievalArm:
+    partition, embedded_text, breadcrumb, retriever, filtering = arm.cell.split(".")
     cell = Cell(
         partition=partition,
         embedded_text=embedded_text or None,
@@ -134,7 +263,8 @@ def retrieval_arm(label, sub_label, spec, p50_ms, query, graphs, vectors) -> dic
     vectors.fill([query.text], "query")
     scope = Scope(list(pieces.values()))
     (found,) = answer(cell, scope, [query], vectors.view(None))
-    steps, shown_rank, top10_rank, t = [], None, None, 0.0
+    steps: list[TextStep] = []
+    shown_rank, top10_rank, t = None, None, 0.0
     for rank, hit in enumerate(found.hits[:10], 1):
         is_gold = any(counts_for(hit, op) for gold in query.gold for op in gold.operations)
         top10_rank = top10_rank or (rank if is_gold else None)
@@ -145,15 +275,15 @@ def retrieval_arm(label, sub_label, spec, p50_ms, query, graphs, vectors) -> dic
         # A segment names its unit, so an operation keeps its method; a hit covering a path item lists only the path.
         position = next(i for i, found_hit in enumerate(scope.hits) if found_hit is hit)
         pointers = [scope.segments[position].units[0].partition("#")[2]] if scope.segments else list(hit.pointers)
-        steps += [
+        steps.append(
             {
                 "t": t,
                 "d": 0.6,
                 "kind": "gold" if is_gold else "tool_call",
                 "text": f"#{rank}  {label_hit(pointers)}{'  right answer' if is_gold else ''}",
-            },
-            {"t": round(t + 0.65, 2), "d": 0.6, "kind": "tool_result", "text": f"    {snippet}…"},
-        ]
+            }
+        )
+        steps.append({"t": round(t + 0.65, 2), "d": 0.6, "kind": "tool_result", "text": f"    {snippet}…"})
         t += 1.5
     if shown_rank:
         verdict = f"Right answer at rank {shown_rank}"
@@ -164,18 +294,18 @@ def retrieval_arm(label, sub_label, spec, p50_ms, query, graphs, vectors) -> dic
         selection = scope.filter().select(query.text)
         extracted = ", ".join(f"{x.key}={x.value}" for x in selection.extracted)
     return {
-        "label": label,
-        "sub": sub_label or f"Filter: {extracted}",
+        "label": arm.label,
+        "sub": arm.sub_label or f"Filter: {extracted}",
         "steps": steps,
         "verdict": verdict,
         "ok": shown_rank == 1,
-        "clock": f"about {round(p50_ms)} ms",
+        "clock": f"about {round(arm.p50_ms)} ms",
     }
 
 
-def retrieval_sets(corpus: Path, picks: dict[str, str], arms) -> list[dict]:
+def build_retrieval_sets(corpus: Path, picks: dict[str, str], arms: Sequence[ArmSpec]) -> list[RetrievalSet]:
     queries = {q.id: q for q in load_queries("w-guru", corpus)}
-    graphs = {}
+    graphs: dict[str, UnitGraph] = {}
     for qid in picks:
         for file in queries[qid].scope:
             source = load(corpus / "w-guru", file)
@@ -186,38 +316,38 @@ def retrieval_sets(corpus: Path, picks: dict[str, str], arms) -> list[dict]:
             "short": short,
             "query": queries[qid].text,
             "speed": 1,
-            "arms": [retrieval_arm(*arm, queries[qid], graphs, vectors) for arm in arms],
+            "arms": [build_retrieval_arm(arm, queries[qid], graphs, vectors) for arm in arms],
             "note": RETRIEVAL_NOTE,
         }
         for qid, short in picks.items()
     ]
 
 
-def recorded_chains(row: dict, replies: list[dict]) -> list[list[dict]]:
+def find_recorded_chains(run: AgentRun, replies: list[Reply]) -> list[list[Reply]]:
     """Every sequence of cached model replies that adds up to the task's recorded calls, tokens and final plan."""
-    agent = row["agent"]
-    calls = [(c["name"], c["arguments"]) for c in agent["calls"]]
-    plan = (agent["plan"] or "").strip()
-    chains = []
+    calls = [(c.name, c.arguments) for c in run.calls]
+    plan = (run.plan or "").strip()
+    chains: list[list[Reply]] = []
 
-    def extend(at: int, chain: list[dict], prompt: int, output: int) -> None:
+    def extend(at: int, chain: list[Reply], prompt: int, output: int) -> None:
         if at == len(calls):
             for reply in replies:
-                usage = reply["reply"]["usage"]
                 if (
-                    not reply["reply"].get("tool_calls")
-                    and (reply["reply"]["content"] or "").strip() == plan
-                    and prompt + usage["prompt_tokens"] == agent["prompt_tokens"]
-                    and output + usage["output_tokens"] == agent["output_tokens"]
+                    not reply.tool_calls
+                    and reply.content.strip() == plan
+                    and prompt + reply.usage.prompt_tokens == run.prompt_tokens
+                    and output + reply.usage.output_tokens == run.output_tokens
                 ):
                     chains.append([*chain, reply])
             return
         for reply in replies:
-            sent = [(t["name"], t["arguments"]) for t in reply["reply"].get("tool_calls") or []]
+            sent = [(t.name, t.arguments) for t in reply.tool_calls]
             if sent and sent == calls[at : at + len(sent)]:
-                usage = reply["reply"]["usage"]
                 extend(
-                    at + len(sent), [*chain, reply], prompt + usage["prompt_tokens"], output + usage["output_tokens"]
+                    at + len(sent),
+                    [*chain, reply],
+                    prompt + reply.usage.prompt_tokens,
+                    output + reply.usage.output_tokens,
                 )
 
     extend(0, [], 0, 0)
@@ -228,81 +358,79 @@ def clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else f"{text[:limit]} ...[+{len(text) - limit} chars]"
 
 
-def agent_arm(task: str, cell: str, tools_for, rows: list[dict], replies: list[dict], readings: dict) -> dict:
-    row = next(r for r in rows if r["agent"]["task"] == task and r["agent"]["cell"] == cell)
-    agent = row["agent"]
+def build_agent_arm(task: str, cell: str, run_tool: ToolRunner, recording: Recording) -> AgentArm:
+    row = next(r for r in recording.rows if r.agent.task == task and r.agent.cell == cell)
+    run = row.agent
     # A cached reply is shared by identical requests; the chain whose send times only rise is the task's own.
-    chain = next(c for c in recorded_chains(row, replies) if (s := [r["reply"]["sent_at"] for r in c]) == sorted(s))
-    model_seconds = sum(r["reply"]["duration_seconds"] for r in chain)
-    outside_model = agent["seconds"] - model_seconds
-    steps, clock = [], 0.0
+    chain = next(c for c in find_recorded_chains(run, recording.replies) if (s := [r.sent_at for r in c]) == sorted(s))
+    model_seconds = sum(r.duration_seconds for r in chain)
+    outside_model = run.seconds - model_seconds
+    steps: list[Draft] = []
+    clock = 0.0
     if CELLS[cell].has_list:
         # Retrieval and list building ran before the first model call; the run did not time them apart.
         steps.append(
-            {
-                "t": 0.0,
-                "d": outside_model,
-                "kind": "thought",
-                "wait": True,
-                "text": f"[context ready: spec summary + best-matching operations, about {agent['prompt_tokens']:,} tokens, sent with the task]",
-            }
+            Draft(
+                0.0,
+                outside_model,
+                "thought",
+                f"[context ready: spec summary + best-matching operations, about {run.prompt_tokens:,} tokens, sent with the task]",
+                is_wait=True,
+            )
         )
         clock, per_tool_batch = outside_model, 0.0
     else:
-        per_tool_batch = outside_model / max(sum(1 for r in chain if r["reply"].get("tool_calls")), 1)
-    for position, recorded in enumerate(chain):
-        reply = recorded["reply"]
-        calls = reply.get("tool_calls") or []
-        spoke = bool(reply.get("content", "").strip())
-        if spoke:
-            is_last = not calls and position == len(chain) - 1
+        per_tool_batch = outside_model / max(sum(1 for r in chain if r.tool_calls), 1)
+    for position, reply in enumerate(chain):
+        has_content = bool(reply.content.strip())
+        if has_content:
+            is_last = not reply.tool_calls and position == len(chain) - 1
             steps.append(
-                {
-                    "t": clock,
-                    "d": reply["duration_seconds"],
-                    "kind": "answer" if is_last else "thought",
-                    "text": clip(reply["content"], 900 if not calls else 400),
-                }
+                Draft(
+                    clock,
+                    reply.duration_seconds,
+                    "answer" if is_last else "thought",
+                    clip(reply.content, 900 if not reply.tool_calls else 400),
+                )
             )
-        elif not calls:
-            steps.append({"t": clock, "d": reply["duration_seconds"], "kind": "answer", "text": ""})
-        for call in calls:
+        elif not reply.tool_calls:
+            steps.append(Draft(clock, reply.duration_seconds, "answer", ""))
+        for call in reply.tool_calls:
+            steps.append(Draft(clock + reply.duration_seconds, 0, "tool_call", f"{call.name}({call.arguments})"))
+        clock += reply.duration_seconds
+        for call in reply.tool_calls:
+            result = run_tool(cell, call)
             steps.append(
-                {
-                    "t": clock + reply["duration_seconds"],
-                    "d": 0,
-                    "kind": "tool_call",
-                    "text": f"{call['name']}({call['arguments']})",
-                }
+                Draft(
+                    clock,
+                    per_tool_batch / len(reply.tool_calls),
+                    "tool_result",
+                    ("[error] " if result.is_error else "") + result.text,
+                )
             )
-        clock += reply["duration_seconds"]
-        for call in calls:
-            result = tools_for(cell, ToolCall(id=call["id"], name=call["name"], arguments=call["arguments"]))
-            steps.append(
-                {
-                    "t": clock,
-                    "d": per_tool_batch / len(calls),
-                    "kind": "tool_result",
-                    "text": ("[error] " if result.is_error else "") + result.text,
-                }
-            )
-            clock += per_tool_batch / len(calls)
-    shown, previous_end = [], 0.0
+            clock += per_tool_batch / len(reply.tool_calls)
+    shown: list[AgentStep] = []
+    previous_end = 0.0
     for step in steps:
-        t, d, kind, text = step["t"], step["d"], step["kind"], step["text"]
-        if kind in ("thought", "answer"):
-            entry = {"t": t, "d": d, "kind": kind, "prefix": "answer  " if kind == "answer" else "", "text": text[:700]}
-            if step.get("wait"):
+        if step.kind in ("thought", "answer"):
+            entry: AgentStep = {
+                "t": step.t,
+                "d": step.d,
+                "kind": step.kind,
+                "prefix": "answer  " if step.kind == "answer" else "",
+                "text": step.text[:700],
+            }
+            if step.is_wait:
                 entry["wait"] = True
-        elif kind == "tool_call":
-            start, length = (previous_end, t - previous_end) if t - previous_end > 0.05 else (t, 0)
-            entry = {"t": start, "d": length, "kind": kind, "prefix": "→ ", "text": text}
+        elif step.kind == "tool_call":
+            start, length = (previous_end, step.t - previous_end) if step.t - previous_end > 0.05 else (step.t, 0)
+            entry = {"t": start, "d": length, "kind": step.kind, "prefix": "→ ", "text": step.text}
         else:
-            one_line = re.sub(r"\s+", " ", text)
+            one_line = re.sub(r"\s+", " ", step.text)
             entry = {
-                "t": t,
-                "d": d,
-                "kind": kind,
+                "t": step.t,
+                "d": step.d,
+                "kind": step.kind,
                 "wait": True,
                 "prefix": "← ",
                 "text": one_line[:150] + ("…" if len(one_line) > 150 else ""),
@@ -310,8 +438,8 @@ def agent_arm(task: str, cell: str, tools_for, rows: list[dict], replies: list[d
         entry["t"], entry["d"] = round(entry["t"], 2), round(entry["d"], 2)
         shown.append(entry)
         previous_end = max(previous_end, entry["t"] + entry["d"])
-    is_strict = row["grade"]["is_success"]
-    is_forgiving = readings[(task, cell, agent["model"])]["grade"]["is_success"]
+    is_strict = row.grade.is_success
+    is_forgiving = recording.forgiving[(task, cell, run.model)]
     default = (
         ("Passes, strict and forgiving.", True)
         if is_strict and is_forgiving
@@ -322,49 +450,54 @@ def agent_arm(task: str, cell: str, tools_for, rows: list[dict], replies: list[d
     return {"label": label, "sub": sub_label, "steps": shown, "verdict": verdict, "ok": is_ok}
 
 
-def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text().splitlines()]
-
-
-def agent_set(task: str, short: str, query, run_tool, data: dict) -> dict:
-    arms = [agent_arm(task, cell, run_tool, **data) for cell in AGENT_ARMS]
+def build_agent_set(task: str, short: str, query: Query, run_tool: ToolRunner, recording: Recording) -> AgentSet:
+    arms = [build_agent_arm(task, cell, run_tool, recording) for cell in AGENT_ARMS]
     return {"short": short, "query": query.text, "arms": arms, "note": AGENT_NOTE}
 
 
-def agent_sets(corpus: Path) -> list[dict]:
+def build_agent_sets(corpus: Path) -> list[AgentSet]:
     with gzip.open(P3_RESULTS / "response_cache.jsonl.gz", "rt") as cached:
-        replies = [json.loads(line) for line in cached]
+        replies = [Reply.model_validate(json.loads(line)["reply"]) for line in cached]
     rows = [
-        r
-        for r in read_jsonl(P3_RESULTS / "graded_rows.jsonl")
-        if r["stage"] == "screen" and "deepseek" in r["agent"]["model"]
+        row
+        for row in map(GradedRow.model_validate_json, (P3_RESULTS / "graded_rows.jsonl").read_text().splitlines())
+        if row.stage == "screen" and "deepseek" in row.agent.model
     ]
-    readings = {
-        (r["task"], r["label"], r["model"]): r
-        for r in read_jsonl(P3_RESULTS / "second_reading.jsonl")
-        if r["stage"] == "screen"
-    }
+    readings = map(SecondReading.model_validate_json, (P3_RESULTS / "second_reading.jsonl").read_text().splitlines())
+    forgiving = {(r.task, r.label, r.model): r.grade.is_success for r in readings if r.stage == "screen"}
     queries = {q.id: q for q in load_queries("w-big", corpus)}
 
     @cache
-    def graph_for(file):
+    def graph_for(file: str) -> UnitGraph:
         source = load(corpus / "w-big", file)
         return OpenApiAdapter(corpus / "w-big").build(source.document, source.uri, source.sha256)
 
     retrieval = Retrieval(CORE, CachedOnly(TEXT_EMBEDDING_3_LARGE), FileEmbeddingCache(EMBEDDING_CACHE), graph_for)
     renders, choices = Renders(), read_choices(P3_RESULTS)
-    data = {"rows": rows, "replies": replies, "readings": readings}
+    recording = Recording(rows, replies, forgiving)
     return [
-        agent_set(task, short, queries[task], tool_runner(queries[task], graph_for, retrieval, choices, renders), data)
+        build_agent_set(
+            task,
+            short,
+            queries[task],
+            make_tool_runner(queries[task], graph_for, retrieval, choices, renders),
+            recording,
+        )
         for task, short in AGENT_TASKS.items()
     ]
 
 
-def tool_runner(query, graph_for, retrieval, choices, renders):
+def make_tool_runner(
+    query: Query,
+    graph_for: Callable[[str], UnitGraph],
+    retrieval: Retrieval,
+    choices: Sequence[Choice],
+    renders: Renders,
+) -> ToolRunner:
     """Answers a recorded tool call over the task's own spec: the index and the budgeted list as the run built them."""
     graph = graph_for(query.doc)
 
-    def rank(text):
+    def rank(text: str) -> Sequence[str]:
         asked = query.model_copy(update={"text": text})
         retrieval.prepare([asked])
         return retrieval.rank(asked)
@@ -372,7 +505,7 @@ def tool_runner(query, graph_for, retrieval, choices, renders):
     listing = size_class_list(graph, choices, rank, "unquoted", renders)
     index = OperationIndex(graph, retrieval.vectors, "unquoted")
 
-    def run_tool(cell, call):
+    def run_tool(cell: str, call: ToolCall) -> ToolAnswer:
         definition = CELLS[cell]
         return answer_call(call, definition.tools, index, listing, is_pointers=definition.is_pointers)
 
@@ -385,9 +518,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=REPO / "site/examples.json")
     args = parser.parse_args()
     examples = {
-        "retrieval": retrieval_sets(args.corpus, RETRIEVAL_QUERIES, SIZE_VS_OPERATION),
-        "agent": agent_sets(args.corpus),
-        "filter": retrieval_sets(args.corpus, FILTER_QUERIES, FILTER_OFF_ON),
+        "retrieval": build_retrieval_sets(args.corpus, RETRIEVAL_QUERIES, SIZE_VS_OPERATION),
+        "agent": build_agent_sets(args.corpus),
+        "filter": build_retrieval_sets(args.corpus, FILTER_QUERIES, FILTER_OFF_ON),
     }
     args.out.write_text(json.dumps(examples, ensure_ascii=False, indent=1) + "\n")
 
