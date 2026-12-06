@@ -93,11 +93,16 @@ def open_retriever(
     ranking: ProductRanking,
 ) -> Retriever:
     """The product's retriever over the scope as a set, named by path under the root. A set of one is still a set, so
-    every id reads `<path>#<pointer>`. RungUnavailable for a class the format has none of."""
+    every id reads `<path>#<pointer>`. RungUnavailable for a class the format has none of, or one the product
+    fails to build over the scope."""
     name, document = next(iter(documents.items()))
-    return class_for(name, document)(
-        [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
-    )
+    retriever_class = class_for(name, document)
+    try:
+        return retriever_class(
+            [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
+        )
+    except Exception as error:  # any failure of the product's own build is the rung's result, with its message
+        raise RungUnavailable(f"{type(error).__name__}: {error}") from error
 
 
 def recipe_pool(

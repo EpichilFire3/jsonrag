@@ -10,7 +10,7 @@ at the attended run.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from statistics import fmean
 
@@ -46,12 +46,14 @@ def data_class_of(document: str) -> DataClass:
 
 
 def texts_by_class(
-    sweeper: Sweeper, questions: Iterable[SplitQuestion], selection: Selection
+    sweeper: Sweeper, questions: Iterable[SplitQuestion], selection: Selection | Mapping[Format, Selection]
 ) -> dict[DataClass, list[str]]:
-    """The distinct document texts each data class needs embedded, in first-seen order."""
+    """The distinct document texts each data class needs embedded, in first-seen order. A selection given by format is
+    each format's own: its questions need the texts of its selection only."""
     found: dict[DataClass, dict[str, None]] = {"open": {}, "restricted": {}}
     for question in questions:
-        found[data_class_of(question.document)].update(dict.fromkeys(sweeper.view_texts(question, selection)))
+        own = selection if isinstance(selection, Selection) else selection[question.format]
+        found[data_class_of(question.document)].update(dict.fromkeys(sweeper.view_texts(question, own)))
     return {data_class: list(texts) for data_class, texts in found.items()}
 
 
@@ -119,8 +121,15 @@ def check_selection(choices: Choices, formats: Iterable[Format]) -> Selection:
     return Selection(standard=tuple(pipelines), has_recipe=True, has_jsonrag=False)
 
 
+def check_selections(choices: Choices, formats: Iterable[Format]) -> dict[Format, Selection]:
+    """Each format's own embedder-check selection: its chosen standard pipeline and the recipe pipeline, so a format's
+    questions never run under another format's choice (spec Behaviour 23)."""
+    return {each: check_selection(choices, [each]) for each in dict.fromkeys(formats)}
+
+
 class Beside(Frozen):
-    """One setting's figures under both embedders."""
+    """One setting's figures under both embedders. `is_chosen` marks the format's own chosen setting (its standard
+    pipeline at its top-k), which is the one the check is about."""
 
     format: Format
     rung: str
@@ -133,10 +142,23 @@ class Beside(Frozen):
     every_field_large: float
     fraction_bge: float
     fraction_large: float
+    is_chosen: bool = False
 
 
-def compare(bge: Iterable[Row], large: Iterable[Row]) -> list[Beside]:
-    """The figures of the rows both embedders scored, per format and setting, bge-base beside text-embedding-3-large."""
+def compare(bge: Iterable[Row], large: Iterable[Row], choices: Choices | None = None) -> list[Beside]:
+    """The figures of the rows both embedders scored, per format and setting, bge-base beside text-embedding-3-large; with
+    the choices, the rows of each format's chosen setting are marked."""
+    chosen = {
+        (
+            c.format,
+            "standard",
+            c.setting.pipeline.chunker,
+            c.setting.pipeline.size,
+            c.setting.pipeline.ranking,
+            c.setting.k,
+        )
+        for c in (choices.choices if choices else ())
+    }
 
     def means(rows: Iterable[Row]) -> dict[tuple, tuple[float, float]]:
         grouped: dict[tuple, list[Row]] = defaultdict(list)
@@ -162,6 +184,7 @@ def compare(bge: Iterable[Row], large: Iterable[Row]) -> list[Beside]:
             every_field_large=big[key][0],
             fraction_bge=small[key][1],
             fraction_large=big[key][1],
+            is_chosen=(key[0], key[1], key[2], key[3], key[4], key[6]) in chosen,
         )
         for key in sorted(big, key=str)
         if key in small

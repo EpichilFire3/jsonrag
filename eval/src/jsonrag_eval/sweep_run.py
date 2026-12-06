@@ -16,6 +16,7 @@ and takes the label `scratch`.
 
 import argparse
 import os
+import sys
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -37,14 +38,16 @@ from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag_eval.agent_run import KEY_NAME
 from jsonrag_eval.question_sets import QuestionRecords, SplitQuestion
-from jsonrag_eval.runs import check_recordable
+from jsonrag_eval.runs import RunEnd, RunPermit, build_manifest, check_recordable, write_manifest
 from jsonrag_eval.scripted_questions import make_class
 from jsonrag_eval.spend import CostLog
 from jsonrag_eval.sweep import FULL_SELECTION, Row, Sweeper, sweep
 from jsonrag_eval.sweep_choice import Choices, choose, tabulate, write_table
 from jsonrag_eval.sweep_embedding import (
+    LARGE_MODEL,
+    LARGE_REVISION,
     SPEND_CAP_USD,
-    check_selection,
+    check_selections,
     compare,
     data_class_of,
     embed_restricted,
@@ -177,18 +180,50 @@ def embedder_check(
     """The open-data held-out questions swept again with the embedder `sweeper` holds (text-embedding-3-large), for each
     chosen standard pipeline and the recipe pipeline, and the figures laid beside the bge-base rows of the same label."""
     open_questions = questions_of(records, "held_out", only_open=True)
-    selection = check_selection(choices, {q.format for q in open_questions})
+    selections = check_selections(choices, (q.format for q in open_questions))
     directory = output / label
     directory.mkdir(parents=True)
-    rows = list(sweep(sweeper, open_questions, selection))
+    rows = [row for q in open_questions for row in sweeper.rows(q, selections[q.format])]
     write_rows(directory / "rows.jsonl", rows)
-    beside = compare(read_rows(bge_rows), rows)
+    beside = compare(read_rows(bge_rows), rows, choices)
     (directory / "beside.jsonl").write_text("".join(b.model_dump_json() + "\n" for b in beside), encoding="utf-8")
     return directory
 
 
-def recording_label(is_scratch: bool, repo: Path) -> str:
-    return SCRATCH_LABEL if is_scratch else check_recordable(repo).commit
+def recording_permit(is_scratch: bool, repo: Path, output: Path) -> RunPermit | None:
+    """The permit of a recorded run, None for a scratch run. What `output` already holds does not make the tree dirty."""
+    if is_scratch:
+        return None
+    is_inside = output.resolve().is_relative_to(repo.resolve())
+    return check_recordable(repo, outputs=output if is_inside else None)
+
+
+def recording_label(permit: RunPermit | None) -> str:
+    return SCRATCH_LABEL if permit is None else permit.commit
+
+
+def record_manifest(
+    repo: Path,
+    directory: Path,
+    permit: RunPermit | None,
+    argv: list[str],
+    models: dict[str, str],
+    cost_usd: float = 0.0,
+) -> None:
+    """The recorded run's manifest, naming its commit, beside its rows; a scratch run writes none. No balance is read, so
+    the credit figures are zero."""
+    if permit is None:
+        return
+    end = RunEnd(
+        config=" ".join(argv),
+        model_revisions=models,
+        cost_usd=cost_usd,
+        credit_before=0.0,
+        credit_after=0.0,
+        diagnostics=(),
+        tables={},
+    )
+    write_manifest(directory, build_manifest(repo, end, permit))
 
 
 def make_sweeper(arguments: argparse.Namespace, embedder: Embedder) -> Sweeper:
@@ -228,15 +263,18 @@ def main(argv: list[str] | None = None) -> None:
         embedder: Embedder = default_embedder()
         sweeper = make_sweeper(arguments, embedder)
     if arguments.command == "tune":
-        recording_label(arguments.scratch, repo)
+        permit = recording_permit(arguments.scratch, repo, arguments.output)
         print(tune(sweeper, records, arguments.output).model_dump_json())
+        record_manifest(repo, arguments.output, permit, sys.argv, {})
     elif arguments.command == "held-out":
         choices = Choices.model_validate_json(arguments.choices.read_text(encoding="utf-8"))
-        label = recording_label(arguments.scratch, repo)
-        print(held_out(sweeper, records, choices, arguments.output, label))
+        permit = recording_permit(arguments.scratch, repo, arguments.output)
+        directory = held_out(sweeper, records, choices, arguments.output, recording_label(permit))
+        record_manifest(repo, directory, permit, sys.argv, {})
+        print(directory)
     elif arguments.command == "check":
         choices = Choices.model_validate_json(arguments.choices.read_text(encoding="utf-8"))
-        label = recording_label(arguments.scratch, repo)
+        permit = recording_permit(arguments.scratch, repo, arguments.output)
         key = os.environ.get(KEY_NAME)
         if not key:
             raise OSError(f"the environment variable {KEY_NAME} is not set")
@@ -244,7 +282,7 @@ def main(argv: list[str] | None = None) -> None:
         large = large_embedder(key, log)
         sweeper = make_sweeper(arguments, large)
         open_questions = questions_of(records, "held_out", only_open=True)
-        texts = texts_by_class(sweeper, open_questions, check_selection(choices, {q.format for q in open_questions}))[
+        texts = texts_by_class(sweeper, open_questions, check_selections(choices, (q.format for q in open_questions)))[
             "open"
         ]
         projection = project_spend(large, FileEmbeddingCache(arguments.cache), texts, log.total, arguments.cap)
@@ -253,7 +291,11 @@ def main(argv: list[str] | None = None) -> None:
         )
         if not projection.is_within_cap:
             raise SystemExit("the projection passes the cap: stopped before the first request")
-        print(embedder_check(sweeper, records, choices, arguments.output, label, arguments.bge_rows))
+        directory = embedder_check(
+            sweeper, records, choices, arguments.output, recording_label(permit), arguments.bge_rows
+        )
+        record_manifest(repo, directory, permit, sys.argv, {LARGE_MODEL: LARGE_REVISION}, log.total)
+        print(directory)
     else:
         by_class = texts_by_class(
             sweeper, questions_of(records, "held_out") + questions_of(records, "tuning"), FULL_SELECTION
