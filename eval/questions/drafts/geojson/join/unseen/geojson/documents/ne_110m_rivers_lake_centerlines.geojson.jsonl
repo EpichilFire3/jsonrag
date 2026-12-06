@@ -5,3 +5,4 @@
 {"text": "What is the scale rank of the first river and the minimum zoom of the second?", "op": "value", "paths": ["$.features[0].properties.scalerank", "$.features[1].properties.min_zoom"]}
 {"text": "What CRS does the document use, and what is the name of the fifth river?", "op": "value", "paths": ["$.crs.properties.name", "$.features[4].properties.name"]}
 {"text": "What is the German name of the first river and the German name of the fifth?", "op": "value", "paths": ["$.features[0].properties.name_de", "$.features[4].properties.name_de"]}
+{"text": "What is the name of the feature collection, and what is the Spanish name of the Nile?", "op": "value", "paths": ["$.name", "$.features[9].properties.name_es"]}
