@@ -107,6 +107,9 @@ class CachedVectorsOnly(Embedder):
         raise MissingVectors(f"{self.model}: the cache at {DEFAULT_CACHE_DIRECTORY} lacks {len(texts)} {mode} texts")
 
 
+DURATION_FORMAT = re.compile(r" in %(\.\d+)?f s$")  # the format of a duration line, before its arguments
+
+
 @dataclass(frozen=True)
 class Phase:
     name: str
@@ -114,13 +117,16 @@ class Phase:
 
 
 class PhaseLog(logging.Handler):
-    """Collects the duration lines a build logs at DEBUG: "<phase> in <seconds> s", the seconds being the last argument."""
+    """Collects the duration lines a build logs at DEBUG: "<phase> in <seconds> s", the seconds being the last argument.
+    Every other record, such as the WARNING and INFO progress of a long embed, is no phase and is left out."""
 
     def __init__(self) -> None:
         super().__init__(logging.DEBUG)
         self.phases: list[Phase] = []
 
     def emit(self, record: logging.LogRecord) -> None:
+        if record.levelno != logging.DEBUG or not DURATION_FORMAT.search(str(record.msg)):
+            return
         assert isinstance(record.args, tuple)
         self.phases.append(Phase(record.getMessage().rsplit(" in ", 1)[0], float(record.args[-1])))
 
