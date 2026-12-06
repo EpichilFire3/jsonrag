@@ -29,7 +29,6 @@ from jsonrag_eval.scripted_questions import make_class
 
 LOCK = CORPUS.parent / "unseen_sources.lock.json"
 DATA = CORPUS / "unseen"
-OPEN_LICENCES = ("MIT", "public domain")
 UnseenFormat = Literal["geojson", "azure-arm"]
 
 
