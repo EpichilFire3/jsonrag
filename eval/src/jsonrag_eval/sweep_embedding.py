@@ -1,0 +1,168 @@
+"""Where the sweep's document texts are embedded, and the text-embedding-3-large check.
+
+Open data is embedded on a Kaggle GPU (`GpuCacheFiller`, which fills the shared vector cache); restricted data, FHIR and
+the restricted workloads, is embedded on this machine and never sent to Kaggle (spec Failure 39). The routing guard is the
+filler's own: it refuses a restricted workload before anything is staged, so this module never builds a restricted fill.
+
+The 3-large check embeds the open-data formats through OpenRouter for each format's chosen standard pipeline and the recipe
+pipeline. The seam is the embedder the sweep is given: tests give it a stub, and `large_embedder` is reached only by the CLI
+at the attended run.
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from statistics import fmean
+
+import tiktoken
+
+from jsonrag.contracts import Frozen
+from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
+from jsonrag.local_embedder import LocalEmbedder
+from jsonrag.protocols import Embedder
+from jsonrag.remote import HttpEmbedder, ProviderPreferences
+from jsonrag_eval.clients import ClientFactory
+from jsonrag_eval.filler import KAGGLE_CLI, GpuCacheFiller
+from jsonrag_eval.question_sets import RESTRICTED_SOURCES, Format, SplitQuestion
+from jsonrag_eval.routing import DataClass
+from jsonrag_eval.spend import CostLog
+from jsonrag_eval.sweep import Row, Selection, Sweeper
+from jsonrag_eval.sweep_choice import Choices
+
+LARGE_MODEL = "openai/text-embedding-3-large"
+LARGE_REVISION = "openrouter-api"
+LARGE_INPUT_LIMIT = 8_191
+# USD per token when a reply carries no cost: USD 0.13 per million, as docs/research/jsonrag/experiments.md lists it
+# (P1-embed-followup's 1.3e-7, and #52's USD 0.1634 for 1,257,055 tokens).
+LARGE_PRICE_PER_TOKEN = 1.3e-7
+SPEND_CAP_USD = 8.00  # the whole experiment's, which the answering runs share
+OPEN_WORKLOAD = "w-guru"  # a workload the routing guard classes open: the filler wants one to decide what it may send
+RESTRICTED_WORKLOAD = "w-rest"
+
+
+def data_class_of(document: str) -> DataClass:
+    """A document is named from its source: `fhir/...` or a restricted workload's directory is restricted."""
+    return "restricted" if document.partition("/")[0] in RESTRICTED_SOURCES else "open"
+
+
+def texts_by_class(
+    sweeper: Sweeper, questions: Iterable[SplitQuestion], selection: Selection
+) -> dict[DataClass, list[str]]:
+    """The distinct document texts each data class needs embedded, in first-seen order."""
+    found: dict[DataClass, dict[str, None]] = {"open": {}, "restricted": {}}
+    for question in questions:
+        found[data_class_of(question.document)].update(dict.fromkeys(sweeper.view_texts(question, selection)))
+    return {data_class: list(texts) for data_class, texts in found.items()}
+
+
+def embed_restricted(embedder: Embedder, cache: FileEmbeddingCache, texts: Sequence[str]) -> int:
+    """Restricted texts embedded here, by the embedder given (the local one), into the cache; how many were given."""
+    embed_cached(embedder, cache, texts, "document")
+    return len(texts)
+
+
+def kaggle_filler(
+    embedder: LocalEmbedder, data_class: DataClass, name: str, workdir: Path, cli: Sequence[str] = KAGGLE_CLI
+) -> GpuCacheFiller:
+    """The Kaggle fill of one data class. A restricted class is built on a restricted workload, whose `upload` raises
+    RoutingError before anything is staged or sent."""
+    workload = RESTRICTED_WORKLOAD if data_class == "restricted" else OPEN_WORKLOAD
+    return GpuCacheFiller(embedder, workload, name, workdir, cli)
+
+
+def large_embedder(api_key: str, cost_log: CostLog) -> HttpEmbedder:
+    """text-embedding-3-large through OpenRouter with data collection denied, its cost logged against the cap. Built only
+    at the attended run, from a key the CLI reads then."""
+    encoding = tiktoken.get_encoding("cl100k_base")
+    return ClientFactory("w-big", cost_log).embedder(
+        provider="openrouter",
+        api_key=api_key,
+        model=LARGE_MODEL,
+        revision=LARGE_REVISION,
+        input_limit=LARGE_INPUT_LIMIT,
+        prefixes={"document": "", "query": ""},
+        token_counter=lambda text: len(encoding.encode(text, disallowed_special=())),
+        routing=ProviderPreferences.model_validate({"data_collection": "deny"}),
+        price_per_token=LARGE_PRICE_PER_TOKEN,
+        backoff=15.0,
+    )
+
+
+class SpendProjection(Frozen):
+    tokens: int
+    cost_usd: float
+    is_within_cap: bool
+
+
+def project_spend(
+    embedder: Embedder,
+    cache: FileEmbeddingCache,
+    texts: Sequence[str],
+    logged_usd: float,
+    cap_usd: float = SPEND_CAP_USD,
+) -> SpendProjection:
+    """What embedding the texts the cache lacks would cost at the listed price, against what is left of the cap; no request
+    is made. The check pauses before its first call when it is not within the cap (spec Failure 35)."""
+    distinct = list(dict.fromkeys(texts))
+    found = cache.get([make_cache_key(embedder, "document", text) for text in distinct])
+    missing = [text for text, vector in zip(distinct, found, strict=True) if vector is None]
+    tokens = sum(embedder.count_tokens(missing, "document"))
+    cost = tokens * LARGE_PRICE_PER_TOKEN
+    return SpendProjection(tokens=tokens, cost_usd=cost, is_within_cap=logged_usd + cost <= cap_usd)
+
+
+def check_selection(choices: Choices, formats: Iterable[Format]) -> Selection:
+    """The embedder check's pipelines: each chosen standard pipeline of an open-data format, and the recipe pipeline. Full
+    jsonrag is not part of it (spec Behaviour 23)."""
+    wanted = set(formats)
+    pipelines = dict.fromkeys(c.setting.pipeline for c in choices.choices if c.format in wanted)
+    return Selection(standard=tuple(pipelines), has_recipe=True, has_jsonrag=False)
+
+
+class Beside(Frozen):
+    """One setting's figures under both embedders."""
+
+    format: Format
+    rung: str
+    chunker: str | None
+    size: int | None
+    ranking: str
+    budget: int
+    k: int | None
+    every_field_bge: float
+    every_field_large: float
+    fraction_bge: float
+    fraction_large: float
+
+
+def compare(bge: Iterable[Row], large: Iterable[Row]) -> list[Beside]:
+    """The figures of the rows both embedders scored, per format and setting, bge-base beside text-embedding-3-large."""
+
+    def means(rows: Iterable[Row]) -> dict[tuple, tuple[float, float]]:
+        grouped: dict[tuple, list[Row]] = defaultdict(list)
+        for row in rows:
+            if row.every_field is not None and row.rung != "jsonrag":
+                grouped[row.format, row.rung, row.chunker, row.size, row.ranking, row.budget, row.k].append(row)
+        return {
+            key: (fmean(r.every_field is True for r in found), fmean(r.fraction or 0.0 for r in found))
+            for key, found in grouped.items()
+        }
+
+    small, big = means(bge), means(large)
+    return [
+        Beside(
+            format=key[0],
+            rung=key[1],
+            chunker=key[2],
+            size=key[3],
+            ranking=key[4],
+            budget=key[5],
+            k=key[6],
+            every_field_bge=small[key][0],
+            every_field_large=big[key][0],
+            fraction_bge=small[key][1],
+            fraction_large=big[key][1],
+        )
+        for key in sorted(big, key=str)
+        if key in small
+    ]
