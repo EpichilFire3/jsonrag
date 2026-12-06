@@ -11,7 +11,8 @@ the product and is never shipped inside it. Beside them: its agent tooling
 (the commit gate, the ignore rules and the agent workflow pointers), the
 jsonrag research papers (the technical report and the 2026-11-07 survey) and experiment plan under `docs/research/jsonrag/`,
 the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
-the experiments that have run, under `experiments/`.
+the experiments that have run, under `experiments/`, and the static
+explainer site for readers of the paper, under `site/`.
 
 ## Codemap
 
@@ -526,4 +527,7 @@ Terms are defined once, in `docs/CONTEXT.md`.
   stalling the scheduler; the cap, not the slot count, bounds the workers.
 - After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
-- No CI pipeline yet.
+- CI: one GitHub Actions workflow, `.github/workflows/pages.yml`, which
+  publishes `site/` to GitHub Pages, as it is and with no build step, on a
+  push to `main` that touches `site/` or the workflow, or by hand. It runs
+  no tests; the commit gate and `ship` are the only checks before a merge.
