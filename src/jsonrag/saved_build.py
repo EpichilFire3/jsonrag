@@ -38,11 +38,12 @@ from jsonrag.document_set import Part
 from jsonrag.failures import Fix
 from jsonrag.leaf_table import LeafTable
 from jsonrag.mapping import Mapping
+from jsonrag.matching import Ranking
 from jsonrag.protocols import Embedder, Vectors
 from jsonrag.render import PrimaryRenders, Renderer
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 MANIFEST = "manifest.json"
 CARD = "card.txt"
 DIAGNOSTICS = "diagnostics.json"
@@ -85,7 +86,8 @@ class Manifest(Frozen):
     jsonrag_version: str
     mapping_sha256: str
     metaschema_sha256: str
-    embedder: Identity
+    ranking: Ranking  # a plain load ranks as the build did
+    embedder: Identity | None  # None for a build made with ranking="lexical": it holds no vectors
     is_set: bool
     documents: tuple[Record, ...]
     parts: tuple[Record, ...]
@@ -153,12 +155,14 @@ def _write_parts(saved: SavedBuild) -> dict[str, bytes]:
     return parts
 
 
-def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: object, embedder: Embedder) -> None:
+def write_build(
+    path: Path, saved: SavedBuild, mapping: Mapping, metaschema: object, embedder: Embedder | None, ranking: Ranking
+) -> None:
     """Writes the file beside `path` under a temporary name and renames it, so a stopped write leaves nothing at `path`.
     Raises FileExistsError, and leaves the file there as it is, when `path` exists. Raises SavedBuildRefused, before
     anything is written, for an embedder that declares no model or no revision: `load` compares them, so a file
-    without them would load beside any other embedder that declares none."""
-    if missing := [what for what in ("model", "revision") if not getattr(embedder, what)]:
+    without them would load beside any other embedder that declares none. No embedder is a lexical build."""
+    if embedder is not None and (missing := [what for what in ("model", "revision") if not getattr(embedder, what)]):
         raise SavedBuildRefused(f"the embedder declares no {' and no '.join(missing)}: a saved build records them")
     if path.exists():
         raise FileExistsError(f"{path} exists: a save never replaces a file")
@@ -168,7 +172,8 @@ def write_build(path: Path, saved: SavedBuild, mapping: Mapping, metaschema: obj
         jsonrag_version=version("jsonrag"),
         mapping_sha256=_hash_json(mapping.model_dump(mode="json")),
         metaschema_sha256=_hash_json(metaschema),
-        embedder=Identity(model=embedder.model, revision=embedder.revision),
+        ranking=ranking,
+        embedder=None if embedder is None else Identity(model=embedder.model, revision=embedder.revision),
         is_set=saved.is_set,
         documents=tuple(Record(name=part.name, sha256=part.graph.sha256) for part in saved.parts),
         parts=tuple(Record(name=name, sha256=hashlib.sha256(data).hexdigest()) for name, data in parts.items()),
@@ -209,16 +214,18 @@ def _read_manifest(archive: zipfile.ZipFile) -> Manifest:
         raise SavedBuildRefused(f"{MANIFEST} cannot be read: {error}") from error
 
 
-def _refuse_if_stale(manifest: Manifest, mapping: Mapping, metaschema: object, embedder: Embedder) -> None:
-    """Every difference at once, so that one refusal names all of them."""
+def _refuse_if_stale(manifest: Manifest, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> None:
+    """Every difference at once, so that one refusal names all of them. With no embedder (a lexical load) the file's
+    is not compared."""
     current = version("jsonrag")
     found = {
         "jsonrag version": (manifest.jsonrag_version, current),
         "mapping hash": (manifest.mapping_sha256, _hash_json(mapping.model_dump(mode="json"))),
         "metaschema hash": (manifest.metaschema_sha256, _hash_json(metaschema)),
-        "embedder model": (manifest.embedder.model, embedder.model),
-        "embedder revision": (manifest.embedder.revision, embedder.revision),
     }
+    if embedder is not None and manifest.embedder is not None:
+        found["embedder model"] = (manifest.embedder.model, embedder.model)
+        found["embedder revision"] = (manifest.embedder.revision, embedder.revision)
     differences = [
         f"{what}: the file has {saved}, this side has {now}"
         for what, (saved, now) in found.items()
@@ -267,23 +274,33 @@ def _restore_renders(renderer: Renderer, data: bytes) -> None:
     renderer.restore_primary(RENDERS.validate_python(json.loads(data)))
 
 
-def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder) -> SavedBuild:
-    """The saved build at `path`, its parts read into the retriever's structures and nothing built. Raises
-    SavedBuildRefused, naming what differs or the part, for a file whose format version, `jsonrag` version, mapping,
-    metaschema or embedder is not the loading side's, and for a missing, unreadable or altered part."""
+def _open(path: Path) -> zipfile.ZipFile:
     try:
-        archive = zipfile.ZipFile(path)
+        return zipfile.ZipFile(path)
     # NotImplementedError: an entry whose needed zip version this reader does not know, found while the directory is read.
     except (zipfile.BadZipFile, NotImplementedError) as error:
         raise SavedBuildRefused(f"{path} is not a zip: this is not a saved build") from error
-    with archive:
+
+
+def read_ranking(path: Path) -> Ranking:
+    """The ranking the build was made with, read before an embedder is loaded so that a refusal costs no model."""
+    with _open(path) as archive:
+        return _read_manifest(archive).ranking
+
+
+def read_build(path: Path, mapping: Mapping, metaschema: object, embedder: Embedder | None) -> SavedBuild:
+    """The saved build at `path`, its parts read into the retriever's structures and nothing built. Raises
+    SavedBuildRefused, naming what differs or the part, for a file whose format version, `jsonrag` version, mapping,
+    metaschema or embedder is not the loading side's, and for a missing, unreadable or altered part. `embedder` is
+    None for a lexical load, which compares none."""
+    with _open(path) as archive:
         manifest = _read_manifest(archive)
         _refuse_if_stale(manifest, mapping, metaschema, embedder)
         blobs = {part.name: _read_part(archive, part) for part in manifest.parts}
     diagnostics = _parse(blobs, DIAGNOSTICS, _read_diagnostics)
     views = _parse(blobs, VIEWS, TypeAdapter(list[tuple[str, ...]]).validate_json)
     vectors = _parse(blobs, VECTORS, _read_vectors)
-    if len(vectors) != sum(map(len, views)):
+    if manifest.embedder is not None and len(vectors) != sum(map(len, views)):
         raise SavedBuildRefused(f"part {VECTORS} holds {len(vectors)} vectors for {sum(map(len, views))} view texts")
     if len(diagnostics.documents) != len(manifest.documents):
         raise SavedBuildRefused(f"part {DIAGNOSTICS} holds {len(diagnostics.documents)} documents' diagnostics")

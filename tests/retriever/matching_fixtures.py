@@ -33,6 +33,8 @@ from p3_agent.tools import OperationIndex
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 HEADING = re.compile(r"^[A-Z]+ (/\S+)$", re.MULTILINE)
 QUERY = "Which call reports on the grounds"
+# The lexical ranking as the slow-embed warning and the refusals name it, ranking="lexical", in either quote.
+LEXICAL = re.compile(r"""ranking=["']lexical["']""")
 
 
 def count(text):

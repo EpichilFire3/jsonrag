@@ -77,7 +77,8 @@ the length of a test and drops it from sys.modules after, and a fixture of a wid
 `importing_files`, entered with a MonkeyPatch it holds.
 
 A retriever built without an embedder ranks with bge-base and caches in the default cache directory.
-`fake_default_embedder` keeps both out of every test that is not marked `realdata`.
+`fake_default_embedder` keeps both out of every test that is not marked `realdata`. `default_loads` keeps each load of
+the default embedder in a list, for a test that asks whether the embedding model was loaded.
 
 The real-data tier is the plugin tests/tiers.py, loaded here.
 """
@@ -433,6 +434,20 @@ def real_default_embedder(request, fake_default_embedder):
         if request.node.get_closest_marker("realdata") is not None:
             replace_defaults(patch, REAL_DEFAULTS)
         yield
+
+
+@pytest.fixture
+def default_loads(hash_embedder, monkeypatch):
+    """Every load of the default embedder for the length of one test, kept in the list returned. A load gets the hash
+    embedder. A test reads from it whether a build, a load or a query loaded the embedding model."""
+    loads = []
+
+    def load(*arguments, **options):
+        loads.append((arguments, options))
+        return hash_embedder
+
+    monkeypatch.setattr(product_retriever, "load_default_embedder", load)
+    return loads
 
 
 @pytest.fixture(scope="session")

@@ -1,7 +1,7 @@
 # What transfers: the generalization report
 
 Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question, the one the generalization spec asks (a working file, not in the repository): does the derive command, tuned on seven
-formats, carry to a format it was not tuned on (Postman, scored against a hand-made mapping) and to one that was held out
+formats, carry to Postman (scored against a hand-made mapping; one of the seven formats it was tuned on, see the correction below) and to one that was held out
 completely (FHIR, never seen by any rule or number)? Every number below is quoted from a results file, from the ticket's
 ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned or re-derived to write this document, and the only run of a harness for it is the second, confirming run of the scripted FHIR test (see the FHIR section); no paid call
 was made (USD 0.00).
@@ -9,6 +9,12 @@ was made (USD 0.00).
 Updated 2026-12-04 by ticket #153: the FHIR scripted test was extended and run twice more (section "FHIR, run again"), and three
 statements of this report are corrected there and where they stand (who names a place, the reason of the not-expressed questions,
 the breadcrumb result, and the drug questions). The first scripted result, 18.4%, stays below as it was.
+
+Corrected 2026-12-06 under epic #156: this report said that Postman was a format derive was not tuned on. That is wrong:
+Postman is one of the seven formats derive was tuned on (its pick, `item`, is listed with the other six in "Requirement 47"
+below, and `docs/ADAPTERS.md` names the seven). The Postman line is a check of the derived mapping against the hand-made
+reference on a tuned format, not a transfer to an untuned one. FHIR was the one format held out when the first scripted
+result was taken; it is held out no longer, since the product now ships a FHIR R4 class developed against it.
 
 ## Verdict per format
 

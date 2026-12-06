@@ -7,6 +7,11 @@
       "mapping": "mappings/cyclonedx_1_5.json"
     },
     {
+      "class": "FHIRR4Retriever",
+      "metaschema": "http://hl7.org/fhir/json-schema/4.0",
+      "mapping": "mappings/fhir_r4.json"
+    },
+    {
       "class": "KubernetesCRDV1Retriever",
       "metaschema": "urn:kubernetes:crd:v1",
       "mapping": "mappings/kubernetes_crd_v1.json"
