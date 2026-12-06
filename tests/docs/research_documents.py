@@ -2,17 +2,21 @@
 tests/docs/test_frozen_research_documents.py and tests/docs/test_measurements_document.py.
 
 The rework of the paper branched from development at BEFORE_THE_REWORK, the commit that holds the last version of the
-old paper and the frozen documents as they were. Git reads that commit, so it must be in the clone: without it a test
-that compares fails, naming the commit. A frozen document is compared on its non-blank lines: each line it had is
-matched in order at its earliest place, and the lines it gained are read as runs of consecutive added non-blank lines,
-so a status line wrapped over two lines is one run. Headings are read outside fenced code. The repository root and the
-collapsing of text onto one line are tests/docs/test_repository_licences.py's.
+old paper and the frozen documents as they were. Git reads that commit, so it must be in the clone: a shallow clone
+without it, or a source download without a git checkout, skips a test that compares, with a reason that names what is
+missing. A frozen document is compared on its non-blank lines: each line it had is matched in order at its earliest
+place, and the lines it gained are read as runs of consecutive added non-blank lines, so a status line wrapped over two
+lines is one run. Headings are read outside fenced code, as tests/docs/documentation_files.py reads them. The repository
+root, the collapsing of text onto one line and the check for a git checkout are
+tests/docs/test_repository_licences.py's.
 """
 
 import re
 import subprocess
 
-from test_repository_licences import ROOT, collapse
+import pytest
+from documentation_files import HEADING, blank_code_blocks
+from test_repository_licences import ROOT, collapse, require_checkout
 
 RESEARCH = ROOT / "docs" / "research" / "jsonrag"
 PAPER = RESEARCH / "paper.md"
@@ -23,17 +27,26 @@ CLAIM_LEDGER = RESEARCH / "claims.md"
 MEASUREMENTS = RESEARCH / "measurements.md"
 FINDINGS_LOG = ROOT / "docs" / "FINDINGS.md"
 BEFORE_THE_REWORK = "5c69ee226ef18ac5636c79f86cc6869ec5a57787"
-FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
-HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
 
 
-def relative(path):
-    """A path from the repository root, as git names it."""
-    return path.relative_to(ROOT).as_posix()
+def require_commit_before_the_rework():
+    """Skip, naming what is missing, unless git is on PATH, the root is in a git checkout and the commit before the
+    rework is in the repository."""
+    require_checkout()
+    found = subprocess.run(
+        ["git", "cat-file", "-e", f"{BEFORE_THE_REWORK}^{{commit}}"], cwd=ROOT, capture_output=True, check=False
+    )
+    if found.returncode != 0:
+        pytest.skip(
+            f"needs commit {BEFORE_THE_REWORK[:8]} in a git repository: a shallow clone lacks the history, "
+            "and a source download has no git checkout"
+        )
 
 
 def git(*args):
-    """What git printed, run at the repository root; the test fails, saying what git said, when git fails."""
+    """What git printed, run at the repository root; the test skips, naming what is missing, when the commit before the
+    rework or git is not there, and fails, saying what git said, when git fails."""
+    require_commit_before_the_rework()
     done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False)
     assert done.returncode == 0, f"git {' '.join(args)} failed: {done.stderr}"
     return done.stdout
@@ -41,17 +54,12 @@ def git(*args):
 
 def read_before_the_rework(path):
     """The text of a file as it was at BEFORE_THE_REWORK."""
-    return git("show", f"{BEFORE_THE_REWORK}:{relative(path)}")
+    return git("show", f"{BEFORE_THE_REWORK}:{path.relative_to(ROOT).as_posix()}")
 
 
-def read_text(path):
-    return path.read_text(encoding="utf-8")
-
-
-def blank_code_blocks(text):
-    """The text with every character of each fenced code block but its line breaks made a space, so offsets and line
-    numbers are kept and a comment line in code is not read as a heading."""
-    return FENCE.sub(lambda block: re.sub(r"[^\n]", " ", block.group()), text)
+def missing(markers, text):
+    """The markers, each a pattern, that the text lacks, in any case."""
+    return [marker for marker in markers if not re.search(marker, text, re.IGNORECASE)]
 
 
 def read_headings(text):
@@ -104,8 +112,3 @@ def read_added_runs(before, after):
             current = []
     runs.extend([current] if current else [])
     return [(run[0], run[-1], collapse("\n".join(lines[number] for number in run))) for run in runs]
-
-
-def last_non_blank_line(text):
-    """The line number of the last non-blank line."""
-    return [number for number, line in enumerate(text.splitlines()) if line.strip()][-1]

@@ -12,7 +12,8 @@ design table. Whether each figure is its cited file's own is left to the reviewe
 import re
 
 import pytest
-from research_documents import PAPER, blank_code_blocks, read_headings, read_section, read_text
+from documentation_files import blank_code_blocks
+from research_documents import PAPER, missing, read_headings, read_section
 from test_repository_licences import collapse
 
 OUTLINE = (
@@ -74,26 +75,26 @@ def locate_outline(text):
 
 
 def read_main_section(name):
-    text = read_text(PAPER)
+    text = PAPER.read_text(encoding="utf-8")
     return read_section(text, locate_outline(text)[name])
 
 
 def read_abstract():
     """The text before the introduction's heading, code blanked."""
-    text = read_text(PAPER)
+    text = PAPER.read_text(encoding="utf-8")
     return blank_code_blocks(text)[: locate_outline(text)["introduction and claim"]]
 
 
 def read_appendix_headings():
     """The titles of the headings after the future work heading."""
-    text = read_text(PAPER)
+    text = PAPER.read_text(encoding="utf-8")
     start = locate_outline(text)["future work"]
     return [title for offset, _, title in read_headings(text) if offset > start]
 
 
 def read_workflow_appendix():
     """The appendix under the first heading after future work that names the workflow, on one line."""
-    text = read_text(PAPER)
+    text = PAPER.read_text(encoding="utf-8")
     start = locate_outline(text)["future work"]
     offsets = [
         offset
@@ -111,18 +112,14 @@ def read_design_tables():
     return [table for table in rows if re.search(r"\boutcome\b", table[0], re.IGNORECASE)]
 
 
-def missing(markers, text):
-    return [marker for marker in markers if not re.search(marker, text, re.IGNORECASE)]
-
-
 def test_paper_title_is_the_working_title():
-    titles = [title for _, level, title in read_headings(read_text(PAPER)) if level == 1]
+    titles = [title for _, level, title in read_headings(PAPER.read_text(encoding="utf-8")) if level == 1]
     stated = "What Matters When Agents Read Large API Specifications"
     assert [stated.lower() in collapse(title).lower() for title in titles[:1]] == [True], titles[:1]
 
 
 def test_paper_main_body_follows_the_outline_in_order():
-    assert list(locate_outline(read_text(PAPER))) == [name for name, _ in OUTLINE]
+    assert list(locate_outline(PAPER.read_text(encoding="utf-8"))) == [name for name, _ in OUTLINE]
 
 
 @pytest.mark.parametrize("experiment", EXPERIMENTS)
@@ -199,7 +196,7 @@ def test_generalization_section_labels_each_format_result():
 
 
 def test_paper_names_fhir_only_in_generalization_and_limitations():
-    text = read_text(PAPER)
+    text = PAPER.read_text(encoding="utf-8")
     blanked = blank_code_blocks(text)
     found = locate_outline(text)
     spans = [

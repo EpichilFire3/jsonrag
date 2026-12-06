@@ -15,7 +15,7 @@ read.
 import re
 
 import pytest
-from documentation_files import README, USAGE, read_link_targets
+from documentation_files import HEADING, README, USAGE, blank_code_blocks, read_link_targets
 from test_repository_licences import collapse, find_licences, read_annotations, read_collapsed
 
 TRANSFER_REPORT = "docs/research/generalization/transfer-report.md"
@@ -29,7 +29,6 @@ SUMMARY_PAGES = (
     "docs/experiments/p2-assembly.md",
     "docs/experiments/p3-agent.md",
 )
-FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)|!\[[^\]]*\]\[[^\]]*\]|<img\b[^>]*>", re.IGNORECASE)
 PARAGRAPH = re.compile(r"\S.*?(?=\n[ \t]*\n|\Z)", re.DOTALL)
 SENTENCE = re.compile(r"\S.*?(?:[.!?](?=\s|\Z)|\Z)", re.DOTALL)
@@ -40,12 +39,6 @@ CC_BY = r"\bCC[ -]BY[ -]4\.0\b"
 MISSPELT_NAME = re.compile(r"(?i:\bjson[-_]rag\b)|\b(?!jsonrag\b)(?i:jsonrag)\b")
 # The README itself, named in a table row: README, not as the last part of a path such as docs/experiments/README.md.
 THE_README = r"(?<![/\\])\bREADME\b"
-
-
-def blank_code_blocks(text):
-    """The text with every character of each fenced code block but its line breaks made a space, so offsets are kept and
-    a comment line in code is not read as a heading or a sentence."""
-    return FENCE.sub(lambda block: re.sub(r"[^\n]", " ", block.group()), text)
 
 
 def split_sections(text):
@@ -122,7 +115,7 @@ def read_licence_table_rows(text):
 
 def test_readme_title_is_jsonrag():
     text = README.read_text(encoding="utf-8")
-    titles = re.findall(r"^#[ \t]+(.+?)[ \t]*#*[ \t]*$", blank_code_blocks(text), re.MULTILINE)
+    titles = [title for hashes, title in HEADING.findall(blank_code_blocks(text)) if hashes == "#"]
     assert [title.strip("`") for title in titles[:1]] == ["jsonrag"]
 
 

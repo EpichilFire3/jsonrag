@@ -10,14 +10,15 @@ reviewer pass, by the ticket.
 
 import re
 
-from research_documents import MEASUREMENTS, PAPER, read_text
+from research_documents import MEASUREMENTS, PAPER
 
 COMMIT_NAME = re.compile(r"\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 
 
 def read_code_heads():
     """The commit names on the document's lines that say head or commit, in order."""
-    lines = [line for line in read_text(MEASUREMENTS).splitlines() if re.search(r"\b(head|commit)\b", line, re.I)]
+    document = MEASUREMENTS.read_text(encoding="utf-8")
+    lines = [line for line in document.splitlines() if re.search(r"\b(head|commit)\b", line, re.I)]
     return [name for line in lines for name in COMMIT_NAME.findall(line)]
 
 
@@ -28,8 +29,8 @@ def test_measurements_document_names_one_code_head():
 
 
 def test_measurements_document_names_the_recall_parity_command():
-    assert "test_recall_parity.py" in read_text(MEASUREMENTS)
+    assert "test_recall_parity.py" in MEASUREMENTS.read_text(encoding="utf-8")
 
 
 def test_paper_cites_the_measurements_document():
-    assert re.search(r"\bmeasurements\.md\b", read_text(PAPER))
+    assert re.search(r"\bmeasurements\.md\b", PAPER.read_text(encoding="utf-8"))

@@ -28,14 +28,13 @@ from research_documents import (
     PAPER,
     SURVEY,
     git,
-    last_non_blank_line,
     match_lines,
+    missing,
     read_added_runs,
     read_before_the_rework,
     read_heading_lines,
-    read_text,
-    relative,
 )
+from test_repository_licences import ROOT
 
 DATE = r"\b20\d\d-\d\d-\d\d\b"
 SURVEY_NAME = r"survey-2026-11-07"
@@ -84,7 +83,7 @@ def read_below_the_banner(text):
 def read_card_runs(card):
     """The added runs of the experiment plan that start inside the card's section: from the card's heading,
     "Experiment: <its question>", to the next heading of its level or higher."""
-    after = read_text(EXPERIMENT_PLAN)
+    after = EXPERIMENT_PLAN.read_text(encoding="utf-8")
     headings = read_heading_lines(after)
     title = f"Experiment: {QUESTIONS[card]}"
     named = [(number, level) for number, level, heading in headings if heading.strip() == title]
@@ -98,23 +97,24 @@ def read_card_runs(card):
 
 def test_survey_is_the_last_old_paper_with_one_banner_line_on_top():
     before = read_before_the_rework(PAPER)
-    assert read_below_the_banner(read_text(SURVEY)) == before
+    assert read_below_the_banner(SURVEY.read_text(encoding="utf-8")) == before
 
 
 def test_survey_banner_names_the_new_paper_as_successor():
-    banner = read_text(SURVEY).splitlines()[0]
+    banner = SURVEY.read_text(encoding="utf-8").splitlines()[0]
     assert re.search(r"\bpaper\.md\b", banner, re.IGNORECASE), banner
 
 
 def test_survey_history_follows_the_old_paper():
     """git log --follow lists the commit that moved paper.md to the survey, marked R or C, with both paths."""
-    log = git("log", "--follow", "--diff-filter=RC", "--name-status", "--format=", "--", relative(SURVEY))
+    survey, paper = SURVEY.relative_to(ROOT).as_posix(), PAPER.relative_to(ROOT).as_posix()
+    log = git("log", "--follow", "--diff-filter=RC", "--name-status", "--format=", "--", survey)
     moves = {tuple(line.split("\t")[1:]) for line in log.splitlines() if line[:1] in ("R", "C")}
-    assert (relative(PAPER), relative(SURVEY)) in moves, log
+    assert (paper, survey) in moves, log
 
 
 def test_findings_log_points_its_section_11_9_reference_at_the_survey():
-    lines = [line for line in read_text(FINDINGS_LOG).splitlines() if re.search(r"\b11\.9\b", line)]
+    lines = [line for line in FINDINGS_LOG.read_text(encoding="utf-8").splitlines() if re.search(r"\b11\.9\b", line)]
     assert [bool(re.search(SURVEY_NAME, line)) for line in lines] == [True], lines
 
 
@@ -126,18 +126,18 @@ def read_findings_log_before():
 
 def test_findings_log_keeps_every_line_but_the_section_11_9_reference():
     """The log's own rule: an entry is never deleted; a later result is a line added under it."""
-    lost = match_lines(read_findings_log_before(), read_text(FINDINGS_LOG))[1]
+    lost = match_lines(read_findings_log_before(), FINDINGS_LOG.read_text(encoding="utf-8"))[1]
     assert lost[:1] == [], f"first line of the findings log no longer in place: {lost[:1]}"
 
 
 def test_findings_log_gains_nothing_about_fhir():
-    runs = read_added_runs(read_findings_log_before(), read_text(FINDINGS_LOG))
+    runs = read_added_runs(read_findings_log_before(), FINDINGS_LOG.read_text(encoding="utf-8"))
     assert [text[:200] for _, _, text in runs if re.search(r"\bFHIR\b", text, re.IGNORECASE)] == []
 
 
 @each_frozen_document
 def test_frozen_document_keeps_every_line_it_had_before_the_rework(document):
-    lost = match_lines(read_before_the_rework(document), read_text(document))[1]
+    lost = match_lines(read_before_the_rework(document), document.read_text(encoding="utf-8"))[1]
     assert lost[:1] == [], f"first line of {document.name} no longer in place: {lost[:1]}"
 
 
@@ -156,8 +156,8 @@ def test_frozen_document_keeps_every_line_it_had_before_the_rework(document):
     ],
 )
 def test_frozen_document_status_header_states_its_terms(document, markers):
-    header = read_added_runs(read_before_the_rework(document), read_text(document))[0][2]
-    assert [marker for marker in markers if not re.search(marker, header, re.IGNORECASE)] == [], header
+    header = read_added_runs(read_before_the_rework(document), document.read_text(encoding="utf-8"))[0][2]
+    assert missing(markers, header) == [], header
 
 
 @pytest.mark.parametrize("card", list(QUESTIONS))
@@ -170,8 +170,7 @@ def test_experiment_plan_card_carries_exactly_one_status_line(card):
 def test_ran_card_status_line_names_its_record_and_summary_page(card, record, summary_page):
     lines = read_card_runs(card)
     markers = (r"\bran\b", re.escape(record), re.escape(summary_page))
-    found = [[marker for marker in markers if not re.search(marker, line, re.IGNORECASE)] for line in lines]
-    assert found == [[]], lines
+    assert [missing(markers, line) for line in lines] == [[]], lines
 
 
 @pytest.mark.parametrize("card", UNRUN_CARDS)
@@ -182,20 +181,20 @@ def test_unrun_card_status_line_reads_not_run(card):
 
 @each_rechecked_document
 def test_frozen_document_ends_with_a_recheck_of_the_gap_claim_with_sources(document):
-    recheck = read_added_runs(read_before_the_rework(document), read_text(document))[-1][2]
-    markers = (r"\bgap\b", r"\baccess", r"https?://")
-    assert [marker for marker in markers if not re.search(marker, recheck, re.IGNORECASE)] == [], recheck[:300]
+    recheck = read_added_runs(read_before_the_rework(document), document.read_text(encoding="utf-8"))[-1][2]
+    assert missing((r"\bgap\b", r"\baccess", r"https?://"), recheck) == [], recheck[:300]
 
 
 @each_rechecked_document
 def test_recheck_section_is_dated_at_the_rework(document):
     """The re-check was made for this work, written up on or after 2026-12-05, the date of the spec."""
-    recheck = read_added_runs(read_before_the_rework(document), read_text(document))[-1][2]
+    recheck = read_added_runs(read_before_the_rework(document), document.read_text(encoding="utf-8"))[-1][2]
     assert max(re.findall(DATE, recheck), default="") >= "2026-12-05", recheck[:300]
 
 
 @each_rechecked_document
 def test_frozen_document_gains_only_a_status_header_and_a_closing_recheck(document):
-    after = read_text(document)
+    after = document.read_text(encoding="utf-8")
     runs = read_added_runs(read_before_the_rework(document), after)
-    assert (len(runs), runs[-1][1]) == (2, last_non_blank_line(after)), [text[:80] for _, _, text in runs]
+    last_line = max(number for number, line in enumerate(after.splitlines()) if line.strip())
+    assert (len(runs), runs[-1][1]) == (2, last_line), [text[:80] for _, _, text in runs]
