@@ -832,10 +832,12 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | python-jsonpath for path queries (§11.10) | changed | `jsonpath-rfc9535` is the dependency, for the same standard, RFC 9535 [pyproject.toml; src/jsonrag/search.py] |
 | tiktoken for budget accounting (§11.10) | kept | A declared dependency, used for every token count [pyproject.toml; src/jsonrag/tokens.py; F12 for the Claude count] |
 | An in-process store first, a database later (§11.10) | kept | Memory first and a saved build in one zip; the database was never built and P4-mvp-store never ran [USAGE, "Saved build"; Plan, status line] |
+| Design references to port ideas from: libopenapi, min-mcp, json-schema-ref-parser, openapi-format (§11.10) | never measured | No committed record says which of their ideas (cycle classes, budgeted expansion, policy surface, slicing) the build took |
+| Not reused: the langchain-community OpenAPI and JSON toolkits, LlamaIndex OpenAPIToolSpec, jsonref and prance as resolvers, RecursiveJsonSplitter outside the baselines (§11.10) | kept | None is a dependency (`langchain` is an optional extra); the recursive JSON splitter appears only as P1's schema-blind baseline [pyproject.toml; P1 verdict; F2] |
 | Generic adapter that derives unit roots and leaf classes from a JSON Schema (§11.11) | changed | The derive command writes a mapping file from a metaschema and samples by fixed rules; tuned on seven formats, held out on one that failed [ADAPTERS, "The unit rule, in short"; Transfer, "Verdict per format"] |
 | Schema-less fallback: recursive splitter, path index and BM25 (§11.11) | dropped | A class is bound to one metaschema and refuses a document that is not its instance; the splitter exists only as the P1 baseline [ADAPTERS, "The idea"; P1 verdict] |
 
-The 75 rows count as kept 29, changed 18, dropped 17 and never measured 11 (computed by counting the outcome column of this table;
+The 77 rows count as kept 30, changed 18, dropped 17 and never measured 12 (computed by counting the outcome column of this table;
 no other file holds the count). The survey's statements that the records contradict are in the rows above: the filter-first planner, and stripping examples with a
 compact format. Its remark about its own method, that the run itself measured no design choice, described that run correctly [Survey §1.4]; the
 experiments of section 6 are what came after. What measurement did is easiest to see in the rows
@@ -954,7 +956,7 @@ Computed figures, each with its inputs and files:
 | 4 to 14 MB | 4,343,786 bytes (Kubernetes `swagger.json`) to 14,206,638 bytes (GitHub `api.github.com.json`) [Lock, `bytes`] |
 | 11 to 32 times as many operations | 612 / 54 and 1,272 / 40 [Corpus, "w-big"; "w-rest"] |
 | 8.03 USD total spend | the sum of the figures of Appendix C [the pages named there] |
-| 75 rows: kept 29, changed 18, dropped 17, never measured 11 | a count of the outcome column of section 8.2 |
+| 77 rows: kept 30, changed 18, dropped 17, never measured 12 | a count of the outcome column of section 8.2 |
 
 ## Appendix B. The corpus
 
