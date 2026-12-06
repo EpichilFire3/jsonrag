@@ -16,7 +16,7 @@ from pydantic import JsonValue
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.matching import Index
 from jsonrag.matching import Ranking as ProductRanking
-from jsonrag.pointers import escape, read_pointer, resolve
+from jsonrag.pointers import escape, follow_references, resolve
 from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag.serialise import write
@@ -132,32 +132,24 @@ class BudgetRefused(ValueError):
 _MARKER_KEYS = ("$ref", "$circular", "$seen", "$omitted", "$elided")
 
 
-def _through_references(document: JsonValue, pointer: str, hops: int = 0) -> str:
-    """The pointer after following the `$ref` a node is, as the render inlines it."""
-    node = resolve(document, pointer)
-    ref = node.get("$ref") if isinstance(node, dict) else None
-    if isinstance(ref, str) and ref.startswith("#") and hops < 100:
-        try:
-            resolve(document, read_pointer(ref))
-        except LookupError:
-            return pointer
-        return _through_references(document, read_pointer(ref), hops + 1)
-    return pointer
+def _through_references(document: JsonValue, pointer: str) -> str:
+    """The pointer after following the `$ref` a node is, as the render inlines it; the pointer itself for a node that is
+    no reference or whose chain does not resolve or cycles."""
+    followed = follow_references(document, resolve(document, pointer))
+    return pointer if followed is None or followed[0] is None else followed[0]
 
 
-def _child(document: JsonValue, pointer: str, key: str, hops: int = 0) -> str | None:
+def _child(document: JsonValue, pointer: str, key: str) -> str | None:
     """Where the document holds the member a render shows under `key` at `pointer`: at the node itself, or at the
     definition its `$ref` was inlined from."""
     node = resolve(document, pointer)
     if isinstance(node, dict) and key in node:
         return f"{pointer}/{escape(key)}"
-    ref = node.get("$ref") if isinstance(node, dict) else None
-    if isinstance(ref, str) and ref.startswith("#") and hops < 100:
-        try:
-            return _child(document, read_pointer(ref), key, hops + 1)
-        except LookupError:
-            return None
-    return None
+    followed = follow_references(document, node)
+    if followed is None or followed[0] is None:
+        return None
+    end, target = followed
+    return f"{end}/{escape(key)}" if isinstance(target, dict) and key in target else None
 
 
 def held_pointers(value: JsonValue, document: JsonValue, pointer: str) -> list[str]:

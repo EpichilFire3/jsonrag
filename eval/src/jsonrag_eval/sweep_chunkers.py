@@ -68,7 +68,6 @@ def split_recursive_json(name: str, document: JsonValue, size: int) -> list[Piec
     key paths. A chunk can exceed size: the splitter does not count the ancestor keys it nests a value in. A scalar
     document has no keys to split at, and the splitter refuses it."""
     if not isinstance(document, dict | list):
-        # The document's shape is the value in error, which the contract (ValueError) refuses.
         raise ValueError(  # noqa: TRY004  the contract names ValueError, not TypeError
             f"{name} is not a JSON object or array, so recursive-json has no keys to split at"
         )
