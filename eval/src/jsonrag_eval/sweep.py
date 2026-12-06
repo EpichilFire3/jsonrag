@@ -172,7 +172,7 @@ class Sweeper:
                 pass
         return texts
 
-    def _retriever(self, documents: Documents, ranking: Ranking) -> Retriever:
+    def retriever(self, documents: Documents, ranking: Ranking) -> Retriever:
         key = (tuple(documents), ranking)
         if key not in self._retrievers:
             embedder = None if ranking == "keyword" else self._embedder
@@ -213,7 +213,7 @@ class Sweeper:
 
     def _jsonrag_row(self, documents: Documents, question: SplitQuestion, ranking: Ranking, budget: int) -> Row:
         try:
-            retriever = self._retriever(documents, ranking)
+            retriever = self.retriever(documents, ranking)
         except RungUnavailable as unavailable:
             return make_row(question, "jsonrag", None, ranking, budget, None, note=str(unavailable))
         try:
