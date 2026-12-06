@@ -3,20 +3,18 @@ checks every sha256, and the out-of-the-box result. The result is what the deriv
 metaschema and documents, no hand edit to the mapping and none substituted when one fails: either a retriever per
 document, or the failure and its message.
 
-    uv run python -m jsonrag_eval.unseen_formats fetch
-    uv run python -m jsonrag_eval.unseen_formats setup OUTPUT.json
+    uv run eval/corpus/fetch_unseen.py
+    uv run python -m jsonrag_eval.unseen_formats OUTPUT.json
 
-The files go to `eval/corpus/data/unseen/` (gitignored) and are never committed; the committed pin is
-`eval/corpus/unseen_sources.lock.json`.
+The fetch script checks every sha256 against the committed pin, `eval/corpus/unseen_sources.lock.json`, and writes the
+files to `eval/corpus/data/unseen/` (gitignored); they are never committed. Only the corpus scripts download.
 """
 
 import argparse
 import contextlib
-import hashlib
 import io
 import tempfile
-import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -33,7 +31,6 @@ LOCK = CORPUS.parent / "unseen_sources.lock.json"
 DATA = CORPUS / "unseen"
 OPEN_LICENCES = ("MIT", "public domain")
 UnseenFormat = Literal["geojson", "azure-arm"]
-Fetcher = Callable[[str], bytes]
 
 
 class UnseenSource(Frozen):
@@ -62,10 +59,6 @@ class _Lock(BaseModel):
     entries: tuple[UnseenSource, ...]
 
 
-class FetchFailure(Exception):
-    """A pinned file did not download, or its sha256 is not the pin's."""
-
-
 class DocumentOutcome(Frozen):
     document: str
     built: bool
@@ -87,27 +80,6 @@ def read_sources(lock: Path = LOCK) -> tuple[UnseenSource, ...]:
     """The pinned sources, each with a commit, a sha256, and an MIT or public-domain licence (the model refuses any
     other value)."""
     return _Lock.model_validate_json(lock.read_text(encoding="utf-8")).entries
-
-
-def _download(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=120) as reply:
-        return reply.read()
-
-
-def fetch_sources(sources: Sequence[UnseenSource], download: Fetcher = _download) -> list[Path]:
-    """Download each file that is not already on disk with its pinned sha256, and leave it at its target. Raises
-    FetchFailure, naming the file, for a download that fails or a hash that differs; nothing is written for it."""
-    written = []
-    for source in sources:
-        if source.file.is_file() and hashlib.sha256(source.file.read_bytes()).hexdigest() == source.sha256:
-            continue
-        body = download(source.raw_url)
-        if hashlib.sha256(body).hexdigest() != source.sha256:
-            raise FetchFailure(f"{source.raw_url}: sha256 is not the pinned {source.sha256}")
-        source.file.parent.mkdir(parents=True, exist_ok=True)
-        source.file.write_bytes(body)
-        written.append(source.file)
-    return written
 
 
 def derive_and_build(
@@ -147,7 +119,7 @@ def derive_and_build(
 
 
 def run_setup(output: Path, sources: Sequence[UnseenSource] | None = None) -> list[OutOfTheBox]:
-    """Both formats' out-of-the-box results, written to `output` as JSON. Fetch first."""
+    """Both formats' out-of-the-box results, written to `output` as JSON. Run eval/corpus/fetch_unseen.py first."""
     sources = read_sources() if sources is None else sources
     with tempfile.TemporaryDirectory() as work:
         results = [derive_and_build(unseen, sources, Path(work)) for unseen in ("geojson", "azure-arm")]
@@ -159,14 +131,8 @@ def run_setup(output: Path, sources: Sequence[UnseenSource] | None = None) -> li
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.unseen_formats")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("fetch", help="download the pinned files into eval/corpus/data/unseen/")
-    setup = commands.add_parser("setup", help="derive and build each unseen format; write the results")
-    setup.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, help="where the two out-of-the-box results are written, as JSON")
     arguments = parser.parse_args()
-    if arguments.command == "fetch":
-        print(f"fetched {len(fetch_sources(read_sources()))} files")
-        return
     for result in run_setup(arguments.output):
         print(result.format, "built" if result.is_success else f"failed at {result.stage}: {result.message}")
 
