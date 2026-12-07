@@ -33,7 +33,7 @@ TEXTS = "texts.jsonl"
 SAMPLE = 200
 MIN_COSINE = 0.999  # per text, the least cosine between the CPU and the CUDA provider
 
-# Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, MODE and TEXTS.
+# Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, PREFIXES, MODE and TEXTS.
 _KERNEL = """
 import glob, json, subprocess, sys
 from pathlib import Path
@@ -54,7 +54,7 @@ from jsonrag.local_embedder import LocalEmbedder
 
 [path] = glob.glob(f"/kaggle/input/**/{TEXTS}", recursive=True)
 texts = [json.loads(line) for line in open(path)]
-embedder = LocalEmbedder(MODEL, REVISION, provider="cuda")
+embedder = LocalEmbedder(MODEL, REVISION, provider="cuda", prefixes=PREFIXES)
 embed_cached(embedder, FileEmbeddingCache(Path("/kaggle/working/cache")), texts, MODE)
 """
 
@@ -104,6 +104,8 @@ class GpuCacheFiller:
             "SOURCES": {f.name: f.read_text() for f in files("jsonrag").iterdir() if f.name.endswith(".py")},
             "MODEL": self._embedder.model,
             "REVISION": self._embedder.revision,
+            # The model's pinned instruction prefixes: bge-base refuses to be built without its own.
+            "PREFIXES": dict(self._embedder._prefixes),
             "MODE": mode,
             "TEXTS": TEXTS,
         }

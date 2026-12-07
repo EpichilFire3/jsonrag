@@ -53,6 +53,7 @@ import pytest
 from pairing import paired
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
+from jsonrag.local_embedder import NO_PREFIXES
 from jsonrag.protocols import CacheKey
 from jsonrag_eval import filler as filler_module
 from jsonrag_eval.filler import FillError, GpuCacheFiller
@@ -400,6 +401,18 @@ def test_kernel_script_the_upload_sends_writes_the_local_embedder_keys_and_vecto
     keys = [local_key(mode, SHA256_HELLO), local_key(mode, SHA256_HELLO_WORLD), local_key(mode, SHA256_ABC)]
     written = cosines_to(FileEmbeddingCache(output_cache).get(keys), cpu_rows(THREE_TEXTS, mode))
     assert (result.returncode, written) == (0, [pytest.approx(1.0, abs=VECTOR_TOLERANCE)] * 3), result.stderr
+
+
+def test_kernel_script_builds_its_embedder_with_the_local_embedders_own_prefixes(
+    open_filler, kaggle, no_hosted_endpoint
+):
+    # A model pinned with instruction prefixes (bge-base) refuses to be built without them, so the kernel must carry the
+    # prefixes of the embedder the fill checks against, not the constructor's default.
+    open_filler.upload(THREE_TEXTS, "document")
+    script = kaggle.received_kernel_script()
+    # bge-small, the fixture's model, is pinned with no prefixes.
+    assert f"PREFIXES = {dict(NO_PREFIXES)!r}" in script
+    assert 'LocalEmbedder(MODEL, REVISION, provider="cuda", prefixes=PREFIXES)' in script
 
 
 def test_filler_upload_of_no_texts_is_refused_before_anything_is_staged_or_sent(
