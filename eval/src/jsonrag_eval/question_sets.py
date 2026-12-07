@@ -18,6 +18,7 @@ from typing import Literal
 
 from pydantic import JsonValue, model_validator
 from ruamel.yaml import YAML, YAMLError
+from ruamel.yaml.constructor import SafeConstructor
 
 from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
@@ -357,14 +358,27 @@ def split_questions(questions: Iterable[Question]) -> list[SplitQuestion]:
     return split
 
 
+class _DatesAsText(SafeConstructor):
+    """A YAML date stays the text it was written as, as the product's loader keeps it: JSON has no date."""
+
+
+_DatesAsText.add_constructor("tag:yaml.org,2002:timestamp", SafeConstructor.construct_yaml_str)
+
+
+def load_yaml(text: str) -> JsonValue:
+    yaml = YAML(typ="safe", pure=True)
+    yaml.Constructor = _DatesAsText
+    return yaml.load(text)
+
+
 def reader_under(root: Path) -> ReadDocument:
-    """Documents by their name under `root`, JSON or YAML, parsed once."""
+    """Documents by their name under `root`, JSON or YAML, parsed once, a YAML date kept as its text."""
     cache: dict[str, JsonValue] = {}
 
     def read(name: str) -> JsonValue:
         if name not in cache:
             text = (root / name).read_text(encoding="utf-8")
-            cache[name] = YAML(typ="safe").load(text) if name.endswith((".yaml", ".yml")) else json.loads(text)
+            cache[name] = load_yaml(text) if name.endswith((".yaml", ".yml")) else json.loads(text)
         return cache[name]
 
     return read
