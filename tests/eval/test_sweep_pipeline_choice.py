@@ -1,9 +1,9 @@
 """Choosing each format's best standard pipeline from tuning rows (jsonrag_eval.sweep_choice.choose).
 
 Spec items (final-comparison): Behaviour 3 (the best standard pipeline per format is chosen over chunker, chunk size,
-ranking and top-k, at the 8,000-token budget, on the score that requires every gold field to arrive; GeoJSON and Azure
-ARM, which have no tuning set, take the configuration best on the most shipped formats' tuning sets, ties broken by its
-mean tuning score over the shipped formats), Behaviour 11 (seven shipped formats and two unseen ones), and the ticket's
+ranking and top-k, at the 8,000-token budget, on the score that requires every gold field to arrive; GeoJSON, which has no tuning
+set, takes the configuration best on the most shipped formats' tuning sets, ties broken by its
+mean tuning score over the shipped formats), Behaviour 11 (seven shipped formats and one unseen one), and the ticket's
 criterion that no choice is changed by held-out results.
 
 The rows are written by hand, so every score is a literal of the test: a format's score for a setting is the mean of its
@@ -38,7 +38,6 @@ def test_each_shipped_format_with_tuning_rows_gets_a_tuned_choice_and_each_unsee
     assert {(choice.format, choice.basis) for choice in choices.choices} == {
         ("crd", "tuned"),
         ("geojson", "most shipped formats"),
-        ("azure-arm", "most shipped formats"),
     }
 
 
@@ -81,7 +80,7 @@ def unseen_settings(choices):
     return {
         (choice.format, key(choice.setting.pipeline), choice.setting.k)
         for choice in choices.choices
-        if choice.format in ("geojson", "azure-arm")
+        if choice.format == "geojson"
     }
 
 
@@ -97,10 +96,7 @@ def test_unseen_formats_take_the_configuration_best_on_the_most_shipped_formats(
         *format_rows(standard, "sarif", FIRST_PIPELINE, [False, False, False]),
         *format_rows(standard, "sarif", SECOND_PIPELINE, [True, True, True]),
     ]
-    assert unseen_settings(choose(rows)) == {
-        ("geojson", key(FIRST_PIPELINE), 10),
-        ("azure-arm", key(FIRST_PIPELINE), 10),
-    }
+    assert unseen_settings(choose(rows)) == {("geojson", key(FIRST_PIPELINE), 10)}
 
 
 def test_unseen_formats_break_a_tie_in_wins_by_mean_tuning_score(standard):
@@ -112,10 +108,7 @@ def test_unseen_formats_break_a_tie_in_wins_by_mean_tuning_score(standard):
         *format_rows(standard, "cyclonedx", FIRST_PIPELINE, [True, True]),
         *format_rows(standard, "cyclonedx", SECOND_PIPELINE, [True, False]),
     ]
-    assert unseen_settings(choose(rows)) == {
-        ("geojson", key(SECOND_PIPELINE), 10),
-        ("azure-arm", key(SECOND_PIPELINE), 10),
-    }
+    assert unseen_settings(choose(rows)) == {("geojson", key(SECOND_PIPELINE), 10)}
 
 
 def test_choice_refuses_a_held_out_row(standard):
@@ -127,6 +120,6 @@ def test_choice_refuses_a_held_out_row(standard):
         choose(rows)
 
 
-def test_sweep_formats_are_seven_shipped_and_two_unseen():
+def test_sweep_formats_are_seven_shipped_and_one_unseen():
     named_shipped = {"openapi-small", "postman", "crd", "cyclonedx", "sarif", "fhir"}
-    assert (len(set(SHIPPED)), named_shipped <= set(SHIPPED), set(UNSEEN)) == (7, True, {"geojson", "azure-arm"})
+    assert (len(set(SHIPPED)), named_shipped <= set(SHIPPED), set(UNSEEN)) == (7, True, {"geojson"})

@@ -1,8 +1,7 @@
-"""The pinned sources of the two unseen formats, GeoJSON and Azure ARM templates (unseen_formats.read_sources).
+"""The pinned sources of the unseen format, GeoJSON (unseen_formats.read_sources).
 
 Every document names an MIT or public-domain source and a pinned location (AC4); the setup uses three GeoJSON documents
-of different sizes and ten Azure ARM quickstart templates, built from their metaschemas (Behaviour 13, Technical
-constraints). A pinned location is a commit and a sha256, with the raw URL taken at that commit (ledger Ruling R4).
+of different sizes, built from their metaschema (Behaviour 13, Technical constraints). A pinned location is a commit and a sha256, with the raw URL taken at that commit (ledger Ruling R4).
 
 The refusal cases read a lock file written by the test. The committed lock, eval/corpus/unseen_sources.lock.json, is an
 ordinary file; reading it needs no network and reads no corpus document.
@@ -51,10 +50,10 @@ def test_lock_with_mit_and_public_domain_entries_reads_every_entry(tmp_path):
     lock = write_lock(
         tmp_path / "lock.json",
         entry(),
-        entry(format="azure-arm", target="azure-arm/storage.json", licence="public domain"),
+        entry(target="geojson/lines.geojson", licence="public domain"),
     )
     assert sorted((source.target, source.licence) for source in read_sources(lock)) == [
-        ("azure-arm/storage.json", "public domain"),
+        ("geojson/lines.geojson", "public domain"),
         ("geojson/point.geojson", "MIT"),
     ]
 
@@ -83,13 +82,13 @@ def test_every_committed_entry_is_pinned_to_a_commit_and_a_sha256():
     assert unpinned == []
 
 
-def test_committed_lock_holds_three_geojson_documents_and_ten_arm_templates():
+def test_committed_lock_holds_three_geojson_documents_and_no_other_format():
     documents = Counter(source.format for source in read_sources() if source.role == "document")
-    assert documents == Counter({"geojson": 3, "azure-arm": 10})
+    assert documents == Counter({"geojson": 3})
 
 
 def test_committed_lock_holds_a_metaschema_for_each_unseen_format():
-    assert {source.format for source in read_sources() if source.role == "metaschema"} == {"geojson", "azure-arm"}
+    assert {source.format for source in read_sources() if source.role == "metaschema"} == {"geojson"}
 
 
 def test_committed_geojson_documents_differ_in_size():

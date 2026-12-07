@@ -67,7 +67,7 @@ def test_unseen_format_at_8_in_every_kind_has_no_shortfall():
 
 def test_unseen_format_with_a_kind_at_7_has_a_shortfall():
     counts = {**dict.fromkeys(FIVE_KINDS, 8), "absent_null": 7}
-    assert short_of(make("azure-arm", counts), "azure-arm") == {("azure-arm", "absent_null", 7, 8)}
+    assert short_of(make("geojson", counts), "geojson") == {("geojson", "absent_null", 7, 8)}
 
 
 def test_retrieval_only_format_is_not_short_of_absent_or_null_questions():
@@ -104,9 +104,8 @@ def test_split_is_stratified_by_kind():
     )
 
 
-@pytest.mark.parametrize("fmt", ["geojson", "azure-arm"])
-def test_unseen_format_questions_are_all_held_out(fmt):
-    split = split_questions(make(fmt, {"find_unit": 8, "join": 9}))
+def test_unseen_format_questions_are_all_held_out():
+    split = split_questions(make("geojson", {"find_unit": 8, "join": 9}))
     assert Counter(question.split for question in split) == Counter({"held_out": 17})
 
 

@@ -1,7 +1,7 @@
 """What the slice runs and what it projects (jsonrag_eval.slice_run): its formats, arms and models, the per-kind quotas,
 the seeded draw of questions, the dry run's coverage check, and the held-out run's projected spend beside the cap.
 
-Spec items (final-comparison): Behaviour 6 (five arms), 10 (the Stripe bonus answers 20 held-out questions), 12 (seven
+Spec items (final-comparison): Behaviour 6 (five arms), 10 (the Stripe bonus answers 20 held-out questions), 12 (six
 formats; Postman and SARIF are retrieval-only), 20 (40 held-out questions per format, 8 of each kind; a dry run sized at
 20% of the main slice), 24 (two answering models), 26 (the judge grades no answer of its own model), 31 (a rerun takes
 the held-out set again); Addendum 1 clarification 7 (a seeded draw, so a rerun takes the same questions); the ticket's
@@ -86,8 +86,12 @@ def test_judge_is_not_an_answering_model():
     assert JUDGE not in ANSWERING
 
 
-def test_slice_covers_seven_formats():
-    assert len(FORMATS) == 7
+def test_slice_covers_six_formats_and_geojson_is_the_one_unseen():
+    assert (set(FORMATS), set(FORMATS) & set(UNSEEN), len(FORMATS) * 40) == (
+        {"openapi-small", "openapi-large", "crd", "cyclonedx", "fhir", "geojson"},
+        {"geojson"},
+        240,
+    )
 
 
 def test_slice_formats_hold_no_retrieval_only_format():
@@ -164,12 +168,12 @@ def dry_rows():
 
 
 def test_projection_spreads_the_dry_mean_over_forty_questions_of_every_format(dry_rows):
-    # USD 0.01 a row, 40 questions, 7 formats (the 2 unseen ones at the dry formats' mean): USD 2.80.
-    assert project(dry_rows, logged=1.0, cap=8.0).held_out_usd == pytest.approx(2.8)
+    # USD 0.01 a row, 40 questions, 6 formats (the unseen one at the dry formats' mean): USD 2.40.
+    assert project(dry_rows, logged=1.0, cap=8.0).held_out_usd == pytest.approx(2.4)
 
 
 def test_projection_adds_the_logged_spend(dry_rows):
-    assert project(dry_rows, logged=1.0, cap=8.0).projected_total_usd == pytest.approx(3.8)
+    assert project(dry_rows, logged=1.0, cap=8.0).projected_total_usd == pytest.approx(3.4)
 
 
 def test_projection_is_written_beside_the_cap(dry_rows):
@@ -179,8 +183,8 @@ def test_projection_is_written_beside_the_cap(dry_rows):
 @pytest.mark.parametrize(
     ("logged", "is_within"),
     [
-        pytest.param(1.0, True, id="3.80-within-8.00"),
-        pytest.param(6.0, False, id="8.80-past-8.00"),
+        pytest.param(1.0, True, id="3.40-within-8.00"),
+        pytest.param(6.0, False, id="8.40-past-8.00"),
     ],
 )
 def test_projection_says_whether_it_is_within_the_cap(dry_rows, logged, is_within):
