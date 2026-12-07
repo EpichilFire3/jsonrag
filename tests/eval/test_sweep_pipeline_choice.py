@@ -30,14 +30,15 @@ def by_format(choices):
     return {choice.format: choice for choice in choices.choices}
 
 
-def test_each_shipped_format_with_tuning_rows_gets_a_tuned_choice_and_each_unseen_format_a_most_shipped_choice(
+def test_a_shipped_format_with_tuning_rows_gets_a_tuned_choice_and_every_other_format_a_most_shipped_choice(
     standard,
 ):
+    # Only CRD has tuning rows: the other shipped formats (FHIR, whose questions carry no retrieval gold, among them)
+    # and the unseen format take the configuration best on the most shipped formats.
     rows = format_rows(standard, "crd", FIRST_PIPELINE, [True, False])
     choices = choose(rows)
-    assert {(choice.format, choice.basis) for choice in choices.choices} == {
-        ("crd", "tuned"),
-        ("geojson", "most shipped formats"),
+    assert {(choice.format, choice.basis) for choice in choices.choices} == {("crd", "tuned")} | {
+        (fmt, "most shipped formats") for fmt in (*SHIPPED, *UNSEEN) if fmt != "crd"
     }
 
 

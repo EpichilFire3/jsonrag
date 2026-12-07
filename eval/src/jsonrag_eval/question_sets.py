@@ -278,9 +278,23 @@ def _confirm(candidate: Candidate, read_document: ReadDocument) -> Gold | None:
             values = [found[0] for found in values_by_document if found]
             return FieldGold(places=gold.places, answer=values[0] if len(values) == 1 else values)
         return gold
-    if candidate.recipe is None:
+    if candidate.recipe is None or not fits_kind(candidate.kind, candidate.recipe):
         return None
     return compute_gold(read_document(candidate.document), candidate.document, candidate.recipe)
+
+
+def fits_kind(kind: Kind, recipe: Recipe) -> bool:
+    """Whether a writer's recipe asks what its kind asks: one object for find-the-unit, one scalar for a deep fact, a count or
+    a list over one path, one path per part for a join, an absent or null key. A recipe of another shape would carry gold
+    of another kind under this kind's label, so the build drops it and counts it."""
+    one_path = len(recipe.paths) == 1
+    return {
+        "find_unit": recipe.op == "unit" and one_path,
+        "deep_fact": recipe.op == "value" and one_path,
+        "count_list": recipe.op in ("count", "list") and one_path,
+        "join": recipe.op in ("value", "list") and len(recipe.paths) > 1,
+        "absent_null": recipe.op in ("absent", "null"),
+    }[kind]
 
 
 def build_questions(

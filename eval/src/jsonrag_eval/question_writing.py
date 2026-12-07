@@ -40,8 +40,8 @@ KIND_ASKS: dict[Kind, str] = {
     "absent_null": "a question about a key or value the document does not hold, or holds with the value null",
 }
 OPERATIONS = (
-    "value (one scalar), list (several scalars), count (how many nodes), unit (one object), absent (no such key anywhere) "
-    "or null"
+    'one of the words "value" (one scalar), "list" (several scalars), "count" (how many nodes), "unit" (one object), '
+    '"absent" (no such key anywhere) or "null", never the answer'
 )
 
 

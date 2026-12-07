@@ -35,6 +35,7 @@ from sweep_fixtures import (
 )
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
+from jsonrag_eval.question_gold import AbsenceGold, BenchmarkGold
 from jsonrag_eval.routing import RoutingError
 from jsonrag_eval.sweep_choice import Choice, Choices, Setting
 from jsonrag_eval.sweep_embedding import (
@@ -205,3 +206,20 @@ def test_comparison_leaves_out_a_setting_only_one_embedder_scored(standard):
     ]
     large = [scored_row(standard, "crd-q0", "crd", FIRST_PIPELINE, True, fraction=1.0, split="held_out")]
     assert [row.budget for row in compare(bge, large)] == [8000]
+
+
+@pytest.mark.parametrize(
+    "gold",
+    [
+        pytest.param(BenchmarkGold(answer="72"), id="benchmark-answer"),
+        pytest.param(AbsenceGold(key="deceasedDateTime", state="absent"), id="absent-key"),
+    ],
+)
+def test_question_whose_gold_has_no_retrieval_part_lists_no_texts_to_embed(tmp_path, hash_embedder, gold):
+    sweeper = build_sweeper(tmp_path, hash_embedder)
+    # The same patient with retrieval gold does list texts, so an empty list is the gold's doing, not the document's.
+    assert texts_by_class(sweeper, [question("q-fields", fmt="fhir", document=PATIENT, gold=PATIENT_GOLD)], NARROW)[
+        "restricted"
+    ]
+    asked = question("q-answer-only", fmt="fhir", kind="absent_null", document=PATIENT, gold=gold)
+    assert texts_by_class(sweeper, [asked], NARROW) == {"open": [], "restricted": []}
