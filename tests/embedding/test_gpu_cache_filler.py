@@ -53,7 +53,9 @@ import pytest
 from pairing import paired
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
+from jsonrag.local_embedder import NO_PREFIXES
 from jsonrag.protocols import CacheKey
+from jsonrag_eval import filler as filler_module
 from jsonrag_eval.filler import FillError, GpuCacheFiller
 from jsonrag_eval.routing import RoutingError
 
@@ -344,6 +346,25 @@ def test_filler_upload_pushes_a_kernel_whose_dataset_sources_name_the_fill_datas
     assert FILL_NAME in kaggle.received_kernel_metadata()["dataset_sources"]
 
 
+def test_filler_upload_pushes_the_kernel_only_after_the_dataset_is_ready(open_filler, kaggle, no_hosted_endpoint):
+    open_filler.upload(OPEN_TEXTS, "document")
+    assert [invocation[:2] for invocation in kaggle.invocations()] == [
+        ["datasets", "create"],
+        ["datasets", "status"],
+        ["kernels", "push"],
+    ]
+
+
+def test_filler_upload_whose_dataset_never_turns_ready_pushes_no_kernel(
+    open_filler, kaggle, no_hosted_endpoint, monkeypatch
+):
+    monkeypatch.setattr(filler_module, "DATASET_READY_TIMEOUT_SECONDS", 0)
+    (kaggle.root / "dataset-status").write_text("pending")
+    with pytest.raises(FillError, match="not ready"):
+        open_filler.upload(OPEN_TEXTS, "document")
+    assert [invocation[:2] for invocation in kaggle.invocations()] == [["datasets", "create"], ["datasets", "status"]]
+
+
 def test_filler_download_asks_kaggle_for_the_output_of_the_fill_kernel(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):
@@ -380,6 +401,18 @@ def test_kernel_script_the_upload_sends_writes_the_local_embedder_keys_and_vecto
     keys = [local_key(mode, SHA256_HELLO), local_key(mode, SHA256_HELLO_WORLD), local_key(mode, SHA256_ABC)]
     written = cosines_to(FileEmbeddingCache(output_cache).get(keys), cpu_rows(THREE_TEXTS, mode))
     assert (result.returncode, written) == (0, [pytest.approx(1.0, abs=VECTOR_TOLERANCE)] * 3), result.stderr
+
+
+def test_kernel_script_builds_its_embedder_with_the_local_embedders_own_prefixes(
+    open_filler, kaggle, no_hosted_endpoint
+):
+    # A model pinned with instruction prefixes (bge-base) refuses to be built without them, so the kernel must carry the
+    # prefixes of the embedder the fill checks against, not the constructor's default.
+    open_filler.upload(THREE_TEXTS, "document")
+    script = kaggle.received_kernel_script()
+    # bge-small, the fixture's model, is pinned with no prefixes.
+    assert f"PREFIXES = {dict(NO_PREFIXES)!r}" in script
+    assert 'LocalEmbedder(MODEL, REVISION, provider="cuda", prefixes=PREFIXES)' in script
 
 
 def test_filler_upload_of_no_texts_is_refused_before_anything_is_staged_or_sent(

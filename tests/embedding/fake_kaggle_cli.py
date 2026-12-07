@@ -8,6 +8,7 @@ directory that plays the Kaggle side:
   anything else happens.
 - received/dataset and received/kernel: copies of the directories that `datasets create -p <dir>`
   and `kernels push -p <dir>` named, taken when the call arrives. They hold what reached Kaggle.
+- dataset-status: what `datasets status <name>` prints; "ready" when the file is missing.
 - kernel-output: the finished kernel's output, which the test writes. `kernels output <name> -p
   <dir>` copies it into <dir>. A pull with no kernel-output exits 1, because the kernel left
   nothing.
@@ -62,6 +63,10 @@ def main(argv: list[str]) -> int:
     command = tuple(arguments[:2])
     if command == ("datasets", "create"):
         return receive(root, "dataset", arguments)
+    if command == ("datasets", "status"):
+        status = root / "dataset-status"
+        print(status.read_text(encoding="utf-8").strip() if status.exists() else "ready")
+        return 0
     if command == ("kernels", "push"):
         return receive(root, "kernel", arguments)
     if command == ("kernels", "output"):
