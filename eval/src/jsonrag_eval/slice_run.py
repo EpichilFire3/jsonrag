@@ -408,6 +408,14 @@ def main(argv: list[str] | None = None) -> None:
         )
         each.add_argument("--scratch", action="store_true", help="run from any tree, labelled scratch")
         each.add_argument("--stub", action="store_true", help="a scripted model at no spend; no key is read")
+        each.add_argument(
+            "--formats",
+            nargs="+",
+            choices=FORMATS,
+            default=FORMATS,
+            help="run these formats only; each format's draw is seeded on its own, so a later run of the rest draws the "
+            "same questions and resumes beside these rows",
+        )
     arguments = parser.parse_args(argv)
     records: QuestionRecords = read_records(arguments.records)
     choices = Choices.model_validate_json(arguments.choices.read_text(encoding="utf-8"))
@@ -438,10 +446,11 @@ def main(argv: list[str] | None = None) -> None:
             directory,
             window,
         )
+        wanted_formats = tuple(f for f in FORMATS if f in arguments.formats)
         if is_dry:
-            chosen = draw(records, "tuning", dry_quota(records.seed), tuple(f for f in FORMATS if f in SHIPPED))
+            chosen = draw(records, "tuning", dry_quota(records.seed), tuple(f for f in wanted_formats if f in SHIPPED))
         elif arguments.command == "held-out":
-            chosen = draw(records, "held_out", main_quota)
+            chosen = draw(records, "held_out", main_quota, wanted_formats)
         else:
             chosen = draw(records, "held_out", bonus_quota, ("openapi-large",), lambda q: q.document == BONUS_DOCUMENT)
         (directory / "draw.json").write_text(chosen.model_dump_json(indent=1) + "\n", encoding="utf-8")

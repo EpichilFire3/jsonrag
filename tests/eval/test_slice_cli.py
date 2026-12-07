@@ -79,8 +79,8 @@ def write_inputs(directory, questions, extra):
     return records, root, choices
 
 
-def run_command(directory, command, questions, extra):
-    """main(command, ...) with --stub and --scratch; the OUTPUT directory."""
+def run_command(directory, command, questions, extra, *options):
+    """main(command, ...) with --stub and --scratch and any further options; the OUTPUT directory."""
     records, root, choices = write_inputs(directory, questions, extra)
     output = directory / "output"
     output.mkdir()
@@ -101,6 +101,7 @@ def run_command(directory, command, questions, extra):
             "StubJudge",
             "--scratch",
             "--stub",
+            *options,
         ]
     )
     return output
@@ -127,6 +128,22 @@ def test_dry_run_covers_every_shipped_format_arm_and_model(dry_run):
     rows = read_stored(dry_run)
     assert SLICE_SHIPPED != ()
     assert missing(rows, SLICE_SHIPPED, ARMS, ANSWERING) == []
+
+
+def test_dry_run_given_formats_answers_only_their_questions(tmp_path, no_hosted_endpoint):
+    extra = {
+        f"{fmt}/fixture.json": CERTS_DOCUMENT if fmt.startswith("openapi") else generic_document(fmt)
+        for fmt in SLICE_SHIPPED
+        if fmt not in ("openapi-small", "fhir")
+    }
+    kept = tuple(fmt for fmt in SLICE_SHIPPED if fmt != "fhir")
+    questions = [tuning_question(fmt) for fmt in SLICE_SHIPPED]
+    assert "fhir" in {q.format for q in questions}
+    output = run_command(tmp_path, "dry-run", questions, extra, "--formats", *kept)
+    (rows_file,) = rows_files(output)
+    rows = read_stored(rows_file)
+    assert {row.format for row in rows} == set(kept)
+    assert missing(rows, kept, ARMS, ANSWERING) == []
 
 
 def test_dry_run_writes_the_projected_spend_beside_the_cap(dry_run):
