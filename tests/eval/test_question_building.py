@@ -280,3 +280,11 @@ def test_join_with_one_path_per_part_is_kept(read_document):
     candidate = written("j1", "join", Recipe(op="value", paths=("$.spec.group", "$.spec.names.kind")))
     questions, dropped = build_questions([candidate], read_document)
     assert ([question.id for question in questions], counted(dropped)) == (["j1"], set())
+
+
+def test_a_yaml_date_is_read_as_the_text_it_was_written_as(tmp_path):
+    (tmp_path / "w-guru").mkdir()
+    (tmp_path / "w-guru" / "dated.yaml").write_text("info:\n  released: 2024-03-01\n  stamp: 2024-03-01T10:00:00Z\n")
+    document = reader_under(tmp_path)("w-guru/dated.yaml")
+    assert document == {"info": {"released": "2024-03-01", "stamp": "2024-03-01T10:00:00Z"}}
+    json.dumps(document)
