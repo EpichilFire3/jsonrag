@@ -131,8 +131,8 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's two unseen
-  formats (GeoJSON and Azure ARM: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
+  file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's unseen
+  format (GeoJSON: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
   and sha256-checks into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
   and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
   (field pointers and answers, or the one unit's pointer, from JSONPath recipes, and the check over every key and value that a key is absent or
@@ -411,7 +411,7 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
   (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment
   plan (`experiments.md`), the matrix and claim ledger with a dated re-check appended, the plan with a status header and status lines, `core-benchmark.md`, the benchmark
   script's report of 2026-12-02, and `measurements.md`, the re-measurement of 2026-12-06.
-- `eval/corpus/`: pinned sources (`sources.lock.json`, and `unseen_sources.lock.json` for the two unseen formats), the
+- `eval/corpus/`: pinned sources (`sources.lock.json`, and `unseen_sources.lock.json` for the unseen format), the
   fetch, build and verify scripts (`fetch_unseen.py` for the unseen formats), `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; CC BY 4.0,
   third-party notices in `annotations/NOTICE`). The built
