@@ -63,8 +63,9 @@ def _order(setting: Setting) -> int:
 
 
 def choose(rows: Iterable[Row]) -> Choices:
-    """One tuned choice per shipped format that has tuning rows and one per unseen format. ValueError for a held-out row,
-    so that no choice can rest on one."""
+    """One tuned choice per shipped format that has tuning rows, and the configuration best on the most shipped formats
+    for every other format: each unseen format, and a shipped format with no tuning rows (FHIR, whose questions carry
+    no retrieval gold). ValueError for a held-out row, so that no choice can rest on one."""
     scores = _scores(rows)
     tuned = {
         fmt: max(scores[fmt], key=lambda s: (scores[fmt][s][0], scores[fmt][s][1], -_order(s)))
@@ -82,7 +83,9 @@ def choose(rows: Iterable[Row]) -> Choices:
         mean_tuning = {s: fmean(scores[fmt][s][0] for fmt in tuned if s in scores[fmt]) for s in wins}
         winner = max(wins, key=lambda s: (wins[s], mean_tuning[s], -_order(s)))
         choices += [
-            Choice(format=fmt, setting=winner, basis="most shipped formats", wins=wins[winner]) for fmt in UNSEEN
+            Choice(format=fmt, setting=winner, basis="most shipped formats", wins=wins[winner])
+            for fmt in (*SHIPPED, *UNSEEN)
+            if fmt not in tuned
         ]
     return Choices(choices=tuple(choices))
 
