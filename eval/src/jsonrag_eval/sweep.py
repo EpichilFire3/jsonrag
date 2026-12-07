@@ -161,7 +161,10 @@ class Sweeper:
 
     def view_texts(self, question: SplitQuestion, selection: Selection) -> list[str]:
         """The document-side texts the question's scope needs embedded under the selection, so a fill can send them to the
-        machine its data class allows before the sweep. A recipe pool that cannot be built has none."""
+        machine its data class allows before the sweep. A recipe pool that cannot be built has none, and neither has a
+        question whose gold has no retrieval part, which the sweep never scores."""
+        if score_context(question.gold, []) is None:
+            return []
         documents = self.documents(scope_names(question, self._root))
         cuts = {(p.chunker, p.size) for p in selection.standard}
         texts = [t for chunker, size in sorted(cuts) for t in self.pool(documents, chunker, size).view_texts()]
