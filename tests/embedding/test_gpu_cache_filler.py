@@ -54,6 +54,7 @@ from pairing import paired
 
 from jsonrag.embedding_cache import FileEmbeddingCache, embed_cached, make_cache_key
 from jsonrag.protocols import CacheKey
+from jsonrag_eval import filler as filler_module
 from jsonrag_eval.filler import FillError, GpuCacheFiller
 from jsonrag_eval.routing import RoutingError
 
@@ -342,6 +343,25 @@ def test_filler_upload_pushes_a_kernel_whose_dataset_sources_name_the_fill_datas
 ):
     open_filler.upload(OPEN_TEXTS, "document")
     assert FILL_NAME in kaggle.received_kernel_metadata()["dataset_sources"]
+
+
+def test_filler_upload_pushes_the_kernel_only_after_the_dataset_is_ready(open_filler, kaggle, no_hosted_endpoint):
+    open_filler.upload(OPEN_TEXTS, "document")
+    assert [invocation[:2] for invocation in kaggle.invocations()] == [
+        ["datasets", "create"],
+        ["datasets", "status"],
+        ["kernels", "push"],
+    ]
+
+
+def test_filler_upload_whose_dataset_never_turns_ready_pushes_no_kernel(
+    open_filler, kaggle, no_hosted_endpoint, monkeypatch
+):
+    monkeypatch.setattr(filler_module, "DATASET_READY_TIMEOUT_SECONDS", 0)
+    (kaggle.root / "dataset-status").write_text("pending")
+    with pytest.raises(FillError, match="not ready"):
+        open_filler.upload(OPEN_TEXTS, "document")
+    assert [invocation[:2] for invocation in kaggle.invocations()] == [["datasets", "create"], ["datasets", "status"]]
 
 
 def test_filler_download_asks_kaggle_for_the_output_of_the_fill_kernel(
