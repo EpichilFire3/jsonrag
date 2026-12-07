@@ -1,4 +1,4 @@
-"""The two unseen formats of the final comparison, GeoJSON and Azure ARM templates: their pinned sources and the
+"""The unseen format of the final comparison, GeoJSON: its pinned sources and the
 out-of-the-box result. The result is what the derive command and a build do with a format's metaschema and documents, no
 hand edit to the mapping and none substituted when one fails: either a retriever per document, or the failure and its
 message.
@@ -16,7 +16,7 @@ import io
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel
 
@@ -28,7 +28,7 @@ from jsonrag_eval.queries import CORPUS
 from jsonrag_eval.scripted_questions import make_class
 
 LOCK = CORPUS.parent / "unseen_sources.lock.json"
-UnseenFormat = Literal["geojson", "azure-arm"]
+UnseenFormat = Literal["geojson"]
 
 
 class UnseenSource(Frozen):
@@ -126,10 +126,10 @@ def derive_and_build(unseen: UnseenFormat, sources: Sequence[UnseenSource], work
 
 
 def run_setup(output: Path, sources: Sequence[UnseenSource] | None = None) -> list[OutOfTheBox]:
-    """Both formats' out-of-the-box results, written to `output` as JSON. Run eval/corpus/fetch_unseen.py first."""
+    """Every unseen format's out-of-the-box result, written to `output` as JSON. Run eval/corpus/fetch_unseen.py first."""
     sources = read_sources() if sources is None else sources
     with tempfile.TemporaryDirectory() as work:
-        results = [derive_and_build(unseen, sources, Path(work)) for unseen in ("geojson", "azure-arm")]
+        results = [derive_and_build(unseen, sources, Path(work)) for unseen in get_args(UnseenFormat)]
     output.write_text(
         "[" + ",\n".join(result.model_dump_json(indent=1) for result in results) + "]\n", encoding="utf-8"
     )
@@ -138,7 +138,7 @@ def run_setup(output: Path, sources: Sequence[UnseenSource] | None = None) -> li
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m jsonrag_eval.unseen_formats")
-    parser.add_argument("output", type=Path, help="where the two out-of-the-box results are written, as JSON")
+    parser.add_argument("output", type=Path, help="where the out-of-the-box results are written, as JSON")
     arguments = parser.parse_args()
     for result in run_setup(arguments.output):
         print(result.format, "built" if result.is_success else f"failed at {result.stage}: {result.message}")

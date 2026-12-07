@@ -1,5 +1,4 @@
-"""The out-of-the-box result of the two unseen formats, GeoJSON and Azure ARM templates (unseen_formats.derive_and_build
-and run_setup).
+"""The out-of-the-box result of the unseen format, GeoJSON (unseen_formats.derive_and_build and run_setup).
 
 The derive command writes one mapping from a format's metaschema and documents, and a retriever is built on each document
 with that mapping as written; a derive or build that fails is the result, with its message, and no hand-edited mapping is
@@ -8,9 +7,8 @@ Addendum 1 Behaviour 1).
 
 The metaschema and documents are tiny fixtures written under the test's temporary directory; each source names its file
 by an absolute `target`, and `work` is only where the mapping `<format>.mapping.json` is written. A GeoJSON fixture holds
-three documents of different sizes and an Azure ARM fixture ten, as the setup does; their shape is the passing fixture the
-bundle names (an array "features" of objects with "id" and "name"), so the formats differ only in their label. A
-document's outcome is named by its file name (ledger Ruling R7). A build failure (stage "build") is not reachable from a
+three documents of different sizes, as the setup does; their shape is the passing fixture the bundle names (an array
+"features" of objects with "id" and "name"). A document's outcome is named by its file name (ledger Ruling R7). A build failure (stage "build") is not reachable from a
 fixture and has no test here.
 """
 
@@ -109,15 +107,9 @@ def strings_in(node):
     return set()
 
 
-@pytest.mark.parametrize(
-    ("fmt", "count"),
-    [
-        pytest.param("geojson", 3, id="geojson-three-documents"),
-        pytest.param("azure-arm", 10, id="azure-arm-ten-templates"),
-    ],
-)
-def test_derive_writes_a_mapping_and_a_retriever_builds_on_every_document(tmp_path, work, guarded, fmt, count):
-    documents = sized_documents(fmt, count)
+def test_derive_writes_a_mapping_and_a_retriever_builds_on_every_document(tmp_path, work, guarded):
+    fmt = "geojson"
+    documents = sized_documents(fmt, 3)
     sources = write_format(tmp_path / "sources", fmt, documents)
     mapping = work / f"{fmt}.mapping.json"
     assert not mapping.exists()
@@ -129,8 +121,8 @@ def test_derive_writes_a_mapping_and_a_retriever_builds_on_every_document(tmp_pa
     assert mapping.is_file()
 
 
-@pytest.mark.parametrize("fmt", ["geojson", "azure-arm"])
-def test_a_document_that_is_not_json_fails_the_derive_with_its_message(tmp_path, work, guarded, fmt):
+def test_a_document_that_is_not_json_fails_the_derive_with_its_message(tmp_path, work, guarded):
+    fmt = "geojson"
     documents = {**sized_documents(fmt, 1), "broken.json": "not json"}
     sources = write_format(tmp_path / "sources", fmt, documents)
 
@@ -153,38 +145,26 @@ def test_a_format_whose_samples_hold_no_unit_type_twice_fails_the_derive(tmp_pat
     assert not (work / "geojson.mapping.json").exists()
 
 
-def test_only_the_named_formats_sources_are_derived_and_built(tmp_path, work, guarded):
-    geojson = sized_documents("geojson", 3)
-    sources = [
-        *write_format(tmp_path / "sources", "geojson", geojson),
-        *write_format(tmp_path / "sources", "azure-arm", {"broken.json": "not json"}),
-    ]
-
-    result = derive_and_build("geojson", sources, work)
-
-    assert (result.format, result.is_success) == ("geojson", True)
-    assert [outcome.document for outcome in result.documents] == list(geojson)
-
-
-def test_setup_records_each_formats_result_with_the_failure_message(tmp_path, guarded):
-    sources = [
-        *write_format(tmp_path / "sources", "geojson", sized_documents("geojson", 3)),
-        *write_format(tmp_path / "sources", "azure-arm", {"broken.json": "not json"}),
-    ]
+def test_setup_records_the_one_unseen_formats_result(tmp_path, guarded):
+    sources = write_format(tmp_path / "sources", "geojson", sized_documents("geojson", 3))
     output = tmp_path / "out_of_the_box.json"
     assert not output.exists()
 
     results = run_setup(output, sources)
 
-    by_format = {result.format: result for result in results}
-    assert {fmt: (result.is_success, result.stage) for fmt, result in by_format.items()} == {
-        "geojson": (True, None),
-        "azure-arm": (False, "derive"),
-    }
-    failure = by_format["azure-arm"].message
-    assert "cannot be parsed" in failure
-    written = strings_in(json.loads(output.read_text(encoding="utf-8")))
-    assert {"geojson", "azure-arm", failure} <= written
+    assert [(result.format, result.is_success, result.stage) for result in results] == [("geojson", True, None)]
+    assert "geojson" in strings_in(json.loads(output.read_text(encoding="utf-8")))
+
+
+def test_setup_records_a_failure_with_its_message(tmp_path, guarded):
+    sources = write_format(tmp_path / "sources", "geojson", {"broken.json": "not json"})
+    output = tmp_path / "out_of_the_box.json"
+
+    (result,) = run_setup(output, sources)
+
+    assert (result.format, result.is_success, result.stage) == ("geojson", False, "derive")
+    assert "cannot be parsed" in result.message
+    assert result.message in strings_in(json.loads(output.read_text(encoding="utf-8")))
 
 
 def test_derive_and_build_on_fixtures_reaches_no_network(tmp_path, work, guarded):

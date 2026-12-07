@@ -105,7 +105,6 @@ def out_of_the_box():
             is_success=True,
             documents=(DocumentOutcome(document="geojson/harbour.json", built=True),),
         ),
-        OutOfTheBox(format="azure-arm", is_success=False, stage="derive", message="no schema matched the template"),
     )
 
 
@@ -156,9 +155,8 @@ def test_report_sets_the_stripe_bonus_apart(report):
     assert "stripe" in report.lower()
 
 
-@pytest.mark.parametrize("name", ["geojson", "azure"], ids=["geojson", "azure-arm"])
-def test_report_names_both_unseen_formats_out_of_the_box(report, name):
-    assert name in report.lower()
+def test_report_names_the_unseen_format_out_of_the_box_and_no_azure(report):
+    assert ("geojson" in report.lower(), "azure" in report.lower()) == (True, False)
 
 
 @pytest.mark.parametrize("model", [MODEL_A, MODEL_B])

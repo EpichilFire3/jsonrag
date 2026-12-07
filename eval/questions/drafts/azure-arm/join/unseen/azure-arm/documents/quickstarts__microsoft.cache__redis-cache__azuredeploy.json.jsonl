@@ -1,9 +1,0 @@
-{"text": "What is the first resource's type, and what is the second's?", "op": "value", "paths": ["$.resources[0].type", "$.resources[1].type"]}
-{"text": "What is the API version of the first resource, and of the second?", "op": "value", "paths": ["$.resources[0].apiVersion", "$.resources[1].apiVersion"]}
-{"text": "What is the default SKU, and what is the default family?", "op": "value", "paths": ["$.parameters.redisCacheSKU.defaultValue", "$.parameters.redisCacheFamily.defaultValue"]}
-{"text": "What does the capacity default to, and what does the non-SSL flag default to?", "op": "value", "paths": ["$.parameters.redisCacheCapacity.defaultValue", "$.parameters.enableNonSslPort.defaultValue"]}
-{"text": "Which generator wrote the template, and which content version does it have?", "op": "value", "paths": ["$.metadata._generator.name", "$.contentVersion"]}
-{"text": "What is the generator version, and what is the first resource's API version?", "op": "value", "paths": ["$.metadata._generator.version", "$.resources[0].apiVersion"]}
-{"text": "What type is the name parameter, and what is the location default?", "op": "value", "paths": ["$.parameters.redisCacheName.type", "$.parameters.location.defaultValue"]}
-{"text": "Which schema is declared, and what is the template hash?", "op": "value", "paths": ["$.$schema", "$.metadata._generator.templateHash"]}
-{"text": "What type is the capacity parameter, and what type is the SKU parameter?", "op": "value", "paths": ["$.parameters.redisCacheCapacity.type", "$.parameters.redisCacheSKU.type"]}

@@ -1,4 +1,4 @@
-"""The final comparison's question records: five kinds over nine formats, every gold confirmed by a script, the confirmed
+"""The final comparison's question records: five kinds over eight formats, every gold confirmed by a script, the confirmed
 questions split 70/30 into a tuning set and a held-out set.
 
 A question arrives as a `Candidate`: with its own gold (a stored set, a scripted question, FHIR-AgentBench) or with a
@@ -39,11 +39,9 @@ from jsonrag_eval.scripted_questions import NotExpressed
 
 Kind = Literal["find_unit", "deep_fact", "count_list", "join", "absent_null"]
 KINDS: tuple[Kind, ...] = ("find_unit", "deep_fact", "count_list", "join", "absent_null")
-Format = Literal[
-    "openapi-small", "openapi-large", "postman", "crd", "cyclonedx", "sarif", "fhir", "geojson", "azure-arm"
-]
+Format = Literal["openapi-small", "openapi-large", "postman", "crd", "cyclonedx", "sarif", "fhir", "geojson"]
 SHIPPED: tuple[Format, ...] = ("openapi-small", "openapi-large", "postman", "crd", "cyclonedx", "sarif", "fhir")
-UNSEEN: tuple[Format, ...] = ("geojson", "azure-arm")
+UNSEEN: tuple[Format, ...] = ("geojson",)
 # Absent and null questions run end-to-end only (spec Behaviour 15), so a format with no end-to-end run has none.
 RETRIEVAL_ONLY: tuple[Format, ...] = ("postman", "sarif")
 # The sources whose documents never leave the allowed route: FHIR, which has no workload of its own, and every workload

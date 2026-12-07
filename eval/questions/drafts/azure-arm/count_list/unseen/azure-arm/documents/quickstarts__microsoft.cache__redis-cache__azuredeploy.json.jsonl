@@ -1,9 +1,0 @@
-{"text": "How many parameters does the template take?", "op": "count", "paths": ["$.parameters[*]"]}
-{"text": "How many resources does it deploy?", "op": "count", "paths": ["$.resources[*]"]}
-{"text": "How many SKUs may be chosen for the cache?", "op": "count", "paths": ["$.parameters.redisCacheSKU.allowedValues[*]"]}
-{"text": "How many capacity values are allowed?", "op": "count", "paths": ["$.parameters.redisCacheCapacity.allowedValues[*]"]}
-{"text": "How many parameters are strings?", "op": "count", "paths": ["$.parameters[?@.type == 'string']"]}
-{"text": "How many parameters are integers?", "op": "count", "paths": ["$.parameters[?@.type == 'int']"]}
-{"text": "How many parameters are booleans?", "op": "count", "paths": ["$.parameters[?@.type == 'bool']"]}
-{"text": "Which SKUs are allowed for the cache?", "op": "list", "paths": ["$.parameters.redisCacheSKU.allowedValues[*]"]}
-{"text": "What types do the resources have?", "op": "list", "paths": ["$.resources[*].type"]}
