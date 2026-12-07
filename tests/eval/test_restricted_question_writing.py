@@ -68,7 +68,7 @@ def draft(kind, i):
     """One draft line's object of the kind: a recipe the gold scripts confirm on DOCUMENT, never an answer."""
     entry = f"$.entry[{i}].resource"
     recipes = {
-        "find_unit": {"op": "value", "paths": [f"{entry}.id"]},
+        "find_unit": {"op": "unit", "paths": [entry]},
         "deep_fact": {"op": "value", "paths": [f"{entry}.code"]},
         "count_list": {"op": "count", "paths": ["$.entry[*].resource.id"]},
         "join": {"op": "value", "paths": [f"{entry}.id", f"{entry}.code"]},

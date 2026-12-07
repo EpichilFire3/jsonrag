@@ -257,3 +257,26 @@ def test_scripted_question_whose_place_is_gone_is_dropped(tmp_path):
     )
     questions, dropped = build_questions(from_scripted("cyclonedx", [record]), reader_under(tmp_path))
     assert (questions, [row.count for row in dropped if row.count]) == ([], [1])
+
+
+@pytest.mark.parametrize(
+    ("kind", "recipe"),
+    [
+        pytest.param("absent_null", Recipe(op="value", paths=("$.spec.group",)), id="absent-null-asking-a-value"),
+        pytest.param("deep_fact", Recipe(op="count", paths=("$.spec.versions[*]",)), id="deep-fact-asking-a-count"),
+        pytest.param("count_list", Recipe(op="value", paths=("$.spec.group",)), id="count-list-asking-one-value"),
+        pytest.param("find_unit", Recipe(op="value", paths=("$.spec.group",)), id="find-unit-asking-a-value"),
+        pytest.param("join", Recipe(op="value", paths=("$.spec.group",)), id="join-over-one-path"),
+    ],
+)
+def test_recipe_whose_shape_is_another_kind_is_dropped_and_counted_under_its_label(read_document, kind, recipe):
+    # Each recipe here selects a node the document holds, so only the mismatch of shape and kind can drop it.
+    assert recipe.op not in ("absent", "null") and recipe.paths
+    questions, dropped = build_questions([written("m1", kind, recipe)], read_document)
+    assert (questions, counted(dropped)) == ([], {("crd", kind, 1)})
+
+
+def test_join_with_one_path_per_part_is_kept(read_document):
+    candidate = written("j1", "join", Recipe(op="value", paths=("$.spec.group", "$.spec.names.kind")))
+    questions, dropped = build_questions([candidate], read_document)
+    assert ([question.id for question in questions], counted(dropped)) == (["j1"], set())
