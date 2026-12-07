@@ -1,9 +1,0 @@
-{"text": "Which variables does the template define?", "op": "absent", "key": "variables"}
-{"text": "What outputs does the deployment return?", "op": "absent", "key": "outputs"}
-{"text": "Which user-defined functions does the template declare?", "op": "absent", "key": "functions"}
-{"text": "Which resource is deployed several times through a copy loop?", "op": "absent", "key": "copy"}
-{"text": "Which resource is deployed only under a condition?", "op": "absent", "key": "condition"}
-{"text": "Which resource has a managed identity?", "op": "absent", "key": "identity"}
-{"text": "Which resource is pinned to availability zones?", "op": "absent", "key": "zones"}
-{"text": "Which resource carries a marketplace plan?", "op": "absent", "key": "plan"}
-{"text": "What is the template's languageVersion?", "op": "absent", "key": "languageVersion"}

@@ -328,7 +328,7 @@ def _unseen_section(
     lines = [
         "## Out of the box",
         "",
-        "GeoJSON and Azure ARM templates, mapped by the derive command with no hand edit, tuned on nothing.",
+        "GeoJSON, mapped by the derive command with no hand edit, tuned on nothing.",
         "",
     ]
     for fmt in UNSEEN:

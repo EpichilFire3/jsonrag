@@ -92,7 +92,7 @@ def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreeme
         "## Design",
         "",
         (
-            "A free retrieval sweep over nine formats (the shipped seven, and GeoJSON and Azure ARM templates mapped out of the box) "
+            "A free retrieval sweep over eight formats (the shipped seven, and GeoJSON mapped out of the box) "
             "compared the standard pipeline (four chunkers, three rankings, two chunk sizes), the recipe pipeline and full jsonrag. "
             "An end-to-end slice then had DeepSeek V4.1 Flash and gpt-oss-20b answer 40 held-out questions per format under five "
             "arms (the best standard pipeline, jsonrag context only, jsonrag context plus tools, a jq agent and the whole document), "
