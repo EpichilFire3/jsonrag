@@ -365,6 +365,24 @@ def test_filler_upload_whose_dataset_never_turns_ready_pushes_no_kernel(
     assert [invocation[:2] for invocation in kaggle.invocations()] == [["datasets", "create"], ["datasets", "status"]]
 
 
+def test_filler_download_gives_the_output_pull_the_long_timeout(open_filler, kaggle, cache_root, monkeypatch):
+    # The pull of a large fill's output takes about an hour; it must not die at the other calls' 30-minute limit.
+    seen = []
+    real_run = filler_module.subprocess.run
+
+    def run(command, **options):
+        if "kernels" in command:
+            seen.append((command[-4:-2], options.get("timeout")))
+        return real_run(command, **options)
+
+    monkeypatch.setattr(filler_module.subprocess, "run", run)
+    kaggle.leave_empty_kernel_output()
+    with pytest.raises(FillError):
+        open_filler.download(FileEmbeddingCache(cache_root), THREE_TEXTS, "document")
+    assert seen == [(["output", FILL_KERNEL], filler_module.OUTPUT_TIMEOUT_SECONDS)]
+    assert filler_module.OUTPUT_TIMEOUT_SECONDS > filler_module.CLI_TIMEOUT_SECONDS
+
+
 def test_filler_download_asks_kaggle_for_the_output_of_the_fill_kernel(
     open_filler, kaggle, cpu_rows, bge_small_at_pinned_revision, cache_root
 ):
