@@ -37,6 +37,7 @@ from jsonrag_eval.sweep_rungs import (
 from jsonrag_eval.sweep_scoring import score_context
 
 BUDGETS = (2_000, 4_000, 8_000)
+KEPT_SCOPES = 2
 TOP_KS = (5, 10, 20)
 Rung = Literal["standard", "recipe", "jsonrag"]
 RUNGS: tuple[Rung, ...] = ("standard", "recipe", "jsonrag")
@@ -142,12 +143,29 @@ class Sweeper:
         self._read = reader_under(root)
         self._pools: dict[tuple[tuple[str, ...], str, int | None], Pool] = {}
         self._retrievers: dict[tuple[tuple[str, ...], Ranking], Retriever] = {}
+        self._scopes: list[tuple[str, ...]] = []
+
+    def _hold(self, scope: tuple[str, ...]) -> None:
+        """Keeps the pools and retrievers of the KEPT_SCOPES scopes used last and drops the rest: each product retriever
+        opens its own vector cache and reads the whole manifest into memory, so keeping every scope's ran a 12 GB
+        machine out of memory in the attended run's tune."""
+        if scope in self._scopes:
+            self._scopes.remove(scope)
+        self._scopes.append(scope)
+        for dropped in self._scopes[:-KEPT_SCOPES]:
+            self._pools = {key: pool for key, pool in self._pools.items() if key[0] != dropped}
+            self._retrievers = {key: each for key, each in self._retrievers.items() if key[0] != dropped}
+        del self._scopes[:-KEPT_SCOPES]
+
+    def scope_of(self, question: SplitQuestion) -> tuple[str, ...]:
+        return tuple(scope_names(question, self._root))
 
     def documents(self, names: Iterable[str]) -> Documents:
         return {name: self._read(name) for name in names}
 
     def pool(self, documents: Documents, chunker: Chunker | None, size: int | None) -> Pool:
         key = (tuple(documents), chunker or "recipe", size)
+        self._hold(key[0])
         if key not in self._pools:
             if chunker is None:
                 pool = recipe_pool(
@@ -177,6 +195,7 @@ class Sweeper:
 
     def retriever(self, documents: Documents, ranking: Ranking) -> Retriever:
         key = (tuple(documents), ranking)
+        self._hold(key[0])
         if key not in self._retrievers:
             embedder = None if ranking == "keyword" else self._embedder
             self._retrievers[key] = open_retriever(
@@ -228,5 +247,7 @@ class Sweeper:
 
 
 def sweep(sweeper: Sweeper, questions: Iterable[SplitQuestion], selection: Selection = FULL_SELECTION) -> Iterator[Row]:
-    for question in questions:
+    """Every row of the questions, a scope's questions together (in their given order) so that the sweeper builds each
+    scope's pools and retrievers once while it keeps only the last few."""
+    for question in sorted(questions, key=sweeper.scope_of):
         yield from sweeper.rows(question, selection)
