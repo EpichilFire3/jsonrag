@@ -6,6 +6,7 @@ text is asked for in the form its grade needs: a find-the-unit question is answe
 absent question with "not present", a null one with null.
 """
 
+import contextlib
 import json
 import math
 from typing import Literal
@@ -74,8 +75,15 @@ def _text(value: JsonValue) -> str:
 
 def same(expected: JsonValue, given: JsonValue) -> bool:
     """A scalar is the same by its text or, for two numbers, within 1e-2; a list of scalars in any order; a list of lists
-    (a join's one answer per part) in order."""
+    (a join's one answer per part) in order. A list given as its JSON text is read as that list, and a list of one
+    scalar is matched by that scalar given alone (both seen from gpt-oss-20b in the attended run's dry run)."""
     if isinstance(expected, list):
+        if isinstance(given, str):
+            with contextlib.suppress(ValueError):
+                parsed = json.loads(given)
+                given = parsed if isinstance(parsed, list) else given
+        if not isinstance(given, list) and len(expected) == 1 and not isinstance(expected[0], list | dict):
+            return same(expected[0], given)
         if not isinstance(given, list) or len(given) != len(expected):
             return False
         if all(not isinstance(item, list | dict) for item in expected):
