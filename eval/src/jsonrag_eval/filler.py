@@ -25,6 +25,9 @@ KAGGLE_API = "https://www.kaggle.com/api/v1"
 # Run through uvx, so no package declares the Kaggle tooling; the version phase 0 pushed its kernels with.
 KAGGLE_CLI = ("uvx", "--from", "kaggle==2.2.5", "--with", "six", "kaggle")
 CLI_TIMEOUT_SECONDS = 1800
+# A fill's output comes down one file per request (about 22 MB a minute for 1.36 GB of vectors in the attended run),
+# so the pull gets far longer than any other call; a timeout kills only the uvx wrapper and orphans the download.
+OUTPUT_TIMEOUT_SECONDS = 6 * 3600
 # Kaggle processes a new dataset after `datasets create` returns; a kernel pushed before it is ready runs without it.
 DATASET_READY_POLL_SECONDS = 15
 DATASET_READY_TIMEOUT_SECONDS = 1800
@@ -91,8 +94,8 @@ class GpuCacheFiller:
         # Opened first, so a workdir a git checkout would track is refused before any text is staged in it.
         self._output = FileEmbeddingCache(workdir / "output" / "cache")
 
-    def _run(self, *args: str) -> None:
-        subprocess.run([*self._cli, *args], check=True, timeout=CLI_TIMEOUT_SECONDS)
+    def _run(self, *args: str, timeout: float = CLI_TIMEOUT_SECONDS) -> None:
+        subprocess.run([*self._cli, *args], check=True, timeout=timeout)
 
     def _render_kernel(self, mode: InputMode) -> str:
         """The product's own sources and dependencies at the versions installed here, onnxruntime
@@ -171,7 +174,9 @@ class GpuCacheFiller:
         up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine."""
         if not texts:
             raise FillError("a fill needs at least one text")
-        self._run("kernels", "output", self._kernel_name, "-p", str(self._workdir / "output"))
+        self._run(
+            "kernels", "output", self._kernel_name, "-p", str(self._workdir / "output"), timeout=OUTPUT_TIMEOUT_SECONDS
+        )
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
         if len(found) < len(keys):
