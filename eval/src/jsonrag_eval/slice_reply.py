@@ -103,10 +103,12 @@ def same(expected: JsonValue, given: JsonValue) -> bool:
 
 
 def _is_unit(pointer: str, given: JsonValue) -> bool:
-    """The answer names the unit's pointer or a node under it; a file set's `<file>#<pointer>` is read by its pointer."""
+    """The answer names the unit's pointer or a node under it; a file set's `<file>#<pointer>` is read by its pointer. An
+    answer that starts with "/" is a pointer already, whose keys may hold "#" themselves (OpenAPI paths such as
+    `/#X-Amz-Target=Service.Operation`)."""
     if not isinstance(given, str):
         return False
-    named = given.partition("#")[2] if "#" in given else given
+    named = given if given.startswith("/") or "#" not in given else given.partition("#")[2]
     return named == pointer or named.startswith(pointer + "/")
 
 
