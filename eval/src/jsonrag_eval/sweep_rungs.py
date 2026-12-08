@@ -165,10 +165,14 @@ def held_pointers(value: JsonValue, document: JsonValue, pointer: str) -> list[s
         return held
     if isinstance(value, list) and value:
         base = _through_references(document, pointer)
+        node = resolve(document, base)
+        # A render can hold more items than the document's list at this place (an OpenAPI operation's parameters with
+        # the path's own merged in); an item past the document's list has no place here and is not counted as held.
+        present = len(node) if isinstance(node, list) else 0
         return [
             each
             for index, item in enumerate(value)
-            if not (isinstance(item, dict) and set(item) <= {"$elided"})
+            if index < present and not (isinstance(item, dict) and set(item) <= {"$elided"})
             for each in held_pointers(item, document, f"{base}/{index}")
         ]
     return [_through_references(document, pointer)]
