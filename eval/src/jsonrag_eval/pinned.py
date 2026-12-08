@@ -90,6 +90,9 @@ class ToolCallRejected(Exception):
 # so this is the last resort if a provider still refuses one.
 TOOL_CALL_REJECTIONS = (
     "Failed to parse tool call arguments as JSON",
+    # Groq, HTTP 400 in the attended run's held-out slice (2026-12-08): "Upstream error from Groq: Parsing failed. The model
+    # generated output that could not be parsed." with a failed_generation: the model's own output, as above.
+    "The model generated output that could not be parsed",
     "tool call validation failed",
     "Failed to call a function",
     "tool_use_failed",
