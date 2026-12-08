@@ -10,9 +10,11 @@ first piece that would pass the budget (spec Addendum 1, clarification 4); full 
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal
+from unittest import mock
 
 from pydantic import JsonValue
 
+import jsonrag.retriever
 from jsonrag.context import Context
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.matching import Index
@@ -85,6 +87,20 @@ def _split_id(unit_id: str, root: Path) -> tuple[str, str]:
     return Path(path).relative_to(root).as_posix(), pointer
 
 
+_SHARED_CACHES: dict[Path, FileEmbeddingCache] = {}
+
+
+def shared_cache(directory: Path) -> FileEmbeddingCache:
+    """One vector cache object per directory for the whole process. A FileEmbeddingCache reads its whole manifest into
+    memory on first use (about 600k entries in the attended run), and the product opens one per retriever it builds:
+    one per scope and ranking ran a 12 GB machine out of memory. The sweep's pools and every retriever it opens share
+    this one instead; the product's code is not changed."""
+    key = Path(directory).resolve()
+    if key not in _SHARED_CACHES:
+        _SHARED_CACHES[key] = FileEmbeddingCache(key)
+    return _SHARED_CACHES[key]
+
+
 def open_retriever(
     documents: Documents,
     root: Path,
@@ -99,9 +115,11 @@ def open_retriever(
     name, document = next(iter(documents.items()))
     retriever_class = class_for(name, document)
     try:
-        return retriever_class(
-            [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
-        )
+        # The product builds its cache inside the constructor; it gets the process's shared one for this directory.
+        with mock.patch.object(jsonrag.retriever, "FileEmbeddingCache", shared_cache):
+            return retriever_class(
+                [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
+            )
     except Exception as error:  # any failure of the product's own build is the rung's result, with its message
         raise RungUnavailable(f"{type(error).__name__}: {error}") from error
 

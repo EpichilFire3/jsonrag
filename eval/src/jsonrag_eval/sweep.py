@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Literal
 
 from jsonrag.contracts import Frozen
-from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag_eval.question_sets import Format, Kind, SplitQuestion, reader_under
@@ -32,6 +31,7 @@ from jsonrag_eval.sweep_rungs import (
     jsonrag_context,
     open_retriever,
     recipe_pool,
+    shared_cache,
     standard_pool,
 )
 from jsonrag_eval.sweep_scoring import score_context
@@ -139,7 +139,7 @@ class Sweeper:
         self._class_for = class_for
         self._embedder = embedder
         self._cache_directory = cache_directory
-        self._cache = FileEmbeddingCache(cache_directory)
+        self._cache = shared_cache(cache_directory)
         self._read = reader_under(root)
         self._pools: dict[tuple[tuple[str, ...], str, int | None], Pool] = {}
         self._retrievers: dict[tuple[tuple[str, ...], Ranking], Retriever] = {}
