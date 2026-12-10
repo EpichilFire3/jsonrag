@@ -12,6 +12,7 @@ import json
 import pytest
 
 from jsonrag import OpenAPI30Retriever
+from matching_fixtures import count, expect_render, read_render
 from p3_agent.lists import render_default
 
 GET_PETS = "/paths/~1pets/get"
@@ -58,11 +59,20 @@ def render_original(build_original_graph):
     [pytest.param(THAI, id="thai"), pytest.param(DEVANAGARI, id="devanagari"), pytest.param(ARABIC, id="arabic")],
 )
 def test_pass_just_under_the_cap_equals_the_experiment_render(render_original, words):
-    # Each repeat adds the same number of tokens, so two renders say how many repeats come just under 4,000.
+    # Each repeat adds the same number of tokens, so two renders say how many repeats come just under 4,000. The
+    # product's header also carries the unit's id (spec Behaviour 1), so room is left for the id's tokens and a few
+    # more for where on the line it sits.
     at_50, at_100 = render_original(words, 50).tokens, render_original(words, 100).tokens
-    repeats = 50 + (3990 - at_50) * 50 // (at_100 - at_50)
+    target = 3990 - count(f" {GET_PETS}")
+    repeats = 50 + (target - at_50) * 50 // (at_100 - at_50)
     original = render_original(words, repeats)
-    assert 3900 < original.tokens <= 4000
+    assert 3900 < original.tokens <= target
 
     result = OpenAPI30Retriever(json.dumps(describe(words, repeats))).get(GET_PETS)
-    assert (result.text, result.tokens, result.is_pruned) == (original.text, original.tokens, False)
+    # The product's render, id included, is the pass just under the cap.
+    assert 3900 < result.tokens <= 4000
+    assert (read_render(result.text, original.text, GET_PETS), result.tokens, result.is_pruned) == (
+        expect_render(original.text),
+        count(result.text),
+        False,
+    )

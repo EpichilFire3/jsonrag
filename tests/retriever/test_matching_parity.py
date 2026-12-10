@@ -19,10 +19,12 @@ from matching_fixtures import (
     OrderEmbedder,
     RecordingEmbedder,
     build_original_list,
+    expect_render,
     fill,
     find_pointer,
     hello,
     read,
+    read_render,
     write_original_message,
     write_original_views,
 )
@@ -125,9 +127,46 @@ def original_views(build_original_graph):
     return write_original_views(build_original_graph(LARGE_GROUNDS))
 
 
+# The shape the experiments measured: a numeric cap of ten, the division by the size rule, no whole document and no rest
+# unit (spec Behaviours 2, 3 and 4 make each a setting).
+RANKED_LIST = {"result_cap": 10, "whole_document": False, "rest_unit": False}
+
+
+def split_message(message, entries):
+    """The experiment's user message as the text before its list (the card and the blank line) and its list."""
+    listed = "\n".join(entry.text for entry in entries)
+    assert message.endswith(listed)
+    return message[: len(message) - len(listed)], listed
+
+
+def read_prompt_text(context, entries, message, order):
+    """The prompt text read against the experiment's user message (spec Behaviour 1).
+
+    The triple is whether the text is the message's card and blank line followed by the results one per line, each
+    result read against the experiment's entry by read_render, and whether each result is a stub.
+    """
+    before, _listed = split_message(message, entries)
+    pointers = [find_pointer(path) for path in order]
+    return (
+        context.text == before + "\n".join(result.text for result in context.results),
+        [
+            read_render(result.text, entry.text, pointer)
+            for result, entry, pointer in zip(context.results, entries, pointers)
+        ],
+        [result.is_stub for result in context.results],
+    )
+
+
+def expect_prompt_text(entries, stubs):
+    """What read_prompt_text gives for the experiment's entries with the id in each header, and the stubs given."""
+    return (True, [expect_render(entry.text) for entry in entries], stubs)
+
+
 @pytest.fixture(scope="module")
 def dense_grounds(make_hash_embedder):
-    return OpenAPI30Retriever(json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense")
+    return OpenAPI30Retriever(
+        json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense", **RANKED_LIST
+    )
 
 
 @pytest.fixture(scope="module")
@@ -198,10 +237,12 @@ def test_prompt_text_is_the_experiment_user_message_without_its_task_line(
     operations, order, stubs, build_original_graph, tmp_path
 ):
     document = fill(GROUNDS, operations)
-    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense")
+    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense", **RANKED_LIST)
     context = retriever.retrieve(QUERY)
-    expected = write_original_message(build_original_graph(document), order, tmp_path)
-    assert (context.text, [result.is_stub for result in context.results]) == (expected, stubs)
+    graph = build_original_graph(document)
+    expected = write_original_message(graph, order, tmp_path)
+    entries = build_original_list(graph, order).entries(QUERY)
+    assert read_prompt_text(context, entries, expected, order) == expect_prompt_text(entries, stubs)
 
 
 def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(build_original_graph, tmp_path):
@@ -215,11 +256,17 @@ def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(b
     document = {**GROUNDS, "paths": {**GROUNDS["paths"], "/reports": reports}}
 
     def retrieve(order):
-        return OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense").retrieve(QUERY)
+        return OpenAPI30Retriever(
+            json.dumps(document), embedder=OrderEmbedder(order), ranking="dense", **RANKED_LIST
+        ).retrieve(QUERY)
 
     context = retrieve(OVER_CAP_AFTER_4500_TOKENS)
-    expected = write_original_message(build_original_graph(document), OVER_CAP_AFTER_4500_TOKENS, tmp_path)
-    assert (context.text, [result.is_stub for result in context.results]) == (expected, [False] * 2 + [True] * 8)
+    graph = build_original_graph(document)
+    expected = write_original_message(graph, OVER_CAP_AFTER_4500_TOKENS, tmp_path)
+    entries = build_original_list(graph, OVER_CAP_AFTER_4500_TOKENS).entries(QUERY)
+    assert read_prompt_text(context, entries, expected, OVER_CAP_AFTER_4500_TOKENS) == expect_prompt_text(
+        entries, [False] * 2 + [True] * 8
+    )
     # Ranked first, with all 8,000 left, the same operation is its pruned tree, and that tree would have fit above.
     pruned = retrieve(("/reports",)).results[0]
     left = 8000 - sum(result.tokens for result in context.results)
@@ -230,7 +277,9 @@ def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(b
 @pytest.fixture(scope="module")
 def over_cap(build_original_graph, tmp_path_factory):
     """The Context whose third result is over the cap, and the experiment's entries and user message for its ranking."""
-    retriever = OpenAPI30Retriever(json.dumps(GROUNDS), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense")
+    retriever = OpenAPI30Retriever(
+        json.dumps(GROUNDS), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense", **RANKED_LIST
+    )
     graph = build_original_graph(GROUNDS)
     entries = build_original_list(graph, OVER_CAP_THIRD).entries(QUERY)
     message = write_original_message(graph, OVER_CAP_THIRD, tmp_path_factory.mktemp("p3"))
@@ -239,9 +288,17 @@ def over_cap(build_original_graph, tmp_path_factory):
 
 def test_prompt_text_before_a_pruned_result_is_the_experiment_text(over_cap):
     context, entries, message = over_cap
-    before, whole, _after = message.partition(entries[2].text)
+    card, _listed = split_message(message, entries)
     # The experiment sent the third result whole.
-    assert (hello(4500) in whole, context.text.startswith(before)) == (True, True)
+    assert hello(4500) in entries[2].text
+    # Before it, the card and blank line, then the first two results, each the experiment's entry with the id in its
+    # header (spec Behaviour 1).
+    first_two = context.results[:2]
+    pointers = [find_pointer(path) for path in OVER_CAP_THIRD[:2]]
+    assert (
+        context.text.startswith(card + "".join(f"{result.text}\n" for result in first_two)),
+        [read_render(result.text, entry.text, pointer) for result, entry, pointer in zip(first_two, entries, pointers)],
+    ) == (True, [expect_render(entry.text) for entry in entries[:2]])
 
 
 def test_only_the_result_over_the_cap_is_marked_as_pruned(over_cap):

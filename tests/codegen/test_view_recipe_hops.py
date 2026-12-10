@@ -40,12 +40,15 @@ DOCUMENT = {
 PARENT_NAME = {"kind": "values", "path": "$.supplier.parent.name", "prefix": "Parent: "}
 
 
-def list_view_texts(bind_class, mapping, part, embedder, directory):
-    """The view texts a build of DOCUMENT gives the embedder, under a mapping whose one view is the name and the part."""
+def list_view_texts(bind_class, mapping, part, embedder, directory, **settings):
+    """The view texts a build of DOCUMENT gives the embedder, under a mapping whose one view is the name and the part.
+
+    `settings` are further Retriever settings, given to the build as they are.
+    """
     mapping["views"] = {"supplied": [{"kind": "display_name"}, part]}
     recorder = RecordingEmbedder(embedder)
     bind_class({"supplied.schema.json": SUPPLIED}, mapping, "supplied.schema.json")(
-        json.dumps(DOCUMENT), embedder=recorder, cache_directory=directory
+        json.dumps(DOCUMENT), embedder=recorder, cache_directory=directory, **settings
     )
     return recorder.list_texts("document")
 
@@ -58,5 +61,15 @@ def test_view_part_that_follows_two_references_has_the_values_behind_the_second(
 
 
 def test_view_part_follows_one_reference_by_default(bind_class, inventory_mapping, hash_embedder, tmp_path):
-    texts = list_view_texts(bind_class, inventory_mapping, PARENT_NAME, hash_embedder, tmp_path)
+    # The rest-of-document unit holds the suppliers, Holding Co among them, so it is off: only the view recipe is read.
+    texts = list_view_texts(
+        bind_class,
+        inventory_mapping,
+        PARENT_NAME,
+        hash_embedder,
+        tmp_path,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
     assert (any("ruler" in text for text in texts), any("Holding Co" in text for text in texts)) == (True, False)

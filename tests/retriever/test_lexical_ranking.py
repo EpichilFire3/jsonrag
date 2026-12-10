@@ -84,8 +84,16 @@ def test_lexical_build_of_any_class_loads_no_model_and_writes_no_vector(
 
 
 def rank_orchard(directory, **options):
-    """The display names of the first three results ORCHARD built with the options gives for ORCHARD_QUERY."""
-    retriever = OpenAPI30Retriever(json.dumps(ORCHARD), cache_directory=directory, **options)
+    """The display names of the first three results ORCHARD built with the options gives for ORCHARD_QUERY, in a ranked
+    list of at most ten with no whole document and no rest unit (spec Behaviours 2, 3 and 4)."""
+    retriever = OpenAPI30Retriever(
+        json.dumps(ORCHARD),
+        cache_directory=directory,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+        **options,
+    )
     return [result.display_name for result in retriever.retrieve(ORCHARD_QUERY).results][:3]
 
 
@@ -208,7 +216,15 @@ def test_embedder_given_with_ranking_lexical_is_refused_naming_both_before_anyth
 @pytest.mark.parametrize(("version", "cls"), CLASSES)
 def test_class_built_without_a_ranking_embeds_the_query(change_document, hash_embedder, tmp_path, version, cls):
     embedder = RecordingEmbedder(hash_embedder)
-    retriever = cls(json.dumps(change_document(version, {})), embedder=embedder, cache_directory=tmp_path)
+    # With the whole document off the query is ranked (spec Behaviour 3); otherwise a small document comes back whole.
+    retriever = cls(
+        json.dumps(change_document(version, {})),
+        embedder=embedder,
+        cache_directory=tmp_path,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
     retriever.retrieve("every pet")
     assert embedder.list_texts("query") == ["every pet"]
 

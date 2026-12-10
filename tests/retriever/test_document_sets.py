@@ -65,7 +65,7 @@ def test_hits_of_a_set_carry_their_document_name(specs):
 
 
 def test_one_ranking_returns_results_from_every_document(specs):
-    retriever = OpenAPI30Retriever(write_three())
+    retriever = OpenAPI30Retriever(write_three(), whole_document=False, rest_unit=False, result_cap=10)
     context = retriever.retrieve("adoption desk")
     # Three primary units in all, so the top 10 holds every one; a pointer without its document would not split.
     assert {pointer.split("#")[0] for match in context.results for pointer in match.pointers} == {
@@ -279,8 +279,12 @@ def test_size_rule_counts_primary_units_over_the_set(specs):
     first = write_document("second.json", describe_second_row())
     stalls = write_document("stalls.json", describe_stalls())
     embedder = OrderEmbedder(["/second"])
-    alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
-    together = OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
+    # A numeric cap leaves the division to the size rule (spec Behaviour 2); the whole document and the rest unit are off.
+    ranked = {"whole_document": False, "rest_unit": False, "result_cap": 10}
+    alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense", **ranked).retrieve(QUERY).results[0]
+    together = (
+        OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense", **ranked).retrieve(QUERY).results[0]
+    )
     # The size rule counts 120 primary units over the set, not the 60 of either document. Under the rule for few units
     # the top result keeps its whole render (1,000 tokens of reference); under the rule for many units it gets an equal
     # share of the 8,000-token list (800 tokens), so the 1,000-token reference is not shown whole. How a reference cut

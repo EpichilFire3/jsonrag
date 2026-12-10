@@ -37,7 +37,17 @@ def test_queries_add_nothing_to_the_vector_cache(hash_embedder, tmp_path):
 def test_query_in_the_vector_cache_does_not_reach_the_embedder(hash_embedder, tmp_path):
     embed_cached(hash_embedder, FileEmbeddingCache(tmp_path), ["find my pet"], "query")
     embedder = RecordingEmbedder(hash_embedder)
-    OpenAPI30Retriever(PETS, embedder=embedder, cache_directory=tmp_path).retrieve("find my pet")
+    # With the whole document off the query is ranked (spec Behaviour 3); otherwise PETS comes back whole.
+    retriever = OpenAPI30Retriever(
+        PETS,
+        embedder=embedder,
+        cache_directory=tmp_path,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
+    context = retriever.retrieve("find my pet")
+    assert context.results != ()
     assert embedder.list_texts("query") == []
 
 
@@ -50,7 +60,15 @@ def test_query_in_the_vector_cache_does_not_reach_the_embedder(hash_embedder, tm
 )
 def test_query_repeated_among_the_last_256_is_embedded_once(hash_embedder, tmp_path, distinct, embedded):
     embedder = RecordingEmbedder(hash_embedder)
-    retriever = OpenAPI30Retriever(PETS, embedder=embedder, cache_directory=tmp_path)
+    # With the whole document off every query is ranked (spec Behaviour 3); otherwise PETS comes back whole.
+    retriever = OpenAPI30Retriever(
+        PETS,
+        embedder=embedder,
+        cache_directory=tmp_path,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
     for number in [*range(distinct), 0]:
         retriever.retrieve(f"find pet {number}")
     assert len(embedder.list_texts("query")) == embedded

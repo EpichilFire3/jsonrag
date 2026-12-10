@@ -29,6 +29,8 @@ PETS = json.dumps(
 )
 THREADS = 8
 KEPT = "find the first pet"
+# A ranked list, so each Context is made from its query's vector (spec Behaviour 3 puts the whole document first).
+RANKED = {"whole_document": False, "rest_unit": False, "result_cap": 10}
 
 
 class InterruptedQuery(str):
@@ -51,8 +53,8 @@ class InterruptedQuery(str):
 
 @pytest.fixture
 def build_retriever(hash_embedder, tmp_path):
-    def build():
-        return OpenAPI30Retriever(PETS, embedder=hash_embedder, cache_directory=tmp_path)
+    def build(**settings):
+        return OpenAPI30Retriever(PETS, embedder=hash_embedder, cache_directory=tmp_path, **settings)
 
     return build
 
@@ -72,7 +74,9 @@ def test_threads_with_more_queries_than_are_kept_get_the_context_each_call_retur
     distinct = [f"find pet {number}" for number in range(300)]
     asked = distinct * 4
     random.Random(142).shuffle(asked)
-    one_by_one, shared = build_retriever(), build_retriever()
+    # A ranked list, so each Context is made from its query's vector (spec Behaviour 3 puts the whole document first).
+    ranked = {"whole_document": False, "rest_unit": False, "result_cap": 10}
+    one_by_one, shared = build_retriever(**ranked), build_retriever(**ranked)
     alone = {query: one_by_one.retrieve(query) for query in distinct}
     with ThreadPoolExecutor(THREADS) as pool:
         contexts = list(pool.map(shared.retrieve, asked))
@@ -84,8 +88,9 @@ def test_threads_with_more_queries_than_are_kept_get_the_context_each_call_retur
 def test_threads_that_ask_one_new_query_at_once_all_get_the_context_it_returns_alone(
     build_retriever, frequent_switches
 ):
-    alone = build_retriever().retrieve(KEPT)
-    shared = build_retriever()
+    alone = build_retriever(**RANKED).retrieve(KEPT)
+    assert alone.results != ()
+    shared = build_retriever(**RANKED)
     together = threading.Barrier(THREADS, timeout=30)
 
     def ask(query):
@@ -99,8 +104,9 @@ def test_threads_that_ask_one_new_query_at_once_all_get_the_context_it_returns_a
 
 @pytest.mark.parametrize("nth", [1, 2, 3, 4, 5], ids=lambda nth: f"before-hash-{nth}")
 def test_read_of_a_kept_query_returns_its_context_when_another_call_evicts_it_meanwhile(build_retriever, nth):
-    retriever = build_retriever()
+    retriever = build_retriever(**RANKED)
     alone = retriever.retrieve(KEPT)
+    assert alone.results != ()
     # 256 distinct queries are kept, the first of them the oldest, so one more evicts it.
     for number in range(255):
         retriever.retrieve(f"find pet {number}")

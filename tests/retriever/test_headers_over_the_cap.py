@@ -39,6 +39,19 @@ def read_cut(header):
     return header.count("hello"), [int(digits) for digits in re.findall(r"\d+", header.replace(",", ""))]
 
 
+# The header in full is the method, the path and the unit's id (spec Behaviour 1), and the id, the pointer, holds the
+# path's words too. Each word is one token; the rest of the full header is the method, the slashes and the pointer's
+# `/paths/~1` and `/get`. Where on the line the id sits is not fixed, so the tokens cut are known to within those few.
+FULL_HEADER_WORDS = LONG_PATH.count("hello") + LONG_POINTER.count("hello")
+FULL_HEADER_REST = count("GET /") + count(" /paths/~1/get")
+
+
+def holds_the_tokens_cut(numbers, kept):
+    """Whether one of the numbers is the tokens a header that kept `kept` words cut from the full header."""
+    least = FULL_HEADER_WORDS - kept - 2
+    return any(least <= number <= least + FULL_HEADER_REST + 4 for number in numbers)
+
+
 @pytest.mark.parametrize("method", ["get", "expand"])
 def test_header_over_the_cap_is_cut_with_the_number_of_tokens_cut(boats, method):
     result = getattr(boats, method)(LONG_POINTER)
@@ -46,7 +59,7 @@ def test_header_over_the_cap_is_cut_with_the_number_of_tokens_cut(boats, method)
     kept, numbers = read_cut(header)
     assert is_marked_and_under_the_cap(result)
     # The start of the header, up to the cap.
-    assert (header.startswith(f"GET /{hello(3500)}"), 5000 - kept in numbers) == (True, True)
+    assert (header.startswith(f"GET /{hello(3500)}"), holds_the_tokens_cut(numbers, kept)) == (True, True)
 
 
 def test_header_that_fills_the_cap_still_gives_a_result_under_it():
@@ -62,7 +75,7 @@ def test_header_of_a_search_hit_is_cut_the_same_way(boats):
     kept, numbers = read_cut(hit.text.split("\n")[0])
     assert is_marked_and_under_the_cap(hit)
     assert (hit.pointer, hit.matches) == (LONG_POINTER, (f"{LONG_POINTER}/summary",))
-    assert (0 < kept < 5000, 5000 - kept in numbers) == (True, True)
+    assert (0 < kept < 5000, holds_the_tokens_cut(numbers, kept)) == (True, True)
 
 
 def test_search_tool_keeps_to_its_cap_when_the_pointer_alone_is_over_4000_tokens(boats):

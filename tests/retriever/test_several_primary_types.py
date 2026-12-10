@@ -176,8 +176,10 @@ def read_pointers(context):
     return {match.pointers[0] for match in context.results}
 
 
-def test_units_of_every_primary_type_are_ranked_together(cookbook):
-    context = cookbook.retrieve("slow cooking")
+def test_units_of_every_primary_type_are_ranked_together(several_types_class):
+    # A ranked list of at most ten, no whole document and no rest unit (spec Behaviours 2, 3 and 4).
+    ranked = several_types_class(json.dumps(COOKBOOK), whole_document=False, rest_unit=False, result_cap=10)
+    context = ranked.retrieve("slow cooking")
     assert read_pointers(context) == RECIPE_POINTERS | TECHNIQUE_POINTERS
 
 

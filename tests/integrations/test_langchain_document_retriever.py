@@ -79,7 +79,12 @@ def test_every_query_retrieves(query):
 
 def test_pointers_of_a_document_set_are_in_the_metadata_unchanged(tmp_path, monkeypatch):
     enter_specs(tmp_path, monkeypatch)
-    built = OpenAPI30Retriever([write_document("pets.json", PETS), write_document("orders.json", ORDERS)])
+    built = OpenAPI30Retriever(
+        [write_document("pets.json", PETS), write_document("orders.json", ORDERS)],
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
     documents = DocumentRetriever(built).invoke("adoption desk")
     # Two operations in all, so both are results; which ranks first is the retriever's to say.
     columns = [sorted(column) for column in list_metadata_columns(documents) if isinstance(column[0], list)]
