@@ -75,7 +75,8 @@ default and a long build looks like a hang. A document over `max_units` (13,524 
 and how to raise it.
 
 **Asking.** `retrieve(query, budget=None, types=None)` returns a `Context`: `text` (what goes into a prompt), `tokens`, and
-`results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags. `card` is the
+`results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags (a document
+that fits beside its card has no results: `whole` holds one `Match` for each document, at its root). `card` is the
 document card, a short description of the document. The other calls are `get(pointer)`, `expand(pointer)`, `search(...)`,
 `aggregate(...)`, `find_pointers(jsonpath)`, `search_options()` and `list_values(key)`. `skipped` lists the documents of a set that
 were not recognised and `diagnostics` the coercions the build made. The same calls are offered to a model as tools:
@@ -129,8 +130,9 @@ LangChain runs the parallel tool calls of one turn on threads and the retriever 
 
 Two more pieces are public. `retriever_tools(retriever, schema=False)` makes the LangChain tools alone, for an agent you assemble
 without the middleware. `DocumentRetriever(retriever, budget=None)` is a LangChain retriever: a query returns one `Document` per
-result, in rank order, with the result's pointers, display name, score, token count and stub and pruned flags as metadata;
-`card` holds the document card.
+result, in rank order, with the result's pointers, display name, score, token count and stub, pruned and whole-document flags
+as metadata (a document that fits beside its card comes back whole, one `Document` for each document); `card` holds the
+document card.
 
 Not affiliated with or endorsed by LangChain, Inc.
 

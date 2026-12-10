@@ -52,11 +52,14 @@ class Match:
 
 @dataclass(frozen=True)
 class Context:
-    """`text` is the card, a blank line and the list, one result per line group; `tokens` is its o200k_base count."""
+    """`text` is the card, a blank line and the list, one result per line group; `tokens` is its o200k_base count. A
+    document small enough to fit beside its card is the card and the whole document: `results` is then empty and `whole`
+    holds one match for each document, its text in the product's serialisation and its root as the pointer."""
 
     text: str
     tokens: int
     results: tuple[Match, ...]
+    whole: tuple[Match, ...] = ()
 
 
 def find_minimum(renderer: Renderer, card_tokens: int, ranked: Sequence[Ranked], ids: Sequence[str]) -> int:

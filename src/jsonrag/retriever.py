@@ -17,9 +17,11 @@ from jsonrag.aggregate import Aggregation
 from jsonrag.card import write_set_card
 from jsonrag.context import (
     CARD_SEPARATOR,
+    ENTRY_SEPARATOR,
     LIST_BUDGET,
     Context,
     Division,
+    Match,
     ResultCap,
     assemble,
     find_minimum,
@@ -38,7 +40,7 @@ from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Ranked
 from jsonrag.query_card import write_query_card
-from jsonrag.render import REST_NAME, Renderer, Result, name_references
+from jsonrag.render import REST, REST_NAME, Renderer, Result, name_references
 from jsonrag.saved_build import (
     BuildArguments,
     SavedBuild,
@@ -253,7 +255,7 @@ class Retriever:
         self._result_cap = result_cap
         self._division = division
         self._whole_document = whole_document
-        self._wholes: dict[int, str | None] = {}
+        self._wholes: dict[int, tuple[Match, ...] | None] = {}
 
     def save(self, path: Path | str) -> None:
         """Writes the saved build: one zip, stored without compression, of plain parts (the layout is in
@@ -485,8 +487,8 @@ class Retriever:
         no unit in the document ranks nothing."""
         budget = self._budget if budget is None else budget
         if self._whole_document and types is None and (whole := self._read_whole(budget)) is not None:
-            text = CARD_SEPARATOR.join((self.card, whole))
-            return Context(text, count_tokens(text), ())
+            text = CARD_SEPARATOR.join((self.card, ENTRY_SEPARATOR.join(match.text for match in whole)))
+            return Context(text, count_tokens(text), (), whole)
         among = None
         if types is not None:
             wanted = self.adapter.mapping.require_primary(types)
@@ -543,9 +545,9 @@ class Retriever:
             noun,
         )
 
-    def _read_whole(self, budget: int | None) -> str | None:
-        """The text of every document in the product's serialisation (a set's under a `<document>#` line each) when it
-        fits what the budget leaves after the card and its separator, else None."""
+    def _read_whole(self, budget: int | None) -> tuple[Match, ...] | None:
+        """One match for each document, its text in the product's serialisation (a set's under a `<document>#` line
+        each), when all of them fit what the budget leaves after the card and its separator, else None."""
         room = LIST_BUDGET if budget is None else budget - self._card_tokens - count_tokens(CARD_SEPARATOR)
         if room not in self._wholes:
             parts = self._set.parts
@@ -555,8 +557,24 @@ class Retriever:
                 texts = [write(name_references(part.renderer.name, part.document)) for part in parts]
                 if self._set.is_set:
                     texts = [f"{part.name}#\n{text}" for part, text in zip(parts, texts, strict=True)]
-                whole = "\n".join(texts)
-                self._wholes[room] = whole if count_tokens(whole) <= room else None
+                self._wholes[room] = (
+                    tuple(
+                        Match(
+                            (self._set.compose(part, REST),),
+                            part.name,
+                            0.0,
+                            text,
+                            count_tokens(text),
+                            part.document,
+                            (),
+                            is_pruned=False,
+                            is_stub=False,
+                        )
+                        for part, text in zip(parts, texts, strict=True)
+                    )
+                    if count_tokens(ENTRY_SEPARATOR.join(texts)) <= room
+                    else None
+                )
         return self._wholes[room]
 
     def get(self, pointer: str) -> Result:
