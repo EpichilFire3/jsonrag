@@ -6,7 +6,9 @@ ones by a seeded draw up to 16; FHIR only from patients within 7.5 MB; the seed 
 question whose key contradicts its wording, such as a key at `.../items` when the question names `items.kind`, is fixed
 or dropped and logged before any paid call answers it), 25 (the dry run: tuning questions numbering 20% of the main
 sample over openapi-small, openapi-large, crd, cyclonedx and FHIR, stratified by kind, seeded; check 2 passes when jsonrag
-tuned or tuned with tools has a judge right rate at least standard tuned's on 3 of the 5).
+tuned or tuned with tools has a judge right rate at least standard tuned's on 3 of the 5). The epic orchestrator's ruling
+(ledger "Round 3"): "the dry run applies the same FHIR 7.5 MB patient limit as the held-out sample", so the dry draw
+takes the documents root and counts the patient documents it left out.
 
 Question records are built here over the small fixture documents of sweep_fixtures; the one FHIR document over the limit
 is written by the test. No test reads the corpus, spends or reaches the network.
@@ -149,20 +151,45 @@ def tuning_pool():
     return records(*pool)
 
 
-def test_dry_run_draws_20_percent_of_the_main_sample_spread_over_the_five_formats():
+def test_dry_run_draws_20_percent_of_the_main_sample_spread_over_the_five_formats(root):
     # 20% of a main sample of 50 is 10 questions, shared over the five formats: 2 for each.
-    ids = dry_draw(tuning_pool(), 50).ids
+    ids = dry_draw(tuning_pool(), 50, root).ids
     per_format = {fmt: sum(identifier.startswith(f"{fmt}-") for identifier in ids) for fmt in DRY_FORMATS}
     assert (len(ids), per_format) == (10, {fmt: 2 for fmt in DRY_FORMATS})
 
 
-def test_dry_run_draws_no_held_out_question():
-    assert {identifier.split("-")[-1][0] for identifier in dry_draw(tuning_pool(), 50).ids} == {"t"}
+def test_dry_run_draws_no_held_out_question(root):
+    assert {identifier.split("-")[-1][0] for identifier in dry_draw(tuning_pool(), 50, root).ids} == {"t"}
 
 
-def test_dry_run_draw_records_the_seed_and_draws_the_same_twice():
-    first = dry_draw(tuning_pool(), 50)
-    assert (first.seed, first) == (SEED, dry_draw(tuning_pool(), 50))
+def test_dry_run_draw_records_the_seed_and_draws_the_same_twice(root):
+    first = dry_draw(tuning_pool(), 50, root)
+    assert (first.seed, first) == (SEED, dry_draw(tuning_pool(), 50, root))
+
+
+def big_patient_pool():
+    """tuning_pool's four formats other than FHIR, and FHIR tuning questions in every measured kind on the patient
+    document over the limit only: a dry run that let them in would draw FHIR's share from them."""
+    pool = [item for item in tuning_pool().questions if item.format != "fhir"]
+    pool += [
+        question(f"fhir-{kind}-big{index}", fmt="fhir", kind=kind, document=BIG_PATIENT, gold=BIG_GOLD)
+        for kind in measured_kinds("fhir")
+        for index in range(3)
+    ]
+    return records(*pool)
+
+
+def test_dry_run_draws_no_fhir_question_on_a_patient_document_over_the_limit(root):
+    # The ruled limit is the held-out sample's: 7,500,000 bytes, which the 8,000,000-byte patient document passes.
+    assert (root / BIG_PATIENT).stat().st_size > 7_500_000
+    pool = big_patient_pool()
+    assert any(item.document == BIG_PATIENT and item.split == "tuning" for item in pool.questions)
+    sample = dry_draw(pool, 50, root)
+    assert [identifier for identifier in sample.ids if "-big" in identifier] == []
+
+
+def test_dry_run_draw_counts_the_fhir_documents_left_out(root):
+    assert dry_draw(big_patient_pool(), 50, root).left_out == 1
 
 
 @pytest.mark.parametrize(

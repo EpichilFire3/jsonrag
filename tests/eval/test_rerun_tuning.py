@@ -5,24 +5,48 @@ Spec items (final-comparison-rerun): Behaviour 12 (standard default: the stored 
 1,000 characters with overlap 200, until the 8,000-token budget is full; standard tuned's k takes 5, 10, 20 or until full),
 13 (every retrieved Context at 8,000 tokens), 14 (jsonrag tuned picked per format by every-field at 8,000 tokens over 64
 run-time settings; GeoJSON and FHIR take the setting best on the most shipped formats), 24 (check 1 passes when jsonrag
-tuned is at least standard tuned on 2 of openapi-small, openapi-large, crd, cyclonedx).
+tuned is at least standard tuned on 2 of openapi-small, openapi-large, crd, cyclonedx), 27 (recall@5 and recall@10: "the
+rank at which the first gold piece arrives ... so a filled budget cannot hide a weak ranking"; the epic orchestrator's
+ruling of the ledger's "Round 3": both sides count the rank of the first gold-bearing piece in that side's ranked pool,
+before the budget or cap cuts it, and a whole-document Context must not make every gold rank 1).
 
 Every score is a literal of the test: rows are written by hand, and a format's score for a setting is the mean of its
 questions' every-field arrivals. The jsonrag rung a row carries is read off one narrow sweep of a fixture document, since
 the bundle does not name the rung values. No test reads the corpus or reaches the network.
 """
 
+import json
 import re
 from typing import Literal
 
 import pytest
-from sweep_fixtures import FIRST_PIPELINE, build_sweeper, key, question
+from sweep_fixtures import (
+    CERTS,
+    FIRST_PIPELINE,
+    LISTING_POINTER,
+    NARROW,
+    ROTATION_POINTER,
+    build_sweeper,
+    key,
+    question,
+    read_rung,
+)
 
+from jsonrag_eval.question_gold import Place, UnitGold
+from jsonrag_eval.question_sets import SplitQuestion
 from jsonrag_eval.rerun_product import PRODUCT_GRID
-from jsonrag_eval.rerun_sweep import ProductChoice, ProductChoices, check_one, choose_product, scope_rows
-from jsonrag_eval.sweep import Row, Selection
+from jsonrag_eval.rerun_sweep import (
+    STANDARD_DEFAULT,
+    ProductChoice,
+    ProductChoices,
+    check_one,
+    choose_product,
+    recall,
+    scope_rows,
+)
+from jsonrag_eval.sweep import Row, Selection, first_gold
 from jsonrag_eval.sweep_choice import Choice, Choices, Setting
-from jsonrag_eval.sweep_chunkers import STORED_TEXT, split_stored_text
+from jsonrag_eval.sweep_chunkers import STORED_TEXT, Piece, split_stored_text
 
 SETTING_A = PRODUCT_GRID[0]
 SETTING_B = PRODUCT_GRID[1]
@@ -247,3 +271,120 @@ def test_check_one_records_the_four_formats_figures():
         ("crd", 0.25, 0.5, False),
         ("cyclonedx", 0.0, 0.25, False),
     }
+
+
+# The rank at which the first gold piece arrives (Behaviour 27 and the ruling of "Round 3").
+
+
+def unit_piece(pointer):
+    return Piece(document=CERTS, pointers=(pointer,), text=f"the unit at {pointer}", tokens=8, kind="unit")
+
+
+def test_first_gold_is_the_rank_of_the_first_piece_holding_a_gold_place():
+    # The unit question's gold is the rotation operation; two other units are ranked above it.
+    ranked = [unit_piece(LISTING_POINTER), unit_piece("/info"), unit_piece(ROTATION_POINTER)]
+    assert first_gold(question("q-rank"), ranked) == 3
+
+
+RANKED = "w-guru/ranked.json"
+QUERY = "alpha beta gamma delta"
+
+
+def ranked_operation(path, operation_id, summary):
+    operation = {"operationId": operation_id, "summary": summary, "responses": {"200": {"description": "OK"}}}
+    return {path: {"post": operation}}
+
+
+# Three operations of the same shape. Under a lexical ranking of QUERY, the first holds two of its words, the second one
+# word twice, the third one word once: the gold, the third, arrives at rank 3 of the units. The whole document is a few
+# hundred tokens, far inside 8,000.
+RANKED_DOCUMENT = {
+    "openapi": "3.0.3",
+    "info": {"title": "Ranked fixture", "version": "1.0.0"},
+    "paths": {
+        **ranked_operation("/one", "callOne", "alpha beta kappa lambda"),
+        **ranked_operation("/two", "callTwo", "gamma gamma omega theta"),
+        **ranked_operation("/three", "callThree", "delta sigma upsilon zeta"),
+    },
+}
+RANKED_QUESTION = SplitQuestion(
+    id="q-ranked",
+    format="openapi-small",
+    kind="find_unit",
+    text=QUERY,
+    document=RANKED,
+    source="subagent",
+    gold=UnitGold(places=(Place(document=RANKED, pointer="/paths/~1three/post"),)),
+    split="tuning",
+)
+# The product grid's lexical cell (the ranking that is neither the embedding ranking nor a weighted hybrid) that passes a
+# fitting document whole, without the rest-of-document unit.
+WHOLE_LEXICAL = next(
+    setting
+    for setting in PRODUCT_GRID
+    if setting.ranking != STANDARD_DEFAULT.ranking
+    and setting.fusion_weight is None
+    and setting.whole_document
+    and not setting.rest_unit
+)
+
+
+@pytest.fixture
+def whole_document_row(tmp_path, hash_embedder, no_hosted_endpoint):
+    """The product row of the ranked question at the whole-document lexical setting and 8,000 tokens. The arrangement is
+    checked: the whole document reached the Context (every gold field arrived)."""
+    sweeper = build_sweeper(tmp_path, hash_embedder)
+    (tmp_path / "corpus" / RANKED).write_text(json.dumps(RANKED_DOCUMENT), encoding="utf-8")
+    (row,) = list(sweeper.product_rows([RANKED_QUESTION], WHOLE_LEXICAL, 8000))
+    assert row.every_field is True
+    return row
+
+
+def test_product_row_counts_the_gold_rank_among_the_units_when_the_whole_document_fits(whole_document_row):
+    assert whole_document_row.first_gold == 3
+
+
+@pytest.fixture(scope="module")
+def standard_rung(tmp_path_factory, make_hash_embedder, refuse_connections):
+    """The rung a standard pipeline row carries, from a narrow sweep behind the network guard."""
+    with pytest.MonkeyPatch.context() as patch:
+        refuse_connections(patch)
+        return read_rung(tmp_path_factory.mktemp("rung"), make_hash_embedder(), NARROW)
+
+
+def standard_tuned_row(rung, index, every_field, rank):
+    """A crd row at standard tuned's setting (the first pipeline at k 10, 8,000 tokens), its gold first at `rank`."""
+    return Row(
+        question=f"crd-q{index}",
+        format="crd",
+        kind="find_unit",
+        split="tuning",
+        rung=rung,
+        chunker=FIRST_PIPELINE.chunker,
+        size=FIRST_PIPELINE.size,
+        ranking=FIRST_PIPELINE.ranking,
+        budget=8000,
+        k=10,
+        every_field=every_field,
+        fraction=float(every_field),
+        note=None,
+        first_gold=rank,
+    )
+
+
+def test_recall_counts_a_question_by_its_first_gold_rank_not_by_its_context(standard_rung):
+    # Gold first at rank 3 (in the context), 7 (cut by the budget), never, and 9 (in the context: a filled budget held
+    # it). Recall@5 holds 1 of 4, recall@10 3 of 4, every-field 2 of 4.
+    rows = [
+        standard_tuned_row(standard_rung, 0, True, 3),
+        standard_tuned_row(standard_rung, 1, False, 7),
+        standard_tuned_row(standard_rung, 2, False, None),
+        standard_tuned_row(standard_rung, 3, True, 9),
+    ]
+    figures = {
+        (item.at_5, item.at_10, item.every_field)
+        for item in recall(rows, standard_choices({"crd": 0.5}), product_choices({"crd": 0.5}))
+        if item.format == "crd" and item.questions == 4
+    }
+    # Quarters are exact in binary floating point, so the set compares them as written.
+    assert figures == {(0.25, 0.75, 0.5)}
