@@ -123,8 +123,9 @@ def test_vectors_are_a_plain_npy_of_one_normalised_row_per_view_text(pets):
     views = json.loads(parts["views.json"])
     # allow_pickle=False refuses an array of Python objects, the one form of .npy that holds a pickle.
     vectors = np.load(io.BytesIO(parts["vectors.npy"]), allow_pickle=False)
-    # PETS has three operations, and the named embedder gives eight dimensions.
-    assert (len(views), vectors.shape, vectors.dtype) == (3, (sum(len(texts) for texts in views), 8), np.float32)
+    # PETS has three operations, and the defaults add the one rest-of-document unit: four view entries. The named
+    # embedder gives eight dimensions.
+    assert (len(views), vectors.shape, vectors.dtype) == (4, (sum(len(texts) for texts in views), 8), np.float32)
     assert np.linalg.norm(vectors, axis=1) == pytest.approx(np.ones(len(vectors)), abs=1e-5)
 
 

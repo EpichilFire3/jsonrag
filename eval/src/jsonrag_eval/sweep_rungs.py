@@ -157,7 +157,8 @@ def recipe_pool(
         name, pointer = _split_id(unit_id, root)
         text = write(resolve(documents[name], pointer), "minified")
         pieces.append(Piece(document=name, pointers=(pointer,), text=text, tokens=count_tokens(text), kind="unit"))
-    return Pool(pieces, retriever._index.views, embedder, cache)
+    # The index also ranks the rest-of-document unit after the primary units; the recipe pipeline has no piece for it.
+    return Pool(pieces, retriever._index.views[: len(pieces)], embedder, cache)
 
 
 class BudgetRefused(ValueError):
@@ -225,13 +226,14 @@ def retrieve_within(retriever: Retriever, query: str, budget: int) -> Context:
 
 def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:
     """The product's context under a budget: a stub names its unit and holds no value; a unit it rendered covers what the
-    render holds (inlined references at their definitions, a pruned tree's kept nodes only)."""
+    render holds (inlined references at their definitions, a pruned tree's kept nodes only); a whole document is a unit
+    at its root, which covers everything under it."""
     context = retrieve_within(retriever, query, budget)
     pieces = []
-    for match in context.results:
+    for match in context.results or context.whole:
         (unit_id,) = match.pointers
         name, pointer = _split_id(unit_id, root)
-        if match.is_stub:
+        if match.is_stub or context.whole:
             pointers = (pointer,)
         else:
             pointers = tuple(held_pointers(match.value, documents[name], pointer))

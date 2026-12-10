@@ -11,6 +11,7 @@ A text of n words of "hello" is n tokens: o200k_base reads the first word as one
 import json
 
 import pytest
+from matching_fixtures import count, expect_render, read_render
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from p3_agent.lists import render_default
@@ -144,7 +145,12 @@ def original_shelters(build_original_graph):
 def test_operation_render_equals_the_experiment_render(shelters, original_shelters, pointer):
     result = shelters.get(pointer)
     original = render_default(original_shelters, f"document#{pointer}")
-    assert (result.text, result.tokens, result.is_pruned) == (original.text, original.tokens, False)
+    # The header carries the unit's id (spec Behaviour 1); the token count is that of the text written.
+    assert (read_render(result.text, original.text, pointer), result.tokens, result.is_pruned) == (
+        expect_render(original.text),
+        count(result.text),
+        False,
+    )
 
 
 def test_only_the_operation_over_the_cap_unexpanded_differs_from_the_experiment(shelters, original_shelters):
@@ -200,7 +206,10 @@ def test_operation_render_equals_the_experiment_render_in_the_other_versions(
 ):
     result = retriever_class(json.dumps(document)).get("/paths/~1pets~1{petId}/put")
     original = render_default(build_original_graph(document), "document#/paths/~1pets~1{petId}/put")
-    assert (result.text, result.tokens) == (original.text, original.tokens)
+    assert (read_render(result.text, original.text, "/paths/~1pets~1{petId}/put"), result.tokens) == (
+        expect_render(original.text),
+        count(result.text),
+    )
 
 
 GET_PETS = "/paths/~1pets/get"
@@ -208,7 +217,11 @@ GET_PETS = "/paths/~1pets/get"
 
 @pytest.fixture
 def build_render_of(change_document, build_original_graph):
-    """Build the default render of an operation that is exactly the tokens given once its one reference is inlined."""
+    """Build the default render of an operation that is exactly the tokens given once its one reference is inlined.
+
+    The render's header carries the unit's id (spec Behaviour 1), so the tokens around the description are those of the
+    render the retriever writes at 1,000 words, checked first to be the experiment's render with the id in its header.
+    """
 
     def build(tokens):
         def document(words):
@@ -220,7 +233,10 @@ def build_render_of(change_document, build_original_graph):
                 },
             )
 
-        around = render_default(build_original_graph(document(1000)), f"document#{GET_PETS}").tokens - 1000
+        original = render_default(build_original_graph(document(1000)), f"document#{GET_PETS}")
+        written = OpenAPI30Retriever(json.dumps(document(1000))).get(GET_PETS)
+        assert read_render(written.text, original.text, GET_PETS) == expect_render(original.text)
+        around = count(written.text) - 1000
         return OpenAPI30Retriever(json.dumps(document(tokens - around))).get(GET_PETS)
 
     return build

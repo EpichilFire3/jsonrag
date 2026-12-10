@@ -49,7 +49,7 @@ def catalogue():
 @pytest.fixture(scope="module")
 def answer(catalogue):
     """The text of the search_options tool's answer."""
-    return catalogue.call_tool("search_options", {}).text
+    return catalogue.call_tool("search_options", {}, schema=True).text
 
 
 def names_key(text, key):
@@ -90,5 +90,5 @@ def test_method_returns_every_key(catalogue):
 def test_cap_holds_when_the_declared_values_alone_pass_it():
     tags = [name.replace("x-filler", "tag") for name in FILLERS]
     retriever = OpenAPI30Retriever(json.dumps(describe({"shelves": {"tags": tags, "responses": DONE}}, {})))
-    text, is_error = retriever.call_tool("search_options", {})
+    text, is_error = retriever.call_tool("search_options", {}, schema=True)
     assert (count(text) <= 4000, "relevance" in text, is_error) == (True, True, False)

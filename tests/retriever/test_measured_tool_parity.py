@@ -10,7 +10,7 @@ SHELTER has 17 operations, 11 of them on rooms, one more than a tool lists. "mic
 import json
 
 import pytest
-from matching_fixtures import count, find_pointer, hello, read, reference
+from matching_fixtures import count, find_pointer, hello, leave_out_list_lengths, read, reference
 
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
@@ -65,6 +65,64 @@ WEBHOOKS_ONLY = {
     "info": {"title": "Pet events", "version": "1.0.0"},
     "webhooks": {"newPet": {"post": {"responses": {"200": {"description": "Received."}}}}},
 }
+
+
+def list_operation_ids(document):
+    """The pointer of every operation of the document, the longest first."""
+    ids = [
+        find_pointer(path, method)
+        for path, item in document["paths"].items()
+        for method in item
+        if method not in ("parameters", "servers", "summary", "description")
+    ]
+    return sorted(ids, key=len, reverse=True)
+
+
+SHELTER_IDS = list_operation_ids(SHELTER)
+
+
+def leave_out_ids(line, ids):
+    """The line without the ids it holds and with its spaces closed up; a line that holds none is left as it is."""
+    held = [unit_id for unit_id in ids if unit_id in line]
+    for unit_id in held:
+        line = line.replace(unit_id, "")
+    return " ".join(line.split()) if held else line
+
+
+def read_answer(answer, original, ids, unit_id=None):
+    """A tool answer read against the experiment tool's answer to the same call (spec Behaviour 1).
+
+    Every stub and render header carries the unit's id, and where on the line is not fixed. So each line is compared
+    with the experiment's line with the ids left out of both, each line must still hold every id the experiment's line
+    held, and a get answer's header must hold the id asked for. A list of two or more items in a render carries a
+    `# N items` comment (spec Behaviour 5), which is left out of the answer before it is read. The second element of
+    the pair is compared as it is.
+    """
+    text, is_error = tuple(answer)
+    original_text, _original_is_error = original
+    lines = leave_out_list_lengths(text).split("\n")
+    original_lines = original_text.split("\n")
+    return (
+        [leave_out_ids(line, ids) for line in lines],
+        [
+            {held for held in ids if held in original_line} <= {held for held in ids if held in line}
+            for line, original_line in zip(lines, original_lines)
+        ],
+        unit_id is None or unit_id in lines[0],
+        is_error,
+    )
+
+
+def expect_answer(original, ids):
+    """What read_answer gives for an answer that is the experiment's with each line's id where the product puts it."""
+    original_text, original_is_error = original
+    original_lines = original_text.split("\n")
+    return (
+        [leave_out_ids(line, ids) for line in original_lines],
+        [True] * len(original_lines),
+        True,
+        original_is_error,
+    )
 
 
 @pytest.fixture(scope="module")
@@ -123,7 +181,9 @@ def events():
 def test_measured_tool_answers_as_the_experiment_tool(shelter, original_shelter, name, arguments):
     text = json.dumps(arguments)
     answer = shelter.call_tool(name, text, measured=True, schema=False)
-    assert tuple(answer) == original_shelter(name, text)
+    original = original_shelter(name, text)
+    asked = arguments["id"] if name == "get_operation" else None
+    assert read_answer(answer, original, SHELTER_IDS, asked) == expect_answer(original, SHELTER_IDS)
 
 
 @pytest.mark.parametrize(
@@ -134,13 +194,34 @@ def test_measured_tool_answers_as_the_experiment_tool(shelter, original_shelter,
         pytest.param("get_operation", f'["{find_pointer("/dogs")}"]', id="array-for-object"),
         pytest.param("get_operation", '{"id": 5}', id="number-for-string"),
         pytest.param("get_operation", "{}", id="id-missing"),
-        pytest.param("expand_ref", '{"pointer": "/components/schemas/Nowhere"}', id="pointer-to-nothing"),
-        pytest.param("expand_ref", f'{{"pointer": "{find_pointer("/dogs")}"}}', id="pointer-no-reference-names"),
     ],
 )
 def test_measured_tool_error_is_the_experiment_error(shelter, original_shelter, name, arguments):
     answer = shelter.call_tool(name, arguments, measured=True, schema=False)
     assert (tuple(answer), answer.is_error) == (original_shelter(name, arguments), True)
+
+
+@pytest.mark.parametrize(
+    "pointer",
+    [
+        pytest.param("/components/schemas/Nowhere", id="pointer-to-nothing"),
+        pytest.param(find_pointer("/dogs"), id="pointer-no-reference-names"),
+    ],
+)
+def test_measured_tool_error_is_the_experiment_error_and_a_miss_lists_the_ids_the_text_search_lists(
+    shelter, original_shelter, pointer
+):
+    # Spec item 10: a miss "returns an error that lists the nearest ids: the ids of the units the product's text search
+    # returns for the string sent, as many as that search lists". The experiment's words come first.
+    arguments = json.dumps({"pointer": pointer})
+    answer = shelter.call_tool("expand_ref", arguments, measured=True, schema=False)
+    original, _ = original_shelter("expand_ref", arguments)
+    hint = answer.text.removeprefix(original)
+    # No id of SHELTER is part of another, so an id is listed when its text is in the answer.
+    searched, _ = shelter.call_tool("search_text", {"query": pointer})
+    listed = [unit_id for unit_id in SHELTER_IDS if unit_id in searched]
+    assert (answer.text.startswith(original), answer.is_error) == (True, True)
+    assert [unit_id for unit_id in SHELTER_IDS if unit_id in hint] == listed
 
 
 @pytest.mark.parametrize("unknown", ["/paths/~1nowhere/get", "listDogs", "GET /dogs"])
@@ -149,14 +230,22 @@ def test_unknown_id_gets_the_experiment_error_and_an_id_that_works(shelter, orig
     text, is_error = shelter.call_tool("get_operation", arguments)
     original, _ = original_shelter("get_operation", arguments)
     hint = text.removeprefix(original)
-    example = hint.partition("such as ")[2].partition(",")[0]
+    # A miss lists the ids the text search returns for the string sent, as many as it lists (spec item 10). No id of
+    # SHELTER is part of another, so an id is listed when its text is in the answer.
+    searched, _ = shelter.call_tool("search_text", {"query": unknown})
+    listed = [unit_id for unit_id in SHELTER_IDS if unit_id in searched]
     assert (text.startswith(original), is_error, "find_operations" in hint) == (True, True, True)
-    assert not shelter.call_tool("get_operation", {"id": example}).is_error
+    assert [unit_id for unit_id in SHELTER_IDS if unit_id in hint] == listed
+    assert [unit_id for unit_id in listed if shelter.call_tool("get_operation", {"id": unit_id}).is_error] == []
 
 
 def test_unknown_id_in_a_document_without_operations_names_no_example(events):
+    # "newPet" is no pointer, so it is a miss: an error listing the ids the text search returns for it, not one example
+    # id (spec item 10). The one unit id the document could list is its webhook's pointer.
+    webhook = "/webhooks/newPet/post"
     text, is_error = events.call_tool("get_operation", {"id": "newPet"})
-    assert ("such as" in text, "JSON pointer" in text, is_error) == (False, True, True)
+    searched, _ = events.call_tool("search_text", {"query": "newPet"})
+    assert ("such as" in text, webhook in text, is_error) == (False, webhook in searched, True)
 
 
 PET_2 = {"description": "A pet.", "schema": {"$ref": "#/definitions/Pet"}}
@@ -176,7 +265,9 @@ def test_get_operation_answers_as_the_experiment_tool_in_every_version(
     document = change_document(version, {("paths", "/pets", "get", "responses"): {"200": response}})
     arguments = json.dumps({"id": find_pointer("/pets")})
     answer = retriever_class(json.dumps(document), embedder=hash_embedder).call_tool("get_operation", arguments)
-    assert tuple(answer) == answer_originally(document)("get_operation", arguments)
+    original = answer_originally(document)("get_operation", arguments)
+    ids = list_operation_ids(document)
+    assert read_answer(answer, original, ids, find_pointer("/pets")) == expect_answer(original, ids)
 
 
 @pytest.mark.parametrize(

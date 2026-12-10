@@ -71,3 +71,15 @@ def write_views(renderer: Renderer, pointer: str) -> tuple[str, ...]:
         return "\n".join(filter(None, map(write_part, view)))
 
     return tuple(write_view(view) for view in renderer.mapping.views.values())
+
+
+def write_lexical(renderer: Renderer, pointer: str) -> str:
+    """The unit's whole text as minified JSON, which the bm25-ident index reads and the embedder never does, for a
+    unit that no view of its mapping writes in full (a derived mapping's short view holds the name and the top-level
+    scalars, so a word that sits in a nested value, a GeoJSON feature's properties, is in no view). "" for a unit whose
+    views already hold its values."""
+    if any(isinstance(part, JsonPart) for view in renderer.mapping.views.values() for part in view):
+        return ""  # checked first: a load reads no document for a mapping whose views already hold the values
+    if renderer.read_field(pointer) is not None:
+        return ""
+    return write(renderer.read(pointer)[0], "minified")

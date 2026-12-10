@@ -121,11 +121,11 @@ gives a unit.
 and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
-its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
+its closest view. Dense takes the best cosine, bm25-ident the best bm25 score. A unit that no view writes in full also has a lexical text, its whole text, which only bm25-ident reads.
 
 **Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders: a unit gets 0.75 / (60 + its dense rank) plus
 0.25 / (60 + its bm25-ident rank), ranks from 1, and a list gives a unit a term only when it scores it (bm25-ident scores
-only the units that share a token with the query). At weight 0.5 it is P1's equal-weight reciprocal rank fusion.
+only the units that share a token with the query). The dense weight is the retriever setting `fusion_weight`, 0.75 as shipped; at 0.5 it is P1's equal-weight reciprocal rank fusion.
 
 **Direct search.** The structured search a caller or agent uses when default matching is off or the need is unrelated to
 the query: keyword, path and typed-value search over the keys and values of the document at any depth, and reference
@@ -165,10 +165,13 @@ value is not allowed. The caller approves it for one build. Not a coercion, whic
 
 **Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) that a
 retriever emits from its adapter and document, values inlined as enums only for fields with few distinct values, the rest discoverable through list_values. Two sets: measured (P3's
-four tools) and schema (the precise tools). Surfaces such as LangChain and MCP wrap them.
+four tools: find, get, expand_ref and search_text, under the mapping's names) and schema (the precise tools: search, aggregate, get, expand, list_values and search_options). Each description says when to use the tool. The preset offers seven: the measured four, aggregate, search and list_values. Surfaces such as LangChain and MCP wrap them.
 
 **Preset.** A named agent configuration a surface offers: implicit (the context, no tools) or hybrid (the context plus
-the measured tool specs). Hybrid is the default, under the repair parser.
+seven tool specs: the four measured tools and the schema set's aggregate, search and list_values). Hybrid is the default, under the repair parser. A
+tool resolves an id loosely on pointers only: a pointer without its document names the one document of a set that has a node there, a pointer to a node that is no
+unit names the unit that holds it (the rest-of-document unit, whose id is `#` or `<document>#`, when no primary unit does), and a miss of a unit's id lists the ids the text
+search returns for the id as sent. The find and search_text tools list the rest-of-document unit too.
 
 **Surface.** Any way a caller reaches a retriever: the Python API or an integration.
 
@@ -188,7 +191,16 @@ without building. Not a store: there is no database.
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
 **Context.** What one query of a retriever returns: the document card, the ranked results assembled under the budget into
-one prompt-ready text, its token count, and each result's pointers and closed references.
+one prompt-ready text, its token count, and each result's pointers and closed references. Results are added in rank order
+until the budget is full or the result cap is reached; a document small enough to fit the budget beside its card is the
+card and the whole document, and no results. Every header and stub ends with the unit's id as a tool takes it (its pointer,
+or `<document>#<pointer>` in a set).
+
+**Rest-of-document unit.** Everything in a document outside every primary unit (a CRD's `spec.names`) as one unit, a
+pruned tree, ranked with the primary units. Its id is the document's root, `#` (`<document>#` in a set).
+
+**Query-aware card.** A block after the document card, at most 300 tokens, with the counts and value lists the query's
+words earn from the keys and closed-vocabulary values of the document. Off by default.
 
 **Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
 text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
@@ -221,7 +233,9 @@ or inlined up to a token budget.
 YAML or unquoted notation. Independent of the reference policy.
 
 **Unquoted notation.** A lossless serialisation: JSON structure with quotes left out where that is
-unambiguous. Phase 0 called it compact. Not TSCG, which is lossy.
+unambiguous. Phase 0 called it compact. Not TSCG, which is lossy. A list of two or more items opens with a `# N items`
+comment (N its full length, a pruned tree's elided items counted) and a newline, before its first item; a value that
+reads as a `# N items` comment is quoted.
 
 **Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
 reference cycle renders as `$circular`; any other revisit renders as `$seen`.
@@ -266,8 +280,8 @@ It names no unit in full and holds no component schema.
 their operation counts.
 
 **List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule
-(rank-greedy: results in rank order, each up to the per-result budget, until the list budget is spent, the rest as one-line
-stubs; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
+(rank-greedy: results in rank order, whole while they fit, a result that does not fit as its one-line stub, until the next
+stub does not fit or the result cap is reached; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
 
 **Agent task.** A task given to an agent in P3: a query needing 1 to 3 operations, answered with a plan, graded on the plan.
 

@@ -39,8 +39,15 @@ ACCOUNTS = {
 
 @pytest.fixture(scope="module")
 def accounts():
-    """The retriever with every default but the embedder."""
-    return OpenAPI30Retriever(json.dumps(ACCOUNTS), embedder=OrderEmbedder(DENSE_ORDER))
+    """The retriever with every default but the embedder and the Context's shape: a ranked list of at most ten, no whole
+    document, no rest unit (spec Behaviours 2, 3 and 4)."""
+    return OpenAPI30Retriever(
+        json.dumps(ACCOUNTS),
+        embedder=OrderEmbedder(DENSE_ORDER),
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
 
 
 def list_scores(context):
@@ -69,7 +76,14 @@ def test_query_that_shares_no_token_is_ranked_by_dense_alone(accounts):
 
 
 def test_dense_ranking_ignores_the_shared_tokens():
-    retriever = OpenAPI30Retriever(json.dumps(ACCOUNTS), embedder=OrderEmbedder(DENSE_ORDER), ranking="dense")
+    retriever = OpenAPI30Retriever(
+        json.dumps(ACCOUNTS),
+        embedder=OrderEmbedder(DENSE_ORDER),
+        ranking="dense",
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    )
     ranked = list_scores(retriever.retrieve(QUERY))
     assert [name for name, _ in ranked] == [f"GET {path}" for path in DENSE_ORDER]
     # The cosines of 0.01 to 0.05 radians.

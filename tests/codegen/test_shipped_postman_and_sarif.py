@@ -75,7 +75,9 @@ def read_id(retriever_class):
 def test_shipped_class_ranks_the_primary_units_of_its_format_offline(
     no_hosted_endpoint, retriever_class, document, units
 ):
-    context = retriever_class(json.dumps(document)).retrieve("what is listed here")
+    context = retriever_class(json.dumps(document), whole_document=False, rest_unit=False, result_cap=10).retrieve(
+        "what is listed here"
+    )
     assert {result.pointers[0] for result in context.results} == units
 
 

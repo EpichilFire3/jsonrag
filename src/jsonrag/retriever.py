@@ -15,20 +15,32 @@ from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.aggregate import Aggregation
 from jsonrag.card import write_set_card
-from jsonrag.context import TOP, Context, assemble, find_minimum
+from jsonrag.context import (
+    CARD_SEPARATOR,
+    ENTRY_SEPARATOR,
+    LIST_BUDGET,
+    Context,
+    Division,
+    Match,
+    ResultCap,
+    assemble,
+    find_minimum,
+)
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import ParsedDocument, parse
 from jsonrag.document_set import DocumentSet, Part
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.failures import Fix
-from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, read_declared
+from jsonrag.leaf_table import TOP_VALUES, LeafTable, ListedValues, SearchOptions, read_declared
 from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
-from jsonrag.matching import Index, Ranking
+from jsonrag.matching import DENSE_WEIGHT, FUSION_WEIGHTS, Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
-from jsonrag.render import Renderer, Result
+from jsonrag.provisional import Ranked
+from jsonrag.query_card import write_query_card
+from jsonrag.render import REST, REST_NAME, Renderer, Result, name_references
 from jsonrag.saved_build import (
     BuildArguments,
     SavedBuild,
@@ -44,6 +56,7 @@ from jsonrag.search_arguments import (
     read_aggregate_arguments,
     read_arguments,
 )
+from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
 from jsonrag.validation import (
@@ -55,7 +68,7 @@ from jsonrag.validation import (
     read_fixes,
     validate,
 )
-from jsonrag.views import write_views
+from jsonrag.views import write_lexical, write_views
 
 logger = logging.getLogger(__name__)
 
@@ -87,11 +100,21 @@ def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[Non
         raise refusal(f"{subject}: its nesting or a chain of its references is too deep to walk") from error
 
 
+def _write_lexical_texts(parts: Sequence[Part]) -> list[str]:
+    """The lexical text of each primary unit, in the order of the index's segments."""
+    return [write_lexical(part.renderer, pointer) for part in parts for pointer in part.primary]
+
+
 def _require_ranking(ranking: str, embedder: Embedder | None) -> None:
     if ranking not in get_args(Ranking):
         raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
     if ranking == "lexical" and embedder is not None:
         raise ValueError('embedder and ranking="lexical" cannot be given together: a lexical ranking embeds nothing')
+
+
+def _require_fusion_weight(fusion_weight: float) -> None:
+    if fusion_weight not in FUSION_WEIGHTS:
+        raise ValueError(f"fusion_weight must be one of {', '.join(map(str, FUSION_WEIGHTS))}, not {fusion_weight}")
 
 
 def _resolve_embedder(embedder: Embedder | None, ranking: Ranking) -> Embedder | None:
@@ -129,6 +152,12 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking = "hybrid",
+        fusion_weight: float = DENSE_WEIGHT,
+        result_cap: ResultCap = "until_full",
+        division: Division | None = None,
+        whole_document: bool = True,
+        rest_unit: bool = True,
+        query_card: bool = False,
         max_bytes: int = DEFAULT_CAPS.bytes,
         max_depth: int = DEFAULT_CAPS.depth,
         max_aliases: int = DEFAULT_CAPS.aliases,
@@ -160,9 +189,24 @@ class Retriever:
         reaches the caller. `cache_directory` defaults to the shared embedding cache, and
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
-        "lexical"; ValueError for `embedder` given with "lexical", before anything is built.
+        "lexical"; ValueError for `embedder` given with "lexical" and for a `fusion_weight` other than 0.5 or 0.75, before anything is built. Under "hybrid",
+        `fusion_weight` (0.5 or 0.75) is the share of the fused score that the dense order takes, the bm25-ident order
+        taking the rest: 0.5 fuses the two at equal weight. A unit that no view of the mapping writes in full is also
+        indexed by its whole text under bm25-ident, which is never embedded.
+
+        Five settings shape what a Context holds. `result_cap` is how many ranked results it takes at most, 10, 20 or 40,
+        or "until_full". Under the rank-greedy division the results are added whole in rank order, a result that does
+        not fit becomes its stub, and assembly goes on until the next stub does not fit or the cap is reached, with no
+        stub held back for the later results. `division` is "rank-greedy" or "equal-split" for a numeric cap, and by
+        default the size rule picks (equal-split above 100 primary units); equal-split divides the list budget among
+        the cap's results; "until_full" is always rank-greedy. `whole_document` makes the Context the card and the whole
+        document, when that fits the budget.
+        `rest_unit` ranks everything outside every primary unit as one more unit. `query_card` writes, after the
+        document card, the counts and value lists for the keys and closed-vocabulary values the query names, in at most
+        300 tokens and inside the budget; it is off until the tuning check keeps it.
         """
         _require_ranking(ranking, embedder)
+        _require_fusion_weight(fusion_weight)
         if max_units < 1:
             raise ValueError(f"max_units must be at least 1, not {max_units}")
         caps = Caps(bytes=max_bytes, depth=max_depth, units=max_units, aliases=max_aliases)
@@ -181,9 +225,16 @@ class Retriever:
         )
         parts, views = self._build(validated, is_set=is_set)
         card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
-        self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking)
+        self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking, has_rest=rest_unit)
+        self._set_context_settings(fusion_weight, result_cap, division, whole_document, query_card)
+        if rest_unit:
+            for part in parts:
+                if (rest := part.renderer.find_rest()) is not None:
+                    views.append((f"{REST_NAME}\n{write(rest.value, 'minified')}",))
         embedder = _resolve_embedder(embedder, ranking)
-        self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
+        self._index = Index(
+            views, embedder, _open_cache(embedder, cache_directory), lexical_texts=_write_lexical_texts(parts)
+        )
 
     def _assemble(
         self,
@@ -194,8 +245,10 @@ class Retriever:
         is_set: bool,
         budget: int | None,
         ranking: Ranking,
+        has_rest: bool,
     ) -> None:
-        """What a retriever holds besides its index and its build arguments, from its built or loaded parts."""
+        """What a retriever holds besides its index and its build arguments, from its built or loaded parts. The index
+        ranks the primary units, then the rest-of-document unit of each document that has one when `has_rest`."""
         self.skipped = skipped
         self._set = DocumentSet(parts, skipped, is_set=is_set)
         self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
@@ -207,9 +260,26 @@ class Retriever:
         self._budget = budget
         self._ranking: Ranking = ranking
         self._primary = self._set.primary
+        self._rest_ids = self._set.rest_ids if has_rest else []
+        self._ranked_ids = [*self._primary, *self._rest_ids]
         self._types = [self._set.units[pointer].type for pointer in self._primary]
         if not is_set:
             self._renderer = parts[0].renderer
+
+    def _set_context_settings(
+        self,
+        fusion_weight: float,
+        result_cap: ResultCap,
+        division: Division | None,
+        whole_document: bool,
+        query_card: bool,
+    ) -> None:
+        self._fusion_weight = fusion_weight
+        self._query_card = query_card
+        self._result_cap = result_cap
+        self._division = division
+        self._whole_document = whole_document
+        self._wholes: dict[int, tuple[Match, ...] | None] = {}
 
     def save(self, path: Path | str) -> None:
         """Writes the saved build: one zip, stored without compression, of plain parts (the layout is in
@@ -239,17 +309,23 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking | None = None,
+        fusion_weight: float = DENSE_WEIGHT,
+        result_cap: ResultCap = "until_full",
+        division: Division | None = None,
+        whole_document: bool = True,
+        query_card: bool = False,
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
-        table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
+        table or document text is derived or embedded (the lexical text of a unit that no view writes in full is read again from the saved document). The default embedder is loaded unless `embedder` is given or
         `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
-        unused; `cache_directory`, `budget` and `ranking` are the constructor's, and a `ranking` left out is the one the
-        build was made with. Raises ValueError for `embedder` given
-        with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
+        unused; `cache_directory`, `budget`, `ranking`, `fusion_weight`, `result_cap`, `division`, `whole_document` and `query_card` are the constructor's, and a
+        `ranking` left out is the one the build was made with; the rest-of-document unit is in the saved build or it is not. Raises ValueError for `embedder` given
+        with "lexical" and for a `fusion_weight` other than 0.5 or 0.75, and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
         for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
         embedder is loaded, and for a missing, unreadable or altered part."""
+        _require_fusion_weight(fusion_weight)
         if ranking is not None:
             _require_ranking(ranking, embedder)
         if ranking != "lexical":
@@ -266,8 +342,24 @@ class Retriever:
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
         retriever = cls.__new__(cls)
         retriever._arguments = saved.arguments
-        retriever._assemble(saved.parts, saved.skipped, saved.card, is_set=saved.is_set, budget=budget, ranking=ranking)
-        retriever._index = Index(saved.views, embedder, _open_cache(embedder, cache_directory), saved.vectors)
+        has_rest = len(saved.views) > sum(len(part.primary) for part in saved.parts)
+        retriever._assemble(
+            saved.parts,
+            saved.skipped,
+            saved.card,
+            is_set=saved.is_set,
+            budget=budget,
+            ranking=ranking,
+            has_rest=has_rest,
+        )
+        retriever._set_context_settings(fusion_weight, result_cap, division, whole_document, query_card)
+        retriever._index = Index(
+            saved.views,
+            embedder,
+            _open_cache(embedder, cache_directory),
+            saved.vectors,
+            _write_lexical_texts(saved.parts),
+        )
         return retriever
 
     @property
@@ -416,25 +508,107 @@ class Retriever:
         return parts, views
 
     def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context:
-        """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
-        ranking the retriever was built with. With no budget here or at construction the list is 8,000 tokens and the
-        card sits outside it; with one it caps the whole text, results that do not fit become stubs and the
-        lowest-ranked are dropped when stubs for all of them do not fit. Units of every primary type are ranked
-        together, or with `types` those of the types named only. Raises ValueError for a type that is not a primary
-        unit type of the mapping, and for a budget below the card plus the separator and the stub of the first-ranked
-        result. A type with no unit in the document ranks nothing."""
+        """The Context of the query: the card, a blank line and the ranked units in unquoted notation, by the ranking the
+        retriever was built with. A document whose whole text fits beside the card is the Context as it is (unless
+        `types` is given). Otherwise results are added in rank order up to the result cap, the primary units and the
+        rest-of-document unit ranked together. With no budget here or at construction the list is 8,000 tokens and the
+        card sits outside it; with one it caps the whole text. Under the rank-greedy division a result that does not
+        fit becomes its stub and the list ends at the first stub that does not fit; under equal-split the list budget
+        is divided among the cap's results. Units of every primary type are ranked together, or with
+        `types` those of the types named only. Raises ValueError for a type that is not a primary unit type of the
+        mapping, and for a budget below the card plus the separator and the stub of the first-ranked result. A type with
+        no unit in the document ranks nothing."""
         budget = self._budget if budget is None else budget
+        if self._whole_document and types is None and (whole := self._read_whole(budget)) is not None:
+            text = CARD_SEPARATOR.join((self.card, ENTRY_SEPARATOR.join(match.text for match in whole)))
+            return Context(text, count_tokens(text), (), whole)
         among = None
         if types is not None:
             wanted = self.adapter.mapping.require_primary(types)
             among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
-        ranked = self._index.rank(query, self._ranking, TOP, among)
+        limit = len(self._ranked_ids) if self._result_cap == "until_full" else self._result_cap
+        ranked = self._index.rank(query, self._ranking, limit, among, self._fusion_weight)
         if budget is not None and budget < (
-            minimum := find_minimum(self._set, self._card_tokens, ranked, self._primary)
+            minimum := find_minimum(self._set, self._card_tokens, ranked, self._ranked_ids)
         ):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
         size = len(self._primary) if among is None else len(among)
-        return assemble(self._set, self.card, ranked, self._primary, budget, size=size)
+        head = self._write_head(query, budget, ranked)
+        return assemble(
+            self._set,
+            head,
+            ranked,
+            self._ranked_ids,
+            budget,
+            size=size,
+            cap=self._result_cap,
+            division=self._division,
+        )
+
+    def _write_head(self, query: str, budget: int | None, ranked: Sequence[Ranked]) -> str:
+        """The document card, and after it the query-aware card when the setting is on, the query earns one and the budget
+        still holds the first result's stub beside it."""
+        block = self.write_query_card(query) if self._query_card else ""
+        if not block:
+            return self.card
+        head = CARD_SEPARATOR.join((self.card, block))
+        if budget is not None and budget < find_minimum(self._set, count_tokens(head), ranked, self._ranked_ids):
+            return self.card
+        return head
+
+    @cached_property
+    def _closed_vocabularies(self) -> dict[str, tuple[str, ...]]:
+        """The values of each closed-vocabulary key (at most TOP_VALUES, what list_values lists), declared filter keys included."""
+        options = self._set.options
+        closed = {name: tuple(values) for name, values in options.declared.items() if 0 < len(values) <= TOP_VALUES}
+        for key, distinct in options.keys.items():
+            if 0 < distinct <= TOP_VALUES:
+                closed[key] = tuple(value for value, _ in self._set.list_values(key).values)
+        return closed
+
+    def write_query_card(self, query: str) -> str:
+        """The query-aware card's block for the query, whatever the `query_card` setting: empty when the query names no key
+        and no closed-vocabulary value of the document."""
+        types = self.adapter.mapping.primary_unit_types
+        noun = types[0].replace("_", " ") if len(types) == 1 else "unit"
+        return write_query_card(
+            query,
+            self._closed_vocabularies,
+            lambda key, value: self.aggregate(filters=[{"key": key, "equals": value}]).units,
+            noun,
+        )
+
+    def _read_whole(self, budget: int | None) -> tuple[Match, ...] | None:
+        """One match for each document, its text in the product's serialisation (a set's under a `<document>#` line
+        each), when all of them fit what the budget leaves after the card and its separator, else None."""
+        room = LIST_BUDGET if budget is None else budget - self._card_tokens - count_tokens(CARD_SEPARATOR)
+        if room not in self._wholes:
+            parts = self._set.parts
+            if any(part.renderer.is_over_cap("", part.document, room) for part in parts):
+                self._wholes[room] = None
+            else:
+                texts = [write(name_references(part.renderer.name, part.document)) for part in parts]
+                if self._set.is_set:
+                    texts = [f"{part.name}#\n{text}" for part, text in zip(parts, texts, strict=True)]
+                self._wholes[room] = (
+                    tuple(
+                        Match(
+                            (self._set.compose(part, REST),),
+                            part.name,
+                            0.0,
+                            text,
+                            count_tokens(text),
+                            part.document,
+                            (),
+                            is_pruned=False,
+                            is_stub=False,
+                        )
+                        for part, text in zip(parts, texts, strict=True)
+                    )
+                    if count_tokens(ENTRY_SEPARATOR.join(texts)) <= room
+                    else None
+                )
+        return self._wholes[room]
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
@@ -542,19 +716,24 @@ class Retriever:
 
     @cached_property
     def _toolbox(self) -> Toolbox:
-        return Toolbox(self.adapter.mapping, self._set, self._index, self)
+        return Toolbox(self.adapter.mapping, self._set, self._index, self, self._rest_ids)
 
-    def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs:
+    def tool_specs(self, *, measured: bool = True, schema: bool = False) -> ToolSpecs:
         """The tool specs a surface wraps: the default preset (hybrid), the reply reader it assumes (the repair
-        parser, `jsonrag.repair.read_reply`) and the two sets, each left empty when its flag is False. The measured set
-        is P3's four tools under the mapping's names; the schema set is search, aggregate, get, expand, list_values
-        and search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
+        parser, `jsonrag.repair.read_reply`) and the tools offered. The measured set is P3's four tools under the mapping's names; the schema set is search,
+        aggregate, get, expand, list_values and search_options, whose JSON Schemas inline an enum only where the
+        document holds at most 20 values. The defaults, `measured=True, schema=False`, are the preset: its seven tools
+        are the four, in `.measured`, and search, aggregate and list_values, in `.schema`. Only `schema=True` puts all
+        six of the schema set in `.schema` (ten tools with the measured four), and `measured=False` leaves `.measured`
+        empty (with both flags False, nothing is offered).
+        Each description says when to use the tool."""
         return self._toolbox.specs(measured=measured, schema=schema)
 
     def call_tool(
-        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = True
+        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = False
     ) -> ToolAnswer:
         """The answer to one call of an enabled tool, its arguments as JSON text or a dictionary. An error is an answer
         with `is_error` set, never an exception: the measured tools' behind `Error: `, a schema tool's as the method it
-        calls words it."""
+        calls words it. `measured` and `schema` are as in `tool_specs`: the defaults enable the preset's seven tools, and a
+        call of get, expand or search_options needs `schema=True`."""
         return self._toolbox.call(name, arguments, measured=measured, schema=schema)

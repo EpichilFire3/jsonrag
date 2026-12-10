@@ -54,7 +54,16 @@ def test_defaults_give_the_measured_set_alone():
 
 def test_defaults_on_a_built_retriever_give_its_measured_tools(pets):
     tools = retriever_tools(pets)
-    assert sorted(tool.name for tool in tools) == ["expand_ref", "find_operations", "get_operation", "search_text"]
+    # The preset's seven: the measured four, and search, aggregate and list_values.
+    assert sorted(tool.name for tool in tools) == [
+        "aggregate",
+        "expand_ref",
+        "find_operations",
+        "get_operation",
+        "list_values",
+        "search",
+        "search_text",
+    ]
 
 
 def test_model_is_offered_the_tools_the_retriever_declares():
@@ -140,7 +149,7 @@ def test_error_answer_of_an_async_call_is_an_error_message():
     ],
 )
 def test_call_the_built_retriever_cannot_answer_is_its_own_error_text(pets, name, arguments):
-    own = pets.call_tool(name, arguments)
+    own = pets.call_tool(name, arguments, schema=True)
     message = call(retriever_tools(pets, schema=True), name, arguments)
     assert (message.content, message.status) == (own.text, "error")
 

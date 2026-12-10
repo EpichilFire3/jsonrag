@@ -65,6 +65,9 @@ PLAN_PROMPT = (
 # Neither demo needs this metaschema, so a run without it succeeds and a download would ask for it.
 SWAGGER_2_METASCHEMA = "http://swagger.io/v2/schema.json"
 
+# The schema tools of the preset, offered beside the measured four without the schema flag.
+PRESET_SCHEMA = ["aggregate", "list_values", "search"]
+
 
 class Demo(NamedTuple):
     script: str
@@ -146,12 +149,14 @@ def test_demo_gives_the_named_model_the_hint_the_context_and_the_tools(run_demo,
     system, human = received
     context, task = human.text.rsplit("\n\nTask: ", 1)
     own = retriever_class(json.dumps(demo.document)).tool_specs(schema=False).measured
+    # The preset's seven: the mapping's four measured tools, and search, aggregate and list_values.
+    preset = sorted([*(spec.name for spec in own), *PRESET_SCHEMA])
     assert (
         system.text.endswith("You have tools to look up other parts."),
         held in context,
         task.strip() != "",
         list_offered_names(ran.model),
-    ) == (True, True, True, [sorted(spec.name for spec in own)])
+    ) == (True, True, True, [preset])
 
 
 @pytest.mark.parametrize(
@@ -202,7 +207,11 @@ def test_stripe_demo_prints_the_label_of_a_reply_without_a_plan(run_demo):
 @pytest.mark.parametrize(
     ("flags", "offered"),
     [
-        pytest.param([], ["expand_ref", "find_operations", "get_operation", "search_text"], id="measured-set-alone"),
+        pytest.param(
+            [],
+            ["aggregate", "expand_ref", "find_operations", "get_operation", "list_values", "search", "search_text"],
+            id="measured-set-alone",
+        ),
         pytest.param(
             ["--schema"],
             [

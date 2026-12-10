@@ -91,7 +91,9 @@ def test_get_returns_the_node_with_its_references_inlined(warehouse, pointer, va
 
 
 def test_operation_text_begins_with_the_method_and_path(warehouse):
-    assert warehouse.get(ADD_CRATE).text.split("\n")[0] == "POST /shelves/{shelfId}"
+    # The header also carries the unit's id, where on the line is not fixed (spec Behaviour 1).
+    header = warehouse.get(ADD_CRATE).text.split("\n")[0]
+    assert (header.startswith("POST /shelves/{shelfId}"), ADD_CRATE in header) == (True, True)
 
 
 def test_operation_render_copies_in_the_path_level_parameters_alone(warehouse):

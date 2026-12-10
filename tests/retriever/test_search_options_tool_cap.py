@@ -33,6 +33,6 @@ def describe(tags, formats):
     ],
 )
 def test_answer_keeps_to_the_cap_and_names_the_sorts(document):
-    text, is_error = OpenAPI30Retriever(json.dumps(document)).call_tool("search_options", {})
+    text, is_error = OpenAPI30Retriever(json.dumps(document)).call_tool("search_options", {}, schema=True)
     missing = [sort for sort in ("relevance", "document", "name") if sort not in text]
     assert (count(text) <= 4000, missing, is_error) == (True, [], False)
