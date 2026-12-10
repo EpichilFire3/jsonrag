@@ -19,6 +19,8 @@ FORMATS = [f"format{number:02d}" for number in range(40)]
 
 MEASURED = ["expand_ref", "find_operations", "get_operation", "search_text"]
 SCHEMA = ["aggregate", "expand", "get", "list_values", "search", "search_options"]
+# The preset's seven tools are the measured four and these three of the schema set.
+PRESET_SCHEMA = ["aggregate", "list_values", "search"]
 
 
 def build(tags=1, formats=1, notes=0):
@@ -85,9 +87,9 @@ def test_specs_name_the_hybrid_preset_and_the_repair_parser(items):
 @pytest.mark.parametrize(
     ("flags", "measured", "schema"),
     [
-        pytest.param({}, MEASURED, SCHEMA, id="both-by-default"),
-        pytest.param({"schema": False}, MEASURED, [], id="measured"),
-        pytest.param({"measured": False}, [], SCHEMA, id="schema"),
+        pytest.param({"schema": True}, MEASURED, SCHEMA, id="both"),
+        pytest.param({"schema": False}, MEASURED, PRESET_SCHEMA, id="measured"),
+        pytest.param({"measured": False, "schema": True}, [], SCHEMA, id="schema"),
         pytest.param({"measured": False, "schema": False}, [], [], id="neither"),
     ],
 )
@@ -105,10 +107,31 @@ def test_spec_has_three_fields():
 
 @pytest.mark.parametrize("name", [*MEASURED, *SCHEMA])
 def test_every_spec_describes_an_object_of_arguments(items, name):
-    specs = items.tool_specs()
+    specs = items.tool_specs(schema=True)
     (spec,) = [spec for spec in (*specs.measured, *specs.schema) if spec.name == name]
     Draft202012Validator.check_schema(spec.parameters)
     assert (spec.parameters["type"], spec.description.strip() != "") == ("object", True)
+
+
+def find_preset_spec(items, name):
+    """The spec of one of the preset's seven tools."""
+    specs = items.tool_specs(schema=False)
+    (spec,) = [spec for spec in (*specs.measured, *specs.schema) if spec.name == name]
+    return spec
+
+
+@pytest.mark.parametrize("name", [*MEASURED, *PRESET_SCHEMA])
+def test_preset_tool_description_says_when_to_use_the_tool(items, name):
+    # Spec item 9: "Each tool description says when to use the tool."
+    description = find_preset_spec(items, name).description.lower()
+    assert (len(description) > len(name), "when" in description or "use" in description) == (True, True), description
+
+
+def test_aggregate_description_says_it_counts_over_all_of_the_document_where_a_context_holds_only_part(items):
+    # Spec item 9's example: "a Context holds only part of the document and aggregate counts over all of it".
+    description = find_preset_spec(items, "aggregate").description.lower()
+    stated = {word: word in description for word in ("context", "part", "count", "all")}
+    assert stated == {"context": True, "part": True, "count": True, "all": True}, description
 
 
 @pytest.mark.parametrize(
@@ -130,7 +153,7 @@ def test_every_spec_describes_an_object_of_arguments(items, name):
     ],
 )
 def test_tool_takes_the_arguments_of_what_it_calls(items, name, arguments):
-    specs = items.tool_specs()
+    specs = items.tool_specs(schema=True)
     (spec,) = [spec for spec in (*specs.measured, *specs.schema) if spec.name == name]
     assert set(spec.parameters.get("properties", {})) == arguments
 
@@ -143,7 +166,7 @@ def test_tool_takes_the_arguments_of_what_it_calls(items, name, arguments):
     ],
 )
 def test_tag_values_are_inlined_only_up_to_20(tags, enums):
-    specs = build(tags=tags).tool_specs(measured=False)
+    specs = build(tags=tags).tool_specs(measured=False, schema=True)
     assert list_enums_holding(specs, TAGS) == enums
 
 
@@ -156,12 +179,12 @@ def test_tag_values_are_inlined_only_up_to_20(tags, enums):
 )
 def test_payload_formats_are_inlined_only_up_to_20_datatypes(formats, inlined):
     # The payload vocabulary is the formats and `string`.
-    enums = list_enums(build(formats=formats).tool_specs(measured=False))
+    enums = list_enums(build(formats=formats).tool_specs(measured=False, schema=True))
     assert sorted(frozenset().union(*enums) & set(FORMATS)) == inlined
 
 
 def test_methods_inlined_are_the_ones_the_document_holds(items):
-    enums = list_enums_holding(items.tool_specs(measured=False), ["GET", "POST", "PUT", "PATCH", "DELETE"])
+    enums = list_enums_holding(items.tool_specs(measured=False, schema=True), ["GET", "POST", "PUT", "PATCH", "DELETE"])
     assert enums == {frozenset({"GET", "POST"})}
 
 

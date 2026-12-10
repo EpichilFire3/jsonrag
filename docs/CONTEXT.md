@@ -121,11 +121,11 @@ gives a unit.
 and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
-its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
+its closest view. Dense takes the best cosine, bm25-ident the best bm25 score. A unit that no view writes in full also has a lexical text, its whole text, which only bm25-ident reads.
 
 **Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders: a unit gets 0.75 / (60 + its dense rank) plus
 0.25 / (60 + its bm25-ident rank), ranks from 1, and a list gives a unit a term only when it scores it (bm25-ident scores
-only the units that share a token with the query). At weight 0.5 it is P1's equal-weight reciprocal rank fusion.
+only the units that share a token with the query). The dense weight is the retriever setting `fusion_weight`, 0.75 as shipped; at 0.5 it is P1's equal-weight reciprocal rank fusion.
 
 **Direct search.** The structured search a caller or agent uses when default matching is off or the need is unrelated to
 the query: keyword, path and typed-value search over the keys and values of the document at any depth, and reference
@@ -165,10 +165,13 @@ value is not allowed. The caller approves it for one build. Not a coercion, whic
 
 **Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) that a
 retriever emits from its adapter and document, values inlined as enums only for fields with few distinct values, the rest discoverable through list_values. Two sets: measured (P3's
-four tools) and schema (the precise tools). Surfaces such as LangChain and MCP wrap them.
+four tools: find, get, expand_ref and search_text, under the mapping's names) and schema (the precise tools: search, aggregate, get, expand, list_values and search_options). Each description says when to use the tool. The preset offers seven: the measured four, aggregate, search and list_values. Surfaces such as LangChain and MCP wrap them.
 
 **Preset.** A named agent configuration a surface offers: implicit (the context, no tools) or hybrid (the context plus
-the measured tool specs). Hybrid is the default, under the repair parser.
+seven tool specs: the four measured tools and the schema set's aggregate, search and list_values). Hybrid is the default, under the repair parser. A
+tool resolves an id loosely on pointers only: a pointer without its document names the one document of a set that has a node there, a pointer to a node that is no
+unit names the unit that holds it (the rest-of-document unit, whose id is `#` or `<document>#`, when no primary unit does), and a miss of a unit's id lists the ids the text
+search returns for the id as sent. The find and search_text tools list the rest-of-document unit too.
 
 **Surface.** Any way a caller reaches a retriever: the Python API or an integration.
 

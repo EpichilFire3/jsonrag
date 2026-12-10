@@ -230,7 +230,10 @@ def test_loaded_retriever_of_a_document_given_alone_has_skipped_nothing(pets):
         pytest.param("list_values", {"key": "plural"}, "widgets", id="list_values"),
         pytest.param("tool_specs", {}, "search_options", id="tool_specs"),
         pytest.param(
-            "call_tool", {"name": "get", "arguments": {"pointer": GADGET_SIZE}}, "The size of the gadget.", id="tool"
+            "call_tool",
+            {"name": "get", "arguments": {"pointer": GADGET_SIZE}, "schema": True},
+            "The size of the gadget.",
+            id="tool",
         ),
     ],
 )

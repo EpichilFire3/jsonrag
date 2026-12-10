@@ -147,7 +147,7 @@ def test_answer_that_reads_like_an_error_is_not_flagged():
     ],
 )
 def test_call_the_built_retriever_cannot_answer_is_its_own_error_text(pets, name, arguments):
-    own = pets.call_tool(name, arguments)
+    own = pets.call_tool(name, arguments, schema=True)
     result = call(build_server(pets, schema_tools=True), name, arguments)
     assert read_answer(result) == (own.text, True)
 

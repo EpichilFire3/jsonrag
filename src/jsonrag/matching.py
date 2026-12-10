@@ -24,6 +24,7 @@ from jsonrag.provisional import Ranked
 logger = logging.getLogger(__name__)
 
 Ranking = Literal["hybrid", "dense", "lexical"]
+FUSION_WEIGHTS = (0.5, 0.75)  # the dense weights a retriever takes
 RRF_CONSTANT = 60  # P1's
 DENSE_WEIGHT = 0.75  # of the fused score; the bm25-ident ranking takes the rest
 QUERIES_KEPT = 256  # distinct queries whose vectors an Index keeps in memory
@@ -82,11 +83,14 @@ class Index:
         embedder: Embedder | None,
         cache: EmbeddingCache | None,
         vectors: Vectors | None = None,
+        lexical_texts: Sequence[str] = (),
     ) -> None:
         """`views` holds the texts of each segment. Vectors come through the cache, so only the texts it lacks reach
         the embedder; with no cache every text does. `vectors` are the normalised ones of an earlier Index over the
         same views (`self.vectors`): nothing is embedded then. With no embedder the index is lexical only: no text
-        and no query is embedded, and `score_dense` refuses."""
+        and no query is embedded, and `score_dense` refuses. `lexical_texts` holds, for the first segments, one more
+        text each ("" for none) that only the bm25-ident index reads: it is never embedded, so a segment whose views
+        leave out its values can still be found by them without a new text to embed."""
         self.views = views
         self.embedder = embedder
         self._cache = cache
@@ -106,8 +110,10 @@ class Index:
         elif embedder is not None and vectors is not None:
             self.vectors = vectors
         started = time.perf_counter()
+        extra = [(segment, text) for segment, text in enumerate(lexical_texts) if text]
+        self._lexical_owner = np.concatenate([self._owner, np.array([segment for segment, _ in extra], dtype=np.intp)])
         self._lexical = bm25s.BM25()
-        self._lexical.index([split_words(text) for text in texts], show_progress=False)
+        self._lexical.index([split_words(text) for text in [*texts, *(text for _, text in extra)]], show_progress=False)
         logger.debug("indexed %d view texts in bm25-ident in %.2f s", len(texts), time.perf_counter() - started)
 
     def _embed(self, embedder: Embedder, texts: Sequence[str]) -> Vectors:
@@ -147,9 +153,9 @@ class Index:
                 self._queries.popitem(last=False)
         return vector
 
-    def _take_best_view(self, view_scores: NDArray[np.floating]) -> Scores:
+    def _take_best_view(self, view_scores: NDArray[np.floating], owner: NDArray[np.intp]) -> Scores:
         best = np.full(self._count, -np.inf)
-        np.maximum.at(best, self._owner, view_scores)
+        np.maximum.at(best, owner, view_scores)
         return best
 
     def score_dense(self, query: str) -> Scores:
@@ -157,18 +163,27 @@ class Index:
         if not self._count:
             return np.zeros(0)
         vector = self._embed_query(query)
-        return self._take_best_view(self.vectors @ (vector / np.linalg.norm(vector)))
+        return self._take_best_view(self.vectors @ (vector / np.linalg.norm(vector)), self._owner)
 
     def score_lexical(self, query: str) -> Scores:
-        """Each segment's best view's bm25 score; 0 for a segment that shares no token with the query."""
+        """Each segment's best text's bm25 score, its lexical text included; 0 for a segment that shares no token with
+        the query."""
         if not self._count:
             return np.zeros(0)
         tokens = split_identifiers(query)
-        return self._take_best_view(self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._owner)))
+        scores = self._lexical.get_scores(tokens) if tokens else np.zeros(len(self._lexical_owner))
+        return self._take_best_view(scores, self._lexical_owner)
 
-    def rank(self, query: str, ranking: Ranking, limit: int, among: Sequence[int] | None = None) -> list[Ranked]:
+    def rank(
+        self,
+        query: str,
+        ranking: Ranking,
+        limit: int,
+        among: Sequence[int] | None = None,
+        weight: float = DENSE_WEIGHT,
+    ) -> list[Ranked]:
         """The first `limit` segments, best first, with the rank score: the cosine under `dense`, the fused score under
-        `hybrid`, the bm25 score under `lexical`, which lists no segment that shares no token with the query. With
+        `hybrid` (the dense order at `weight`), the bm25 score under `lexical`, which lists no segment that shares no token with the query. With
         `among`, the positions of the segments to rank, they alone are ranked, ranks and fusion included."""
         if not self._count:
             return []
@@ -179,6 +194,6 @@ class Index:
         else:
             scores = self.score_dense(query)[positions]
             if ranking == "hybrid":
-                scores = fuse(scores, self.score_lexical(query)[positions])
+                scores = fuse(scores, self.score_lexical(query)[positions], weight)
             order = order_best_first(scores)
         return [Ranked(int(positions[place]), float(scores[place])) for place in order[:limit]]

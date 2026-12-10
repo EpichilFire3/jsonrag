@@ -181,11 +181,16 @@ class DocumentSet:
 
     def is_resolved(self, pointer: str) -> bool:
         part, local = self.read_id(pointer)
-        try:
-            pointers.resolve(part.document, local)
-        except LookupError:
-            return False
-        return True
+        return pointers.has_node(part.document, local)
+
+    def resolve_bare(self, text: str) -> str | None:
+        """The id of the node a pointer written without its document names in a set, when exactly one document has a
+        node at it; None when none or several do, and for a pointer of a document alone."""
+        pointer = pointers.read_pointer(text)
+        if not self.is_set or not pointer.startswith("/"):
+            return None
+        holders = [part for part in self.parts if pointers.has_node(part.document, pointer)]
+        return self.compose(holders[0], pointer) if len(holders) == 1 else None
 
     def _searcher(self, part: Part) -> Searcher:
         if part.name not in self._searchers:

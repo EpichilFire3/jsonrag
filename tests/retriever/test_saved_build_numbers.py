@@ -77,8 +77,8 @@ def list_calls(query, unit, node):
         ("tool_specs", {}),
         ("call_tool", {"name": "search", "arguments": FROM_ONE}),
         ("call_tool", {"name": "aggregate", "arguments": MEDIAN}),
-        ("call_tool", {"name": "get", "arguments": {"pointer": unit}}),
-        ("call_tool", {"name": "expand", "arguments": {"pointer": unit}}),
+        ("call_tool", {"name": "get", "arguments": {"pointer": unit}, "schema": True}),
+        ("call_tool", {"name": "expand", "arguments": {"pointer": unit}, "schema": True}),
         ("call_tool", {"name": "list_values", "arguments": {"key": "maximum"}}),
     ]
 
