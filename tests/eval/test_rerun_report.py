@@ -31,7 +31,6 @@ from jsonrag_eval.rerun_run import KeyFix
 from jsonrag_eval.rerun_sweep import Check
 from jsonrag_eval.slice_run import Draw
 
-
 # The win rule (Behaviour 29).
 
 
