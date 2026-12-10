@@ -87,7 +87,7 @@ def check_query_card(sweeper: Sweeper, questions: Iterable[SplitQuestion], root:
         except BudgetRefused:
             continue
         before, after = score_context(question.gold, without), score_context(question.gold, within)
-        pushed_out += bool(before and after and before.every_field and not after.every_field)
+        pushed_out += bool(before and after and after.fraction < before.fraction)
     return QueryCardCheck(counting_listing=counting_listing, held=held, questions=total, pushed_out=pushed_out)
 
 

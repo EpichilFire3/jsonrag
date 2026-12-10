@@ -29,7 +29,7 @@ from jsonrag.document import ParsedDocument, parse
 from jsonrag.document_set import DocumentSet, Part
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.failures import Fix
-from jsonrag.leaf_table import LeafTable, ListedValues, SearchOptions, read_declared
+from jsonrag.leaf_table import TOP_VALUES, LeafTable, ListedValues, SearchOptions, read_declared
 from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
@@ -37,7 +37,7 @@ from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Ranked
-from jsonrag.query_card import CLOSED_MAX, write_query_card
+from jsonrag.query_card import write_query_card
 from jsonrag.render import REST_NAME, Renderer, Result, name_references
 from jsonrag.saved_build import (
     BuildArguments,
@@ -520,11 +520,11 @@ class Retriever:
 
     @cached_property
     def _closed_vocabularies(self) -> dict[str, tuple[str, ...]]:
-        """The values of each closed-vocabulary key (at most CLOSED_MAX), declared filter keys included."""
+        """The values of each closed-vocabulary key (at most TOP_VALUES, what list_values lists), declared filter keys included."""
         options = self._set.options
-        closed = {name: tuple(values) for name, values in options.declared.items() if 0 < len(values) <= CLOSED_MAX}
+        closed = {name: tuple(values) for name, values in options.declared.items() if 0 < len(values) <= TOP_VALUES}
         for key, distinct in options.keys.items():
-            if 0 < distinct <= CLOSED_MAX:
+            if 0 < distinct <= TOP_VALUES:
                 closed[key] = tuple(value for value, _ in self._set.list_values(key).values)
         return closed
 

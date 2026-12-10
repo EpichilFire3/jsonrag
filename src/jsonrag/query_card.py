@@ -8,7 +8,6 @@ from jsonrag.matching import split_words
 from jsonrag.tokens import count_tokens
 
 MAX_TOKENS = 300
-CLOSED_MAX = 20  # distinct values up to which a key is a closed vocabulary: the most list_values lists
 _WORDS = re.compile(r"\w+").findall
 
 
