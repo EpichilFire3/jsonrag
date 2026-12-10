@@ -36,6 +36,8 @@ from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
+from jsonrag.provisional import Ranked
+from jsonrag.query_card import CLOSED_MAX, write_query_card
 from jsonrag.render import REST_NAME, Renderer, Result, name_references
 from jsonrag.saved_build import (
     BuildArguments,
@@ -142,6 +144,7 @@ class Retriever:
         division: Division | None = None,
         whole_document: bool = True,
         rest_unit: bool = True,
+        query_card: bool = False,
         max_bytes: int = DEFAULT_CAPS.bytes,
         max_depth: int = DEFAULT_CAPS.depth,
         max_aliases: int = DEFAULT_CAPS.aliases,
@@ -179,7 +182,9 @@ class Retriever:
         or "until_full": results are added until the budget is full. `division` is "rank-greedy" or "equal-split" for a
         numeric cap, and by default the size rule picks (equal-split above 100 primary units); "until_full" is always
         rank-greedy. `whole_document` makes the Context the card and the whole document, when that fits the budget.
-        `rest_unit` ranks everything outside every primary unit as one more unit.
+        `rest_unit` ranks everything outside every primary unit as one more unit. `query_card` writes, after the
+        document card, the counts and value lists for the keys and closed-vocabulary values the query names, in at most
+        300 tokens and inside the budget; it is off until the tuning check keeps it.
         """
         _require_ranking(ranking, embedder)
         if max_units < 1:
@@ -201,7 +206,7 @@ class Retriever:
         parts, views = self._build(validated, is_set=is_set)
         card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
         self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking, has_rest=rest_unit)
-        self._set_context_settings(result_cap, division, whole_document)
+        self._set_context_settings(result_cap, division, whole_document, query_card)
         if rest_unit:
             views += [self._write_rest_view(part) for part in parts if part.renderer.find_rest() is not None]
         embedder = _resolve_embedder(embedder, ranking)
@@ -236,7 +241,10 @@ class Retriever:
         if not is_set:
             self._renderer = parts[0].renderer
 
-    def _set_context_settings(self, result_cap: ResultCap, division: Division | None, whole_document: bool) -> None:
+    def _set_context_settings(
+        self, result_cap: ResultCap, division: Division | None, whole_document: bool, query_card: bool
+    ) -> None:
+        self._query_card = query_card
         self._result_cap = result_cap
         self._division = division
         self._whole_document = whole_document
@@ -279,12 +287,13 @@ class Retriever:
         result_cap: ResultCap = "until_full",
         division: Division | None = None,
         whole_document: bool = True,
+        query_card: bool = False,
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
         table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
         `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
-        unused; `cache_directory`, `budget`, `ranking`, `result_cap`, `division` and `whole_document` are the constructor's, and a
+        unused; `cache_directory`, `budget`, `ranking`, `result_cap`, `division`, `whole_document` and `query_card` are the constructor's, and a
         `ranking` left out is the one the build was made with; the rest-of-document unit is in the saved build or it is not. Raises ValueError for `embedder` given
         with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
@@ -316,7 +325,7 @@ class Retriever:
             ranking=ranking,
             has_rest=has_rest,
         )
-        retriever._set_context_settings(result_cap, division, whole_document)
+        retriever._set_context_settings(result_cap, division, whole_document, query_card)
         retriever._index = Index(saved.views, embedder, _open_cache(embedder, cache_directory), saved.vectors)
         return retriever
 
@@ -490,15 +499,47 @@ class Retriever:
         ):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
         size = len(self._primary) if among is None else len(among)
+        head = self._write_head(query, budget, ranked)
         return assemble(
             self._set,
-            self.card,
+            head,
             ranked,
             self._ranked_ids,
             budget,
             size=size,
             cap=self._result_cap,
             division=self._division,
+        )
+
+    def _write_head(self, query: str, budget: int | None, ranked: Sequence[Ranked]) -> str:
+        """The document card, and after it the query-aware card when the setting is on, the query earns one and the budget
+        still holds the first result's stub beside it."""
+        block = self._write_query_card(query) if self._query_card else ""
+        if not block:
+            return self.card
+        head = CARD_SEPARATOR.join((self.card, block))
+        if budget is not None and budget < find_minimum(self._set, count_tokens(head), ranked, self._ranked_ids):
+            return self.card
+        return head
+
+    @cached_property
+    def _closed_vocabularies(self) -> dict[str, tuple[str, ...]]:
+        """The values of each closed-vocabulary key (at most CLOSED_MAX), declared filter keys included."""
+        options = self._set.options
+        closed = {name: tuple(values) for name, values in options.declared.items() if 0 < len(values) <= CLOSED_MAX}
+        for key, distinct in options.keys.items():
+            if 0 < distinct <= CLOSED_MAX:
+                closed[key] = tuple(value for value, _ in self._set.list_values(key).values)
+        return closed
+
+    def _write_query_card(self, query: str) -> str:
+        types = self.adapter.mapping.primary_unit_types
+        noun = types[0].replace("_", " ") if len(types) == 1 else "unit"
+        return write_query_card(
+            query,
+            self._closed_vocabularies,
+            lambda key, value: self.aggregate(filters=[{"key": key, "equals": value}]).units,
+            noun,
         )
 
     def _read_whole(self, budget: int | None) -> str | None:
