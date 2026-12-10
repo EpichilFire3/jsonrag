@@ -44,14 +44,14 @@ def relative(target: Path, start: Path) -> str:
     return Path(os.path.relpath(target, start)).as_posix()
 
 
-def readme_block(result: Headline, report: str, chart: str) -> str:
+def readme_block(result: Headline, report: str, chart: str, arms: Sequence[Arm] = HEADLINE_ARMS) -> str:
     """The README's headline between its markers: the chart and the table beneath it, each linking to the report's
     headline. Only the formats on the chart appear, and nothing here names a loss."""
     link = f"{report}#headline"
     lines = [BLOCK_START, "## Final comparison", ""]
     if result.bars:
         lines += [f"[![Right-answer rate where structure matters, by format]({chart})]({link})", ""]
-        lines += table(headline_header(), headline_rows(result, link))
+        lines += table(headline_header(arms), headline_rows(result, link, arms))
     lines += [f"The full report is [here]({report}).", BLOCK_END]
     return "\n".join(lines) + "\n"
 

@@ -12,11 +12,13 @@ when jsonrag tuned with tools beats standard tuned, by the script grade averaged
 
 import argparse
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from jsonrag.contracts import Frozen
+from jsonrag_eval import report_pages
+from jsonrag_eval.query_card_check import QueryCardCheck
 from jsonrag_eval.question_sets import KINDS
 from jsonrag_eval.report_charts import ARM_LABELS, bar_chart, pct
 from jsonrag_eval.report_pages import add_index_row, apply_block, headline_header, headline_rows, relative, table
@@ -50,14 +52,6 @@ RIVALS: tuple[Arm, ...] = ("standard-tuned", "standard-default", "jq-agent", "wh
 WINS_NEEDED = 3
 TITLE = "Right-answer rate by format (script grade, mean of two models)"
 REFUSED = "refused build"
-
-
-class CardCheck(Frozen):
-    """The query-aware card check's result as FCR-01 records it: the two shares and whether the card ships."""
-
-    holds: float
-    pushes_out: float
-    passes: bool
 
 
 def split_three(rows: Sequence[Row], run_zero: set[str]) -> list[tuple[str, list[Row]]]:
@@ -148,7 +142,7 @@ def write_report(
     findings: str,
     checks: tuple[Check | None, Check | None],
     recalls: tuple[Sequence[Recall], Sequence[Recall]],
-    card: CardCheck | None,
+    card: QueryCardCheck | None,
     fixes: Sequence[KeyFix],
     changes: Sequence[Change],
     bonus: tuple[Bonus | None, Sequence[Row]],
@@ -178,8 +172,8 @@ def write_report(
     lines += (
         [
             (
-                f"The block holds the gold count or list on {pct(card.holds)} of counting and listing questions and pushes a gold "
-                f"part out on {pct(card.pushes_out)} of tuning questions: the card {'ships' if card.passes else 'is off in every column'}."
+                f"The block holds the gold count or list on {pct(card.held_share)} of counting and listing questions and pushes a "
+                f"gold part out on {pct(card.pushed_share)} of tuning questions: the card {'ships' if card.passed else 'is off in every column'}."
             ),
             "",
         ]
@@ -253,14 +247,8 @@ def write_report(
     return "\n".join(lines)
 
 
-def readme_block(result: Headline, report: str, chart: str) -> str:
-    """The README headline: the winning formats' chart and table, each linking to the report."""
-    link = f"{report}#headline"
-    lines = ["<!-- final-comparison:start -->", "## Final comparison", ""]
-    lines += [f"[![{TITLE}]({chart})]({link})", ""]
-    lines += table(headline_header(HEADLINE_ARMS), headline_rows(result, link, HEADLINE_ARMS))
-    lines += [f"The full report is [here]({report}).", "<!-- final-comparison:end -->"]
-    return "\n".join(lines) + "\n"
+# The README block is the shared one, charting this run's three bars.
+readme_block = partial(report_pages.readme_block, arms=HEADLINE_ARMS)
 
 
 def summary_page(result: Headline, report: str) -> str:
@@ -330,7 +318,7 @@ def main(argv: list[str] | None = None) -> None:
             _read(recalls, arguments.tune / "recall.json") or [],
             _read(recalls, arguments.held_out_sweep / "recall.json") or [],
         ),
-        _read(TypeAdapter(CardCheck), arguments.card_check) if arguments.card_check else None,
+        _read(TypeAdapter(QueryCardCheck), arguments.card_check) if arguments.card_check else None,
         fixes,
         (_read(TypeAdapter(list[Change]), arguments.changes) or []) if arguments.changes else [],
         (

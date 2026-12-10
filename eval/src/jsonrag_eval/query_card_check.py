@@ -102,12 +102,11 @@ def main(argv: list[str] | None = None) -> None:
     sweeper = Sweeper(arguments.root, Classes(Path(tempfile.mkdtemp())), default_embedder(), arguments.cache)
     tuning = [question for question in records.questions if question.split == "tuning"]
     result = check_query_card(sweeper, tuning, arguments.root)
-    arguments.output.write_text(
-        result.model_dump_json(indent=1) + f"\n# held {result.held_share:.3f} (at least {MINIMUM_HELD}), "
-        f"pushed out {result.pushed_share:.3f} (at most {MAXIMUM_PUSHED}): {'pass' if result.passed else 'fail'}\n",
-        encoding="utf-8",
+    arguments.output.write_text(result.model_dump_json(indent=1) + "\n", encoding="utf-8")
+    print(
+        f"held {result.held_share:.3f} (at least {MINIMUM_HELD}), pushed out {result.pushed_share:.3f} "
+        f"(at most {MAXIMUM_PUSHED}): {'pass' if result.passed else 'fail'}"
     )
-    print(result.model_dump_json(), "pass" if result.passed else "fail")
 
 
 if __name__ == "__main__":
