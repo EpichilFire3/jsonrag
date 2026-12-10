@@ -34,7 +34,10 @@ COLLECTION = {
 @pytest.fixture(scope="module")
 def shop():
     mapping = json.loads((MAPPINGS / "postman_2_1.json").read_text(encoding="utf-8"))
-    return bind("ShopRetriever", PERMISSIVE, mapping)(json.dumps(COLLECTION))
+    # A ranked list of at most ten, no whole document and no rest unit, so retrieve gives the request items' renders.
+    return bind("ShopRetriever", PERMISSIVE, mapping)(
+        json.dumps(COLLECTION), whole_document=False, rest_unit=False, result_cap=10
+    )
 
 
 def test_string_request_keeps_its_url_in_get_and_retrieve_while_an_object_request_takes_the_collection_auth(shop):

@@ -9,7 +9,16 @@ The rank scores are checked in test_hybrid_scores.py and the pruned result in te
 import json
 
 import pytest
-from matching_fixtures import OrderEmbedder, count, find_pointer, hello, list_original_ids, read
+from matching_fixtures import (
+    OrderEmbedder,
+    count,
+    expect_render,
+    find_pointer,
+    hello,
+    list_original_ids,
+    read,
+    read_render,
+)
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever
 from p3_agent.lists import format_stub, render_default
@@ -40,19 +49,23 @@ WEBHOOKS_ONLY = {
     "info": {"title": "Pet events", "version": "1.0.0"},
     "webhooks": {"newPet": {"post": {"responses": {"200": {"description": "Received."}}}}},
 }
+# The ranked-list shape these cases were written for: a numeric cap of ten, no whole document, no rest unit (spec
+# Behaviours 2, 3 and 4 make each a setting).
+RANKED_LIST = {"result_cap": 10, "whole_document": False, "rest_unit": False}
+PET_POINTERS = [find_pointer("/pets/{petId}"), find_pointer("/files")]
 
 
 @pytest.fixture(scope="module")
 def pets():
     """The Context that ranks the pet first and the files second: every operation of a document with under ten."""
-    retriever = OpenAPI30Retriever(json.dumps(PETS), embedder=OrderEmbedder(["/pets/{petId}", "/files"]))
+    retriever = OpenAPI30Retriever(json.dumps(PETS), embedder=OrderEmbedder(["/pets/{petId}", "/files"]), **RANKED_LIST)
     return retriever.retrieve("read a pet")
 
 
 @pytest.fixture(scope="module")
 def long_retriever():
     embedder = OrderEmbedder(["/first", "/second", "/third"])
-    return OpenAPI30Retriever(json.dumps(LONG), embedder=embedder, ranking="dense")
+    return OpenAPI30Retriever(json.dumps(LONG), embedder=embedder, ranking="dense", **RANKED_LIST)
 
 
 def test_results_are_identified_by_pointer_and_display_name_in_rank_order(pets):
@@ -65,9 +78,12 @@ def test_results_are_identified_by_pointer_and_display_name_in_rank_order(pets):
 def test_result_holds_its_default_render_and_its_token_count(pets, build_original_graph):
     graph = build_original_graph(PETS)
     originals = [render_default(graph, operation) for operation in list_original_ids(["/pets/{petId}", "/files"])]
-    assert [(result.text, result.tokens) for result in pets.results] == [
-        (original.text, count(original.text)) for original in originals
-    ]
+    # The header carries the unit's id (spec Behaviour 1); the token count is that of the text written.
+    assert [
+        (read_render(result.text, original.text, pointer), result.tokens)
+        for result, original, pointer in zip(pets.results, originals, PET_POINTERS)
+    ] == [(expect_render(original.text), count(result.text)) for result, original in zip(pets.results, originals)]
+    assert len(pets.results) == len(originals)
 
 
 def test_result_value_is_the_structure_its_text_serialises(pets):
@@ -92,10 +108,18 @@ def test_context_tokens_count_the_whole_prompt_text_card_included(pets, build_or
 def test_result_that_does_not_fit_is_marked_as_a_stub_without_value_or_references(long_retriever, build_original_graph):
     *_, stub = long_retriever.retrieve("read a part").results
     line = format_stub(build_original_graph(LONG), f"document#{find_pointer('/third')}")
-    assert (stub.is_stub, stub.text, stub.tokens, stub.value, stub.closed_references, stub.is_pruned) == (
+    # The stub is the experiment's stub line with the unit's id on it (spec Behaviour 1).
+    assert (
+        stub.is_stub,
+        read_render(stub.text, line, find_pointer("/third")),
+        stub.tokens,
+        stub.value,
+        stub.closed_references,
+        stub.is_pruned,
+    ) == (
         True,
-        line,
-        count(line),
+        (True, ""),
+        count(stub.text),
         None,
         (),
         False,
@@ -105,25 +129,34 @@ def test_result_that_does_not_fit_is_marked_as_a_stub_without_value_or_reference
 def test_get_on_the_pointer_of_a_stub_returns_its_default_render(long_retriever, build_original_graph):
     *_, stub = long_retriever.retrieve("read a part").results
     original = render_default(build_original_graph(LONG), f"document#{find_pointer('/third')}")
-    assert long_retriever.get(stub.pointers[0]).text == original.text
+    assert read_render(long_retriever.get(stub.pointers[0]).text, original.text, find_pointer("/third")) == (
+        expect_render(original.text)
+    )
 
 
 @pytest.mark.parametrize("ranking", ["hybrid", "dense"])
 def test_context_of_a_document_without_primary_units_is_its_card(ranking, hash_embedder, build_original_graph):
-    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, ranking=ranking)
+    # With the whole document and the rest unit off (spec Behaviours 3 and 4), nothing but the card is left.
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, ranking=ranking, **RANKED_LIST)
     context = retriever.retrieve("a new pet")
     card = build_spec_card(build_original_graph(WEBHOOKS_ONLY))
     assert (context.text, context.tokens, list(context.results)) == (card, count(card), [])
 
 
+# The two cases below are about the card alone. Spec Behaviour 4 ranks a rest-of-document unit for a document without
+# primary units, and its stub would count against the minimum (spec Failure 31), so the whole document and the rest unit
+# are off (spec Behaviours 3 and 4 make each a setting) and nothing but the card is left.
+CARD_ALONE = {"whole_document": False, "rest_unit": False}
+
+
 def test_minimum_budget_without_primary_units_is_the_card(hash_embedder, build_original_graph):
     card = build_spec_card(build_original_graph(WEBHOOKS_ONLY))
-    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder)
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, **CARD_ALONE)
     assert retriever.retrieve("a new pet", budget=count(card)).text == card
 
 
 def test_budget_below_the_card_without_primary_units_is_refused_naming_the_card(hash_embedder, build_original_graph):
     card_tokens = count(build_spec_card(build_original_graph(WEBHOOKS_ONLY)))
-    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder)
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, **CARD_ALONE)
     with pytest.raises(ValueError, match=rf"\b{card_tokens}\b"):
         retriever.retrieve("a new pet", budget=card_tokens - 1)

@@ -96,21 +96,26 @@ def describe_sbom(dependent):
     }
 
 
-def build_and_load(retriever_class, directory, document):
+RANKED_BUILD = {"whole_document": False, "rest_unit": False, "result_cap": 10}
+# Load takes no rest_unit: the rest-of-document unit is in the saved build or it is not.
+RANKED_LOAD = {"whole_document": False, "result_cap": 10}
+
+
+def build_and_load(retriever_class, directory, document, build_settings=None, load_settings=None):
     """The retriever built from the document, the one loaded from its saved build, and the file."""
     path = directory / "saved"
-    built = retriever_class(document)
+    built = retriever_class(document, **(build_settings or {}))
     built.save(path)
     shutil.rmtree(directory / "specs", ignore_errors=True)
-    return SimpleNamespace(built=built, loaded=retriever_class.load(path), path=path)
+    return SimpleNamespace(built=built, loaded=retriever_class.load(path, **(load_settings or {})), path=path)
 
 
-def build_set_and_load(retriever_class, directory, write):
+def build_set_and_load(retriever_class, directory, write, build_settings=None, load_settings=None):
     """The same for a set whose files `write` writes under specs/ and lists; they are gone when the file is loaded."""
     (directory / "specs").mkdir()
     with pytest.MonkeyPatch.context() as patch:
         patch.chdir(directory)
-        return build_and_load(retriever_class, directory, write())
+        return build_and_load(retriever_class, directory, write(), build_settings, load_settings)
 
 
 @pytest.fixture(scope="module")
@@ -126,7 +131,10 @@ def crds(tmp_path_factory):
             write_document("gadgets.json", describe_crd("Gadget", "size")),
         ]
 
-    return build_set_and_load(KubernetesCRDV1Retriever, tmp_path_factory.mktemp("crds"), write)
+    # A ranked list, so retrieve names the gadget's unit (spec Behaviour 3 puts the whole document first).
+    return build_set_and_load(
+        KubernetesCRDV1Retriever, tmp_path_factory.mktemp("crds"), write, RANKED_BUILD, RANKED_LOAD
+    )
 
 
 @pytest.fixture(scope="module")
@@ -314,11 +322,24 @@ def saved_pets(tmp_path_factory):
     return SimpleNamespace(built=built, path=directory / "saved", arguments=arguments)
 
 
+@pytest.fixture(scope="module")
+def saved_ranked_pets(tmp_path_factory):
+    """PETS built with the named embedder and the ranked-list settings, and saved."""
+    directory = tmp_path_factory.mktemp("saved-ranked-pets")
+    arguments = {"embedder": NamedEmbedder(), "cache_directory": directory / "cache"}
+    built = OpenAPI30Retriever(PETS_TEXT, **arguments, **RANKED_BUILD)
+    built.save(directory / "saved")
+    return SimpleNamespace(built=built, path=directory / "saved")
+
+
 @pytest.fixture
-def recorded(saved_pets, tmp_path):
+def recorded(saved_ranked_pets, tmp_path):
     """A retriever loaded with a recording embedder and an empty cache, and that embedder."""
     embedder = RecordingEmbedder(NamedEmbedder())
-    loaded = OpenAPI30Retriever.load(saved_pets.path, embedder=embedder, cache_directory=tmp_path / "empty")
+    # A ranked list, so retrieve embeds its query (spec Behaviour 3 puts the whole document first).
+    loaded = OpenAPI30Retriever.load(
+        saved_ranked_pets.path, embedder=embedder, cache_directory=tmp_path / "empty", **RANKED_LOAD
+    )
     return SimpleNamespace(loaded=loaded, embedder=embedder)
 
 

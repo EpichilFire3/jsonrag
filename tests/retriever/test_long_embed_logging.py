@@ -7,7 +7,7 @@ boundary: one call of it is one part.
 
 A build without the vector cache, whose embedder declares no model and revision, embeds every text in one call, which is
 one part. Its WARNING says that no vector is kept, so every build embeds them again. Its documents are the same one with
-the number of operations a test gives, three view texts each.
+the number of operations a test gives, three view texts each, plus the one rest-of-document text the defaults add.
 """
 
 import json
@@ -143,7 +143,7 @@ def build_uncached(hash_embedder, caplog, tmp_path):
 
 @pytest.mark.parametrize(
     ("operations", "texts"),
-    [pytest.param(86, 258, id="just-over-a-part"), pytest.param(200, 600, id="over-two-parts")],
+    [pytest.param(86, 259, id="just-over-a-part"), pytest.param(200, 601, id="over-two-parts")],
 )
 def test_uncached_build_of_more_than_256_texts_logs_one_warning_with_their_count_and_one_info_line(
     build_uncached, operations, texts
@@ -175,6 +175,6 @@ def test_info_line_of_an_uncached_build_is_logged_after_the_embedder_returns(bui
 
 
 def test_uncached_build_of_256_texts_or_fewer_logs_no_warning_or_info_line(build_uncached):
-    # 85 operations of three view texts are the most that stay within 256.
+    # 85 operations of three view texts plus the one rest-of-document text are 256, the most that stay within 256.
     built = build_uncached(85)
-    assert (built.parts, [record.getMessage() for record in built.records]) == ([255], [])
+    assert (built.parts, [record.getMessage() for record in built.records]) == ([256], [])

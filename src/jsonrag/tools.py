@@ -568,14 +568,15 @@ class Toolbox:
 
     def _search_text(self, arguments: _Query) -> str:
         """Up to 10 units ranked by bm25-ident over the same view texts. It ranks every unit, one that matches nothing
-        last at score 0, and a lexical search does not list those."""
+        last at score 0, and a lexical search does not list those. The index also ranks the rest-of-document unit, one
+        position past the primary units; no tool offers an id for it, so it is not listed."""
         scores = self._index.score_lexical(arguments.query)
-        ranked = [position for position in order_best_first(scores)[:LINES] if scores[position] > 0]
+        listed = [position for position in order_best_first(scores) if position < len(self._primary)]
+        ranked = [position for position in listed[:LINES] if scores[position] > 0]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
     def _write_stub(self, position: int) -> str:
-        pointer = self._primary[position]
-        return f"{pointer} {self._documents.stub(pointer).text}"
+        return self._documents.stub(self._primary[position]).text
 
     def _get(self, arguments: _Id) -> str:
         pointer = self._read_id(arguments.id)

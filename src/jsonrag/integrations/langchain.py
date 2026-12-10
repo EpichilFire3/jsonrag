@@ -108,8 +108,10 @@ def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[
 
 class DocumentRetriever(BaseRetriever):
     """A LangChain retriever over a built retriever: a query returns one Document per result of its Context, in rank
-    order, with the result's text and its pointers, display name, score, token count and stub and pruned flags as
-    metadata. The document card is not a Document; it is `card`. It always retrieves, with `budget` when one is given."""
+    order, with the result's text and its pointers, display name, score, token count and stub, pruned and whole-document
+    flags as metadata. A document small enough to fit beside its card has no results: its Context is the card and the
+    whole document, and the Document is the whole document (one for each document of a set), flagged. The document card
+    is not a Document; it is `card`. It always retrieves, with `budget` when one is given."""
 
     retriever: SkipValidation[BuiltRetriever]
     budget: int | None = None
@@ -123,7 +125,7 @@ class DocumentRetriever(BaseRetriever):
 
     def _get_relevant_documents(self, query: str) -> list[Document]:
         with get_retriever_lock(self.retriever):
-            results = self.retriever.retrieve(query, self.budget).results
+            context = self.retriever.retrieve(query, self.budget)
         return [
             Document(
                 page_content=match.text,
@@ -134,9 +136,10 @@ class DocumentRetriever(BaseRetriever):
                     "tokens": match.tokens,
                     "is_stub": match.is_stub,
                     "is_pruned": match.is_pruned,
+                    "is_whole_document": bool(context.whole),
                 },
             )
-            for match in results
+            for match in context.results or context.whole
         ]
 
 

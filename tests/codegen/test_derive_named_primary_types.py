@@ -117,7 +117,9 @@ def test_mapping_of_the_named_operation_builds_a_retriever_over_the_spec(project
     assert completed.returncode == 0, completed.stderr
     assert load_mapping(output).primary_unit_types == ("operation",)
     manifest = project.list_entries({"metaschema": OAS_3_0, "mapping": output.name})
-    retriever = import_file(write_retrievers(manifest)).KitchenRetriever(json.dumps(SPEC))
+    retriever = import_file(write_retrievers(manifest)).KitchenRetriever(
+        json.dumps(SPEC), whole_document=False, rest_unit=False, result_cap=10
+    )
     assert {result.pointers[0] for result in retriever.retrieve("orders").results} == OPERATIONS
 
 
@@ -154,7 +156,9 @@ def test_name_two_candidates_have_stops_the_command_listing_the_path_of_each(pro
 def test_path_the_refusal_lists_is_accepted_in_place_of_the_name(project, import_file, no_hosted_endpoint):
     (path,) = {path for path in list_paths(refuse_named(project, CABINET, "entries")) if "drawer" in path}
     output = derive_named(project, CABINET, path)
-    retriever = bind_derived(project, import_file, CABINET, output)(json.dumps(CABINET.samples["cabinet.json"]))
+    retriever = bind_derived(project, import_file, CABINET, output)(
+        json.dumps(CABINET.samples["cabinet.json"]), whole_document=False, rest_unit=False, result_cap=10
+    )
     ranked = {result.pointers[0] for result in retriever.retrieve("what is in the drawer").results}
     assert ranked == {"/room/drawer/entries/0", "/room/drawer/entries/1"}
 

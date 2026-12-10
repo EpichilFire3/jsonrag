@@ -48,7 +48,7 @@ class whose metaschema is missing or changed fails with an error that names this
 from jsonrag import OpenAPI30Retriever
 
 retriever = OpenAPI30Retriever("stripe.json")        # a path, the document's text, or a list of either
-context = retriever.retrieve("refund a charge")      # the card, a blank line, the top 10 units
+context = retriever.retrieve("refund a charge")      # the card, a blank line, the ranked units until the budget is full
 print(context.text)
 ```
 
@@ -63,7 +63,11 @@ metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPT
 whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
 `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`) and the limits `max_bytes`, `max_depth`,
+default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`), the settings of what a Context holds (`result_cap`: 10, 20, 40 or
+`"until_full"`, the default; `division`: `"rank-greedy"` or `"equal-split"`, by default the size rule; `whole_document`: a
+document that fits beside its card is the Context, on by default; `rest_unit`: everything outside every primary unit is one
+more ranked unit, on by default; `query_card`: counts and value lists for the keys and values the query names, off by
+default) and the limits `max_bytes`, `max_depth`,
 `max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
 embedding model (an `embedder` given with it is refused), and a query that shares no word with any view text returns no results. A build that must embed more than
 256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
@@ -71,7 +75,8 @@ default and a long build looks like a hang. A document over `max_units` (13,524 
 and how to raise it.
 
 **Asking.** `retrieve(query, budget=None, types=None)` returns a `Context`: `text` (what goes into a prompt), `tokens`, and
-`results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags. `card` is the
+`results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags (a document
+that fits beside its card has no results: `whole` holds one `Match` for each document, at its root). `card` is the
 document card, a short description of the document. The other calls are `get(pointer)`, `expand(pointer)`, `search(...)`,
 `aggregate(...)`, `find_pointers(jsonpath)`, `search_options()` and `list_values(key)`. `skipped` lists the documents of a set that
 were not recognised and `diagnostics` the coercions the build made. The same calls are offered to a model as tools:
@@ -125,8 +130,9 @@ LangChain runs the parallel tool calls of one turn on threads and the retriever 
 
 Two more pieces are public. `retriever_tools(retriever, schema=False)` makes the LangChain tools alone, for an agent you assemble
 without the middleware. `DocumentRetriever(retriever, budget=None)` is a LangChain retriever: a query returns one `Document` per
-result, in rank order, with the result's pointers, display name, score, token count and stub and pruned flags as metadata;
-`card` holds the document card.
+result, in rank order, with the result's pointers, display name, score, token count and stub, pruned and whole-document flags
+as metadata (a document that fits beside its card comes back whole, one `Document` for each document); `card` holds the
+document card.
 
 Not affiliated with or endorsed by LangChain, Inc.
 

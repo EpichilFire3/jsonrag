@@ -221,15 +221,23 @@ def test_mapping_holds_no_links(catalog_output):
 
 
 def test_codegen_binds_the_derived_mapping_unedited(catalog_class):
-    # Both samples build, and each ranks its three parts.
-    assert [len(catalog_class(json.dumps(sample)).retrieve("steel bolt").results) for sample in (SPRING, AUTUMN)] == [
+    # Both samples build, and each ranks its three parts (the ranked-list shape: no whole document, no rest unit).
+    assert [
+        len(
+            catalog_class(json.dumps(sample), whole_document=False, rest_unit=False, result_cap=10)
+            .retrieve("steel bolt")
+            .results
+        )
+        for sample in (SPRING, AUTUMN)
+    ] == [
         3,
         3,
     ]
 
 
-def test_derived_class_retrieve_ranks_every_unit(spring):
-    assert {result.pointers[0] for result in spring.retrieve("steel bolt").results} == PART_POINTERS
+def test_derived_class_retrieve_ranks_every_unit(catalog_class):
+    ranked = catalog_class(json.dumps(SPRING), whole_document=False, rest_unit=False, result_cap=10)
+    assert {result.pointers[0] for result in ranked.retrieve("steel bolt").results} == PART_POINTERS
 
 
 def test_derived_class_search_finds_the_unit_holding_the_keyword(spring):

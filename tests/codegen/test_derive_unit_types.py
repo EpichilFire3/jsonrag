@@ -505,6 +505,8 @@ def test_unit_path_selects_exactly_the_units_of_its_type(
 )
 def test_display_name_follows_the_naming_rule(project, import_file, no_hosted_endpoint, case, sample, names):
     output = derive_case(project, case)
-    retriever = bind_derived(project, import_file, case, output)(json.dumps(case.samples[sample]))
+    retriever = bind_derived(project, import_file, case, output)(
+        json.dumps(case.samples[sample]), whole_document=False, rest_unit=False, result_cap=10
+    )
     context = retriever.retrieve("which unit is this")
     assert {result.pointers[0]: result.display_name for result in context.results} == names

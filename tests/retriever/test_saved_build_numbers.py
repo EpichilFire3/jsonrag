@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 from saved_build_fixtures import ADD_PET, LIST_PETS, PET, answer_with
-from test_saved_build_answers import build_and_load, describe_crd
+from test_saved_build_answers import RANKED_BUILD, RANKED_LOAD, build_and_load, describe_crd
 
 from jsonrag.known_retrievers import KubernetesCRDV1Retriever
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
@@ -124,7 +124,9 @@ def scales(request, tmp_path_factory):
 def gadget(request, tmp_path_factory):
     """The same for the CRD."""
     text = write_text(GADGET, request.param)
-    pair = build_and_load(KubernetesCRDV1Retriever, tmp_path_factory.mktemp("gadget"), text)
+    # A ranked list, so retrieve holds the field's result (spec Behaviour 3 puts the whole document first).
+    directory = tmp_path_factory.mktemp("gadget")
+    pair = build_and_load(KubernetesCRDV1Retriever, directory, text, RANKED_BUILD, RANKED_LOAD)
     return SimpleNamespace(number=request.param, built=pair.built, loaded=pair.loaded)
 
 
