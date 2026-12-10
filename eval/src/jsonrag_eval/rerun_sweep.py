@@ -96,12 +96,13 @@ class ProductChoices(Frozen):
 
 
 def choose_product(rows: Iterable[Row]) -> ProductChoices:
-    """jsonrag tuned per format; ValueError for a held-out row, so that no choice rests on one."""
+    """jsonrag tuned per format, from the rows at the choice budget; ValueError for a held-out row, so that no choice
+    rests on one."""
     grouped: dict[Format, dict[ProductSetting, list[Row]]] = defaultdict(lambda: defaultdict(list))
     for row in rows:
         if row.split != "tuning":
             raise ValueError(f"row of {row.question} is a {row.split} row: a choice reads tuning rows only")
-        if row.setting is not None and row.every_field is not None:
+        if row.setting is not None and row.every_field is not None and row.budget == CHOICE_BUDGET:
             grouped[row.format][row.setting].append(row)
     scores = {
         fmt: {
@@ -218,7 +219,7 @@ def write_tables(rows: Sequence[Row], standard: Choices, product: ProductChoices
     lines += ["format | jsonrag setting | questions | every field | fraction | chosen", "-|-|-|-|-|-"]
     cells: dict[tuple[Format, ProductSetting], list[Row]] = defaultdict(list)
     for row in rows:
-        if row.setting is not None and row.every_field is not None:
+        if row.setting is not None and row.every_field is not None and row.budget == CHOICE_BUDGET:
             cells[row.format, row.setting].append(row)
     for (fmt, setting), found in sorted(cells.items(), key=lambda i: (i[0][0], PRODUCT_GRID.index(i[0][1]))):
         chosen = "chosen" if setting == product.setting_of(fmt) else ""

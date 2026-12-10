@@ -96,8 +96,8 @@ KEYCLOAK = "cyclonedx/cdx_keycloak.json"
 BONUS_MOST = 17
 REUSED_ARMS = ("jq-agent", "whole-document")
 REUSED_NOTE = "carried over from run 0, graded again"
-# The scripted questions that name one field by its dotted path, as "the field 'a.b.items.kind'".
-_NAMED_FIELD = re.compile(r"the field '([A-Za-z_$][\w$-]*(?:\.[A-Za-z_$][\w$-]*)+)'")
+# The questions that name one field by its dotted path, as "the field 'a.b.items.kind'" or "the field items.kind".
+_NAMED_FIELD = re.compile(r"the field '?([A-Za-z_$][\w$-]*(?:\.[A-Za-z_$][\w$-]*)+)")
 
 
 class KeyFix(Frozen):
