@@ -62,6 +62,8 @@ JUDGE = "qwen/qwen3.7-flash"
 FORMATS: tuple[Format, ...] = tuple(f for f in (*SHIPPED, *UNSEEN) if f not in RETRIEVAL_ONLY)
 PER_KIND = 8
 RUN_1_PER_KIND = 16
+# Run 0 drew none of FHIR's questions.
+RUN_ZERO_FORMATS: tuple[Format, ...] = ("openapi-small", "openapi-large", "crd", "cyclonedx", "geojson")
 # The 7.5 MB limit on a FHIR patient's document (decimal megabytes), which run 1's sample keeps every column under.
 FHIR_LIMIT_BYTES = 7_500_000
 DRY_PER_FORMAT = 8  # 20% of the 40 questions of a format
@@ -166,16 +168,17 @@ def draw(
 
 
 def draw_sample(records: QuestionRecords, root: Path, formats: Sequence[Format] = FORMATS) -> Draw:
-    """Run 1's held-out sample: per format and kind, run 0's drawn questions (the main quota's draw, repeated from the same
-    seed) topped up by a seeded draw of the never-drawn ones to 16. A FHIR question on a patient document over the limit
-    is never taken, and `left_out` counts those documents."""
+    """Run 1's held-out sample: per format and kind, run 0's drawn questions (the main quota's draw over run 0's formats,
+    repeated from the same seed) topped up by a seeded draw of the never-drawn ones to 16. Run 0 never drew FHIR, so its
+    sample is the seeded draw alone. A FHIR question on a patient document over the limit is never taken, and `left_out`
+    counts those documents."""
     too_big = {
         q.document
         for q in records.questions
         if q.format == "fhir" and q.split == "held_out" and (root / q.document).stat().st_size > FHIR_LIMIT_BYTES
     }
+    zero = draw(records, "held_out", main_quota, tuple(f for f in formats if f in RUN_ZERO_FORMATS)).ids
     by_id = {q.id: q for q in records.questions}
-    zero = tuple(i for i in draw(records, "held_out", main_quota, formats).ids if by_id[i].document not in too_big)
     held = Counter((by_id[i].format, by_id[i].kind) for i in zero)
     more = draw(
         records,
@@ -479,7 +482,7 @@ def main(argv: list[str] | None = None) -> None:
         if is_dry:
             chosen = draw(records, "tuning", dry_quota(records.seed), tuple(f for f in wanted_formats if f in SHIPPED))
         elif arguments.command == "held-out":
-            chosen = draw_sample(records, arguments.root, wanted_formats)
+            chosen = draw(records, "held_out", main_quota, wanted_formats)
         else:
             chosen = draw(records, "held_out", bonus_quota, ("openapi-large",), lambda q: q.document == BONUS_DOCUMENT)
         (directory / "draw.json").write_text(chosen.model_dump_json(indent=1) + "\n", encoding="utf-8")
