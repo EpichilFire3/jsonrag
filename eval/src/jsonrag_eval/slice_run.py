@@ -19,7 +19,7 @@ import os
 import random
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from statistics import fmean
@@ -61,6 +61,9 @@ ANSWERING = (DEEPSEEK, GPT_OSS)
 JUDGE = "qwen/qwen3.7-flash"
 FORMATS: tuple[Format, ...] = tuple(f for f in (*SHIPPED, *UNSEEN) if f not in RETRIEVAL_ONLY)
 PER_KIND = 8
+RUN_1_PER_KIND = 16
+# The 7.5 MB limit on a FHIR patient's document (decimal megabytes), which run 1's sample keeps every column under.
+FHIR_LIMIT_BYTES = 7_500_000
 DRY_PER_FORMAT = 8  # 20% of the 40 questions of a format
 BONUS_COUNT = 20
 BONUS_DOCUMENT = "w-big/stripe_spec3.json"
@@ -112,6 +115,8 @@ class Draw(Frozen):
     split: Literal["tuning", "held_out"]
     ids: tuple[str, ...]
     short: tuple[Shortfall, ...]
+    run_zero: tuple[str, ...] = ()
+    left_out: int = 0
 
 
 class Projection(Frozen):
@@ -158,6 +163,30 @@ def draw(
             if len(taken) < count:
                 short.append(Shortfall(format=fmt, kind=kind, have=len(taken), need=count))
     return Draw(seed=records.seed, split=split, ids=tuple(ids), short=tuple(short))
+
+
+def draw_sample(records: QuestionRecords, root: Path, formats: Sequence[Format] = FORMATS) -> Draw:
+    """Run 1's held-out sample: per format and kind, run 0's drawn questions (the main quota's draw, repeated from the same
+    seed) topped up by a seeded draw of the never-drawn ones to 16. A FHIR question on a patient document over the limit
+    is never taken, and `left_out` counts those documents."""
+    too_big = {
+        q.document
+        for q in records.questions
+        if q.format == "fhir" and q.split == "held_out" and (root / q.document).stat().st_size > FHIR_LIMIT_BYTES
+    }
+    by_id = {q.id: q for q in records.questions}
+    zero = tuple(i for i in draw(records, "held_out", main_quota, formats).ids if by_id[i].document not in too_big)
+    held = Counter((by_id[i].format, by_id[i].kind) for i in zero)
+    more = draw(
+        records,
+        "held_out",
+        lambda fmt: {kind: RUN_1_PER_KIND - held[fmt, kind] for kind in measured_kinds(fmt)},
+        formats,
+        lambda q: q.id not in zero and q.document not in too_big,
+    )
+    return Draw(
+        seed=records.seed, split="held_out", ids=zero + more.ids, short=more.short, run_zero=zero, left_out=len(too_big)
+    )
 
 
 def main_quota(fmt: Format) -> dict[Kind, int]:
@@ -450,7 +479,7 @@ def main(argv: list[str] | None = None) -> None:
         if is_dry:
             chosen = draw(records, "tuning", dry_quota(records.seed), tuple(f for f in wanted_formats if f in SHIPPED))
         elif arguments.command == "held-out":
-            chosen = draw(records, "held_out", main_quota, wanted_formats)
+            chosen = draw_sample(records, arguments.root, wanted_formats)
         else:
             chosen = draw(records, "held_out", bonus_quota, ("openapi-large",), lambda q: q.document == BONUS_DOCUMENT)
         (directory / "draw.json").write_text(chosen.model_dump_json(indent=1) + "\n", encoding="utf-8")
