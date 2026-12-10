@@ -178,10 +178,13 @@ class Retriever:
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
         "lexical"; ValueError for `embedder` given with "lexical", before anything is built.
 
-        Four settings shape what a Context holds. `result_cap` is how many ranked results it takes at most, 10, 20 or 40,
-        or "until_full": results are added until the budget is full. `division` is "rank-greedy" or "equal-split" for a
-        numeric cap, and by default the size rule picks (equal-split above 100 primary units); "until_full" is always
-        rank-greedy. `whole_document` makes the Context the card and the whole document, when that fits the budget.
+        Five settings shape what a Context holds. `result_cap` is how many ranked results it takes at most, 10, 20 or 40,
+        or "until_full". Under the rank-greedy division the results are added whole in rank order, a result that does
+        not fit becomes its stub, and assembly goes on until the next stub does not fit or the cap is reached, with no
+        stub held back for the later results. `division` is "rank-greedy" or "equal-split" for a numeric cap, and by
+        default the size rule picks (equal-split above 100 primary units); equal-split divides the list budget among
+        the cap's results; "until_full" is always rank-greedy. `whole_document` makes the Context the card and the whole
+        document, when that fits the budget.
         `rest_unit` ranks everything outside every primary unit as one more unit. `query_card` writes, after the
         document card, the counts and value lists for the keys and closed-vocabulary values the query names, in at most
         300 tokens and inside the budget; it is off until the tuning check keeps it.

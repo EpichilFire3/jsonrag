@@ -277,8 +277,8 @@ It names no unit in full and holds no component schema.
 their operation counts.
 
 **List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule
-(rank-greedy: results in rank order, each up to the per-result budget, until the list budget is spent, the rest as one-line
-stubs; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
+(rank-greedy: results in rank order, whole while they fit, a result that does not fit as its one-line stub, until the next
+stub does not fit or the result cap is reached; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
 
 **Agent task.** A task given to an agent in P3: a query needing 1 to 3 operations, answered with a plan, graded on the plan.
 

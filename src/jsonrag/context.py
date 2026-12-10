@@ -71,22 +71,6 @@ def _list_separators(count: int) -> int:
     return count_tokens(CARD_SEPARATOR) + (count - 1) * count_tokens(ENTRY_SEPARATOR) if count else 0
 
 
-def _assign_greedily(renderer: Renderer, pointers: Sequence[str], budget: int) -> list[Result | None]:
-    """Results in rank order, each whole while it leaves room for the stubs of every result after it; that result and
-    every later one is a stub (None). A pruned tree is used only with at least the cap left, as in P3."""
-    stubs = [renderer.stub(pointer).tokens for pointer in pointers]
-    renders: list[Result | None] = []
-    left = budget
-    for position, pointer in enumerate(pointers):
-        result = renderer.listed(pointer)
-        if result.tokens + sum(stubs[position + 1 :]) > left or (result.is_pruned and left < CAP):
-            renders.extend([None] * (len(pointers) - position))
-            break
-        left -= result.tokens
-        renders.append(result)
-    return renders
-
-
 def _assign_equally(renderer: Renderer, pointers: Sequence[str], budget: int, is_limited: bool) -> list[Result | None]:
     """Each result gets budget // count tokens; one whose unexpanded render is over its share is a stub (None). With
     a caller's budget (`is_limited`) a stub may be longer than its share, so renders become stubs from the
@@ -136,12 +120,18 @@ def assemble(
 ) -> Context:
     """The Context of the results of `ranked`, in rank order, `ids` being the units' ids that a segment's position
     indexes and `size` how many primary units were ranked. Without a budget the list is 8,000 tokens with the card
-    outside it; with one, it caps the whole text. With the cap at "until_full" the list is filled rank-greedy until the
-    next stub does not fit (`_fill`) and `division` is not read. With a number, the top results of that many are kept,
-    the lowest-ranked dropped until a stub of each of the rest fits, and the division rule runs on those: `division`,
-    or by `size` above SMALL_MAX_UNITS equal-split, else rank-greedy."""
+    outside it; with one, it caps the whole text. The division rule is rank-greedy at the cap "until_full", else
+    `division`, or by `size` above SMALL_MAX_UNITS equal-split, else rank-greedy. Rank-greedy fills the list (`_fill`)
+    from the top `cap` results: whole renders, a stub where one does not fit, until the next stub does not fit or the
+    cap is reached. Equal-split drops the lowest-ranked of the top `cap` until a stub of each of the rest fits and
+    divides the list budget among those."""
     top = [(ids[segment.position], segment.score) for segment in ranked[: None if cap == "until_full" else cap]]
-    if cap == "until_full":
+    rule = (
+        "rank-greedy"
+        if cap == "until_full"
+        else division or ("equal-split" if size > SMALL_MAX_UNITS else "rank-greedy")
+    )
+    if rule == "rank-greedy":
         list_budget = LIST_BUDGET if budget is None else budget - count_tokens(card)
         renders = _fill(renderer, [pointer for pointer, _ in top], list_budget)
         top = top[: len(renders)]
@@ -154,13 +144,7 @@ def assemble(
                 top.pop()
             list_budget = budget - card_tokens - _list_separators(len(top))
         pointers = [pointer for pointer, _ in top]
-        rule = division or ("equal-split" if size > SMALL_MAX_UNITS else "rank-greedy")
-        if not pointers:
-            renders = []
-        elif rule == "equal-split":
-            renders = _assign_equally(renderer, pointers, list_budget, budget is not None)
-        else:
-            renders = _assign_greedily(renderer, pointers, list_budget)
+        renders = _assign_equally(renderer, pointers, list_budget, budget is not None) if pointers else []
     results = tuple(
         _write_match(renderer, pointer, score, result) for (pointer, score), result in zip(top, renders, strict=True)
     )
