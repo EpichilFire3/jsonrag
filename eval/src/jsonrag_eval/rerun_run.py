@@ -79,6 +79,7 @@ from jsonrag_eval.sweep_choice import Choices, choose
 from jsonrag_eval.sweep_chunkers import STORED_CHARS, STORED_TEXT
 from jsonrag_eval.sweep_embedding import embed_restricted, kaggle_filler, kaggle_route, odbl_filler
 from jsonrag_eval.sweep_run import (
+    Classes,
     make_sweeper,
     read_records,
     record_manifest,
@@ -106,6 +107,36 @@ class KeyFix(Frozen):
     question: str
     action: Literal["dropped"]
     reason: str
+
+
+class PaidRun(Frozen):
+    """The `run` command's parsed arguments."""
+
+    root: Path
+    cache: Path
+    tune: Path
+    output: Path
+    cost_log: Path
+    judge_provider: str
+    cap: float
+    run_zero_rows: Path
+    is_stub: bool
+    is_scratch: bool
+
+
+class KaggleFill(Frozen):
+    route: Literal["open", "odbl"]
+    name: str
+    work: Path
+    is_upload: bool
+
+
+class Fill(Frozen):
+    """A fill command's parsed arguments: the Kaggle ones, or none for the fill that embeds here."""
+
+    tune: Path
+    cache: Path
+    kaggle: KaggleFill | None
 
 
 class Bonus(Frozen):
@@ -281,15 +312,15 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion], standard: Ch
     return {route: list(texts) for route, texts in found.items()}
 
 
-def paid_run(arguments: argparse.Namespace, records: QuestionRecords, run_zero_choices: Choices) -> None:
+def paid_run(arguments: PaidRun, records: QuestionRecords, run_zero_choices: Choices) -> None:
     standard, product, check = read_tune(arguments.tune)
     if not check.passed:
         raise SystemExit(f"check 1 failed, so no paid call is made: {check.model_dump_json()}")
     repo = Path.cwd()
-    permit = recording_permit(arguments.scratch, repo, arguments.output)
+    permit = recording_permit(arguments.is_scratch, repo, arguments.output)
     directory = arguments.output / recording_label(permit)
     log = CostLog(arguments.cost_log, arguments.cap)
-    if arguments.stub:
+    if arguments.is_stub:
         clients, judge = stub_clients(log)
         embedder: Embedder = StubEmbedder()
         credit: Callable[[], float] = lambda: 0.0
@@ -301,7 +332,7 @@ def paid_run(arguments: argparse.Namespace, records: QuestionRecords, run_zero_c
     by_id = {q.id: q for q in records.questions}
     status = "complete"
     with tempfile.TemporaryDirectory() as scratch:
-        sweeper = make_sweeper(argparse.Namespace(root=arguments.root, cache=arguments.cache), embedder)
+        sweeper = Sweeper(arguments.root, Classes(Path(tempfile.mkdtemp())), embedder, arguments.cache)
         columns = Columns(sweeper, standard, product, arguments.root, Path(scratch))
 
         def stage(name: str, chosen: Draw) -> tuple[Path, list[SplitQuestion]]:
@@ -358,22 +389,25 @@ def paid_run(arguments: argparse.Namespace, records: QuestionRecords, run_zero_c
     print(status)
 
 
-def fill(arguments: argparse.Namespace, records: QuestionRecords, embedder: Embedder, sweeper: Sweeper) -> None:
-    standard, _, _ = read_tune(arguments.tune)
+def fill(request: Fill, records: QuestionRecords, embedder: Embedder, sweeper: Sweeper) -> None:
+    standard, _, _ = read_tune(request.tune)
     texts = run_texts(sweeper, [q for q in records.questions if q.format in FORMATS], standard)
-    cache = FileEmbeddingCache(arguments.cache)
-    if arguments.command == "embed-local":
-        print(embed_restricted(embedder, cache, texts["restricted"]), "restricted texts embedded here")
+    kaggle = request.kaggle
+    if kaggle is None:
+        print(
+            embed_restricted(embedder, FileEmbeddingCache(request.cache), texts["restricted"]),
+            "restricted texts embedded here",
+        )
         return
     assert isinstance(embedder, LocalEmbedder)
-    if arguments.route == "odbl":
-        filler = odbl_filler(embedder, arguments.name, arguments.work)
+    if kaggle.route == "odbl":
+        filler = odbl_filler(embedder, kaggle.name, kaggle.work)
     else:
-        filler = kaggle_filler(embedder, "open", arguments.name, arguments.work)
-    if arguments.command == "kaggle-upload":
-        filler.upload(texts[arguments.route], "document")
+        filler = kaggle_filler(embedder, "open", kaggle.name, kaggle.work)
+    if kaggle.is_upload:
+        filler.upload(texts[kaggle.route], "document")
     else:
-        print("lowest cosine", filler.download(cache, texts[arguments.route], "document"))
+        print("lowest cosine", filler.download(FileEmbeddingCache(request.cache), texts[kaggle.route], "document"))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -408,7 +442,19 @@ def main(argv: list[str] | None = None) -> None:
     records = read_records(arguments.records)
     repo = Path.cwd()
     if arguments.command == "run":
-        paid_run(arguments, records, Choices.model_validate_json(arguments.run_zero_choices.read_text()))
+        request = PaidRun(
+            root=arguments.root,
+            cache=arguments.cache,
+            tune=arguments.tune,
+            output=arguments.output,
+            cost_log=arguments.cost_log,
+            judge_provider=arguments.judge_provider,
+            cap=arguments.cap,
+            run_zero_rows=arguments.run_zero_rows,
+            is_stub=arguments.stub,
+            is_scratch=arguments.scratch,
+        )
+        paid_run(request, records, Choices.model_validate_json(arguments.run_zero_choices.read_text()))
         return
     embedder: Embedder = default_embedder()
     sweeper = make_sweeper(arguments, embedder)
@@ -428,7 +474,18 @@ def main(argv: list[str] | None = None) -> None:
         record_manifest(repo, directory, permit, sys.argv, {})
         print(directory)
     else:
-        fill(arguments, records, embedder, sweeper)
+        is_kaggle = arguments.command != "embed-local"
+        kaggle = (
+            KaggleFill(
+                route=arguments.route,
+                name=arguments.name,
+                work=arguments.work,
+                is_upload=arguments.command == "kaggle-upload",
+            )
+            if is_kaggle
+            else None
+        )
+        fill(Fill(tune=arguments.tune, cache=arguments.cache, kaggle=kaggle), records, embedder, sweeper)
 
 
 if __name__ == "__main__":
