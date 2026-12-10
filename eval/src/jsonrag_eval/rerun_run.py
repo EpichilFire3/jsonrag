@@ -1,25 +1,31 @@
-"""Run 1 of the final comparison: the free tuning sweep and check 1, the fills, then one paid run that goes from the dry run
-and check 2 to the held-out run and the keycloak bonus with no stop between a passed check and the next step.
+"""Run 1 of the final comparison: the fills of the tuning grid's texts, then one command that goes from the tuning sweep and
+check 1 through the dry run and check 2 to the held-out run and the keycloak bonus, with no stop between a passed check and
+the next step.
 
+    uv run python -m jsonrag_eval.rerun_run embed-local RECORDS ROOT --cache DIR
+    uv run python -m jsonrag_eval.rerun_run kaggle-upload RECORDS ROOT NAME --route open|odbl --cache DIR --work DIR
+    uv run python -m jsonrag_eval.rerun_run kaggle-download RECORDS ROOT NAME --route open|odbl --cache DIR --work DIR
     uv run python -m jsonrag_eval.rerun_run tune RECORDS ROOT OUTPUT --cache DIR
     uv run python -m jsonrag_eval.rerun_run sweep-held-out RECORDS ROOT TUNE OUTPUT --cache DIR
-    uv run python -m jsonrag_eval.rerun_run embed-local RECORDS ROOT TUNE --cache DIR
-    uv run python -m jsonrag_eval.rerun_run kaggle-upload RECORDS ROOT TUNE NAME --route open|odbl --cache DIR --work DIR
-    uv run python -m jsonrag_eval.rerun_run kaggle-download RECORDS ROOT TUNE NAME --route open|odbl --cache DIR --work DIR
     uv run python -m jsonrag_eval.rerun_run run RECORDS ROOT TUNE OUTPUT --cache DIR --cost-log FILE --judge-provider P \\
         --run-zero-rows ROWS --run-zero-choices CHOICES
 
+The fills come first and need no tuning: they embed every text the grid can ask for (each standard pipeline's pieces, the
+standard default's chunks and the product's views with the rest-of-document unit), each data class where it may go: open
+data and FHIR (under the ODbL notice) to a Kaggle GPU, the other restricted workloads on this machine. Tuning then only
+scores, on this machine.
+
 `tune` writes the tuning rows, both choices (`choices.json` for standard tuned, `product-choices.json` for jsonrag tuned),
 `check-1.json`, `recall.json` and `table.md` into OUTPUT; it makes no paid call. `sweep-held-out` writes the held-out rows
-of the four retrieved columns' settings at every ranking and their recall. The fills send each data class where it may go: open data and
-FHIR (under the ODbL notice) to a Kaggle GPU, the other restricted workloads to this machine.
+of the four retrieved columns' settings at every ranking and their recall.
 
-`run` refuses to start unless TUNE's check 1 passed. It draws the dry run (tuning questions numbering 20% of the main
-sample over five formats, stratified by kind, seeded), drops every question whose answer key contradicts its wording and
-logs it, answers it in seven columns with both models, and writes `check-2.json`; a failed check stops before the next paid
-call. It then draws the held-out sample, drops and logs the same way, carries over run 0's reusable rows graded again, and
-answers the rest. The keycloak bonus follows while the USD 6.00 cap leaves money, and `bonus.json` says how many ran and
-why it stopped. Every stage resumes from its stored rows under the same cap. `--stub` runs a scripted model at no spend.
+`run` tunes into TUNE unless TUNE already holds `check-1.json`, and stops before any paid call when check 1 failed. It draws
+the dry run (tuning questions numbering 20% of the main sample over five formats, stratified by kind, seeded, FHIR patients
+within the size limit), drops every question whose answer key contradicts its wording and logs it, answers it in seven
+columns with both models, and writes `check-2.json`; a failed check stops before the next paid call. It then draws the
+held-out sample, drops and logs the same way, carries over run 0's reusable rows graded again, and answers the rest. The
+keycloak bonus follows while the USD 6.00 cap leaves money, and `bonus.json` says how many ran and why it stopped. Every
+stage resumes from its stored rows under the same cap. `--stub` runs a scripted model at no spend.
 """
 
 import argparse
@@ -43,6 +49,7 @@ from jsonrag_eval.report_tables import judge_rate
 from jsonrag_eval.rerun_columns import COLUMNS, Columns
 from jsonrag_eval.rerun_product import SHIPPED_SETTING
 from jsonrag_eval.rerun_sweep import (
+    STANDARD_DEFAULT,
     Check,
     ProductChoices,
     check_one,
@@ -76,10 +83,10 @@ from jsonrag_eval.slice_run import (
     stub_clients,
 )
 from jsonrag_eval.spend import CostLog
+from jsonrag_eval.sweep import STANDARD_PIPELINES, Sweeper
 from jsonrag_eval.sweep import Row as SweepRow
-from jsonrag_eval.sweep import Sweeper
 from jsonrag_eval.sweep_choice import Choices, choose
-from jsonrag_eval.sweep_chunkers import STORED_CHARS, STORED_TEXT
+from jsonrag_eval.sweep_chunkers import Chunker
 from jsonrag_eval.sweep_embedding import embed_restricted, kaggle_filler, kaggle_route, odbl_filler
 from jsonrag_eval.sweep_run import (
     Classes,
@@ -137,7 +144,6 @@ class KaggleFill(Frozen):
 class Fill(Frozen):
     """A fill command's parsed arguments: the Kaggle ones, or none for the fill that embeds here."""
 
-    tune: Path
     cache: Path
     kaggle: KaggleFill | None
 
@@ -292,11 +298,14 @@ def decide(rows: Sequence[SweepRow], output: Path) -> Check:
     return check
 
 
-def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion], standard: Choices) -> dict[str, list[str]]:
-    """The document texts run 1 needs embedded, by where they may be embedded: each scope's standard default chunks, its
-    tuned standard pipeline's pieces, and the product's views with the rest-of-document unit (a lexical build embeds
-    nothing; its views are what any ranking embeds)."""
-    tuned = {c.format: c.setting for c in standard.choices}
+def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion]) -> dict[str, list[str]]:
+    """Every text the tuning grid can ask the embedder for, by where it may be embedded: each scope's standard default
+    chunks, every standard pipeline cell's pieces, and the product's views with the rest-of-document unit (a lexical build
+    embeds nothing; its views are what any ranking embeds, and the setting without the rest unit uses a subset). No
+    choice is needed: the grid is embedded whole, before any scoring."""
+    cuts: list[tuple[Chunker, int]] = sorted(
+        {(each.chunker, each.size) for each in (STANDARD_DEFAULT, *STANDARD_PIPELINES)}
+    )
     found: dict[str, dict[str, None]] = {"open": {}, "odbl": {}, "restricted": {}}
     seen: set[tuple[str, ...]] = set()
     lexical = SHIPPED_SETTING.model_copy(update={"ranking": "lexical", "fusion_weight": None})
@@ -306,9 +315,7 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion], standard: Ch
             continue
         seen.add(scope)
         documents = sweeper.documents(scope)
-        texts = sweeper.pool(documents, STORED_TEXT, STORED_CHARS).view_texts()
-        pipeline = tuned[question.format].pipeline
-        texts += sweeper.pool(documents, pipeline.chunker, pipeline.size).view_texts()
+        texts = [t for chunker, size in cuts for t in sweeper.pool(documents, chunker, size).view_texts()]
         try:
             # The product has no accessor for its view texts; the recipe pipeline reads them the same way.
             texts += [t for views in sweeper.open_product(documents, lexical)._index.views for t in views]
@@ -318,27 +325,34 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion], standard: Ch
     return {route: list(texts) for route, texts in found.items()}
 
 
+def check_one_of(arguments: PaidRun, records: QuestionRecords, sweeper: Sweeper) -> Check:
+    """Check 1 as TUNE already holds it, or from tuning into TUNE now: scored on this machine from the filled cache."""
+    if (arguments.tune / "check-1.json").exists():
+        return read_tune(arguments.tune)[2]
+    return tune(sweeper, records, arguments.tune)
+
+
 def paid_run(arguments: PaidRun, records: QuestionRecords, run_zero_choices: Choices) -> None:
-    standard, product, check = read_tune(arguments.tune)
-    if not check.passed:
-        raise SystemExit(f"check 1 failed, so no paid call is made: {check.model_dump_json()}")
     repo = Path.cwd()
     permit = recording_permit(arguments.is_scratch, repo, arguments.output)
     directory = arguments.output / recording_label(permit)
+    embedder: Embedder = StubEmbedder() if arguments.is_stub else default_embedder()
+    sweeper = Sweeper(arguments.root, Classes(Path(tempfile.mkdtemp())), embedder, arguments.cache)
+    first = check_one_of(arguments, records, sweeper)
+    if not first.passed:
+        raise SystemExit(f"check 1 failed, so no paid call is made: {first.model_dump_json()}")
+    standard, product, _ = read_tune(arguments.tune)
     log = CostLog(arguments.cost_log, arguments.cap)
     if arguments.is_stub:
         clients, judge = stub_clients(log)
-        embedder: Embedder = StubEmbedder()
         credit: Callable[[], float] = lambda: 0.0
     else:
         clients, judge, credit = real_clients(log, arguments.judge_provider)
-        embedder = default_embedder()
     before = credit()
     sample = draw_sample(records, arguments.root)
     by_id = {q.id: q for q in records.questions}
     status = "complete"
     with tempfile.TemporaryDirectory() as scratch:
-        sweeper = Sweeper(arguments.root, Classes(Path(tempfile.mkdtemp())), embedder, arguments.cache)
         columns = Columns(sweeper, standard, product, arguments.root, Path(scratch))
 
         def stage(name: str, chosen: Draw) -> tuple[Path, list[SplitQuestion]]:
@@ -396,8 +410,7 @@ def paid_run(arguments: PaidRun, records: QuestionRecords, run_zero_choices: Cho
 
 
 def fill(request: Fill, records: QuestionRecords, embedder: Embedder, sweeper: Sweeper) -> None:
-    standard, _, _ = read_tune(request.tune)
-    texts = run_texts(sweeper, [q for q in records.questions if q.format in FORMATS], standard)
+    texts = run_texts(sweeper, [q for q in records.questions if q.format in FORMATS])
     kaggle = request.kaggle
     if kaggle is None:
         print(
@@ -432,9 +445,9 @@ def main(argv: list[str] | None = None) -> None:
 
     command("tune", "output")
     command("sweep-held-out", "tune", "output")
-    command("embed-local", "tune")
+    command("embed-local")
     for name in ("kaggle-upload", "kaggle-download"):
-        each = command(name, "tune", "name")
+        each = command(name, "name")
         each.add_argument("--work", type=Path, required=True)
         each.add_argument("--route", choices=("open", "odbl"), required=True)
     paid = command("run", "tune", "output")
@@ -492,7 +505,7 @@ def main(argv: list[str] | None = None) -> None:
             if is_kaggle
             else None
         )
-        fill(Fill(tune=arguments.tune, cache=arguments.cache, kaggle=kaggle), records, embedder, sweeper)
+        fill(Fill(cache=arguments.cache, kaggle=kaggle), records, embedder, sweeper)
 
 
 if __name__ == "__main__":
