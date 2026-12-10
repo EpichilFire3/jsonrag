@@ -92,7 +92,7 @@ def question(
     fmt="openapi-small",
     kind="find_unit",
     document=CERTS,
-    gold=UNIT_GOLD,
+    gold: UnitGold | FieldGold = UNIT_GOLD,
     split="tuning",
 ):
     """A question of the final comparison over one fixture document."""

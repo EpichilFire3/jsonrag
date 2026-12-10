@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 from jsonrag_eval.report_charts import ARM_LABELS, pct, short_tokens
 from jsonrag_eval.report_tables import HEADLINE_ARMS, Headline
+from jsonrag_eval.slice_arms import Arm
 
 BLOCK_START = "<!-- final-comparison:start -->"
 BLOCK_END = "<!-- final-comparison:end -->"
@@ -21,12 +22,12 @@ def table(header: Sequence[str], body: Iterable[Sequence[object]]) -> list[str]:
     return lines + ["| " + " | ".join(_cell(v) for v in row) + " |" for row in body] + [""]
 
 
-def headline_rows(result: Headline, link: str | None = None) -> list[list[str]]:
+def headline_rows(result: Headline, link: str | None = None, arms: Sequence[Arm] = HEADLINE_ARMS) -> list[list[str]]:
     """One row per charted format: the rate and tokens per answer of each headline arm; `link` makes each rate a link."""
     rows = []
     for fmt in result.formats:
         row = [fmt]
-        for arm in HEADLINE_ARMS:
+        for arm in arms:
             (bar,) = (b for b in result.bars if b.format == fmt and b.arm == arm)
             rate = pct(bar.rate)
             row.append(f"[{rate}]({link})" if link else rate)
@@ -35,24 +36,22 @@ def headline_rows(result: Headline, link: str | None = None) -> list[list[str]]:
     return rows
 
 
-def headline_header() -> list[str]:
-    return ["format"] + [
-        f"{ARM_LABELS[arm]} {cell}" for arm in HEADLINE_ARMS for cell in ("right", "tokens per answer")
-    ]
+def headline_header(arms: Sequence[Arm] = HEADLINE_ARMS) -> list[str]:
+    return ["format"] + [f"{ARM_LABELS[arm]} {cell}" for arm in arms for cell in ("right", "tokens per answer")]
 
 
 def relative(target: Path, start: Path) -> str:
     return Path(os.path.relpath(target, start)).as_posix()
 
 
-def readme_block(result: Headline, report: str, chart: str) -> str:
+def readme_block(result: Headline, report: str, chart: str, arms: Sequence[Arm] = HEADLINE_ARMS) -> str:
     """The README's headline between its markers: the chart and the table beneath it, each linking to the report's
     headline. Only the formats on the chart appear, and nothing here names a loss."""
     link = f"{report}#headline"
     lines = [BLOCK_START, "## Final comparison", ""]
     if result.bars:
         lines += [f"[![Right-answer rate where structure matters, by format]({chart})]({link})", ""]
-        lines += table(headline_header(), headline_rows(result, link))
+        lines += table(headline_header(arms), headline_rows(result, link, arms))
     lines += [f"The full report is [here]({report}).", BLOCK_END]
     return "\n".join(lines) + "\n"
 

@@ -9,7 +9,7 @@ import json
 import re
 import shutil
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -23,7 +23,7 @@ from jsonrag.tokens import count_tokens, cut_tokens
 from jsonrag.tools import ToolAnswer
 from jsonrag_eval.agent_run import AgentModel
 from jsonrag_eval.clients import ChatMessage, ToolSpec
-from jsonrag_eval.pinned import AGENT_SETTINGS, ToolCall, ToolCallRejected
+from jsonrag_eval.pinned import AGENT_SETTINGS, Completion, ToolCall, ToolCallRejected
 from jsonrag_eval.spend import MissingCost
 
 WINDOW_TOKENS = 131_072
@@ -198,6 +198,22 @@ def message_tokens(message: ChatMessage) -> int:
     return count_tokens(message.content + calls) + 4
 
 
+def _call_again_once(
+    model: AgentModel,
+    messages: list[ChatMessage],
+    tools: Sequence[ToolSpec],
+    before_call: Callable[[int], None],
+    used: int,
+) -> Completion:
+    """The model's reply; when the provider refuses it for a tool call that does not parse (gpt-oss-20b does, in every
+    column), the turn is sent once more, under the spend check again, and a second refusal is raised."""
+    try:
+        return model.call(messages, "", tools)
+    except ToolCallRejected:
+        before_call(used)
+        return model.call(messages, "", tools)
+
+
 def converse(
     model: AgentModel,
     messages: list[ChatMessage],
@@ -237,9 +253,9 @@ def converse(
             return finish("ran out of window" if llm_calls else "does not fit the window")
         before_call(used)
         try:
-            completion = model.call(messages, "", tools)
+            completion = _call_again_once(model, messages, tools, before_call, used)
         except ToolCallRejected:
-            return finish("replied")  # the model's own tool call did not parse: no reply
+            return finish("replied")  # the model's tool call did not parse twice: no reply
         except ProviderError as refusal:
             if any(words in refusal.body.lower() for words in OVERFLOW_WORDS):
                 return finish("ran out of window" if llm_calls else "does not fit the window")

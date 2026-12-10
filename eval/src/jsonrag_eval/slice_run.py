@@ -19,7 +19,7 @@ import os
 import random
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from statistics import fmean
@@ -61,6 +61,11 @@ ANSWERING = (DEEPSEEK, GPT_OSS)
 JUDGE = "qwen/qwen3.7-flash"
 FORMATS: tuple[Format, ...] = tuple(f for f in (*SHIPPED, *UNSEEN) if f not in RETRIEVAL_ONLY)
 PER_KIND = 8
+RUN_1_PER_KIND = 16
+# Run 0 drew none of FHIR's questions.
+RUN_ZERO_FORMATS: tuple[Format, ...] = ("openapi-small", "openapi-large", "crd", "cyclonedx", "geojson")
+# The 7.5 MB limit on a FHIR patient's document (decimal megabytes), which run 1's sample keeps every column under.
+FHIR_LIMIT_BYTES = 7_500_000
 DRY_PER_FORMAT = 8  # 20% of the 40 questions of a format
 BONUS_COUNT = 20
 BONUS_DOCUMENT = "w-big/stripe_spec3.json"
@@ -112,6 +117,8 @@ class Draw(Frozen):
     split: Literal["tuning", "held_out"]
     ids: tuple[str, ...]
     short: tuple[Shortfall, ...]
+    run_zero: tuple[str, ...] = ()
+    left_out: int = 0
 
 
 class Projection(Frozen):
@@ -158,6 +165,37 @@ def draw(
             if len(taken) < count:
                 short.append(Shortfall(format=fmt, kind=kind, have=len(taken), need=count))
     return Draw(seed=records.seed, split=split, ids=tuple(ids), short=tuple(short))
+
+
+def over_limit(records: QuestionRecords, split: Literal["tuning", "held_out"], root: Path) -> set[str]:
+    """The FHIR patient documents of the split's questions over FHIR_LIMIT_BYTES: no question on one is drawn, in the
+    sample or the dry run, so that every column is answered over documents the product accepts."""
+    return {
+        q.document
+        for q in records.questions
+        if q.format == "fhir" and q.split == split and (root / q.document).stat().st_size > FHIR_LIMIT_BYTES
+    }
+
+
+def draw_sample(records: QuestionRecords, root: Path, formats: Sequence[Format] = FORMATS) -> Draw:
+    """Run 1's held-out sample: per format and kind, run 0's drawn questions (the main quota's draw over run 0's formats,
+    repeated from the same seed) topped up by a seeded draw of the never-drawn ones to 16. Run 0 never drew FHIR, so its
+    sample is the seeded draw alone. A FHIR question on a patient document over the limit is never taken, and `left_out`
+    counts those documents."""
+    too_big = over_limit(records, "held_out", root)
+    zero = draw(records, "held_out", main_quota, tuple(f for f in formats if f in RUN_ZERO_FORMATS)).ids
+    by_id = {q.id: q for q in records.questions}
+    held = Counter((by_id[i].format, by_id[i].kind) for i in zero)
+    more = draw(
+        records,
+        "held_out",
+        lambda fmt: {kind: RUN_1_PER_KIND - held[fmt, kind] for kind in measured_kinds(fmt)},
+        formats,
+        lambda q: q.id not in zero and q.document not in too_big,
+    )
+    return Draw(
+        seed=records.seed, split="held_out", ids=zero + more.ids, short=more.short, run_zero=zero, left_out=len(too_big)
+    )
 
 
 def main_quota(fmt: Format) -> dict[Kind, int]:

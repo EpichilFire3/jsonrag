@@ -24,11 +24,19 @@ from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens
-from jsonrag_eval.sweep_chunkers import CHUNKER_FUNCTIONS, Chunker, Piece
+from jsonrag_eval.question_gold import Gold
+from jsonrag_eval.rerun_product import RetrieverOptions
+from jsonrag_eval.scoring import overlaps
+from jsonrag_eval.sweep_chunkers import CHUNKER_FUNCTIONS, Chunker, Piece, split_stored_text
+from jsonrag_eval.sweep_scoring import retrieval_places
 
 Ranking = Literal["keyword", "embedding", "hybrid"]
+# Top-k of a standard context: a number of pieces, or pieces until the budget is full (run 1's fourth value).
+UNTIL_FULL: Literal["until_full"] = "until_full"
+TopK = int | Literal["until_full"]
 RANKINGS: tuple[Ranking, ...] = ("keyword", "embedding", "hybrid")
 PRODUCT_RANKING: dict[Ranking, ProductRanking] = {"keyword": "lexical", "embedding": "dense", "hybrid": "hybrid"}
+SWEEP_RANKING: dict[ProductRanking, Ranking] = {product: ours for ours, product in PRODUCT_RANKING.items()}
 # Parsed documents by their name under the corpus root, and the retriever class codegen or derive wrote for one of them.
 Documents = Mapping[str, JsonValue]
 ClassFor = Callable[[str, JsonValue], type[Retriever]]
@@ -61,12 +69,12 @@ class Pool:
         return [text for views in self._views for text in views]
 
 
-def assemble(ranked: Sequence[Piece], k: int, budget: int) -> list[Piece]:
-    """Pieces in rank order, stopping at k pieces or at the first piece that would pass the budget."""
+def assemble(ranked: Sequence[Piece], k: TopK, budget: int) -> list[Piece]:
+    """Pieces in rank order, stopping at k pieces (never, until full) or at the first piece that would pass the budget."""
     context: list[Piece] = []
     used = 0
     for piece in ranked:
-        if len(context) == k or used + piece.tokens > budget:
+        if (k != UNTIL_FULL and len(context) == k) or used + piece.tokens > budget:
             break
         context.append(piece)
         used += piece.tokens
@@ -79,6 +87,12 @@ def standard_pool(
     pieces = [
         piece for name, document in documents.items() for piece in CHUNKER_FUNCTIONS[chunker](name, document, size)
     ]
+    return Pool(pieces, [(piece.text,) for piece in pieces], embedder, cache)
+
+
+def stored_pool(names: Sequence[str], root: Path, embedder: Embedder, cache: FileEmbeddingCache) -> Pool:
+    """The stored-text splitter's chunks of each file as it lies under the root."""
+    pieces = [piece for name in names for piece in split_stored_text(name, (root / name).read_text(encoding="utf-8"))]
     return Pool(pieces, [(piece.text,) for piece in pieces], embedder, cache)
 
 
@@ -108,17 +122,22 @@ def open_retriever(
     embedder: Embedder | None,
     cache_directory: Path,
     ranking: ProductRanking,
+    options: RetrieverOptions | None = None,
 ) -> Retriever:
-    """The product's retriever over the scope as a set, named by path under the root. A set of one is still a set, so
-    every id reads `<path>#<pointer>`. RungUnavailable for a class the format has none of, or one the product
-    fails to build over the scope."""
+    """The product's retriever over the scope as a set, named by path under the root, `options` its other run-time
+    settings (`rerun_product.retriever_options`). A set of one is still a set, so every id reads `<path>#<pointer>`.
+    RungUnavailable for a class the format has none of, or one the product fails to build over the scope."""
     name, document = next(iter(documents.items()))
     retriever_class = class_for(name, document)
     try:
         # The product builds its cache inside the constructor; it gets the process's shared one for this directory.
         with mock.patch.object(jsonrag.retriever, "FileEmbeddingCache", shared_cache):
             return retriever_class(
-                [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
+                [root / name for name in documents],
+                embedder=embedder,
+                cache_directory=cache_directory,
+                ranking=ranking,
+                **(options or RetrieverOptions()),
             )
     except Exception as error:  # any failure of the product's own build is the rung's result, with its message
         raise RungUnavailable(f"{type(error).__name__}: {error}") from error
@@ -206,6 +225,31 @@ def retrieve_within(retriever: Retriever, query: str, budget: int) -> Context:
         if not str(refused).startswith(f"budget {budget} is below"):
             raise
         raise BudgetRefused(str(refused)) from refused
+
+
+def ranked_units(retriever: Retriever, query: str, root: Path, gold: Gold) -> list[Piece]:
+    """Every unit the retriever's ranking orders for the query, best first, whatever the result cap, the budget or a
+    whole-document Context leaves out: a primary unit is a `unit` piece at its pointer; the rest-of-document unit (at the
+    document's root, which would cover every place) holds the gold places no primary unit overlaps."""
+    # The product has no accessor for the ranking before the cap; this is the call `retrieve` makes, without one.
+    ranked = retriever._index.rank(
+        query, retriever._ranking, len(retriever._ranked_ids), None, retriever._fusion_weight
+    )
+    primaries = [_split_id(unit_id, root) for unit_id in retriever._primary]
+    places = retrieval_places(gold) or ()
+    pieces = []
+    for each in ranked:
+        name, pointer = _split_id(retriever._ranked_ids[each.position], root)
+        if each.position < len(primaries):
+            pieces.append(Piece(document=name, pointers=(pointer,), text="", tokens=0, kind="unit"))
+            continue
+        outside = tuple(
+            place.pointer
+            for place in places
+            if place.document == name and not any(d == name and overlaps(p, place.pointer) for d, p in primaries)
+        )
+        pieces.append(Piece(document=name, pointers=outside, text="", tokens=0))
+    return pieces
 
 
 def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:

@@ -13,6 +13,11 @@ ARM_LABELS: dict[Arm, str] = {
     "jq-agent": "jq agent",
     "jsonrag-context": "jsonrag context only",
     "whole-document": "whole document",
+    "standard-default": "standard default",
+    "standard-tuned": "standard tuned",
+    "jsonrag-default": "jsonrag default",
+    "jsonrag-tuned": "jsonrag tuned",
+    "jsonrag-tuned-tools": "jsonrag tuned with tools",
 }
 ARM_COLOURS: dict[Arm, str] = {
     "jsonrag-tools": "#1b6ca8",
@@ -20,6 +25,11 @@ ARM_COLOURS: dict[Arm, str] = {
     "jq-agent": "#6a994e",
     "jsonrag-context": "#7a5195",
     "whole-document": "#8d8d8d",
+    "standard-default": "#e9c46a",
+    "standard-tuned": "#d98324",
+    "jsonrag-default": "#9d8ec7",
+    "jsonrag-tuned": "#7a5195",
+    "jsonrag-tuned-tools": "#1b6ca8",
 }
 
 
@@ -61,14 +71,18 @@ def _y_axis(left: int, top: int, plot: int, width: int) -> list[str]:
     return ticks
 
 
-def bar_chart(result: Headline) -> str:
-    """Right-answer rate per format for the three headline arms, tokens per answer under each bar."""
+def bar_chart(
+    result: Headline,
+    arms: Sequence[Arm] = HEADLINE_ARMS,
+    title: str = "Right-answer rate where structure matters, by format",
+) -> str:
+    """Right-answer rate per format for the headline arms, tokens per answer under each bar."""
     left, top, plot, group, bar = 50, 40, 260, 170, 48
-    width = max(left + group * len(result.formats) + 10, left + 200 * len(HEADLINE_ARMS))
-    body = [*_legend(HEADLINE_ARMS, left), *_y_axis(left, top, plot, width)]
+    width = max(left + group * len(result.formats) + 10, left + 200 * len(arms))
+    body = [*_legend(arms, left), *_y_axis(left, top, plot, width)]
     for index, fmt in enumerate(result.formats):
         x0 = left + index * group + 12
-        for slot, arm in enumerate(HEADLINE_ARMS):
+        for slot, arm in enumerate(arms):
             (found,) = (b for b in result.bars if b.format == fmt and b.arm == arm)
             x, height = x0 + slot * (bar + 4), found.rate * plot
             body += [
@@ -77,7 +91,7 @@ def bar_chart(result: Headline) -> str:
                 _text(x + bar / 2, top + plot + 14, f"{short_tokens(found.tokens)} tok", 9),
             ]
         body.append(_text(x0 + 1.5 * (bar + 4), top + plot + 36, fmt, 12))
-    return _svg(width, top + plot + 50, "Right-answer rate where structure matters, by format", body)
+    return _svg(width, top + plot + 50, title, body)
 
 
 def scatter(points: Sequence[Point]) -> str:
