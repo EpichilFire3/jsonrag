@@ -19,7 +19,7 @@ from report_fixtures import MODEL_A, R, W
 from sweep_fixtures import CERTS, PATIENT, PATIENT_GOLD, question, write_documents
 
 from jsonrag_eval.question_gold import Place, UnitGold
-from jsonrag_eval.question_sets import QuestionRecords, SplitQuestion
+from jsonrag_eval.question_sets import QuestionRecords, SplitQuestion, measured_kinds
 from jsonrag_eval.rerun_run import check_two, dry_draw, fix_keys, spread
 from jsonrag_eval.slice_run import Row as SliceRow
 from jsonrag_eval.slice_run import draw, draw_sample, main_quota
@@ -132,25 +132,25 @@ DRY_FORMATS = ("openapi-small", "openapi-large", "crd", "cyclonedx", "fhir")
 
 
 def tuning_pool():
-    """Six tuning questions of one kind per dry format, and two held-out ones each that the dry run must not take."""
+    """Three tuning questions in each measured kind of each dry format, and one held-out one per kind that the dry run
+    must not take."""
     pool = []
     for fmt in DRY_FORMATS:
-        kind = "deep_fact" if fmt == "fhir" else "find_unit"
         document = PATIENT if fmt == "fhir" else CERTS
         gold = {"gold": PATIENT_GOLD} if fmt == "fhir" else {}
-        pool += [question(f"{fmt}-t{index}", fmt=fmt, kind=kind, document=document, **gold) for index in range(6)]
-        pool += [
-            question(f"{fmt}-h{index}", fmt=fmt, kind=kind, document=document, split="held_out", **gold)
-            for index in range(2)
-        ]
+        for kind in measured_kinds(fmt):
+            pool += [
+                question(f"{fmt}-{kind}-t{index}", fmt=fmt, kind=kind, document=document, **gold) for index in range(3)
+            ]
+            pool.append(question(f"{fmt}-{kind}-h0", fmt=fmt, kind=kind, document=document, split="held_out", **gold))
     return records(*pool)
 
 
 def test_dry_run_draws_20_percent_of_the_main_sample_spread_over_the_five_formats():
-    # 20% of a main sample of 50 is 10: 2 for each of the five formats.
+    # 20% of a main sample of 50 is 10 questions, shared over the five formats: 2 for each.
     ids = dry_draw(tuning_pool(), 50).ids
     per_format = {fmt: sum(identifier.startswith(f"{fmt}-") for identifier in ids) for fmt in DRY_FORMATS}
-    assert per_format == {fmt: 2 for fmt in DRY_FORMATS}
+    assert (len(ids), per_format) == (10, {fmt: 2 for fmt in DRY_FORMATS})
 
 
 def test_dry_run_draws_no_held_out_question():
