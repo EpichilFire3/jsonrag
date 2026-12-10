@@ -55,3 +55,15 @@ def test_document_that_does_not_fit_beside_the_card_is_ranked(tarn_text):
     # 4,000 tokens cannot hold a document of about 6,000.
     context = OpenAPI30Retriever(tarn_text, rest_unit=False).retrieve(QUESTION, budget=4_000)
     assert (write(TARN) in context.text, context.results[0].pointers[0] in TARN_OPERATIONS) == (False, True)
+
+
+def test_whole_document_context_holds_one_match_of_the_document_at_its_root(tarn_text):
+    whole = OpenAPI30Retriever(tarn_text).retrieve(QUESTION, budget=8_000)
+    ranked = OpenAPI30Retriever(tarn_text, whole_document=False).retrieve(QUESTION, budget=8_000)
+    # The root of a document is the empty JSON pointer (RFC 6901). The ranked Context holds results (arrangement).
+    assert (
+        [(match.pointers, match.text) for match in whole.whole],
+        whole.results,
+        ranked.whole,
+        len(ranked.results) > 0,
+    ) == ([(("",), write(TARN))], (), (), True)

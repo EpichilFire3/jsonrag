@@ -9,6 +9,7 @@ from langchain_fixtures import CARD, ORDERS, PETS, StandInRetriever, build_resul
 
 from jsonrag.integrations.langchain import DocumentRetriever
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
+from jsonrag.serialise import write
 
 GARDEN = build_result(
     ("atoll.json#/reefs/0", "atoll.json#/zones~1outer/0"), "Coral garden", 0.75, "Coral garden\n  depth: 12", 41
@@ -89,3 +90,21 @@ def test_pointers_of_a_document_set_are_in_the_metadata_unchanged(tmp_path, monk
     # Two operations in all, so both are results; which ranks first is the retriever's to say.
     columns = [sorted(column) for column in list_metadata_columns(documents) if isinstance(column[0], list)]
     assert [["specs/orders.json#/paths/~1orders/get"], ["specs/pets.json#/paths/~1pets/get"]] in columns
+
+
+def test_whole_document_context_is_one_document_per_document_flagged_whole(tmp_path, monkeypatch):
+    enter_specs(tmp_path, monkeypatch)
+    paths = [write_document("pets.json", PETS), write_document("orders.json", ORDERS)]
+    # Two one-operation documents fit beside their card in 8,000 tokens, so that Context is the whole set.
+    whole = DocumentRetriever(OpenAPI30Retriever(paths), budget=8_000).invoke("adoption desk")
+    ranked_built = OpenAPI30Retriever(paths, whole_document=False, rest_unit=False, result_cap=10)
+    ranked = DocumentRetriever(ranked_built, budget=8_000).invoke("adoption desk")
+    # A document of a set is named by the id of its root, `<document>#`, on the line above its serialisation.
+    texts = {document.page_content.split("\n", 1)[0]: document.page_content for document in whole}
+    assert (
+        sorted(texts),
+        texts.get("specs/pets.json#", "").endswith(write(PETS)),
+        texts.get("specs/orders.json#", "").endswith(write(ORDERS)),
+        [document.metadata["is_whole_document"] for document in whole],
+        [document.metadata["is_whole_document"] for document in ranked],
+    ) == (["specs/orders.json#", "specs/pets.json#"], True, True, [True, True], [False, False])
