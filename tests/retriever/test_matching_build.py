@@ -83,8 +83,8 @@ def test_embedder_without_a_model_and_revision_is_not_cached(tmp_path):
     first, second = EmbedOnly(), EmbedOnly()
     OpenAPI30Retriever(json.dumps(PETS), embedder=first, cache_directory=tmp_path)
     OpenAPI30Retriever(json.dumps(PETS), embedder=second, cache_directory=tmp_path)
-    # Three view texts for each of two operations, both times.
-    assert (len(second.embedded), sorted(second.embedded)) == (6, sorted(first.embedded))
+    # Three view texts for each of two operations plus the one rest-of-document text, both times.
+    assert (len(second.embedded), sorted(second.embedded)) == (7, sorted(first.embedded))
 
 
 class EmbedderDown(Exception):
