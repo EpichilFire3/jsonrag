@@ -24,13 +24,12 @@ from jsonrag_eval.sweep_choice import (
     CHOICE_TOP_KS,
     Basis,
     Choices,
-    Setting,
     pick,
     tabulate,
     write_table,
 )
 from jsonrag_eval.sweep_chunkers import STORED_CHARS, STORED_TEXT
-from jsonrag_eval.sweep_rungs import UNTIL_FULL, assemble
+from jsonrag_eval.sweep_rungs import RANKINGS, UNTIL_FULL, assemble
 from jsonrag_eval.sweep_scoring import score_context
 
 STANDARD_DEFAULT = Pipeline(chunker=STORED_TEXT, size=STORED_CHARS, ranking="embedding")
@@ -39,6 +38,10 @@ CHECK_ONE_NEEDED = 2
 RECALL_RANKS = (5, 10)
 Side = Literal["standard default", "standard tuned", "jsonrag default", "jsonrag tuned"]
 SIDES: tuple[Side, ...] = ("standard default", "standard tuned", "jsonrag default", "jsonrag tuned")
+Subset = Literal["all questions", "run 0's drawn questions", "questions run 0 never drew"]
+RUN_ZERO: Subset = "run 0's drawn questions"
+NEVER_DRAWN: Subset = "questions run 0 never drew"
+SUBSETS: tuple[Subset, ...] = ("all questions", RUN_ZERO, NEVER_DRAWN)
 
 
 def scope_rows(
@@ -79,12 +82,15 @@ def tune_rows(sweeper: Sweeper, questions: Iterable[SplitQuestion]) -> Iterator[
 def chosen_rows(
     sweeper: Sweeper, questions: Iterable[SplitQuestion], standard: Choices, product: "ProductChoices"
 ) -> Iterator[Row]:
-    """The held-out rows of the four retrieved columns' settings only, which the report's recall figures read."""
+    """The held-out rows of the four retrieved columns' settings at every ranking, which the report's recall figures read
+    (spec Verification 7 and 8a): so GeoJSON's lexical every-field figure exists though its setting was never tuned."""
     tuned = {c.format: c.setting for c in standard.choices}
     for scope in by_scope(sweeper, questions):
         fmt = scope[0].format
-        grid = tuple(dict.fromkeys((SHIPPED_SETTING, product.setting_of(fmt))))
-        yield from scope_rows(sweeper, scope, (tuned[fmt].pipeline,), grid)
+        pipeline = tuned[fmt].pipeline
+        pipelines = tuple(pipeline.model_copy(update={"ranking": ranking}) for ranking in RANKINGS)
+        grid = dict.fromkeys((*SHIPPED_SETTING.at_rankings(), *product.setting_of(fmt).at_rankings()))
+        yield from scope_rows(sweeper, scope, pipelines, tuple(grid))
 
 
 class ProductChoice(Frozen):
@@ -157,49 +163,67 @@ def check_one(standard: Choices, product: ProductChoices) -> Check:
     )
 
 
-def sides_of(row: Row, standard: Choices, product: ProductChoices) -> list[Side]:
-    """The retrieved columns whose setting the row was scored at (the shipped setting can also be the tuned one)."""
+def sides_of(row: Row, standard: Choices, product: ProductChoices) -> list[tuple[Side, str]]:
+    """The retrieved columns whose setting the row was scored at, each with the ranking the row used: a column's setting
+    at another ranking is still that column's, which is how a ranking is compared (the shipped setting can also be the
+    tuned one)."""
     if row.rung == "standard":
         if row.chunker == STORED_TEXT:
-            return ["standard default"]
-        assert row.chunker and row.size and row.k
-        setting = Setting(pipeline=Pipeline(chunker=row.chunker, size=row.size, ranking=row.ranking), k=row.k)
-        chosen = {(c.format, c.setting) for c in standard.choices}
-        return ["standard tuned"] if (row.format, setting) in chosen else []
-    found: list[Side] = []
-    if row.setting == SHIPPED_SETTING:
-        found.append("jsonrag default")
-    if row.setting is not None and row.setting == product.setting_of(row.format):
-        found.append("jsonrag tuned")
-    return found
+            return [("standard default", row.ranking)]
+        tuned = next(c.setting for c in standard.choices if c.format == row.format)
+        is_tuned = (row.chunker, row.size, row.k) == (tuned.pipeline.chunker, tuned.pipeline.size, tuned.k)
+        return [("standard tuned", row.ranking)] if is_tuned else []
+    if row.setting is None:
+        return []
+    columns: tuple[tuple[Side, ProductSetting], ...] = (
+        ("jsonrag default", SHIPPED_SETTING),
+        ("jsonrag tuned", product.setting_of(row.format)),
+    )
+    return [
+        (side, row.setting.ranking_label) for side, each in columns if row.setting.beside_ranking == each.beside_ranking
+    ]
 
 
 class Recall(Frozen):
-    """The share of a column's questions whose first gold piece arrives within 5 and within 10 ranks."""
+    """The share of a column's questions at one ranking whose first gold piece arrives within 5 and within 10 ranks, and
+    their every-field score, over one of the three subsets of questions."""
 
     format: Format
     side: Side
+    ranking: str
+    subset: Subset
     questions: int
     at_5: float
     at_10: float
+    every_field: float
 
 
-def recall(rows: Iterable[Row], standard: Choices, product: ProductChoices) -> list[Recall]:
-    ranks: dict[tuple[Format, Side], list[int | None]] = defaultdict(list)
+def recall(
+    rows: Iterable[Row], standard: Choices, product: ProductChoices, run_zero: frozenset[str] = frozenset()
+) -> list[Recall]:
+    """Per format, column, ranking and subset of questions (run 0's drawn ones are `run_zero`)."""
+    found: dict[tuple[Format, Side, str, Subset], list[Row]] = defaultdict(list)
     for row in rows:
         if row.every_field is not None:
-            for side in sides_of(row, standard, product):
-                ranks[row.format, side].append(row.first_gold)
+            subsets: tuple[Subset, ...] = ("all questions", RUN_ZERO if row.question in run_zero else NEVER_DRAWN)
+            for side, ranking in sides_of(row, standard, product):
+                for subset in subsets:
+                    found[row.format, side, ranking, subset].append(row)
     at_5, at_10 = RECALL_RANKS
     return [
         Recall(
             format=fmt,
             side=side,
-            questions=len(found),
-            at_5=fmean(r is not None and r <= at_5 for r in found),
-            at_10=fmean(r is not None and r <= at_10 for r in found),
+            ranking=ranking,
+            subset=subset,
+            questions=len(each),
+            at_5=fmean(r.first_gold is not None and r.first_gold <= at_5 for r in each),
+            at_10=fmean(r.first_gold is not None and r.first_gold <= at_10 for r in each),
+            every_field=fmean(r.every_field is True for r in each),
         )
-        for (fmt, side), found in sorted(ranks.items(), key=lambda item: (item[0][0], SIDES.index(item[0][1])))
+        for (fmt, side, ranking, subset), each in sorted(
+            found.items(), key=lambda item: (item[0][0], SIDES.index(item[0][1]), item[0][2], SUBSETS.index(item[0][3]))
+        )
     ]
 
 

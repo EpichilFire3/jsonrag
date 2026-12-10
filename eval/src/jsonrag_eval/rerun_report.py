@@ -39,7 +39,7 @@ from jsonrag_eval.report_tables import (
 from jsonrag_eval.report_write import Change
 from jsonrag_eval.rerun_columns import COLUMNS, JSONRAG_COLUMNS
 from jsonrag_eval.rerun_run import Bonus, KeyFix
-from jsonrag_eval.rerun_sweep import Check, Recall
+from jsonrag_eval.rerun_sweep import NEVER_DRAWN, RUN_ZERO, SUBSETS, Check, Recall, Subset
 from jsonrag_eval.slice_arms import Arm
 from jsonrag_eval.slice_run import FORMATS, Draw, Row, read_stored
 from jsonrag_eval.sweep_embedding import ODBL
@@ -54,13 +54,13 @@ TITLE = "Right-answer rate by format (script grade, mean of two models)"
 REFUSED = "refused build"
 
 
-def split_three(rows: Sequence[Row], run_zero: set[str]) -> list[tuple[str, list[Row]]]:
+def split_three(rows: Sequence[Row], run_zero: set[str]) -> list[tuple[Subset, list[Row]]]:
     """All questions, run 0's drawn ones and the never-drawn ones: the last two partition the first."""
     drawn = [r for r in rows if r.question in run_zero]
     return [
         ("all questions", list(rows)),
-        ("run 0's drawn questions", drawn),
-        ("questions run 0 never drew", [r for r in rows if r.question not in run_zero]),
+        (RUN_ZERO, drawn),
+        (NEVER_DRAWN, [r for r in rows if r.question not in run_zero]),
     ]
 
 
@@ -111,12 +111,18 @@ def outcome_table(rows: Sequence[Row], key: Key, names: Sequence[str]) -> list[s
     return table([*names, *OUTCOME_HEADER], body) if body else ["No rows.", ""]
 
 
-def _three_way(rows: Sequence[Row], run_zero: set[str], key: Key, names: Sequence[str]) -> list[str]:
-    lines = [f"### By {', '.join(names)}", ""]
+def _three_way(
+    rows: Sequence[Row], run_zero: set[str], build: Callable[[Sequence[Row]], list[str]], depth: str
+) -> list[str]:
+    """One table or paragraph per subset of questions, `build` run over each: every table of the report is given this way."""
+    lines: list[str] = []
     for name, subset in split_three(rows, run_zero):
-        lines += [f"#### On {name} ({len({r.question for r in subset})} questions)", ""]
-        lines += outcome_table(subset, key, names)
+        lines += [f"{depth} On {name} ({len({r.question for r in subset})} questions)", ""] + build(subset)
     return lines
+
+
+def _outcomes(key: Key, names: Sequence[str]) -> Callable[[Sequence[Row]], list[str]]:
+    return lambda subset: outcome_table(subset, key, names)
 
 
 def _check_lines(check: Check | None, label: str) -> list[str]:
@@ -130,10 +136,74 @@ def _check_lines(check: Check | None, label: str) -> list[str]:
 
 
 def _recall_lines(found: Sequence[Recall], label: str) -> list[str]:
-    body = [[r.format, r.side, r.questions, pct(r.at_5), pct(r.at_10)] for r in found]
-    return [f"### {label}", ""] + (
-        table(["format", "column", "questions", "recall@5", "recall@10"], body) if body else ["No rows.", ""]
+    lines = [f"### {label}", ""]
+    for subset in SUBSETS:
+        body = [
+            [r.format, r.side, r.ranking, r.questions, pct(r.at_5), pct(r.at_10), pct(r.every_field)]
+            for r in found
+            if r.subset == subset
+        ]
+        lines += [f"#### On {subset}", ""]
+        lines += (
+            table(["format", "column", "ranking", "questions", "recall@5", "recall@10", "every field"], body)
+            if body
+            else ["No rows.", ""]
+        )
+    return lines
+
+
+def _headline_lines(subset: Sequence[Row]) -> list[str]:
+    result = headline(subset)
+    lines = table(headline_header(HEADLINE_ARMS), headline_rows(result, arms=HEADLINE_ARMS)) if result.bars else []
+    return lines + [f"- left off: {each.format}: {each.reason}" for each in result.left_off] + [""]
+
+
+def _refused_lines(subset: Sequence[Row]) -> list[str]:
+    refused = [r for r in subset if r.outcome == "not built"]
+    if not refused:
+        return ["The product built every document.", ""]
+    return table(
+        ["format", "column", "questions", "reason"],
+        [
+            [fmt, ARM_LABELS[arm], len(found), "; ".join(sorted({r.note or "" for r in found}))]
+            for fmt in FORMATS
+            for arm in JSONRAG_COLUMNS
+            if (found := [r for r in refused if r.format == fmt and r.arm == arm])
+        ],
     )
+
+
+def _loss_lines(subset: Sequence[Row]) -> list[str]:
+    found = losses(subset, "jsonrag-tuned-tools", RIVALS)
+    if not found:
+        return ["No rival matched or beat jsonrag tuned with tools in any cell.", ""]
+    return table(
+        ["format", "kind", "model", "rival", "questions", "jsonrag tuned with tools", "rival", "rival over"],
+        [
+            [l.format, l.kind, l.model, ARM_LABELS[l.rival], l.questions, pct(l.jsonrag), pct(l.rival_rate), l.of]
+            for l in found
+        ],
+    )
+
+
+def _scatter_lines(subset: Sequence[Row]) -> list[str]:
+    return table(
+        ["format", "column", "right rate", "tokens per answer"],
+        [[p.format, ARM_LABELS[p.arm], pct(p.rate), f"{p.tokens:.0f}"] for p in scatter_points(subset)],
+    )
+
+
+def _agreement_lines(subset: Sequence[Row]) -> list[str]:
+    lines = table(
+        ["format", "replies graded", "agreed", "agreement rate"],
+        [[a.format, a.graded, a.agreed, pct(a.agreed / a.graded)] for a in agreements(subset)],
+    )
+    return lines + [f"{len(disagreements(subset))} replies have grades that differ.", ""]
+
+
+def _bonus_lines(rows: Sequence[Row]) -> list[str]:
+    counts = tally(rows)
+    return table(OUTCOME_HEADER, [[*counts, counts.total, pct(counts.rate), pct(judge_rate(rows))]])
 
 
 def write_report(
@@ -157,13 +227,12 @@ def write_report(
         "## Headline",
         "",
         (
-            "Script grade averaged over the two answering models, on all questions, for each format where jsonrag tuned with "
-            "tools beats standard tuned."
+            "Script grade averaged over the two answering models, for each format where jsonrag tuned with tools beats "
+            "standard tuned; the README's figures are the all-questions ones."
         ),
         "",
     ]
-    lines += table(headline_header(HEADLINE_ARMS), headline_rows(result, arms=HEADLINE_ARMS)) if result.bars else []
-    lines += [f"- left off: {each.format}: {each.reason}" for each in result.left_off] + [""]
+    lines += _three_way(rows, run_zero, _headline_lines, "###")
     verdict = "wins" if is_win(result) else "does not win"
     lines += [f"Run 1 {verdict}: {len(result.formats)} of {len(FORMATS)} formats (needs {WINS_NEEDED}).", ""]
     lines += ["## Checks", ""] + _check_lines(checks[0], "Check 1 (retrieval every-field at 8,000 tokens)")
@@ -172,8 +241,9 @@ def write_report(
     lines += (
         [
             (
-                f"The block holds the gold count or list on {pct(card.held_share)} of counting and listing questions and pushes a "
-                f"gold part out on {pct(card.pushed_share)} of tuning questions: the card {'ships' if card.passed else 'is off in every column'}."
+                f"The block holds the gold count or list on {pct(card.held_share)} of counting and listing questions and "
+                f"pushes a gold part out on {pct(card.pushed_share)} of tuning questions: the card "
+                f"{'ships' if card.passed else 'is off in every column'}."
             ),
             "",
         ]
@@ -181,49 +251,24 @@ def write_report(
         else ["No card check result was given.", ""]
     )
     lines += ["## Full tables", ""]
-    lines += _three_way(rows, run_zero, lambda r: (r.format, ARM_LABELS[r.arm]), ["format", "column"])
+    lines += ["### By format, column", ""]
     lines += _three_way(
-        rows, run_zero, lambda r: (r.format, r.kind, ARM_LABELS[r.arm], r.model), ["format", "kind", "column", "model"]
+        rows, run_zero, _outcomes(lambda r: (r.format, ARM_LABELS[r.arm]), ["format", "column"]), "####"
     )
-    refused = [r for r in rows if r.outcome == "not built"]
+    lines += ["### By format, kind, column, model", ""]
+    lines += _three_way(
+        rows,
+        run_zero,
+        _outcomes(lambda r: (r.format, r.kind, ARM_LABELS[r.arm], r.model), ["format", "kind", "column", "model"]),
+        "####",
+    )
     lines += [f"### Refused builds ({REFUSED}, counted wrong for every jsonrag column)", ""]
-    lines += (
-        table(
-            ["format", "column", "questions", "reason"],
-            [
-                [fmt, ARM_LABELS[arm], len(found), "; ".join(sorted({r.note or "" for r in found}))]
-                for fmt in FORMATS
-                for arm in JSONRAG_COLUMNS
-                if (found := [r for r in refused if r.format == fmt and r.arm == arm])
-            ],
-        )
-        if refused
-        else ["The product built every document.", ""]
-    )
+    lines += _three_way(rows, run_zero, _refused_lines, "####")
     lines += ["## Rank of the first gold piece", ""]
     lines += _recall_lines(recalls[0], "Tuning set") + _recall_lines(recalls[1], "Held-out set")
-    found = losses(rows, "jsonrag-tuned-tools", RIVALS)
-    lines += ["## Where jsonrag loses", ""] + (
-        table(
-            ["format", "kind", "model", "rival", "questions", "jsonrag tuned with tools", "rival", "rival over"],
-            [
-                [l.format, l.kind, l.model, ARM_LABELS[l.rival], l.questions, pct(l.jsonrag), pct(l.rival_rate), l.of]
-                for l in found
-            ],
-        )
-        if found
-        else ["No rival matched or beat jsonrag tuned with tools in any cell.", ""]
-    )
-    points = scatter_points(rows)
-    lines += ["## Accuracy against tokens", ""] + table(
-        ["format", "column", "right rate", "tokens per answer"],
-        [[p.format, ARM_LABELS[p.arm], pct(p.rate), f"{p.tokens:.0f}"] for p in points],
-    )
-    lines += ["## Script grade against judge grade", ""] + table(
-        ["format", "replies graded", "agreed", "agreement rate"],
-        [[a.format, a.graded, a.agreed, pct(a.agreed / a.graded)] for a in agreements(rows)],
-    )
-    lines += [f"{len(disagreements(rows))} replies have grades that differ.", ""]
+    lines += ["## Where jsonrag loses", ""] + _three_way(rows, run_zero, _loss_lines, "###")
+    lines += ["## Accuracy against tokens", ""] + _three_way(rows, run_zero, _scatter_lines, "###")
+    lines += ["## Script grade against judge grade", ""] + _three_way(rows, run_zero, _agreement_lines, "###")
     lines += [
         "## FHIR",
         "",
@@ -237,9 +282,8 @@ def write_report(
     if summary is None:
         lines += ["The bonus did not run.", ""]
     else:
-        counts = tally(bonus_rows)
         lines += [f"{summary.ran} of {summary.of} keycloak questions ran; it stopped because {summary.stopped}.", ""]
-        lines += table(OUTCOME_HEADER, [[*counts, counts.total, pct(counts.rate), pct(judge_rate(bonus_rows))]])
+        lines += _three_way(bonus_rows, run_zero, _bonus_lines, "###")
     lines += ["## Changes after the first data arrived", ""]
     entries = [[c.when, c.change, c.reason] for c in changes]
     entries += [["before the first paid call", f"{f.question} {f.action}", f.reason] for f in fixes]

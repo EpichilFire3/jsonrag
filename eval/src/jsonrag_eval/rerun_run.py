@@ -11,7 +11,7 @@ and check 2 to the held-out run and the keycloak bonus with no stop between a pa
 
 `tune` writes the tuning rows, both choices (`choices.json` for standard tuned, `product-choices.json` for jsonrag tuned),
 `check-1.json`, `recall.json` and `table.md` into OUTPUT; it makes no paid call. `sweep-held-out` writes the held-out rows
-of the four retrieved columns' settings and their recall. The fills send each data class where it may go: open data and
+of the four retrieved columns' settings at every ranking and their recall. The fills send each data class where it may go: open data and
 FHIR (under the ODbL notice) to a Kaggle GPU, the other restricted workloads to this machine.
 
 `run` refuses to start unless TUNE's check 1 passed. It draws the dry run (tuning questions numbering 20% of the main
@@ -61,6 +61,7 @@ from jsonrag_eval.slice_run import (
     BONUS_WINDOW,
     DEEPSEEK,
     FORMATS,
+    RUN_ZERO_FORMATS,
     WHOLE_DOCUMENT,
     Draw,
     Guard,
@@ -68,6 +69,7 @@ from jsonrag_eval.slice_run import (
     Slice,
     draw,
     draw_sample,
+    main_quota,
     read_stored,
     real_clients,
     stub_clients,
@@ -470,7 +472,8 @@ def main(argv: list[str] | None = None) -> None:
         questions = [q for q in records.questions if q.split == "held_out" and q.format in FORMATS]
         rows = list(chosen_rows(sweeper, questions, standard, product))
         write_rows(directory / "rows.jsonl", rows)
-        write_json(directory / "recall.json", recall(rows, standard, product))
+        run_zero = frozenset(draw(records, "held_out", main_quota, RUN_ZERO_FORMATS).ids)
+        write_json(directory / "recall.json", recall(rows, standard, product, run_zero))
         record_manifest(repo, directory, permit, sys.argv, {})
         print(directory)
     else:

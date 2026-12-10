@@ -29,11 +29,23 @@ class ProductSetting(Frozen):
     rest_unit: bool
 
     @property
+    def ranking_label(self) -> str:
+        return f"{self.ranking} {self.fusion_weight}" if self.fusion_weight is not None else self.ranking
+
+    @property
     def label(self) -> str:
-        weight = f" {self.fusion_weight}" if self.fusion_weight is not None else ""
         whole = "whole" if self.whole_document else "no whole"
         rest = "rest" if self.rest_unit else "no rest"
-        return f"{self.ranking}{weight}, cap {self.result_cap}, {whole}, {rest}"
+        return f"{self.ranking_label}, cap {self.result_cap}, {whole}, {rest}"
+
+    @property
+    def beside_ranking(self) -> tuple[ResultCap, bool, bool]:
+        """What a change of ranking leaves alone, to find a setting's neighbours at the other rankings."""
+        return self.result_cap, self.whole_document, self.rest_unit
+
+    def at_rankings(self) -> tuple["ProductSetting", ...]:
+        """This setting at each of the four rankings."""
+        return tuple(self.model_copy(update={"ranking": r, "fusion_weight": w}) for r, w in RANKINGS)
 
 
 RANKINGS: tuple[tuple[Ranking, float | None], ...] = (
