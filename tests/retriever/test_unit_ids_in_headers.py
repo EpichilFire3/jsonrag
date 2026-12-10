@@ -68,8 +68,7 @@ def test_every_header_and_stub_of_a_set_shows_document_and_pointer(ledger_set):
     # 600 tokens hold the card, the long operation's stub and the short one's render, never the long render.
     results = retriever.retrieve("ledger till", budget=600).results
     shown = sorted(
-        (result.pointers[0], result.is_stub, result.pointers[0] in result.text.partition("\n")[0])
-        for result in results
+        (result.pointers[0], result.is_stub, result.pointers[0] in result.text.partition("\n")[0]) for result in results
     )
     assert shown == [(LEDGER_ID, True, True), (TILL_ID, False, True)]
 

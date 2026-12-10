@@ -10,9 +10,9 @@ So the render is the pass that inlines Pet alone. It is compared with p3_agent.l
 import json
 
 import pytest
+from matching_fixtures import count, expect_render, read_render
 
 from jsonrag import OpenAPI30Retriever
-from matching_fixtures import count, expect_render, read_render
 from p3_agent.lists import render_default
 
 GET_PETS = "/paths/~1pets/get"

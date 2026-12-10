@@ -64,7 +64,7 @@ def read_render(text, original_text, unit_id):
     with the experiment's header and holds the id, and the lines after the header with list lengths left out. For a
     one-line stub the header is the whole stub.
     """
-    header, _, body = original_text.partition("\n")
+    header, _, _body = original_text.partition("\n")
     first, _, rest = text.partition("\n")
     return (first.startswith(header) and unit_id in first, leave_out_list_lengths(rest))
 

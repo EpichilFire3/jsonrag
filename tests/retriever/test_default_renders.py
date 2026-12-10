@@ -11,9 +11,9 @@ A text of n words of "hello" is n tokens: o200k_base reads the first word as one
 import json
 
 import pytest
+from matching_fixtures import count, expect_render, read_render
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
-from matching_fixtures import count, expect_render, read_render
 from p3_agent.lists import render_default
 
 

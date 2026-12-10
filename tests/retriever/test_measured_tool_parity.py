@@ -99,7 +99,7 @@ def read_answer(answer, original, ids, unit_id=None):
     the pair is compared as it is.
     """
     text, is_error = tuple(answer)
-    original_text, original_is_error = original
+    original_text, _original_is_error = original
     lines = leave_out_list_lengths(text).split("\n")
     original_lines = original_text.split("\n")
     return (
@@ -117,7 +117,12 @@ def expect_answer(original, ids):
     """What read_answer gives for an answer that is the experiment's with each line's id where the product puts it."""
     original_text, original_is_error = original
     original_lines = original_text.split("\n")
-    return ([leave_out_ids(line, ids) for line in original_lines], [True] * len(original_lines), True, original_is_error)
+    return (
+        [leave_out_ids(line, ids) for line in original_lines],
+        [True] * len(original_lines),
+        True,
+        original_is_error,
+    )
 
 
 @pytest.fixture(scope="module")

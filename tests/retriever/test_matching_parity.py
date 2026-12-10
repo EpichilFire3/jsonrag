@@ -164,9 +164,7 @@ def expect_prompt_text(entries, stubs):
 
 @pytest.fixture(scope="module")
 def dense_grounds(make_hash_embedder):
-    return OpenAPI30Retriever(
-        json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense", **RANKED_LIST
-    )
+    return OpenAPI30Retriever(json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense", **RANKED_LIST)
 
 
 @pytest.fixture(scope="module")

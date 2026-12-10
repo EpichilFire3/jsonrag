@@ -58,9 +58,7 @@ PET_POINTERS = [find_pointer("/pets/{petId}"), find_pointer("/files")]
 @pytest.fixture(scope="module")
 def pets():
     """The Context that ranks the pet first and the files second: every operation of a document with under ten."""
-    retriever = OpenAPI30Retriever(
-        json.dumps(PETS), embedder=OrderEmbedder(["/pets/{petId}", "/files"]), **RANKED_LIST
-    )
+    retriever = OpenAPI30Retriever(json.dumps(PETS), embedder=OrderEmbedder(["/pets/{petId}", "/files"]), **RANKED_LIST)
     return retriever.retrieve("read a pet")
 
 
@@ -139,9 +137,7 @@ def test_get_on_the_pointer_of_a_stub_returns_its_default_render(long_retriever,
 @pytest.mark.parametrize("ranking", ["hybrid", "dense"])
 def test_context_of_a_document_without_primary_units_is_its_card(ranking, hash_embedder, build_original_graph):
     # With the whole document and the rest unit off (spec Behaviours 3 and 4), nothing but the card is left.
-    retriever = OpenAPI31Retriever(
-        json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, ranking=ranking, **RANKED_LIST
-    )
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, ranking=ranking, **RANKED_LIST)
     context = retriever.retrieve("a new pet")
     card = build_spec_card(build_original_graph(WEBHOOKS_ONLY))
     assert (context.text, context.tokens, list(context.results)) == (card, count(card), [])

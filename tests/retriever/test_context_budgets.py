@@ -75,9 +75,9 @@ def yard(build_original_graph):
     id_tokens = sum(count(f" {pointer}") for pointer in pointers)
     all_stubs = sum_tokens(card, [count(stub) for stub in original_stubs]) + id_tokens + 30
     stubs = [result.text for result in retriever.retrieve(QUERY, budget=all_stubs).results]
-    assert [read_render(stub, original, pointer) for stub, original, pointer in zip(stubs, original_stubs, pointers)] == [
-        (True, "")
-    ] * 5
+    assert [
+        read_render(stub, original, pointer) for stub, original, pointer in zip(stubs, original_stubs, pointers)
+    ] == [(True, "")] * 5
     renders = [result.text for result in retriever.retrieve(QUERY, budget=60_000).results]
     assert [
         read_render(render, original, pointer) for render, original, pointer in zip(renders, original_renders, pointers)
