@@ -70,6 +70,7 @@ from jsonrag_eval.slice_run import (
     draw,
     draw_sample,
     main_quota,
+    over_limit,
     read_stored,
     real_clients,
     stub_clients,
@@ -186,8 +187,9 @@ def spread(total: int, keys: Sequence[str], seed: str) -> dict[str, int]:
     return {key: total // len(order) + (index < total % len(order)) for index, key in enumerate(order)}
 
 
-def dry_draw(records: QuestionRecords, sample_size: int) -> Draw:
-    """Tuning questions numbering 20% of the main sample over the five formats with tuning questions, by kind."""
+def dry_draw(records: QuestionRecords, sample_size: int, root: Path) -> Draw:
+    """Tuning questions numbering 20% of the main sample over the five formats with tuning questions, by kind; a FHIR
+    question on a patient document over the sample's size limit is left out, and `left_out` counts those documents."""
     per_format = spread(round(DRY_SHARE * sample_size), DRY_FORMATS, f"{records.seed}:dry")
 
     def quota(fmt: Format) -> dict[Kind, int]:
@@ -195,7 +197,9 @@ def dry_draw(records: QuestionRecords, sample_size: int) -> Draw:
         shares = spread(per_format[fmt], kinds, f"{records.seed}:{fmt}:dry-kinds")
         return {kind: shares[kind] for kind in kinds}
 
-    return draw(records, "tuning", quota, DRY_FORMATS)
+    too_big = over_limit(records, "tuning", root)
+    chosen = draw(records, "tuning", quota, DRY_FORMATS, lambda q: q.document not in too_big)
+    return chosen.model_copy(update={"left_out": len(too_big)})
 
 
 def check_two(rows: Sequence[Row]) -> Check:
@@ -345,7 +349,7 @@ def paid_run(arguments: PaidRun, records: QuestionRecords, run_zero_choices: Cho
             write_json(place / "key-fixes.json", fixes)
             return place, kept
 
-        dry_place, dry = stage("dry-run", dry_draw(records, len(sample.ids)))
+        dry_place, dry = stage("dry-run", dry_draw(records, len(sample.ids), arguments.root))
         result = Slice(columns, clients, judge, Guard(log, arguments.cap), dry_place).run(dry, COLUMNS, ANSWERING)
         dry_rows = read_stored(dry_place / "rows.jsonl")
         if result.status == "paused":

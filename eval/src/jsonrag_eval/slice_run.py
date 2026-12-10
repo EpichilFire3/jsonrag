@@ -167,16 +167,22 @@ def draw(
     return Draw(seed=records.seed, split=split, ids=tuple(ids), short=tuple(short))
 
 
+def over_limit(records: QuestionRecords, split: Literal["tuning", "held_out"], root: Path) -> set[str]:
+    """The FHIR patient documents of the split's questions over FHIR_LIMIT_BYTES: no question on one is drawn, in the
+    sample or the dry run, so that every column is answered over documents the product accepts."""
+    return {
+        q.document
+        for q in records.questions
+        if q.format == "fhir" and q.split == split and (root / q.document).stat().st_size > FHIR_LIMIT_BYTES
+    }
+
+
 def draw_sample(records: QuestionRecords, root: Path, formats: Sequence[Format] = FORMATS) -> Draw:
     """Run 1's held-out sample: per format and kind, run 0's drawn questions (the main quota's draw over run 0's formats,
     repeated from the same seed) topped up by a seeded draw of the never-drawn ones to 16. Run 0 never drew FHIR, so its
     sample is the seeded draw alone. A FHIR question on a patient document over the limit is never taken, and `left_out`
     counts those documents."""
-    too_big = {
-        q.document
-        for q in records.questions
-        if q.format == "fhir" and q.split == "held_out" and (root / q.document).stat().st_size > FHIR_LIMIT_BYTES
-    }
+    too_big = over_limit(records, "held_out", root)
     zero = draw(records, "held_out", main_quota, tuple(f for f in formats if f in RUN_ZERO_FORMATS)).ids
     by_id = {q.id: q for q in records.questions}
     held = Counter((by_id[i].format, by_id[i].kind) for i in zero)
