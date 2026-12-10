@@ -23,6 +23,8 @@ from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
 
 CAP = 4_000  # o200k_base tokens in one render
+REST = ""  # the pointer of the rest-of-document unit: the root, which no unit of a mapping with a primary type holds
+REST_NAME = "rest of document"
 NODE_CAP = 2_000_000  # an expansion past this is abandoned
 MARKERS = ("$circular", "$seen", "$omitted")
 # The smallest ratio of unquoted tokens to minified tokens that P2 measured over 2,716 renders (0.80), rounded down. A
@@ -80,6 +82,13 @@ class PrimaryRenders:
 
 class _OverCap(Exception):
     pass
+
+
+class _Gone:
+    """What the strip of a node that lies in a primary unit, or of a container left empty by it, gives."""
+
+
+GONE = _Gone()
 
 
 class _Hopeless(Exception):
@@ -359,6 +368,7 @@ class Renderer:
         self.walks: dict[str, _Walk] = {}
         self.stub_memo: dict[str, Stub] = {}
         self.unexpanded: dict[str, Result] = {}
+        self.rest_memo: list[Result | None] = []
 
     def list_primary(self) -> list[str]:
         types = self.mapping.primary_unit_types
@@ -399,6 +409,10 @@ class Renderer:
     def listed(self, pointer: str) -> Result:
         """The unit's render in a ranked list: for a field the keywords it owns and its children's names, whose subtrees
         are what `get` adds; for any other unit its default render."""
+        if pointer == REST:
+            result = self.find_rest()
+            assert result is not None, "only a document with a rest has its rest listed"
+            return result
         tree = self.read_field(pointer)
         if tree is None:
             return self.get(pointer)
@@ -411,7 +425,7 @@ class Renderer:
     def share_listed(self, pointer: str, tokens: int) -> Result | None:
         """The unit's render in an equal share of a ranked list, None when it is over the share and the list sends a
         stub."""
-        if self.read_field(pointer) is None:
+        if pointer != REST and self.read_field(pointer) is None:
             return self.share(pointer, tokens)
         result = self.listed(pointer)
         return result if result.tokens <= tokens else None
@@ -463,18 +477,48 @@ class Renderer:
         return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
 
     def stub(self, pointer: str) -> Stub:
-        """The unit's one-line stub and its tokens."""
+        """The unit's one-line stub, ending in its id, and its tokens."""
         if pointer not in self.stub_memo:
-            text = write_line(
-                self.mapping.stub_line,
-                display_name=self.units[pointer].display_name,
-                pointer=pointer,
-                node=resolve(self.document, pointer),
-                document=self.document,
-            )
+            if pointer == REST:
+                text = REST_NAME
+            else:
+                text = write_line(
+                    self.mapping.stub_line,
+                    display_name=self.units[pointer].display_name,
+                    pointer=pointer,
+                    node=resolve(self.document, pointer),
+                    document=self.document,
+                )
             text = f"{text} {self.write_id(pointer)}"
             self.stub_memo[pointer] = Stub(text, count_tokens(text))
         return self.stub_memo[pointer]
+
+    def strip_units(self, node: JsonValue, pointer: str, primary: frozenset[str]) -> JsonValue | _Gone:
+        """The node without the primary units in it, a container they emptied removed with them."""
+        if pointer in primary:
+            return GONE
+        if isinstance(node, dict):
+            members = {key: self.strip_units(item, f"{pointer}/{escape(key)}", primary) for key, item in node.items()}
+            kept = {key: item for key, item in members.items() if not isinstance(item, _Gone)}
+            return kept if kept or not node else GONE
+        if isinstance(node, list):
+            items = [self.strip_units(item, f"{pointer}/{index}", primary) for index, item in enumerate(node)]
+            kept_items = [item for item in items if not isinstance(item, _Gone)]
+            return kept_items if kept_items or not node else GONE
+        return node
+
+    def find_rest(self) -> Result | None:
+        """The rest-of-document unit's render, None when the document has none: every node lies in a primary unit, or the
+        root is a unit of the mapping."""
+        if not self.rest_memo:
+            tree = self.strip_units(self.document, "", frozenset(self.list_primary()))
+            if isinstance(tree, _Gone) or REST in self.units:
+                self.rest_memo.append(None)
+            else:
+                header = f"{REST_NAME} {self.write_id(REST)}"
+                result = self.render(REST, header, tree)
+                self.rest_memo.append(result if result.tokens <= CAP else self.prune(REST, header, tree))
+        return self.rest_memo[0]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
@@ -493,7 +537,7 @@ class Renderer:
 
     def write_id(self, pointer: str) -> str:
         """The id a call takes for the node: its pointer, and in a set `<document>#<pointer>`."""
-        return f"{self.name}#{pointer}" if self.name else pointer
+        return f"{self.name}#{pointer}" if self.name else pointer or "#"
 
     def read(self, pointer: str) -> tuple[JsonValue, str]:
         """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:

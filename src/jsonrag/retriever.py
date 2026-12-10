@@ -15,7 +15,15 @@ from jsonrag import pointers
 from jsonrag.adapter import Adapter
 from jsonrag.aggregate import Aggregation
 from jsonrag.card import write_set_card
-from jsonrag.context import TOP, Context, assemble, find_minimum
+from jsonrag.context import (
+    CARD_SEPARATOR,
+    LIST_BUDGET,
+    Context,
+    Division,
+    ResultCap,
+    assemble,
+    find_minimum,
+)
 from jsonrag.contracts import Diagnostic, UnitGraph
 from jsonrag.document import ParsedDocument, parse
 from jsonrag.document_set import DocumentSet, Part
@@ -28,7 +36,7 @@ from jsonrag.mapping import JSONPATH
 from jsonrag.matching import Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
-from jsonrag.render import Renderer, Result
+from jsonrag.render import REST_NAME, Renderer, Result, name_references
 from jsonrag.saved_build import (
     BuildArguments,
     SavedBuild,
@@ -44,6 +52,7 @@ from jsonrag.search_arguments import (
     read_aggregate_arguments,
     read_arguments,
 )
+from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens
 from jsonrag.tools import ToolAnswer, Toolbox, ToolSpecs
 from jsonrag.validation import (
@@ -129,6 +138,10 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking = "hybrid",
+        result_cap: ResultCap = "until_full",
+        division: Division | None = None,
+        whole_document: bool = True,
+        rest_unit: bool = True,
         max_bytes: int = DEFAULT_CAPS.bytes,
         max_depth: int = DEFAULT_CAPS.depth,
         max_aliases: int = DEFAULT_CAPS.aliases,
@@ -161,6 +174,12 @@ class Retriever:
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
         "lexical"; ValueError for `embedder` given with "lexical", before anything is built.
+
+        Four settings shape what a Context holds. `result_cap` is how many ranked results it takes at most, 10, 20 or 40,
+        or "until_full": results are added until the budget is full. `division` is "rank-greedy" or "equal-split" for a
+        numeric cap, and by default the size rule picks (equal-split above 100 primary units); "until_full" is always
+        rank-greedy. `whole_document` makes the Context the card and the whole document, when that fits the budget.
+        `rest_unit` ranks everything outside every primary unit as one more unit.
         """
         _require_ranking(ranking, embedder)
         if max_units < 1:
@@ -181,7 +200,10 @@ class Retriever:
         )
         parts, views = self._build(validated, is_set=is_set)
         card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
-        self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking)
+        self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking, has_rest=rest_unit)
+        self._set_context_settings(result_cap, division, whole_document)
+        if rest_unit:
+            views += [self._write_rest_view(part) for part in parts if part.renderer.find_rest() is not None]
         embedder = _resolve_embedder(embedder, ranking)
         self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
 
@@ -194,8 +216,10 @@ class Retriever:
         is_set: bool,
         budget: int | None,
         ranking: Ranking,
+        has_rest: bool,
     ) -> None:
-        """What a retriever holds besides its index and its build arguments, from its built or loaded parts."""
+        """What a retriever holds besides its index and its build arguments, from its built or loaded parts. The index
+        ranks the primary units, then the rest-of-document unit of each document that has one when `has_rest`."""
         self.skipped = skipped
         self._set = DocumentSet(parts, skipped, is_set=is_set)
         self.diagnostics: list[Diagnostic] = [entry for part in parts for entry in part.diagnostics]
@@ -207,9 +231,22 @@ class Retriever:
         self._budget = budget
         self._ranking: Ranking = ranking
         self._primary = self._set.primary
+        self._ranked_ids = [*self._primary, *(self._set.rest_ids if has_rest else [])]
         self._types = [self._set.units[pointer].type for pointer in self._primary]
         if not is_set:
             self._renderer = parts[0].renderer
+
+    def _set_context_settings(self, result_cap: ResultCap, division: Division | None, whole_document: bool) -> None:
+        self._result_cap = result_cap
+        self._division = division
+        self._whole_document = whole_document
+        self._wholes: dict[int, str | None] = {}
+
+    @staticmethod
+    def _write_rest_view(part: Part) -> tuple[str, ...]:
+        rest = part.renderer.find_rest()
+        assert rest is not None
+        return (f"{REST_NAME}\n{write(rest.value, 'minified')}",)
 
     def save(self, path: Path | str) -> None:
         """Writes the saved build: one zip, stored without compression, of plain parts (the layout is in
@@ -239,13 +276,16 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking | None = None,
+        result_cap: ResultCap = "until_full",
+        division: Division | None = None,
+        whole_document: bool = True,
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
         table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
         `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
-        unused; `cache_directory`, `budget` and `ranking` are the constructor's, and a `ranking` left out is the one the
-        build was made with. Raises ValueError for `embedder` given
+        unused; `cache_directory`, `budget`, `ranking`, `result_cap`, `division` and `whole_document` are the constructor's, and a
+        `ranking` left out is the one the build was made with; the rest-of-document unit is in the saved build or it is not. Raises ValueError for `embedder` given
         with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
         for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
@@ -266,7 +306,17 @@ class Retriever:
             saved = read_build(Path(path), cls.adapter.mapping, cls.metaschema, embedder)
         retriever = cls.__new__(cls)
         retriever._arguments = saved.arguments
-        retriever._assemble(saved.parts, saved.skipped, saved.card, is_set=saved.is_set, budget=budget, ranking=ranking)
+        has_rest = len(saved.views) > sum(len(part.primary) for part in saved.parts)
+        retriever._assemble(
+            saved.parts,
+            saved.skipped,
+            saved.card,
+            is_set=saved.is_set,
+            budget=budget,
+            ranking=ranking,
+            has_rest=has_rest,
+        )
+        retriever._set_context_settings(result_cap, division, whole_document)
         retriever._index = Index(saved.views, embedder, _open_cache(embedder, cache_directory), saved.vectors)
         return retriever
 
@@ -416,25 +466,56 @@ class Retriever:
         return parts, views
 
     def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context:
-        """The Context of the query: the card, a blank line and the top 10 primary units in unquoted notation, by the
-        ranking the retriever was built with. With no budget here or at construction the list is 8,000 tokens and the
-        card sits outside it; with one it caps the whole text, results that do not fit become stubs and the
-        lowest-ranked are dropped when stubs for all of them do not fit. Units of every primary type are ranked
-        together, or with `types` those of the types named only. Raises ValueError for a type that is not a primary
-        unit type of the mapping, and for a budget below the card plus the separator and the stub of the first-ranked
-        result. A type with no unit in the document ranks nothing."""
+        """The Context of the query: the card, a blank line and the ranked units in unquoted notation, by the ranking the
+        retriever was built with. A document whose whole text fits beside the card is the Context as it is (unless
+        `types` is given). Otherwise results are added in rank order up to the result cap, the primary units and the
+        rest-of-document unit ranked together. With no budget here or at construction the list is 8,000 tokens and the
+        card sits outside it; with one it caps the whole text, a result that does not fit becomes its stub and the
+        list ends at the first stub that does not fit. Units of every primary type are ranked together, or with
+        `types` those of the types named only. Raises ValueError for a type that is not a primary unit type of the
+        mapping, and for a budget below the card plus the separator and the stub of the first-ranked result. A type with
+        no unit in the document ranks nothing."""
         budget = self._budget if budget is None else budget
+        if self._whole_document and types is None and (whole := self._read_whole(budget)) is not None:
+            text = CARD_SEPARATOR.join((self.card, whole))
+            return Context(text, count_tokens(text), ())
         among = None
         if types is not None:
             wanted = self.adapter.mapping.require_primary(types)
             among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
-        ranked = self._index.rank(query, self._ranking, TOP, among)
+        limit = len(self._ranked_ids) if self._result_cap == "until_full" else self._result_cap
+        ranked = self._index.rank(query, self._ranking, limit, among)
         if budget is not None and budget < (
-            minimum := find_minimum(self._set, self._card_tokens, ranked, self._primary)
+            minimum := find_minimum(self._set, self._card_tokens, ranked, self._ranked_ids)
         ):
             raise ValueError(f"budget {budget} is below {minimum}, the card, a separator and the first result's stub")
         size = len(self._primary) if among is None else len(among)
-        return assemble(self._set, self.card, ranked, self._primary, budget, size=size)
+        return assemble(
+            self._set,
+            self.card,
+            ranked,
+            self._ranked_ids,
+            budget,
+            size=size,
+            cap=self._result_cap,
+            division=self._division,
+        )
+
+    def _read_whole(self, budget: int | None) -> str | None:
+        """The text of every document in the product's serialisation (a set's under a `<document>#` line each) when it
+        fits what the budget leaves after the card and its separator, else None."""
+        room = LIST_BUDGET if budget is None else budget - self._card_tokens - count_tokens(CARD_SEPARATOR)
+        if room not in self._wholes:
+            parts = self._set.parts
+            if any(part.renderer.is_over_cap("", part.document, room) for part in parts):
+                self._wholes[room] = None
+            else:
+                texts = [write(name_references(part.renderer.name, part.document)) for part in parts]
+                if self._set.is_set:
+                    texts = [f"{part.name}#\n{text}" for part, text in zip(parts, texts, strict=True)]
+                whole = "\n".join(texts)
+                self._wholes[room] = whole if count_tokens(whole) <= room else None
+        return self._wholes[room]
 
     def get(self, pointer: str) -> Result:
         """The node at the pointer: for a primary unit its default render, for any other node the same policy,
