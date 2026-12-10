@@ -188,7 +188,16 @@ without building. Not a store: there is no database.
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
 **Context.** What one query of a retriever returns: the document card, the ranked results assembled under the budget into
-one prompt-ready text, its token count, and each result's pointers and closed references.
+one prompt-ready text, its token count, and each result's pointers and closed references. Results are added in rank order
+until the budget is full or the result cap is reached; a document small enough to fit the budget beside its card is the
+card and the whole document, and no results. Every header and stub ends with the unit's id as a tool takes it (its pointer,
+or `<document>#<pointer>` in a set).
+
+**Rest-of-document unit.** Everything in a document outside every primary unit (a CRD's `spec.names`) as one unit, a
+pruned tree, ranked with the primary units. Its id is the document's root, `#` (`<document>#` in a set).
+
+**Query-aware card.** A block after the document card, at most 300 tokens, with the counts and value lists the query's
+words earn from the keys and closed-vocabulary values of the document. Off by default.
 
 **Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
 text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
@@ -221,7 +230,9 @@ or inlined up to a token budget.
 YAML or unquoted notation. Independent of the reference policy.
 
 **Unquoted notation.** A lossless serialisation: JSON structure with quotes left out where that is
-unambiguous. Phase 0 called it compact. Not TSCG, which is lossy.
+unambiguous. Phase 0 called it compact. Not TSCG, which is lossy. A list of two or more items opens with a `# N items`
+comment (N its full length, a pruned tree's elided items counted) and a newline, before its first item; a string that
+could be read as such a comment, one that starts with `#` and a space, is quoted.
 
 **Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
 reference cycle renders as `$circular`; any other revisit renders as `$seen`.

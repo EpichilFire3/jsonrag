@@ -48,7 +48,7 @@ class whose metaschema is missing or changed fails with an error that names this
 from jsonrag import OpenAPI30Retriever
 
 retriever = OpenAPI30Retriever("stripe.json")        # a path, the document's text, or a list of either
-context = retriever.retrieve("refund a charge")      # the card, a blank line, the top 10 units
+context = retriever.retrieve("refund a charge")      # the card, a blank line, the ranked units until the budget is full
 print(context.text)
 ```
 
@@ -63,7 +63,11 @@ metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPT
 whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
 `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`) and the limits `max_bytes`, `max_depth`,
+default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`), the settings of what a Context holds (`result_cap`: 10, 20, 40 or
+`"until_full"`, the default; `division`: `"rank-greedy"` or `"equal-split"`, by default the size rule; `whole_document`: a
+document that fits beside its card is the Context, on by default; `rest_unit`: everything outside every primary unit is one
+more ranked unit, on by default; `query_card`: counts and value lists for the keys and values the query names, off by
+default) and the limits `max_bytes`, `max_depth`,
 `max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
 embedding model (an `embedder` given with it is refused), and a query that shares no word with any view text returns no results. A build that must embed more than
 256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
