@@ -231,8 +231,8 @@ YAML or unquoted notation. Independent of the reference policy.
 
 **Unquoted notation.** A lossless serialisation: JSON structure with quotes left out where that is
 unambiguous. Phase 0 called it compact. Not TSCG, which is lossy. A list of two or more items opens with a `# N items`
-comment (N its full length, a pruned tree's elided items counted) and a newline, before its first item; a string that
-could be read as such a comment, one that starts with `#` and a space, is quoted.
+comment (N its full length, a pruned tree's elided items counted) and a newline, before its first item; a value that
+reads as a `# N items` comment is quoted.
 
 **Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
 reference cycle renders as `$circular`; any other revisit renders as `$seen`.

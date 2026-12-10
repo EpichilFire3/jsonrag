@@ -19,7 +19,7 @@ Serialisation = Literal["pretty", "minified", "yaml", "ts-like", "flat-paths", "
 
 _STRUCTURE = frozenset('{}[],:"\\\n\r\t')
 _NUMBER = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")
-_COMMENT_START = re.compile(r"#\s")
+_COMMENT = re.compile(r"# [0-9]+ items")
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 
 
@@ -96,7 +96,7 @@ def _quote_unless_bare(text: str) -> str:
     is_bare = (
         text == text.strip()
         and text != ""
-        and not _COMMENT_START.match(text)
+        and not _COMMENT.fullmatch(text)
         and not _STRUCTURE.intersection(text)
         and text not in ("true", "false", "null")
         and not _NUMBER.fullmatch(text)
