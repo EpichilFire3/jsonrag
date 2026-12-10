@@ -7,28 +7,22 @@ run 0 row that ended as no reply because the provider could not parse a tool cal
 
 The refusal is the pinned client's own error (jsonrag_eval.pinned.ToolCallRejected), raised by a model that stands where
 any model of the loop stands (jsonrag_eval.agent_run.AgentModel): it refuses a set number of turns, then hands each turn
-to the experiment's ScriptedModel. No key is read and no network is reached; the columns are built over the small fixture
-documents of sweep_fixtures with the hash embedder.
+to the experiment's ScriptedModel. No key is read and no network is reached; the columns are built by
+rerun_fixtures.build_columns over the small fixture documents of sweep_fixtures with the hash embedder.
 """
 
 import json
 
 import pytest
-from slice_fixtures import ANSWERER_PROVIDER, CAP, CHOICES, FREE, cost_log, held_out_question, judge_client
-from sweep_fixtures import build_sweeper
+from rerun_fixtures import build_columns
+from slice_fixtures import ANSWERER_PROVIDER, CAP, FREE, cost_log, held_out_question, judge_client
 
 from jsonrag_eval.pinned import Pin, ToolCallRejected
-from jsonrag_eval.rerun_columns import Columns
-from jsonrag_eval.rerun_product import SHIPPED_SETTING
 from jsonrag_eval.rerun_run import carried_rows
-from jsonrag_eval.rerun_sweep import ProductChoice, ProductChoices
 from jsonrag_eval.slice_reply import ANSWER_KEY
 from jsonrag_eval.slice_run import GPT_OSS, Client, Guard, Slice, read_stored
 from jsonrag_eval.slice_stub import ScriptedModel
 
-PRODUCT = ProductChoices(
-    choices=(ProductChoice(format="openapi-small", setting=SHIPPED_SETTING, basis="tuned", every_field=1.0, wins=None),)
-)
 QUESTION = held_out_question("q-held")
 # The question's gold is the rotation call's operation id: a reply naming it is graded right.
 RIGHT_REPLY = json.dumps({ANSWER_KEY: "rotateCertificate"})
@@ -61,10 +55,7 @@ def refusing_client(log, refusals):
 
 @pytest.fixture
 def columns(tmp_path, hash_embedder, no_hosted_endpoint):
-    sweeper = build_sweeper(tmp_path, hash_embedder)
-    scratch = tmp_path / "scratch"
-    scratch.mkdir(parents=True, exist_ok=True)
-    return Columns(sweeper, CHOICES, PRODUCT, tmp_path / "corpus", scratch)
+    return build_columns(tmp_path, hash_embedder)
 
 
 def answer(directory, columns, column, refusals):

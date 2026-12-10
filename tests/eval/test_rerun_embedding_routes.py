@@ -52,7 +52,9 @@ def kaggle(monkeypatch, tmp_path):
 
 
 def upload_fhir(bge_small, kaggle, tmp_path):
-    filler = odbl_filler(bge_small, FILL_NAME, tmp_path / "fill", cli=(sys.executable, str(FAKE_KAGGLE_CLI), str(kaggle)))
+    filler = odbl_filler(
+        bge_small, FILL_NAME, tmp_path / "fill", cli=(sys.executable, str(FAKE_KAGGLE_CLI), str(kaggle))
+    )
     filler.upload(FHIR_TEXTS, "document")
     return kaggle / "received" / "dataset"
 

@@ -7,54 +7,29 @@ dropped), 29 (run 1 wins when jsonrag tuned with tools beats standard tuned, by 
 models, on at least 3 of the 6 formats; the README chart then shows exactly those formats with three bars each, linked
 to the report, and never mentions run 0), Failure 30 (a refused build is its own segment in the report).
 
-Every row is written by hand (report_fixtures.slice_row); every expected rate is derived from the rows by hand.
+Every row is written by hand (report_fixtures.slice_row, and report_fixtures.rows_with_wins for the win rule); every
+expected rate is derived from the rows by hand.
 """
 
 import pytest
-from report_fixtures import MODEL_A, MODEL_B, NOT_BUILT, R, W, cell, slice_row
+from report_fixtures import (
+    DEFAULT,
+    MODEL_A,
+    NOT_BUILT,
+    TIES,
+    TOOLS,
+    TUNED,
+    WINS,
+    R,
+    W,
+    rows_with_wins,
+    slice_row,
+)
 
 from jsonrag_eval.rerun_report import REFUSED, headline, is_win, readme_block, split_three, write_report
 from jsonrag_eval.rerun_run import KeyFix
 from jsonrag_eval.rerun_sweep import Check
 from jsonrag_eval.slice_run import Draw
-
-TOOLS = "jsonrag-tuned-tools"
-TUNED = "standard-tuned"
-DEFAULT = "standard-default"
-WINS = ("openapi-small", "crd", "cyclonedx")
-TIES = ("openapi-large", "geojson")
-
-
-def winning_format(fmt):
-    """jsonrag tuned with tools 2 of 2 under model-a and 1 of 2 under model-b (0.75); standard tuned 1 of 2 and 0 of 2
-    (0.25); standard default none (0.0)."""
-    return [
-        *cell(TOOLS, MODEL_A, [R, R], prefix=fmt, fmt=fmt),
-        *cell(TOOLS, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
-        *cell(TUNED, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
-        *cell(TUNED, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
-        *cell(DEFAULT, MODEL_A, [W, W], prefix=fmt, fmt=fmt),
-        *cell(DEFAULT, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
-    ]
-
-
-def tied_format(fmt):
-    """jsonrag tuned with tools and standard tuned both 1 of 2 under each model (0.5): a tie, not a beat."""
-    return [
-        *cell(TOOLS, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
-        *cell(TOOLS, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
-        *cell(TUNED, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
-        *cell(TUNED, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
-        *cell(DEFAULT, MODEL_A, [W, W], prefix=fmt, fmt=fmt),
-        *cell(DEFAULT, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
-    ]
-
-
-def rows_with_wins(count):
-    """count winning formats, the rest of WINS and TIES tied."""
-    winners = WINS[:count]
-    tied = WINS[count:] + TIES
-    return [row for fmt in winners for row in winning_format(fmt)] + [row for fmt in tied for row in tied_format(fmt)]
 
 
 # The win rule (Behaviour 29).

@@ -146,7 +146,9 @@ def arrange(directory, *, check_one_passed, dry_judge=None, held_out_stored=Fals
     )
     choices = Choices(
         choices=tuple(
-            Choice(format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=1.0, wins=None)
+            Choice(
+                format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=1.0, wins=None
+            )
             for fmt in CHOSEN
         )
     )

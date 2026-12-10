@@ -1,4 +1,4 @@
-"""Fixture rows shared by the final comparison's report tests (tests/eval/test_report_*.py).
+"""Fixture rows shared by the final comparison's report tests (tests/eval/test_report_*.py, test_rerun_report*.py).
 
 Every row is written by hand: one question under one arm and one answering model, held out unless a test says
 otherwise. A reply row (right or wrong) carries a script grade equal to its outcome and a judge grade, the outcome unless
@@ -72,6 +72,47 @@ def cell(arm, model, outcomes, *, prefix, fmt=CHARTED, kind="deep_fact", judges=
         slice_row(f"{prefix}-{index}", arm, model, outcome, fmt=fmt, kind=kind, judge=judge, given_tokens=given_tokens)
         for index, (outcome, judge) in enumerate(zip(outcomes, graded, strict=True))
     ]
+
+
+# Run 1's report (tests/eval/test_rerun_report.py and test_rerun_report_command.py): the three headline columns and the
+# formats where jsonrag tuned with tools beats standard tuned (WINS) or only ties it (TIES).
+TOOLS = "jsonrag-tuned-tools"
+TUNED = "standard-tuned"
+DEFAULT = "standard-default"
+WINS = ("openapi-small", "crd", "cyclonedx")
+TIES = ("openapi-large", "geojson")
+
+
+def winning_format(fmt):
+    """jsonrag tuned with tools 2 of 2 under model-a and 1 of 2 under model-b (0.75); standard tuned 1 of 2 and 0 of 2
+    (0.25); standard default none (0.0)."""
+    return [
+        *cell(TOOLS, MODEL_A, [R, R], prefix=fmt, fmt=fmt),
+        *cell(TOOLS, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
+        *cell(TUNED, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
+        *cell(TUNED, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
+        *cell(DEFAULT, MODEL_A, [W, W], prefix=fmt, fmt=fmt),
+        *cell(DEFAULT, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
+    ]
+
+
+def tied_format(fmt):
+    """jsonrag tuned with tools and standard tuned both 1 of 2 under each model (0.5): a tie, not a beat."""
+    return [
+        *cell(TOOLS, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
+        *cell(TOOLS, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
+        *cell(TUNED, MODEL_A, [R, W], prefix=fmt, fmt=fmt),
+        *cell(TUNED, MODEL_B, [R, W], prefix=fmt, fmt=fmt),
+        *cell(DEFAULT, MODEL_A, [W, W], prefix=fmt, fmt=fmt),
+        *cell(DEFAULT, MODEL_B, [W, W], prefix=fmt, fmt=fmt),
+    ]
+
+
+def rows_with_wins(count):
+    """count winning formats, the rest of WINS and every format of TIES tied."""
+    winners = WINS[:count]
+    tied = WINS[count:] + TIES
+    return [row for fmt in winners for row in winning_format(fmt)] + [row for fmt in tied for row in tied_format(fmt)]
 
 
 def charted_and_tied_rows():

@@ -14,14 +14,15 @@ rerun_columns' docstring lists.
 """
 
 import json
+from typing import Literal
 
 import pytest
 from report_fixtures import MODEL_A, slice_row
+from rerun_fixtures import build_columns
 from slice_fixtures import (
     ANSWERER,
     ANSWERER_PROVIDER,
     CAP,
-    CHOICES,
     DEAR,
     UNREADABLE,
     build_arms,
@@ -30,13 +31,11 @@ from slice_fixtures import (
     judge_client,
     pinned_client,
 )
-from sweep_fixtures import CERTS, FIRST_PIPELINE, SECOND_PIPELINE, build_sweeper, key
+from sweep_fixtures import CERTS, FIRST_PIPELINE, SECOND_PIPELINE, key
 
 from jsonrag_eval.question_gold import FieldGold, Place
-from jsonrag_eval.rerun_columns import COLUMNS, Columns
-from jsonrag_eval.rerun_product import SHIPPED_SETTING
+from jsonrag_eval.rerun_columns import COLUMNS
 from jsonrag_eval.rerun_run import BonusGuard, carried_rows, unchanged_formats
-from jsonrag_eval.rerun_sweep import ProductChoice, ProductChoices
 from jsonrag_eval.slice_reply import ANSWER_KEY, same, script_grade
 from jsonrag_eval.slice_run import WHOLE_DOCUMENT, Guard, Slice, read_stored
 from jsonrag_eval.slice_run import Row as SliceRow
@@ -53,9 +52,6 @@ SEVEN = (
     "whole-document",
 )
 JSONRAG = ("jsonrag-default", "jsonrag-tuned", "jsonrag-tuned-tools")
-PRODUCT = ProductChoices(
-    choices=(ProductChoice(format="openapi-small", setting=SHIPPED_SETTING, basis="tuned", every_field=1.0, wins=None),)
-)
 SECOND_MODEL = "stub/second-answerer"
 SECOND_PROVIDER = "StubSecondAnswers"
 QUESTION = held_out_question("q-held")
@@ -64,13 +60,6 @@ QUESTION = held_out_question("q-held")
 def refuse_to_build(name, document):
     """A class_for whose build failed for the scope: the product refuses the document."""
     raise RungUnavailable("the product refused to build the document")
-
-
-def build_columns(directory, embedder, class_for=None):
-    sweeper = build_sweeper(directory, embedder, class_for=class_for)
-    scratch = directory / "scratch"
-    scratch.mkdir(parents=True, exist_ok=True)
-    return Columns(sweeper, CHOICES, PRODUCT, directory / "corpus", scratch)
 
 
 @pytest.fixture
@@ -124,7 +113,9 @@ def test_held_out_question_has_a_row_in_each_column_for_both_models(tmp_path, co
 # A document the product refuses to build (Failure 30).
 
 
-def test_refused_build_records_not_built_in_every_jsonrag_column_and_no_other(tmp_path, hash_embedder, output, no_hosted_endpoint):
+def test_refused_build_records_not_built_in_every_jsonrag_column_and_no_other(
+    tmp_path, hash_embedder, output, no_hosted_endpoint
+):
     columns = build_columns(tmp_path, hash_embedder, class_for=refuse_to_build)
     log = cost_log(tmp_path)
     clients = {ANSWERER: pinned_client(ANSWERER, ANSWERER_PROVIDER, log, UNREADABLE)}
@@ -139,7 +130,7 @@ def test_refused_build_records_not_built_in_every_jsonrag_column_and_no_other(tm
 RIGHT_REPLY = json.dumps({ANSWER_KEY: "rotateCertificate"})
 
 
-def run_zero_row(identifier, arm, *, fmt="openapi-small", reply=None, script="wrong"):
+def run_zero_row(identifier, arm, *, fmt="openapi-small", reply=None, script: Literal["right", "wrong"] = "wrong"):
     """A run 0 reply row, stored with the script grade given."""
     stored = slice_row(identifier, arm, MODEL_A, script, fmt=fmt)
     return SliceRow(
@@ -193,8 +184,12 @@ def standard_choice(fmt, pipeline):
 
 
 def test_unchanged_formats_are_those_whose_standard_tuned_choice_is_the_same():
-    run_zero = Choices(choices=(standard_choice("crd", FIRST_PIPELINE), standard_choice("openapi-small", FIRST_PIPELINE)))
-    run_one = Choices(choices=(standard_choice("crd", FIRST_PIPELINE), standard_choice("openapi-small", SECOND_PIPELINE)))
+    run_zero = Choices(
+        choices=(standard_choice("crd", FIRST_PIPELINE), standard_choice("openapi-small", FIRST_PIPELINE))
+    )
+    run_one = Choices(
+        choices=(standard_choice("crd", FIRST_PIPELINE), standard_choice("openapi-small", SECOND_PIPELINE))
+    )
     assert key(FIRST_PIPELINE) != key(SECOND_PIPELINE)
     assert unchanged_formats(run_zero, run_one) == {"crd"}
 

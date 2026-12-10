@@ -16,9 +16,9 @@ import json
 
 import pytest
 from report_fixtures import MODEL_A, R, W
-from sweep_fixtures import CERTS, PATIENT, PATIENT_GOLD, question, write_documents
+from sweep_fixtures import CERTS, PATIENT, PATIENT_GOLD, UNIT_GOLD, question, write_documents
 
-from jsonrag_eval.question_gold import Place, UnitGold
+from jsonrag_eval.question_gold import FieldGold, Place, UnitGold
 from jsonrag_eval.question_sets import QuestionRecords, SplitQuestion, measured_kinds
 from jsonrag_eval.rerun_run import check_two, dry_draw, fix_keys, spread
 from jsonrag_eval.slice_run import Row as SliceRow
@@ -39,7 +39,7 @@ def openapi_pool(count, *, split="held_out"):
     return [question(f"os-{split}-{index}", split=split) for index in range(count)]
 
 
-def fhir_question(identifier, document, gold=PATIENT_GOLD):
+def fhir_question(identifier, document, gold: UnitGold | FieldGold = PATIENT_GOLD):
     return question(identifier, fmt="fhir", kind="deep_fact", document=document, gold=gold, split="held_out")
 
 
@@ -137,12 +137,15 @@ def tuning_pool():
     pool = []
     for fmt in DRY_FORMATS:
         document = PATIENT if fmt == "fhir" else CERTS
-        gold = {"gold": PATIENT_GOLD} if fmt == "fhir" else {}
+        gold = PATIENT_GOLD if fmt == "fhir" else UNIT_GOLD
         for kind in measured_kinds(fmt):
             pool += [
-                question(f"{fmt}-{kind}-t{index}", fmt=fmt, kind=kind, document=document, **gold) for index in range(3)
+                question(f"{fmt}-{kind}-t{index}", fmt=fmt, kind=kind, document=document, gold=gold)
+                for index in range(3)
             ]
-            pool.append(question(f"{fmt}-{kind}-h0", fmt=fmt, kind=kind, document=document, split="held_out", **gold))
+            pool.append(
+                question(f"{fmt}-{kind}-h0", fmt=fmt, kind=kind, document=document, split="held_out", gold=gold)
+            )
     return records(*pool)
 
 

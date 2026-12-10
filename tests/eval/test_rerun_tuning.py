@@ -13,6 +13,7 @@ the bundle does not name the rung values. No test reads the corpus or reaches th
 """
 
 import re
+from typing import Literal
 
 import pytest
 from sweep_fixtures import FIRST_PIPELINE, build_sweeper, key, question
@@ -121,10 +122,10 @@ def probe(tmp_path_factory, make_hash_embedder, refuse_connections):
     with pytest.MonkeyPatch.context() as patch:
         refuse_connections(patch)
         sweeper = build_sweeper(tmp_path_factory.mktemp("probe"), make_hash_embedder())
-        return list(sweeper.rows(question("rung-probe"), JSONRAG_ONLY))[0]
+        return next(iter(sweeper.rows(question("rung-probe"), JSONRAG_ONLY)))
 
 
-def product_rows(probe, fmt, setting, arrivals, *, split="tuning", budget=8000):
+def product_rows(probe, fmt, setting, arrivals, *, split: Literal["tuning", "held_out"] = "tuning", budget=8000):
     """One jsonrag row per question of fmt at a setting: question i arrives when arrivals[i] is true."""
     return [
         Row(
@@ -202,7 +203,9 @@ def test_jsonrag_tuned_choice_refuses_a_held_out_row(probe):
 def standard_choices(scores):
     return Choices(
         choices=tuple(
-            Choice(format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=score, wins=None)
+            Choice(
+                format=fmt, setting=Setting(pipeline=FIRST_PIPELINE, k=10), basis="tuned", every_field=score, wins=None
+            )
             for fmt, score in scores.items()
         )
     )
