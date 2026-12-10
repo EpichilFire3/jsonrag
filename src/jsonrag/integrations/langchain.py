@@ -56,10 +56,10 @@ class BuiltRetriever(Protocol):
 
     def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context: ...
 
-    def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs: ...
+    def tool_specs(self, *, measured: bool = True, schema: bool = False) -> ToolSpecs: ...
 
     def call_tool(
-        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = True
+        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = False
     ) -> ToolAnswer: ...
 
 
@@ -84,7 +84,8 @@ def get_retriever_lock(retriever: BuiltRetriever) -> threading.Lock:
 
 
 def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[StructuredTool]:
-    """One tool for each spec of the measured set, and of the schema set too when `schema` is on. Each carries its
+    """One tool for each spec `tool_specs` gives: the preset's seven (the measured four, and search, aggregate and
+    list_values of the schema set), and all six of the schema set beside the measured four when `schema` is on. Each carries its
     spec's name, description and JSON Schema as given. LangChain does not validate a call's arguments (a dict schema is
     never checked), so they reach `call_tool` as the model sent them and the retriever words every refusal of a tool
     that exists (for a name no tool has, LangChain's tool node answers before any tool runs). An error answer is raised
@@ -182,7 +183,7 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
 
     For every model call it replaces the latest human message, for that call only, with the Context of that message's
     text, a blank line, `Task: ` and the text, and appends a hint to the system prompt; the stored messages keep the bare
-    message. The hybrid preset gives the agent the tools of `retriever_tools` (with the schema set when `schema` is on),
+    message. The hybrid preset gives the agent the tools of `retriever_tools` (the preset's seven, and the whole schema set when `schema` is on),
     which answer at most `tool_call_limit` calls per user turn; the implicit preset gives it none. `gate` is a callable
     from the messages to yes or no, asked once per human message; on no the document card stands in the Context's place.
     With a `reply_key` the final reply is read with the repair parser and the state gets `jsonrag_reply` and

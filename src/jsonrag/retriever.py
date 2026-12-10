@@ -35,7 +35,7 @@ from jsonrag.leaf_table import TOP_VALUES, LeafTable, ListedValues, SearchOption
 from jsonrag.loader import DEFAULT_CAPS, Caps
 from jsonrag.local_embedder import default_embedder
 from jsonrag.mapping import JSONPATH
-from jsonrag.matching import Index, Ranking
+from jsonrag.matching import DENSE_WEIGHT, FUSION_WEIGHTS, Index, Ranking
 from jsonrag.places import read_places
 from jsonrag.protocols import Embedder
 from jsonrag.provisional import Ranked
@@ -68,7 +68,7 @@ from jsonrag.validation import (
     read_fixes,
     validate,
 )
-from jsonrag.views import write_views
+from jsonrag.views import write_lexical, write_views
 
 logger = logging.getLogger(__name__)
 
@@ -100,11 +100,21 @@ def _refuse_if_too_deep(refusal: type[ValueError], subject: str) -> Iterator[Non
         raise refusal(f"{subject}: its nesting or a chain of its references is too deep to walk") from error
 
 
+def _write_lexical_texts(parts: Sequence[Part]) -> list[str]:
+    """The lexical text of each primary unit, in the order of the index's segments."""
+    return [write_lexical(part.renderer, pointer) for part in parts for pointer in part.primary]
+
+
 def _require_ranking(ranking: str, embedder: Embedder | None) -> None:
     if ranking not in get_args(Ranking):
         raise ValueError(f"ranking must be one of {', '.join(get_args(Ranking))}, not {ranking!r}")
     if ranking == "lexical" and embedder is not None:
         raise ValueError('embedder and ranking="lexical" cannot be given together: a lexical ranking embeds nothing')
+
+
+def _require_fusion_weight(fusion_weight: float) -> None:
+    if fusion_weight not in FUSION_WEIGHTS:
+        raise ValueError(f"fusion_weight must be one of {', '.join(map(str, FUSION_WEIGHTS))}, not {fusion_weight}")
 
 
 def _resolve_embedder(embedder: Embedder | None, ranking: Ranking) -> Embedder | None:
@@ -142,6 +152,7 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking = "hybrid",
+        fusion_weight: float = DENSE_WEIGHT,
         result_cap: ResultCap = "until_full",
         division: Division | None = None,
         whole_document: bool = True,
@@ -178,7 +189,10 @@ class Retriever:
         reaches the caller. `cache_directory` defaults to the shared embedding cache, and
         an embedder that declares no model and revision is not cached. `budget` is the default of every retrieve and
         caps the whole prompt text; ValueError when it is below the card's tokens. `ranking` is "hybrid", "dense" or
-        "lexical"; ValueError for `embedder` given with "lexical", before anything is built.
+        "lexical"; ValueError for `embedder` given with "lexical" and for a `fusion_weight` other than 0.5 or 0.75, before anything is built. Under "hybrid",
+        `fusion_weight` (0.5 or 0.75) is the share of the fused score that the dense order takes, the bm25-ident order
+        taking the rest: 0.5 fuses the two at equal weight. A unit that no view of the mapping writes in full is also
+        indexed by its whole text under bm25-ident, which is never embedded.
 
         Five settings shape what a Context holds. `result_cap` is how many ranked results it takes at most, 10, 20 or 40,
         or "until_full". Under the rank-greedy division the results are added whole in rank order, a result that does
@@ -192,6 +206,7 @@ class Retriever:
         300 tokens and inside the budget; it is off until the tuning check keeps it.
         """
         _require_ranking(ranking, embedder)
+        _require_fusion_weight(fusion_weight)
         if max_units < 1:
             raise ValueError(f"max_units must be at least 1, not {max_units}")
         caps = Caps(bytes=max_bytes, depth=max_depth, units=max_units, aliases=max_aliases)
@@ -211,13 +226,15 @@ class Retriever:
         parts, views = self._build(validated, is_set=is_set)
         card = write_set_card([(part.name, part.card) for part in parts]) if is_set else parts[0].card
         self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking, has_rest=rest_unit)
-        self._set_context_settings(result_cap, division, whole_document, query_card)
+        self._set_context_settings(fusion_weight, result_cap, division, whole_document, query_card)
         if rest_unit:
             for part in parts:
                 if (rest := part.renderer.find_rest()) is not None:
                     views.append((f"{REST_NAME}\n{write(rest.value, 'minified')}",))
         embedder = _resolve_embedder(embedder, ranking)
-        self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
+        self._index = Index(
+            views, embedder, _open_cache(embedder, cache_directory), lexical_texts=_write_lexical_texts(parts)
+        )
 
     def _assemble(
         self,
@@ -243,14 +260,21 @@ class Retriever:
         self._budget = budget
         self._ranking: Ranking = ranking
         self._primary = self._set.primary
-        self._ranked_ids = [*self._primary, *(self._set.rest_ids if has_rest else [])]
+        self._rest_ids = self._set.rest_ids if has_rest else []
+        self._ranked_ids = [*self._primary, *self._rest_ids]
         self._types = [self._set.units[pointer].type for pointer in self._primary]
         if not is_set:
             self._renderer = parts[0].renderer
 
     def _set_context_settings(
-        self, result_cap: ResultCap, division: Division | None, whole_document: bool, query_card: bool
+        self,
+        fusion_weight: float,
+        result_cap: ResultCap,
+        division: Division | None,
+        whole_document: bool,
+        query_card: bool,
     ) -> None:
+        self._fusion_weight = fusion_weight
         self._query_card = query_card
         self._result_cap = result_cap
         self._division = division
@@ -285,6 +309,7 @@ class Retriever:
         cache_directory: Path | None = None,
         budget: int | None = None,
         ranking: Ranking | None = None,
+        fusion_weight: float = DENSE_WEIGHT,
         result_cap: ResultCap = "until_full",
         division: Division | None = None,
         whole_document: bool = True,
@@ -292,14 +317,15 @@ class Retriever:
     ) -> Self:
         """The retriever a saved build holds, which answers every call as the saved one did, with its card, skipped
         list and diagnostics. Nothing is built: no document is parsed, validated or coerced, and no unit, render, leaf
-        table or document text is derived or embedded. The default embedder is loaded unless `embedder` is given or
+        table or document text is derived or embedded (the lexical text of a unit that no view writes in full is read again from the saved document). The default embedder is loaded unless `embedder` is given or
         `ranking` is "lexical", which loads none and checks none, and leaves the vectors of a hybrid or dense build
-        unused; `cache_directory`, `budget`, `ranking`, `result_cap`, `division`, `whole_document` and `query_card` are the constructor's, and a
+        unused; `cache_directory`, `budget`, `ranking`, `fusion_weight`, `result_cap`, `division`, `whole_document` and `query_card` are the constructor's, and a
         `ranking` left out is the one the build was made with; the rest-of-document unit is in the saved build or it is not. Raises ValueError for `embedder` given
-        with "lexical", and SavedBuildRefused, naming what differs or the part, for a file whose format version,
+        with "lexical" and for a `fusion_weight` other than 0.5 or 0.75, and SavedBuildRefused, naming what differs or the part, for a file whose format version,
         `jsonrag` version, this class's mapping or metaschema hash, or embedder model or revision is not this side's,
         for a build made with `ranking="lexical"` (it holds no vectors) loaded with another ranking, before any
         embedder is loaded, and for a missing, unreadable or altered part."""
+        _require_fusion_weight(fusion_weight)
         if ranking is not None:
             _require_ranking(ranking, embedder)
         if ranking != "lexical":
@@ -326,8 +352,14 @@ class Retriever:
             ranking=ranking,
             has_rest=has_rest,
         )
-        retriever._set_context_settings(result_cap, division, whole_document, query_card)
-        retriever._index = Index(saved.views, embedder, _open_cache(embedder, cache_directory), saved.vectors)
+        retriever._set_context_settings(fusion_weight, result_cap, division, whole_document, query_card)
+        retriever._index = Index(
+            saved.views,
+            embedder,
+            _open_cache(embedder, cache_directory),
+            saved.vectors,
+            _write_lexical_texts(saved.parts),
+        )
         return retriever
 
     @property
@@ -495,7 +527,7 @@ class Retriever:
             wanted = self.adapter.mapping.require_primary(types)
             among = [position for position, unit_type in enumerate(self._types) if unit_type in wanted]
         limit = len(self._ranked_ids) if self._result_cap == "until_full" else self._result_cap
-        ranked = self._index.rank(query, self._ranking, limit, among)
+        ranked = self._index.rank(query, self._ranking, limit, among, self._fusion_weight)
         if budget is not None and budget < (
             minimum := find_minimum(self._set, self._card_tokens, ranked, self._ranked_ids)
         ):
@@ -684,19 +716,24 @@ class Retriever:
 
     @cached_property
     def _toolbox(self) -> Toolbox:
-        return Toolbox(self.adapter.mapping, self._set, self._index, self)
+        return Toolbox(self.adapter.mapping, self._set, self._index, self, self._rest_ids)
 
-    def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs:
+    def tool_specs(self, *, measured: bool = True, schema: bool = False) -> ToolSpecs:
         """The tool specs a surface wraps: the default preset (hybrid), the reply reader it assumes (the repair
-        parser, `jsonrag.repair.read_reply`) and the two sets, each left empty when its flag is False. The measured set
-        is P3's four tools under the mapping's names; the schema set is search, aggregate, get, expand, list_values
-        and search_options, whose JSON Schemas inline an enum only where the document holds at most 20 values."""
+        parser, `jsonrag.repair.read_reply`) and the tools offered. The measured set is P3's four tools under the mapping's names; the schema set is search,
+        aggregate, get, expand, list_values and search_options, whose JSON Schemas inline an enum only where the
+        document holds at most 20 values. The defaults, `measured=True, schema=False`, are the preset: its seven tools
+        are the four, in `.measured`, and search, aggregate and list_values, in `.schema`. Only `schema=True` puts all
+        six of the schema set in `.schema` (ten tools with the measured four), and `measured=False` leaves `.measured`
+        empty (with both flags False, nothing is offered).
+        Each description says when to use the tool."""
         return self._toolbox.specs(measured=measured, schema=schema)
 
     def call_tool(
-        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = True
+        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = False
     ) -> ToolAnswer:
         """The answer to one call of an enabled tool, its arguments as JSON text or a dictionary. An error is an answer
         with `is_error` set, never an exception: the measured tools' behind `Error: `, a schema tool's as the method it
-        calls words it."""
+        calls words it. `measured` and `schema` are as in `tool_specs`: the defaults enable the preset's seven tools, and a
+        call of get, expand or search_options needs `schema=True`."""
         return self._toolbox.call(name, arguments, measured=measured, schema=schema)
