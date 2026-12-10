@@ -24,8 +24,11 @@ from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens
+from jsonrag_eval.question_gold import Gold
 from jsonrag_eval.rerun_product import RetrieverOptions
+from jsonrag_eval.scoring import overlaps
 from jsonrag_eval.sweep_chunkers import CHUNKER_FUNCTIONS, Chunker, Piece, split_stored_text
+from jsonrag_eval.sweep_scoring import retrieval_places
 
 Ranking = Literal["keyword", "embedding", "hybrid"]
 # Top-k of a standard context: a number of pieces, or pieces until the budget is full (run 1's fourth value).
@@ -222,6 +225,31 @@ def retrieve_within(retriever: Retriever, query: str, budget: int) -> Context:
         if not str(refused).startswith(f"budget {budget} is below"):
             raise
         raise BudgetRefused(str(refused)) from refused
+
+
+def ranked_units(retriever: Retriever, query: str, root: Path, gold: Gold) -> list[Piece]:
+    """Every unit the retriever's ranking orders for the query, best first, whatever the result cap, the budget or a
+    whole-document Context leaves out: a primary unit is a `unit` piece at its pointer; the rest-of-document unit (at the
+    document's root, which would cover every place) holds the gold places no primary unit overlaps."""
+    # The product has no accessor for the ranking before the cap; this is the call `retrieve` makes, without one.
+    ranked = retriever._index.rank(
+        query, retriever._ranking, len(retriever._ranked_ids), None, retriever._fusion_weight
+    )
+    primaries = [_split_id(unit_id, root) for unit_id in retriever._primary]
+    places = retrieval_places(gold) or ()
+    pieces = []
+    for each in ranked:
+        name, pointer = _split_id(retriever._ranked_ids[each.position], root)
+        if each.position < len(primaries):
+            pieces.append(Piece(document=name, pointers=(pointer,), text="", tokens=0, kind="unit"))
+            continue
+        outside = tuple(
+            place.pointer
+            for place in places
+            if place.document == name and not any(d == name and overlaps(p, place.pointer) for d, p in primaries)
+        )
+        pieces.append(Piece(document=name, pointers=outside, text="", tokens=0))
+    return pieces
 
 
 def jsonrag_context(retriever: Retriever, query: str, budget: int, root: Path, documents: Documents) -> list[Piece]:

@@ -33,6 +33,7 @@ from jsonrag_eval.sweep_rungs import (
     assemble,
     jsonrag_context,
     open_retriever,
+    ranked_units,
     recipe_pool,
     shared_cache,
     standard_pool,
@@ -254,7 +255,7 @@ class Sweeper:
 
     def product_rows(self, questions: Sequence[SplitQuestion], setting: ProductSetting, budget: int) -> Iterator[Row]:
         """Run 1's jsonrag rows of one scope's questions at a setting, all read from one retriever built for them, each
-        with the rank at which gold first arrives among the Context's results."""
+        with the rank at which gold first arrives in the ranking of the units, before the cap or the budget cuts it."""
         documents = self.documents(scope_names(questions[0], self._root))
         ranking = SWEEP_RANKING[setting.ranking]
         try:
@@ -264,12 +265,13 @@ class Sweeper:
                 yield make_row(question, "jsonrag", None, ranking, budget, None, note=str(unavailable), setting=setting)
             return
         for question in questions:
+            ranked = ranked_units(retriever, question.text, self._root, question.gold)
             try:
                 context = jsonrag_context(retriever, question.text, budget, self._root, documents)
             except BudgetRefused as refused:
-                yield make_row(question, "jsonrag", None, ranking, budget, None, [], str(refused), setting, [])
+                yield make_row(question, "jsonrag", None, ranking, budget, None, [], str(refused), setting, ranked)
                 continue
-            yield make_row(question, "jsonrag", None, ranking, budget, None, context, None, setting, context)
+            yield make_row(question, "jsonrag", None, ranking, budget, None, context, None, setting, ranked)
 
     def rows(self, question: SplitQuestion, selection: Selection) -> Iterator[Row]:
         """Every row of the question; none when its gold has no retrieval part."""
