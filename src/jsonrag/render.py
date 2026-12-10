@@ -23,7 +23,9 @@ from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
 
 CAP = 4_000  # o200k_base tokens in one render
-REST = ""  # the rest-of-document unit's pointer: the root, also the pointer of a root unit a mapping declares (its card)
+# The rest-of-document unit's pointer: the root, which is also the pointer of the root unit a mapping may declare (a
+# card). Only the Context's ranked ids read it as the rest unit; a tool given it reads the mapping's root unit.
+REST = ""
 REST_NAME = "rest of document"
 NODE_CAP = 2_000_000  # an expansion past this is abandoned
 MARKERS = ("$circular", "$seen", "$omitted")
