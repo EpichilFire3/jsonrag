@@ -18,7 +18,7 @@ from jsonrag_eval.rerun_sweep import STANDARD_DEFAULT, ProductChoices
 from jsonrag_eval.slice_arms import FRAMES, Arm, Arms, NotBuilt, Setup
 from jsonrag_eval.sweep import Sweeper, scope_names
 from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices, Setting
-from jsonrag_eval.sweep_rungs import UNTIL_FULL, BudgetRefused, Documents, RungUnavailable, assemble, retrieve_within
+from jsonrag_eval.sweep_rungs import UNTIL_FULL, BudgetRefused, RungUnavailable, retrieve_within
 
 COLUMNS: tuple[Arm, ...] = (
     "standard-default",
@@ -34,13 +34,6 @@ TOOLS_FRAME = (
     "A summary of the document and the parts most likely to matter are given with the question. The given parts may be "
     "incomplete: check counts, lists and places with the tools."
 )
-COLUMN_FRAMES: dict[Arm, str] = {
-    "standard-default": FRAMES["standard"],
-    "standard-tuned": FRAMES["standard"],
-    "jsonrag-default": FRAMES["jsonrag-context"],
-    "jsonrag-tuned": FRAMES["jsonrag-context"],
-    "jsonrag-tuned-tools": TOOLS_FRAME,
-}
 
 
 class Columns(Arms):
@@ -48,7 +41,6 @@ class Columns(Arms):
 
     def __init__(self, sweeper: Sweeper, standard: Choices, product: ProductChoices, root: Path, scratch: Path) -> None:
         super().__init__(sweeper, standard, root, scratch)
-        self._standard = {choice.format: choice.setting for choice in standard.choices}
         self._product = product
 
     def setup(self, question: SplitQuestion, arm: Arm) -> Setup:
@@ -58,7 +50,7 @@ class Columns(Arms):
         if arm == "standard-default":
             return self._standard_setup(question, Setting(pipeline=STANDARD_DEFAULT, k=UNTIL_FULL), documents)
         if arm == "standard-tuned":
-            return self._standard_setup(question, self._standard[question.format], documents)
+            return self._standard_setup(question, self._settings[question.format], documents)
         setting: ProductSetting = (
             SHIPPED_SETTING if arm == "jsonrag-default" else self._product.setting_of(question.format)
         )
@@ -68,10 +60,4 @@ class Columns(Arms):
         except (RungUnavailable, BudgetRefused) as refused:
             raise NotBuilt(str(refused)) from refused
         toolbox = SevenTools(retriever) if arm == "jsonrag-tuned-tools" else None
-        return self._messages(question, COLUMN_FRAMES[arm], context, toolbox)
-
-    def _standard_setup(self, question: SplitQuestion, setting: Setting, documents: Documents) -> Setup:
-        pool = self._sweeper.pool(documents, setting.pipeline.chunker, setting.pipeline.size)
-        ranked = pool.rank(question.text, setting.pipeline.ranking)
-        context = "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET))
-        return self._messages(question, FRAMES["standard"], context, None)
+        return self._messages(question, TOOLS_FRAME if toolbox else FRAMES["jsonrag-context"], context, toolbox)

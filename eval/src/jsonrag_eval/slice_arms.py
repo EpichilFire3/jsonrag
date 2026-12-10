@@ -18,8 +18,8 @@ from jsonrag_eval.question_sets import SplitQuestion
 from jsonrag_eval.slice_agent import JqAgent, Jsonrag, Toolbox
 from jsonrag_eval.slice_reply import KIND_FORMS, REPLY_FORM
 from jsonrag_eval.sweep import Sweeper, scope_names
-from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices
-from jsonrag_eval.sweep_rungs import BudgetRefused, RungUnavailable, assemble, retrieve_within
+from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices, Setting
+from jsonrag_eval.sweep_rungs import BudgetRefused, Documents, RungUnavailable, assemble, retrieve_within
 
 # Run 1's columns (rerun_columns) are arms too, so its rows are the slice's rows; ARMS stays run 0's five.
 Arm = Literal[
@@ -73,12 +73,7 @@ class Arms:
             return self._messages(question, FRAMES[arm], f"Document:\n{context}", None)
         documents = self._sweeper.documents(names)
         if arm == "standard":
-            setting = self._settings[question.format]
-            pool = self._sweeper.pool(documents, setting.pipeline.chunker, setting.pipeline.size)
-            ranked = pool.rank(question.text, setting.pipeline.ranking)
-            return self._messages(
-                question, FRAMES[arm], "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET)), None
-            )
+            return self._standard_setup(question, self._settings[question.format], documents)
         if arm == "jq-agent":
             if len(names) != 1:
                 raise NotBuilt(f"the question's document names {len(names)} files; the jq agent reads one")
@@ -92,6 +87,12 @@ class Arms:
         except (RungUnavailable, BudgetRefused) as unavailable:
             raise NotBuilt(str(unavailable)) from unavailable
         return self._messages(question, FRAMES[arm], context, Jsonrag(retriever) if arm == "jsonrag-tools" else None)
+
+    def _standard_setup(self, question: SplitQuestion, setting: Setting, documents: Documents) -> Setup:
+        pool = self._sweeper.pool(documents, setting.pipeline.chunker, setting.pipeline.size)
+        ranked = pool.rank(question.text, setting.pipeline.ranking)
+        context = "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET))
+        return self._messages(question, FRAMES["standard"], context, None)
 
     @staticmethod
     def _messages(question: SplitQuestion, frame: str, context: str, toolbox: Toolbox | None) -> Setup:
