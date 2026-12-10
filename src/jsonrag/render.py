@@ -535,6 +535,10 @@ class Renderer:
             self.components[pointer] = self.budget(pointer, f"{self.name}#{pointer}", node, None, is_from_zero=False)
         return self.components[pointer]
 
+    def display_name(self, pointer: str) -> str:
+        """The name of a unit, or of the rest-of-document unit."""
+        return REST_NAME if pointer == REST else self.units[pointer].display_name
+
     def write_id(self, pointer: str) -> str:
         """The id a call takes for the node: its pointer, and in a set `<document>#<pointer>`."""
         return f"{self.name}#{pointer}" if self.name else pointer or "#"

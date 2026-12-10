@@ -34,7 +34,7 @@ from statistics import fmean
 import numpy as np
 
 from jsonrag import local_embedder, provisional
-from jsonrag.context import TOP, assemble
+from jsonrag.context import assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
@@ -52,6 +52,7 @@ from p1_retrieval.retrievers import Bm25Retriever, tokenize_default
 from p1_retrieval.run import is_decisive
 from p1_retrieval.texts import UnitText
 
+TOP = 10  # the results of the P1 operating point that the benchmark ranks and counts
 MINUTE = 60
 GIGABYTE = 1024**3
 BUDGETS = (
@@ -367,6 +368,7 @@ def count_pruned(scope: Scope, ranked: Ranked) -> int:
             [operation.pointer for operation in scope.operations],
             None,
             size=len(scope.operations),
+            cap=TOP,
         )
         return sum(match.is_pruned for match in context.results)
     return sum(

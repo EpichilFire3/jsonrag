@@ -15,7 +15,7 @@ from jsonrag import pointers
 from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import Diagnostic, UnitGraph, UnitRecord
 from jsonrag.leaf_table import Cell, LeafTable, ListedValues, SearchOptions, TableSet, list_closest
-from jsonrag.render import REST, REST_NAME, Renderer, Result, Stub
+from jsonrag.render import REST, Renderer, Result, Stub
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
 from jsonrag.search_arguments import AggregateArguments, SearchArguments, SearchRefused, Selection
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
@@ -96,7 +96,7 @@ class DocumentSet:
     def display_name(self, pointer: str) -> str:
         """The name of a primary unit or rest-of-document unit."""
         part, local = self.read_id(pointer)
-        return REST_NAME if local == REST else part.renderer.units[local].display_name
+        return part.renderer.display_name(local)
 
     def read_id(self, text: str) -> tuple[Part, str]:
         """The part and the RFC 6901 pointer an id names, without checking that the node exists. Raises ValueError for

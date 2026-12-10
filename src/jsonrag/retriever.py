@@ -208,7 +208,9 @@ class Retriever:
         self._assemble(parts, skipped, card, is_set=is_set, budget=budget, ranking=ranking, has_rest=rest_unit)
         self._set_context_settings(result_cap, division, whole_document, query_card)
         if rest_unit:
-            views += [self._write_rest_view(part) for part in parts if part.renderer.find_rest() is not None]
+            for part in parts:
+                if (rest := part.renderer.find_rest()) is not None:
+                    views.append((f"{REST_NAME}\n{write(rest.value, 'minified')}",))
         embedder = _resolve_embedder(embedder, ranking)
         self._index = Index(views, embedder, _open_cache(embedder, cache_directory))
 
@@ -249,12 +251,6 @@ class Retriever:
         self._division = division
         self._whole_document = whole_document
         self._wholes: dict[int, str | None] = {}
-
-    @staticmethod
-    def _write_rest_view(part: Part) -> tuple[str, ...]:
-        rest = part.renderer.find_rest()
-        assert rest is not None
-        return (f"{REST_NAME}\n{write(rest.value, 'minified')}",)
 
     def save(self, path: Path | str) -> None:
         """Writes the saved build: one zip, stored without compression, of plain parts (the layout is in
