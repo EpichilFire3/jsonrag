@@ -13,10 +13,11 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from jsonrag.pointers import unescape
 from jsonrag.repair import FENCE, read_reply
 from jsonrag_eval.clients import ChatMessage
 from jsonrag_eval.fhir_transfer import is_answer
-from jsonrag_eval.question_gold import AbsenceGold, BenchmarkGold, FieldGold, Gold, UnitGold
+from jsonrag_eval.question_gold import AbsenceGold, BenchmarkGold, FieldGold, Gold, Place, UnitGold
 from jsonrag_eval.question_sets import Kind
 
 ANSWER_KEY = "answer"
@@ -24,7 +25,8 @@ VERDICT_KEY = "verdict"
 NOT_PRESENT = ("not present", "absent")
 # The fields that identify an object answer, the first set an object holds: a parameter is its name and where it sits, a schema
 # its pointer or its name (spec Behaviour 21).
-IDENTIFYING = (("name", "in"), ("$ref",), ("pointer",), ("name",))
+PARAMETER_FIELDS = ("name", "in")
+IDENTIFYING = (PARAMETER_FIELDS, ("$ref",), ("pointer",), ("name",))
 Grade = Literal["right", "wrong"]
 JudgeGrade = Literal["right", "wrong", "unreadable"]
 
@@ -120,13 +122,25 @@ def _is_unit(pointer: str, given: JsonValue) -> bool:
     return named == pointer or named.startswith(pointer + "/")
 
 
+def _names_place(place: Place, given: JsonValue) -> bool:
+    """A string answer names the place by its pointer (written alone, as `#<pointer>` or as `<file>#<pointer>`) or by the
+    key the pointer ends at, which is a schema's name."""
+    if not isinstance(given, str):
+        return False
+    pointer = given if given.startswith("/") or "#" not in given else given.partition("#")[2]
+    return pointer == place.pointer or _text(given) == _text(unescape(place.pointer.rsplit("/", 1)[-1]))
+
+
 def script_grade(gold: Gold, reply: str | None) -> Grade:
     """ "wrong" for a reply with no readable answer field, then the answer field against the gold."""
     is_read, given = read_answer(reply)
     if not is_read:
         return "wrong"
     if isinstance(gold, FieldGold):
-        is_right = same(gold.answer, given)
+        # A schema's gold body need not carry its pointer or name, so a string is read against the places too; a parameter
+        # is answered by its name and location only.
+        is_schema = isinstance(gold.answer, dict) and not all(name in gold.answer for name in PARAMETER_FIELDS)
+        is_right = same(gold.answer, given) or (is_schema and any(_names_place(place, given) for place in gold.places))
     elif isinstance(gold, UnitGold):
         is_right = any(_is_unit(place.pointer, given) for place in gold.places)
     elif isinstance(gold, AbsenceGold):
