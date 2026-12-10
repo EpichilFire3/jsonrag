@@ -23,7 +23,7 @@ from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
 
 CAP = 4_000  # o200k_base tokens in one render
-REST = ""  # the pointer of the rest-of-document unit: the root, which no unit of a mapping with a primary type holds
+REST = ""  # the rest-of-document unit's pointer: the root, also the pointer of a root unit a mapping declares (its card)
 REST_NAME = "rest of document"
 NODE_CAP = 2_000_000  # an expansion past this is abandoned
 MARKERS = ("$circular", "$seen", "$omitted")
@@ -508,11 +508,10 @@ class Renderer:
         return node
 
     def find_rest(self) -> Result | None:
-        """The rest-of-document unit's render, None when the document has none: every node lies in a primary unit, or the
-        root is a unit of the mapping."""
+        """The rest-of-document unit's render, None when the document has none: every node lies in a primary unit."""
         if not self.rest_memo:
             tree = self.strip_units(self.document, "", frozenset(self.list_primary()))
-            if isinstance(tree, _Gone) or REST in self.units:
+            if isinstance(tree, _Gone):
                 self.rest_memo.append(None)
             else:
                 header = f"{REST_NAME} {self.write_id(REST)}"
