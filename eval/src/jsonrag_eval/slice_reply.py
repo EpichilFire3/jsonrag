@@ -22,6 +22,9 @@ from jsonrag_eval.question_sets import Kind
 ANSWER_KEY = "answer"
 VERDICT_KEY = "verdict"
 NOT_PRESENT = ("not present", "absent")
+# The fields that identify an object answer, the first set an object holds: a parameter is its name and where it sits, a schema
+# its pointer or its name (spec Behaviour 21).
+IDENTIFYING = (("name", "in"), ("$ref",), ("pointer",), ("name",))
 Grade = Literal["right", "wrong"]
 JudgeGrade = Literal["right", "wrong", "unreadable"]
 
@@ -74,8 +77,8 @@ def _text(value: JsonValue) -> str:
 
 
 def same(expected: JsonValue, given: JsonValue) -> bool:
-    """A scalar is the same by its text or, for two numbers, within 1e-2; a list of scalars in any order; a list of lists
-    (a join's one answer per part) in order. A list given as its JSON text is read as that list, and a list of one
+    """A scalar is the same by its text or, for two numbers, within 1e-2; an object by its identifying fields; a list of
+    scalars in any order; a list of lists (a join's one answer per part) in order. A list given as its JSON text is read as that list, and a list of one
     scalar is matched by that scalar given alone (both seen from gpt-oss-20b in the attended run's dry run)."""
     if isinstance(expected, list):
         if isinstance(given, str):
@@ -90,11 +93,8 @@ def same(expected: JsonValue, given: JsonValue) -> bool:
             return sorted(_text(item) for item in expected) == sorted(_text(item) for item in given)
         return all(same(want, have) for want, have in zip(expected, given, strict=True))
     if isinstance(expected, dict):
-        return (
-            isinstance(given, dict)
-            and expected.keys() == given.keys()
-            and all(same(v, given[k]) for k, v in expected.items())
-        )
+        fields = next((names for names in IDENTIFYING if all(name in expected for name in names)), tuple(expected))
+        return isinstance(given, dict) and all(name in given and same(expected[name], given[name]) for name in fields)
     is_number = (
         isinstance(expected, int | float)
         and isinstance(given, int | float)
