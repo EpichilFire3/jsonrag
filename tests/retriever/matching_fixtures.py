@@ -42,8 +42,9 @@ def count(text):
 
 
 # Spec Behaviour 5: a list of two or more items carries `# N items` right after its opening, before its first item. The
-# comment is read with whatever white space comes before it, so the text left is the one written without the comment.
-LIST_LENGTH = re.compile(r"(?<=\[)\s*# (\d+) items")
+# comment is read with whatever white space comes before it, and with the line break that ends it (a `#` comment runs
+# to the end of its line), so the text left is the one written without the comment.
+LIST_LENGTH = re.compile(r"(?<=\[)\s*# (\d+) items[ \t]*\n?")
 
 
 def leave_out_list_lengths(text):
