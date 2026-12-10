@@ -105,6 +105,9 @@ def load_workload(corpus_root, build_corpus_document, make_hash_embedder, json_p
         retriever = build_corpus_document(f"{workload}/{document}", embedder)
         views = defaultdict(list)
         for text in embedder.list_texts("document"):
+            # The rest-of-document unit names no operation; the recorded figures rank the operations only.
+            if text.partition("\n")[0] == "rest of document":
+                continue
             method, path = OPERATION.search(text).groups()
             views[f"/paths/{json_pointers.escape(path)}/{method.lower()}"].append(text)
         # Positions break ties between equal scores, and a build embeds its texts by length, not in document order.
