@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from statistics import fmean
+from typing import Literal
 
 import tiktoken
 
@@ -22,7 +23,7 @@ from jsonrag.local_embedder import LocalEmbedder
 from jsonrag.protocols import Embedder
 from jsonrag.remote import HttpEmbedder, ProviderPreferences
 from jsonrag_eval.clients import ClientFactory
-from jsonrag_eval.filler import KAGGLE_CLI, GpuCacheFiller
+from jsonrag_eval.filler import KAGGLE_CLI, DatasetLicence, GpuCacheFiller
 from jsonrag_eval.question_sets import RESTRICTED_SOURCES, Format, SplitQuestion
 from jsonrag_eval.routing import DataClass
 from jsonrag_eval.spend import CostLog
@@ -36,6 +37,13 @@ LARGE_INPUT_LIMIT = 8_191
 # (P1-embed-followup's 1.3e-7, and #52's USD 0.1634 for 1,257,055 tokens).
 LARGE_PRICE_PER_TOKEN = 1.3e-7
 SPEND_CAP_USD = 8.00  # the whole experiment's, which the answering runs share
+# Run 1 embeds FHIR's MIMIC-IV-on-FHIR demo data on Kaggle as the open data it is; every uploaded copy keeps this notice.
+ODBL = DatasetLicence(
+    "ODbL-1.0",
+    "The MIMIC-IV on FHIR demo data in this dataset is made available under the Open Data Commons Open Database License "
+    "(ODbL) v1.0, https://opendatacommons.org/licenses/odbl/1-0/. Source: MIMIC-IV Clinical Database Demo on FHIR, "
+    "PhysioNet, https://physionet.org/content/mimic-iv-fhir-demo/.",
+)
 OPEN_WORKLOAD = "w-guru"  # a workload the routing guard classes open: the filler wants one to decide what it may send
 RESTRICTED_WORKLOAD = "w-rest"
 
@@ -55,6 +63,19 @@ def texts_by_class(
         own = selection if isinstance(selection, Selection) else selection[question.format]
         found[data_class_of(question.document)].update(dict.fromkeys(sweeper.view_texts(question, own)))
     return {data_class: list(texts) for data_class, texts in found.items()}
+
+
+def kaggle_route(document: str) -> Literal["open", "odbl", "restricted"]:
+    """Where run 1 embeds a document's texts: FHIR goes to Kaggle under the ODbL notice, every other restricted workload
+    stays on this machine (spec Technical constraints)."""
+    if document.partition("/")[0] == "fhir":
+        return "odbl"
+    return data_class_of(document)
+
+
+def odbl_filler(embedder: LocalEmbedder, name: str, workdir: Path, cli: Sequence[str] = KAGGLE_CLI) -> GpuCacheFiller:
+    """The Kaggle fill of FHIR's texts, its uploaded copy carrying the ODbL notice."""
+    return GpuCacheFiller(embedder, OPEN_WORKLOAD, name, workdir, cli, ODBL)
 
 
 def embed_restricted(embedder: Embedder, cache: FileEmbeddingCache, texts: Sequence[str]) -> int:

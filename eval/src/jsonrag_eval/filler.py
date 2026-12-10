@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from importlib.metadata import requires, version
 from importlib.resources import files
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -62,6 +63,13 @@ embed_cached(embedder, FileEmbeddingCache(Path("/kaggle/working/cache")), texts,
 """
 
 
+class DatasetLicence(NamedTuple):
+    """The licence an uploaded copy carries: Kaggle's name for it and the notice written beside the texts."""
+
+    name: str
+    notice: str
+
+
 class FillError(Exception):
     """A fill that cannot go on: it has no texts, or the kernel's output is missing vectors or disagrees
     with the CPU, and so stays out of the cache."""
@@ -72,7 +80,7 @@ class GpuCacheFiller:
     and a private GPU kernel called name with "-kernel" appended (Kaggle refuses a kernel whose id is
     the dataset's), staged and downloaded under workdir. embedder is the CPU reference the kernel's
     vectors are checked against. cli is the Kaggle command line, which reads KAGGLE_API_TOKEN from
-    the environment."""
+    the environment. `licence`, when given, is the licence the uploaded copy keeps (FHIR's ODbL notice)."""
 
     def __init__(
         self,
@@ -81,6 +89,7 @@ class GpuCacheFiller:
         name: str,
         workdir: Path,
         cli: Sequence[str] = KAGGLE_CLI,
+        licence: DatasetLicence | None = None,
     ):
         # A CUDA embedder here would check the kernel's CUDA vectors against CUDA, and always agree.
         if embedder.provider != "cpu":
@@ -91,6 +100,7 @@ class GpuCacheFiller:
         self._kernel_name = f"{name}-kernel"
         self._workdir = workdir
         self._cli = cli
+        self._licence = licence
         # Opened first, so a workdir a git checkout would track is refused before any text is staged in it.
         self._output = FileEmbeddingCache(workdir / "output" / "cache")
 
@@ -125,7 +135,11 @@ class GpuCacheFiller:
         dataset.mkdir(parents=True, exist_ok=True)
         kernel.mkdir(parents=True, exist_ok=True)
         (dataset / TEXTS).write_text("".join(f"{json.dumps(text)}\n" for text in texts))
-        dataset_metadata = {"id": self._name, "title": slug, "licenses": [{"name": "other"}]}
+        licence = "other"
+        if self._licence is not None:
+            licence = self._licence.name
+            (dataset / "NOTICE.txt").write_text(self._licence.notice + "\n")
+        dataset_metadata = {"id": self._name, "title": slug, "licenses": [{"name": licence}]}
         (dataset / "dataset-metadata.json").write_text(json.dumps(dataset_metadata, indent=1))
         (kernel / "fill.py").write_text(self._render_kernel(mode))
         kernel_metadata = {
