@@ -472,6 +472,7 @@ class Renderer:
                 node=resolve(self.document, pointer),
                 document=self.document,
             )
+            text = f"{text} {self.write_id(pointer)}"
             self.stub_memo[pointer] = Stub(text, count_tokens(text))
         return self.stub_memo[pointer]
 
@@ -490,6 +491,10 @@ class Renderer:
             self.components[pointer] = self.budget(pointer, f"{self.name}#{pointer}", node, None, is_from_zero=False)
         return self.components[pointer]
 
+    def write_id(self, pointer: str) -> str:
+        """The id a call takes for the node: its pointer, and in a set `<document>#<pointer>`."""
+        return f"{self.name}#{pointer}" if self.name else pointer
+
     def read(self, pointer: str) -> tuple[JsonValue, str]:
         """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:
         the mapping's for a unit and the pointer for any other node."""
@@ -504,7 +509,7 @@ class Renderer:
             node=raw,
             document=self.document,
         )
-        return self.copy_inherited(unit, raw), header
+        return self.copy_inherited(unit, raw), f"{header} {self.write_id(pointer)}"
 
     def copy_inherited(self, unit: UnitRecord, node: JsonValue) -> JsonValue:
         for rule in self.mapping.inherited_context:

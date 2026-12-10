@@ -574,8 +574,7 @@ class Toolbox:
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
     def _write_stub(self, position: int) -> str:
-        pointer = self._primary[position]
-        return f"{pointer} {self._documents.stub(pointer).text}"
+        return self._documents.stub(self._primary[position]).text
 
     def _get(self, arguments: _Id) -> str:
         pointer = self._read_id(arguments.id)
