@@ -278,13 +278,28 @@ def test_first_document_of_a_stream_one_byte_over_the_byte_limit_refuses_the_set
         pytest.param("expand", "/paths/~1pets/get", id="expand"),
     ],
 )
-def test_tool_call_on_a_set_with_a_pointer_of_no_document_gives_the_error_the_method_words(specs, tool, pointer):
+def test_method_refuses_a_bare_pointer_on_a_set_and_tool_resolves_one_a_single_document_has_and_misses_on_a_shared_one(
+    specs, tool, pointer
+):
+    # The method still refuses a bare pointer on a set with the form; the tool resolves it loosely: a bare pointer
+    # exactly one document of the set has resolves to that document's node, and a bare pointer two or more documents
+    # have is a miss, an answer with is_error set.
     retriever = OpenAPI30Retriever(write_pair())
-    with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")) as refusal:
+    with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
         getattr(retriever, tool)(pointer)
-    # A tool call does not raise: it gives an answer with is_error set, worded as the method words its error.
-    answer = retriever.call_tool(tool, {"pointer": pointer}, measured=False, schema=True)
-    assert tuple(answer) == (str(refusal.value), True)
+    named = retriever.call_tool(tool, {"pointer": "specs/pets.json#" + pointer}, measured=False, schema=True)
+    bare = retriever.call_tool(tool, {"pointer": pointer}, measured=False, schema=True)
+    assert (named.is_error, tuple(bare)) == (False, tuple(named))
+
+    write_document("kennel.json", describe("Kennel", "/pets", "kennel desk"))
+    shared = OpenAPI30Retriever([Path("specs/pets.json"), Path("specs/kennel.json")])
+    held = [
+        shared.call_tool(tool, {"pointer": f"specs/{name}#{pointer}"}, measured=False, schema=True).is_error
+        for name in ("pets.json", "kennel.json")
+    ]
+    # Both documents of the second set have a node at the pointer, so the bare pointer is a miss.
+    assert held == [False, False]
+    assert shared.call_tool(tool, {"pointer": pointer}, measured=False, schema=True).is_error is True
 
 
 def describe_undecided(title, path, summary, deprecated):

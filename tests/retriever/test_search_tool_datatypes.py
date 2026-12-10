@@ -39,7 +39,7 @@ def build(formats):
 
 
 def read_search_schema(retriever):
-    (search,) = [spec for spec in retriever.tool_specs(measured=False).schema if spec.name == "search"]
+    (search,) = [spec for spec in retriever.tool_specs(measured=False, schema=True).schema if spec.name == "search"]
     return search.parameters
 
 

@@ -37,7 +37,7 @@ def test_header_of_the_third_cyclonedx_component_shows_its_pointer():
 
 def test_get_tool_given_the_pointer_of_the_third_component_returns_it():
     retriever = CycloneDX15Retriever(json.dumps(SBOM))
-    text, is_error = retriever.call_tool("get", {"pointer": THIRD})
+    text, is_error = retriever.call_tool("get", {"pointer": THIRD}, schema=True)
     assert ("zephyrine" in text, "alphalib" in text, "betalib" in text, is_error) == (True, False, False, False)
 
 
@@ -82,5 +82,5 @@ def test_every_header_and_stub_of_a_set_shows_document_and_pointer(ledger_set):
 )
 def test_get_tool_given_a_set_id_returns_its_unit(ledger_set, unit_id, summary):
     retriever = OpenAPI30Retriever(ledger_set, rest_unit=False)
-    text, is_error = retriever.call_tool("get", {"pointer": unit_id})
+    text, is_error = retriever.call_tool("get", {"pointer": unit_id}, schema=True)
     assert (summary in text, is_error) == (True, False)

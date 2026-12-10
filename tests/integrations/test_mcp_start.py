@@ -36,6 +36,8 @@ from jsonrag.validation import DocumentRefused
 
 QUERY = saved_builds.QUERY
 MEASURED_AND_RETRIEVE = ["expand_ref", "find_operations", "get_operation", "retrieve", "search_text"]
+# Without the schema flag a server offers the preset's seven: the measured four, and search, aggregate and list_values.
+PRESET_AND_RETRIEVE = sorted([*MEASURED_AND_RETRIEVE, "aggregate", "list_values", "search"])
 WITH_THE_SCHEMA_SET = sorted(
     [*MEASURED_AND_RETRIEVE, "aggregate", "expand", "get", "list_values", "search", "search_options"]
 )
@@ -146,7 +148,7 @@ def served(desk):
 def test_saved_build_served_under_a_bare_name_lists_retrieve_beside_the_measured_specs(sources):
     retriever = start_retriever(resolve_class("OpenAPI30Retriever"), str(sources.saved), None)
     listed = {tool.name: tool.input_schema for tool in list_tools(build_server(retriever))}
-    assert sorted(listed) == MEASURED_AND_RETRIEVE
+    assert sorted(listed) == PRESET_AND_RETRIEVE
     given = {spec.name: spec.parameters for spec in retriever.tool_specs().measured}
     assert {name: listed[name] for name in given} == given
 
@@ -285,7 +287,7 @@ def test_refused_start_raises_the_refusal_itself(sources, tmp_path, make, start,
 @pytest.mark.parametrize(
     ("run", "names"),
     [
-        pytest.param("plain", MEASURED_AND_RETRIEVE, id="without-flags"),
+        pytest.param("plain", PRESET_AND_RETRIEVE, id="without-flags"),
         pytest.param("flags", WITH_THE_SCHEMA_SET, id="schema-tools"),
     ],
 )

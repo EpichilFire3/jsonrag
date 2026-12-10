@@ -371,11 +371,26 @@ def test_reference_of_a_search_hit_names_its_document_and_is_taken_back(specs):
     )
 
 
-def test_reference_with_no_document_name_is_refused_with_the_form_by_get_and_by_expand_ref(specs):
+def test_get_method_refuses_a_bare_pointer_and_get_and_expand_ref_tools_resolve_a_single_documents_and_miss_a_shared(
+    specs,
+):
     documents = [write_document("chain.json", describe_crate_chain()), write_document("stalls.json", describe_stalls())]
     retriever = OpenAPI30Retriever(documents)
     bare = "#/components/schemas/Tag"
+    # The method still refuses a pointer with no document name; a tool resolves it loosely (spec item 10).
     with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
         retriever.get(bare)
-    answer = retriever.call_tool("expand_ref", {"pointer": bare}, measured=True, schema=False)
-    assert (answer.is_error, "<document>#<pointer>" in answer.text) == (True, True)
+    # Only chain.json has a node at /components/schemas/Tag; both documents have one at /info/title.
+    shared = "#/info/title"
+    tools = [("get", {"measured": False, "schema": True}), ("expand_ref", {"measured": True, "schema": False})]
+    is_error = {
+        (name, pointer): retriever.call_tool(name, {"pointer": pointer}, **flags).is_error
+        for name, flags in tools
+        for pointer in (bare, shared)
+    }
+    assert is_error == {
+        ("get", bare): False,
+        ("get", shared): True,
+        ("expand_ref", bare): False,
+        ("expand_ref", shared): True,
+    }
