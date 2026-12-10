@@ -24,11 +24,16 @@ from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens
-from jsonrag_eval.sweep_chunkers import CHUNKER_FUNCTIONS, Chunker, Piece
+from jsonrag_eval.rerun_product import RetrieverOptions
+from jsonrag_eval.sweep_chunkers import CHUNKER_FUNCTIONS, Chunker, Piece, split_stored_text
 
 Ranking = Literal["keyword", "embedding", "hybrid"]
+# Top-k of a standard context: a number of pieces, or pieces until the budget is full (run 1's fourth value).
+UNTIL_FULL: Literal["until_full"] = "until_full"
+TopK = int | Literal["until_full"]
 RANKINGS: tuple[Ranking, ...] = ("keyword", "embedding", "hybrid")
 PRODUCT_RANKING: dict[Ranking, ProductRanking] = {"keyword": "lexical", "embedding": "dense", "hybrid": "hybrid"}
+SWEEP_RANKING: dict[ProductRanking, Ranking] = {product: ours for ours, product in PRODUCT_RANKING.items()}
 # Parsed documents by their name under the corpus root, and the retriever class codegen or derive wrote for one of them.
 Documents = Mapping[str, JsonValue]
 ClassFor = Callable[[str, JsonValue], type[Retriever]]
@@ -61,12 +66,12 @@ class Pool:
         return [text for views in self._views for text in views]
 
 
-def assemble(ranked: Sequence[Piece], k: int, budget: int) -> list[Piece]:
-    """Pieces in rank order, stopping at k pieces or at the first piece that would pass the budget."""
+def assemble(ranked: Sequence[Piece], k: TopK, budget: int) -> list[Piece]:
+    """Pieces in rank order, stopping at k pieces (never, until full) or at the first piece that would pass the budget."""
     context: list[Piece] = []
     used = 0
     for piece in ranked:
-        if len(context) == k or used + piece.tokens > budget:
+        if (k != UNTIL_FULL and len(context) == k) or used + piece.tokens > budget:
             break
         context.append(piece)
         used += piece.tokens
@@ -79,6 +84,12 @@ def standard_pool(
     pieces = [
         piece for name, document in documents.items() for piece in CHUNKER_FUNCTIONS[chunker](name, document, size)
     ]
+    return Pool(pieces, [(piece.text,) for piece in pieces], embedder, cache)
+
+
+def stored_pool(names: Sequence[str], root: Path, embedder: Embedder, cache: FileEmbeddingCache) -> Pool:
+    """The stored-text splitter's chunks of each file as it lies under the root."""
+    pieces = [piece for name in names for piece in split_stored_text(name, (root / name).read_text(encoding="utf-8"))]
     return Pool(pieces, [(piece.text,) for piece in pieces], embedder, cache)
 
 
@@ -108,17 +119,22 @@ def open_retriever(
     embedder: Embedder | None,
     cache_directory: Path,
     ranking: ProductRanking,
+    options: RetrieverOptions | None = None,
 ) -> Retriever:
-    """The product's retriever over the scope as a set, named by path under the root. A set of one is still a set, so
-    every id reads `<path>#<pointer>`. RungUnavailable for a class the format has none of, or one the product
-    fails to build over the scope."""
+    """The product's retriever over the scope as a set, named by path under the root, `options` its other run-time
+    settings (`rerun_product.retriever_options`). A set of one is still a set, so every id reads `<path>#<pointer>`.
+    RungUnavailable for a class the format has none of, or one the product fails to build over the scope."""
     name, document = next(iter(documents.items()))
     retriever_class = class_for(name, document)
     try:
         # The product builds its cache inside the constructor; it gets the process's shared one for this directory.
         with mock.patch.object(jsonrag.retriever, "FileEmbeddingCache", shared_cache):
             return retriever_class(
-                [root / name for name in documents], embedder=embedder, cache_directory=cache_directory, ranking=ranking
+                [root / name for name in documents],
+                embedder=embedder,
+                cache_directory=cache_directory,
+                ranking=ranking,
+                **(options or RetrieverOptions()),
             )
     except Exception as error:  # any failure of the product's own build is the rung's result, with its message
         raise RungUnavailable(f"{type(error).__name__}: {error}") from error

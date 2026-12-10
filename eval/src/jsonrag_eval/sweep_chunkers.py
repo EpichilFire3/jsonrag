@@ -12,7 +12,7 @@ import json
 from collections.abc import Callable
 from typing import Any, Literal, cast
 
-from langchain_text_splitters import RecursiveJsonSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter, RecursiveJsonSplitter
 from llama_index.core.node_parser import JSONNodeParser
 from pydantic import JsonValue, TypeAdapter
 
@@ -20,11 +20,16 @@ from jsonrag.contracts import Frozen
 from jsonrag.pointers import escape
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
-from jsonrag_eval.locators import MinifiedText, locate_chunk
+from jsonrag_eval.locators import MinifiedText, StoredText, locate_chunk
 
-Chunker = Literal["window", "recursive-json", "path-lines", "llamaindex-json"]
+Chunker = Literal["window", "recursive-json", "path-lines", "llamaindex-json", "recursive-text"]
 CHUNKERS: tuple[Chunker, ...] = ("window", "recursive-json", "path-lines", "llamaindex-json")
 CHUNK_SIZES = (256, 512)  # bge-base reads 512 tokens, so a larger chunk would be half unseen
+# Run 1's standard default: LangChain's RAG tutorial splitter over the file as stored, sized in characters. It is no
+# tuning candidate, so it stays out of CHUNKERS.
+STORED_TEXT: Chunker = "recursive-text"
+STORED_CHARS = 1_000
+STORED_OVERLAP = 200
 
 
 class Piece(Frozen):
@@ -123,6 +128,20 @@ def split_llamaindex_json(name: str, document: JsonValue, size: int) -> list[Pie
     lines = list(JSONNodeParser()._depth_first_yield(document, 0, []))
     leaves = _scalar_leaves(document)
     return _pack(name, [(pointer, line) for (pointer, _), line in zip(leaves, lines, strict=True)], size)
+
+
+def split_stored_text(name: str, text: str) -> list[Piece]:
+    """RecursiveCharacterTextSplitter's chunks of the document's text as stored on disk (1,000 characters, overlap 200),
+    each covering the leaves it touches."""
+    located = StoredText(text, is_yaml=name.endswith((".yaml", ".yml")))
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=STORED_CHARS, chunk_overlap=STORED_OVERLAP, add_start_index=True
+    )
+    return [
+        _piece(name, located.locate(start, start + len(chunk.page_content)), chunk.page_content)
+        for chunk in splitter.create_documents([text])
+        for start in [chunk.metadata["start_index"]]
+    ]
 
 
 CHUNKER_FUNCTIONS: dict[Chunker, Callable[[str, JsonValue, int], list[Piece]]] = {

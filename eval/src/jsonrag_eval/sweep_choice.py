@@ -14,14 +14,17 @@ from typing import Literal
 from jsonrag.contracts import Frozen
 from jsonrag_eval.question_sets import SHIPPED, UNSEEN, Format
 from jsonrag_eval.sweep import RUNGS, STANDARD_PIPELINES, TOP_KS, Pipeline, Row, Rung
-from jsonrag_eval.sweep_rungs import RANKINGS
+from jsonrag_eval.sweep_chunkers import CHUNKERS
+from jsonrag_eval.sweep_rungs import RANKINGS, UNTIL_FULL, TopK
 
 CHOICE_BUDGET = 8_000
+# Run 1's top-k values: run 0's and until full, the order a tie that every score leaves falls back on.
+CHOICE_TOP_KS: tuple[TopK, ...] = (*TOP_KS, UNTIL_FULL)
 
 
 class Setting(Frozen):
     pipeline: Pipeline
-    k: int
+    k: TopK
 
 
 class Choice(Frozen):
@@ -44,7 +47,12 @@ def _scores(rows: Iterable[Row]) -> dict[Format, dict[Setting, tuple[float, floa
     for row in rows:
         if row.split != "tuning":
             raise ValueError(f"row of {row.question} is a {row.split} row: a choice reads tuning rows only")
-        if row.rung == "standard" and row.budget == CHOICE_BUDGET and row.every_field is not None:
+        if (
+            row.rung == "standard"
+            and row.budget == CHOICE_BUDGET
+            and row.every_field is not None
+            and row.chunker in CHUNKERS  # the standard default is measured beside the grid, never chosen from it
+        ):
             assert row.chunker and row.size and row.k
             setting = Setting(pipeline=Pipeline(chunker=row.chunker, size=row.size, ranking=row.ranking), k=row.k)
             grouped[row.format][setting].append(row)
@@ -59,7 +67,7 @@ def _scores(rows: Iterable[Row]) -> dict[Format, dict[Setting, tuple[float, floa
 
 def _order(setting: Setting) -> int:
     """The sweep's own order, for a tie that every score leaves."""
-    return STANDARD_PIPELINES.index(setting.pipeline) * len(TOP_KS) + TOP_KS.index(setting.k)
+    return STANDARD_PIPELINES.index(setting.pipeline) * len(CHOICE_TOP_KS) + CHOICE_TOP_KS.index(setting.k)
 
 
 def choose(rows: Iterable[Row]) -> Choices:
@@ -99,7 +107,7 @@ class Cell(Frozen):
     size: int | None
     ranking: str
     budget: int
-    k: int | None
+    k: TopK | None
     questions: int
     every_field: float
     fraction: float
@@ -108,7 +116,8 @@ class Cell(Frozen):
 
 def _cell_order(item: tuple[tuple, list[Row]]) -> tuple:
     fmt, rung, chunker, size, ranking, budget, k = item[0]
-    return fmt, RUNGS.index(rung), chunker or "", size or 0, RANKINGS.index(ranking), budget, k or 0
+    until_full = (k == UNTIL_FULL, k if isinstance(k, int) else 0)
+    return fmt, RUNGS.index(rung), chunker or "", size or 0, RANKINGS.index(ranking), budget, until_full
 
 
 def tabulate(rows: Iterable[Row], choices: Choices) -> list[Cell]:

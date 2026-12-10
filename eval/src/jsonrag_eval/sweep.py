@@ -9,7 +9,7 @@ pipeline and full jsonrag run under the same three rankings; each context is ass
 The sweep scores; `sweep_choice` chooses on the tuning rows alone; the held-out run takes the choice as given.
 """
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -17,22 +17,26 @@ from jsonrag.contracts import Frozen
 from jsonrag.protocols import Embedder
 from jsonrag.retriever import Retriever
 from jsonrag_eval.question_sets import Format, Kind, SplitQuestion, reader_under
-from jsonrag_eval.sweep_chunkers import CHUNK_SIZES, CHUNKERS, Chunker, Piece
+from jsonrag_eval.rerun_product import ProductSetting, retriever_options
+from jsonrag_eval.sweep_chunkers import CHUNK_SIZES, CHUNKERS, STORED_TEXT, Chunker, Piece
 from jsonrag_eval.sweep_rungs import (
     PRODUCT_RANKING,
     RANKINGS,
+    SWEEP_RANKING,
     BudgetRefused,
     ClassFor,
     Documents,
     Pool,
     Ranking,
     RungUnavailable,
+    TopK,
     assemble,
     jsonrag_context,
     open_retriever,
     recipe_pool,
     shared_cache,
     standard_pool,
+    stored_pool,
 )
 from jsonrag_eval.sweep_scoring import score_context
 
@@ -70,7 +74,9 @@ class Selection(Frozen):
 
 class Row(Frozen):
     """One question under one setting. `chunker`, `size` and `k` are null where the rung has none (the recipe pipeline cuts
-    by unit, full jsonrag fixes its own k). A row with a `note` and no score is a rung that could not be built."""
+    by unit, full jsonrag fixes its own k). A row with a `note` and no score is a rung that could not be built. Run 1's
+    rows add `setting`, the product's run-time setting of a jsonrag row, and `first_gold`, the 1-based rank at which the
+    first piece holding a gold place arrives (null when none does)."""
 
     question: str
     format: Format
@@ -81,10 +87,12 @@ class Row(Frozen):
     size: int | None
     ranking: Ranking
     budget: int
-    k: int | None
+    k: TopK | None
     every_field: bool | None
     fraction: float | None
     note: str | None = None
+    setting: ProductSetting | None = None
+    first_gold: int | None = None
 
 
 FULL_SELECTION = Selection()
@@ -96,11 +104,14 @@ def make_row(
     pipeline: Pipeline | None,
     ranking: Ranking,
     budget: int,
-    k: int | None,
+    k: TopK | None,
     context: list[Piece] | None = None,
     note: str | None = None,
+    setting: ProductSetting | None = None,
+    ranked: Sequence[Piece] | None = None,
 ) -> Row:
-    """The question's row: scored when a context is given, a failed rung (with its note) when none is."""
+    """The question's row: scored when a context is given, a failed rung (with its note) when none is. With `ranked`,
+    the pieces in rank order, the row carries the rank at which gold first arrives."""
     arrival = None if context is None else score_context(question.gold, context)
     return Row(
         question=question.id,
@@ -116,6 +127,20 @@ def make_row(
         every_field=arrival.every_field if arrival else None,
         fraction=arrival.fraction if arrival else None,
         note=note,
+        setting=setting,
+        first_gold=None if ranked is None else first_gold(question, ranked),
+    )
+
+
+def first_gold(question: SplitQuestion, ranked: Sequence[Piece]) -> int | None:
+    """The 1-based rank of the first piece that holds any of the question's gold places."""
+    return next(
+        (
+            rank
+            for rank, piece in enumerate(ranked, 1)
+            if (found := score_context(question.gold, [piece])) and found.fraction
+        ),
+        None,
     )
 
 
@@ -142,7 +167,7 @@ class Sweeper:
         self._cache = shared_cache(cache_directory)
         self._read = reader_under(root)
         self._pools: dict[tuple[tuple[str, ...], str, int | None], Pool] = {}
-        self._retrievers: dict[tuple[tuple[str, ...], Ranking], Retriever] = {}
+        self._retrievers: dict[tuple[tuple[str, ...], Ranking | ProductSetting], Retriever] = {}
         self._scopes: list[tuple[str, ...]] = []
 
     def _hold(self, scope: tuple[str, ...]) -> None:
@@ -171,6 +196,8 @@ class Sweeper:
                 pool = recipe_pool(
                     documents, self._root, self._class_for, self._embedder, self._cache, self._cache_directory
                 )
+            elif chunker == STORED_TEXT:
+                pool = stored_pool(list(documents), self._root, self._embedder, self._cache)
             else:
                 assert size is not None
                 pool = standard_pool(documents, chunker, size, self._embedder, self._cache)
@@ -202,6 +229,47 @@ class Sweeper:
                 documents, self._root, self._class_for, embedder, self._cache_directory, PRODUCT_RANKING[ranking]
             )
         return self._retrievers[key]
+
+    def open_product(self, documents: Documents, setting: ProductSetting) -> Retriever:
+        """A new product retriever over the scope at a run-time setting, kept by no one: run 1's tuning builds 64 per
+        scope and holds one at a time. RungUnavailable as `open_retriever` raises it."""
+        embedder = None if setting.ranking == "lexical" else self._embedder
+        return open_retriever(
+            documents,
+            self._root,
+            self._class_for,
+            embedder,
+            self._cache_directory,
+            setting.ranking,
+            retriever_options(setting),
+        )
+
+    def product_retriever(self, documents: Documents, setting: ProductSetting) -> Retriever:
+        """The scope's product retriever at a setting, kept like the rankings' retrievers."""
+        key = (tuple(documents), setting)
+        self._hold(key[0])
+        if key not in self._retrievers:
+            self._retrievers[key] = self.open_product(documents, setting)
+        return self._retrievers[key]
+
+    def product_rows(self, questions: Sequence[SplitQuestion], setting: ProductSetting, budget: int) -> Iterator[Row]:
+        """Run 1's jsonrag rows of one scope's questions at a setting, all read from one retriever built for them, each
+        with the rank at which gold first arrives among the Context's results."""
+        documents = self.documents(scope_names(questions[0], self._root))
+        ranking = SWEEP_RANKING[setting.ranking]
+        try:
+            retriever = self.open_product(documents, setting)
+        except RungUnavailable as unavailable:
+            for question in questions:
+                yield make_row(question, "jsonrag", None, ranking, budget, None, note=str(unavailable), setting=setting)
+            return
+        for question in questions:
+            try:
+                context = jsonrag_context(retriever, question.text, budget, self._root, documents)
+            except BudgetRefused as refused:
+                yield make_row(question, "jsonrag", None, ranking, budget, None, [], str(refused), setting, [])
+                continue
+            yield make_row(question, "jsonrag", None, ranking, budget, None, context, None, setting, context)
 
     def rows(self, question: SplitQuestion, selection: Selection) -> Iterator[Row]:
         """Every row of the question; none when its gold has no retrieval part."""
