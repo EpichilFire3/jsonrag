@@ -3,7 +3,7 @@
 The names are the retriever's own constructor arguments: `result_cap`, `whole_document` and `rest_unit` (FCR-01, #182) and
 `fusion_weight` (FCR-02, #183). Run 1 searches 64 of their combinations per format (spec Behaviour 14) and leaves the
 division rule to the shipped size rule, so it is never passed. The tools column offers the preset's seven tools
-(spec Behaviour 9): the four measured tools and the schema set's aggregate, search and list_values.
+(spec Behaviour 9): `Retriever.tool_specs()` and `call_tool()` at their defaults, which are that preset.
 """
 
 from itertools import product
@@ -17,7 +17,6 @@ from jsonrag_eval.clients import ToolSpec
 
 ResultCap = Literal[10, 20, 40, "until_full"]
 SHIPPED_FUSION_WEIGHT = 0.75
-EXTRA_TOOLS = ("aggregate", "search", "list_values")
 
 
 class ProductSetting(Frozen):
@@ -72,18 +71,15 @@ def retriever_options(setting: ProductSetting) -> RetrieverOptions:
 
 
 class SevenTools:
-    """The tools preset of a built retriever, its answers uncut: the column measures what users get."""
+    """The product's tools preset of a built retriever, its answers uncut: the column measures what users get."""
 
     def __init__(self, retriever: Retriever) -> None:
         self._retriever = retriever
-        specs = retriever.tool_specs(measured=True, schema=True)
+        specs = retriever.tool_specs()
         self.specs = tuple(
             ToolSpec(name=tool.name, description=tool.description, parameters=tool.parameters)
-            for tool in (*specs.measured, *(each for each in specs.schema if each.name in EXTRA_TOOLS))
+            for tool in (*specs.measured, *specs.schema)
         )
-        self._names = {spec.name for spec in self.specs}
 
     def call(self, name: str, arguments: str) -> ToolAnswer:
-        if name not in self._names:
-            return ToolAnswer(f"Error: there is no tool {name}", True)
-        return self._retriever.call_tool(name, arguments, measured=True, schema=True)
+        return self._retriever.call_tool(name, arguments)
