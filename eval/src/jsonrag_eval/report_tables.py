@@ -173,16 +173,16 @@ class Loss(Frozen):
     judge_rival: float
 
 
-def losses(rows: Sequence[SliceRow]) -> list[Loss]:
+def losses(rows: Sequence[SliceRow], ours_arm: Arm = FULL_JSONRAG, rivals: Sequence[Arm] = RIVAL_ARMS) -> list[Loss]:
     cells: dict[tuple[Format, Kind, str, Arm], list[SliceRow]] = defaultdict(list)
     for row in rows:
         cells[row.format, row.kind, row.model, row.arm].append(row)
     found = []
     for (fmt, kind, model, arm), ours in cells.items():
-        if arm != FULL_JSONRAG:
+        if arm != ours_arm:
             continue
         mine = tally(ours).rate or 0.0
-        for rival in RIVAL_ARMS:
+        for rival in rivals:
             theirs = cells.get((fmt, kind, model, rival), [])
             counts = tally(theirs)
             rate = counts.rate_over_fit if rival == "whole-document" else counts.rate
@@ -203,7 +203,7 @@ def losses(rows: Sequence[SliceRow]) -> list[Loss]:
                         judge_rival=judge_rate(fit) or 0.0,
                     )
                 )
-    return sorted(found, key=lambda loss: (loss.format, loss.kind, loss.model, RIVAL_ARMS.index(loss.rival)))
+    return sorted(found, key=lambda loss: (loss.format, loss.kind, loss.model, rivals.index(loss.rival)))
 
 
 class RetrievalLoss(Frozen):
