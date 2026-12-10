@@ -480,8 +480,9 @@ class Retriever:
         retriever was built with. A document whose whole text fits beside the card is the Context as it is (unless
         `types` is given). Otherwise results are added in rank order up to the result cap, the primary units and the
         rest-of-document unit ranked together. With no budget here or at construction the list is 8,000 tokens and the
-        card sits outside it; with one it caps the whole text, a result that does not fit becomes its stub and the
-        list ends at the first stub that does not fit. Units of every primary type are ranked together, or with
+        card sits outside it; with one it caps the whole text. Under the rank-greedy division a result that does not
+        fit becomes its stub and the list ends at the first stub that does not fit; under equal-split the list budget
+        is divided among the cap's results. Units of every primary type are ranked together, or with
         `types` those of the types named only. Raises ValueError for a type that is not a primary unit type of the
         mapping, and for a budget below the card plus the separator and the stub of the first-ranked result. A type with
         no unit in the document ranks nothing."""
