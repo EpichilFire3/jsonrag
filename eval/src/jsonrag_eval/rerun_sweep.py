@@ -5,9 +5,9 @@ splitter, embedding ranking, until full), every standard pipeline at k of 5, 10,
 the 64 run-time settings (spec Behaviour 12-14). A scope's questions are swept together and one product retriever is held
 at a time, so the 64 builds of a scope never sit in memory side by side (spec Failure 40).
 
-jsonrag tuned is the setting with the highest every-field score on a format's tuning questions (ties: the higher fraction,
-then the grid's order); a format with no tuning rows takes the setting chosen for the most shipped formats, the rule that
-picks its standard tuned pipeline. Check 1 passes when jsonrag tuned is at least standard tuned on 2 of the 4 formats.
+jsonrag tuned is picked by the rule that picks standard tuned (sweep_choice.pick): the setting with the highest every-field
+score on a format's tuning questions (ties: the higher fraction, then the grid's order), and for a format with no tuning
+rows the setting chosen for the most shipped formats. Check 1 passes when jsonrag tuned is at least standard tuned on 2 of the 4 formats.
 """
 
 from collections import defaultdict
@@ -16,10 +16,19 @@ from statistics import fmean
 from typing import Literal
 
 from jsonrag.contracts import Frozen
-from jsonrag_eval.question_sets import SHIPPED, UNSEEN, Format, SplitQuestion
+from jsonrag_eval.question_sets import Format, SplitQuestion
 from jsonrag_eval.rerun_product import PRODUCT_GRID, SHIPPED_SETTING, ProductSetting
 from jsonrag_eval.sweep import STANDARD_PIPELINES, Pipeline, Row, Sweeper, make_row
-from jsonrag_eval.sweep_choice import CHOICE_BUDGET, CHOICE_TOP_KS, Choices, Setting, tabulate, write_table
+from jsonrag_eval.sweep_choice import (
+    CHOICE_BUDGET,
+    CHOICE_TOP_KS,
+    Basis,
+    Choices,
+    Setting,
+    pick,
+    tabulate,
+    write_table,
+)
 from jsonrag_eval.sweep_chunkers import STORED_CHARS, STORED_TEXT
 from jsonrag_eval.sweep_rungs import UNTIL_FULL, assemble
 from jsonrag_eval.sweep_scoring import score_context
@@ -81,7 +90,7 @@ def chosen_rows(
 class ProductChoice(Frozen):
     format: Format
     setting: ProductSetting
-    basis: Literal["tuned", "most shipped formats"]
+    basis: Basis
     every_field: float | None = None
     wins: int | None = None
 
@@ -96,41 +105,22 @@ class ProductChoices(Frozen):
 
 
 def choose_product(rows: Iterable[Row]) -> ProductChoices:
-    """jsonrag tuned per format, from the rows at the choice budget; ValueError for a held-out row, so that no choice
-    rests on one."""
+    """jsonrag tuned per format, from the rows at the choice budget by the rule that picks standard tuned; ValueError for
+    a held-out row, so that no choice rests on one."""
     grouped: dict[Format, dict[ProductSetting, list[Row]]] = defaultdict(lambda: defaultdict(list))
     for row in rows:
         if row.split != "tuning":
             raise ValueError(f"row of {row.question} is a {row.split} row: a choice reads tuning rows only")
         if row.setting is not None and row.every_field is not None and row.budget == CHOICE_BUDGET:
             grouped[row.format][row.setting].append(row)
-    scores = {
+    scores: dict[Format, dict[ProductSetting, tuple[float, float]]] = {
         fmt: {
             s: (fmean(r.every_field is True for r in found), fmean(r.fraction or 0.0 for r in found))
             for s, found in each.items()
         }
         for fmt, each in grouped.items()
     }
-    tuned = {
-        fmt: max(scores[fmt], key=lambda s: (scores[fmt][s], -PRODUCT_GRID.index(s)))
-        for fmt in SHIPPED
-        if fmt in scores
-    }
-    choices = [
-        ProductChoice(format=fmt, setting=s, basis="tuned", every_field=scores[fmt][s][0]) for fmt, s in tuned.items()
-    ]
-    if tuned:
-        wins: dict[ProductSetting, int] = defaultdict(int)
-        for setting in tuned.values():
-            wins[setting] += 1
-        mean = {s: fmean(scores[fmt][s][0] for fmt in tuned if s in scores[fmt]) for s in wins}
-        winner = max(wins, key=lambda s: (wins[s], mean[s], -PRODUCT_GRID.index(s)))
-        choices += [
-            ProductChoice(format=fmt, setting=winner, basis="most shipped formats", wins=wins[winner])
-            for fmt in (*SHIPPED, *UNSEEN)
-            if fmt not in tuned
-        ]
-    return ProductChoices(choices=tuple(choices))
+    return ProductChoices(choices=tuple(ProductChoice(**p._asdict()) for p in pick(scores, PRODUCT_GRID.index)))
 
 
 class FormatCheck(Frozen):

@@ -7,9 +7,9 @@ score over the shipped formats: a newcomer cannot tune on a new format either (s
 """
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from statistics import fmean
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from jsonrag.contracts import Frozen
 from jsonrag_eval.question_sets import SHIPPED, UNSEEN, Format
@@ -18,6 +18,7 @@ from jsonrag_eval.sweep_chunkers import CHUNKERS
 from jsonrag_eval.sweep_rungs import RANKINGS, UNTIL_FULL, TopK
 
 CHOICE_BUDGET = 8_000
+Basis = Literal["tuned", "most shipped formats"]
 # Run 1's top-k values: run 0's and until full, the order a tie that every score leaves falls back on.
 CHOICE_TOP_KS: tuple[TopK, ...] = (*TOP_KS, UNTIL_FULL)
 
@@ -30,7 +31,7 @@ class Setting(Frozen):
 class Choice(Frozen):
     format: Format
     setting: Setting
-    basis: Literal["tuned", "most shipped formats"]
+    basis: Basis
     every_field: float | None = None  # the tuned choice's mean tuning score; null for an unseen format
     wins: int | None = None  # the shipped formats this setting is the choice for; null for a tuned one
 
@@ -70,32 +71,45 @@ def _order(setting: Setting) -> int:
     return STANDARD_PIPELINES.index(setting.pipeline) * len(CHOICE_TOP_KS) + CHOICE_TOP_KS.index(setting.k)
 
 
-def choose(rows: Iterable[Row]) -> Choices:
-    """One tuned choice per shipped format that has tuning rows, and the configuration best on the most shipped formats
-    for every other format: each unseen format, and a shipped format with no tuning rows (FHIR, whose questions carry
-    no retrieval gold). ValueError for a held-out row, so that no choice can rest on one."""
-    scores = _scores(rows)
+class Pick[S](NamedTuple):
+    """One format's choice before it is a model: the setting, how it was reached and its tuning score."""
+
+    format: Format
+    setting: S
+    basis: Basis
+    every_field: float | None
+    wins: int | None
+
+
+def pick[S](scores: Mapping[Format, Mapping[S, tuple[float, float]]], order: Callable[[S], int]) -> list[Pick[S]]:
+    """The choice rule over any setting type: each shipped format with scores takes its best setting (ties: the higher
+    fraction, then the lower `order`), and every other format, each unseen one and a shipped one with no tuning rows
+    (FHIR, whose questions carry no retrieval gold), takes the setting that is the choice for the most shipped formats,
+    ties broken by its mean tuning score."""
     tuned = {
-        fmt: max(scores[fmt], key=lambda s: (scores[fmt][s][0], scores[fmt][s][1], -_order(s)))
+        fmt: max(scores[fmt], key=lambda s: (scores[fmt][s][0], scores[fmt][s][1], -order(s)))
         for fmt in SHIPPED
         if fmt in scores
     }
-    choices = [
-        Choice(format=fmt, setting=setting, basis="tuned", every_field=scores[fmt][setting][0])
-        for fmt, setting in tuned.items()
-    ]
+    picks = [Pick(fmt, setting, "tuned", scores[fmt][setting][0], None) for fmt, setting in tuned.items()]
     if tuned:
-        wins: dict[Setting, int] = defaultdict(int)
+        wins: dict[S, int] = defaultdict(int)
         for setting in tuned.values():
             wins[setting] += 1
         mean_tuning = {s: fmean(scores[fmt][s][0] for fmt in tuned if s in scores[fmt]) for s in wins}
-        winner = max(wins, key=lambda s: (wins[s], mean_tuning[s], -_order(s)))
-        choices += [
-            Choice(format=fmt, setting=winner, basis="most shipped formats", wins=wins[winner])
+        winner = max(wins, key=lambda s: (wins[s], mean_tuning[s], -order(s)))
+        picks += [
+            Pick(fmt, winner, "most shipped formats", None, wins[winner])
             for fmt in (*SHIPPED, *UNSEEN)
             if fmt not in tuned
         ]
-    return Choices(choices=tuple(choices))
+    return picks
+
+
+def choose(rows: Iterable[Row]) -> Choices:
+    """One tuned choice per shipped format that has tuning rows, and the configuration best on the most shipped formats
+    for every other format. ValueError for a held-out row, so that no choice can rest on one."""
+    return Choices(choices=tuple(Choice(**p._asdict()) for p in pick(_scores(rows), _order)))
 
 
 class Cell(Frozen):
