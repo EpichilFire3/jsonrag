@@ -19,6 +19,7 @@ Serialisation = Literal["pretty", "minified", "yaml", "ts-like", "flat-paths", "
 
 _STRUCTURE = frozenset('{}[],:"\\\n\r\t')
 _NUMBER = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")
+_COMMENT_START = re.compile(r"#\s")
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 
 
@@ -70,20 +71,32 @@ def _write_flat_paths(value: JsonValue) -> str:
 
 def _write_unquoted(value: JsonValue) -> str:
     """JSON structure with the quotes left out where that is unambiguous: a key or string is bare unless it holds a
-    structural character, a quote, a backslash, a newline or edge space, or reads as a number, true, false or null."""
+    structural character, a quote, a backslash, a newline or edge space, or reads as a number, true, false or null, or
+    as a `# N items` comment. A list of two or more items opens with that comment and a newline."""
     if isinstance(value, dict):
         return "{" + ",".join(f"{_quote_unless_bare(key)}:{_write_unquoted(item)}" for key, item in value.items()) + "}"
     if isinstance(value, list):
-        return "[" + ",".join(_write_unquoted(item) for item in value) + "]"
+        length = _count_items(value)
+        comment = f"# {length} items\n" if length >= 2 else ""
+        return "[" + comment + ",".join(_write_unquoted(item) for item in value) + "]"
     if isinstance(value, str):
         return _quote_unless_bare(value)
     return _write_minified(value)
+
+
+def _count_items(items: list[JsonValue]) -> int:
+    """The list's full length: a pruned tree ends a list it cut short with an `{"$elided": n}` item standing for n."""
+    last = items[-1] if items else None
+    if isinstance(last, dict) and len(last) == 1 and isinstance(elided := last.get("$elided"), int):
+        return len(items) - 1 + elided
+    return len(items)
 
 
 def _quote_unless_bare(text: str) -> str:
     is_bare = (
         text == text.strip()
         and text != ""
+        and not _COMMENT_START.match(text)
         and not _STRUCTURE.intersection(text)
         and text not in ("true", "false", "null")
         and not _NUMBER.fullmatch(text)
