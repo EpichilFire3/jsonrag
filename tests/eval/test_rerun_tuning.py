@@ -36,7 +36,6 @@ from jsonrag_eval.question_gold import Place, UnitGold
 from jsonrag_eval.question_sets import SplitQuestion
 from jsonrag_eval.rerun_product import PRODUCT_GRID
 from jsonrag_eval.rerun_sweep import (
-    STANDARD_DEFAULT,
     ProductChoice,
     ProductChoices,
     check_one,
@@ -317,15 +316,12 @@ RANKED_QUESTION = SplitQuestion(
     gold=UnitGold(places=(Place(document=RANKED, pointer="/paths/~1three/post"),)),
     split="tuning",
 )
-# The product grid's lexical cell (the ranking that is neither the embedding ranking nor a weighted hybrid) that passes a
-# fitting document whole, without the rest-of-document unit.
+# The product grid's lexical cell (the product's name "lexical", not the sweep's "embedding") that passes a fitting
+# document whole, without the rest-of-document unit.
 WHOLE_LEXICAL = next(
     setting
     for setting in PRODUCT_GRID
-    if setting.ranking != STANDARD_DEFAULT.ranking
-    and setting.fusion_weight is None
-    and setting.whole_document
-    and not setting.rest_unit
+    if setting.ranking == "lexical" and setting.whole_document and not setting.rest_unit
 )
 
 
@@ -333,6 +329,8 @@ WHOLE_LEXICAL = next(
 def whole_document_row(tmp_path, hash_embedder, no_hosted_endpoint):
     """The product row of the ranked question at the whole-document lexical setting and 8,000 tokens. The arrangement is
     checked: the whole document reached the Context (every gold field arrived)."""
+    assert WHOLE_LEXICAL.ranking == "lexical"
+    assert WHOLE_LEXICAL.whole_document is True
     sweeper = build_sweeper(tmp_path, hash_embedder)
     (tmp_path / "corpus" / RANKED).write_text(json.dumps(RANKED_DOCUMENT), encoding="utf-8")
     (row,) = list(sweeper.product_rows([RANKED_QUESTION], WHOLE_LEXICAL, 8000))
