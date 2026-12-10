@@ -514,7 +514,7 @@ class Retriever:
     def _write_head(self, query: str, budget: int | None, ranked: Sequence[Ranked]) -> str:
         """The document card, and after it the query-aware card when the setting is on, the query earns one and the budget
         still holds the first result's stub beside it."""
-        block = self._write_query_card(query) if self._query_card else ""
+        block = self.write_query_card(query) if self._query_card else ""
         if not block:
             return self.card
         head = CARD_SEPARATOR.join((self.card, block))
@@ -532,7 +532,9 @@ class Retriever:
                 closed[key] = tuple(value for value, _ in self._set.list_values(key).values)
         return closed
 
-    def _write_query_card(self, query: str) -> str:
+    def write_query_card(self, query: str) -> str:
+        """The query-aware card's block for the query, whatever the `query_card` setting: empty when the query names no key
+        and no closed-vocabulary value of the document."""
         types = self.adapter.mapping.primary_unit_types
         noun = types[0].replace("_", " ") if len(types) == 1 else "unit"
         return write_query_card(
