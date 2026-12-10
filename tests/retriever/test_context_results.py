@@ -143,14 +143,20 @@ def test_context_of_a_document_without_primary_units_is_its_card(ranking, hash_e
     assert (context.text, context.tokens, list(context.results)) == (card, count(card), [])
 
 
+# The two cases below are about the card alone. Spec Behaviour 4 ranks a rest-of-document unit for a document without
+# primary units, and its stub would count against the minimum (spec Failure 31), so the whole document and the rest unit
+# are off (spec Behaviours 3 and 4 make each a setting) and nothing but the card is left.
+CARD_ALONE = {"whole_document": False, "rest_unit": False}
+
+
 def test_minimum_budget_without_primary_units_is_the_card(hash_embedder, build_original_graph):
     card = build_spec_card(build_original_graph(WEBHOOKS_ONLY))
-    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder)
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, **CARD_ALONE)
     assert retriever.retrieve("a new pet", budget=count(card)).text == card
 
 
 def test_budget_below_the_card_without_primary_units_is_refused_naming_the_card(hash_embedder, build_original_graph):
     card_tokens = count(build_spec_card(build_original_graph(WEBHOOKS_ONLY)))
-    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder)
+    retriever = OpenAPI31Retriever(json.dumps(WEBHOOKS_ONLY), embedder=hash_embedder, **CARD_ALONE)
     with pytest.raises(ValueError, match=rf"\b{card_tokens}\b"):
         retriever.retrieve("a new pet", budget=card_tokens - 1)

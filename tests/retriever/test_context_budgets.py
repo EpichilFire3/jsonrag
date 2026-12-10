@@ -169,6 +169,28 @@ def test_budget_given_to_retrieve_overrides_the_constructors(yard):
     assert [result.is_stub for result in context.results] == [False] * 5
 
 
+def fill_by_rank(budget, renders, stubs):
+    """Whether each result is a stub under the fill rule (spec Behaviour 2), over the list budget and the sizes given.
+
+    Whole renders are added in rank order; a render that does not fit what is left is written as its stub and assembly
+    moves on; assembly ends when the next stub does not fit. No stub is reserved. Each line break between two results
+    costs one token.
+    """
+    left = budget
+    written = []
+    for render, stub in zip(renders, stubs, strict=True):
+        separator = 1 if written else 0
+        if render + separator <= left:
+            written.append(False)
+            left -= render + separator
+        elif stub + separator <= left:
+            written.append(True)
+            left -= stub + separator
+        else:
+            break
+    return written
+
+
 @pytest.mark.parametrize(
     ("operations", "budget", "rule"),
     [
@@ -179,22 +201,41 @@ def test_budget_given_to_retrieve_overrides_the_constructors(yard):
 def test_division_rule_gets_the_budget_less_the_card_and_the_separators(operations, budget, rule, build_original_graph):
     document = fill(GROUNDS, operations)
     graph = build_original_graph(document)
-    # One blank line, and nine line breaks between ten results.
-    list_budget = budget - count(build_spec_card(graph)) - 10
-    entries = build_list(graph, list_original_ids(WITHIN_THE_CAP), list_budget, rule)
+    card_tokens = count(build_spec_card(graph))
+    ids = list_original_ids(WITHIN_THE_CAP)
+    pointers = [find_pointer(path) for path in WITHIN_THE_CAP]
     retriever = OpenAPI30Retriever(
         json.dumps(document), embedder=OrderEmbedder(WITHIN_THE_CAP), ranking="dense", **RANKED_LIST
     )
+    if rule == "rank-greedy":
+        # The sizes as the Context writes them (spec Behaviour 1): the renders under a budget that holds all ten whole,
+        # each checked to be the experiment's render with the id in its header, and the experiment's stubs with the id.
+        original_renders = [render_default(graph, operation).text for operation in ids]
+        roomy = retriever.retrieve(QUERY, budget=60_000).results
+        assert [
+            (read_render(result.text, original, pointer), result.is_stub)
+            for result, original, pointer in zip(roomy, original_renders, pointers, strict=True)
+        ] == [(expect_render(original), False) for original in original_renders]
+        original_stubs = [format_stub(graph, operation) for operation in ids]
+        stub_tokens = [count(stub) + count(f" {pointer}") for stub, pointer in zip(original_stubs, pointers)]
+        # The budget less the card and the blank line after it is what the fill rule spends.
+        stubs = fill_by_rank(budget - card_tokens - 1, [result.tokens for result in roomy], stub_tokens)
+        # The arrangement: the budget binds, and a result after a stub is whole again (assembly moves on).
+        assert True in stubs and False in stubs[stubs.index(True) :]
+        expected = [
+            stub if is_stub else render for render, stub, is_stub in zip(original_renders, original_stubs, stubs)
+        ]
+    else:
+        # One blank line, and nine line breaks between ten results; equal split divides the list budget among the cap's
+        # results.
+        list_budget = budget - card_tokens - 10
+        expected = [entry.text for entry in build_list(graph, ids, list_budget, rule)]
     context = retriever.retrieve(QUERY, budget=budget)
-    # Each result is the experiment's entry with the unit's id in its header (spec Behaviour 1).
-    pointers = [find_pointer(path) for path in WITHIN_THE_CAP]
+    # Each result is the experiment's text for it with the unit's id in its header (spec Behaviour 1).
     assert (
         len(context.results),
-        [
-            read_render(result.text, entry.text, pointer)
-            for result, entry, pointer in zip(context.results, entries, pointers)
-        ],
-    ) == (len(entries), [expect_render(entry.text) for entry in entries])
+        [read_render(result.text, text, pointer) for result, text, pointer in zip(context.results, expected, pointers)],
+    ) == (len(expected), [expect_render(text) for text in expected])
     assert context.tokens <= budget
 
 
