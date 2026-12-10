@@ -21,7 +21,19 @@ from jsonrag_eval.sweep import Sweeper, scope_names
 from jsonrag_eval.sweep_choice import CHOICE_BUDGET, Choices
 from jsonrag_eval.sweep_rungs import BudgetRefused, RungUnavailable, assemble, retrieve_within
 
-Arm = Literal["standard", "jsonrag-context", "jsonrag-tools", "jq-agent", "whole-document"]
+# Run 1's columns (rerun_columns) are arms too, so its rows are the slice's rows; ARMS stays run 0's five.
+Arm = Literal[
+    "standard",
+    "jsonrag-context",
+    "jsonrag-tools",
+    "jq-agent",
+    "whole-document",
+    "standard-default",
+    "standard-tuned",
+    "jsonrag-default",
+    "jsonrag-tuned",
+    "jsonrag-tuned-tools",
+]
 ARMS: tuple[Arm, ...] = ("standard", "jsonrag-context", "jsonrag-tools", "jq-agent", "whole-document")
 FRAMES: dict[Arm, str] = {
     "standard": "Parts of the document most likely to matter are given with the question.",
@@ -58,14 +70,14 @@ class Arms:
         names = scope_names(question, self._root)
         if arm == "whole-document":
             context = "\n\n".join((self._root / name).read_text(encoding="utf-8") for name in names)
-            return self._messages(question, arm, f"Document:\n{context}", None)
+            return self._messages(question, FRAMES[arm], f"Document:\n{context}", None)
         documents = self._sweeper.documents(names)
         if arm == "standard":
             setting = self._settings[question.format]
             pool = self._sweeper.pool(documents, setting.pipeline.chunker, setting.pipeline.size)
             ranked = pool.rank(question.text, setting.pipeline.ranking)
             return self._messages(
-                question, arm, "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET)), None
+                question, FRAMES[arm], "\n\n".join(p.text for p in assemble(ranked, setting.k, CHOICE_BUDGET)), None
             )
         if arm == "jq-agent":
             if len(names) != 1:
@@ -73,16 +85,16 @@ class Arms:
             (name,) = names
             if name not in self._jq:
                 self._jq[name] = JqAgent(documents[name], Path(tempfile.mkdtemp(dir=self._scratch)))
-            return self._messages(question, arm, "", self._jq[name])
+            return self._messages(question, FRAMES[arm], "", self._jq[name])
         try:
             retriever = self._sweeper.retriever(documents, "hybrid")
             context = retrieve_within(retriever, question.text, CHOICE_BUDGET).text
         except (RungUnavailable, BudgetRefused) as unavailable:
             raise NotBuilt(str(unavailable)) from unavailable
-        return self._messages(question, arm, context, Jsonrag(retriever) if arm == "jsonrag-tools" else None)
+        return self._messages(question, FRAMES[arm], context, Jsonrag(retriever) if arm == "jsonrag-tools" else None)
 
     @staticmethod
-    def _messages(question: SplitQuestion, arm: Arm, context: str, toolbox: Toolbox | None) -> Setup:
-        system = f"You answer a question about a document. {FRAMES[arm]} {REPLY_FORM}"
+    def _messages(question: SplitQuestion, frame: str, context: str, toolbox: Toolbox | None) -> Setup:
+        system = f"You answer a question about a document. {frame} {REPLY_FORM}"
         user = f"{context}\n\nQuestion: {question.text}\n{KIND_FORMS[question.kind]}".lstrip()
         return Setup([ChatMessage(role="system", content=system), ChatMessage(role="user", content=user)], toolbox)
