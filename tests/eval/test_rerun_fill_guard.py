@@ -169,9 +169,16 @@ def test_run_that_has_to_tune_over_an_empty_cache_stops_naming_a_kaggle_fill_and
     tmp_path, recorded_default, no_hosted_endpoint
 ):
     # test_rerun_paid_run.py's inputs with TUNE empty, so the run has to tune; every question is of open data or FHIR.
+    # The stub run embeds nothing real and tunes over an empty cache (test_rerun_paid_run.py), so the non-stub path is
+    # driven: without `--stub`, `run` builds its embedder through the replaced default_embedder.
     argv, _ = arrange(tmp_path, check_one_passed=True, tuned=False)
+    argv = [argument for argument in argv if argument != "--stub"]
     tune, cache = tmp_path / "tune", tmp_path / "cache"
-    assert (list(tune.iterdir()), list(cache.iterdir())) == ([], [])
+    assert ("--stub" in argv, list(tune.iterdir()), list(cache.iterdir())) == (False, [], [])
     with pytest.raises(SystemExit, match=NAMES_A_KAGGLE_FILL):
         main(argv)
-    assert (sorted(tune.iterdir()), sorted(tmp_path.joinpath("output").rglob("rows.jsonl"))) == ([], [])
+    assert (sorted(tune.iterdir()), sorted(tmp_path.joinpath("output").rglob("rows.jsonl")), recorded_default.calls) == (
+        [],
+        [],
+        [],
+    )
