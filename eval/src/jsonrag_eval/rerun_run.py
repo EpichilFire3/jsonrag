@@ -13,7 +13,8 @@ the next step.
 The fills come first and need no tuning: they embed every text the grid can ask for (each standard pipeline's pieces, the
 standard default's chunks and the product's views with the rest-of-document unit), each data class where it may go: open
 data and FHIR (under the ODbL notice) to a Kaggle GPU, the other restricted workloads on this machine. Tuning then only
-scores, on this machine.
+scores, on this machine: `tune` and a `run` that has to tune stop before embedding anything, naming the fill, when the
+cache lacks a text the tuning needs.
 
 `tune` writes the tuning rows, both choices (`choices.json` for standard tuned, `product-choices.json` for jsonrag tuned),
 `check-1.json`, `recall.json` and `table.md` into OUTPUT; it makes no paid call. `sweep-held-out` writes the held-out rows
@@ -39,7 +40,7 @@ from statistics import fmean
 from typing import Literal
 
 from jsonrag.contracts import Frozen
-from jsonrag.embedding_cache import FileEmbeddingCache
+from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.local_embedder import LocalEmbedder, default_embedder
 from jsonrag.protocols import Embedder
 from jsonrag_eval.fhir_transfer import StubEmbedder
@@ -97,9 +98,15 @@ from jsonrag_eval.sweep_run import (
     recording_permit,
     write_rows,
 )
-from jsonrag_eval.sweep_rungs import RungUnavailable
+from jsonrag_eval.sweep_rungs import RungUnavailable, shared_cache
 
 CAP_USD = 6.00
+FILLS = {
+    "open": "kaggle-upload and kaggle-download --route open",
+    "odbl": "kaggle-upload and kaggle-download --route odbl",
+    "restricted": "embed-local",
+}
+CACHE_READ_PART = 2048  # keys looked up at once: a lookup reads the shards its hits sit in
 DRY_SHARE = 0.20
 DRY_FORMATS: tuple[Format, ...] = ("openapi-small", "openapi-large", "crd", "cyclonedx", "fhir")
 CHECK_TWO_NEEDED = 3
@@ -276,6 +283,25 @@ def read_tune(directory: Path) -> tuple[Choices, ProductChoices, Check]:
     )
 
 
+def require_fills(sweeper: Sweeper, records: QuestionRecords, embedder: Embedder, cache: Path) -> None:
+    """Stops a tuning that would embed on this machine a text the cache lacks: a missing open or FHIR text is a Kaggle
+    fill's, and a restricted one is `embed-local`'s, so tuning only scores."""
+    questions = [q for q in records.questions if q.split == "tuning" and q.format in FORMATS]
+    vectors = shared_cache(cache)
+    lacking: list[str] = []
+    for route, texts in run_texts(sweeper, questions).items():
+        keys = [make_cache_key(embedder, "document", text) for text in texts]
+        missing = sum(
+            hit is None
+            for start in range(0, len(keys), CACHE_READ_PART)
+            for hit in vectors.get(keys[start : start + CACHE_READ_PART])
+        )
+        if missing:
+            lacking.append(f"{missing} {route} texts (run {FILLS[route]})")
+    if lacking:
+        raise SystemExit(f"the cache lacks texts the tuning needs, and nothing was embedded here: {'; '.join(lacking)}")
+
+
 def tune(sweeper: Sweeper, records: QuestionRecords, output: Path) -> Check:
     output.mkdir(parents=True, exist_ok=True)
     if (output / "rows.jsonl").exists():
@@ -325,10 +351,12 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion]) -> dict[str,
     return {route: list(texts) for route, texts in found.items()}
 
 
-def check_one_of(arguments: PaidRun, records: QuestionRecords, sweeper: Sweeper) -> Check:
+def check_one_of(arguments: PaidRun, records: QuestionRecords, sweeper: Sweeper, embedder: Embedder) -> Check:
     """Check 1 as TUNE already holds it, or from tuning into TUNE now: scored on this machine from the filled cache."""
     if (arguments.tune / "check-1.json").exists():
         return read_tune(arguments.tune)[2]
+    if not arguments.is_stub:  # the stub embeds nothing and caches nothing
+        require_fills(sweeper, records, embedder, arguments.cache)
     return tune(sweeper, records, arguments.tune)
 
 
@@ -338,7 +366,7 @@ def paid_run(arguments: PaidRun, records: QuestionRecords, run_zero_choices: Cho
     directory = arguments.output / recording_label(permit)
     embedder: Embedder = StubEmbedder() if arguments.is_stub else default_embedder()
     sweeper = Sweeper(arguments.root, Classes(Path(tempfile.mkdtemp())), embedder, arguments.cache)
-    first = check_one_of(arguments, records, sweeper)
+    first = check_one_of(arguments, records, sweeper, embedder)
     if not first.passed:
         raise SystemExit(f"check 1 failed, so no paid call is made: {first.model_dump_json()}")
     standard, product, _ = read_tune(arguments.tune)
@@ -478,6 +506,7 @@ def main(argv: list[str] | None = None) -> None:
     embedder: Embedder = default_embedder()
     sweeper = make_sweeper(arguments, embedder)
     if arguments.command == "tune":
+        require_fills(sweeper, records, embedder, arguments.cache)
         permit = recording_permit(arguments.scratch, repo, arguments.output)
         print(tune(sweeper, records, arguments.output).model_dump_json())
         record_manifest(repo, arguments.output, permit, sys.argv, {})

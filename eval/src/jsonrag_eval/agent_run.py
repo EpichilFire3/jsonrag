@@ -53,8 +53,8 @@ class AgentModel(Protocol):
 class Toolbox(Protocol):
     """What the loop needs of the product: a retriever."""
 
-    def tool_specs(self) -> ToolSpecs: ...
-    def call_tool(self, name: str, arguments: str | Mapping[str, JsonValue]) -> ToolAnswer: ...
+    def tool_specs(self, *, schema: bool) -> ToolSpecs: ...
+    def call_tool(self, name: str, arguments: str | Mapping[str, JsonValue], *, schema: bool) -> ToolAnswer: ...
 
 
 class AnswerRow(Frozen):
@@ -118,7 +118,7 @@ class _Conversation(NamedTuple):
 def _converse(model: AgentModel, toolbox: Toolbox, question: Question, spent: float, limit: float) -> _Conversation:
     """One question's exchange with the model until it answers, runs out of tool calls or the spend reaches the limit.
     `spent` is the run's spend before it, and comes back with this question's cost added reply by reply."""
-    specs = toolbox.tool_specs()
+    specs = toolbox.tool_specs(schema=True)  # all ten tools: P3's run stays replicable under the preset's seven
     tools = [
         ToolSpec(name=t.name, description=t.description, parameters=t.parameters)
         for t in (*specs.measured, *specs.schema)
@@ -152,7 +152,7 @@ def _converse(model: AgentModel, toolbox: Toolbox, question: Question, spent: fl
             if used == TOOL_CALL_LIMIT:
                 text = LIMIT_MESSAGE
             else:
-                text = toolbox.call_tool(call.name, call.arguments).text
+                text = toolbox.call_tool(call.name, call.arguments, schema=True).text
                 used += 1
             messages.append(ChatMessage(role="tool", content=text, tool_call_id=call.id))
         if used == TOOL_CALL_LIMIT and not is_over:

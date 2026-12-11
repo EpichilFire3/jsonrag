@@ -41,8 +41,8 @@ SPEND_CAP_USD = 8.00  # the whole experiment's, which the answering runs share
 ODBL = DatasetLicence(
     "ODbL-1.0",
     "The MIMIC-IV on FHIR demo data in this dataset is made available under the Open Data Commons Open Database License "
-    "(ODbL) v1.0, https://opendatacommons.org/licenses/odbl/1-0/. Source: MIMIC-IV Clinical Database Demo on FHIR, "
-    "PhysioNet, https://physionet.org/content/mimic-iv-fhir-demo/.",
+    "(ODbL) v1.0, https://opendatacommons.org/licenses/odbl/1-0/. Source: MIMIC-IV Clinical Database Demo on FHIR "
+    "version 2.1.0, PhysioNet, https://physionet.org/content/mimic-iv-fhir-demo/.",
 )
 OPEN_WORKLOAD = "w-guru"  # a workload the routing guard classes open: the filler wants one to decide what it may send
 RESTRICTED_WORKLOAD = "w-rest"
