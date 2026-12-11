@@ -177,7 +177,11 @@ def test_run_that_has_to_tune_over_an_empty_cache_stops_naming_a_kaggle_fill_and
     assert ("--stub" in argv, list(tune.iterdir()), list(cache.iterdir())) == (False, [], [])
     with pytest.raises(SystemExit, match=NAMES_A_KAGGLE_FILL):
         main(argv)
-    assert (sorted(tune.iterdir()), sorted(tmp_path.joinpath("output").rglob("rows.jsonl")), recorded_default.calls) == (
+    assert (
+        sorted(tune.iterdir()),
+        sorted(tmp_path.joinpath("output").rglob("rows.jsonl")),
+        recorded_default.calls,
+    ) == (
         [],
         [],
         [],
