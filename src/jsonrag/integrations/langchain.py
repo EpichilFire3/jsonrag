@@ -56,10 +56,10 @@ class BuiltRetriever(Protocol):
 
     def retrieve(self, query: str, budget: int | None = None, *, types: Sequence[str] | None = None) -> Context: ...
 
-    def tool_specs(self, *, measured: bool = True, schema: bool = True) -> ToolSpecs: ...
+    def tool_specs(self, *, measured: bool = True, schema: bool = False) -> ToolSpecs: ...
 
     def call_tool(
-        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = True
+        self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool = True, schema: bool = False
     ) -> ToolAnswer: ...
 
 
@@ -84,7 +84,8 @@ def get_retriever_lock(retriever: BuiltRetriever) -> threading.Lock:
 
 
 def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[StructuredTool]:
-    """One tool for each spec of the measured set, and of the schema set too when `schema` is on. Each carries its
+    """One tool for each spec `tool_specs` gives: the preset's seven (the measured four, and search, aggregate and
+    list_values of the schema set), and all six of the schema set beside the measured four when `schema` is on. Each carries its
     spec's name, description and JSON Schema as given. LangChain does not validate a call's arguments (a dict schema is
     never checked), so they reach `call_tool` as the model sent them and the retriever words every refusal of a tool
     that exists (for a name no tool has, LangChain's tool node answers before any tool runs). An error answer is raised
@@ -108,8 +109,10 @@ def retriever_tools(retriever: BuiltRetriever, *, schema: bool = False) -> list[
 
 class DocumentRetriever(BaseRetriever):
     """A LangChain retriever over a built retriever: a query returns one Document per result of its Context, in rank
-    order, with the result's text and its pointers, display name, score, token count and stub and pruned flags as
-    metadata. The document card is not a Document; it is `card`. It always retrieves, with `budget` when one is given."""
+    order, with the result's text and its pointers, display name, score, token count and stub, pruned and whole-document
+    flags as metadata. A document small enough to fit beside its card has no results: its Context is the card and the
+    whole document, and the Document is the whole document (one for each document of a set), flagged. The document card
+    is not a Document; it is `card`. It always retrieves, with `budget` when one is given."""
 
     retriever: SkipValidation[BuiltRetriever]
     budget: int | None = None
@@ -123,7 +126,7 @@ class DocumentRetriever(BaseRetriever):
 
     def _get_relevant_documents(self, query: str) -> list[Document]:
         with get_retriever_lock(self.retriever):
-            results = self.retriever.retrieve(query, self.budget).results
+            context = self.retriever.retrieve(query, self.budget)
         return [
             Document(
                 page_content=match.text,
@@ -134,9 +137,10 @@ class DocumentRetriever(BaseRetriever):
                     "tokens": match.tokens,
                     "is_stub": match.is_stub,
                     "is_pruned": match.is_pruned,
+                    "is_whole_document": bool(context.whole),
                 },
             )
-            for match in results
+            for match in context.results or context.whole
         ]
 
 
@@ -179,7 +183,7 @@ class RetrieverMiddleware(AgentMiddleware[RetrieverState, None, Any]):
 
     For every model call it replaces the latest human message, for that call only, with the Context of that message's
     text, a blank line, `Task: ` and the text, and appends a hint to the system prompt; the stored messages keep the bare
-    message. The hybrid preset gives the agent the tools of `retriever_tools` (with the schema set when `schema` is on),
+    message. The hybrid preset gives the agent the tools of `retriever_tools` (the preset's seven, and the whole schema set when `schema` is on),
     which answer at most `tool_call_limit` calls per user turn; the implicit preset gives it none. `gate` is a callable
     from the messages to yes or no, asked once per human message; on no the document card stands in the Context's place.
     With a `reply_key` the final reply is read with the repair parser and the state gets `jsonrag_reply` and

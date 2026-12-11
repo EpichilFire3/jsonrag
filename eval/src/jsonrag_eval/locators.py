@@ -7,9 +7,12 @@ operation of the document.
 """
 
 import json
+import re
 from bisect import bisect_left, bisect_right
 
 from pydantic import JsonValue
+from ruamel.yaml import YAML
+from ruamel.yaml.nodes import MappingNode, Node, SequenceNode
 
 from jsonrag.contracts import Segment, UnitGraph, UnitRecord
 from jsonrag.pointers import escape
@@ -76,6 +79,82 @@ class MinifiedText:
             pointers.append(self._pointers[node])
             leaf = self._stop[node]
         return tuple(pointers)
+
+
+_DECODER = json.JSONDecoder()
+_WHITESPACE = re.compile(r"[ \t\n\r]*")
+
+
+class StoredText(MinifiedText):
+    """A document's text exactly as stored on disk (JSON, pretty-printed or minified, or YAML) with the span of every leaf,
+    so a character chunk cut from the file maps to the pointers it covers as a window of the minified text does."""
+
+    def __init__(self, text: str, is_yaml: bool = False) -> None:  # the spans are read off the text, not written
+        self._pointers, self._parents, self._first, self._stop = [], [], [], []
+        self._starts, self._ends, self._nodes = [], [], []
+        self.text = text
+        if is_yaml:
+            self._compose(YAML(typ="safe", pure=True).compose(text), "", -1)
+        else:
+            self._scan(self._skip(1 if text.startswith("\ufeff") else 0), "", -1)
+
+    def _open(self, pointer: str, parent: int) -> int:
+        self._pointers.append(pointer)
+        self._parents.append(parent)
+        self._first.append(len(self._starts))
+        self._stop.append(0)
+        return len(self._pointers) - 1
+
+    def _leaf(self, index: int, start: int, end: int) -> None:
+        # A YAML alias repeats a node already recorded; its span would break the leaves' order, so it is not kept.
+        if not self._ends or start >= self._ends[-1]:
+            self._starts.append(start)
+            self._ends.append(end)
+            self._nodes.append(index)
+
+    def _skip(self, at: int) -> int:
+        found = _WHITESPACE.match(self.text, at)
+        assert found is not None  # the pattern matches the empty string
+        return found.end()
+
+    def _scan(self, at: int, pointer: str, parent: int) -> int:
+        """Records the JSON value starting at `at`, its node and its leaves in document order; returns where it ends."""
+        index = self._open(pointer, parent)
+        opener = self.text[at]
+        if opener in "{[" and self.text[self._skip(at + 1)] not in "}]":
+            at, position = at + 1, 0
+            while True:
+                at = self._skip(at)
+                if opener == "{":
+                    key, at = _DECODER.raw_decode(self.text, at)
+                    at = self._skip(at) + 1  # the colon
+                    child = f"{pointer}/{escape(key)}"
+                else:
+                    child = f"{pointer}/{position}"
+                at = self._skip(self._scan(self._skip(at), child, index))
+                position += 1
+                if self.text[at] in "}]":
+                    end = at + 1
+                    break
+                at += 1  # the comma
+        else:
+            # A scalar, or an empty object or array, which is a leaf.
+            end = self._skip(at + 1) + 1 if opener in "{[" else _DECODER.raw_decode(self.text, at)[1]
+            self._leaf(index, at, end)
+        self._stop[index] = len(self._starts)
+        return end
+
+    def _compose(self, node: Node, pointer: str, parent: int) -> None:
+        index = self._open(pointer, parent)
+        if isinstance(node, MappingNode) and node.value:
+            for key, value in node.value:
+                self._compose(value, f"{pointer}/{escape(str(key.value))}", index)
+        elif isinstance(node, SequenceNode) and node.value:
+            for position, value in enumerate(node.value):
+                self._compose(value, f"{pointer}/{position}", index)
+        else:
+            self._leaf(index, node.start_mark.index, node.end_mark.index)
+        self._stop[index] = len(self._starts)
 
 
 def locate_chunk(chunk: JsonValue, document: JsonValue) -> tuple[str, ...]:

@@ -305,6 +305,8 @@ def classify(question: Question, present: Present) -> Plan:
     text = question.text
     if question.table in ("admissions", "icustays"):
         return classify_visit(question)
+    if question.table not in FAMILIES:
+        raise NotScripted(f"a question over the {question.table} table, which this script has no plan for")
     family = FAMILIES[question.table]
     picks = question.picks or (Pick(None, None, None),)
 

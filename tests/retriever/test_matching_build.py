@@ -57,7 +57,14 @@ def test_build_embeds_only_the_texts_the_cache_lacks(hash_embedder, tmp_path, bu
 
 def test_query_is_embedded_in_query_mode_without_its_instruction(hash_embedder, tmp_path):
     embedder = RecordingEmbedder(hash_embedder)
-    OpenAPI30Retriever(json.dumps(PETS), embedder=embedder, cache_directory=tmp_path).retrieve("find my pet")
+    OpenAPI30Retriever(
+        json.dumps(PETS),
+        embedder=embedder,
+        cache_directory=tmp_path,
+        whole_document=False,
+        rest_unit=False,
+        result_cap=10,
+    ).retrieve("find my pet")
     assert embedder.list_texts("query") == ["find my pet"]
 
 
@@ -76,8 +83,8 @@ def test_embedder_without_a_model_and_revision_is_not_cached(tmp_path):
     first, second = EmbedOnly(), EmbedOnly()
     OpenAPI30Retriever(json.dumps(PETS), embedder=first, cache_directory=tmp_path)
     OpenAPI30Retriever(json.dumps(PETS), embedder=second, cache_directory=tmp_path)
-    # Three view texts for each of two operations, both times.
-    assert (len(second.embedded), sorted(second.embedded)) == (6, sorted(first.embedded))
+    # Three view texts for each of two operations plus the one rest-of-document text, both times.
+    assert (len(second.embedded), sorted(second.embedded)) == (7, sorted(first.embedded))
 
 
 class EmbedderDown(Exception):
@@ -107,7 +114,9 @@ def test_repeated_retrieve_renders_nothing_new(operations):
 def test_retriever_without_an_embedder_ranks_with_the_default_one(hash_embedder, tmp_path, monkeypatch):
     default = RecordingEmbedder(hash_embedder)
     monkeypatch.setattr("jsonrag.retriever.load_default_embedder", lambda: default)
-    OpenAPI30Retriever(json.dumps(PETS), cache_directory=tmp_path).retrieve("find my pet")
+    OpenAPI30Retriever(
+        json.dumps(PETS), cache_directory=tmp_path, whole_document=False, rest_unit=False, result_cap=10
+    ).retrieve("find my pet")
     assert (len(default.list_texts("document")), default.list_texts("query")) == (6, ["find my pet"])
 
 

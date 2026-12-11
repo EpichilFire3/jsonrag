@@ -44,6 +44,14 @@ def resolve(document: JsonValue, pointer: str) -> JsonValue:
     return node
 
 
+def has_node(document: JsonValue, pointer: str) -> bool:
+    try:
+        resolve(document, pointer)
+    except LookupError:
+        return False
+    return True
+
+
 def read_reference(document: JsonValue, value: dict[str, JsonValue]) -> tuple[str, str, JsonValue] | None:
     """The `$ref` as written, the pointer it names and the node there, for an object that holds a local reference (one
     starting with `#`) that resolves; None for any other object, which is plain data."""

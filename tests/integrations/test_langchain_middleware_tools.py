@@ -45,7 +45,9 @@ def test_model_is_offered_the_tools_of_the_preset_beside_the_callers(run, option
 def test_model_is_offered_the_measured_tools_of_a_built_retriever():
     model = ScriptedChatModel(replies=[AIMessage("GET /pets")])
     run_sync(build_agent(model, OpenAPI30Retriever(json.dumps(PETS))), [("user", "adoption desk")])
-    assert list_offered_names(model) == [["expand_ref", "find_operations", "get_operation", "search_text"]]
+    # The preset's seven: the measured four, and search, aggregate and list_values.
+    preset = ["aggregate", "expand_ref", "find_operations", "get_operation", "list_values", "search", "search_text"]
+    assert list_offered_names(model) == [preset]
 
 
 @run_both_ways

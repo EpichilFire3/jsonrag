@@ -19,10 +19,13 @@ from matching_fixtures import (
     OrderEmbedder,
     RecordingEmbedder,
     build_original_list,
+    expect_render,
     fill,
     find_pointer,
     hello,
+    list_original_ids,
     read,
+    read_render,
     write_original_message,
     write_original_views,
 )
@@ -31,6 +34,7 @@ from jsonrag.matching import Index, fuse, order_best_first
 from jsonrag.openapi_retrievers import OpenAPI30Retriever, OpenAPI31Retriever, Swagger20Retriever
 from jsonrag.provisional import Entry
 from p1_retrieval.retrievers import build_retriever
+from p3_agent.lists import format_stub, render_default
 
 TENANT = {"name": "X-Tenant", "in": "header"}
 ALERT = {"type": "object", "properties": {"level": {"type": "string", "example": "critical"}}}
@@ -105,7 +109,14 @@ def test_build_embeds_the_view_texts_the_experiment_embedded(
     embedder = RecordingEmbedder(hash_embedder)
     retriever_class(json.dumps(document), embedder=embedder, cache_directory=tmp_path)
     views = write_original_views(build_original_graph(document))
-    assert sorted(embedder.list_texts("document")) == sorted(text for texts in views.values() for text in texts)
+    embedded = embedder.list_texts("document")
+    # The operations' view texts are the experiment's; the rest-of-document unit is on by default and its root is no
+    # operation (spec Behaviour 4), so one more text is embedded, the rest unit's, whose first line is
+    # "rest of document". The spec fixes no place for it in the embedding order.
+    rest_texts = [text for text in embedded if text.partition("\n")[0] == "rest of document"]
+    operation_texts = [text for text in embedded if text.partition("\n")[0] != "rest of document"]
+    assert len(rest_texts) == 1
+    assert sorted(operation_texts) == sorted(text for texts in views.values() for text in texts)
 
 
 LARGE_GROUNDS = fill(GROUNDS, 101)
@@ -125,9 +136,51 @@ def original_views(build_original_graph):
     return write_original_views(build_original_graph(LARGE_GROUNDS))
 
 
+# The shape the experiments measured: a numeric cap of ten, the division by the size rule, no whole document and no rest
+# unit (spec Behaviours 2, 3 and 4 make each a setting).
+RANKED_LIST = {"result_cap": 10, "whole_document": False, "rest_unit": False}
+
+
+def split_message(message, entries):
+    """The experiment's user message as the text before its list (the card and the blank line) and its list."""
+    listed = "\n".join(entry.text for entry in entries)
+    assert message.endswith(listed)
+    return message[: len(message) - len(listed)], listed
+
+
+def read_prompt_text(context, entries, message, order, texts):
+    """The prompt text read against the experiment's user message (spec Behaviour 1).
+
+    The triple is whether the text is the message's card and blank line followed by the results one per line, each
+    result read against the experiment's text for it (`texts`, in rank order) by read_render, and whether each result is
+    a stub.
+    """
+    before, _listed = split_message(message, entries)
+    pointers = [find_pointer(path) for path in order]
+    return (
+        context.text == before + "\n".join(result.text for result in context.results),
+        [read_render(result.text, text, pointer) for result, text, pointer in zip(context.results, texts, pointers)],
+        [result.is_stub for result in context.results],
+    )
+
+
+def expect_prompt_text(texts, stubs):
+    """What read_prompt_text gives for the experiment's texts with the id in each header, and the stubs given."""
+    return (True, [expect_render(text) for text in texts], stubs)
+
+
+def write_filled_texts(graph, order, stubs):
+    """The experiment's text for each result as the fill rule writes it: its stub line where it is a stub, its default
+    render where it is whole (spec Behaviour 2)."""
+    return [
+        format_stub(graph, operation) if stub else render_default(graph, operation).text
+        for operation, stub in zip(list_original_ids(order), stubs, strict=True)
+    ]
+
+
 @pytest.fixture(scope="module")
 def dense_grounds(make_hash_embedder):
-    return OpenAPI30Retriever(json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense")
+    return OpenAPI30Retriever(json.dumps(LARGE_GROUNDS), embedder=make_hash_embedder(), ranking="dense", **RANKED_LIST)
 
 
 @pytest.fixture(scope="module")
@@ -172,36 +225,57 @@ def test_fusion_at_equal_weight_orders_operations_as_the_experiment_hybrid(query
     assert order_best_first(fused)[:10] == expected
 
 
-# Rank-greedy spends 8,000 in rank order, and every result after the first that does not fit is a stub. Equal-split gives
-# each of the ten 800, and a result over its share before any expansion is a stub.
+# Rank-greedy spends 8,000 in rank order by the fill rule (spec Behaviour 2): a result whose render does not fit what is
+# left is its stub, assembly moves on down the ranking, and no stub is reserved. Within the cap, dogwood, cedar (3,000),
+# alder, birch (900), elm and fir (1,400 each) leave under 1,000, so ginkgo (1,400) is its stub and the small hazel, ivy
+# and juniper after it are whole. With cedar and elm first, under 3,600 is left and reports, over the cap, is its stub
+# (test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left); dogwood, alder, birch and fir then leave
+# under 1,000, so ginkgo is its stub and hazel and ivy are whole. Equal-split gives each of the ten 800, and a result over
+# its share before any expansion is a stub; its results are the experiment's list.
 @pytest.mark.parametrize(
-    ("operations", "order", "stubs"),
+    ("operations", "order", "stubs", "division"),
     [
-        pytest.param(12, WITHIN_THE_CAP, [False] * 6 + [True] * 4, id="rank-greedy"),
+        pytest.param(12, WITHIN_THE_CAP, [False] * 6 + [True] + [False] * 3, "rank-greedy", id="rank-greedy"),
         pytest.param(
             12,
             OVER_CAP_AFTER_4500_TOKENS,
-            [False] * 2 + [True] * 8,
+            [False, False, True, False, False, False, False, True, False, False],
+            "rank-greedy",
             id="rank-greedy-with-less-than-the-cap-left-for-reports",
         ),
-        pytest.param(100, WITHIN_THE_CAP, [False] * 6 + [True] * 4, id="rank-greedy-at-100-operations"),
-        pytest.param(101, WITHIN_THE_CAP, [False] * 3 + [True] * 4 + [False] * 3, id="equal-split-at-101-operations"),
+        pytest.param(
+            100, WITHIN_THE_CAP, [False] * 6 + [True] + [False] * 3, "rank-greedy", id="rank-greedy-at-100-operations"
+        ),
+        pytest.param(
+            101,
+            WITHIN_THE_CAP,
+            [False] * 3 + [True] * 4 + [False] * 3,
+            "equal-split",
+            id="equal-split-at-101-operations",
+        ),
         pytest.param(
             101,
             OVER_CAP_AFTER_4500_TOKENS,
             [False, True, True, False, False, True, True, True, False, False],
+            "equal-split",
             id="equal-split-with-reports-over-its-share",
         ),
     ],
 )
 def test_prompt_text_is_the_experiment_user_message_without_its_task_line(
-    operations, order, stubs, build_original_graph, tmp_path
+    operations, order, stubs, division, build_original_graph, tmp_path
 ):
     document = fill(GROUNDS, operations)
-    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense")
+    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense", **RANKED_LIST)
     context = retriever.retrieve(QUERY)
-    expected = write_original_message(build_original_graph(document), order, tmp_path)
-    assert (context.text, [result.is_stub for result in context.results]) == (expected, stubs)
+    graph = build_original_graph(document)
+    expected = write_original_message(graph, order, tmp_path)
+    entries = build_original_list(graph, order).entries(QUERY)
+    if division == "rank-greedy":
+        texts = write_filled_texts(graph, order, stubs)
+    else:
+        texts = [entry.text for entry in entries]
+    assert read_prompt_text(context, entries, expected, order, texts) == expect_prompt_text(texts, stubs)
 
 
 def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(build_original_graph, tmp_path):
@@ -215,14 +289,25 @@ def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(b
     document = {**GROUNDS, "paths": {**GROUNDS["paths"], "/reports": reports}}
 
     def retrieve(order):
-        return OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense").retrieve(QUERY)
+        return OpenAPI30Retriever(
+            json.dumps(document), embedder=OrderEmbedder(order), ranking="dense", **RANKED_LIST
+        ).retrieve(QUERY)
 
     context = retrieve(OVER_CAP_AFTER_4500_TOKENS)
-    expected = write_original_message(build_original_graph(document), OVER_CAP_AFTER_4500_TOKENS, tmp_path)
-    assert (context.text, [result.is_stub for result in context.results]) == (expected, [False] * 2 + [True] * 8)
-    # Ranked first, with all 8,000 left, the same operation is its pruned tree, and that tree would have fit above.
+    graph = build_original_graph(document)
+    expected = write_original_message(graph, OVER_CAP_AFTER_4500_TOKENS, tmp_path)
+    entries = build_original_list(graph, OVER_CAP_AFTER_4500_TOKENS).entries(QUERY)
+    # Reports is its stub and assembly moves on (spec Behaviour 2): dogwood, alder, birch and fir then leave under 1,000,
+    # so ginkgo (1,400) is its stub and hazel and ivy are whole.
+    stubs = [False, False, True, False, False, False, False, True, False, False]
+    texts = write_filled_texts(graph, OVER_CAP_AFTER_4500_TOKENS, stubs)
+    assert read_prompt_text(context, entries, expected, OVER_CAP_AFTER_4500_TOKENS, texts) == expect_prompt_text(
+        texts, stubs
+    )
+    # Ranked first, with all 8,000 left, the same operation is its pruned tree, and that tree would have fit in what
+    # cedar and elm, ranked before it, left.
     pruned = retrieve(("/reports",)).results[0]
-    left = 8000 - sum(result.tokens for result in context.results)
+    left = 8000 - sum(result.tokens for result in context.results[:2])
     assert (pruned.pointers, pruned.is_pruned) == ((find_pointer("/reports"),), True)
     assert pruned.tokens < left < 4000
 
@@ -230,7 +315,9 @@ def test_over_cap_result_is_a_stub_when_only_its_pruned_tree_fits_what_is_left(b
 @pytest.fixture(scope="module")
 def over_cap(build_original_graph, tmp_path_factory):
     """The Context whose third result is over the cap, and the experiment's entries and user message for its ranking."""
-    retriever = OpenAPI30Retriever(json.dumps(GROUNDS), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense")
+    retriever = OpenAPI30Retriever(
+        json.dumps(GROUNDS), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense", **RANKED_LIST
+    )
     graph = build_original_graph(GROUNDS)
     entries = build_original_list(graph, OVER_CAP_THIRD).entries(QUERY)
     message = write_original_message(graph, OVER_CAP_THIRD, tmp_path_factory.mktemp("p3"))
@@ -239,9 +326,17 @@ def over_cap(build_original_graph, tmp_path_factory):
 
 def test_prompt_text_before_a_pruned_result_is_the_experiment_text(over_cap):
     context, entries, message = over_cap
-    before, whole, _after = message.partition(entries[2].text)
+    card, _listed = split_message(message, entries)
     # The experiment sent the third result whole.
-    assert (hello(4500) in whole, context.text.startswith(before)) == (True, True)
+    assert hello(4500) in entries[2].text
+    # Before it, the card and blank line, then the first two results, each the experiment's entry with the id in its
+    # header (spec Behaviour 1).
+    first_two = context.results[:2]
+    pointers = [find_pointer(path) for path in OVER_CAP_THIRD[:2]]
+    assert (
+        context.text.startswith(card + "".join(f"{result.text}\n" for result in first_two)),
+        [read_render(result.text, entry.text, pointer) for result, entry, pointer in zip(first_two, entries, pointers)],
+    ) == (True, [expect_render(entry.text) for entry in entries[:2]])
 
 
 def test_only_the_result_over_the_cap_is_marked_as_pruned(over_cap):

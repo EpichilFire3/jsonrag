@@ -81,7 +81,7 @@ def warehouse():
 )
 def test_get_returns_the_node_with_its_references_inlined(warehouse, pointer, value):
     result = warehouse.get(pointer)
-    assert (result.pointer, result.value, result.tokens, result.is_pruned, result.stubs) == (
+    assert (result.pointer, result.value, result.tokens, result.is_pruned, result.closed_references) == (
         pointer,
         value,
         len(O200K_BASE.encode_ordinary(result.text)),
@@ -91,7 +91,9 @@ def test_get_returns_the_node_with_its_references_inlined(warehouse, pointer, va
 
 
 def test_operation_text_begins_with_the_method_and_path(warehouse):
-    assert warehouse.get(ADD_CRATE).text.split("\n")[0] == "POST /shelves/{shelfId}"
+    # The header also carries the unit's id, where on the line is not fixed (spec Behaviour 1).
+    header = warehouse.get(ADD_CRATE).text.split("\n")[0]
+    assert (header.startswith("POST /shelves/{shelfId}"), ADD_CRATE in header) == (True, True)
 
 
 def test_operation_render_copies_in_the_path_level_parameters_alone(warehouse):
@@ -146,7 +148,7 @@ def test_empty_pointer_names_the_whole_document(change_document):
     assert OpenAPI30Retriever(json.dumps(document)).get("").value == document
 
 
-def test_expand_stops_at_4000_tokens_with_omitted_stubs(warehouse):
+def test_expand_stops_at_4000_tokens_with_omitted_markers(warehouse):
     result = warehouse.expand(CRATE)
     assert result.value == holding(
         "box",
@@ -156,10 +158,14 @@ def test_expand_stops_at_4000_tokens_with_omitted_stubs(warehouse):
             "properties": {"tag": {"$omitted": "#/components/schemas/Tag"}},
         },
     )
-    assert (result.stubs, result.tokens <= 4000, result.is_pruned) == (("#/components/schemas/Tag",), True, False)
+    assert (result.closed_references, result.tokens <= 4000, result.is_pruned) == (
+        ("#/components/schemas/Tag",),
+        True,
+        False,
+    )
 
 
-def test_expand_on_a_stubs_target_continues_the_expansion(warehouse):
+def test_expand_on_a_markers_target_continues_the_expansion(warehouse):
     stub = warehouse.expand(CRATE).value["properties"]["box"]["properties"]["tag"]["$omitted"]
     result = warehouse.expand(stub.removeprefix("#"))
     assert (result.value, result.tokens <= 4000) == (
@@ -188,4 +194,4 @@ def test_depth_bounds_the_references_followed(warehouse, depth, value):
 
 def test_depth_beyond_the_cap_does_not_lift_it(warehouse):
     result = warehouse.expand(CRATE, depth=3)
-    assert (result.stubs, result.tokens <= 4000) == (("#/components/schemas/Tag",), True)
+    assert (result.closed_references, result.tokens <= 4000) == (("#/components/schemas/Tag",), True)

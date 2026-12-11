@@ -1,0 +1,35 @@
+{"text": "Which version of body-parser does the Juice Shop SBOM list?", "op": "value", "paths": ["$.components[0].version"]}
+{"text": "What is the description of the body-parser component?", "op": "value", "paths": ["$.components[0].description"]}
+{"text": "Under which license is body-parser published?", "op": "value", "paths": ["$.components[0].licenses[0].license.id"]}
+{"text": "Which hash algorithm is recorded for body-parser?", "op": "value", "paths": ["$.components[0].hashes[0].alg"]}
+{"text": "What is the first hash value recorded for body-parser?", "op": "value", "paths": ["$.components[0].hashes[0].content"]}
+{"text": "Where is the website of body-parser?", "op": "value", "paths": ["$.components[0].externalReferences[0].url"]}
+{"text": "What is the package URL of bytes?", "op": "value", "paths": ["$.components[1].purl"]}
+{"text": "What does the bytes component do, according to its description?", "op": "value", "paths": ["$.components[1].description"]}
+{"text": "Which license does the bytes component carry?", "op": "value", "paths": ["$.components[1].licenses[0].license.id"]}
+{"text": "What is the first hash content of the bytes component?", "op": "value", "paths": ["$.components[1].hashes[0].content"]}
+{"text": "Which version of content-type is in the SBOM?", "op": "value", "paths": ["$.components[2].version"]}
+{"text": "How is content-type described?", "op": "value", "paths": ["$.components[2].description"]}
+{"text": "What is the website of content-type?", "op": "value", "paths": ["$.components[2].externalReferences[0].url"]}
+{"text": "What is the hash algorithm of content-type?", "op": "value", "paths": ["$.components[2].hashes[0].alg"]}
+{"text": "Which version of the debug utility is listed?", "op": "value", "paths": ["$.components[3].version"]}
+{"text": "What is the package URL of debug?", "op": "value", "paths": ["$.components[3].purl"]}
+{"text": "What license is given for debug?", "op": "value", "paths": ["$.components[3].licenses[0].license.id"]}
+{"text": "Where is the website of debug?", "op": "value", "paths": ["$.components[3].externalReferences[0].url"]}
+{"text": "What is the version of archive-type?", "op": "value", "paths": ["$.components[200].version"]}
+{"text": "How is archive-type described?", "op": "value", "paths": ["$.components[200].description"]}
+{"text": "What is the package URL of archive-type?", "op": "value", "paths": ["$.components[200].purl"]}
+{"text": "Under which license is archive-type released?", "op": "value", "paths": ["$.components[200].licenses[0].license.id"]}
+{"text": "What is the version of file-type?", "op": "value", "paths": ["$.components[201].version"]}
+{"text": "How is file-type described?", "op": "value", "paths": ["$.components[201].description"]}
+{"text": "What is file-type's first hash content?", "op": "value", "paths": ["$.components[201].hashes[0].content"]}
+{"text": "What is the website of file-type?", "op": "value", "paths": ["$.components[201].externalReferences[0].url"]}
+{"text": "What is the name of the application the SBOM describes?", "op": "value", "paths": ["$.metadata.component.name"]}
+{"text": "Which version of Juice Shop is described?", "op": "value", "paths": ["$.metadata.component.version"]}
+{"text": "What license does Juice Shop itself carry?", "op": "value", "paths": ["$.metadata.component.licenses[0].license.id"]}
+{"text": "Which vendor made the tool that produced the SBOM?", "op": "value", "paths": ["$.metadata.tools[0].vendor"]}
+{"text": "What is the name of the tool that produced the SBOM?", "op": "value", "paths": ["$.metadata.tools[0].name"]}
+{"text": "Which version of the generating tool was used?", "op": "value", "paths": ["$.metadata.tools[0].version"]}
+{"text": "When was the SBOM generated?", "op": "value", "paths": ["$.metadata.timestamp"]}
+{"text": "Which CycloneDX specification version does the SBOM follow?", "op": "value", "paths": ["$.specVersion"]}
+{"text": "What is the serial number of the SBOM?", "op": "value", "paths": ["$.serialNumber"]}

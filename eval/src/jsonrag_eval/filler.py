@@ -6,10 +6,12 @@ import json
 import random
 import re
 import subprocess
+import time
 from collections.abc import Sequence
 from importlib.metadata import requires, version
 from importlib.resources import files
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -24,12 +26,18 @@ KAGGLE_API = "https://www.kaggle.com/api/v1"
 # Run through uvx, so no package declares the Kaggle tooling; the version phase 0 pushed its kernels with.
 KAGGLE_CLI = ("uvx", "--from", "kaggle==2.2.5", "--with", "six", "kaggle")
 CLI_TIMEOUT_SECONDS = 1800
+# A fill's output comes down one file per request (about 22 MB a minute for 1.36 GB of vectors in the attended run),
+# so the pull gets far longer than any other call; a timeout kills only the uvx wrapper and orphans the download.
+OUTPUT_TIMEOUT_SECONDS = 6 * 3600
+# Kaggle processes a new dataset after `datasets create` returns; a kernel pushed before it is ready runs without it.
+DATASET_READY_POLL_SECONDS = 15
+DATASET_READY_TIMEOUT_SECONDS = 1800
 ACCELERATOR = "NvidiaTeslaT4"
 TEXTS = "texts.jsonl"
 SAMPLE = 200
 MIN_COSINE = 0.999  # per text, the least cosine between the CPU and the CUDA provider
 
-# Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, MODE and TEXTS.
+# Runs on Kaggle after the constants REQUIREMENTS, SOURCES, MODEL, REVISION, PREFIXES, MODE and TEXTS.
 _KERNEL = """
 import glob, json, subprocess, sys
 from pathlib import Path
@@ -50,9 +58,16 @@ from jsonrag.local_embedder import LocalEmbedder
 
 [path] = glob.glob(f"/kaggle/input/**/{TEXTS}", recursive=True)
 texts = [json.loads(line) for line in open(path)]
-embedder = LocalEmbedder(MODEL, REVISION, provider="cuda")
+embedder = LocalEmbedder(MODEL, REVISION, provider="cuda", prefixes=PREFIXES)
 embed_cached(embedder, FileEmbeddingCache(Path("/kaggle/working/cache")), texts, MODE)
 """
+
+
+class DatasetLicence(NamedTuple):
+    """The licence an uploaded copy carries: Kaggle's name for it and the notice written beside the texts."""
+
+    name: str
+    notice: str
 
 
 class FillError(Exception):
@@ -65,7 +80,7 @@ class GpuCacheFiller:
     and a private GPU kernel called name with "-kernel" appended (Kaggle refuses a kernel whose id is
     the dataset's), staged and downloaded under workdir. embedder is the CPU reference the kernel's
     vectors are checked against. cli is the Kaggle command line, which reads KAGGLE_API_TOKEN from
-    the environment."""
+    the environment. `licence`, when given, is the licence the uploaded copy keeps (FHIR's ODbL notice)."""
 
     def __init__(
         self,
@@ -74,6 +89,7 @@ class GpuCacheFiller:
         name: str,
         workdir: Path,
         cli: Sequence[str] = KAGGLE_CLI,
+        licence: DatasetLicence | None = None,
     ):
         # A CUDA embedder here would check the kernel's CUDA vectors against CUDA, and always agree.
         if embedder.provider != "cpu":
@@ -84,11 +100,12 @@ class GpuCacheFiller:
         self._kernel_name = f"{name}-kernel"
         self._workdir = workdir
         self._cli = cli
+        self._licence = licence
         # Opened first, so a workdir a git checkout would track is refused before any text is staged in it.
         self._output = FileEmbeddingCache(workdir / "output" / "cache")
 
-    def _run(self, *args: str) -> None:
-        subprocess.run([*self._cli, *args], check=True, timeout=CLI_TIMEOUT_SECONDS)
+    def _run(self, *args: str, timeout: float = CLI_TIMEOUT_SECONDS) -> None:
+        subprocess.run([*self._cli, *args], check=True, timeout=timeout)
 
     def _render_kernel(self, mode: InputMode) -> str:
         """The product's own sources and dependencies at the versions installed here, onnxruntime
@@ -100,6 +117,8 @@ class GpuCacheFiller:
             "SOURCES": {f.name: f.read_text() for f in files("jsonrag").iterdir() if f.name.endswith(".py")},
             "MODEL": self._embedder.model,
             "REVISION": self._embedder.revision,
+            # The model's pinned instruction prefixes: bge-base refuses to be built without its own.
+            "PREFIXES": dict(self._embedder._prefixes),
             "MODE": mode,
             "TEXTS": TEXTS,
         }
@@ -116,7 +135,11 @@ class GpuCacheFiller:
         dataset.mkdir(parents=True, exist_ok=True)
         kernel.mkdir(parents=True, exist_ok=True)
         (dataset / TEXTS).write_text("".join(f"{json.dumps(text)}\n" for text in texts))
-        dataset_metadata = {"id": self._name, "title": slug, "licenses": [{"name": "other"}]}
+        licence = "other"
+        if self._licence is not None:
+            licence = self._licence.name
+            (dataset / "NOTICE.txt").write_text(self._licence.notice + "\n")
+        dataset_metadata = {"id": self._name, "title": slug, "licenses": [{"name": licence}]}
         (dataset / "dataset-metadata.json").write_text(json.dumps(dataset_metadata, indent=1))
         (kernel / "fill.py").write_text(self._render_kernel(mode))
         kernel_metadata = {
@@ -137,14 +160,37 @@ class GpuCacheFiller:
         }
         (kernel / "kernel-metadata.json").write_text(json.dumps(kernel_metadata, indent=1))
         self._run("datasets", "create", "-p", str(dataset), "-q")
+        self._wait_for_dataset()
         self._run("kernels", "push", "-p", str(kernel), "--accelerator", ACCELERATOR)
+
+    def _wait_for_dataset(self) -> None:
+        """Returns once Kaggle reports the fill's dataset ready; FillError, before any kernel is pushed, when it is not
+        ready within DATASET_READY_TIMEOUT_SECONDS. A kernel pushed earlier is refused its dataset source and fails."""
+        deadline = time.monotonic() + DATASET_READY_TIMEOUT_SECONDS
+        while True:
+            status = subprocess.run(
+                [*self._cli, "datasets", "status", self._name],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=CLI_TIMEOUT_SECONDS,
+            ).stdout.strip()
+            if status.lower().endswith("ready"):
+                return
+            if time.monotonic() >= deadline:
+                raise FillError(
+                    f"dataset {self._name} is not ready on Kaggle (last status {status!r}); no kernel pushed"
+                )
+            time.sleep(DATASET_READY_POLL_SECONDS)
 
     def download(self, cache: EmbeddingCache, texts: Sequence[str], mode: InputMode) -> float:
         """Puts the finished kernel's vectors into cache under the keys the local embedder uses, once
         up to SAMPLE of them agree with the same texts embedded here; returns the lowest cosine."""
         if not texts:
             raise FillError("a fill needs at least one text")
-        self._run("kernels", "output", self._kernel_name, "-p", str(self._workdir / "output"))
+        self._run(
+            "kernels", "output", self._kernel_name, "-p", str(self._workdir / "output"), timeout=OUTPUT_TIMEOUT_SECONDS
+        )
         keys = [make_cache_key(self._embedder, mode, text) for text in texts]
         found = [vector for vector in self._output.get(keys) if vector is not None]
         if len(found) < len(keys):

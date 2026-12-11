@@ -7,10 +7,10 @@ document holds at most 20 values, and its calls go to the retriever's methods of
 imports an experiment.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
 
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError, create_model
 
@@ -32,6 +32,7 @@ MATCHES_SHOWN = 20  # pointers a search answer lists on its matches line and on 
 REFERENCE = "$ref"
 FIND_UNIT = "find_unit"  # the measured tools of a mapping with several primary unit types, which take the type
 GET_UNIT = "get_unit"
+PRESET_SCHEMA_TOOLS = frozenset({"search", "aggregate", "list_values"})  # the schema tools the preset adds to the four
 Schema = dict[str, JsonValue]
 
 
@@ -46,8 +47,10 @@ class ToolSpec:
 
 @dataclass(frozen=True)
 class ToolSpecs:
-    """What a surface wraps: the default agent preset, the reply reader it assumes, and the two sets, each empty when
-    the caller left it out."""
+    """What a surface wraps: the default agent preset, the reply reader it assumes, and the tools offered. `measured`
+    holds the four measured tools, none when the caller left them out. `schema` holds the three schema tools of the
+    preset (search, aggregate and list_values) when `measured` is on and `schema` is off, so the preset's seven tools are
+    the two together; the whole schema set is there when `schema` is on, and nothing when both are off."""
 
     preset: Literal["hybrid"]
     reply_reader: Literal["repair parser"]
@@ -77,6 +80,24 @@ class SchemaTools(Protocol):
     def search_options(self) -> SearchOptions: ...
 
 
+class _Query(Frozen):
+    """What find and search_text read; each tool's own model words the field and adds its filters."""
+
+    query: str
+
+
+class _Id(Frozen):
+    """What a get of a unit reads; the tool's own model words the field and adds the type."""
+
+    id: str
+
+
+class _Pointer(Frozen):
+    """What expand_ref reads; the tool's own model words the field."""
+
+    pointer: str
+
+
 class _Get(Frozen):
     pointer: str = Field(description="An RFC 6901 pointer, or a reference as written, such as one from a hit.")
 
@@ -87,7 +108,7 @@ class _Expand(Frozen):
 
 
 class _ListValues(Frozen):
-    key: str = Field(description="A key of search_options, or a place of one written <owner>.<key>.")
+    key: str = Field(description="A key of search options, a place of one written <owner>.<key>, or a long name.")
     prefix: str | None = Field(default=None, description="Only the values that start with it.")
 
 
@@ -99,11 +120,11 @@ class _Object(RootModel[dict[str, JsonValue]]):
     """The arguments of search or aggregate, whose own JSON Schema checks them."""
 
 
-class _Tool(NamedTuple):
+class _Tool[Arguments: BaseModel](NamedTuple):
     spec: ToolSpec
     is_measured: bool
-    model: type[BaseModel]
-    run: Callable[[dict[str, JsonValue]], str]
+    model: type[Arguments]
+    run: Callable[[Arguments], str]
 
 
 def _plain(node: JsonValue, defs: Mapping[str, JsonValue]) -> JsonValue:
@@ -279,8 +300,13 @@ def _write_options(options: SearchOptions) -> str:
         f"places of {key}: {', '.join(f'{place} ({count})' for place, count in found.items())}"
         for key, found in options.places.items()
     ]
+    longs = [
+        f"long names of {key}: {', '.join(f'{name} ({count})' for name, count in found.counts.items())}"
+        f"{f'; {found.rest} more long names' if found.rest else ''}"
+        for key, found in options.long_names.items()
+    ]
     keys = [f"{key}: {count}" for key, count in options.keys.items()]
-    total = sum(len(items) for _, items, _, _ in first) + len(places) + len(keys)
+    total = sum(len(items) for _, items, _, _ in first) + len(places) + len(longs) + len(keys)
 
     def write(shown: int) -> str:
         left = shown
@@ -296,6 +322,10 @@ def _write_options(options: SearchOptions) -> str:
                 f"{len(places) - left} more keys with several places; list_values gives the values of a place."
             )
         left = max(0, left - len(places))
+        lines += longs[:left]
+        if len(longs) > left:
+            lines.append(f"{len(longs) - left} more places with several long names; a long name is a place's argument.")
+        left = max(0, left - len(longs))
         lines.append("other keys, most frequent first, with their number of distinct values:")
         lines += keys[:left]
         if len(keys) > left:
@@ -318,13 +348,23 @@ def _write_options(options: SearchOptions) -> str:
 
 class Toolbox:
     """The specs and the calls of one retriever. The measured tools rank with `index` over the primary units of
-    `documents`, and filter them by the values it declares, as (argument name, value, unit id) rows."""
+    `documents` and the rest-of-document units `rest_ids` names, and filter the primary units by the values it declares,
+    as (argument name, value, unit id) rows."""
 
-    def __init__(self, mapping: AdapterMapping, documents: DocumentSet, index: Index, answers: SchemaTools) -> None:
+    def __init__(
+        self,
+        mapping: AdapterMapping,
+        documents: DocumentSet,
+        index: Index,
+        answers: SchemaTools,
+        rest_ids: Sequence[str],
+    ) -> None:
         self._mapping = mapping
         self._documents = documents
         self._index = index
         self._primary = documents.primary
+        self._rest = frozenset(rest_ids)
+        self._ranked = [*self._primary, *rest_ids]  # the index's segments: the primary units, then the rest units
         self._answers = answers
         self._admitted: dict[str, dict[str, set[str]]] = {name: {} for name in mapping.tools.filters}
         for name, value, pointer in documents.declared:
@@ -337,9 +377,10 @@ class Toolbox:
             (FIND_UNIT, GET_UNIT) if self._is_several else (mapping.tools.find, mapping.tools.get)
         )
 
-    def _read_type(self, arguments: dict[str, JsonValue]) -> frozenset[str] | None:
-        """The type a call names, None when it names none. A type that is not a primary unit type is the call's error."""
-        asked = arguments.get("type") if self._is_several else None
+    def _read_type(self, arguments: BaseModel) -> frozenset[str] | None:
+        """The type a call names, None when it names none. A type that is not a primary unit type is the call's error.
+        The field exists only on a set of several primary types, so it is read by name."""
+        asked = getattr(arguments, "type", None) if self._is_several else None
         if asked is None:
             return None
         try:
@@ -348,10 +389,10 @@ class Toolbox:
             raise ToolError(str(refused)) from refused
 
     @cached_property
-    def _tools(self) -> dict[str, _Tool]:
+    def _tools(self) -> dict[str, _Tool[Any]]:
         return {tool.spec.name: tool for tool in [*self._make_measured(), *self._make_schema()]}
 
-    def _make_measured(self) -> list[_Tool]:
+    def _make_measured(self) -> list[_Tool[Any]]:
         """The four measured tools."""
         unit = self._unit
         plural = f"{unit}s"
@@ -364,35 +405,67 @@ class Toolbox:
         )
         find = create_model(
             "Find",
-            __base__=Frozen,
+            __base__=_Query,
             query=(str, Field(description=f"What the {unit} does, in words.")),
             **type_argument,
             **{name: (str | None, Field(default=None, description=f.description)) for name, f in names.filters.items()},
         )
         get = create_model(
             "Get",
-            __base__=Frozen,
+            __base__=_Id,
             id=(str, Field(description=f"{_article(unit).capitalize()} {unit} id from a list of {plural}.")),
             **type_argument,
         )
         expand = create_model(
             "Expand",
-            __base__=Frozen,
+            __base__=_Pointer,
             pointer=(str, Field(description="A JSON pointer to a component, as written in a reference.")),
         )
-        search = create_model("Search", __base__=Frozen, query=(str, Field(description="Words to search for.")))
+        search = create_model("Search", __base__=_Query, query=(str, Field(description="Words to search for.")))
         entries = [
-            (self._find_name, f"Find the {plural} that match a description, best first.", find, self._find),
-            (self._get_name, f"Read one {unit}.", get, self._get),
-            ("expand_ref", f"Read one component that {_article(unit)} {unit} refers to.", expand, self._expand_ref),
-            ("search_text", f"Find the {plural} whose text contains the given words.", search, self._search_text),
+            (
+                self._find_name,
+                (
+                    f"Find the {plural} that match a description, best first, each line ending in its id. Use it to "
+                    f"locate {plural} by meaning when the Context does not hold the one you need."
+                ),
+                find,
+                self._find,
+            ),
+            (
+                self._get_name,
+                (
+                    f"Read one {unit} in full by its id, the pointer that ends a header or a stub. Use it when the "
+                    f"Context shows only a stub or part of the {unit}."
+                ),
+                get,
+                self._get,
+            ),
+            (
+                "expand_ref",
+                (
+                    f"Read one component that {_article(unit)} {unit} refers to. Use it when a render shows a $ref or "
+                    "an $omitted marker and you need its target."
+                ),
+                expand,
+                self._expand_ref,
+            ),
+            (
+                "search_text",
+                (
+                    f"Find the {plural} whose text contains the given words, best first. Use it for an exact word, "
+                    "name or identifier that find may miss."
+                ),
+                search,
+                self._search_text,
+            ),
         ]
         return [
             _Tool(ToolSpec(name, description, _write_measured_schema(model)), True, model, run)
             for name, description, model, run in entries
         ]
 
-    def _make_schema(self) -> list[_Tool]:
+    def _make_schema(self) -> list[_Tool[Any]]:
         """The six schema tools."""
         options = self._answers.search_options()
         return [
@@ -400,7 +473,8 @@ class Toolbox:
                 ToolSpec(
                     "search",
                     (
-                        "Search the keys and values of the document. A hit is a part of it with what matched, as a pruned tree. "
+                        "Search the keys and values of the whole document. A hit is a part of it with what matched, as a pruned tree. "
+                        "Use it to find the parts that hold a given key, value, range or link, wherever they are. "
                         "Give a keyword, a jsonpath, a filter or a link; every argument given must match in a hit. A filter tests a "
                         "key's value (equals, in, range with min and max, prefix, exists) or a datatype. search_options and "
                         "list_values say which keys and datatypes exist."
@@ -415,12 +489,15 @@ class Toolbox:
                 ToolSpec(
                     "aggregate",
                     (
-                        "Count the units a search of the same arguments would return, with no limit; with no keyword, "
-                        "jsonpath, filter or link, every primary unit. Give a value (a key or a place of search_options) for the "
+                        "Count over the whole document: a Context holds only part of it, and this counts all of it. Use it for "
+                        "how many, how much, the highest or lowest, and the share of each group. It counts the units a search of "
+                        "the same arguments would return, with no limit; with no keyword, "
+                        "jsonpath, filter or link, every primary unit. Give a value (a key, a place of search_options or a long name) for the "
                         "number of values, their sum and mean and the percentiles asked (0 to 100, nearest rank, over "
-                        "numbers or over strings such as ISO dates, each a value of the document with its pointer), and a "
-                        f"group (a key or a place) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
-                        "group values counts in both groups; a unit is left out only when none of its groups is listed."
+                        "numbers, strings or datetimes, which order as instants, each a value of the document with its pointer), and a "
+                        f"group (a key, a place or a long name) for that over each of the {TOP_GROUPS} groups with the most units. A unit with two "
+                        "group values counts in both groups; a unit is left out only when none of its groups is listed. A group that is a "
+                        "datetime place can be grouped by day, month or year with group_by."
                     ),
                     _write_schema(AGGREGATE_SCHEMA),
                 ),
@@ -436,7 +513,7 @@ class Toolbox:
                 ),
                 False,
                 _Get,
-                lambda a: self._answers.get(str(a["pointer"])).text,
+                self._get_node,
             ),
             _Tool(
                 ToolSpec(
@@ -456,7 +533,8 @@ class Toolbox:
                     "list_values",
                     (
                         f"List a key's {TOP_VALUES} most frequent values with their counts, how many distinct values it has "
-                        "and how many occurrences the rest account for."
+                        "and how many occurrences the rest account for. Use it to see which values a key takes over the whole "
+                        "document, for a list of all of them or before a filter or a count."
                     ),
                     _write_schema(_ListValues.model_json_schema()),
                 ),
@@ -469,7 +547,8 @@ class Toolbox:
                     "search_options",
                     (
                         "List the filter keys with their values, the other keys by how often they occur, the places of a key "
-                        "that has several, the datatypes and the sorts. A long list is cut; a keyword over keys finds a key "
+                        "that has several, the long names of a place that has several, the datatypes (datetime among them) "
+                        "and the sorts. A long list is cut; a keyword over keys finds a key "
                         "left out."
                     ),
                     _write_schema(_NoArguments.model_json_schema()),
@@ -486,7 +565,7 @@ class Toolbox:
             preset="hybrid",
             reply_reader="repair parser",
             measured=tuple(tool.spec for tool in found if measured and tool.is_measured),
-            schema=tuple(tool.spec for tool in found if schema and not tool.is_measured),
+            schema=tuple(tool.spec for tool in found if not tool.is_measured and _is_offered(tool, measured, schema)),
         )
 
     def call(self, name: str, arguments: str | Mapping[str, JsonValue], *, measured: bool, schema: bool) -> ToolAnswer:
@@ -494,7 +573,7 @@ class Toolbox:
         unknown unit id's goes on to say what an id is; a schema tool's refusal is the retriever method's own message,
         unchanged."""
         tool = self._tools.get(name)
-        if tool is None or not (measured if tool.is_measured else schema):
+        if tool is None or not _is_offered(tool, measured, schema):
             return ToolAnswer(f"Error: there is no tool named {name}.", True)
         try:  # P3 validated the text itself, so a measured tool's errors are the model's, not a parser's before it
             checked = (
@@ -505,7 +584,7 @@ class Toolbox:
         except ValidationError as invalid:
             return _refuse(name, _write_problems(invalid))
         try:
-            return ToolAnswer(tool.run(checked.model_dump()), False)
+            return ToolAnswer(tool.run(checked), False)
         except ToolError as refused:
             return ToolAnswer(f"Error: {refused}", True)
         except ValueError as refused:  # a retriever method's refusal, SearchRefused included
@@ -516,9 +595,12 @@ class Toolbox:
         ) as unreadable:  # a value nested too deep
             return _refuse(name, str(unreadable))
 
-    def _find(self, arguments: dict[str, JsonValue]) -> str:
-        """Up to 10 units ranked by the dense ranking, among those that meet the filter arguments given."""
-        wanted = {name: str(value) for name, value in arguments.items() if name in self._admitted and value}
+    def _find(self, arguments: _Query) -> str:
+        """Up to 10 units ranked by the dense ranking (by bm25-ident when the index embeds nothing, which lists no unit
+        that shares no word with the query), among those that meet the filter arguments given. The filters are the
+        mapping's, so they are read by name."""
+        given = {name: getattr(arguments, name, None) for name in self._admitted}
+        wanted = {name: str(value) for name, value in given.items() if value}
         types = self._read_type(arguments)
         candidates = {
             position
@@ -526,62 +608,127 @@ class Toolbox:
             if (types is None or self._types[position] in types)
             and all(pointer in self._admitted[name].get(value.casefold(), ()) for name, value in wanted.items())
         }
-        order = order_best_first(self._index.score_dense(str(arguments["query"]))) if candidates else []
-        ranked = [position for position in order if position in candidates][:LINES]
+        if types is None and not wanted:  # a rest-of-document unit has no type and no filter value
+            candidates |= set(range(len(self._primary), len(self._ranked)))
+        lexical = self._index.embedder is None
+        scores = (self._index.score_lexical if lexical else self._index.score_dense)(arguments.query)
+        order = order_best_first(scores) if candidates else []
+        matching = [position for position in order if position in candidates]
+        ranked = [position for position in matching if not lexical or scores[position] > 0][:LINES]
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
 
-    def _search_text(self, arguments: dict[str, JsonValue]) -> str:
-        """Up to 10 units ranked by bm25-ident over the same view texts. It ranks every unit, one that matches nothing
-        last at score 0, and a lexical search does not list those."""
-        scores = self._index.score_lexical(str(arguments["query"]))
-        ranked = [position for position in order_best_first(scores)[:LINES] if scores[position] > 0]
+    def _search_text(self, arguments: _Query) -> str:
+        """Up to 10 units ranked by bm25-ident over the same view texts, the rest-of-document units among them. It ranks
+        every unit, one that matches nothing last at score 0, and a lexical search does not list those."""
+        ranked = self._rank_text(arguments.query)
         return "\n".join(self._write_stub(position) for position in ranked) or f"No {self._unit}s found."
+
+    def _rank_text(self, query: str) -> list[int]:
+        scores = self._index.score_lexical(query)
+        return [position for position in order_best_first(scores)[:LINES] if scores[position] > 0]
+
+    def _write_nearest(self, text: str) -> str:
+        """The ids the text search returns for the text, which a miss lists."""
+        ids = [self._ranked[position] or "#" for position in self._rank_text(text)]
+        return ", ".join(ids) or "none: no text holds a word of it"
 
     def _write_stub(self, position: int) -> str:
-        pointer = self._primary[position]
-        return f"{pointer} {self._documents.stub(pointer).text}"
+        return self._documents.stub(self._ranked[position]).text
 
-    def _get(self, arguments: dict[str, JsonValue]) -> str:
-        pointer = self._read_id(str(arguments["id"]))
+    def _get(self, arguments: _Id) -> str:
+        """The unit the id names, read loosely on pointers only: a pointer written without its document names the one
+        document that has a node there, and a pointer to a node that is no unit names the unit that holds it, the
+        rest-of-document unit when no primary unit does. A miss lists the ids the text search returns for the id as
+        sent."""
         types = self._read_type(arguments)
-        if pointer not in self._type_of or types and self._type_of[pointer] not in types:
-            example = f" such as {self._primary[0]}" if self._primary else ""
+        try:
+            pointer = self._find_holder(self._read_id(arguments.id), {*self._type_of, *self._rest})
+        except ToolError:
+            pointer = None
+        if pointer is None or types and self._type_of.get(pointer) not in types:
             raise ToolError(
-                f"there is no {arguments.get('type') or self._unit} with id {arguments['id']}; an id is a JSON "
-                f"pointer{example}, and {self._find_name} and search_text list them"
+                f"there is no {getattr(arguments, 'type', None) or self._unit} with id {arguments.id}; the ids nearest "
+                f"to it, by a text search of it, are {self._write_nearest(arguments.id)}; "
+                f"{self._find_name} and search_text list more"
             )
-        return self._documents.get(pointer).text
+        return self._read_unit(pointer).text
+
+    def _read_unit(self, pointer: str) -> Result:
+        """The unit's render: the rest-of-document unit's as a ranked list holds it, for any other its default."""
+        return self._documents.listed(pointer) if pointer in self._rest else self._documents.get(pointer)
+
+    def _find_holder(self, pointer: str, among: Container[str]) -> str | None:
+        """The id in `among` that is, or is the nearest ancestor of, the node at the id; None for an id that names no
+        node and for a node that no id in `among` holds."""
+        if not self._documents.is_resolved(pointer):
+            return None
+        part, local = self._documents.read_id(pointer)
+        while (held := self._documents.compose(part, local)) not in among:
+            if not local:
+                return None
+            local = local.rpartition("/")[0]
+        return held
 
     def _read_id(self, given: str) -> str:
         try:
-            return self._documents.read_pointer(given)
+            return self._read_loosely(given)
         except ValueError as refused:
             raise ToolError(str(refused)) from refused
 
-    def _expand_ref(self, arguments: dict[str, JsonValue]) -> str:
-        """One component as the retriever expands it. Only what a reference points at is answered: any other pointer
-        would hand back the whole document or a unit's own render."""
-        given = str(arguments["pointer"])
+    def _read_loosely(self, given: str) -> str:
+        """The id the text names, in its canonical form; a pointer with no document name in a set names the one
+        document that has a node there. Raises ValueError for any other id the set cannot read."""
+        try:
+            return self._documents.read_pointer(given)
+        except ValueError:
+            if (bare := self._documents.resolve_bare(given)) is None:
+                raise
+            return bare
+
+    def _expand_ref(self, arguments: _Pointer) -> str:
+        """One component as the retriever expands it. Only what a reference points at is answered, found loosely as a
+        unit is: a node inside a component names the component. Any other pointer would hand back the whole document or a
+        unit's own render. A miss lists the ids the text search returns for the pointer as sent."""
+        try:
+            pointer = self._find_component(arguments.pointer)
+        except ToolError as miss:
+            raise ToolError(
+                f"{miss}; the ids nearest to it, by a text search of it, are {self._write_nearest(arguments.pointer)}"
+            ) from miss
+        return self._documents.expand_component(pointer).text
+
+    def _find_component(self, given: str) -> str:
         pointer = self._read_id(given)
-        if pointer not in self._documents.components:
+        components = self._documents.components
+        if pointer not in components and (pointer := self._find_holder(pointer, components)) is None:
             raise ToolError(f"the pointer {given} is not a component {_article(self._unit)} {self._unit} refers to")
         if not self._documents.is_resolved(pointer):
             raise ToolError(f"the pointer {given} does not resolve")
-        return self._documents.expand_component(pointer).text
+        return pointer
 
-    def _search(self, arguments: dict[str, JsonValue]) -> str:
-        return _write_hits(self._answers.search_arguments(arguments))
+    def _get_node(self, arguments: _Get) -> str:
+        """The node at the pointer, read loosely on a pointer with no document name: `#` is the rest-of-document unit
+        where a document has one."""
+        located = self._read_loosely(arguments.pointer)
+        return self._read_unit(located).text if located in self._rest else self._answers.get(located).text
 
-    def _aggregate(self, arguments: dict[str, JsonValue]) -> str:
-        return _write_aggregation(self._answers.aggregate_arguments(arguments))
+    def _expand(self, arguments: _Expand) -> str:
+        return self._answers.expand(self._read_loosely(arguments.pointer), arguments.depth).text
 
-    def _list_values(self, arguments: dict[str, JsonValue]) -> str:
-        prefix = arguments["prefix"]
-        return _write_values(self._answers.list_values(str(arguments["key"]), None if prefix is None else str(prefix)))
+    def _search(self, arguments: _Object) -> str:
+        return _write_hits(self._answers.search_arguments(arguments.root))
 
-    def _expand(self, arguments: dict[str, JsonValue]) -> str:
-        depth = arguments["depth"]
-        return self._answers.expand(str(arguments["pointer"]), None if depth is None else int(str(depth))).text
+    def _aggregate(self, arguments: _Object) -> str:
+        return _write_aggregation(self._answers.aggregate_arguments(arguments.root))
+
+    def _list_values(self, arguments: _ListValues) -> str:
+        return _write_values(self._answers.list_values(arguments.key, arguments.prefix))
+
+
+def _is_offered(tool: _Tool[Any], measured: bool, schema: bool) -> bool:
+    """The measured tools go with `measured`, the schema tools with `schema`, and with `measured` alone the three the
+    preset adds to the four."""
+    return measured if tool.is_measured else schema or measured and tool.spec.name in PRESET_SCHEMA_TOOLS
 
 
 def _refuse(name: str, problems: str) -> ToolAnswer:

@@ -15,7 +15,7 @@ from jsonrag import pointers
 from jsonrag.aggregate import Aggregation, summarise
 from jsonrag.contracts import Diagnostic, UnitGraph, UnitRecord
 from jsonrag.leaf_table import Cell, LeafTable, ListedValues, SearchOptions, TableSet, list_closest
-from jsonrag.render import Renderer, Result, Stub
+from jsonrag.render import REST, Renderer, Result, Stub
 from jsonrag.search import Searcher, SearchHit, Source, find_pointers, make_reach
 from jsonrag.search_arguments import AggregateArguments, SearchArguments, SearchRefused, Selection
 from jsonrag.validation import CoercionDiagnostic, SkippedDocument
@@ -88,6 +88,16 @@ class DocumentSet:
     def compose(self, part: Part, pointer: str) -> str:
         return f"{part.name}#{pointer}" if self.is_set else pointer
 
+    @cached_property
+    def rest_ids(self) -> list[str]:
+        """The ids of the rest-of-document units, one for each document that has one: its root."""
+        return [self.compose(part, REST) for part in self.parts if part.renderer.find_rest() is not None]
+
+    def display_name(self, pointer: str) -> str:
+        """The name of a primary unit or rest-of-document unit."""
+        part, local = self.read_id(pointer)
+        return part.renderer.display_name(local)
+
     def read_id(self, text: str) -> tuple[Part, str]:
         """The part and the RFC 6901 pointer an id names, without checking that the node exists. Raises ValueError for
         a pointer of a set that has no document name, one whose document the set does not hold, and a skipped one."""
@@ -123,7 +133,7 @@ class DocumentSet:
 
     def wrap(self, part: Part, result: Result) -> Result:
         """The result as the retriever returns it: its pointer carries the document. The part's renderer has written
-        the references of its text and stubs the same way."""
+        the references of its text and its closed references the same way."""
         return replace(result, pointer=self.compose(part, result.pointer)) if self.is_set else result
 
     def get(self, pointer: str) -> Result:
@@ -171,11 +181,16 @@ class DocumentSet:
 
     def is_resolved(self, pointer: str) -> bool:
         part, local = self.read_id(pointer)
-        try:
-            pointers.resolve(part.document, local)
-        except LookupError:
-            return False
-        return True
+        return pointers.has_node(part.document, local)
+
+    def resolve_bare(self, text: str) -> str | None:
+        """The id of the node a pointer written without its document names in a set, when exactly one document has a
+        node at it; None when none or several do, and for a pointer of a document alone."""
+        pointer = pointers.read_pointer(text)
+        if not self.is_set or not pointer.startswith("/"):
+            return None
+        holders = [part for part in self.parts if pointers.has_node(part.document, pointer)]
+        return self.compose(holders[0], pointer) if len(holders) == 1 else None
 
     def _searcher(self, part: Part) -> Searcher:
         if part.name not in self._searchers:
@@ -200,7 +215,7 @@ class DocumentSet:
 
     @cached_property
     def keys(self) -> set[str]:
-        return {*self.options.declared, *self.options.keys, *self.vocabulary.addresses}
+        return {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
 
     def search(self, arguments: SearchArguments) -> list[SearchHit]:
         """The hits of every document in the order one document gives them, cut to the limit together. A keyword's
@@ -229,7 +244,9 @@ class DocumentSet:
         self._searcher(self.parts[0]).check_keys(arguments)
         chosen, arguments = self._narrow(arguments)
         units = [self.compose(part, unit) for part in chosen for unit in self._searcher(part).select_units(arguments)]
-        return summarise(self._read_cells, units, arguments.value, arguments.group, arguments.percentiles)
+        return summarise(
+            self._read_cells, units, arguments.value, arguments.group, arguments.percentiles, arguments.group_by
+        )
 
     def _narrow[S: Selection](self, arguments: S) -> tuple[list[Part], S]:
         """The documents a search of a set looks in and its arguments with the pointers it names read in their own

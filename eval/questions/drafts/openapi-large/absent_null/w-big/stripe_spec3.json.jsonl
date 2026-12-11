@@ -1,0 +1,14 @@
+{"text": "Which tags does the Stripe API use to group its operations?", "op": "absent", "key": "tags"}
+{"text": "Where are the external docs of the Stripe API?", "op": "absent", "key": "externalDocs"}
+{"text": "Does Stripe's description declare webhooks?", "op": "absent", "key": "webhooks"}
+{"text": "Which Stripe operation defines callbacks?", "op": "absent", "key": "callbacks"}
+{"text": "Which Stripe path supports PUT?", "op": "absent", "key": "put"}
+{"text": "Which Stripe path supports PATCH?", "op": "absent", "key": "patch"}
+{"text": "Which Stripe path answers HEAD?", "op": "absent", "key": "head"}
+{"text": "Which Stripe path answers OPTIONS?", "op": "absent", "key": "options"}
+{"text": "Which Stripe schema uses a discriminator?", "op": "absent", "key": "discriminator"}
+{"text": "Which Stripe schema has an XML hint?", "op": "absent", "key": "xml"}
+{"text": "What OpenID Connect discovery URL does Stripe publish?", "op": "absent", "key": "openIdConnectUrl"}
+{"text": "Where are Stripe's OAuth flows configured?", "op": "absent", "key": "flows"}
+{"text": "Which Stripe response links to another operation?", "op": "absent", "key": "links"}
+{"text": "Is there a definitions section in the Stripe document?", "op": "absent", "key": "definitions"}

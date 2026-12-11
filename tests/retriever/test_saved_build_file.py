@@ -123,8 +123,9 @@ def test_vectors_are_a_plain_npy_of_one_normalised_row_per_view_text(pets):
     views = json.loads(parts["views.json"])
     # allow_pickle=False refuses an array of Python objects, the one form of .npy that holds a pickle.
     vectors = np.load(io.BytesIO(parts["vectors.npy"]), allow_pickle=False)
-    # PETS has three operations, and the named embedder gives eight dimensions.
-    assert (len(views), vectors.shape, vectors.dtype) == (3, (sum(len(texts) for texts in views), 8), np.float32)
+    # PETS has three operations, and the defaults add the one rest-of-document unit: four view entries. The named
+    # embedder gives eight dimensions.
+    assert (len(views), vectors.shape, vectors.dtype) == (4, (sum(len(texts) for texts in views), 8), np.float32)
     assert np.linalg.norm(vectors, axis=1) == pytest.approx(np.ones(len(vectors)), abs=1e-5)
 
 
@@ -161,9 +162,9 @@ def test_file_saved_after_a_query_is_the_file_saved_before_it(tmp_path, call, ar
     assert read_parts(tmp_path / "after") == read_parts(tmp_path / "before")
 
 
-def test_manifest_records_format_version_1_and_the_package_version(pets):
+def test_manifest_records_format_version_4_and_the_package_version(pets):
     manifest = read_manifest(pets.path)
-    assert (manifest["format_version"], manifest["jsonrag_version"]) == (1, version("jsonrag"))
+    assert (manifest["format_version"], manifest["jsonrag_version"]) == (4, version("jsonrag"))
 
 
 def test_manifest_records_a_hash_of_the_mapping_and_another_of_the_metaschema(pets):

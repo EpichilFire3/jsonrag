@@ -11,19 +11,22 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple
-from urllib.parse import unquote
 
 from pydantic import JsonValue, SkipValidation
 
 from jsonrag.contracts import UnitGraph, UnitRecord
 from jsonrag.mapping import InheritedContext, Mapping
-from jsonrag.pointers import escape, resolve, unescape
+from jsonrag.pointers import escape, read_pointer, resolve, unescape
 from jsonrag.schema_fields import shallow
 from jsonrag.serialise import write
 from jsonrag.tokens import count_tokens, load_encoding
 from jsonrag.unit_graph import write_line
 
 CAP = 4_000  # o200k_base tokens in one render
+# The rest-of-document unit's pointer: the root, which is also the pointer of the root unit a mapping may declare (a
+# card). Only the Context's ranked ids read it as the rest unit; a tool given it reads the mapping's root unit.
+REST = ""
+REST_NAME = "rest of document"
 NODE_CAP = 2_000_000  # an expansion past this is abandoned
 MARKERS = ("$circular", "$seen", "$omitted")
 # The smallest ratio of unquoted tokens to minified tokens that P2 measured over 2,716 renders (0.80), rounded down. A
@@ -38,8 +41,8 @@ _HAS_ALNUM = re.compile(r"[^\W_]").search
 
 @dataclass(frozen=True)
 class Result:
-    """A node as the retriever returns it. `value` is the structure `text` serialises; `stubs` are the references
-    the render left closed or marked, as written."""
+    """A node as the retriever returns it. `value` is the structure `text` serialises; `closed_references` are the
+    references the render did not inline, left as `$ref` or marked, each as written."""
 
     pointer: str
     text: str
@@ -48,7 +51,7 @@ class Result:
     # never validated this field, and a saved render's comes out of json.loads, so it is JSON already.
     value: Annotated[JsonValue, SkipValidation]
     is_pruned: bool
-    stubs: tuple[str, ...]
+    closed_references: tuple[str, ...]
 
 
 Policy = Literal["default", "share"]
@@ -81,6 +84,13 @@ class PrimaryRenders:
 
 class _OverCap(Exception):
     pass
+
+
+class _Gone:
+    """What the strip of a node that lies in a primary unit, or of a container left empty by it, gives."""
+
+
+GONE = _Gone()
 
 
 class _Hopeless(Exception):
@@ -132,7 +142,7 @@ def name_references(name: str, node: JsonValue) -> JsonValue:
     if isinstance(node, list):
         return [name_references(name, item) for item in node]
     return {
-        key: f"{name}#{unquote(item[1:])}"
+        key: f"{name}#{read_pointer(item)}"
         if (key in MARKERS or key == "$ref") and isinstance(item, str) and item.startswith("#")
         else name_references(name, item)
         for key, item in node.items()
@@ -222,7 +232,7 @@ class _Expander:
                 members[key] = self.keep_scalar(value)
         if site_ref is None:
             return members if is_name_map or "$ref" not in node else {"$ref": ref, **members}
-        pointer = unquote(site_ref[1:])
+        pointer = read_pointer(site_ref)
         try:
             target = resolve(self.document, pointer)
         except LookupError:
@@ -301,16 +311,41 @@ def walk_breadth_first(node: JsonValue) -> Iterator[tuple[int, str | int | None,
         place += 1
 
 
-def _find_stubs(value: JsonValue) -> Iterator[str]:
+def find_fitting(load: Callable[[int], int], fits: Callable[[int], bool]) -> int:
+    """The most items, from the first, whose tree still fits the cap: the count doubles until one fails, then is
+    bisected. `load(count)` reads items up to `count` and gives how many there are so far, fewer than `count` when
+    the source has no more; `fits(count)` is whether the first `count` fit."""
+    fitting, failing, step = 0, None, 1
+    while failing is None:
+        if (loaded := load(step)) < step:
+            if fits(loaded):
+                fitting = loaded
+            else:
+                failing = loaded
+            break
+        if fits(step):
+            fitting, step = step, step * 2
+        else:
+            failing = step
+    while failing is not None and failing - fitting > 1:
+        middle = (fitting + failing) // 2
+        if fits(middle):
+            fitting = middle
+        else:
+            failing = middle
+    return fitting
+
+
+def _find_closed_references(value: JsonValue) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
             if (key in MARKERS or key == "$ref") and isinstance(item, str):
                 yield item
             else:
-                yield from _find_stubs(item)
+                yield from _find_closed_references(item)
     elif isinstance(value, list):
         for item in value:
-            yield from _find_stubs(item)
+            yield from _find_closed_references(item)
 
 
 class Renderer:
@@ -333,7 +368,9 @@ class Renderer:
         self.components: dict[str, Result] = {}
         self.listings: dict[str, Result] = {}
         self.walks: dict[str, _Walk] = {}
-        self.stubs: dict[str, Stub] = {}
+        self.stub_memo: dict[str, Stub] = {}
+        self.unexpanded: dict[str, Result] = {}
+        self.rest_memo: list[Result | None] = []
 
     def list_primary(self) -> list[str]:
         types = self.mapping.primary_unit_types
@@ -374,6 +411,10 @@ class Renderer:
     def listed(self, pointer: str) -> Result:
         """The unit's render in a ranked list: for a field the keywords it owns and its children's names, whose subtrees
         are what `get` adds; for any other unit its default render."""
+        if pointer == REST:
+            result = self.find_rest()
+            assert result is not None, "only a document with a rest has its rest listed"
+            return result
         tree = self.read_field(pointer)
         if tree is None:
             return self.get(pointer)
@@ -386,7 +427,7 @@ class Renderer:
     def share_listed(self, pointer: str, tokens: int) -> Result | None:
         """The unit's render in an equal share of a ranked list, None when it is over the share and the list sends a
         stub."""
-        if self.read_field(pointer) is None:
+        if pointer != REST and self.read_field(pointer) is None:
             return self.share(pointer, tokens)
         result = self.listed(pointer)
         return result if result.tokens <= tokens else None
@@ -427,7 +468,9 @@ class Renderer:
     def write_share(self, pointer: str, tokens: int) -> Result | None:
         default = self.get(pointer)
         node, header = self.read(pointer)
-        if self.render(pointer, header, node).tokens > tokens:
+        if pointer not in self.unexpanded:  # once for every share the unit is listed under
+            self.unexpanded[pointer] = self.render(pointer, header, node)
+        if self.unexpanded[pointer].tokens > tokens:
             return None
         walk = self.walks.get(pointer)
         if walk is not None and walk.tokens is not None and walk.tokens <= tokens:
@@ -436,17 +479,47 @@ class Renderer:
         return self.budget(pointer, header, node, None, is_from_zero=False, reach=reach, cap=tokens)
 
     def stub(self, pointer: str) -> Stub:
-        """The unit's one-line stub and its tokens."""
-        if pointer not in self.stubs:
-            text = write_line(
-                self.mapping.stub_line,
-                display_name=self.units[pointer].display_name,
-                pointer=pointer,
-                node=resolve(self.document, pointer),
-                document=self.document,
-            )
-            self.stubs[pointer] = Stub(text, count_tokens(text))
-        return self.stubs[pointer]
+        """The unit's one-line stub, ending in its id, and its tokens."""
+        if pointer not in self.stub_memo:
+            if pointer == REST:
+                text = REST_NAME
+            else:
+                text = write_line(
+                    self.mapping.stub_line,
+                    display_name=self.units[pointer].display_name,
+                    pointer=pointer,
+                    node=resolve(self.document, pointer),
+                    document=self.document,
+                )
+            text = f"{text} {self.write_id(pointer)}"
+            self.stub_memo[pointer] = Stub(text, count_tokens(text))
+        return self.stub_memo[pointer]
+
+    def strip_units(self, node: JsonValue, pointer: str, primary: frozenset[str]) -> JsonValue | _Gone:
+        """The node without the primary units in it, a container they emptied removed with them."""
+        if pointer in primary:
+            return GONE
+        if isinstance(node, dict):
+            members = {key: self.strip_units(item, f"{pointer}/{escape(key)}", primary) for key, item in node.items()}
+            kept = {key: item for key, item in members.items() if not isinstance(item, _Gone)}
+            return kept if kept or not node else GONE
+        if isinstance(node, list):
+            items = [self.strip_units(item, f"{pointer}/{index}", primary) for index, item in enumerate(node)]
+            kept_items = [item for item in items if not isinstance(item, _Gone)]
+            return kept_items if kept_items or not node else GONE
+        return node
+
+    def find_rest(self) -> Result | None:
+        """The rest-of-document unit's render, None when the document has none: every node lies in a primary unit."""
+        if not self.rest_memo:
+            tree = self.strip_units(self.document, "", frozenset(self.list_primary()))
+            if isinstance(tree, _Gone):
+                self.rest_memo.append(None)
+            else:
+                header = f"{REST_NAME} {self.write_id(REST)}"
+                result = self.render(REST, header, tree)
+                self.rest_memo.append(result if result.tokens <= CAP else self.prune(REST, header, tree))
+        return self.rest_memo[0]
 
     def expand(self, pointer: str, depth: int | None) -> Result:
         if (pointer, depth) not in self.expansions:
@@ -463,6 +536,14 @@ class Renderer:
             self.components[pointer] = self.budget(pointer, f"{self.name}#{pointer}", node, None, is_from_zero=False)
         return self.components[pointer]
 
+    def display_name(self, pointer: str) -> str:
+        """The name of a unit, or of the rest-of-document unit."""
+        return REST_NAME if pointer == REST else self.units[pointer].display_name
+
+    def write_id(self, pointer: str) -> str:
+        """The id a call takes for the node: its pointer, and in a set `<document>#<pointer>`."""
+        return f"{self.name}#{pointer}" if self.name else pointer or "#"
+
     def read(self, pointer: str) -> tuple[JsonValue, str]:
         """The node to render, with an inherited list copied in ahead of its own, and the header it is written under:
         the mapping's for a unit and the pointer for any other node."""
@@ -477,7 +558,7 @@ class Renderer:
             node=raw,
             document=self.document,
         )
-        return self.copy_inherited(unit, raw), header
+        return self.copy_inherited(unit, raw), f"{header} {self.write_id(pointer)}"
 
     def copy_inherited(self, unit: UnitRecord, node: JsonValue) -> JsonValue:
         for rule in self.mapping.inherited_context:
@@ -569,7 +650,9 @@ class Renderer:
         document here and nowhere else, so that a render's tokens are those of the text a call gets."""
         tree = name_references(self.name, tree)
         text = f"{header}\n{write(tree)}"
-        return Result(pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_stubs(tree))))
+        return Result(
+            pointer, text, count_tokens(text), tree, is_pruned, tuple(dict.fromkeys(_find_closed_references(tree)))
+        )
 
     def budget(
         self,
@@ -626,10 +709,10 @@ class Renderer:
         nodes: list[tuple[int, str | int | None, JsonValue]] = []
         source = walk_breadth_first(node)
 
-        def have(count: int) -> bool:
+        def load(count: int) -> int:
             while len(nodes) < count and (following := next(source, None)):
                 nodes.append(following)
-            return len(nodes) >= count
+            return len(nodes)
 
         def build_tree(count: int, last: JsonValue | None = None) -> JsonValue:
             """The first count nodes, the last one replaced by `last` when that is given."""
@@ -659,27 +742,9 @@ class Renderer:
         def fits(tree: JsonValue) -> bool:
             return self.render(pointer, header, tree).tokens <= CAP
 
-        fitting, failing = 0, None
-        step = 1
-        while failing is None:
-            if not have(step):
-                if fits(build_tree(len(nodes))):
-                    fitting = len(nodes)
-                else:
-                    failing = len(nodes)
-                break
-            if fits(build_tree(step)):
-                fitting, step = step, step * 2
-            else:
-                failing = step
-        while failing is not None and failing - fitting > 1:
-            middle = (fitting + failing) // 2
-            if fits(build_tree(middle)):
-                fitting = middle
-            else:
-                failing = middle
+        fitting = find_fitting(load, lambda count: fits(build_tree(count)))
         tree = build_tree(fitting) if fitting else None
-        if have(fitting + 1) and isinstance(following := nodes[fitting][2], str):
+        if load(fitting + 1) > fitting and isinstance(following := nodes[fitting][2], str):
             cut = self.cut(following, lambda text: fits(build_tree(fitting + 1, text)))
             if cut is not None:
                 tree = build_tree(fitting + 1, cut)

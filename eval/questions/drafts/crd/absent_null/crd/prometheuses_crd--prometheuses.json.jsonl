@@ -1,0 +1,8 @@
+{"text": "What conversion webhook does the Prometheus definition declare?", "op": "absent", "key": "webhook"}
+{"text": "Which CA bundle is configured for Prometheus conversion?", "op": "absent", "key": "caBundle"}
+{"text": "Which selectable fields does Prometheus expose?", "op": "absent", "key": "selectableFields"}
+{"text": "What deprecation warning is attached to a Prometheus version?", "op": "absent", "key": "deprecationWarning"}
+{"text": "Which Prometheus field is a oneOf choice?", "op": "absent", "key": "oneOf"}
+{"text": "Which Prometheus field combines schemas with allOf?", "op": "absent", "key": "allOf"}
+{"text": "Which Prometheus field has a maximum value?", "op": "absent", "key": "maximum"}
+{"text": "Which Prometheus field must have unique items?", "op": "absent", "key": "uniqueItems"}

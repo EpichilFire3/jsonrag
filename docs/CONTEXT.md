@@ -13,11 +13,19 @@ in a JSON Schema draft. Not a component schema.
 **Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
 values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
 value's datatype is the one its place declares. A place is addressed as `<owner>.<key>`, the owner being the named
-definition that declares the key (`component.type`); an argument that takes a key also takes a place. Not a pointer, which
-locates a node in a document.
+definition that declares the key (`component.type`); an argument that takes a key also takes a place. That short name
+covers every path into the owner, so `Quantity.value` is both a lab value and a dose. A place's long name narrows it to one
+path: the metaschema's property names from the unit's own type down to the key
+(`MedicationRequest.dosageInstruction.doseAndRate.doseQuantity.value`), a key the document chooses written `*`, no list
+positions, and a path that re-enters a definition restarting from it. Not a pointer, which locates a node in a document.
 
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
+
+**Datetime place.** A place whose values are dates or date-times: the metaschema declares `format: date` or `date-time`
+there, or its pattern accepts ISO 8601 dates and refuses other text. A place of times of day only is not one. The mapping lists them. A value written to less than full
+precision (`2020`, `2020-05`) is a period, not an instant: it matches a range it overlaps, sorts by its start, and is left out
+of a group finer than itself. Not a datatype the value declares itself.
 
 **Document set.** Several documents of one metaschema that one retriever indexes together: a list of files or the
 documents of a YAML stream. A result names its document and its pointer.
@@ -104,16 +112,20 @@ backend inside it.
 **Default matching.** How a retriever answers a query with no tools: hybrid ranking of primary units (dense multi-view
 fused with bm25-ident), assembled into a context. The priority path.
 
-**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity) or
-`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default. A constructor argument.
-Not the rank score, which is the number the ranking gives a unit.
+**Ranking.** How a retriever orders its primary units for a query: `dense` (each unit's best view by cosine similarity),
+`hybrid` (weighted reciprocal rank fusion of the dense order and the bm25-ident order), the default, or `lexical` (the
+bm25-ident order alone, so nothing is embedded). A constructor argument. Not the rank score, which is the number the ranking
+gives a unit.
+
+**Ranked segment.** A primary unit's place in a ranking and the rank score that put it there (`provisional.Ranked`: position
+and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
-its closest view. Dense takes the best cosine, bm25-ident the best bm25 score.
+its closest view. Dense takes the best cosine, bm25-ident the best bm25 score. A unit that no view writes in full also has a lexical text, its whole text, which only bm25-ident reads.
 
 **Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders: a unit gets 0.75 / (60 + its dense rank) plus
 0.25 / (60 + its bm25-ident rank), ranks from 1, and a list gives a unit a term only when it scores it (bm25-ident scores
-only the units that share a token with the query). At weight 0.5 it is P1's equal-weight reciprocal rank fusion.
+only the units that share a token with the query). The dense weight is the retriever setting `fusion_weight`, 0.75 as shipped; at 0.5 it is P1's equal-weight reciprocal rank fusion.
 
 **Direct search.** The structured search a caller or agent uses when default matching is off or the need is unrelated to
 the query: keyword, path and typed-value search over the keys and values of the document at any depth, and reference
@@ -153,10 +165,13 @@ value is not allowed. The caller approves it for one build. Not a coercion, whic
 
 **Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) that a
 retriever emits from its adapter and document, values inlined as enums only for fields with few distinct values, the rest discoverable through list_values. Two sets: measured (P3's
-four tools) and schema (the precise tools). Surfaces such as LangChain and MCP wrap them.
+four tools: find, get, expand_ref and search_text, under the mapping's names) and schema (the precise tools: search, aggregate, get, expand, list_values and search_options). Each description says when to use the tool. The preset offers seven: the measured four, aggregate, search and list_values. Surfaces such as LangChain and MCP wrap them.
 
 **Preset.** A named agent configuration a surface offers: implicit (the context, no tools) or hybrid (the context plus
-the measured tool specs). Hybrid is the default, under the repair parser.
+seven tool specs: the four measured tools and the schema set's aggregate, search and list_values). Hybrid is the default, under the repair parser. A
+tool resolves an id loosely on pointers only: a pointer without its document names the one document of a set that has a node there, a pointer to a node that is no
+unit names the unit that holds it (the rest-of-document unit, whose id is `#` or `<document>#`, when no primary unit does), and a miss of a unit's id lists the ids the text
+search returns for the id as sent. The find and search_text tools list the rest-of-document unit too.
 
 **Surface.** Any way a caller reaches a retriever: the Python API or an integration.
 
@@ -176,7 +191,16 @@ without building. Not a store: there is no database.
 indexes over them. Lower-case "dense index" and "sparse index" name its parts; "Index" alone means the whole.
 
 **Context.** What one query of a retriever returns: the document card, the ranked results assembled under the budget into
-one prompt-ready text, its token count, and each result's pointers and reference stubs.
+one prompt-ready text, its token count, and each result's pointers and closed references. Results are added in rank order
+until the budget is full or the result cap is reached; a document small enough to fit the budget beside its card is the
+card and the whole document, and no results. Every header and stub ends with the unit's id as a tool takes it (its pointer,
+or `<document>#<pointer>` in a set).
+
+**Rest-of-document unit.** Everything in a document outside every primary unit (a CRD's `spec.names`) as one unit, a
+pruned tree, ranked with the primary units. Its id is the document's root, `#` (`<document>#` in a set).
+
+**Query-aware card.** A block after the document card, at most 300 tokens, with the counts and value lists the query's
+words earn from the keys and closed-vocabulary values of the document. Off by default.
 
 **Result.** What a query returns, one per ranked segment: the segment's hit plus its assembled, rendered
 text, that text's token count, the display name and the rank score. Not a hit: a hit is the scorer's
@@ -192,10 +216,11 @@ without it. Not an explicit filter.
 
 **Stub.** The one-line stand-in of a unit (its display name, pointer and the mapping's stub line) that a Context writes for a
 result that does not fit its share or the budget left. A result written as one is marked as a stub, and `get` still returns
-the unit's default render. Not a reference stub.
+the unit's default render. Not a closed reference.
 
-**Reference stub.** The marker a render writes in place of a reference it does not inline: `$circular`, `$seen` or
-`$omitted`, each carrying the `$ref` as written. `expand` on its target continues the expansion.
+**Closed reference.** A reference a render does not inline: left as its `$ref`, or replaced by a marker, `$circular`,
+`$seen` or `$omitted`, that carries the `$ref` as written. `expand` on its target continues the expansion. In code a
+render's `closed_references` list them; `Stub` is only the one-line stand-in of a unit.
 
 **Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
 document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
@@ -208,7 +233,9 @@ or inlined up to a token budget.
 YAML or unquoted notation. Independent of the reference policy.
 
 **Unquoted notation.** A lossless serialisation: JSON structure with quotes left out where that is
-unambiguous. Phase 0 called it compact. Not TSCG, which is lossy.
+unambiguous. Phase 0 called it compact. Not TSCG, which is lossy. A list of two or more items opens with a `# N items`
+comment (N its full length, a pruned tree's elided items counted) and a newline, before its first item; a value that
+reads as a `# N items` comment is quoted.
 
 **Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
 reference cycle renders as `$circular`; any other revisit renders as `$seen`.
@@ -253,10 +280,23 @@ It names no unit in full and holds no component schema.
 their operation counts.
 
 **List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule
-(rank-greedy: results in rank order, each up to the per-result budget, until the list budget is spent, the rest as one-line
-stubs; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
+(rank-greedy: results in rank order, whole while they fit, a result that does not fit as its one-line stub, until the next
+stub does not fit or the result cap is reached; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
 
 **Agent task.** A task given to an agent in P3: a query needing 1 to 3 operations, answered with a plan, graded on the plan.
 
 **Plan.** An agent's final answer to an agent task: a list of planned requests, each graded against its own gold operation.
 A task succeeds when every gold operation is covered by one valid request.
+
+**Standard pipeline.** A schema-blind way of retrieving over a JSON document that someone without jsonrag would build: a chunker
+(fixed windows, LangChain's recursive JSON splitter, flattened `path: value` lines, LlamaIndex's JSON node parser) feeding a keyword,
+embedding or hybrid ranker. The bottom rung of the final comparison.
+
+**Recipe pipeline.** jsonrag's units and view texts placed in an ordinary vector store and ranked there, without the rest of the library
+(budgeted rendering, reference resolution, tools). The middle rung of the final comparison, between the standard pipeline and full jsonrag.
+
+**Tuning set.** The questions every choice of an experiment is made on: which standard pipeline is best, which prompt shape to use.
+Not a validation set in the ML sense of a set held back.
+
+**Held-out set.** The questions, and in the final comparison the two never-touched formats, that nobody looks at or tunes on until the
+final run. A product fix made after reading the results is re-measured on it once.

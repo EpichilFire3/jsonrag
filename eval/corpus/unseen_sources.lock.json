@@ -1,0 +1,61 @@
+{
+ "description": "Pinned sources of the final comparison's unseen format, GeoJSON. Each entry names the commit it is read at and the sha256 of the file; the files go to eval/corpus/data/unseen/ (gitignored) and are never committed. Every source is MIT or public domain.",
+ "entries": [
+  {
+   "format": "geojson",
+   "role": "metaschema",
+   "target": "unseen/geojson/GeoJSON.json",
+   "raw_url": "https://geojson.org/schema/GeoJSON.json",
+   "repo": "https://github.com/geojson/schema",
+   "commit": "268ba0af5f8f2c455dd0032caca10403b8bf74cc",
+   "path": "(built from src/schema; published at geojson.org/schema/GeoJSON.json)",
+   "licence": "MIT",
+   "licence_source": "https://github.com/geojson/schema/blob/268ba0af5f8f2c455dd0032caca10403b8bf74cc/license.md",
+   "holder": "GeoJSON contributors",
+   "sha256": "5456d0bdf070d3b654ee6b78c7d807c2663756931cf9f5e50726ed6241535666",
+   "bytes": 46177
+  },
+  {
+   "format": "geojson",
+   "role": "document",
+   "target": "unseen/geojson/documents/ne_110m_rivers_lake_centerlines.geojson",
+   "raw_url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_rivers_lake_centerlines.geojson",
+   "repo": "https://github.com/nvkelso/natural-earth-vector",
+   "commit": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "path": "geojson/ne_110m_rivers_lake_centerlines.geojson",
+   "licence": "public domain",
+   "licence_source": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "holder": "Natural Earth",
+   "sha256": "55aa4497405afc07cdc931b7fbe062c4d6693ba2a550c0d24899953f5d507c8d",
+   "bytes": 38087
+  },
+  {
+   "format": "geojson",
+   "role": "document",
+   "target": "unseen/geojson/documents/ne_110m_admin_0_countries.geojson",
+   "raw_url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_admin_0_countries.geojson",
+   "repo": "https://github.com/nvkelso/natural-earth-vector",
+   "commit": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "path": "geojson/ne_110m_admin_0_countries.geojson",
+   "licence": "public domain",
+   "licence_source": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "holder": "Natural Earth",
+   "sha256": "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
+   "bytes": 838726
+  },
+  {
+   "format": "geojson",
+   "role": "document",
+   "target": "unseen/geojson/documents/ne_50m_admin_0_countries.geojson",
+   "raw_url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_50m_admin_0_countries.geojson",
+   "repo": "https://github.com/nvkelso/natural-earth-vector",
+   "commit": "ca96624a56bd078437bca8184e78163e5039ad19",
+   "path": "geojson/ne_50m_admin_0_countries.geojson",
+   "licence": "public domain",
+   "licence_source": "https://www.naturalearthdata.com/about/terms-of-use/",
+   "holder": "Natural Earth",
+   "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+   "bytes": 3083490
+  }
+ ]
+}

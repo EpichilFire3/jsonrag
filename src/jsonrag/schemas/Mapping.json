@@ -1041,6 +1041,15 @@
       "title": "Text Keys",
       "type": "array"
     },
+    "datetime_places": {
+      "default": [],
+      "description": "Places whose strings are ISO 8601 dates and times, each a place written <owner>.<key> or a long name. Remove a place that is not one.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Datetime Places",
+      "type": "array"
+    },
     "component_schemas": {
       "anyOf": [
         {

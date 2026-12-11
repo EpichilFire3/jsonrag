@@ -2,7 +2,8 @@
 
 The card, the blank line after it and the line break between two results count against it, one token each break. The
 division rule gets what is left. Results are dropped, lowest-ranked first, only when one-line stubs for all of them do not
-fit. Every expected size is the sum of the experiment records' own card, stubs and renders, counted in o200k_base.
+fit. Every expected size is the sum of the experiment records' own card and the stubs and renders as the Context writes
+them, each checked to be the record's text with the unit's id in its header (spec Behaviour 1), counted in o200k_base.
 
 YARD has five operations of 300 tokens and a little, and the first-ranked one has the longest stub. Its summaries end in
 letters, so a stub and the line break after it are never one token. The grounds document is described in
@@ -20,10 +21,12 @@ from matching_fixtures import (
     WITHIN_THE_CAP,
     OrderEmbedder,
     count,
+    expect_render,
     fill,
     find_pointer,
     list_original_ids,
     read,
+    read_render,
 )
 
 from jsonrag.openapi_retrievers import OpenAPI30Retriever
@@ -44,6 +47,11 @@ YARD = {
 }
 
 
+# The ranked-list shape these cases were written for: a numeric cap of ten, no whole document, no rest unit (spec
+# Behaviours 2, 3 and 4 make each a setting).
+RANKED_LIST = {"result_cap": 10, "whole_document": False, "rest_unit": False}
+
+
 def sum_tokens(card, entries):
     """The card, the blank line, and the entries' token counts with one line break between two."""
     return count(card) + 1 + sum(entries) + len(entries) - 1
@@ -51,15 +59,33 @@ def sum_tokens(card, entries):
 
 @pytest.fixture(scope="module")
 def yard(build_original_graph):
-    """The retriever, the tokens of the card, and the budget that holds the card and n results as stubs or as renders."""
+    """The retriever, the tokens of the card, and the budget that holds the card and n results as stubs or as renders.
+
+    A stub and a render carry the unit's id (spec Behaviour 1), so the sizes are those of the stubs and renders as the
+    Context writes them: each is checked first to be the experiment record's text with the id in its header.
+    """
     graph = build_original_graph(YARD)
     card = build_spec_card(graph)
     ids = list_original_ids(YARD_ORDER)
-    stubs = [format_stub(graph, operation) for operation in ids]
+    pointers = [find_pointer(path) for path in YARD_ORDER]
+    original_stubs = [format_stub(graph, operation) for operation in ids]
+    original_renders = [render_default(graph, operation).text for operation in ids]
+    retriever = OpenAPI30Retriever(json.dumps(YARD), embedder=OrderEmbedder(YARD_ORDER), ranking="dense", **RANKED_LIST)
+    # Room for the five experiment stubs, their ids and a few tokens more, and far short of any render of 300 tokens.
+    id_tokens = sum(count(f" {pointer}") for pointer in pointers)
+    all_stubs = sum_tokens(card, [count(stub) for stub in original_stubs]) + id_tokens + 30
+    stubs = [result.text for result in retriever.retrieve(QUERY, budget=all_stubs).results]
+    assert [
+        read_render(stub, original, pointer) for stub, original, pointer in zip(stubs, original_stubs, pointers)
+    ] == [(True, "")] * 5
+    renders = [result.text for result in retriever.retrieve(QUERY, budget=60_000).results]
+    assert [
+        read_render(render, original, pointer) for render, original, pointer in zip(renders, original_renders, pointers)
+    ] == [expect_render(original) for original in original_renders]
     stub_tokens = [count(stub) for stub in stubs]
-    render_tokens = [render_default(graph, operation).tokens for operation in ids]
+    render_tokens = [count(render) for render in renders]
     return SimpleNamespace(
-        retriever=OpenAPI30Retriever(json.dumps(YARD), embedder=OrderEmbedder(YARD_ORDER), ranking="dense"),
+        retriever=retriever,
         card_tokens=count(card),
         stubs=stubs,
         hold_stubs=lambda number: sum_tokens(card, stub_tokens[:number]),
@@ -115,7 +141,9 @@ def test_renders_may_fill_the_budget_left_by_the_card_and_the_separators(yard, s
 
 
 def build_yard(**arguments):
-    return OpenAPI30Retriever(json.dumps(YARD), embedder=OrderEmbedder(YARD_ORDER), ranking="dense", **arguments)
+    return OpenAPI30Retriever(
+        json.dumps(YARD), embedder=OrderEmbedder(YARD_ORDER), ranking="dense", **RANKED_LIST, **arguments
+    )
 
 
 @pytest.mark.parametrize("below", ["by-one", "zero"])
@@ -141,6 +169,28 @@ def test_budget_given_to_retrieve_overrides_the_constructors(yard):
     assert [result.is_stub for result in context.results] == [False] * 5
 
 
+def fill_by_rank(budget, renders, stubs):
+    """Whether each result is a stub under the fill rule (spec Behaviour 2), over the list budget and the sizes given.
+
+    Whole renders are added in rank order; a render that does not fit what is left is written as its stub and assembly
+    moves on; assembly ends when the next stub does not fit. No stub is reserved. Each line break between two results
+    costs one token.
+    """
+    left = budget
+    written = []
+    for render, stub in zip(renders, stubs, strict=True):
+        separator = 1 if written else 0
+        if render + separator <= left:
+            written.append(False)
+            left -= render + separator
+        elif stub + separator <= left:
+            written.append(True)
+            left -= stub + separator
+        else:
+            break
+    return written
+
+
 @pytest.mark.parametrize(
     ("operations", "budget", "rule"),
     [
@@ -151,12 +201,41 @@ def test_budget_given_to_retrieve_overrides_the_constructors(yard):
 def test_division_rule_gets_the_budget_less_the_card_and_the_separators(operations, budget, rule, build_original_graph):
     document = fill(GROUNDS, operations)
     graph = build_original_graph(document)
-    # One blank line, and nine line breaks between ten results.
-    list_budget = budget - count(build_spec_card(graph)) - 10
-    entries = build_list(graph, list_original_ids(WITHIN_THE_CAP), list_budget, rule)
-    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(WITHIN_THE_CAP), ranking="dense")
+    card_tokens = count(build_spec_card(graph))
+    ids = list_original_ids(WITHIN_THE_CAP)
+    pointers = [find_pointer(path) for path in WITHIN_THE_CAP]
+    retriever = OpenAPI30Retriever(
+        json.dumps(document), embedder=OrderEmbedder(WITHIN_THE_CAP), ranking="dense", **RANKED_LIST
+    )
+    if rule == "rank-greedy":
+        # The sizes as the Context writes them (spec Behaviour 1): the renders under a budget that holds all ten whole,
+        # each checked to be the experiment's render with the id in its header, and the experiment's stubs with the id.
+        original_renders = [render_default(graph, operation).text for operation in ids]
+        roomy = retriever.retrieve(QUERY, budget=60_000).results
+        assert [
+            (read_render(result.text, original, pointer), result.is_stub)
+            for result, original, pointer in zip(roomy, original_renders, pointers, strict=True)
+        ] == [(expect_render(original), False) for original in original_renders]
+        original_stubs = [format_stub(graph, operation) for operation in ids]
+        stub_tokens = [count(stub) + count(f" {pointer}") for stub, pointer in zip(original_stubs, pointers)]
+        # The budget less the card and the blank line after it is what the fill rule spends.
+        stubs = fill_by_rank(budget - card_tokens - 1, [result.tokens for result in roomy], stub_tokens)
+        # The arrangement: the budget binds, and a result after a stub is whole again (assembly moves on).
+        assert True in stubs and False in stubs[stubs.index(True) :]
+        expected = [
+            stub if is_stub else render for render, stub, is_stub in zip(original_renders, original_stubs, stubs)
+        ]
+    else:
+        # One blank line, and nine line breaks between ten results; equal split divides the list budget among the cap's
+        # results.
+        list_budget = budget - card_tokens - 10
+        expected = [entry.text for entry in build_list(graph, ids, list_budget, rule)]
     context = retriever.retrieve(QUERY, budget=budget)
-    assert [result.text for result in context.results] == [entry.text for entry in entries]
+    # Each result is the experiment's text for it with the unit's id in its header (spec Behaviour 1).
+    assert (
+        len(context.results),
+        [read_render(result.text, text, pointer) for result, text, pointer in zip(context.results, expected, pointers)],
+    ) == (len(expected), [expect_render(text) for text in expected])
     assert context.tokens <= budget
 
 
@@ -164,7 +243,9 @@ def test_division_rule_gets_the_budget_less_the_card_and_the_separators(operatio
 @pytest.mark.parametrize("operations", [pytest.param(12, id="rank-greedy"), pytest.param(101, id="equal-split")])
 def test_results_are_capped_at_4000_tokens_under_a_larger_budget(operations):
     document = fill(GROUNDS, operations)
-    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense")
+    retriever = OpenAPI30Retriever(
+        json.dumps(document), embedder=OrderEmbedder(OVER_CAP_THIRD), ranking="dense", **RANKED_LIST
+    )
     results = retriever.retrieve(QUERY, budget=60_000).results
     assert [result.is_pruned for result in results] == [False, False, True] + [False] * 7
     assert [result.is_stub for result in results] == [False] * 10
@@ -181,10 +262,23 @@ def test_equal_split_turns_renders_into_stubs_from_the_lowest_ranked_up_when_a_s
     document = fill(long_first, 101)
     order = ["/long", *(f"/filler{number:03d}" for number in range(9))]
     graph = build_original_graph(document)
+    card = build_spec_card(graph)
+    pointers = [find_pointer(path) for path in order]
     first, *others = list_original_ids(order)
-    sizes = [count(format_stub(graph, first)), *(render_default(graph, operation).tokens for operation in others)]
-    budget = sum_tokens(build_spec_card(graph), sizes) - 1
-    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense")
+    original_stub = format_stub(graph, first)
+    original_renders = [render_default(graph, operation).text for operation in others]
+    retriever = OpenAPI30Retriever(json.dumps(document), embedder=OrderEmbedder(order), ranking="dense", **RANKED_LIST)
+    # A stub and a render carry the unit's id (spec Behaviour 1), so the sizes are those the Context writes. A budget a
+    # little over the experiment's sizes, ids included, gives the same shape: the first a stub, the nine others renders,
+    # each the experiment's text with the id in its header.
+    roomy = sum_tokens(card, [count(original_stub), *map(count, original_renders)])
+    roomy += sum(count(f" {pointer}") for pointer in pointers) + 10
+    written = retriever.retrieve(QUERY, budget=roomy).results
+    assert [
+        (read_render(result.text, original, pointer), result.is_stub)
+        for result, original, pointer in zip(written, [original_stub, *original_renders], pointers)
+    ] == [((True, ""), True), *((expect_render(render), False) for render in original_renders)]
+    budget = sum_tokens(card, [count(result.text) for result in written]) - 1
     context = retriever.retrieve(QUERY, budget=budget)
     assert [(result.pointers[0], result.is_stub) for result in context.results] == list(
         zip(map(find_pointer, order), [True, *[False] * 8, True], strict=True)

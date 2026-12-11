@@ -9,9 +9,10 @@ loader, adapter and embedders) and the evaluation package `jsonrag-eval`
 (scoring, data routing, spend control and run records), which depends on
 the product and is never shipped inside it. Beside them: its agent tooling
 (the commit gate, the ignore rules and the agent workflow pointers), the
-jsonrag research paper and experiment plan under `docs/research/jsonrag/`,
+jsonrag research papers (the technical report and the 2026-11-07 survey) and experiment plan under `docs/research/jsonrag/`,
 the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
-the experiments that have run, under `experiments/`.
+the experiments that have run, under `experiments/`, and the static
+explainer site for readers of the paper, under `site/`.
 
 ## Codemap
 
@@ -43,7 +44,7 @@ Modules are listed at module level, not file level.
   against any implementation; `mapping` the adapter mapping and the adapter manifest, the two JSON files a
   person writes, each a provisional data contract at 0.x; `adapter` the adapter (a mapping plus the methods
   that read it, which a subclass may override) and its dump; `metaschema` the known metaschemas
-  (Swagger 2.0, OAS 3.0 and 3.1, CycloneDX 1.5, Kubernetes CRD v1, Postman 2.1, SARIF 2.1.0, which the package does not hold:
+  (Swagger 2.0, OAS 3.0 and 3.1, CycloneDX 1.5, Kubernetes CRD v1, Postman 2.1, SARIF 2.1.0, FHIR R4, which the package does not hold:
   `download_metaschemas`, a command run once, fetches each from its address in `metaschema_files` into
   `~/.cache/jsonrag/metaschemas` and keeps it only at its pinned sha256, and a class whose files are missing or changed
   refuses to import, naming the command; the one schema the product wrote itself, the OAS 3.0 Schema Object as a root, is in
@@ -52,36 +53,35 @@ Modules are listed at module level, not file level.
   its dialect, which is not draft 3 anywhere in it, and every reference in it resolves to a known or local file, each
   file read under the dialect of the one that references it; a loaded local one keeps its files, so the build validates
   with the registry codegen checked); `places` gives every value of a document the address and datatypes of the schema
-  that declares it, walked beside the metaschema, and names the place of a failure by the same address from its schema path; `codegen` writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
-  equal what it writes, and refuses the manifest word `generate`; `derive` is the other command-line entry point: it writes a complete mapping for a metaschema and sample documents, by fixed rules with no network or model call, and never over a file, its unit rule (which objects are units of which type, named and given a path that selects exactly them) in `derive_units`, and the places, closed keys, name maps and root constants it reads from the metaschema in `places`; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
+  that declares it, walked beside the metaschema, gives each place a long name (the metaschema's property names from the unit's type down to the key, `*` for a key the document chooses, a restart from a definition the path re-enters), and names the place of a failure by the same address from its schema path; `moments` reads ISO 8601 dates and times as instants and periods; `codegen` writes one retriever class per manifest entry or writes nothing, and checks that the committed classes
+  equal what it writes, and refuses the manifest word `generate`; `derive` is the other command-line entry point: it writes a complete mapping for a metaschema and sample documents, by fixed rules with no network or model call, and never over a file, its unit rule (which objects are units of which type, named and given a path that selects exactly them; a list whose members are, or hold under one property, different definitions told apart by a constant gives a type per definition, a definition being a name in the metaschema's definitions or, failing that, a `title`) in `derive_units`, and the places, closed keys, name maps, datetime places (`format: date` or `date-time`, on the place or on the items of a list, or a pattern that accepts dates and refuses non-dates; a place of times of day is not listed) and root constants it reads from the metaschema in `places`; `retriever` the base of every generated class, whose constructor takes a path, the document's text or a set of
   them (a list, or a YAML stream of several documents: `document_set` gives a set's nodes the ids `<document>#<pointer>`,
   routes every call by pointer to its document and merges direct search and `aggregate` over them, a link looked up in its own document so that an edge never joins two; the mapping's `recognition` skips and
   lists the documents that are not its own), parses each
   (`document`: the caps, given as arguments (`max_bytes`, `max_depth`, `max_aliases`, `max_units`, each for a document of a set, and a YAML stream over four times `max_bytes` refused before any of it is parsed), and the text of each number or boolean kept, which the legacy loader drops), checks its
   version where the mapping says, and validates and coerces it (`validation`: the metaschema and the component
-  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message, each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names and marks the references in a failure's schema path; a document too deep to walk is
+  schemas' dialect, one coercible error at a time, each recorded as a `CoercionDiagnostic`; the failures left are refused together, grouped by place, value and message (a failed pattern also names the character that keeps the string from matching), each with the one fix of a fixed list that removes it (`failures`: `Failure`, `Fix`, `FixRefused`), and the constructor applies the fixes the caller approves and no others, each a diagnostic; `metaschema_validator` checks a oneOf or anyOf whose forms are told apart by a constant against the form the constant names and marks the references in a failure's schema path; a document too deep to walk is
   refused like an invalid one), then forms the unit graph
   through the adapter (`unit_graph`: the units the mapping's unit types select, an x- member never one, the fields of a
   component schema that nothing else uses, which `schema_fields` selects, the mapping's links as `name` edges, and the nearest ancestor's value for an inherited key in nearest mode), writes the
   document card (`card`, at most 800 tokens) and renders every primary unit by default (`render`: the revisit-rule
   expander, P2's budgeted passes and a pruned tree under the 4,000-token cap, the deepest pass within an equal share of the list budget, and the one-line stub of a unit, written by `serialise`'s six
-  writers and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, a build that embeds more than 256 texts also logs one WARNING and an INFO line per part, and the build prints nothing); and ranks and answers a query: `views` writes each
+  writers, the unquoted one opening each list of two or more items with a `# N items` comment, and counted by `tokens`), which `get` and `expand` return (each build phase logs its duration at DEBUG through `logging`, one line, a build that embeds more than 256 texts also logs one WARNING and an INFO line per part, and the build prints nothing); and ranks and answers a query: `views` writes each
   primary unit's view texts from the mapping's recipes (the strings P1 embedded), `matching` embeds them through the vector
   cache (bge-base by default, only the texts the cache lacks reach the embedder, 256 to a shard; a query's vector is read
   from the cache but kept only in memory, in a table of the last 256 queries that a lock guards: the one state of a retriever's calls stated safe to share), indexes them in bm25-ident and ranks by the
-  dense best view or by weighted reciprocal rank fusion (0.75 dense, 0.25 bm25-ident, a parameter of the fusion step only), and
-  `context` assembles the top 10 under the budget (rank-greedy up to 100 primary units, equal-split above, stubs for what does
-  not fit) into a `Context` that `retrieve` returns, over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
-row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, payload datatypes, enclosing unit)
+  dense best view, by weighted reciprocal rank fusion (the dense share is 0.75 or, as a retriever setting, 0.5; bm25-ident takes the rest), the bm25-ident index reading, beside a unit's view texts, the whole text of a unit that no view writes in full (`views.write_lexical`, never embedded), or under `lexical` by bm25-ident alone (no embedder is loaded, nothing is embedded, and a unit that shares no token with the query is not ranked), and
+  `context` holds the list rules (separators, rank-greedy until the budget is full under the result cap "until_full", else rank-greedy up to 100 primary units and equal-split above, or the division setting) and assembles the ranked segments (`provisional.Ranked`: position and score) under the budget and the result cap (10, 20, 40 or until full), stubs for what does
+  not fit, into a `Context` that `retrieve` returns (a document whose text fits beside its card is returned whole; `render` also writes the rest-of-document unit, `query_card` the query-aware card), over the primary units of every primary type or of the types it is asked for; and answers direct search: `leaf_table` fills an in-memory SQLite table with a
+row per node of the coerced document (pointer, Normalized Path, key, value, JSON type, metaschema datatypes and addresses by place, long names by place, the instant or period of a value at one of the mapping's `datetime_places`, payload datatypes, enclosing unit)
 and a full-text index over identifier-split keys and values, `search_arguments` types the arguments of a call and checks a dictionary
-against their JSON Schema, and `search` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead),
-groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
+against their JSON Schema, and `search_view` runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most; `$..name` alone is answered by one walk of the document instead), `search_pruner` writes the pruned tree of one unit (`Pruned`; its count search is `render.find_fitting`, which the renderer's pruned tree uses too), and `search`, the searcher, groups the matches of every argument by unit (`Selected`) and writes each hit as a pruned tree under the 4,000-token cap, also keeping the units that link to a unit or that it links to (`links_to`, `linked_from`: the edges the mapping's links write); `aggregate` counts, sums, averages and ranks (nearest-rank percentiles) the values of a key over the units `search` would return, by group (a match in no unit, on the document's root, adds no unit and no value); `tools` the tool specs a
   surface wraps (the measured set, P3's four tools under the mapping's names, or `find_unit` and `get_unit` with a type argument when the mapping has several primary unit types, and the schema set of search, aggregate, get, expand, list_values and
-  search_options, whose JSON Schemas inline an enum only for at most 20 values) and the answers to their calls (a search answer within 8,000 tokens), and `repair` the repair
+  search_options, whose JSON Schemas inline an enum only for at most 20 values; the preset a surface offers is the four measured tools beside the schema set's search, aggregate and list_values) and the answers to their calls (a search answer within 8,000 tokens; a tool resolves an id loosely: a bare pointer in a document set when exactly one document has a node there, for the schema get and expand too, a node that is not a unit to the unit that holds it for the measured tools and expand_ref, `#` or `<document>#` to the rest unit, and a miss lists the ids the text search returns for the string sent), and `repair` the repair
   parser, P3's five-step reading of a reply with the caller's key; `saved_build` the saved build, which `Retriever.save(path)` writes and
   `Class.load(path)` reads without building: one zip, stored without compression, of plain parts (JSON, text, `.npy`, SQLite bytes; never a
-  pickle, so a load runs no code of the file). The parts, by name: `manifest.json` (format version 1, the `jsonrag` version, the sha256 of the
-  class's mapping and of its metaschema, both computed at save, the embedder's model and revision, each document's name and the sha256 of its
+  pickle, so a load runs no code of the file). The parts, by name: `manifest.json` (format version 4, the `jsonrag` version, the ranking the build was made with, which a load that names none takes, the sha256 of the
+  class's mapping and of its metaschema, both computed at save, the embedder's model and revision (none for a `lexical` build, which holds no vectors and loads only with `ranking="lexical"`, any other ranking being refused before an embedder is loaded), each document's name and the sha256 of its
   source, every other part's name and sha256, and the build's arguments: strict, the approved fixes and the byte, depth, alias and unit
   limits); `card.txt` (the retriever's document card); `diagnostics.json` (the skipped documents and each document's diagnostics in build
   order); `views.json` (the view texts of every primary unit, one list per unit, in the set's order) and `vectors.npy` (their normalised
@@ -93,10 +93,10 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   `jsonrag` version (any change below 1.0), mapping hash, metaschema hash, or embedder model or revision is not the loading side's, and
   refuses, naming the part, one with a missing or unreadable part or a part whose sha256 is not the manifest's (`SavedBuildRefused`). A save
   writes beside the target under a temporary name and renames, and refuses a target that exists and an embedder that declares no model or no revision; `openapi_retrievers` the three
-  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5,
+  generated OpenAPI classes beside their manifest `openapi_retrievers.json`, `known_retrievers` the classes of CycloneDX 1.5, FHIR R4,
   Kubernetes CRD v1, Postman 2.1 and SARIF 2.1.0 beside theirs, and `mappings/` the three
-  hand-written OpenAPI mappings and the four derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
-  data contract; `integrations/langchain` the LangChain tools of a built retriever (`retriever_tools`, one per tool spec, with the arguments passed to `call_tool` as the model sent them), `DocumentRetriever` and `RetrieverMiddleware`, which turns a built retriever into an agent for LangChain's `create_agent` (it puts the Context in the latest human message for each model call only, answers at most `tool_call_limit` calls of the retriever's tools per user turn, and reads a final reply with the repair parser when given a reply key); one lock per retriever (`get_retriever_lock`) serialises the integration's calls of `retrieve` and `call_tool`. Installed with the extra `jsonrag[langchain]`. `integrations/mcp` serves one retriever to an MCP client over stdio (`python -m jsonrag.integrations.mcp <Class> <document or saved build>`, through the SDK's low-level server): the class is a bare name among the exported and the four bundled classes, or `module:Class`; a zip that holds a manifest is loaded and anything else is built, after one line on stderr; it offers `retrieve` (a query and nothing else) and the measured tools, with the schema set under `--schema-tools`, each with its spec's schema, and serialises its calls with one lock. Installed with the extra `jsonrag[mcp]`.
+  hand-written OpenAPI mappings and the five derived and completed ones (Postman, CycloneDX, SARIF, Kubernetes CRD, FHIR R4), whose hand edits `docs/ADAPTERS.md` lists; `schemas/` the exported JSON Schema of each
+  data contract; `integrations/langchain` the LangChain tools of a built retriever (`retriever_tools`, one per tool spec, with the arguments passed to `call_tool` as the model sent them), `DocumentRetriever` and `RetrieverMiddleware`, which turns a built retriever into an agent for LangChain's `create_agent` (it puts the Context in the latest human message for each model call only, answers at most `tool_call_limit` calls of the retriever's tools per user turn, and reads a final reply with the repair parser when given a reply key); one lock per retriever (`get_retriever_lock`) serialises the integration's calls of `retrieve` and `call_tool`. Installed with the extra `jsonrag[langchain]`. `integrations/mcp` serves one retriever to an MCP client over stdio (`python -m jsonrag.integrations.mcp <Class> <document or saved build>`, with `--ranking hybrid|dense|lexical`, through the SDK's low-level server): the class is a bare name among the exported and the five bundled classes, or `module:Class`; a zip that holds a manifest is loaded and anything else is built, after one line on stderr; it offers `retrieve` (a query and nothing else) and the measured tools, with the schema set under `--schema-tools`, each with its spec's schema, and serialises its calls with one lock. Installed with the extra `jsonrag[mcp]`.
 - `eval/src/jsonrag_eval/`: the evaluation package. `contracts` holds the
   run manifest contract; `runs` decides whether a run may record (clean
   tree, HEAD reachable from `development`, no frozen-tier contract, and no
@@ -131,8 +131,21 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   (right, wrong, refused, not translated, not expressed with a reason of one of three kinds); a `--max-units` for a second
   run; a gold from the raw resources beside the benchmark's own answer; a stub embedder, no model);
   `fhir_agent` the one-command agent run over the same mapping (a fixed sample
-  file, a spend limit, the key from the environment only); `schemas/` the
-  manifest's exported JSON Schema.
+  file, a spend limit, the key from the environment only); `unseen_formats` the final comparison's unseen
+  format (GeoJSON: the pinned sources in `eval/corpus/unseen_sources.lock.json`, which `eval/corpus/fetch_unseen.py` downloads
+  and sha256-checks into the gitignored `eval/corpus/data/unseen/`, and each format's out-of-the-box result, the derive command's mapping
+  and a build per document, or the failure and its message, no mapping edited); `question_gold` the gold scripts
+  (field pointers and answers, or the one unit's pointer, from JSONPath recipes, and the check over every key and value that a key is absent or
+  null); `computed_gold` the gold of the computed-answer questions for SBOM, SARIF and CRD documents (a copy of
+  `tests/retriever/computed_answer_gold.py`, computed from the raw files without the product) and `scripted_export` those
+  questions as candidate rows, with the documents they are asked of written under the corpus data directory;
+  `question_sets` the final comparison's question records (the five kinds, the stored, scripted and
+  FHIR-AgentBench sources as candidates, the drop of what no script confirms, the 70/30 split by kind with the held-out
+  share rounded up, the per-kind minimums); `question_writing` the writer briefs and the
+  one paid path, DeepSeek V4.1 Flash on its pinned provider for restricted documents, behind an injected client;
+  `question_drafts` the loader of the hand-written open-data question drafts in `eval/questions/drafts/` (one JSON-line
+  file per format, kind and document: a question, an operation and JSONPaths, never the answer, which the gold scripts
+  compute), as candidates the build confirms or drops; the retrieval sweep of the final comparison: `sweep_chunkers` the four standard chunkers (fixed windows, LangChain's recursive JSON splitter, `path: value` lines, LlamaIndex's JSON node parser, each piece with the pointers it covers), `sweep_rungs` the standard, recipe and full-jsonrag rungs (pools ranked by keyword, embedding and hybrid, context assembled to k pieces or a token budget), `sweep_scoring` the every-field and fraction score (a unit gold arrives when a piece covers a pointer at or under its unit), `sweep` the grid over rung, chunker, size, ranking, budget and top-k, `sweep_choice` the best standard pipeline per format on the tuning rows at 8,000 tokens and the most-formats winner for the unseen formats, `sweep_embedding` where each data class is embedded (open data to a Kaggle GPU fill, restricted data on this machine, never Kaggle) and the text-embedding-3-large check behind a spend projection against the cap, and `sweep_run` the command line over the question records (tune, held-out run under a label, embedder check; nothing is written under `results/` by the build); the end-to-end slice of the final comparison: `slice_reply` the reply form (a structured answer field and one sentence), the script grade that reads the field as the repair parser does, and the judge's prompt and verdict reader, `slice_agent` the tool-call loop (15 calls, a last turn without tools, the window outcomes), jsonrag's measured tools and the jq agent's read-only tools over a pretty-printed copy with each output cut at 4,000 tokens, `slice_arms` the five arms' setups (best standard pipeline, jsonrag context, whole document, jsonrag context plus tools, jq agent), `slice_stub` a scripted model for the dry run and the tests, and `query_card_check` the free check of the query-aware card on the tuning set (the shares of counting and listing questions whose gold the block holds and of questions whose gold part it pushes out, against 30% and 2%), `slice_run` the command line (dry run, held-out run, Stripe bonus) with the stored rows, the seeded draw, the spend guard that pauses before the call that would pass the cap or on a reply from an unpinned provider, and the projection written beside the cap; the written results of the final comparison: `report_tables` the figures from the stored rows (right-answer rates over all of a cell's questions with "ran out of window", "does not fit the window" and "not built" as segments of their own, the headline over the questions where structure matters and the formats left off the README chart, every cell where a rival matched or beat full jsonrag in the slice and in the sweep, the script-and-judge agreement, the cost of pasting a document that does not fit), `report_charts` the grouped bar chart and the accuracy-against-tokens scatter as hand-written SVG, `report_pages` the README block (chart and table, each linking to the report), the summary page and its row in the experiments index, and `report_write` the report and the command line that writes it from the held-out rows (it refuses a tuning row, and is run only at the attended run); run 1 of the final comparison (fix jsonrag, then measure again): `rerun_product` the product's run-time settings and the seven-tool preset as run 1 reads them (the 64-cell grid of ranking, fusion weight, result cap, whole document and rest-of-document unit, and the retriever options a cell passes), `rerun_sweep` the free tuning sweep (the standard default and k until full, both choices, check 1, each side's recall at 5 and 10, the first gold piece's rank taken over the ranking of the units before the cap or the budget cuts it, on both sides), `rerun_columns` the seven columns' setups (standard default and tuned, jsonrag default and tuned, jsonrag tuned with tools under the incomplete-parts frame, the jq agent, the whole document), `rerun_run` the command line (the fills first, which embed every text the tuning grid can ask for, open data and FHIR under its ODbL notice on a Kaggle GPU and the other restricted workloads on this machine; then one `run` command that tunes on this machine from the filled cache, checks 1, and with no stop goes through the dry run (FHIR patients within the 7.5 MB limit) and check 2, the seeded held-out sample, run 0's reusable rows graded again, and the keycloak bonus under the USD 6.00 cap, stopping before the next paid call only when a check fails, the cap would be passed or a pause rule fires), and `rerun_report` the three-way report (all questions, run 0's drawn, never drawn) with the win rule and the README block and summary page written only on a win; `schemas/` the manifest's exported JSON Schema.
 - `experiments/phase_1/P1-retrieval/`: the P1-retrieval card's research
   code, a uv workspace member (distribution `p1-retrieval`, package
   `p1_retrieval`) that imports the product's provisional contracts and is
@@ -394,11 +407,12 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   `langchain-google-genai` installed it also runs that package's conversion of each tool, with no key and no call, and
   prints what the conversion removed or changed.
 - `tests/`: the pytest suite for both packages.
-- `docs/research/jsonrag/`: the survey and reference design
-  (`paper.md`), the library matrix, the claim ledger and the experiment
-  plan (`experiments.md`), and `core-benchmark.md`, the benchmark script's latest measured report.
-- `eval/corpus/`: pinned sources (`sources.lock.json`), the
-  fetch, build and verify scripts, `SHA256SUMS`, and the annotations
+- `docs/research/jsonrag/`: the technical report (`paper.md`), the survey and reference design of 2026-11-07
+  (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment
+  plan (`experiments.md`), the matrix and claim ledger with a dated re-check appended, the plan with a status header and status lines, `core-benchmark.md`, the benchmark
+  script's report of 2026-12-02, and `measurements.md`, the re-measurement of 2026-12-06.
+- `eval/corpus/`: pinned sources (`sources.lock.json`, and `unseen_sources.lock.json` for the unseen format), the
+  fetch, build and verify scripts (`fetch_unseen.py` for the unseen formats), `SHA256SUMS`, and the annotations
   written for this work (queries, gold labels, fixtures; CC BY 4.0,
   third-party notices in `annotations/NOTICE`). The built
   corpus goes to `eval/corpus/data/`, which is gitignored.
@@ -416,7 +430,7 @@ groups the matches of every argument by unit and writes each hit as a pruned tre
   build, the MCP server, the demo scripts).
 - `LICENSE` (the MIT text), `NOTICE` (what each licence covers and the third-party notices), `LICENSES/` (the
   text of each licence used) and `REUSE.toml`, which assigns one licence to each directory by path (MIT for code,
-  CC BY 4.0 for annotations, results, docs and the README, and the four paper drafts and the three phase 0
+  CC BY 4.0 for annotations, results, docs and the README, and the five paper drafts and the three phase 0
   `card.md` files all rights reserved); no file carries a header.
   `tests/docs/test_repository_licences.py` checks them.
 
@@ -432,7 +446,7 @@ Face download on first use) and reads and writes the shared embedding
 cache (`~/.cache/jsonrag/embeddings` by default). The
 evaluation package imports the product's contracts. Other entry points
 are the schema export script, the benchmark script, the corpus scripts
-`eval/corpus/fetch.py`, `build.py` and `verify.py`, run with `uv run`
+`eval/corpus/fetch.py`, `build.py`, `verify.py` and `fetch_unseen.py`, run with `uv run`
 (each declares its dependencies inline), and each experiment's
 harness, whose commands are in its `harness/README.md`. The GPU cache
 filler drives the Kaggle CLI through `uvx`, with `KAGGLE_API_TOKEN` taken
@@ -526,4 +540,7 @@ Terms are defined once, in `docs/CONTEXT.md`.
   stalling the scheduler; the cap, not the slot count, bounds the workers.
 - After changing a data contract: `uv run scripts/export_schemas.py`
   and commit the schemas with the change.
-- No CI pipeline yet.
+- CI: one GitHub Actions workflow, `.github/workflows/pages.yml`, which
+  publishes `site/` to GitHub Pages, as it is and with no build step, on a
+  push to `main` that touches `site/` or the workflow, or by hand. It runs
+  no tests; the commit gate and `ship` are the only checks before a merge.

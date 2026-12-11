@@ -102,7 +102,7 @@ def test_absent_filter_value_is_answered_with_the_five_closest(depot, key):
 def test_refusal_is_the_words_of_the_method(depot, name, arguments, error, named):
     with pytest.raises(error, match=named) as refusal:
         getattr(depot, name)(**arguments)
-    assert tuple(depot.call_tool(name, arguments)) == (str(refusal.value), True)
+    assert tuple(depot.call_tool(name, arguments, schema=True)) == (str(refusal.value), True)
 
 
 @pytest.mark.parametrize(
@@ -157,7 +157,7 @@ def test_search_that_matches_nothing_is_not_an_error(depot, arguments):
     ],
 )
 def test_get_and_expand_answer_with_the_references_followed(depot, name, arguments, reaches_the_bolt):
-    text, is_error = depot.call_tool(name, arguments)
+    text, is_error = depot.call_tool(name, arguments, schema=True)
     assert ("part" in text, "A galvanised bolt" in text, is_error) == (True, reaches_the_bolt, False)
 
 
@@ -183,7 +183,8 @@ def test_call_that_cannot_be_read_is_an_error(depot, name, arguments):
 @pytest.mark.parametrize(
     ("name", "arguments", "flags"),
     [
-        pytest.param("list_values", {"key": "x-kind"}, {"schema": False}, id="schema-set-left-out"),
+        # The preset offers search, aggregate and list_values without the schema flag; search_options it does not.
+        pytest.param("search_options", {}, {"schema": False}, id="schema-set-left-out"),
         pytest.param("search_text", {"query": "parcel"}, {"measured": False}, id="measured-set-left-out"),
         pytest.param("drop_parcels", {}, {}, id="unknown-tool"),
     ],

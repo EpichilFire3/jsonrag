@@ -75,7 +75,15 @@ def names(message, word):
 
 
 def test_file_of_another_format_version_is_refused_naming_the_format(saved, copy, refuse):
-    assert names(refuse(change_manifest(saved, copy, format_version=2)), "format")
+    assert names(refuse(change_manifest(saved, copy, format_version=1)), "format")
+
+
+def test_build_saved_at_format_version_3_is_refused_naming_the_format(saved, copy, refuse):
+    # Ticket #192 criterion 1: a saved build written before #182 (format version 3) is refused with the format-version
+    # message. The arrangement: the copy carries format version 3 and the build saved now does not.
+    old = change_manifest(saved, copy, format_version=3)
+    assert (read_manifest(old)["format_version"], read_manifest(saved)["format_version"] != 3) == (3, True)
+    assert names(refuse(old), "format")
 
 
 def test_file_of_another_jsonrag_version_is_refused_naming_it(saved, copy, refuse):

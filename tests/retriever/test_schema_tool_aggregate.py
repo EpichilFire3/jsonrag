@@ -19,6 +19,7 @@ AGGREGATE_ARGUMENTS = {
     "within",
     "value",
     "group",
+    "group_by",
     "percentiles",
 }
 
@@ -29,7 +30,7 @@ def pets(change_document):
 
 
 def find_schema_tool(retriever, name):
-    (spec,) = [spec for spec in retriever.tool_specs(measured=False).schema if spec.name == name]
+    (spec,) = [spec for spec in retriever.tool_specs(measured=False, schema=True).schema if spec.name == name]
     return spec
 
 
@@ -42,5 +43,5 @@ def test_schema_search_tool_takes_the_link_arguments(pets):
 
 
 def test_aggregate_tool_refusal_is_an_error_answer():
-    answer = build_sbom().call_tool("aggregate", {"percentiles": [50]}, measured=False)
+    answer = build_sbom().call_tool("aggregate", {"percentiles": [50]}, measured=False, schema=True)
     assert (answer.is_error, "percentile" in answer.text) == (True, True)

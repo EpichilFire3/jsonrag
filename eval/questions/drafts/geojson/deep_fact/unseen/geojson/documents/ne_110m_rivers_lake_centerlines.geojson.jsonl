@@ -1,0 +1,22 @@
+{"text": "What is the French name of the Brahmaputra feature?", "op": "value", "paths": ["$.features[0].properties.name_fr"]}
+{"text": "What is the German name of the first river?", "op": "value", "paths": ["$.features[0].properties.name_de"]}
+{"text": "What is the Wikidata id of the first feature?", "op": "value", "paths": ["$.features[0].properties.wikidataid"]}
+{"text": "At which zoom level does the first river appear?", "op": "value", "paths": ["$.features[0].properties.min_zoom"]}
+{"text": "What is the scale rank of the first river?", "op": "value", "paths": ["$.features[0].properties.scalerank"]}
+{"text": "What class of feature is the first one?", "op": "value", "paths": ["$.features[0].properties.featurecla"]}
+{"text": "What is the French name of the Mekong?", "op": "value", "paths": ["$.features[1].properties.name_fr"]}
+{"text": "What is the minimum label zoom of the Mekong?", "op": "value", "paths": ["$.features[1].properties.min_label"]}
+{"text": "What is the type of geometry of the first river?", "op": "value", "paths": ["$.features[0].geometry.type"]}
+{"text": "What type of GeoJSON object is the whole document?", "op": "value", "paths": ["$.type"]}
+{"text": "What is the layer name of the document?", "op": "value", "paths": ["$.name"]}
+{"text": "Which coordinate reference system does the document name?", "op": "value", "paths": ["$.crs.properties.name"]}
+{"text": "Which feature is the Mekong river, and what is its Wikidata id?", "op": "value", "paths": ["$.features[?@.properties.name == 'Mekong'].properties.wikidataid"]}
+{"text": "What is the Wikidata id of the Brahmaputra feature?", "op": "value", "paths": ["$.features[?@.properties.name == 'Brahmaputra'].properties.wikidataid"]}
+{"text": "Which feature is the river Ob, and what is its feature class?", "op": "value", "paths": ["$.features[?@.properties.name == 'Ob'].properties.featurecla"]}
+{"text": "Which feature describes the Peace river, and what is its scale rank?", "op": "value", "paths": ["$.features[?@.properties.name == 'Peace'].properties.scalerank"]}
+{"text": "Which feature holds the Donau, and what is its English name?", "op": "value", "paths": ["$.features[?@.properties.name == 'Donau'].properties.name_en"]}
+{"text": "Which feature holds the Paraná, and what is its geometry type?", "op": "value", "paths": ["$.features[?@.properties.name == 'Paraná'].geometry.type"]}
+{"text": "What is the name of the seventh feature in the collection?", "op": "value", "paths": ["$.features[6].properties.name"]}
+{"text": "What is the name of the eighth feature in the collection?", "op": "value", "paths": ["$.features[7].properties.name"]}
+{"text": "What is the name of the ninth feature in the collection?", "op": "value", "paths": ["$.features[8].properties.name"]}
+{"text": "Which feature is the last one in the collection, and what is it called?", "op": "value", "paths": ["$.features[12].properties.name"]}

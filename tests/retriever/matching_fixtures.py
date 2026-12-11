@@ -33,10 +33,45 @@ from p3_agent.tools import OperationIndex
 O200K_BASE = tiktoken.get_encoding("o200k_base")
 HEADING = re.compile(r"^[A-Z]+ (/\S+)$", re.MULTILINE)
 QUERY = "Which call reports on the grounds"
+# The lexical ranking as the slow-embed warning and the refusals name it, ranking="lexical", in either quote.
+LEXICAL = re.compile(r"""ranking=["']lexical["']""")
 
 
 def count(text):
     return len(O200K_BASE.encode_ordinary(text))
+
+
+# Spec Behaviour 5: a list of two or more items carries `# N items` right after its opening, before its first item. The
+# comment is read with whatever white space comes before it, and with the line break that ends it (a `#` comment runs
+# to the end of its line), so the text left is the one written without the comment.
+LIST_LENGTH = re.compile(r"(?<=\[)\s*# (\d+) items[ \t]*\n?")
+
+
+def leave_out_list_lengths(text):
+    """The text with every `# N items` comment that follows a list's opening left out."""
+    return LIST_LENGTH.sub("", text)
+
+
+def list_list_lengths(text):
+    """The N of every `# N items` comment that follows a list's opening, in the order written."""
+    return [int(length) for length in LIST_LENGTH.findall(text)]
+
+
+def read_render(text, original_text, unit_id):
+    """A product render or stub read against the experiment's text for it (spec Behaviour 1).
+
+    The header line carries the unit's id, and where on the line is not fixed: the pair is whether the header begins
+    with the experiment's header and holds the id, and the lines after the header with list lengths left out. For a
+    one-line stub the header is the whole stub.
+    """
+    header, _, _body = original_text.partition("\n")
+    first, _, rest = text.partition("\n")
+    return (first.startswith(header) and unit_id in first, leave_out_list_lengths(rest))
+
+
+def expect_render(original_text):
+    """What read_render gives for a render that is the experiment's text with the id in its header."""
+    return (True, original_text.partition("\n")[2])
 
 
 def hello(words):

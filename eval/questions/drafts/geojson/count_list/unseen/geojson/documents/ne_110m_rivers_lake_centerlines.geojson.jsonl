@@ -1,0 +1,11 @@
+{"text": "How many features does the collection hold?", "op": "count", "paths": ["$.features[*]"]}
+{"text": "How many features are drawn as LineStrings?", "op": "count", "paths": ["$.features[?@.geometry.type == 'LineString']"]}
+{"text": "How many features are drawn as MultiLineStrings?", "op": "count", "paths": ["$.features[?@.geometry.type == 'MultiLineString']"]}
+{"text": "How many features are rivers?", "op": "count", "paths": ["$.features[?@.properties.featurecla == 'River']"]}
+{"text": "How many features are lake centerlines?", "op": "count", "paths": ["$.features[?@.properties.featurecla == 'Lake Centerline']"]}
+{"text": "How many features have a scale rank of 2?", "op": "count", "paths": ["$.features[?@.properties.scalerank == 2]"]}
+{"text": "How many numbers make up the bounding box?", "op": "count", "paths": ["$.bbox[*]"]}
+{"text": "Which names do the features have?", "op": "list", "paths": ["$.features[*].properties.name"]}
+{"text": "How many features appear before zoom level 3?", "op": "count", "paths": ["$.features[?@.properties.min_zoom < 3]"]}
+{"text": "How many features have a label zoom of at most 4?", "op": "count", "paths": ["$.features[?@.properties.min_label <= 4]"]}
+{"text": "How many features carry a Wikidata id?", "op": "count", "paths": ["$.features[*].properties.wikidataid"]}

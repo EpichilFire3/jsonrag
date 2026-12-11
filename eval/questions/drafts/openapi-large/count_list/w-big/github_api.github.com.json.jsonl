@@ -1,0 +1,18 @@
+{"text": "How many paths does the GitHub REST API describe?", "op": "count", "paths": ["$.paths[*]"]}
+{"text": "How many operations use the GET method?", "op": "count", "paths": ["$.paths[*].get"]}
+{"text": "How many operations create something with POST?", "op": "count", "paths": ["$.paths[*].post"]}
+{"text": "How many operations use PUT?", "op": "count", "paths": ["$.paths[*].put"]}
+{"text": "How many operations use PATCH?", "op": "count", "paths": ["$.paths[*].patch"]}
+{"text": "How many operations use DELETE?", "op": "count", "paths": ["$.paths[*].delete"]}
+{"text": "How many tags does the API declare?", "op": "count", "paths": ["$.tags[*]"]}
+{"text": "What are the names of the API's tags?", "op": "list", "paths": ["$.tags[*].name"]}
+{"text": "How many schemas are in the components?", "op": "count", "paths": ["$.components.schemas[*]"]}
+{"text": "How many reusable parameters are defined?", "op": "count", "paths": ["$.components.parameters[*]"]}
+{"text": "How many reusable responses are defined?", "op": "count", "paths": ["$.components.responses[*]"]}
+{"text": "How many reusable headers are defined?", "op": "count", "paths": ["$.components.headers[*]"]}
+{"text": "How many operations are tagged actions?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'actions']"]}
+{"text": "How many operations are tagged issues?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'issues']"]}
+{"text": "How many operations are tagged repos?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'repos']"]}
+{"text": "How many servers does the API list?", "op": "count", "paths": ["$.servers[*]"]}
+{"text": "How many operations can respond with 404?", "op": "count", "paths": ["$.paths[*][*].responses['404']"]}
+{"text": "How many operations can respond with 422?", "op": "count", "paths": ["$.paths[*][*].responses['422']"]}

@@ -33,8 +33,8 @@ from statistics import fmean
 
 import numpy as np
 
-from jsonrag import local_embedder
-from jsonrag.context import SMALL_MAX_UNITS, TOP, assemble
+from jsonrag import local_embedder, provisional
+from jsonrag.context import assemble
 from jsonrag.contracts import Hit, Segment
 from jsonrag.embedding_cache import FileEmbeddingCache
 from jsonrag.loader import load
@@ -52,6 +52,7 @@ from p1_retrieval.retrievers import Bm25Retriever, tokenize_default
 from p1_retrieval.run import is_decisive
 from p1_retrieval.texts import UnitText
 
+TOP = 10  # the results of the P1 operating point that the benchmark ranks and counts
 MINUTE = 60
 GIGABYTE = 1024**3
 BUDGETS = (
@@ -107,6 +108,9 @@ class CachedVectorsOnly(Embedder):
         raise MissingVectors(f"{self.model}: the cache at {DEFAULT_CACHE_DIRECTORY} lacks {len(texts)} {mode} texts")
 
 
+DURATION_FORMAT = re.compile(r" in %(\.\d+)?f s$")  # the format of a duration line, before its arguments
+
+
 @dataclass(frozen=True)
 class Phase:
     name: str
@@ -114,13 +118,16 @@ class Phase:
 
 
 class PhaseLog(logging.Handler):
-    """Collects the duration lines a build logs at DEBUG: "<phase> in <seconds> s", the seconds being the last argument."""
+    """Collects the duration lines a build logs at DEBUG: "<phase> in <seconds> s", the seconds being the last argument.
+    Every other record, such as the WARNING and INFO progress of a long embed, is no phase and is left out."""
 
     def __init__(self) -> None:
         super().__init__(logging.DEBUG)
         self.phases: list[Phase] = []
 
     def emit(self, record: logging.LogRecord) -> None:
+        if record.levelno != logging.DEBUG or not DURATION_FORMAT.search(str(record.msg)):
+            return
         assert isinstance(record.args, tuple)
         self.phases.append(Phase(record.getMessage().rsplit(" in ", 1)[0], float(record.args[-1])))
 
@@ -205,7 +212,7 @@ def measure_document(path: Path, corpus: Path) -> Measured:
         eager = {key: result for key, result in renderer.memo.items() if key[1] == "default"}
         retrieval = []
         for query in retrieve_queries:
-            renderer.memo, renderer.stubs = dict(eager), {}
+            renderer.memo, renderer.stub_memo, renderer.unexpanded = dict(eager), {}, {}
             started = time.perf_counter()
             retriever.retrieve(query)
             retrieval.append(time.perf_counter() - started)
@@ -354,13 +361,14 @@ def count_pruned(scope: Scope, ranked: Ranked) -> int:
     unit's own default render is pruned, which is an upper bound (the builder can send such a unit as a stub)."""
     if len(scope.files) == 1:
         (file,) = scope.files
-        pointers = [(scope.operations[position].pointer, value) for position, value in ranked]
         context = assemble(
             scope.renderers[file],
             scope.retrievers[file].card,
-            pointers,
+            [provisional.Ranked(position, value) for position, value in ranked],
+            [operation.pointer for operation in scope.operations],
             None,
-            is_large=len(scope.operations) > SMALL_MAX_UNITS,
+            size=len(scope.operations),
+            cap=TOP,
         )
         return sum(match.is_pruned for match in context.results)
     return sum(

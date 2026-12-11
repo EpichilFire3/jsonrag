@@ -65,7 +65,7 @@ def test_hits_of_a_set_carry_their_document_name(specs):
 
 
 def test_one_ranking_returns_results_from_every_document(specs):
-    retriever = OpenAPI30Retriever(write_three())
+    retriever = OpenAPI30Retriever(write_three(), whole_document=False, rest_unit=False, result_cap=10)
     context = retriever.retrieve("adoption desk")
     # Three primary units in all, so the top 10 holds every one; a pointer without its document would not split.
     assert {pointer.split("#")[0] for match in context.results for pointer in match.pointers} == {
@@ -279,8 +279,12 @@ def test_size_rule_counts_primary_units_over_the_set(specs):
     first = write_document("second.json", describe_second_row())
     stalls = write_document("stalls.json", describe_stalls())
     embedder = OrderEmbedder(["/second"])
-    alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
-    together = OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense").retrieve(QUERY).results[0]
+    # A numeric cap leaves the division to the size rule (spec Behaviour 2); the whole document and the rest unit are off.
+    ranked = {"whole_document": False, "rest_unit": False, "result_cap": 10}
+    alone = OpenAPI30Retriever(first, embedder=embedder, ranking="dense", **ranked).retrieve(QUERY).results[0]
+    together = (
+        OpenAPI30Retriever([first, stalls], embedder=embedder, ranking="dense", **ranked).retrieve(QUERY).results[0]
+    )
     # The size rule counts 120 primary units over the set, not the 60 of either document. Under the rule for few units
     # the top result keeps its whole render (1,000 tokens of reference); under the rule for many units it gets an equal
     # share of the 8,000-token list (800 tokens), so the 1,000-token reference is not shown whole. How a reference cut
@@ -327,7 +331,11 @@ def test_reference_left_closed_by_get_names_its_document_and_is_taken_back(specs
     result = retriever.get("specs/folders.json#/paths/~1folders/get")
     marker = "specs/folders.json#/components/schemas/Record"
     # A reference of a set's result is `<document>#<pointer>`, as a call that takes a pointer takes it.
-    assert (result.stubs, marker in result.text, give_back(retriever, marker)) == ((marker,), True, (marker, False))
+    assert (result.closed_references, marker in result.text, give_back(retriever, marker)) == (
+        (marker,),
+        True,
+        (marker, False),
+    )
 
 
 def test_reference_omitted_by_expand_names_its_document_and_is_taken_back(specs):
@@ -336,7 +344,7 @@ def test_reference_omitted_by_expand_names_its_document_and_is_taken_back(specs)
     result = retriever.expand("specs/chain.json#/components/schemas/Crate")
     marker = "specs/chain.json#/components/schemas/Tag"
     omitted = result.value["properties"]["box"]["properties"]["tag"]["$omitted"]
-    assert (omitted, result.stubs, marker in result.text, give_back(retriever, marker)) == (
+    assert (omitted, result.closed_references, marker in result.text, give_back(retriever, marker)) == (
         marker,
         (marker,),
         True,
@@ -363,11 +371,26 @@ def test_reference_of_a_search_hit_names_its_document_and_is_taken_back(specs):
     )
 
 
-def test_reference_with_no_document_name_is_refused_with_the_form_by_get_and_by_expand_ref(specs):
+def test_get_method_refuses_a_bare_pointer_and_get_and_expand_ref_tools_resolve_a_single_documents_and_miss_a_shared(
+    specs,
+):
     documents = [write_document("chain.json", describe_crate_chain()), write_document("stalls.json", describe_stalls())]
     retriever = OpenAPI30Retriever(documents)
     bare = "#/components/schemas/Tag"
+    # The method still refuses a pointer with no document name; a tool resolves it loosely (spec item 10).
     with pytest.raises(ValueError, match=re.escape("<document>#<pointer>")):
         retriever.get(bare)
-    answer = retriever.call_tool("expand_ref", {"pointer": bare}, measured=True, schema=False)
-    assert (answer.is_error, "<document>#<pointer>" in answer.text) == (True, True)
+    # Only chain.json has a node at /components/schemas/Tag; both documents have one at /info/title.
+    shared = "#/info/title"
+    tools = [("get", {"measured": False, "schema": True}), ("expand_ref", {"measured": True, "schema": False})]
+    is_error = {
+        (name, pointer): retriever.call_tool(name, {"pointer": pointer}, **flags).is_error
+        for name, flags in tools
+        for pointer in (bare, shared)
+    }
+    assert is_error == {
+        ("get", bare): False,
+        ("get", shared): True,
+        ("expand_ref", bare): False,
+        ("expand_ref", shared): True,
+    }

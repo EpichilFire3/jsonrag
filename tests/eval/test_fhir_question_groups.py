@@ -13,7 +13,7 @@ import json
 import pytest
 
 from jsonrag.mapping import Mapping
-from jsonrag_eval.fhir_transfer import PROFILES, Present, Question, run
+from jsonrag_eval.fhir_transfer import PROFILES, NotScripted, Present, Question, classify, run
 from jsonrag_eval.scripted_questions import make_class
 
 STRING = {"type": "string"}
@@ -175,3 +175,11 @@ def test_question_that_is_not_expressed_stays_so_for_a_refused_patient(run_quest
 
 def test_not_expressed_question_names_the_record_that_is_not_in_the_document(run_questions):
     assert "location" in run_questions([CAREUNIT])["careunit"]["reason"].lower()
+
+
+def test_question_over_a_table_with_no_plan_is_not_translated_rather_than_an_error():
+    present = Present(frozenset({"Location"}), frozenset({PATIENT}))
+    question = ask("moves", "transfers", "When did patient {patient_id} last move to a ward?", (), "2130-01-01")
+
+    with pytest.raises(NotScripted, match="transfers table"):
+        classify(question, present)

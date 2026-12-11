@@ -11,7 +11,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 from jsonpath_rfc9535 import JSONPathNode
 from pydantic import JsonValue
@@ -40,7 +40,7 @@ from jsonrag.mapping import (
     Naming,
     UnitName,
 )
-from jsonrag.pointers import escape, follow_references, is_within, resolve, unescape
+from jsonrag.pointers import escape, follow_references, is_within, read_pointer, resolve, unescape
 from jsonrag.schema_fields import list_field_units
 from jsonrag.tokens import count_tokens, cut_tokens
 
@@ -386,7 +386,7 @@ class _Build:
             else:
                 self.diagnose("ref.out_of_root", "warning", ref.site, f"{ref.reference} names another file, never read")
             return None
-        pointer = unquote(fragment)
+        pointer = read_pointer(f"#{fragment}")
         try:
             resolve(self.document, pointer)
         except LookupError:

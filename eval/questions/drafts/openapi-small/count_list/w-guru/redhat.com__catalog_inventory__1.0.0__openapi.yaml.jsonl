@@ -1,0 +1,20 @@
+{"text": "How many paths does the Catalog Inventory API define?", "op": "count", "paths": ["$.paths[*]"]}
+{"text": "How many operations in the API use the GET method?", "op": "count", "paths": ["$.paths[*].get"]}
+{"text": "How many operations use the POST method?", "op": "count", "paths": ["$.paths[*].post"]}
+{"text": "How many operations use the PATCH method?", "op": "count", "paths": ["$.paths[*].patch"]}
+{"text": "How many schemas does the components section declare?", "op": "count", "paths": ["$.components.schemas[*]"]}
+{"text": "How many reusable parameters does the components section declare?", "op": "count", "paths": ["$.components.parameters[*]"]}
+{"text": "How many servers does the API list?", "op": "count", "paths": ["$.servers[*]"]}
+{"text": "How many parameters does the operation that lists tasks accept?", "op": "count", "paths": ["$.paths['/tasks'].get.parameters[*]"]}
+{"text": "How many fields does a ServiceInstance have?", "op": "count", "paths": ["$.components.schemas.ServiceInstance.properties[*]"]}
+{"text": "How many fields does a Task have?", "op": "count", "paths": ["$.components.schemas.Task.properties[*]"]}
+{"text": "How many fields does a Source have?", "op": "count", "paths": ["$.components.schemas.Source.properties[*]"]}
+{"text": "How many operations can answer with a 404 status?", "op": "count", "paths": ["$.paths[*][*].responses['404']"]}
+{"text": "How many operations are tagged ServiceOffering?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'ServiceOffering']"]}
+{"text": "How many operations are tagged Source?", "op": "count", "paths": ["$.paths[*][*].tags[?@ == 'Source']"]}
+{"text": "Which operation ids belong to the POST operations?", "op": "list", "paths": ["$.paths[*].post.operationId"]}
+{"text": "Which operation ids belong to the PATCH operations?", "op": "list", "paths": ["$.paths[*].patch.operationId"]}
+{"text": "How many response codes does the operation that updates a task define?", "op": "count", "paths": ["$.paths['/tasks/{id}'].patch.responses[*]"]}
+{"text": "How many operations take a request body?", "op": "count", "paths": ["$.paths[*][*].requestBody"]}
+{"text": "How many operations can answer with a 204 status?", "op": "count", "paths": ["$.paths[*][*].responses['204']"]}
+{"text": "What type of security does the API declare?", "op": "list", "paths": ["$.components.securitySchemes[*].type"]}
