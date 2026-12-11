@@ -29,7 +29,7 @@ from test_rerun_paid_run import arrange
 
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.protocols import Embedder
-from jsonrag_eval import rerun_run
+from jsonrag_eval import rerun_run, slice_run
 from jsonrag_eval.question_gold import BenchmarkGold
 from jsonrag_eval.question_sets import QuestionRecords
 from jsonrag_eval.rerun_run import main, require_fills, run_texts
@@ -153,7 +153,7 @@ def test_fhir_patient_over_the_sample_limit_lists_no_text(grid, monkeypatch):
     sweeper, _, _ = grid
     # The arrangement: within the limit the patient's texts are listed.
     assert listed_texts(sweeper, [PATIENT_QUESTION]) != []
-    monkeypatch.setattr(rerun_run, "FHIR_LIMIT_BYTES", 0)
+    monkeypatch.setattr(slice_run, "FHIR_LIMIT_BYTES", 0)
     assert (listed_texts(sweeper, [PATIENT_QUESTION]), listed_texts(sweeper, [CERT_QUESTION]) != []) == ([], True)
 
 
