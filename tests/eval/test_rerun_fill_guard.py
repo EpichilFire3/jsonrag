@@ -88,10 +88,6 @@ def missing_texts(embedder, cache, texts):
     return [text for text, vector in zip(texts, vectors, strict=True) if vector is None]
 
 
-def fill_cache(embedder, cache, texts):
-    embed_restricted(embedder, FileEmbeddingCache(cache), texts)
-
-
 def names(message, fills):
     return any(fill in message for fill in fills)
 
@@ -118,7 +114,7 @@ def test_tuning_over_an_empty_cache_stops_naming_the_fill_of_the_texts_data_clas
 
 def test_tuning_whose_cache_lacks_only_restricted_texts_stops_naming_embed_local(grid, hash_embedder):
     sweeper, recording, cache = grid
-    fill_cache(hash_embedder, cache, listed_texts(sweeper, [CERT_QUESTION, PATIENT_QUESTION]))
+    embed_restricted(hash_embedder, FileEmbeddingCache(cache), listed_texts(sweeper, [CERT_QUESTION, PATIENT_QUESTION]))
     questions = (CERT_QUESTION, PATIENT_QUESTION, PAYMENTS_QUESTION)
     # The arrangement: the open and FHIR texts are cached and some of the restricted workload's are not.
     assert missing_texts(recording, cache, listed_texts(sweeper, [CERT_QUESTION, PATIENT_QUESTION])) == []
@@ -132,7 +128,7 @@ def test_tuning_whose_cache_lacks_only_restricted_texts_stops_naming_embed_local
 def test_tuning_with_every_grid_text_cached_goes_on_without_embedding(grid, hash_embedder):
     sweeper, recording, cache = grid
     questions = (CERT_QUESTION, PATIENT_QUESTION, PAYMENTS_QUESTION)
-    fill_cache(hash_embedder, cache, listed_texts(sweeper, questions))
+    embed_restricted(hash_embedder, FileEmbeddingCache(cache), listed_texts(sweeper, questions))
     # The arrangement: every text the grid lists is cached.
     assert missing_texts(recording, cache, listed_texts(sweeper, questions)) == []
     require_fills(sweeper, QuestionRecords(seed=7, questions=questions, dropped=()), recording, cache)
