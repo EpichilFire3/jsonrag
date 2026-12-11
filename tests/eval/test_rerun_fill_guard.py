@@ -29,7 +29,8 @@ from test_rerun_paid_run import arrange
 
 from jsonrag.embedding_cache import FileEmbeddingCache, make_cache_key
 from jsonrag.protocols import Embedder
-from jsonrag_eval import rerun_run
+from jsonrag_eval import rerun_run, slice_run
+from jsonrag_eval.question_gold import BenchmarkGold
 from jsonrag_eval.question_sets import QuestionRecords
 from jsonrag_eval.rerun_run import main, require_fills, run_texts
 from jsonrag_eval.sweep_embedding import embed_restricted
@@ -133,6 +134,27 @@ def test_tuning_with_every_grid_text_cached_goes_on_without_embedding(grid, hash
     assert missing_texts(recording, cache, listed_texts(sweeper, questions)) == []
     require_fills(sweeper, QuestionRecords(seed=7, questions=questions, dropped=()), recording, cache)
     assert recording.calls == []
+
+
+def test_tuning_question_without_retrieval_gold_needs_no_cached_text(grid):
+    # Ticket #193: the guard counts only the questions tune scores, those with retrieval gold; FHIR's carry a benchmark
+    # answer and have none.
+    sweeper, recording, cache = grid
+    patient = PATIENT_QUESTION.model_copy(update={"gold": BenchmarkGold(answer="Atorvastatin")})
+    texts = listed_texts(sweeper, [patient])
+    # The arrangement: the question's scope has texts and the cache holds none of them.
+    assert (bool(texts), missing_texts(recording, cache, texts) == texts) == (True, True)
+    require_fills(sweeper, QuestionRecords(seed=7, questions=(patient,), dropped=()), recording, cache)
+    assert recording.calls == []
+
+
+def test_fhir_patient_over_the_sample_limit_lists_no_text(grid, monkeypatch):
+    # Ticket #193: a FHIR patient over slice_run's FHIR_LIMIT_BYTES is never drawn, so run_texts leaves it out.
+    sweeper, _, _ = grid
+    # The arrangement: within the limit the patient's texts are listed.
+    assert listed_texts(sweeper, [PATIENT_QUESTION]) != []
+    monkeypatch.setattr(slice_run, "FHIR_LIMIT_BYTES", 0)
+    assert (listed_texts(sweeper, [PATIENT_QUESTION]), listed_texts(sweeper, [CERT_QUESTION]) != []) == ([], True)
 
 
 @pytest.fixture

@@ -99,6 +99,7 @@ from jsonrag_eval.sweep_run import (
     write_rows,
 )
 from jsonrag_eval.sweep_rungs import RungUnavailable, shared_cache
+from jsonrag_eval.sweep_scoring import score_context
 
 CAP_USD = 6.00
 FILLS = {
@@ -210,7 +211,7 @@ def dry_draw(records: QuestionRecords, sample_size: int, root: Path) -> Draw:
         shares = spread(per_format[fmt], kinds, f"{records.seed}:{fmt}:dry-kinds")
         return {kind: shares[kind] for kind in kinds}
 
-    too_big = over_limit(records, "tuning", root)
+    too_big = over_limit(records.questions, "tuning", root)
     chosen = draw(records, "tuning", quota, DRY_FORMATS, lambda q: q.document not in too_big)
     return chosen.model_copy(update={"left_out": len(too_big)})
 
@@ -285,8 +286,13 @@ def read_tune(directory: Path) -> tuple[Choices, ProductChoices, Check]:
 
 def require_fills(sweeper: Sweeper, records: QuestionRecords, embedder: Embedder, cache: Path) -> None:
     """Stops a tuning that would embed on this machine a text the cache lacks: a missing open or FHIR text is a Kaggle
-    fill's, and a restricted one is `embed-local`'s, so tuning only scores."""
-    questions = [q for q in records.questions if q.split == "tuning" and q.format in FORMATS]
+    fill's, and a restricted one is `embed-local`'s, so tuning only scores. Only the questions `tune` scores count: those
+    with retrieval gold, which FHIR's lack."""
+    questions = [
+        q
+        for q in records.questions
+        if q.split == "tuning" and q.format in FORMATS and score_context(q.gold, []) is not None
+    ]
     vectors = shared_cache(cache)
     lacking: list[str] = []
     for route, texts in run_texts(sweeper, questions).items():
@@ -328,14 +334,19 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion]) -> dict[str,
     """Every text the tuning grid can ask the embedder for, by where it may be embedded: each scope's standard default
     chunks, every standard pipeline cell's pieces, and the product's views with the rest-of-document unit (a lexical build
     embeds nothing; its views are what any ranking embeds, and the setting without the rest unit uses a subset). No
-    choice is needed: the grid is embedded whole, before any scoring."""
+    choice is needed: the grid is embedded whole, before any scoring. A FHIR patient over FHIR_LIMIT_BYTES is never drawn,
+    so its texts are left out."""
     cuts: list[tuple[Chunker, int]] = sorted(
         {(each.chunker, each.size) for each in (STANDARD_DEFAULT, *STANDARD_PIPELINES)}
     )
     found: dict[str, dict[str, None]] = {"open": {}, "odbl": {}, "restricted": {}}
     seen: set[tuple[str, ...]] = set()
     lexical = SHIPPED_SETTING.model_copy(update={"ranking": "lexical", "fusion_weight": None})
+    questions = list(questions)
+    too_big = over_limit(questions, "tuning", sweeper.root) | over_limit(questions, "held_out", sweeper.root)
     for question in questions:
+        if question.document in too_big:
+            continue
         scope = sweeper.scope_of(question)
         if scope in seen:
             continue
