@@ -183,6 +183,10 @@ class Sweeper:
             self._retrievers = {key: each for key, each in self._retrievers.items() if key[0] != dropped}
         del self._scopes[:-KEPT_SCOPES]
 
+    @property
+    def root(self) -> Path:
+        return self._root
+
     def scope_of(self, question: SplitQuestion) -> tuple[str, ...]:
         return tuple(scope_names(question, self._root))
 
