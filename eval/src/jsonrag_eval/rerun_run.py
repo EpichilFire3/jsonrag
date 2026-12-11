@@ -68,7 +68,6 @@ from jsonrag_eval.slice_run import (
     ANSWERING,
     BONUS_WINDOW,
     DEEPSEEK,
-    FHIR_LIMIT_BYTES,
     FORMATS,
     RUN_ZERO_FORMATS,
     WHOLE_DOCUMENT,
@@ -212,7 +211,7 @@ def dry_draw(records: QuestionRecords, sample_size: int, root: Path) -> Draw:
         shares = spread(per_format[fmt], kinds, f"{records.seed}:{fmt}:dry-kinds")
         return {kind: shares[kind] for kind in kinds}
 
-    too_big = over_limit(records, "tuning", root)
+    too_big = over_limit(records.questions, "tuning", root)
     chosen = draw(records, "tuning", quota, DRY_FORMATS, lambda q: q.document not in too_big)
     return chosen.model_copy(update={"left_out": len(too_big)})
 
@@ -343,8 +342,10 @@ def run_texts(sweeper: Sweeper, questions: Iterable[SplitQuestion]) -> dict[str,
     found: dict[str, dict[str, None]] = {"open": {}, "odbl": {}, "restricted": {}}
     seen: set[tuple[str, ...]] = set()
     lexical = SHIPPED_SETTING.model_copy(update={"ranking": "lexical", "fusion_weight": None})
+    questions = list(questions)
+    too_big = over_limit(questions, "tuning", sweeper.root) | over_limit(questions, "held_out", sweeper.root)
     for question in questions:
-        if question.format == "fhir" and (sweeper.root / question.document).stat().st_size > FHIR_LIMIT_BYTES:
+        if question.document in too_big:
             continue
         scope = sweeper.scope_of(question)
         if scope in seen:
