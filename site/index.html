@@ -33,6 +33,7 @@
       <div>
         <p class="lede">Companies describe their APIs in huge JSON files. Stripe's, GitHub's and Kubernetes's each list <span data-f="facts.big_ops.v"></span> operations, far more than an AI model can read at once, so a search step picks the parts it sees.</p>
         <p>We measured how that search should work, on four sets of real specs. Cutting the file into whole operations found the right one <mark data-f="facts.cut_gain.v"></mark> more often than cutting it by size, on <span data-f="facts.cut_gain_workloads.v"></span> workloads. Handing the agent those pieces beat making it search for itself, and four popular tricks did nothing.</p>
+        <p>Then we tested the finished tool against a standard search pipeline tuned the same way, on <span data-f="facts.final_questions.v"></span> questions over six kinds of JSON document. With its tools, jsonrag got <mark><span data-f="facts.final_tools.v"></span> right, against <span data-f="facts.final_standard.v"></span></mark>.</p>
         <div class="toggle" role="group" aria-label="How to cut the spec"><button type="button" data-m="size" aria-pressed="true">Cut by size</button><button type="button" data-m="op" aria-pressed="false">Cut by operation</button></div>
         <p class="quiet" id="wall-cap"></p>
         <p class="quiet" data-f="status"></p>
@@ -46,6 +47,26 @@
 
   <section class="folds wrap">
     <div class="fold-ctl"><button type="button" class="all">Open all</button></div>
+
+    <details class="fold" id="final" open><summary><h2>The finished tool beats a tuned standard pipeline</h2></summary><div class="fold-body two">
+      <div>
+        <p>Both sides were tuned by the same rule, then two AI models answered <span data-f="facts.final_questions.v"></span> questions kept out of the tuning. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>), and ahead on all six kinds of document.</p>
+        <div class="chart">
+          <h3>Questions answered right, %</h3>
+          <div class="legend"><span><i class="ring"></i>Standard pipeline, tuned</span><span><i class="dot"></i>jsonrag with its tools</span></div>
+          <div class="db" id="final-db"></div>
+          <p class="src" data-f="final.source"></p>
+        </div>
+      </div>
+      <div>
+        <h3>Where it helps most</h3>
+        <p>Questions that need counting or listing: <span data-f="facts.final_count_tools.v"></span> right against <span data-f="facts.final_count_standard.v"></span>. Search hands over pieces; a tool can count the whole file.</p>
+        <h3>With no setup at all</h3>
+        <p>Straight out of the box, with no tuning and no tools, jsonrag was right on <span data-f="facts.final_default.v"></span>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less.</p>
+        <h3>What it costs</h3>
+        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. Without them, jsonrag ties with the tuned pipeline. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
+      </div>
+    </div></details>
 
     <details class="fold" id="units" open><summary><h2>Cut by operation, not by size</h2></summary><div class="fold-body finding">
       <div>
@@ -138,7 +159,7 @@
         <li><b>Check</b><span>The file is validated against its format's schema. Faults are listed with a proposed fix, never guessed past.</span></li>
         <li><b>Cut</b><span>Into whole operations, each with the schemas it refers to written in place.</span></li>
         <li><b>Rank</b><span>Meaning search plus a quarter-weight keyword match, on a small local model. No paid calls.</span></li>
-        <li><b>Hand back</b><span>A short summary of the file, then the top 10 pieces, within <span data-f="facts.list_budget.v"></span> tokens.</span></li>
+        <li><b>Hand back</b><span>A short summary of the file, then the best pieces in order until <span data-f="facts.list_budget.v"></span> tokens are full. A file that fits goes in whole.</span></li>
       </ol>
     </div></details>
 
@@ -193,6 +214,9 @@ agent.invoke({"messages": [{"role": "user",
             <tr><td><code>get_operation</code></td><td>Read one operation</td></tr>
             <tr><td><code>expand_ref</code></td><td>Read a component an operation refers to</td></tr>
             <tr><td><code>search_text</code></td><td>Operations whose text contains given words</td></tr>
+            <tr><td><code>search</code></td><td>Parts that match exact conditions on their fields</td></tr>
+            <tr><td><code>aggregate</code></td><td>Count parts, or count them by group</td></tr>
+            <tr><td><code>list_values</code></td><td>The values a field takes across the file</td></tr>
           </tbody></table></div>
           <p class="quiet">After <span data-f="facts.tool_cap_shipped.v"></span> tool calls the tools stop answering and ask for the reply, which is read with the forgiving parser from the second finding.</p>
         </div></details></div>
@@ -204,7 +228,7 @@ agent.invoke({"messages": [{"role": "user",
         <tr><td>Whole operations</td><td><span data-f="units.effects.2.v"></span> points over cutting by size; one piece per field lost <span data-f="facts.leaf_loss.v"></span></td><td>F2</td></tr>
         <tr><td>References written in place</td><td>Bare pointers cost a model that only reads <span data-f="facts.pointer_cost.v"></span></td><td>F7</td></tr>
         <tr><td>No location prefix, no filter first</td><td>No effect, and a <span data-f="facts.filter_loss.v"></span>-point loss</td><td>F4, F5</td></tr>
-        <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone; tools on top led once replies were repaired</td><td>F8, F9</td></tr>
+        <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone; in the final test, right on <span data-f="facts.final_tools.v"></span> against <span data-f="facts.final_standard.v"></span> for the tuned pipeline</td><td>F8, F9, F14</td></tr>
         <tr><td>A tool to follow a reference</td><td>Pointers hurt a reader but help an agent that can follow them</td><td>F11</td></tr>
         <tr><td>Quarter-weight keyword match</td><td>No effect on most specs; keyword search won on many tiny ones</td><td>F3</td></tr>
         <tr><td>Compact notation</td><td>The format barely matters, so the shortest readable one</td><td>F7</td></tr>
@@ -213,11 +237,11 @@ agent.invoke({"messages": [{"role": "user",
 
     <details class="fold" id="formats"><summary><h2>Formats it reads</h2></summary><div class="fold-body">
       <div class="scroll"><table class="stack"><thead><tr><th>Format</th><th>Evidence</th></tr></thead><tbody>
-        <tr><td>OpenAPI 3.0, 3.1, Swagger 2.0</td><td>Every finding on this site</td></tr>
+        <tr><td>OpenAPI 3.0, 3.1, Swagger 2.0</td><td>The API findings on this site, and the final test</td></tr>
         <tr><td>Postman Collection 2.1</td><td>Derived mapping scored <span data-f="facts.postman_derived.v"></span>, against <span data-f="facts.postman_hand.v"></span> for one written by hand</td></tr>
-        <tr><td>CycloneDX 1.5, software bills of materials</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
+        <tr><td>CycloneDX 1.5, software bills of materials</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.final_cyclonedx_tools.v"></span> in the final test, against <span data-f="facts.final_cyclonedx_standard.v"></span> for the tuned pipeline</td></tr>
         <tr><td>SARIF 2.1.0, code scan results</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
-        <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget</td></tr>
+        <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget; <span data-f="facts.final_crd_tools.v"></span> in the final test, against <span data-f="facts.final_crd_standard.v"></span></td></tr>
       </tbody></table></div>
       <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
     </div></details>
@@ -230,11 +254,12 @@ agent.invoke({"messages": [{"role": "user",
           <li><b>Prompt writing</b><span>References written in place; the format barely matters.</span></li>
           <li><b>To 30 November</b><span>Agents: pieces up front beat tools alone, and the grader decided the rest.</span></li>
           <li><b>2 to 5 December</b><span>The product: retriever, local embedder, four more formats, LangChain and MCP, version 0.1.0.</span></li>
+          <li><b>6 to 13 December</b><span>The final test: a pilot run lost and showed what to fix; after the fixes, jsonrag with its tools beat the tuned pipeline.</span></li>
         </ul>
       </div>
       <div>
         <h3>Not measured yet</h3>
-        <p>The agent results come from the research harness, not the shipped LangChain or MCP integrations, which differ in embedder, call limit and wording. No end-to-end score of the product exists yet, and the interfaces may still change.</p>
+        <p>The final test ran the shipped search and tools in the research harness's own loop. The LangChain and MCP integrations have not been scored end to end, and the interfaces may still change.</p>
       </div>
     </div></details>
 
@@ -257,7 +282,7 @@ agent.invoke({"messages": [{"role": "user",
 <div class="view" id="v-method" hidden>
   <section class="sec head"><div class="wrap">
     <h1>How it was measured</h1>
-    <p class="lede" style="max-width:60ch">Four sets of real, public API specs, questions with known right answers, and four phases run in a fixed order. Every figure on this site comes from a committed experiment record, named beside it in <a href="figures.json">figures.json</a>.</p>
+    <p class="lede" style="max-width:60ch">Four sets of real, public API specs, questions with known right answers, and five phases run in a fixed order. Every figure on this site comes from a committed experiment record, named beside it in <a href="figures.json">figures.json</a>.</p>
   </div></section>
 
   <section class="folds wrap">
@@ -294,7 +319,7 @@ agent.invoke({"messages": [{"role": "user",
         <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that it names the right operation and builds a valid request, within <span data-f="facts.tool_cap_grading.v"></span> tool calls.</p></div></details>
         <details><summary>Strict and forgiving grading</summary><div class="body"><p>Strict reads the model's final reply exactly as written: extra prose or a missing bracket fails. Forgiving first pulls the JSON out of the surrounding text and closes or quotes what is missing. Only strict was set before the run.</p></div></details>
         <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. Search results arrive in about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
-        <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large.</p></div></details>
+        <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large. The final test used DeepSeek V4.1 Flash and gpt-oss-20b, with the search model the product ships, bge-base; Qwen3.7 Flash graded the answers.</p></div></details>
       </div>
     </div></details>
   </section>
@@ -302,7 +327,7 @@ agent.invoke({"messages": [{"role": "user",
 </main>
 
 <footer class="site"><div class="wrap">
-  <span>jsonrag, figures as of <span data-f="as_of">6 December 2026</span>, in <a href="figures.json">figures.json</a>. Code: <a href="https://github.com/EpichilFire3/jsonrag">github.com/EpichilFire3/jsonrag</a></span>
+  <span>jsonrag, figures as of <span data-f="as_of">13 December 2026</span>, in <a href="figures.json">figures.json</a>. Code: <a href="https://github.com/EpichilFire3/jsonrag">github.com/EpichilFire3/jsonrag</a></span>
   <span>Text and figures CC BY 4.0</span>
 </div></footer>
 <script src="app.js"></script>

@@ -202,6 +202,7 @@ const loadJson = url => fetch(url).then(r => { if (!r.ok) throw new Error(url + 
 const render = ([F, X, W]) => {
   fill(F);
   renderWall($('#wall'), W, $('#wall-cap'));
+  renderDumbbells($('#final-db'), F.final.rows);
   renderDumbbells($('#units-db'), F.units.pairs);
   renderEffects($('#units-eff'), F.units.effects);
   renderDumbbells($('#agent-db'), F.agent.rows);
