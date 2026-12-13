@@ -6,7 +6,9 @@ a document with RFC 9535 JSONPaths and an operation, never the answer, which the
 No draft is reworded after the gold script has judged it: one that cannot be confirmed is dropped and counted.
 
 Rebuilding the question records from the drafts, the stored sets and the scripted questions (PROBE and CRD are the
-directories of the CycloneDX and SARIF files and of the Kubernetes CRD files, in the main checkout's .epf3/experiment):
+directories of the CycloneDX and SARIF files and of the Kubernetes CRD files; eval/corpus/crd_cyclonedx_sources.lock.json
+pins the CycloneDX and CRD downloads, which fetch_unseen.py puts under eval/corpus/data/downloads/, and the two SARIF logs are
+not in it):
 
     uv run python -m jsonrag_eval.question_sets stored w-guru w-soc w-big OUT/stored.jsonl
     uv run python -m jsonrag_eval.scripted_export PROBE CRD eval/corpus/data OUT/scripted.jsonl

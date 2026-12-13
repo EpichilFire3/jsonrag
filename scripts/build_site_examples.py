@@ -76,8 +76,9 @@ RETRIEVAL_QUERIES = {
 }
 FILTER_QUERIES = {"guru-32-09": "Issue a new key", "guru-68-10": "What a role may do"}
 RETRIEVAL_NOTE = (
-    "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). "
-    "Search takes milliseconds on every side, so the lines print at one steady pace."
+    "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). "
+    "Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, "
+    "so the lines print at one steady pace."
 )
 
 AGENT_TASKS = {"big-k8s-015": "Kubernetes: delete old controllers", "big-stripe-039": "Stripe: cancel a top-up"}
@@ -91,7 +92,7 @@ AGENT_VERDICTS = {
     ("big-stripe-039", "explicit"): ("Fails both gradings: right operation, path parameter left out.", False),
 }
 AGENT_NOTE = (
-    "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times "
+    "Recorded runs of DeepSeek V4.1 Flash on the Stripe, GitHub and Kubernetes specs. Model-call times are recorded; tool and context-building times "
     "are split from the recorded task total. Tool outputs are regenerated from the same index."
 )
 OPERATION_POINTER = re.compile(r"^/paths/(.+)/(get|post|put|patch|delete|head|options|trace)$")

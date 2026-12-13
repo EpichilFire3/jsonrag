@@ -33,6 +33,7 @@ from shipped_fixtures import (
     is_definition,
     read_json,
     read_stream,
+    skip_unless_present,
     workload_paths,
 )
 
@@ -72,7 +73,7 @@ def sbom_asked(build, main_checkout):
     """Each SBOM's retriever and its 50 questions."""
     asked = []
     for relative in SBOMS:
-        path = main_checkout / relative
+        path = skip_unless_present(main_checkout / relative)
         retriever = build(CycloneDX15Retriever, path)
         asked += [(retriever, question) for question in sbom_questions(path.name, read_json(path), 50)]
     return asked
@@ -86,7 +87,7 @@ def sarif_asked(build, sarif_class, main_checkout, tmp_path_factory):
     ruled_directory = tmp_path_factory.mktemp("sarif-with-driver-rules")
     logs, retrievers = [], []
     for relative in SARIF_LOGS:
-        path = main_checkout / relative
+        path = skip_unless_present(main_checkout / relative)
         document = read_json(path)
         ruled = with_driver_rules(document)
         if ruled != document:

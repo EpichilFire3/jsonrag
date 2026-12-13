@@ -8,7 +8,7 @@ Frozen at 1.0.0 (the three protocols in protocols.py and every data contract): a
 one (a field removed, renamed, retyped or made required, or a meaning changed) needs a major version
 bump of that contract, the schema re-exported, and a note in the commit that makes it. An additive
 change with a default is a minor bump. The provisional contracts (provisional.py) carry no version
-until the P1 verdict freezes them.
+and may change.
 """
 
 import json

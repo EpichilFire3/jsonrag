@@ -13,6 +13,13 @@ ANN = os.path.join(HERE, "annotations")
 LOCK = os.path.join(HERE, "sources.lock.json")
 SUMS = os.path.join(HERE, "SHA256SUMS")
 WORKLOADS = ("w-rest", "w-soc", "w-big", "w-guru", "w-pm")
+# Lock targets whose upstream, github.com/Brightspace/Postman-Collections, was deleted (checked 2026-12-13). No fetch can
+# restore them, so a cache or a build without them says that, not "run fetch.py".
+UPSTREAM_GONE = (
+    "w-pm/Brightspace__Test-Data-Setup.postman_collection.json",
+    "w-pm/Brightspace__Data-Hub.postman_collection.json",
+    "w-pm/Brightspace__Notification-Settings.postman_collection.json",
+)
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
 

@@ -1,0 +1,200 @@
+{"id": "crd-000", "question": "In my ApplicationSet list generator template, the config management plugin takes parameters. What do I set to say which parameter each entry refers to?"}
+{"id": "crd-001", "question": "In my Prometheus init containers, I want each pod to mount its own subdirectory of a shared volume based on an environment variable like the pod name. How do I do that?"}
+{"id": "crd-002", "question": "In my ApplicationSet, the GitHub pull request generator has to talk to our self-hosted GitHub Enterprise server instead of github.com. Where do I give it the server's URL?"}
+{"id": "crd-003", "question": "In my ApplicationSet, a merge generator wraps a list generator whose template uses Jsonnet external variables for a source directory. How do I label each external variable so the Jsonnet code can look it up?"}
+{"id": "crd-004", "question": "My ApplicationSet uses an SCM provider generator with several sources in the template. How do I point one source at a packaged Helm release from a repository?"}
+{"id": "crd-005", "question": "Why does my Application status show a plugin-based source with a list of extra variables? I want to know where the values handed to the config management plugin during comparison are stored."}
+{"id": "crd-006", "question": "My ApplicationSet git generator template deploys a Helm chart, but the Helm install keeps being named after the Application. How do I give the install a different label?"}
+{"id": "crd-007", "question": "In my ApplicationSet matrix generator with a clusters generator inside it, what do I set to give content to each Jsonnet external variable in the template's source directory settings?"}
+{"id": "crd-008", "question": "In my Prometheus, an ephemeral volume's claim template fills data from a third-party custom type. What tells Kubernetes which group that source object's type belongs to?"}
+{"id": "crd-009", "question": "In my Prometheus custom containers, what setting decides which wire version an HTTP liveness probe uses when it connects, and what is used if I leave it unset?"}
+{"id": "crd-010", "question": "In my ApplicationSet, a merge generator wraps an SCM provider generator, and I only want repositories carrying a certain topic tag. How do I filter repositories by a tag pattern?"}
+{"id": "crd-011", "question": "My ApplicationSet matrix generator uses a plugin generator, and I want the template's ignore-differences rule to apply only to one type of resource, such as Deployments. Where do I say which resource type the rule targets?"}
+{"id": "crd-012", "question": "In my Prometheus, which setting says what an environment variable for an init container is called?"}
+{"id": "crd-013", "question": "In my ApplicationSet a matrix generator wraps a clusters generator, and the template's chart source needs a custom Helm release title instead of the default. Where do I set that?"}
+{"id": "crd-014", "question": "In the sync comparison status of my Application, a plugin parameter was a dictionary of key/value pairs rather than a string; where is that dictionary-type entry recorded?"}
+{"id": "crd-015", "question": "In my Application's deployment history, the recorded Kustomize source has overrides for how many pods each workload runs. What is that list of per-workload count overrides?"}
+{"id": "crd-016", "question": "In my ApplicationSet, a merge generator wraps a plugin generator whose template has several sources. How do I give one source an alias that the others can pull value files from?"}
+{"id": "crd-017", "question": "My Application recorded a sync operation from a directory source using Jsonnet. Where do the top-level variables handed to the Jsonnet code show up in that operation state?"}
+{"id": "crd-018", "question": "In my Application's last sync result, how can I see which API group release label, like v1 or v1beta1, each resource was applied with?"}
+{"id": "crd-019", "question": "In my ApplicationSet, using a matrix generator with a cluster decision resource generator, can Kustomize common annotations expand dollar-brace placeholders from the environment? Which switch in a source turns that substitution on?"}
+{"id": "crd-020", "question": "In my ApplicationSet, a merge generator contains a plugin generator with several template sources. How do I pin which release of the Kustomize binary renders one source?"}
+{"id": "crd-021", "question": "In my Prometheus init container I reference a resource claim but only want one specific entry from it rather than everything. How do I pick just that one?"}
+{"id": "crd-022", "question": "When triggering a sync on my Application, every manifest Kustomize renders should get an extra team tag added. Where is that configured?"}
+{"id": "crd-023", "question": "In my ApplicationSet, a merge generator contains a git generator, and the template's Jsonnet source uses top-level arguments. How do I identify each top-level argument by its label so the function receives it?"}
+{"id": "crd-024", "question": "In my ApplicationSet SCM provider generator template, I define top-level Jsonnet arguments. Where do I put the actual content assigned to each argument?"}
+{"id": "crd-025", "question": "I use a generic ephemeral volume in my Prometheus pod spec. Where do I set the minimum storage the claim template should ask for, such as 10Gi?"}
+{"id": "crd-026", "question": "In my Prometheus, an init container's startup probe should run a shell script inside the container to decide readiness instead of making an HTTP call. How do I set that up?"}
+{"id": "crd-027", "question": "In my ApplicationSet with a plugin generator, I want the template's single source to track a particular branch, tag or commit of the repo. Which setting pins that revision pointer?"}
+{"id": "crd-028", "question": "In my ApplicationSet, using a cluster decision resource generator under a merge, how do I set what an environment variable contains for the plugin in a source?"}
+{"id": "crd-029", "question": "In an ApplicationSet merge generator containing a cluster decision resource, how do I limit the template's ignore-differences entry to objects living in one single Kubernetes grouping like kube-system?"}
+{"id": "crd-030", "question": "In my ApplicationSet, a list generator nested in a merge generator deploys Helm charts from a private repo, and the repo login must also reach other domains the chart references. How do I allow that?"}
+{"id": "crd-031", "question": "In my ApplicationSet with a pull request generator, which Kustomize setting in the template source stamps every rendered resource with one chosen ns, like a per-PR preview environment?"}
+{"id": "crd-032", "question": "In my ApplicationSet matrix with an SCM provider generator, failed syncs retry with backoff. How do I set the initial wait before the first retry?"}
+{"id": "crd-033", "question": "My ACME server uses a private CA, and my ClusterIssuer fails with an unknown authority error. How do I give it the PEM certificates to trust instead of turning off TLS verification?"}
+{"id": "crd-034", "question": "When syncing my multi-source Application, one Helm value comes from a file; how do I say which chart parameter receives that file's contents?"}
+{"id": "crd-035", "question": "My Prometheus remote read uses OAuth2 to fetch credentials, but the token endpoint should be reached directly for some internal hosts and CIDR ranges. Where do I list the exclusions from the proxy?"}
+{"id": "crd-036", "question": "In my Challenge, how do I configure the HTTP01 solver that proves control of the domain by adding routing rules at the cluster edge to reach temporary solver pods?"}
+{"id": "crd-037", "question": "I'm sharding alerts across Alertmanagers in my Prometheus using hashmod relabeling. Where do I set the number the hashed label values are divided by to pick a bucket?"}
+{"id": "crd-038", "question": "My Application's sync retries keep waiting longer and longer between attempts. How do I cap the wait at around five minutes?"}
+{"id": "crd-039", "question": "In my Prometheus ephemeral storage volume claim template, the selector uses match expressions. Which part says the label being tested by each requirement?"}
+{"id": "crd-040", "question": "My Prometheus pods run under the default identity and cannot discover targets. How do I make them run as a custom service account I created?"}
+{"id": "crd-041", "question": "In my Prometheus container I'm pulling an environment variable from a ConfigMap, but the pod fails because it can't find it. What tells it which ConfigMap to read from?"}
+{"id": "crd-042", "question": "In my Prometheus, a projected volume exposes pod metadata through a downward reference to a field. Which setting picks the schema release that the field path is interpreted in?"}
+{"id": "crd-043", "question": "In my ClusterIssuer, the HTTP01 solver pod template has preferred node affinity with a match expression. Where do I list the allowed label strings, and when must that list be empty or hold a single number?"}
+{"id": "crd-044", "question": "In my Issuer, the temporary pod for an HTTP01 challenge cannot pull from our private registry. Where do I give it registry credentials?"}
+{"id": "crd-045", "question": "My Prometheus ephemeral volume claim template should clone from a data source that lives in a different Kubernetes scope than the pod. Where do I say which scope the reference points to?"}
+{"id": "crd-046", "question": "Our Application's deployment history shows a Helm source; how can I tell whether that entry was templated with Helm 2 or Helm 3?"}
+{"id": "crd-047", "question": "My Prometheus runs outside the cluster and needs to discover targets through a remote Kubernetes API server with its own address and credentials. Which top-level section configures how it connects?"}
+{"id": "crd-048", "question": "In my Issuer, the solver pod's required anti-affinity should apply to pods in namespaces picked by their labels. What do I set to choose them by label rather than listing them?"}
+{"id": "crd-049", "question": "Looking at my Application's deployment history, where can I see the extra Jsonnet library search directories that were used for a past directory source?"}
+{"id": "crd-050", "question": "In the sync comparison status of my Application, where can I see the glob that restricts a directory source to only certain files?"}
+{"id": "crd-051", "question": "In my Prometheus required pod affinity, a selector expression needs the list of label strings it compares against. Where do I put that list, and does it have to stay empty for existence checks?"}
+{"id": "crd-052", "question": "In my Application, an in-flight sync operation uses a directory source with Jsonnet. How do I supply external variables to the Jsonnet?"}
+{"id": "crd-053", "question": "How do I stop teams from using ServiceMonitor selectors to scrape other namespaces, so my Prometheus only discovers targets in each monitor's own namespace?"}
+{"id": "crd-054", "question": "How do I configure my Issuer's ACME DNS01 solver to publish challenge records through the Edgegrid DNS zone service?"}
+{"id": "crd-055", "question": "I'm adding a Ceph RBD volume to my Prometheus pods. Which setting selects the specific block device to mount from the pool?"}
+{"id": "crd-056", "question": "Our security scan flags that the Prometheus web UI can be embedded in iframes. How do I stop other sites from framing it using an HTTP response header?"}
+{"id": "crd-057", "question": "The liveness check on my Prometheus sidecar runs too often and spams the logs. How do I make it fire every 30 seconds instead of the default?"}
+{"id": "crd-058", "question": "My Prometheus must authenticate to Alertmanager over mutual TLS; where do I give the location of the client certificate that is mounted inside the container?"}
+{"id": "crd-059", "question": "In my Application's sync operation with multiple sources, a config management plugin takes a parameter that is a list rather than a scalar. Where do I give that list of entries?"}
+{"id": "crd-060", "question": "In my Application, where can I see the container images and external URLs it currently uses?"}
+{"id": "crd-061", "question": "My Challenge uses the Cloud DNS solver with a service account secret, but it says it can't find the credentials. Which entry inside the Secret's data holds the JSON credentials?"}
+{"id": "crd-062", "question": "When syncing my Application with Kustomize, I want every resource to be called something ending in -prod. Which setting appends that ending?"}
+{"id": "crd-063", "question": "My Prometheus pod mounts an iSCSI volume and the target is reachable on several addresses besides the primary one. Where do I list the extra IP and port endpoints?"}
+{"id": "crd-064", "question": "In my Issuer, the solver pod's soft affinity term should exclude pods whose labels match those of the pod being scheduled. Which setting lists the label keys used for that not-in matching?"}
+{"id": "crd-065", "question": "I want my Issuer's HTTP solver pods to prefer not landing beside pods with an exact tag pair like app and web. Where do I put those exact key-value pairs in the anti-affinity term's selector?"}
+{"id": "crd-066", "question": "In my Application's directory source, some YAML files like test fixtures break manifest generation. How do I skip files that match a glob pattern?"}
+{"id": "crd-067", "question": "In my Prometheus, I want to pick which namespaces get scanned for PodMonitors using set-based label rules like In or NotIn rather than exact labels. Which list in the namespace selector holds those rules?"}
+{"id": "crd-068", "question": "In my ClusterIssuer, the HTTP01 solver pod must be scheduled together with certain pods. What setting picks the node label that defines the same zone or host?"}
+{"id": "crd-069", "question": "In the operation block of my Application, under sync and its single source, where do I set options for rendering a chart, such as parameters and value files?"}
+{"id": "crd-070", "question": "How many times will my Application retry a failed sync before giving up, and how do I switch retrying off entirely? I'm looking at the operation state."}
+{"id": "crd-071", "question": "In my Application's last sync result, where is the record of Helm settings that load content from files into the template, like set-file?"}
+{"id": "crd-072", "question": "In my Prometheus, a container's startup probe failure kills it, but shutdown takes longer than the pod default. How do I give the probe its own grace time before the forced kill?"}
+{"id": "crd-073", "question": "Which setting in the preferred pod anti-affinity term of my Prometheus takes label names from the new pod and matches existing pods whose values for them differ?"}
+{"id": "crd-074", "question": "My ClusterIssuer uses an RFC2136 DNS solver with a signing key; where do I point to the Kubernetes Secret holding the TSIG shared secret value?"}
+{"id": "crd-075", "question": "My ClusterIssuer talks to a Vault server that requires mutual TLS. Where do I point to the secret holding my private key in PEM form for the client side?"}
+{"id": "crd-076", "question": "In my Prometheus, long PromQL queries run forever. How do I cap how long a single query can run before it is aborted?"}
+{"id": "crd-077", "question": "I want my Prometheus storage claim to be created from an existing VolumeSnapshot or another PVC. Where in the volume claim template do I point at the original?"}
+{"id": "crd-078", "question": "In my ClusterIssuer, Vault authentication uses AppRole; how do I tell cert-manager which Kubernetes Secret and entry holds the role's secret ID?"}
+{"id": "crd-079", "question": "An init container in my Prometheus gets an environment variable loaded from a file, and the pod won't start. Which entry inside the file reference selects the item to read?"}
+{"id": "crd-080", "question": "In my Prometheus remote write, the CA used for TLS comes from a Secret. How do I say which entry inside that Secret holds the certificate?"}
+{"id": "crd-081", "question": "The HTTP solver pod for my Challenge must only run on nodes meeting conditions such as an In or Exists test on a node tag. Where do I list those tests in the required node affinity term?"}
+{"id": "crd-082", "question": "My ACME Order seems stuck; where do I find the extra explanatory text about why it is in its current state?"}
+{"id": "crd-083", "question": "Looking at my Application's history entries with several sources, where is the list of Helm overrides, set the way --set does, that were used when the manifests were templated?"}
+{"id": "crd-084", "question": "In my Prometheus storage claim template, I want the new volume pre-populated from a snapshot in another project or by a custom populator. Which setting points at that source object?"}
+{"id": "crd-085", "question": "I need the temporary Ingress that cert-manager creates for my ClusterIssuer's HTTP solver to carry an nginx-specific setting. Where do I put extra metadata on that Ingress?"}
+{"id": "crd-086", "question": "I want my Prometheus pods scheduled onto the same node or zone as certain other pods, like the storage workloads. Which scheduling block expresses that co-location?"}
+{"id": "crd-087", "question": "In the status of my Prometheus storage volume claim template, a condition shows a transition. Which text explains what happened at the most recent transition in human-readable form?"}
+{"id": "crd-088", "question": "In my Issuer using Vault, the server presents a private CA over HTTPS. How do I embed the base64 PEM certificates inline so the TLS chain validates?"}
+{"id": "crd-089", "question": "My cluster enforces SELinux multi-category security. In my Prometheus container's security context, where do I set the sensitivity and category part of the SELinux context?"}
+{"id": "crd-090", "question": "In my CertificateRequest, each condition carries a tri-state flag that is True, False or Unknown; where is that flag in the output?"}
+{"id": "crd-091", "question": "My Windows init container in Prometheus must run with a group managed service account. Which setting picks the credential spec resource by what it is called?"}
+{"id": "crd-092", "question": "In my Prometheus, how do I restrict the system calls one container may make, overriding the pod-wide setting?"}
+{"id": "crd-093", "question": "My Application deploys a chart with several values files, and sync fails because one of them doesn't exist in some clusters. How can I make Helm skip missing ones instead of erroring?"}
+{"id": "crd-094", "question": "In the operation state of my Application, which entry lists the git commits or chart releases that each source was synced to when there are several sources?"}
+{"id": "crd-095", "question": "What do I set in an init container's environment entry in Prometheus to give it a literal string, and how do I escape a dollar-paren reference so it isn't expanded?"}
+{"id": "crd-096", "question": "In my Application, I override Helm parameters from the source. Where do I put what each parameter gets set to?"}
+{"id": "crd-097", "question": "I need my Certificate's private key to be elliptic curve rather than RSA. Which setting under the private key block chooses between RSA, ECDSA and Ed25519?"}
+{"id": "crd-098", "question": "For an HTTP-01 Challenge solved through Gateway API, how do I stick custom key/value tags onto the temporary routes cert-manager creates?"}
+{"id": "crd-099", "question": "In my Application's sync operation, a plugin parameter should be a plain text setting rather than a list or map. Where do I put the text?"}
+{"id": "crd-100", "question": "In my Prometheus, rule evaluations see data that has not been fully ingested yet. How can I shift the query time of rule groups back a bit into the past?"}
+{"id": "crd-101", "question": "My Prometheus init container's readiness check talks gRPC. Which number do I give so the probe hits the right TCP listener, and what range is valid?"}
+{"id": "crd-102", "question": "In my ClusterIssuer, the HTTP01 solver pod needs to tolerate a taint regardless of its value; how do I set the comparison mode to match any value?"}
+{"id": "crd-103", "question": "My init container liveness probe in Prometheus does a TCP check, but it should target something other than the pod's own address. Which setting changes the machine it connects to?"}
+{"id": "crd-104", "question": "In my Prometheus, when I resize a container's CPU or memory in place, how do I choose whether the container restarts?"}
+{"id": "crd-105", "question": "I want my Issuer to solve DNS challenges using records hosted in Azure DNS. Where do I configure that solver, with the subscription and resource group details?"}
+{"id": "crd-106", "question": "My Prometheus pod will not start because a ConfigMap volume I mounted does not exist yet. How can I let it start anyway when that ConfigMap, or some entries in it, are missing?"}
+{"id": "crd-107", "question": "For my Prometheus hard node affinity, I want pods to land on nodes matching any one of several label rule sets. What list holds those alternatives?"}
+{"id": "crd-108", "question": "In my Issuer, the Gateway API HTTP route solver attaches to a parent. How do I specify whether that parent is a Gateway or a Service type?"}
+{"id": "crd-109", "question": "My Challenge uses the Cloudflare DNS solver and fails to find the API token. How do I point it at the Secret holding the token?"}
+{"id": "crd-110", "question": "How do I put our company name into the O attribute of the subject on my Certificate?"}
+{"id": "crd-111", "question": "My Prometheus container's readiness probe fires too early and fails while the app is still booting. How do I make it wait some seconds after startup before the first check?"}
+{"id": "crd-112", "question": "In my Application, how can I read the health state code reported for each managed resource, like Healthy or Degraded?"}
+{"id": "crd-113", "question": "In the sync operation of my Application, charts come from a private repo that redirects to other domains and downloads get 401 errors. How do I make Helm send the repo credentials to every domain?"}
+{"id": "crd-114", "question": "Our policy says no process in the Prometheus container may gain extra rights beyond what the process that launched it has. Which security setting enforces that?"}
+{"id": "crd-115", "question": "How can I turn on more verbose debug output for Prometheus and its config reloader sidecar, or make it show only errors?"}
+{"id": "crd-116", "question": "Our Prometheus sends alerts to an Alertmanager behind AWS that requires signed requests. Which section configures AWS request signing for an alertmanager endpoint?"}
+{"id": "crd-117", "question": "How do I tell my Issuer's ACME solver to validate domains by serving a token over plain HTTP on the standard web listener? Can that work for domains starting with an asterisk?"}
+{"id": "crd-118", "question": "In my Prometheus container's postStart hook that makes an HTTP GET call, how do I add extra request headers, including repeated ones?"}
+{"id": "crd-119", "question": "In my Issuer's Azure DNS solver, I'm in the China sovereign cloud and validation fails against the global endpoint. Which setting selects the cloud to talk to?"}
+{"id": "crd-120", "question": "In my Prometheus, the Thanos gRPC server TLS private key comes from a Secret. How do I let the pod start even if that Secret or entry is missing?"}
+{"id": "crd-121", "question": "For my ClusterIssuer's HTTP solver pods, I have several preferred node affinity terms and want one preference to count more than another. What number from 1 to 100 do I set?"}
+{"id": "crd-122", "question": "In my Prometheus remote write section, how do I change the authorization scheme away from the default Bearer? Basic is rejected there."}
+{"id": "crd-123", "question": "In my Prometheus preferred pod affinity weighting, how do I choose the target pods to be near using their labels, and what happens if I leave that choice empty?"}
+{"id": "crd-124", "question": "In my Prometheus remote write to Azure with OAuth, which setting identifies the Azure directory that the app registration belongs to?"}
+{"id": "crd-125", "question": "My Prometheus pod mounts a Ceph RBD volume and authentication fails because the credentials file isn't found. Where do I set a custom location for it instead of the default?"}
+{"id": "crd-126", "question": "In a required pod co-location rule on my Prometheus, how do I choose the comparison a label selector expression applies to a key, like NotIn or Exists?"}
+{"id": "crd-127", "question": "In my Application's sync status, which entry tells me the directory within the Git repo that was compared, for an app with multiple sources?"}
+{"id": "crd-128", "question": "My Prometheus pods do not need the Kubernetes API, so how do I stop the service account credentials from being mounted into them?"}
+{"id": "crd-129", "question": "I want the PVCs created for my Prometheus storage to carry tags so a storage dashboard can select them. Where do I add those on the claim template's metadata?"}
+{"id": "crd-130", "question": "For the volume claim template my Prometheus uses for storage, how do I cap the maximum compute resources the claim may use?"}
+{"id": "crd-131", "question": "Where in my Application's deployment history entry with several sources are the recorded options for the overlay tool, such as name prefixes, images and patches, stored?"}
+{"id": "crd-132", "question": "In my Challenge, the solver pod's required affinity should also match on values of certain labels taken from the pod being scheduled. Where do I list those labels?"}
+{"id": "crd-133", "question": "In my Prometheus init container, an environment variable is loaded from a file in a mounted volume. How do I tell it which mount holds that file?"}
+{"id": "crd-134", "question": "How do I make my Prometheus pod run an extra setup step that fetches secrets from an external vault before the main containers start?"}
+{"id": "crd-135", "question": "My Issuer's Cloudflare DNS01 solver uses the global API key instead of a scoped token. What account contact address do I also have to supply?"}
+{"id": "crd-136", "question": "In my Issuer, how do I add weighted soft scheduling preferences so the solver pod favors nodes running certain pods, without making it mandatory?"}
+{"id": "crd-137", "question": "Where in the recorded sync operation under my Application's operation state is the switch that deletes cluster resources no longer in git?"}
+{"id": "crd-138", "question": "In my Certificate, how do I tell when a condition last flipped from one state to another, such as Ready turning False?"}
+{"id": "crd-139", "question": "Which Kustomize option, shown in my Application's latest history record, adds leading text to the title of every resource it renders?"}
+{"id": "crd-140", "question": "My Application's Helm release gets the same title as the Application itself. How do I give one source a different Helm release title?"}
+{"id": "crd-141", "question": "On my Prometheus storage claim template's status, volume health conditions appear. Where is the readable text explaining a condition, and how long is it allowed to be?"}
+{"id": "crd-142", "question": "How do I get a URI included as a subject alternative name on my Certificate, like a SPIFFE identity?"}
+{"id": "crd-143", "question": "My Application's compared source uses Helm, and the chart's CRDs get installed when I don't want them. Which boolean makes Helm leave out installing custom resource definitions?"}
+{"id": "crd-144", "question": "In my Application, a sync operation runs a config management plugin with environment variables. What do I set to identify each variable, usually in capital letters?"}
+{"id": "crd-145", "question": "In my Prometheus required node affinity, a field-based selector entry needs a comparison like In, NotIn or Gt. Where do I specify how the node field relates to the values?"}
+{"id": "crd-146", "question": "When my Certificate is reissued, I want a brand new private key generated every time rather than reusing the existing one in the Secret. What do I set?"}
+{"id": "crd-147", "question": "In my Challenge, the HTTP01 solver attaches its route to a Gateway parent. How do I state the API family of that parent, and how do I select the core one?"}
+{"id": "crd-148", "question": "In my Application, a sync operation overrides replica counts through Kustomize. How do I say which Deployment or StatefulSet a given override applies to?"}
+{"id": "crd-149", "question": "My Prometheus pods must land on nodes carrying a certain tag, like disktype. In the required node affinity expression, where do I say which node label it checks?"}
+{"id": "crd-150", "question": "For my Prometheus Thanos gRPC server TLS CA coming from a ConfigMap, how do I say which entry in its data to use?"}
+{"id": "crd-151", "question": "In my ClusterIssuer HTTP01 solver pod template, preferred node affinity should match on node fields like the node's own metadata rather than labels. Where do I list those requirements?"}
+{"id": "crd-152", "question": "In my Prometheus remote read with OAuth2, the TLS client certificate lives in a ConfigMap. How do I tolerate that ConfigMap or its entry being absent?"}
+{"id": "crd-153", "question": "Who triggered the sync operation on my Application? I want to see the login of the person who started it."}
+{"id": "crd-154", "question": "I need to turn on a hidden Prometheus command line flag that the operator has no dedicated setting for. How do I pass extra arguments through to Prometheus?"}
+{"id": "crd-155", "question": "My ClusterIssuer's Cloudflare DNS01 solver should authenticate with a scoped credential stored in a Secret. Where do I point to that Secret?"}
+{"id": "crd-156", "question": "In my Application, which flag shows whether Kustomize was forced to stamp shared labels onto all resources in the compared sources?"}
+{"id": "crd-157", "question": "I want to expose the pod's own IP or node name to my Prometheus container as an environment variable through the downward API. Where do I specify which pod attribute is read?"}
+{"id": "crd-158", "question": "In my Prometheus, an init container's postStart hook does an HTTP GET to a host that only speaks encrypted traffic. How do I switch it from plain HTTP to HTTPS?"}
+{"id": "crd-159", "question": "In my Application sync operation, a plugin gets environment variables. How do I set what a particular variable equals?"}
+{"id": "crd-160", "question": "In my Challenge, required anti-affinity for the solver pod should cover an explicit list of cluster partitions by their identifiers, not a label query. Where do I enter them?"}
+{"id": "crd-161", "question": "I need my Prometheus pods to share the node's networking stack rather than use pod networking. What switch does that, and what happens to the DNS policy when I turn it on?"}
+{"id": "crd-162", "question": "In my Application, I trigger an operation by hand; which block holds its settings, such as prune and dry run behavior?"}
+{"id": "crd-163", "question": "How can I see from my Prometheus status how many pods are up and ready for traffic past the minimum ready period?"}
+{"id": "crd-164", "question": "After my CertificateRequest is signed, where do I find the PEM certificate of the signing authority, which some issuers fill in?"}
+{"id": "crd-165", "question": "In my Application's status, where is it recorded whether per-resource health is kept inline or in a separate app tree?"}
+{"id": "crd-166", "question": "As a cluster admin I need one global ceiling on how many scraped samples my Prometheus accepts, overriding whatever ServiceMonitors set. What setting does that?"}
+{"id": "crd-167", "question": "In my AppProject, I want to restrict deployments to only certain Git repository URLs. Where do I list the repos that applications may pull from?"}
+{"id": "crd-168", "question": "In my Certificate I need a UPN subject alternative entry with an OID and a UTF8 string. Which section supports arbitrary types like that?"}
+{"id": "crd-169", "question": "I want my Prometheus to keep additional per-target time series about sample caps and response body sizes, to spot targets nearing their ceilings. Which setting enables it?"}
+{"id": "crd-170", "question": "My Application keeps ten past deployments for rollback and it bloats the object; how do I reduce or disable the stored history?"}
+{"id": "crd-171", "question": "I want my Prometheus to collect the high-resolution exponential histogram samples from targets. Which boolean switches this on?"}
+{"id": "crd-172", "question": "In my Prometheus, how do I rename or suppress the external label that identifies which instance produced a series?"}
+{"id": "crd-173", "question": "Which setting makes my Prometheus pick up Probe objects from every namespace rather than just its own? I want to restrict it to namespaces carrying a specific tag."}
+{"id": "crd-174", "question": "How do I make sure my Prometheus pods get scheduled ahead of lower-importance workloads and are not evicted first under node pressure?"}
+{"id": "crd-175", "question": "My Prometheus finds ServiceMonitor targets through the older Endpoints API, but I want it to use EndpointSlice instead. What setting chooses the discovery mechanism?"}
+{"id": "crd-176", "question": "In my Prometheus, I keep extra scrape jobs in a Secret rather than in ServiceMonitors. How do I point to the Secret entry holding them?"}
+{"id": "crd-177", "question": "My Certificate keeps failing to issue and the retry delays keep growing. Where in its status is the counter of consecutive failures that drives the backoff?"}
+{"id": "crd-178", "question": "When I trigger an operation on my Application, where can I attach free-form name/value notes, such as a ticket link or who started it?"}
+{"id": "crd-179", "question": "My Certificate keeps coming back valid for 90 days. How do I request a different lifetime, and is there a lower limit?"}
+{"id": "crd-180", "question": "In my Prometheus pods, how do I choose how DNS resolution works, for example when running on the host network?"}
+{"id": "crd-181", "question": "My Challenge is stuck pending. Where in its status can I read the human-friendly explanation of why it's sitting in that state?"}
+{"id": "crd-182", "question": "Which Issuer or ClusterIssuer signs my Certificate, and where do I set it, including a cluster-scoped one living in another namespace?"}
+{"id": "crd-183", "question": "In my CertificateRequest, I need the issued cert to be usable for client authentication as well as signing. Where do I list the key and extended key purposes?"}
+{"id": "crd-184", "question": "In my Prometheus, how do I attach extra storage paths into the main container filesystem, beyond those the storage config generates?"}
+{"id": "crd-185", "question": "How can I tell from a Challenge whether it is validating a domain written with a leading asterisk, such as star dot example dot com?"}
+{"id": "crd-186", "question": "Where on an ACME Order do I find the address cert-manager calls once validation is complete to retrieve the signed certificate?"}
+{"id": "crd-187", "question": "In my Challenge status, which boolean shows whether the controllers are still working on it, and who flips it to false at the end?"}
+{"id": "crd-188", "question": "In my AppProject, where can I see the authentication tokens that have been issued for each role?"}
+{"id": "crd-189", "question": "Some of my targets are slow and Prometheus gives up on them. How do I raise the global time limit for a scrape request, given it can't exceed the interval?"}
+{"id": "crd-190", "question": "My Prometheus on an older release needs to compact and merge TSDB blocks whose time ranges overlap. Which setting permits that?"}
+{"id": "crd-191", "question": "In my Order, which setting carries the certificate's CN subject, and must it also appear among the DNS or IP names?"}
+{"id": "crd-192", "question": "In my Certificate, how do I set the legacy subject CN, and why do clients ignore it when SANs exist?"}
+{"id": "crd-193", "question": "On my Order, where can I see what the ACME server says still needs to be completed to prove control of each DNS entry?"}
+{"id": "crd-194", "question": "I want cert-manager to start renewing my Certificate 15 days before it expires instead of the default third of its lifetime. Which field sets that?"}
+{"id": "crd-195", "question": "On my Certificate, where do I see whether it is Ready or currently Issuing? I want the list of status entries that tell me that."}
+{"id": "crd-196", "question": "In my Certificate, I need it to be valid when clients connect by raw network address instead of a hostname. Where do I list those?"}
+{"id": "crd-197", "question": "How do I set up my Issuer to get signed certificates from a CyberArk TPP or cloud policy zone instead of using ACME?"}
+{"id": "crd-198", "question": "In my AppProject, how do I define custom RBAC groups of permissions for the project, for example a deploy-only user?"}
+{"id": "crd-199", "question": "In my Challenge, where is the raw secret string the ACME server gave for proving domain control, which gets served at the well-known URL?"}

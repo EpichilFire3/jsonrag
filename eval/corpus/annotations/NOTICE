@@ -46,3 +46,11 @@ build.py derives w-soc/queries.jsonl and w-soc/gold_ops_resolved.jsonl from SOCB
 w-pm/auth_fixtures.json and w-pm/queries.jsonl reference request names and folder paths of the Postman
 collections listed in ../sources.lock.json, each under its recorded licence (MIT, Apache-2.0, BSD-3-Clause,
 UPL-1.0, or "MIT text, labelled Apache-2.0" for smartgic/ovos-api).
+
+crd-units/questions.jsonl and crd-units/fields.jsonl are the 200 questions and the field list of the CRD unit experiment
+(docs/research/generalization/transfer-report.md). A language model wrote the questions from each field's kind, path, type
+and description, and the jsonrag project authored the files, which are under CC BY 4.0. The field list names fields of the
+CustomResourceDefinitions in the install files of Argo CD, cert-manager and the Prometheus operator (Apache-2.0; pinned in
+../crd_cyclonedx_sources.lock.json) by kind, JSON Pointer, path, name, type and enum values. It copies none of their
+description text: the description of a field is at its pointer in the downloaded file. The files themselves are fetched, not
+committed.

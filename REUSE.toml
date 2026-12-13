@@ -11,7 +11,14 @@ SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonra
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = ["README.md", "docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json", "eval/corpus/unseen_sources.lock.json", "eval/questions/drafts/**"]
+path = ["README.md", "docs/**", "eval/corpus/annotations/**", "eval/corpus/README.md", "eval/corpus/SHA256SUMS", "eval/corpus/sources.lock.json", "eval/corpus/unseen_sources.lock.json", "eval/corpus/crd_cyclonedx_sources.lock.json", "eval/questions/drafts/**"]
+SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# The explainer site: its page, its text and its JSON data are documentation; app.js, style.css and favicon.svg are
+# code and keep the MIT licence of the entry above
+[[annotations]]
+path = ["site/index.html", "site/*.json"]
 SPDX-FileCopyrightText = "2026 Sahil Shah https://github.com/EpichilFire3/jsonrag"
 SPDX-License-Identifier = "CC-BY-4.0"
 

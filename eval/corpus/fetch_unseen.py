@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Download every unseen_sources.lock.json entry into data/unseen/ and check its sha256.
+"""Download every entry of a lock file into data/ and check its sha256: unseen_sources.lock.json (the GeoJSON files,
+under data/unseen/) or, named as the one argument, another lock of the same shape such as crd_cyclonedx_sources.lock.json.
 
 Downloads are untrusted data: they are only hashed and stored, never executed or imported.
 Exits non-zero, listing every failure, if a download fails or its sha256 differs from the lock.
@@ -39,7 +40,8 @@ def fetch(entry):
 
 
 def main():
-    with open(os.path.join(HERE, "unseen_sources.lock.json"), encoding="utf-8") as file:
+    lock = sys.argv[1] if len(sys.argv) > 1 else "unseen_sources.lock.json"
+    with open(os.path.join(HERE, lock), encoding="utf-8") as file:
         entries = json.load(file)["entries"]
     results = [(entry, fetch(entry)) for entry in entries]
     bad = [

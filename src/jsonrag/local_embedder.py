@@ -20,14 +20,15 @@ Provider = Literal["cpu", "cuda"]
 _PROVIDER_NAMES: dict[Provider, str] = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}
 _BATCH = 32
 
-# Every recorded run so far (phase 0 to P3, core-wsoc-hybrid, and core-local-embedder's control) embedded with bge-small
-# at this revision, read without a prefix. LocalEmbedder's own defaults stay on it so those runs rerun at HEAD.
+# Every recorded run before 2026-12-02 (phases 0 to 3, and the first hybrid experiment of
+# docs/experiments/core-defaults.md) embedded with bge-small at this revision, read without a prefix. LocalEmbedder's
+# own defaults stay on it so those runs rerun at HEAD.
 BGE_SMALL = "BAAI/bge-small-en-v1.5"
 BGE_SMALL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 
-# The product's default from 2026-12-02 (core-local-embedder; chosen for value: W-BIG recall@10 0.722
-# against bge-small's 0.652 at 1.21 times its CPU build). Its model card's instruction goes on queries only, as the
-# screen ran it. Runs before that date used bge-small, above.
+# The product's default from 2026-12-02, chosen for value over the larger models: W-BIG recall@10 0.722 against
+# bge-small's 0.652 at 1.21 times its CPU build (docs/experiments/core-defaults.md has the experiment and the options).
+# Its model card's instruction goes on queries only, as the screen ran it. Runs before that date used bge-small, above.
 BGE_BASE = "BAAI/bge-base-en-v1.5"
 BGE_BASE_REVISION = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
 BGE_BASE_PREFIXES: Mapping[InputMode, str] = {
