@@ -69,19 +69,19 @@
   },
   "build_stripe": {
    "v": "84.1 s",
-   "source": "docs/USAGE.md and docs/research/jsonrag/core-benchmark.md (build and load timings, measured 2026-12-04; cold builds 2026-12-02)"
+   "source": "as build_github"
   },
   "build_cold": {
    "v": "5 to 13 minutes",
-   "source": "docs/USAGE.md and docs/research/jsonrag/core-benchmark.md (build and load timings, measured 2026-12-04; cold builds 2026-12-02): cold builds of 753.9 s for GitHub and 306.7 s for Stripe"
+   "source": "as build_github: cold builds of 753.9 s for GitHub and 306.7 s for Stripe"
   },
   "load_github": {
    "v": "3.0 s",
-   "source": "docs/USAGE.md and docs/research/jsonrag/core-benchmark.md (build and load timings, measured 2026-12-04; cold builds 2026-12-02)"
+   "source": "as build_github"
   },
   "load_stripe": {
    "v": "1.7 s",
-   "source": "docs/USAGE.md and docs/research/jsonrag/core-benchmark.md (build and load timings, measured 2026-12-04; cold builds 2026-12-02)"
+   "source": "as build_github"
   },
   "postman_derived": {
    "v": "91.3%",
@@ -180,7 +180,7 @@
    "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats both sides were tuned on: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   },
   "final_fhir_loss": {
-   "v": "15.3 points",
+   "v": "15.3 points (25.3% against 40.7%)",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Where jsonrag loses: FHIR without tools, 25.3 against 40.7"
   }
  },
@@ -294,7 +294,7 @@
   {
    "practice": "Mixing keyword search with meaning search",
    "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
-   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. On the 275 small service specs plain keyword search won, so the shipped retriever keeps a quarter keyword weight.",
+   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The shipped retriever keeps a quarter keyword weight because plain keyword search won on tiny specs.",
    "big": "+0.3 pts",
    "bigl": "hybrid over meaning-only, recall@10",
    "f": "F3"
@@ -310,7 +310,7 @@
   {
    "practice": "Filtering first, then ranking",
    "expected": "Narrow by method or tag before ranking: a free precision gain.",
-   "observed": "It lowered recall by 5.9 points. The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
+   "observed": "The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
    "big": "-5.9 pts",
    "bigl": "filter on against off",
    "f": "F5"
@@ -318,9 +318,9 @@
   {
    "practice": "Picking the right format: JSON, YAML, compact",
    "expected": "Models read YAML or pretty JSON better than compact JSON.",
-   "observed": "Within about 2 points on factual questions for all three models. What mattered was references: leaving them as bare pointers cost 24 to 53 points.",
+   "observed": "Within about 2 points on factual questions for all three models. What mattered was how references were written.",
    "big": "≤2 pts",
-   "bigl": "between formats; pointers cost up to 53",
+   "bigl": "between formats",
    "f": "F7"
   },
   {
@@ -335,13 +335,13 @@
  "limits": [
   {
    "title": "The win needs the tools, and the tools cost tokens",
-   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses two to three times the tokens per answer on five kinds of document and about ten times on health records. On small API specs and health records the lead is 1 to 2 points, too small to lean on. Without tools it loses on health records, 25.3% against 40.7%.",
+   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9, and it loses on health records. The cost of the tools in tokens is given with the final test.",
    "f": "F14",
    "source": "final comparison verdict, Decision and Where jsonrag loses"
   },
   {
    "title": "Some kinds of document rest on one to three files",
-   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. An earlier pilot run, which led to fixes, had used 198 of the 365 questions. On the 167 new ones the lead with tools is the same, 10.5 points.",
+   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. An earlier pilot run, which led to fixes, had used 198 of the 365 questions; the lead on the 167 new ones is given with the final test.",
    "f": "F14",
    "source": "final comparison verdict, Limits"
   },
@@ -353,7 +353,7 @@
   },
   {
    "title": "The forgiving reading was written after the results",
-   "body": "Only the strict reading was fixed in advance. The forgiving one, which repairs broken JSON in the model's reply, was written after the first results. Under it, giving both context and tools came out ahead on two of three models.",
+   "body": "Only the strict reading was fixed in advance. The forgiving one, which repairs broken JSON in the model's reply, was written after the first results.",
    "f": "F9",
    "source": "P3 verdict, Second reading"
   },
@@ -383,7 +383,7 @@
   },
   {
    "title": "Other formats: promising, not proven",
-   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark, and 58.0% with the unit limit raised.",
+   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some, and FHIR health records failed an earlier scripted test (figures under \"Formats it reads\").",
    "f": "Generalization",
    "source": "docs/research/generalization/transfer-report.md; final comparison verdict, Limits"
   },
@@ -551,7 +551,7 @@
    "n": "1",
    "title": "Retrieval: which pieces come back?",
    "question": "Everything downstream reads what the search returns, so this is where the spec gets cut and ranked. Whether the right operation is in the top 10 needs no AI model to score.",
-   "why": "Second, because everything else rests on it and it is the cheapest to measure: once the pieces are turned into numbers, trying a new ranking costs nothing. So every option could be crossed with every other, 157 setups on 600 questions, to see where they interact.",
+   "why": "Second, because everything else rests on it and it is the cheapest to measure: once the pieces are turned into numbers, trying a new ranking costs nothing. So every option could be crossed with every other, to see where they interact.",
    "dims": [
     {
      "name": "How the spec is cut",
@@ -759,7 +759,7 @@
      ]
     }
    ],
-   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
+   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
    "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
   },
   {
@@ -810,7 +810,7 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag was right on 68.1% of 365 questions, against 57.9% for the tuned pipeline. Without them the two tied over all six kinds: jsonrag led on the four both sides were tuned on and lost on health records.",
+   "result": "With its tools jsonrag won, 68.1% against 57.9% for the tuned pipeline. Without them the two tied over all six kinds.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ],
