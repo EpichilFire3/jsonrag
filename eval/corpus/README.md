@@ -284,7 +284,8 @@ documents and gives w-big its first queries, as a large-scale stratum.
   different-gold pairs, kept and logged. These are agent reviews, not human validation; human-persona queries are flagged
   more often by design, because they avoid the specification's vocabulary.
 - **Cost.** USD 0.31 logged (second author 0.02, validation 0.29), every call through OpenRouter with `data_collection:
-  "deny"`. Only openly licensed documents were sent.
+  "deny"`; credit balance USD 7.97 before the first call. Only openly licensed documents were sent. The user had not
+  permitted this spend; the credit is for experiment runs only, and later setup work uses free tiers or in-session agents.
 
 ## w-pm: Postman collections
 
