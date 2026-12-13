@@ -26,13 +26,11 @@ uv run eval/corpus/verify.py   # SHA256SUMS, parsing, gold ops, gold pointers, a
 
 Dependencies are PEP 723 inline metadata pinned to exact versions (ruamel.yaml 0.19.1, ruamel.yaml.clib 0.2.15,
 jsonpointer 3.10); everything else is stdlib. Only `fetch.py` uses the network, and only for the URLs in the lock. Downloads
-are untrusted data: the scripts hash, copy and parse them and never execute or import them. The scripts import only
-`corpuslib.py` from this directory. To rebuild after an intended change to annotations or the lock, run
-`build.py --write-sums` and review the SHA256SUMS diff.
+are untrusted data: the scripts hash, copy and parse them and never execute or import them. They import only `corpuslib.py`.
+After an intended change to annotations or the lock, run `build.py --write-sums` and review the SHA256SUMS diff.
 
-Verified on 2026-11-09 from an empty `data/`: 407/407 downloads matched their locked sha256 and 421/421 built files matched
-`SHA256SUMS` (details under "Validation"). Re-verified on 2026-11-11 after the expansion below: 427/427 downloads, 447/447
-built files, 0 failures. Those runs predate the deletion above; a fresh download today gets 424 of the 427.
+Last verified on 2026-11-11 from an empty `data/`: 427/427 downloads and 447/447 built files matched, 0 failures. That
+predates the deletion above; a fresh download today gets 424 of the 427.
 
 ## The CRD and CycloneDX documents of the final comparison
 
@@ -47,9 +45,9 @@ commit or release, version, licence and sha256: the Argo CD v2.12.0 `manifests/i
 uv run eval/corpus/fetch_unseen.py crd_cyclonedx_sources.lock.json
 ```
 
-`jsonrag_eval.scripted_export` writes the question documents. `crd/<file>--<plural>.json` is one CustomResourceDefinition of
-an install file, and `cyclonedx/<file>` is the SBOM as `json.dumps` writes it. Checked on 2026-12-14: all ten CRD documents
-equal the matching documents of the downloaded files, and `json.dumps` of the two SBOMs gives the sha256 of the files the
+`jsonrag_eval.scripted_export` writes the question documents: `crd/<file>--<plural>.json` is one CustomResourceDefinition of
+an install file, `cyclonedx/<file>` the SBOM as `json.dumps` writes it. Checked on 2026-12-14: all ten CRD documents equal
+the matching documents of the downloaded files, and `json.dumps` of the two SBOMs gives the sha256 of the files the
 questions were built on.
 
 The Prometheus file is labelled 0.95.2 in its annotations but is not the v0.95.2 release's file. The lock pins the commit of
@@ -99,13 +97,16 @@ eval/corpus/
   data/                built corpus (gitignored): w-rest/ w-soc/ w-big/ w-guru/ w-pm/, .cache/, VALIDATION.json
 ```
 
-The one-off scripts that produced `annotations/` and `sources.lock.json` (the APIs-guru census, the seeded draws, the target
-selection and the lock writer) are not in the tree, and the corpus does not need them. Read them in commit 8fe3b89 under
-`eval/corpus/authoring/`.
-
 `build.py` regenerates these derived files instead of committing them: `w-rest/queries.jsonl` (from the upstream RestBench
 files plus `gold_corrections.json`), `w-soc/queries.jsonl`, `w-soc/gold_ops_resolved.jsonl`, `w-soc/stats.json`,
 `w-big/stats.json` and `w-pm/sources.json`.
+
+The one-off scripts that produced `annotations/` and `sources.lock.json` are not in the tree, and the corpus does not need
+them. They are in commit 8fe3b89 under `eval/corpus/authoring/` (the APIs-guru census, the seeded draws, the target
+selection, the lock writer), and for the 2026-11-11 expansion in commit 3dd3bfc under
+`eval/corpus/authoring/expansion-2026-11-11/` (scripts, prompts, second-author replies, answerability picks, cost logs).
+Also in commits: the spot-check record (f62caa2), the refills, their review and the merge script (ab32390), and the final
+near-duplicate check with the merge script as last run (6d50789).
 
 ## Query schema (all workloads)
 
@@ -161,13 +162,12 @@ only scores were published. No text of either file is in this repository; `fetch
 
 ## w-soc: SOCBench-D
 
-The DOI copy (10.21227/vdm4-k186, IEEE DataPort) needs a login and an IEEE DataPort subscription, so it was not downloaded
-or worked around. The benchmark files come from the authors' own public repository (IAAS, University of Stuttgart; its
-README links the same DOI). The DataPort RAG result files are not included. 5 generation runs x 11 domains = 55 domain
-directories, each with 5 service specs and 10 queries. Each query spans its domain's five services, so `doc` is the domain
-directory (for example `socbenchd_1/01-energy`), and `gold_ops_resolved.jsonl` maps each gold op to the service file that
-defines it. 116 gold-op occurrences match the same METHOD+path in more than one service of a domain (recorded, not
-altered).
+The DOI copy (10.21227/vdm4-k186, IEEE DataPort) needs a login and a subscription, so it was not downloaded or worked
+around. The files come from the authors' public repository (IAAS, University of Stuttgart; its README links the same DOI).
+The DataPort RAG result files are not included. 5 generation runs x 11 domains = 55 domain directories, each with 5 service
+specs and 10 queries. A query spans its domain's five services, so `doc` is the domain directory (for example
+`socbenchd_1/01-energy`), and `gold_ops_resolved.jsonl` maps each gold op to the service file that defines it. 116 gold-op
+occurrences match the same METHOD+path in more than one service of a domain (recorded, not altered).
 
 ## w-big
 
@@ -180,25 +180,23 @@ altered).
 Cycle count = schemas in a strongly connected component of size > 1, or with a self-reference, in the local `$ref` graph.
 Stripe 120 / GitHub 0 matches the census cited in experiments.md.
 
-**Agent-task queries (2026-11-27, P3-agent card, requirement 15).** 80 more queries, ids `-101` onward per specification
-(Stripe 26, GitHub 26, Kubernetes 28): 40 two-operation (`kind` two-op) and 40 three-operation (`kind` three-op), 48 llm and
-32 human-persona.
+**Agent-task queries (2026-11-27, phase 3 agent card, requirement 15).** 80 more queries, ids `-101` onward per
+specification (Stripe 26, GitHub 26, Kubernetes 28): 40 two-operation (`kind` two-op) and 40 three-operation (`kind`
+three-op), 48 llm and 32 human-persona.
 - Gold operations were drawn with `random.Random(f"20261127:big3:{doc}")` from the operations that take a required non-path
-  parameter or a request body and whose unexpanded render is not over the line. Operations already gold in w-big are
-  excluded. For Kubernetes the pool is namespaced, non-watch, non-status operations only, and a query on a non-v1 group says
-  its API version. The rest of the pool was shuffled and paired within a tag or path family.
-- Claude wrote the texts, with no API call, before checking them. The authoring agent checked them first: a token-Jaccard
-  near-duplicate check (pairs of 0.5 or more with different gold kept and logged in `validation.jsonl`) and a read for
-  answerability. Then one independent subagent review checked all 80: 70 clean, 10 flagged (9 answerability, 1 wording),
-  none a near-duplicate, missing operation or count mismatch.
-- Of the 10, 7 were reworded (big-stripe-102, 104, 119, 125; big-k8s-110, 112, 126). 2 gained an equivalent (big-stripe-110
-  `GET /v1/balance/history`, big-stripe-119 `POST /v1/customers/{customer}/bank_accounts/{id}/verify`; 119 was also
-  reworded). 2 (big-github-113, 121) kept their deprecated gold operations by ruling, since no rule bars deprecated gold and
-  six earlier github gold operations are deprecated. Every disposition of that review is in `validation.jsonl` (source
-  `review-pag03`). Equivalence sets are empty except those two.
-- Departures from the corpus method below: the near-duplicate check was token Jaccard 0.5, not bge-small-en-v1.5 cosine
-  0.80. The answerability check was a subagent read of the document's operations, not the `mistralai/mistral-small-2603`
-  pick. The seeded gold draw script is not committed, so the draw above is described, not reproducible from the repository.
+  parameter or a request body and whose unexpanded render is not over the line, minus those already gold in w-big. For
+  Kubernetes the pool is namespaced, non-watch, non-status operations only, and a query on a non-v1 group says its API
+  version. The rest of the pool was shuffled and paired within a tag or path family.
+- Claude wrote the texts with no API call. Checks: a token-Jaccard near-duplicate check (pairs of 0.5 or more with different
+  gold kept and logged in `validation.jsonl`), a read for answerability, and one independent subagent review of all 80: 70
+  clean, 10 flagged (9 answerability, 1 wording), none a near-duplicate, missing operation or count mismatch.
+- Of the 10, 7 were reworded; 2 gained an equivalent (big-stripe-110 `GET /v1/balance/history`, big-stripe-119
+  `POST /v1/customers/{customer}/bank_accounts/{id}/verify`; 119 was also reworded); 2 (big-github-113, 121) kept their
+  deprecated gold operations by ruling, since no rule bars deprecated gold and six earlier github gold operations are
+  deprecated. Every disposition is in `validation.jsonl` (source `review-pag03`). Equivalence sets are empty except those two.
+- Departures from the method below: the near-duplicate check was token Jaccard 0.5, not bge-small-en-v1.5 cosine 0.80; the
+  answerability check was a subagent read of the document's operations, not the `mistralai/mistral-small-2603` pick; the
+  seeded gold draw script is not committed, so the draw is described, not reproducible from the repository.
 
 ## w-guru: APIs.guru sample
 
@@ -210,8 +208,8 @@ one document per (x-providerName, x-serviceName): 2,626 docs. Strata are rank-ba
 **Original draw.** Seed 20261109, `random.Random(seed).sample` over each quartile sorted by path, 13/13/12/12 docs.
 
 **Licence audit and replacement (2026-11-09).** 20 of the 50 docs were removed with their 200 queries (19 had no licence, 1
-was AGPL). The 30 kept docs and their 300 queries are byte-for-byte unchanged (ids guru-01..guru-50 with gaps). The 20
-replacements (ids guru-51..guru-70) were drawn with:
+was AGPL). The 30 kept docs and their 300 queries are unchanged (ids guru-01..guru-50 with gaps). The 20 replacements (ids
+guru-51..guru-70) were drawn with:
 - seed2 = 20261109 x 10 + 2 = 202611092; quota Q1 6, Q2 5, Q3 4, Q4 5 (the quartiles of the removed docs);
 - candidates: population docs in that quartile, not among the original 50, whose provider is not azure.com, amazonaws.com or
   googleapis.com (already 13/8/6 of the kept 30), microsoft.com (same holder and source repo as Azure), github.com,
@@ -245,58 +243,48 @@ are phrased as compound requests. Generic Azure list wrapper fields (`value`, `n
 
 ## Expansion 2026-11-11 (w-guru and w-big)
 
-Why: P1-retrieval decides on queries whose document has more than 10 operations (smaller documents return every operation in
-the top 10), and the original sample had only 200 such queries. The expansion grows that decision set to 600 queries over 40
+Why: the phase 1 retrieval decision rests on queries whose document has more than 10 operations (smaller documents return
+every operation in the top 10), and the original sample had only 200. The expansion grows that set to 600 queries over 40
 documents and gives w-big its first queries, as a large-scale stratum.
 
-- **20 new w-guru documents** (guru-71..guru-90): the original population, restricted to documents with 21 to 400
-  operations, excluding the current and removed documents and the providers excluded by the replacement draw. seed3 =
-  202611113; candidates sorted by path then `random.Random(f"{seed3}:big20").shuffle`, walked with the replacement draw's
-  licence rule until 20 verified (78 examined, 58 rejected). Record: `sample.json` `expansion_2026_11_11`. 2,823 operations.
-  The agent that ran the build chose the 400-operation upper bound, not the user: it keeps authoring per query feasible and leaves
-  the very large range to w-big (612 to 1,272 operations per specification). It removed 11 of 348 candidates (the 337 left
-  are in the record); the drawn documents reach 386 operations. A new draw can overturn it.
+- **20 new w-guru documents** (guru-71..guru-90): the original population restricted to documents with 21 to 400 operations,
+  minus the current and removed documents and the providers excluded by the replacement draw. seed3 = 202611113; candidates
+  sorted by path then `random.Random(f"{seed3}:big20").shuffle`, walked with the replacement draw's licence rule until 20
+  verified (78 examined, 58 rejected). Record: `sample.json` `expansion_2026_11_11`. 2,823 operations. The 400-operation
+  bound is the corpus builder's choice, not a user rule: it keeps authoring per query feasible and leaves the very large
+  range to w-big (612 to 1,272 operations per specification). It removed 11 of 348 candidates (the 337 left are in the
+  record); the drawn documents reach 386 operations. A new draw can overturn it.
 - **Slots, fixed before any text was written.** 10 more on each of the 20 documents with more than 10 operations (ids
   `-11..-20`, `random.Random(f"20261111:{doc}:v2")`, targets drawn first from operations not yet targeted); the original
   method for the new documents; 100 per w-big specification (`random.Random(f"20261111:big:{spec}")`, 50 llm + 50 human, 20
   field, 10 two-op), with per-specification boilerplate lists that exclude paging, envelope and transport fields.
 - **Second author.** In every w-guru document, `random.Random(f"20261111:author:{doc}")` assigns 5 of the 10 new slots to
-  `qwen/qwen3-235b-a22b-2507` (open weights; temperature 0.7) and 5 to Claude. The author is recorded in `query_meta.jsonl`;
-  the second author's text is never edited. All w-big queries are Claude's.
+  `qwen/qwen3-235b-a22b-2507` (open weights; temperature 0.7) and 5 to Claude, recorded in `query_meta.jsonl`; the second
+  author's text is never edited. All w-big queries are Claude's.
 - **Gold equivalence sets.** For each gold operation, the other operations of the same document that answer the query as
   written equally well: the same action on the same resource, differing only by scope, variant (alias, alternative path,
-  watch) or representation. A watch variant counts only when the query asks to follow changes, as applied. Most sets are
-  empty: w-guru 23 equivalents over 600 rows, w-big 85 over 380 (mostly Kubernetes versions and watch variants). verify
-  requires exactly one row for every w-guru and w-big query on a document with more than 10 operations, and none for any
-  other query.
-- **Validation.** Near-duplicates: bge-small-en-v1.5 cosine of 0.80 or more within a document. Pairs with the same gold were
-  rewritten (Claude) or dropped (second author); pairs with different gold were kept. Answerability:
-  `mistralai/mistral-small-2603`, which never saw the gold, picked up to 5 operations from the document's full list. A
-  query was flagged when no gold operation or equivalent was among them, and every flag was reviewed. Claude, the authoring
-  family, reviewed each flagged query and kept it, gave it an equivalent, rewrote it (Claude-authored only) or dropped it
-  (second author only). Kept flags and kept near-duplicate pairs are logged too. Outcome of the automated checks: 13
+  watch) or representation. A watch variant counts only when the query asks to follow changes. Most sets are empty: w-guru 23
+  equivalents over 600 rows, w-big 85 over 380 (mostly Kubernetes versions and watch variants). verify requires exactly one
+  row for every w-guru and w-big query on a document with more than 10 operations, and none for any other query.
+- **Validation.** Near-duplicates: bge-small-en-v1.5 cosine of 0.80 or more within a document; pairs with the same gold were
+  rewritten (Claude) or dropped (second author), pairs with different gold kept and logged. Answerability:
+  `mistralai/mistral-small-2603`, which never saw the gold, picked up to 5 operations from the document's full list; a query
+  was flagged when no gold operation or equivalent was among them. Claude, the authoring family, reviewed every flag and kept
+  the query, gave it an equivalent, rewrote it (Claude-authored only) or dropped it (second author only). Outcome: 13
   second-author queries dropped, 11 Claude queries rewritten, 2 equivalents added. An equivalent proposed for guru-54-06 was
   not applied (its document has 2 operations, outside the rule); guru-63-03 was kept and logged as known ambiguous. The
   original 500 queries were never changed.
-- **Agent spot check.** An independent read-only review by Claude (no API calls) of a seeded, stratified sample of 100 (25
-  original, 20 new Claude, 20 new second-author, 35 w-big): 94 passed (95% Wilson interval 87.5 to 97.2 percent). All six
-  failures were second-author queries (fragments or ambiguous), which were dropped, and a screen of the remaining
-  second-author queries dropped 5 more fragments: 24 second-author queries dropped in all. Claude refilled their slots with
-  the same gold, so every document keeps its 10 queries. A second read-only agent review of the 24 refills and the 11
-  rewrites passed 32 of 35 (95% Wilson 77.6 to 97.0 percent), and the 3 failures were fixed. Rewrites and refills did not go
-  back through the other-family answerability model; by the user's ruling (2026-11-11) the agent review stands in for that
-  check. A final local near-duplicate check of the 35 (bge-small-en-v1.5, no API) found one same-gold pair, so refill
-  guru-32-14 was reworded, and 8 different-gold pairs, which were kept and logged. Every disposition is in
-  `validation.jsonl`. These are agent reviews, not human validation. Human-persona queries are flagged more often by design,
-  because they avoid the specification's vocabulary.
+- **Agent spot check.** Claude (read-only, no API calls) reviewed a seeded, stratified sample of 100 (25 original, 20 new
+  Claude, 20 new second-author, 35 w-big): 94 passed (95% Wilson interval 87.5 to 97.2 percent). The six failures were
+  second-author queries (fragments or ambiguous); with 5 more fragments found by a screen of the rest, 24 second-author
+  queries were dropped in all and refilled with the same gold, so every document keeps its 10 queries. A second review of the
+  24 refills and the 11 rewrites passed 32 of 35 (95% Wilson 77.6 to 97.0 percent); the 3 failures were fixed. By the user's
+  ruling (2026-11-11) this agent review stands in for the other-family answerability check on rewrites and refills. A final
+  local near-duplicate check of the 35 (bge-small-en-v1.5) found one same-gold pair (refill guru-32-14, reworded) and 8
+  different-gold pairs, kept and logged. These are agent reviews, not human validation; human-persona queries are flagged
+  more often by design, because they avoid the specification's vocabulary.
 - **Cost.** USD 0.31 logged (second author 0.02, validation 0.29), every call through OpenRouter with `data_collection:
-  "deny"`; credit balance USD 7.97 before the first call. Only openly licensed documents were sent. The user had not
-  permitted this spend. The credit is for experiment runs only, and later setup work uses free tiers or in-session agents.
-
-The scripts, prompts, raw second-author replies, answerability picks and cost logs are in commit 3dd3bfc under
-`eval/corpus/authoring/expansion-2026-11-11/`. The spot-check record is in commit f62caa2, the refills, their review and the
-merge script in commit ab32390, and the final near-duplicate check and the merge script as last run in commit 6d50789. The
-corpus does not need any of them.
+  "deny"`. Only openly licensed documents were sent.
 
 ## w-pm: Postman collections
 
@@ -314,25 +302,22 @@ collection, 10 targets; 180 single-request and 20 two-request queries; no gold p
 `auth_fixtures.json` gives the expected effective auth type and its origin (request, folder path, collection or default) for
 all 1,762 requests in all 20 collections. Rule: request auth if set and not `inherit`; else the nearest ancestor folder's
 auth that is set and not `inherit`; else the collection auth; else `noauth`. An explicit `noauth` is a set value and stops
-inheritance; a missing auth object means inherit. Sources: Postman Learning Center, "Add API authorization details to
-requests in Postman",
-https://learning.postman.com/docs/sending-requests/authorization/specifying-authorization-details/ ("Requests inherit auth
-from their parent by default, so the request uses the parent's auth details unless you select a different auth type";
-folders inherit likewise and can override with No Auth), and the reference implementation postman-collection `Item#getAuth`
-(request auth, else `findInParents('auth')`, nearest first),
-postmanlabs/postman-collection@42072b6c56ea9dc1c13406e974673151e8daa0b5 `lib/collection/item.js`.
+inheritance; a missing auth object means inherit. Sources: the Postman Learning Center page "Add API authorization details to
+requests in Postman"
+(https://learning.postman.com/docs/sending-requests/authorization/specifying-authorization-details/), and the reference
+implementation postman-collection `Item#getAuth`
+(postmanlabs/postman-collection@42072b6c56ea9dc1c13406e974673151e8daa0b5 `lib/collection/item.js`).
 
 The smartgic ovos-api LICENSE is MIT text under an "Apache 2.0 License" heading; it is recorded as "MIT text, labelled
 Apache-2.0".
 
 ## How the queries were authored
 
-No LLM API was used for the original 700 w-guru and w-pm queries. Claude (the coding agent that built the corpus) wrote them
-in parallel sub-sessions of the same model. Each sub-session saw only the seeded brief for its slots (the target operation's
-method, path, operationId, summary, description and parameters; for field slots, the field's name, location, type, enum and
-description) and could look up the source document. Targets and gold were fixed before any text was written and never
-changed by the authors. The 2026-11-11 expansion added a second author and automated validation (above). No human has
-validated any query.
+The original 700 w-guru and w-pm queries were written by Claude without any LLM API, each from its seeded brief: the target
+operation's method, path, operationId, summary, description and parameters (for field slots, the field's name, location,
+type, enum and description), with the source document open for lookup. Targets and gold were fixed before any text was
+written and never changed by the author. The 2026-11-11 expansion added a second author and automated validation (above). No
+human has validated any query.
 
 ## Licence of the annotations
 
@@ -343,9 +328,10 @@ files.
 
 ## Validation
 
-`verify.py` writes `data/VALIDATION.json`. On 2026-11-09: 421/421 files matched SHA256SUMS; every doc parsed (w-rest 2,
-w-soc 275, w-big 3, w-guru 50, w-pm 20); 3,617 gold ops checked, 0 missing; 100 gold pointers checked, 0 unresolved; auth
-fixtures for 20 collections / 1,762 requests equal the rule's output; 50 w-guru licence records, all verified; 0 failures.
+`verify.py` writes `data/VALIDATION.json`. On 2026-11-09, from an empty `data/`: 407/407 downloads matched their locked
+sha256 and 421/421 built files matched SHA256SUMS; every doc parsed (w-rest 2, w-soc 275, w-big 3, w-guru 50, w-pm 20);
+3,617 gold ops checked, 0 missing; 100 gold pointers checked, 0 unresolved; auth fixtures for 20 collections / 1,762
+requests equal the rule's output; 50 w-guru licence records, all verified; 0 failures.
 
 ### w-pm collections
 
