@@ -78,9 +78,12 @@ eval/corpus/
   sources.lock.json    one entry per fetched file: raw_url at the pinned commit, commit, path, licence, holder,
                        licence_source, sha256 and size of the raw download, target path under data/, transform
                        ("copy"), and which derived files it feeds (inputs_to); fetch_only/note where restricted
+  unseen_sources.lock.json, crd_cyclonedx_sources.lock.json
+                       the same shape for GeoJSON and for the CRD and CycloneDX documents of the final comparison
   SHA256SUMS           sha256 of every built file under data/ (paths relative to data/)
   corpuslib.py         shared types (LockEntry, Query, CollectionStats) and helpers (parsing, Postman walk, auth rule)
   fetch.py build.py verify.py
+  fetch_unseen.py      downloads the files of one of those two locks into data/
   annotations/         what we authored or derived (NOTICE lists the source licences)
     w-rest/gold_corrections.json   6 corrections to upstream RestBench gold calls
     w-guru/queries.jsonl           queries (ours)
@@ -94,6 +97,7 @@ eval/corpus/
     w-pm/queries.jsonl             queries (ours)
     w-pm/query_meta.jsonl
     w-pm/auth_fixtures.json        expected effective auth for every request (verify.py recomputes and compares)
+    crd-units/                     the 200 questions and the field list of the CRD unit experiment (its README says more)
   data/                built corpus (gitignored): w-rest/ w-soc/ w-big/ w-guru/ w-pm/, .cache/, VALIDATION.json
 ```
 

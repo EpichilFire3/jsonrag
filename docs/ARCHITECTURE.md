@@ -272,9 +272,10 @@ module is for, what it owns and the rules that cross modules.
 - `docs/research/jsonrag/`: the technical report (`paper.md`), the survey and reference design of 2026-11-07
   (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment plan (`experiments.md`), `core-benchmark.md`
   (the benchmark script's report of 2026-12-02) and `measurements.md` (the re-measurement of 2026-12-06).
-- `eval/corpus/`: pinned sources (`sources.lock.json`, and `unseen_sources.lock.json` for the unseen format), the fetch, build
-  and verify scripts (`fetch_unseen.py` for the unseen formats), `SHA256SUMS`, and the annotations written for this work
-  (queries, gold labels, fixtures; CC BY 4.0, third-party notices in `annotations/NOTICE`). The built corpus goes to
+- `eval/corpus/`: pinned sources (`sources.lock.json`, `unseen_sources.lock.json` for GeoJSON and
+  `crd_cyclonedx_sources.lock.json` for the CRD and CycloneDX documents), the fetch, build and verify scripts
+  (`fetch_unseen.py` downloads the files of either of the last two locks), `SHA256SUMS`, and the annotations written for this
+  work (queries, gold labels, fixtures, the CRD unit questions; CC BY 4.0, third-party notices in `annotations/NOTICE`). The built corpus goes to
   `eval/corpus/data/`, which is gitignored.
 - `experiments/phase_<n>/<card>/`: one directory per experiment card, exactly as it ran: the approved card, the harness, the
   arm specifications, run ledgers without response text, the cost log, the analysis output, the verdict and the user's

@@ -34,4 +34,5 @@ Third-party material
   - The notice beside the record of the final comparison (experiments/phase_4/final-comparison/NOTICE) covers the
     MIMIC-IV on FHIR demo (ODbL 1.0), FHIR-AgentBench and the corpus documents its rows refer to or quote.
   - The documents of the evaluation corpus are fetched from their pinned sources into a directory that is not committed
-    (eval/corpus/README.md, Restrictions). Each keeps its own licence, recorded in eval/corpus/sources.lock.json.
+    (eval/corpus/README.md, Restrictions). Each keeps its own licence, recorded in eval/corpus/sources.lock.json, or for
+    the CRD and CycloneDX documents in eval/corpus/crd_cyclonedx_sources.lock.json.
