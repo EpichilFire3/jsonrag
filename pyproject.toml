@@ -1,6 +1,6 @@
 [project]
 name = "jsonrag"
-version = "0.1.0"
+version = "0.1.1"
 description = "Schema-aware retrieval over fixed-schema JSON documents: unit graphs, embedders and their versioned contracts."
 license = "MIT"
 license-files = ["LICENSE", "LICENSES/MIT.txt"]
