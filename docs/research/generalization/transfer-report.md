@@ -360,6 +360,52 @@ SARIF 2.1.0 (the `unit_types.reporting_descriptor.path` and the `links` edge fro
 CRD v1 (`unit_types`, `component_schemas`, `views` and `stub_line`, `document_card`, `tools`, `text_keys` and `filter_keys`).
 They are not repeated here, and none was made by this ticket.
 
+## Kubernetes CRDs: which unit shows the right field (experiment of 2026-12-03)
+
+The shipped CRD class makes each field a unit. An experiment chose that rule. Its working notes are not published, so this
+section is its record, with the figures of its verdict.
+
+A CRD holds one large embedded schema that nothing else in the document uses, so the question is how to cut it into units. Four
+options were built on the same 10 CRDs, from the Argo CD, cert-manager and Prometheus operator install files, indexed as one set:
+
+- control: each CRD version is one unit, of which the embedder reads the first 512 tokens.
+- naive: schema-blind chunks of 224 tokens from the recursive JSON splitter.
+- top-level: each property under `spec` and `status` is a unit.
+- described: each field with a description is a unit, showing its path, type, description and the names of its children, and no
+  subtree. A field without a description belongs to its nearest described ancestor.
+
+The 200 questions were written before any option ran, by a language model that saw only a sampled field's kind, path, type,
+enum and description, and was told not to reuse the field's name or copy four words in a row from its description: 50 about
+top-level fields, 70 at depth 3 to 5, 60 deeper, and 20 about ApplicationSet, a CRD that has no description anywhere. A question
+counts when the field is visible in the assembled context, with its name and type at its place and its description when it
+has one. Ranking was the product's default (hybrid, bge-base), under the list budgets of 8,000 and 2,000 tokens. The rule, fixed
+beforehand: a gap counts when the paired bootstrap interval excludes 0 and the gap is at least 5 points; the 2,000 token result
+decides; described wins only if it loses no more than 10 points to top-level on ApplicationSet.
+
+| option | units | visible at 8,000 | visible at 2,000 | embedded tokens | cold build |
+|---|---|---|---|---|---|
+| control | 10 | 26.5% | 3.5% | 5,120 | 10 s |
+| naive | 3,163 | 57.0% | 54.0% | 797,714 | 783 s |
+| top-level | 272 | 32.5% | 19.5% | 62,685 | 107 s |
+| described | 3,942 | 72.5% (66.0 to 78.5) | 71.0% | 351,206 | 364 s |
+
+Described led the control by 46.0 points, naive by 15.5 and top-level by 40.0 at 8,000 tokens, and it stays at 71.0% at 2,000.
+Top-level did not differ from the control at 8,000 (+6.0, interval -0.5 to +12.5). The product's assembly shows a unit over its
+share as a one-line stub, which cost top-level most: with rank-greedy assembly it reaches 64.5% at 8,000. Described cannot show
+a field of ApplicationSet (0 of 20), because a unit shows no subtree, so an undescribed field is never on the page. The rule's
+ApplicationSet clause held only because top-level also scored 0 under the product's assembly; under rank-greedy assembly top-level
+scored 15.0 on that stratum.
+
+What the figures do not show:
+
+- They measure whether the right field is shown, not whether the answer is right. No model read any context.
+- The questions were written from the field's description, which described embeds as written and the other options only partly,
+  so the design favours described.
+- One embedder, 10 CRDs of three projects, no field-less fallback, and cold build times from a single run on a shared machine.
+
+The shipped class later reached 157 of the same 200 questions (78.5%), as quoted above. The questions and the field list are in
+[`eval/corpus/annotations/crd-units/`](../../../eval/corpus/annotations/crd-units/).
+
 ## The findings of docs/FINDINGS.md, one by one (requirement 33)
 
 Tested on Postman, with the local embedder, at no cost. The rules were fixed before any arm ran: "X does not help" held when
