@@ -16,9 +16,9 @@ Six formats, two answering models (DeepSeek V4.1 Flash and gpt-oss-20b) and seve
 
 The pilot run of 2026-12-07 and 08 led to a redesign. Only the standard pipeline had been tuned, the model's tools left out the
 one built for counting, and the script grade asked for whole JSON objects on some OpenAPI questions, so it and the judge often
-disagreed. The pilot also showed faults in jsonrag, since fixed: a context did not say where each part sits and stopped at 10
-results, and the tools refused ids that models sent. Run 1 tuned both sides by one rule, measured each at default and tuned
-settings (jsonrag also with its tools), added FHIR and used 167 new questions. Every jsonrag answer in it is new; 856 answers of
+disagreed. It also showed faults in jsonrag, since fixed: a context did not say where each part sits and stopped at
+10 results, and the tools refused ids that models sent. Run 1 tuned both sides by one rule, measured each at default and
+tuned settings (jsonrag also with its tools), added FHIR and used 167 new questions. Every jsonrag answer in it is new; 856 answers of
 three comparison columns were carried over and regraded ([#181](https://github.com/EpichilFire3/jsonrag/issues/181)).
 
 ## Result
