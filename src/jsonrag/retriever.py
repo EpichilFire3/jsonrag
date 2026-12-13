@@ -203,7 +203,7 @@ class Retriever:
         document, when that fits the budget.
         `rest_unit` ranks everything outside every primary unit as one more unit. `query_card` writes, after the
         document card, the counts and value lists for the keys and closed-vocabulary values the query names, in at most
-        300 tokens and inside the budget; it is off until the tuning check keeps it.
+        300 tokens and inside the budget; it is an opt-in setting, off unless set.
         """
         _require_ranking(ranking, embedder)
         _require_fusion_weight(fusion_weight)

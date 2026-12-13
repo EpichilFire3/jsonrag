@@ -1,8 +1,8 @@
 """The mapping, the declarative part of an adapter, and the adapter manifest codegen reads.
 
 Both are JSON files a person writes, and both are data contracts: their JSON Schemas are committed under
-schemas/ and exported by scripts/export_schemas.py. They are provisional, at 0.x, until the
-generalization phase's Gate 2.
+schemas/ and exported by scripts/export_schemas.py. Both are at version 0.x, so a change to either may break a
+file written for an earlier version; the version of each is its schema_version.
 """
 
 import re
