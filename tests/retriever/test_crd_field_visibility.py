@@ -2,8 +2,10 @@
 cert-manager and Prometheus files built as one set by the bundled CRD class: at least 78.5%, which is 157 of the 200
 questions.
 
-The questions (questions.jsonl) and their gold (fields.jsonl, same ids and order) are the experiment's, read by absolute
-path from the main checkout, as are the three documents; nothing is written there. Each question is asked through
+The questions (questions.jsonl) and their gold (fields.jsonl, same ids and order) are the experiment's, committed under
+eval/corpus/annotations/crd-units/ and read by absolute path from the main checkout. The three documents are the files
+the fetch leaves under eval/corpus/data/downloads/crd/, and a test whose file is absent skips, naming it; nothing is
+written there. Each question is asked through
 `retrieve` with no budget, so the list is the default 8,000 tokens. A question is visible when a result that is not a
 stub belongs to the gold's CRD (its kind) and its tree, read at a pointer of the question's `gold` list, shows the type
 and the description the CRD itself has at that pointer (each compared only where the CRD's field has one). The CRD of
@@ -23,7 +25,7 @@ from jsonrag.known_retrievers import KubernetesCRDV1Retriever
 
 pytestmark = pytest.mark.realdata
 
-WORKLOAD = (".epf3", "experiment", "crd-units", "workload")
+ANNOTATIONS = ("eval", "corpus", "annotations", "crd-units")
 QUESTION_COUNT = 200
 # At least 78.5% of the 200 questions, 157 of them.
 VISIBLE_AT_LEAST = 157
@@ -41,9 +43,9 @@ def read_lines(path):
 @pytest.fixture(scope="module")
 def asked(main_checkout, raw_definitions):
     """The 200 questions, each with its gold record, in file order."""
-    workload = main_checkout.joinpath(*WORKLOAD)
-    questions = read_lines(workload / "questions.jsonl")
-    gold = read_lines(workload / "fields.jsonl")
+    annotations = main_checkout.joinpath(*ANNOTATIONS)
+    questions = read_lines(annotations / "questions.jsonl")
+    gold = read_lines(annotations / "fields.jsonl")
     if [record["id"] for record in questions] != [record["id"] for record in gold] or len(questions) != QUESTION_COUNT:
         pytest.fail(f"questions.jsonl and fields.jsonl are not the same {QUESTION_COUNT} ids in the same order")
     unknown = sorted({record["kind"] for record in gold} - set(raw_definitions))

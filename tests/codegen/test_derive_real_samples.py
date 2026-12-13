@@ -2,7 +2,9 @@
 format's primary unit types, and the class built from its mapping retrieves, searches and gets units.
 
 The metaschemas and samples are read by path from the main checkout (the parent of eval/corpus/data's grandparent) and
-never copied into the repository; codegen's project lives under the test's temporary directory, as in
+never copied into the repository; a test whose file is absent skips, naming it. The two SBOMs are the files
+`uv run eval/corpus/fetch_unseen.py crd_cyclonedx_sources.lock.json` fills, and the Postman and SARIF metaschemas the
+files `python -m jsonrag.download_metaschemas` leaves; no lock fills the other probe files. Codegen's project lives under the test's temporary directory, as in
 test_postman_corpus_refusals.py. OpenAPI 3.0 is the bundled metaschema, named by its $id; CycloneDX is the bundled copy
 of its metaschema, cdx_bundled.json. Two of the 20 Postman collections are refused as written and are no sample. Each
 expected name follows the naming rule test_derive_unit_types.py checks on small inputs: the name of the units'
@@ -23,12 +25,17 @@ from jsonrag.validation import DocumentRefused
 
 pytestmark = pytest.mark.realdata
 
-PROBE = Path(".epf3/experiment/generalization-probes/probe")
+# Probe files that no fetch lock fills (the CycloneDX bundled metaschema, the AsyncAPI, GitHub Actions and dbt
+# metaschemas and samples, the SARIF logs): a test that needs one skips, naming it, when it is absent.
+PROBE = Path("eval/corpus/data/downloads/probe")
 META = PROBE / "meta"
-# The file the download command leaves, an absolute path that stays as it is when joined to the main checkout. The
-# shipped classes read the same file, so SARIF is not tested on one metaschema and shipped with another.
+# Files the download command leaves, absolute paths that stay as they are when joined to the main checkout. The
+# shipped classes read the same SARIF file, so SARIF is not tested on one metaschema and shipped with another.
 SARIF_METASCHEMA = metaschema_directory() / "sarif-schema-2.1.0.json"
+POSTMAN_METASCHEMA = metaschema_directory() / "postman-2.1.0-collection.json"
 DOCS = PROBE / "docs"
+# Filled by `uv run eval/corpus/fetch_unseen.py crd_cyclonedx_sources.lock.json`.
+SBOMS = Path("eval/corpus/data/downloads/cyclonedx")
 REST = Path("eval/corpus/data/w-rest")
 POSTMAN = Path("eval/corpus/data/w-pm")
 OAS_3_0 = "https://spec.openapis.org/oas/3.0/schema/2024-10-18"
@@ -38,9 +45,12 @@ REFUSED_COLLECTIONS = {
 }
 
 FORMATS = [
-    pytest.param(META / "postman.json", POSTMAN, {"item"}, id="postman"),
+    pytest.param(POSTMAN_METASCHEMA, POSTMAN, {"item"}, id="postman"),
     pytest.param(
-        META / "cdx_bundled.json", (DOCS / "cdx_keycloak.json", DOCS / "cdx_juice.json"), {"component"}, id="cyclonedx"
+        META / "cdx_bundled.json",
+        (SBOMS / "cdx_keycloak.json", SBOMS / "cdx_juice.json"),
+        {"component"},
+        id="cyclonedx",
     ),
     pytest.param(
         SARIF_METASCHEMA,
@@ -63,14 +73,26 @@ def main_checkout(corpus_root):
     return corpus_root.parents[2]
 
 
+def skip_unless_present(path):
+    """Skip, naming the file, when a file the test reads is absent (ticket #199, Repeatability: real-data tests
+    that read probe documents skip with a reason that names the missing file)."""
+    if not path.is_file():
+        pytest.skip(f"no file at {path}: no fetch lock fills it, or the fetch has not run (ticket #199, Repeatability)")
+
+
 def name_metaschema(main_checkout, metaschema):
     """What the derive command is given: a bundled $id as it is, a local file by its absolute path."""
-    return metaschema if isinstance(metaschema, str) else str(main_checkout / metaschema)
+    if isinstance(metaschema, str):
+        return metaschema
+    skip_unless_present(main_checkout / metaschema)
+    return str(main_checkout / metaschema)
 
 
 def list_samples(main_checkout, samples):
     """The sample paths: the files given, or every Postman collection that is not refused as written."""
     if isinstance(samples, tuple):
+        for sample in samples:
+            skip_unless_present(main_checkout / sample)
         return [main_checkout / sample for sample in samples]
     return sorted(
         path

@@ -2,9 +2,8 @@
 metaschema is not bundled.
 
 Everything real is read by absolute path from the main checkout, eval/corpus/data's root (the `corpus_root` fixture of
-tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. The
-Postman 2.1 metaschema is the one saved beside the real documents, the same bytes as the file the download command
-leaves. The SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory, so the SARIF
+tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. A file the fetch has not
+filled makes the test skip, naming it. The Postman 2.1 metaschema is the file the download command leaves. The SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory, so the SARIF
 mapping is tested on the file a caller gets: a manifest in a temporary project names a copy of each with the mapping
 file the package ships, and codegen writes the two classes. CycloneDX 1.5 and Kubernetes CRD v1 are the shipped classes.
 """
@@ -22,11 +21,17 @@ from jsonrag.codegen import write_retrievers
 from jsonrag.metaschema_files import metaschema_directory
 
 MAPPINGS = Path(mapping_contracts.__file__).parent / "mappings"
-PROBE = Path(".epf3/experiment/generalization-probes/probe")
-POSTMAN_METASCHEMA = PROBE / "meta" / "postman.json"
-# An absolute path: joined to the main checkout it stays as it is.
+# No fetch lock fills the SARIF logs: a test that reads one skips, naming it.
+PROBE = Path("eval/corpus/data/downloads/probe")
+# Absolute paths, the files `python -m jsonrag.download_metaschemas` leaves: joined to the main checkout they stay as
+# they are.
+POSTMAN_METASCHEMA = metaschema_directory() / "postman-2.1.0-collection.json"
 SARIF_METASCHEMA = metaschema_directory() / "sarif-schema-2.1.0.json"
-SBOMS = (PROBE / "docs" / "cdx_keycloak.json", PROBE / "docs" / "cdx_juice.json")
+# Filled by `uv run eval/corpus/fetch_unseen.py crd_cyclonedx_sources.lock.json`.
+SBOMS = (
+    Path("eval/corpus/data/downloads/cyclonedx/cdx_keycloak.json"),
+    Path("eval/corpus/data/downloads/cyclonedx/cdx_juice.json"),
+)
 SARIF_LOGS = (PROBE / "docs" / "sarif_tslint.json", PROBE / "docs" / "sarif_cwe.json")
 POSTMAN_COLLECTIONS = Path("eval/corpus/data/w-pm")
 COLLECTION_SUFFIX = ".postman_collection.json"
@@ -34,13 +39,16 @@ REFUSED_COLLECTIONS = (
     "Krusty84__Teamcenter_REST_API.postman_collection.json",
     "decodableco__decodable-apis.postman_collection.json",
 )
-WORKLOAD = Path(".epf3/experiment/crd-units/workload/documents")
+# The three CRD documents the fetch leaves.
+WORKLOAD = Path("eval/corpus/data/downloads/crd")
 WORKLOAD_FILES = ("argocd_install.yaml", "certmanager_install.yaml", "prometheuses_crd.yaml")
 
 
 def read_file(path):
     if not path.is_file():
-        pytest.fail(f"no file at {path}; this test reads it and fails without it")
+        pytest.skip(
+            f"no file at {path}: the fetch has not filled it (ticket #199, Repeatability: skip naming the file)"
+        )
     return path.read_text(encoding="utf-8")
 
 

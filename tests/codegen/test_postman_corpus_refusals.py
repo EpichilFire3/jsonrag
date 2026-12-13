@@ -3,23 +3,24 @@ lists, and that a refused collection builds with the fixes its refusal proposes.
 
 The class is one codegen writes for this test: the Postman metaschema with the test project's own mapping, whose units
 are the collection's top-level items and which accepts any version. The metaschema and the 20 collections are read by
-absolute path from the main checkout and never copied into the repository. Every build passes the hash embedder and a
+absolute path (the metaschema is the file the download command leaves) and never copied into the repository. Every build passes the hash embedder and a
 temporary cache, so no model loads. These tests run only with --realdata.
 """
 
 import json
-from pathlib import Path
 
 import pytest
 from failing_books import ALLOWED_TYPES, list_mappings, read_applications
 from proposed_fixes import list_proposed_fixes
 
 from jsonrag.codegen import write_retrievers
+from jsonrag.metaschema_files import metaschema_directory
 from jsonrag.validation import DocumentRefused
 
 pytestmark = pytest.mark.realdata
 
-POSTMAN_METASCHEMA = Path(".epf3/experiment/generalization-probes/probe/meta/postman.json")
+# The file `python -m jsonrag.download_metaschemas` leaves in the metaschema directory, an absolute path.
+POSTMAN_METASCHEMA = metaschema_directory() / "postman-2.1.0-collection.json"
 COLLECTION_SUFFIX = ".postman_collection.json"
 TEAMCENTER = "Krusty84__Teamcenter_REST_API.postman_collection.json"
 DECODABLE = "decodableco__decodable-apis.postman_collection.json"
@@ -32,10 +33,15 @@ def collections_directory(corpus_root):
 
 
 @pytest.fixture
-def postman_class(corpus_root, project, import_file, kitchen_mapping):
-    """The class codegen writes for the Postman metaschema, read from the main checkout (eval/corpus/data's root)."""
-    main_checkout = corpus_root.parents[2]
-    project.write_text("postman.schema.json", (main_checkout / POSTMAN_METASCHEMA).read_text(encoding="utf-8"))
+def postman_class(project, import_file, kitchen_mapping):
+    """The class codegen writes for the Postman metaschema the download command leaves; without that file the test
+    skips, naming it."""
+    if not POSTMAN_METASCHEMA.is_file():
+        pytest.skip(
+            f"no Postman metaschema at {POSTMAN_METASCHEMA}: run `python -m jsonrag.download_metaschemas` "
+            "(ticket #199, Repeatability: real-data tests skip naming the missing file)"
+        )
+    project.write_text("postman.schema.json", POSTMAN_METASCHEMA.read_text(encoding="utf-8"))
     del kitchen_mapping["version"]
     kitchen_mapping["unit_types"]["recipe"]["path"] = "$.item.*"
     project.write("postman.mapping.json", kitchen_mapping)

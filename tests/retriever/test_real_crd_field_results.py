@@ -3,8 +3,8 @@ not the rest of the CRD, and `get` on its pointer gives its subtree under the re
 CRDs of the Argo CD, cert-manager and Prometheus files, each CRD built alone: 10,227 in all, and every field of
 ApplicationSet, which has no description anywhere.
 
-The CRDs are read from the crd-units experiment's workload in the main checkout, so the module runs in the real-data tier
-only (--realdata); a missing file fails the test that reads it. The main checkout is the one tests/conftest.py already
+The CRDs are read from eval/corpus/data/downloads/crd/ in the main checkout, which the fetch fills, so the module runs in
+the real-data tier only (--realdata); a missing file skips the test that reads it, naming the file. The main checkout is the one tests/conftest.py already
 finds: the `corpus_directory` ini value it sets is eval/corpus/data under it, so no second lookup runs here. The
 expected description and type are read from the CRD as written. The embedder is a fake at the Embedder boundary: a view
 text that holds the start of spec.replicas's own description gets the query's vector and every other text another, so
@@ -40,20 +40,20 @@ CRD_METASCHEMA = {
 }
 
 REPLICAS = "/spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/replicas"
-WORKLOAD_DOCUMENTS = Path(".epf3") / "experiment" / "crd-units" / "workload" / "documents"
+WORKLOAD_DOCUMENTS = Path("eval") / "corpus" / "data" / "downloads" / "crd"
 
 
 @pytest.fixture(scope="module")
 def workload_documents(pytestconfig):
-    """The crd-units workload's documents under the main checkout. The `corpus_directory` ini value of
+    """The three CRD documents the fetch leaves under the main checkout. The `corpus_directory` ini value of
     tests/conftest.py is eval/corpus/data under that checkout, empty when git could not say where it is; a test that
-    reads the workload fails without it, saying where it looked."""
+    reads them skips without the directory, saying where it looked (ticket #199, Repeatability)."""
     corpus = pytestconfig.getini("corpus_directory")
     if not corpus:
-        pytest.fail("git could not say where the main checkout is; the crd-units workload is read from it")
+        pytest.skip("git could not say where the main checkout is; the CRD documents are read from it")
     documents = Path(corpus).parents[2] / WORKLOAD_DOCUMENTS
     if not documents.is_dir():
-        pytest.fail(f"no crd-units workload at {documents}; these tests read it and fail without it")
+        pytest.skip(f"no CRD documents at {documents}: the fetch has not filled them (ticket #199, Repeatability)")
     return documents
 
 
@@ -96,7 +96,7 @@ def prometheus(tmp_path_factory, workload_documents):
     from the CRD as written."""
     path = workload_documents / "prometheuses_crd.yaml"
     if not path.is_file():
-        pytest.fail(f"no Prometheus CRD at {path}; these tests read it and fail without it")
+        pytest.skip(f"no Prometheus CRD at {path}: the fetch has not filled it (ticket #199, Repeatability)")
     written = yaml.safe_load(path.read_text(encoding="utf-8"))
     spec = written["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]
     replicas = spec["properties"]["replicas"]
@@ -150,7 +150,7 @@ def read_definitions(documents):
     for name in WORKLOAD_FILES:
         path = documents / name
         if not path.is_file():
-            pytest.fail(f"no workload file at {path}; the field-unit count reads it and fails without it")
+            pytest.skip(f"no CRD file at {path}: the fetch has not filled it (ticket #199, Repeatability)")
         stream = yaml.safe_load_all(path.read_text(encoding="utf-8"))
         definitions += [
             item for item in stream if isinstance(item, dict) and item.get("kind") == "CustomResourceDefinition"
