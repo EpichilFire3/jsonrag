@@ -1,7 +1,8 @@
 # Adapters: what they are, and how to write one
 
-How to write the mapping and manifest that make a retriever class for one metaschema, and how to judge a derived one. Terms
-are the glossary's ([CONTEXT.md](CONTEXT.md)). For using a class, see the [usage guide](USAGE.md).
+Status: built are the manifest, the mapping file, codegen, the retriever core with direct search and the tool specs, the
+derive command and the five shipped mappings. Terms are the glossary's ([CONTEXT.md](CONTEXT.md)). For using a class, see
+the [usage guide](USAGE.md).
 
 ## The idea
 
@@ -313,8 +314,9 @@ you declare it a filter key.
   and meets that node. A declared key with no node of its own (a token of the unit's pointer, such as a method) meets
   nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
-  checks a local metaschema file, and every local file it references: the file must parse, be a valid JSON Schema under the
-  dialect it declares, and every `$ref` in it must resolve to a known `$id` or a readable local file. A file that declares no dialect is read under the dialect of the file that
+  checks a local metaschema file: the file must parse, be a valid JSON Schema under the dialect it declares, and every `$ref`
+  in it must resolve to a known `$id` or a readable local file. A metaschema may be split over local files, and every file
+  it references is checked too. A file that declares no dialect is read under the dialect of the file that
   references it. A relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
   `$id` is a base like any other. The class reads the same files when it validates a document, so what codegen accepts the
   build can use. JSON Schema draft 3, declared anywhere in the metaschema or a file it references, is refused, naming the
