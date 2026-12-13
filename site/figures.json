@@ -1,18 +1,19 @@
 {
  "as_of": "13 December 2026",
- "status": "Draft. The paper is being revised; figures may move when it is re-measured.",
+ "version": "0.1.1",
+ "status": "These figures are as of 13 December 2026 and belong to jsonrag version 0.1.1.",
  "facts": {
   "big_ops": {
    "v": "over 600",
-   "source": "eval/corpus/data/VALIDATION.json: W-BIG holds 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
+   "source": "eval/corpus/data/VALIDATION.json: the three big specs hold 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
   },
   "cut_gain": {
    "v": "10 to 15 points",
-   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "cut_gain_workloads": {
    "v": "three of four",
-   "source": "units.pairs: the gain is 10 points or more on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+   "source": "units.pairs: the gain is 10 points or more on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "grid_setups": {
    "v": "157",
@@ -20,7 +21,7 @@
   },
   "grid_questions": {
    "v": "600",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: W-GURU decision set, 600 questions"
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the APIs.guru decision set, 600 questions"
   },
   "grid_margin": {
    "v": "3",
@@ -64,23 +65,23 @@
   },
   "build_github": {
    "v": "28.8 s",
-   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+   "source": "docs/USAGE.md and docs/research/jsonrag/core-benchmark.md (build and load timings, measured 2026-12-04; cold builds 2026-12-02)"
   },
   "build_stripe": {
    "v": "84.1 s",
-   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+   "source": "as build_github"
   },
   "build_cold": {
    "v": "5 to 13 minutes",
-   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md: cold builds of 753.9 s for GitHub and 306.7 s for Stripe"
+   "source": "as build_github: cold builds of 753.9 s for GitHub and 306.7 s for Stripe"
   },
   "load_github": {
    "v": "3.0 s",
-   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+   "source": "as build_github"
   },
   "load_stripe": {
    "v": "1.7 s",
-   "source": "docs/USAGE.md (build and load timings, measured 2026-12-04, cold builds 2026-12-02); docs/research/jsonrag/core-benchmark.md"
+   "source": "as build_github"
   },
   "postman_derived": {
    "v": "91.3%",
@@ -96,26 +97,26 @@
   },
   "crd_fit": {
    "v": "78.5%",
-   "source": "docs/research/generalization/transfer-report.md, Verdict per format: CRD, 157 of 200 pieces visible at 8,000 tokens"
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: CRD, 157 of 200 questions with the field visible at 8,000 tokens"
   },
   "full_cross": {
    "v": "tens of thousands",
    "source": "docs/research/jsonrag/experiments.md, section 1.2: crossing every factor and every level gives tens of thousands of cells"
   },
   "final_tools": {
-   "v": "68%",
+   "v": "68.1%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: jsonrag tuned with tools, 68.1"
   },
   "final_standard": {
-   "v": "58%",
+   "v": "57.9%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard tuned, 57.9"
   },
   "final_gain": {
-   "v": "10 points",
+   "v": "10.1 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval by document +3.8 to +15.1"
   },
   "final_interval": {
-   "v": "4 to 15",
+   "v": "3.8 to 15.1",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 95% interval by document +3.8 to +15.1"
   },
   "final_questions": {
@@ -131,8 +132,8 @@
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: counting and listing, standard tuned, 22.1"
   },
   "final_tokens": {
-   "v": "four times",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: 31.9k tokens per answer against 8.1k"
+   "v": "two to three times the tokens per answer on five kinds of document and about ten times on health records",
+   "source": "experiments/phase_4/final-comparison/report.md, headline table: 15.9k to 24.5k tokens per answer against 7.3k to 8.4k on five formats, 82.2k against 8.2k on FHIR"
   },
   "final_crd_tools": {
    "v": "69.8%",
@@ -163,23 +164,23 @@
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
   },
   "final_default": {
-   "v": "58%",
+   "v": "58.1%",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: jsonrag default 58.1"
   },
   "final_standard_default": {
-   "v": "47%",
+   "v": "46.7%",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: standard default 46.7"
   },
   "final_default_gain": {
-   "v": "11 points",
+   "v": "11.4 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 points, interval +3.0 to +19.2"
   },
   "final_tuned_gain": {
-   "v": "6 points",
+   "v": "5.9 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats both sides were tuned on: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   },
   "final_fhir_loss": {
-   "v": "15 points",
+   "v": "15.3 points (25.3% against 40.7%)",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Where jsonrag loses: FHIR without tools, 25.3 against 40.7"
   }
  },
@@ -221,27 +222,27 @@
  "units": {
   "pairs": [
    {
-    "l": "W-GURU, 70 public APIs",
+    "l": "70 public APIs (APIs.guru)",
     "a": 75.7,
     "b": 90.4
    },
    {
-    "l": "W-BIG, Stripe, GitHub, Kubernetes",
+    "l": "Stripe, GitHub, Kubernetes",
     "a": 54.8,
     "b": 65.2
    },
    {
-    "l": "W-REST, Spotify and TMDB",
+    "l": "Spotify and TMDB",
     "a": 49.6,
     "b": 64.3
    },
    {
-    "l": "W-SOC, 275 small services",
+    "l": "275 small services",
     "a": 64.9,
     "b": 69.1
    }
   ],
-  "pairs_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule (W-GURU decision set), Not decisive (W-BIG, own index), Confirmation on W-REST and W-SOC. Splitter = recursive-json dense; operation = operation.multi-view.none.dense; bge-small embeddings.",
+  "pairs_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule (APIs.guru decision set), Not decisive (big specs, own index), Confirmation on Spotify and TMDB and on the small services. Splitter = recursive-json dense; operation = operation.multi-view.none.dense; bge-small embeddings.",
   "effects": [
    {
     "l": "One piece per field",
@@ -261,7 +262,7 @@
     "v": 13.4
    }
   ],
-  "effects_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Analysis, Level effects against the reference (model A). W-GURU, 600 questions, averaged over 157 setups; operation 95% interval 11.1 to 15.5."
+  "effects_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Analysis, Level effects against the reference (model A). APIs.guru set, 600 questions, averaged over 157 setups; operation 95% interval 11.1 to 15.5."
  },
  "agent": {
   "rows": [
@@ -287,13 +288,13 @@
    }
   ],
   "big_strict": "On the three biggest specs alone the strict gap is 40 points for DeepSeek (57.3% vs 17.3%) and 9 points for gpt-oss-20b (44.0% vs 34.7%).",
-  "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (w-big all). 150 tasks over W-GURU and W-BIG, at most 8 tool calls."
+  "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (all big specs). 150 tasks over the APIs.guru set and the big specs, at most 8 tool calls."
  },
  "myths": [
   {
    "practice": "Mixing keyword search with meaning search",
    "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
-   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The exception is W-SOC, many tiny specs, where plain keyword search won; the shipped retriever keeps a quarter keyword weight for that case.",
+   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The shipped retriever keeps a quarter keyword weight because plain keyword search won on tiny specs.",
    "big": "+0.3 pts",
    "bigl": "hybrid over meaning-only, recall@10",
    "f": "F3"
@@ -301,7 +302,7 @@
   {
    "practice": "Prefixing each piece with where it sits",
    "expected": "Adding the path to each piece (contextual chunking) helps the search find it.",
-   "observed": "No effect on the grid (-0.52 points). On W-REST the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
+   "observed": "No effect on the grid (-0.52 points). On the Spotify and TMDB specs the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
    "big": "-0.5 pts",
    "bigl": "long breadcrumb against none",
    "f": "F4"
@@ -309,7 +310,7 @@
   {
    "practice": "Filtering first, then ranking",
    "expected": "Narrow by method or tag before ranking: a free precision gain.",
-   "observed": "It lowered recall by 5.9 points. The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
+   "observed": "The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
    "big": "-5.9 pts",
    "bigl": "filter on against off",
    "f": "F5"
@@ -317,9 +318,9 @@
   {
    "practice": "Picking the right format: JSON, YAML, compact",
    "expected": "Models read YAML or pretty JSON better than compact JSON.",
-   "observed": "Within about 2 points on factual questions for all three models. What mattered was references: leaving them as bare pointers cost 24 to 53 points.",
+   "observed": "Within about 2 points on factual questions for all three models. What mattered was how references were written.",
    "big": "≤2 pts",
-   "bigl": "between formats; pointers cost up to 53",
+   "bigl": "between formats",
    "f": "F7"
   },
   {
@@ -334,13 +335,13 @@
  "limits": [
   {
    "title": "The win needs the tools, and the tools cost tokens",
-   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses about four times the tokens per answer. On small API specs and health records the lead is 1 to 2 points, too small to lean on, and without tools it loses on health records, 25.3% against 40.7%.",
+   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9, and it loses on health records. The cost of the tools in tokens is given with the final test.",
    "f": "F14",
    "source": "final comparison verdict, Decision and Where jsonrag loses"
   },
   {
    "title": "Some kinds of document rest on one to three files",
-   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. 198 of the 365 questions had also been used by an earlier pilot run that led to fixes; on the 167 new ones the lead with tools is the same, 10.5 points.",
+   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. An earlier pilot run, which led to fixes, had used 198 of the 365 questions; the lead on the 167 new ones is given with the final test.",
    "f": "F14",
    "source": "final comparison verdict, Limits"
   },
@@ -352,13 +353,13 @@
   },
   {
    "title": "The forgiving reading was written after the results",
-   "body": "Only the strict reading was fixed in advance. The forgiving one repairs broken JSON in the model's reply, and it was written after the first results were seen. Under it, giving both context and tools came out ahead on two of three models.",
+   "body": "Only the strict reading was fixed in advance. The forgiving one, which repairs broken JSON in the model's reply, was written after the first results.",
    "f": "F9",
    "source": "P3 verdict, Second reading"
   },
   {
    "title": "On many tiny specs, keyword search won",
-   "body": "On W-SOC, 550 questions over 275 small specs, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
+   "body": "On the 275 small service specs, 550 questions, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
    "f": "F3",
    "source": "P1 embed follow-up, DECISION.md (limit to state)"
   },
@@ -376,13 +377,13 @@
   },
   {
    "title": "Questions written by people are harder",
-   "body": "Retrieval found 98.7% on questions in an LLM's style and 82.2% on questions written as a person would ask. Most question sets here were written with an LLM's help.",
+   "body": "Retrieval found 98.7% on questions in an LLM's style and 82.2% on questions written as a person would ask. Most question sets here had an LLM's help.",
    "f": "P1",
    "source": "P1 verdict, Results per query style"
   },
   {
    "title": "Other formats: promising, not proven",
-   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark.",
+   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some, and FHIR health records failed an earlier scripted test (figures under \"Formats it reads\").",
    "f": "Generalization",
    "source": "docs/research/generalization/transfer-report.md; final comparison verdict, Limits"
   },
@@ -463,25 +464,25 @@
  },
  "workloads": [
   {
-   "id": "W-BIG",
+   "id": "Big specs",
    "plain": "Three of the largest public API specs: Stripe, GitHub, Kubernetes. 4 to 14 MB each; none fits in a prompt.",
    "ops": "3,056",
    "q": "300"
   },
   {
-   "id": "W-GURU",
+   "id": "APIs.guru",
    "plain": "70 public API specs from the APIs.guru directory, tiny to large.",
    "ops": "3,823",
    "q": "900"
   },
   {
-   "id": "W-REST",
+   "id": "Spotify and TMDB",
    "plain": "Spotify and TMDB, with questions from the RestBench benchmark.",
    "ops": "94",
    "q": "157"
   },
   {
-   "id": "W-SOC",
+   "id": "Small services",
    "plain": "275 small service specs in 55 domains, questions from SOCBench.",
    "ops": "2,750",
    "q": "550"
@@ -493,8 +494,8 @@
   {
    "n": "0",
    "title": "Screens: does the setup around the method change the answer?",
-   "question": "Some choices are not ours to make: which embedding model a team runs, which AI model reads the result. If those flipped the ranking of methods, every later test would have to be repeated for each one.",
-   "why": "First, because it decides how many times everything after it must run. It is cheap, small samples and about 2 dollars in all, and it only asks whether the order of the methods changes, not how high they score.",
+   "question": "A team picks its own embedding model and AI model. If those flipped the ranking of methods, every later test would have to be repeated for each.",
+   "why": "First, because it decides how many times everything after it must run. It is cheap (small samples, about 2 dollars in all) and asks only whether the order of the methods changes, not how high they score.",
    "dims": [
     {
      "name": "Embedding model, the program that turns text into searchable numbers",
@@ -543,14 +544,14 @@
      ]
     }
    ],
-   "result": "All four embedding models put the methods in the same order: whole operations first, fixed windows next, one piece per field last. Every AI model gained from writing references in place; only the smallest reacted differently to the format. So the retrieval grid ran on the small embedding model and was re-checked on the paid one, and three AI models, one per size, went forward.",
+   "result": "All four embedding models put the methods in the same order: whole operations first, fixed windows next, one piece per field last. Every AI model gained from writing references in place, and only the smallest reacted differently to the format. So the retrieval grid ran on the small embedding model and was re-checked on the paid one, and three AI models, one per size, went forward.",
    "source": "experiments/phase_0/ (P0-embed-screen, P0-llm-screen, P0-llm-frontier DECISION.md files); USD 0.63, 0.29 and 1.12"
   },
   {
    "n": "1",
    "title": "Retrieval: which pieces come back?",
-   "question": "Everything downstream reads what the search returns, so this is where the spec gets cut and ranked. Whether the right operation is in the top 10 can be scored with no AI model at all.",
-   "why": "Second, because it is the base of everything else and the cheapest to measure: once the pieces are turned into numbers, trying a new ranking costs nothing. That made it affordable to cross every option with every other, 157 setups on 600 questions, and see where they interact.",
+   "question": "Everything downstream reads what the search returns, so this is where the spec gets cut and ranked. Whether the right operation is in the top 10 needs no AI model to score.",
+   "why": "Second, because everything else rests on it and it is the cheapest to measure: once the pieces are turned into numbers, trying a new ranking costs nothing. So every option could be crossed with every other, to see where they interact.",
    "dims": [
     {
      "name": "How the spec is cut",
@@ -712,8 +713,8 @@
   {
    "n": "3",
    "title": "Agents: hand over the pieces, or let the agent search?",
-   "question": "An agent can be given the best pieces with its task, or given tools to search the spec itself, or both. This is the decision a product built on the method has to make.",
-   "why": "Fourth, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
+   "question": "An agent can get the best pieces with its task, tools to search the spec itself, or both. A product built on the method has to choose.",
+   "why": "Fourth, because it is the most expensive (each task is a conversation of many calls) and builds on the cut, the ranking and the format chosen before it.",
    "dims": [
     {
      "name": "How the agent gets the spec",
@@ -758,12 +759,12 @@
      ]
     }
    ],
-   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
+   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
    "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
   },
   {
    "n": "4",
-   "title": "The product: does it beat what you would build yourself?",
+   "title": "The product: does it beat a standard text-splitting pipeline tuned the same way?",
    "question": "The earlier phases tested parts. This one tested the finished tool, on six kinds of JSON document, against a standard text-splitting pipeline that had been tuned by the same rule.",
    "why": "After everything else, because it needs the finished product. Two automatic checks had to pass before the main paid run could start.",
    "dims": [
@@ -809,9 +810,9 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied over all six kinds: jsonrag led on the four both sides were tuned on and lost on health records.",
+   "result": "With its tools jsonrag won, 68.1% against 57.9% for the tuned pipeline. Without them the two tied over all six kinds.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ],
- "phases_after": "Three smaller decisions were planned for last, one at a time, because they cannot change search quality: where the index is stored, how Postman collections are read, and strict tool schemas. None of them ran as an experiment; the product made those choices directly, and the paper lists them as unmeasured."
+ "phases_after": "Three smaller decisions were planned for last because they cannot change search quality: where the index is stored, how Postman collections are read, and strict tool schemas. None ran as an experiment. The product made those choices directly, and the paper lists them as unmeasured."
 }

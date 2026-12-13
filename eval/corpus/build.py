@@ -25,6 +25,7 @@ from corpuslib import (
     DATA,
     LOCK,
     SUMS,
+    UPSTREAM_GONE,
     WORKLOADS,
     LockEntry,
     Query,
@@ -183,8 +184,18 @@ def build_pm(lock: list[LockEntry]):
 def main():
     lock = [LockEntry(**e) for e in load_json(LOCK, encoding="utf-8")["entries"]]
     missing = [e.target for e in lock if not os.path.exists(os.path.join(CACHE, e.sha256))]
+    gone = [t for t in missing if t in UPSTREAM_GONE]
+    refetchable = [t for t in missing if t not in UPSTREAM_GONE]
+    if gone:
+        print(
+            f"{len(gone)} cache files missing, and their upstream is gone (the repository was deleted, checked "
+            f"2026-12-13), so fetch.py cannot restore them: {gone}",
+            file=sys.stderr,
+        )
+    if refetchable:
+        print(f"{len(refetchable)} cache files missing (run fetch.py first), e.g. {refetchable[:3]}", file=sys.stderr)
     if missing:
-        sys.exit(f"{len(missing)} cache files missing (run fetch.py first), e.g. {missing[:3]}")
+        sys.exit(1)
     for w in WORKLOADS:
         shutil.rmtree(os.path.join(DATA, w), ignore_errors=True)
     for e in lock:

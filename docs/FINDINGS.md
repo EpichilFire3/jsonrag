@@ -11,6 +11,11 @@ does not), Source.
 Numbers are percentage points (pts) of recall@10 or task success unless stated. "Inert" is P1's
 analysis term: the effect sits inside the 3-point margin.
 
+Codes: F1 and the rest number the entries below. P0 to P4 are the research phases ([experiments
+index](experiments/README.md)). W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (Workload in the
+[glossary](CONTEXT.md)): 70 public API descriptions, Stripe, GitHub and Kubernetes, Spotify and TMDB, and 275 small service
+descriptions.
+
 ---
 
 ## F1. Truncating operation units to 512 tokens did not hurt retrieval
@@ -32,6 +37,7 @@ analysis term: the effect sits inside the 3-point margin.
   schema as such. That is the question for the generalization phase: can the right unit be derived from the schema?
 - Source: experiments/phase_1/P1-retrieval/VERDICT.md, "Level effects against the reference" (model A, partition).
 - Later (2026-12-06): the right unit is only partly derivable from the schema. The derive rule picks the component schema, which the adapter guide gives as the case where it is wrong, as the unit on 13 of 24 single OpenAPI 3.0 descriptions, and the Kubernetes CRD mapping needed hand edits. Source: docs/research/generalization/transfer-report.md (Requirement 47; the mapping fields that needed hand edits); docs/ADAPTERS.md (the unit rule, and the shipped mappings).
+- Later (2026-12-03): in a CRD's embedded schema, a unit per described field beat schema-blind chunks. The field was visible for 72.5% of questions against 57.0% at 8,000 tokens (F15).
 
 ## F3. Hybrid BM25 + dense adds nothing over dense alone on API specs
 
@@ -165,3 +171,16 @@ analysis term: the effect sits inside the 3-point margin.
   tie comes from a loss of 15 points on another shipped format; the verdict names it, and its cause has not been traced. With
   tools the lead over all six is 10.1 points (+3.8 to +15.1), most of all on counting and listing.
 - Source: experiments/phase_4/final-comparison/VERDICT.md.
+
+## F15. In a CRD, a unit for each described field shows the right field far more often than one unit per CRD version
+
+- Expected: F2 says finer schema units retrieve worse than schema-blind chunks, so a unit per described field should not
+  beat them.
+- Observed: 200 questions over 10 CRDs, each about one field. The field was visible in the assembled context for 72.5% with a
+  unit per described field, 57.0% with 224-token chunks, 32.5% with a unit per top-level property and 26.5% with one unit per CRD
+  version (8,000 tokens; at 2,000 tokens 71.0%, 54.0%, 19.5% and 3.5%). Described units cannot show a field of a schema with no
+  descriptions: 0 of 20 on ApplicationSet.
+- Scope: this measures whether the right field is shown, not whether a model's answer is right. No model was called. A language
+  model wrote the questions from each field's description, which favours units that embed it. One embedder, three projects'
+  CRDs. F2's units were OpenAPI leaves; here the unit is a described field with its children's names.
+- Source: docs/research/generalization/transfer-report.md, "Kubernetes CRDs: which unit shows the right field".

@@ -40,6 +40,18 @@ def headline_header(arms: Sequence[Arm] = HEADLINE_ARMS) -> list[str]:
     return ["format"] + [f"{ARM_LABELS[arm]} {cell}" for arm in arms for cell in ("right", "tokens per answer")]
 
 
+# The README's table sits in a page, so its headings are short; the report's own table keeps the long ones.
+README_LABELS: dict[Arm, str] = {
+    "jsonrag-tuned-tools": "jsonrag + tools",
+    "standard-tuned": "standard tuned",
+    "standard-default": "standard default",
+}
+
+
+def readme_header(arms: Sequence[Arm]) -> list[str]:
+    return ["format"] + [cell for arm in arms for cell in (README_LABELS.get(arm, ARM_LABELS[arm]), "tokens")]
+
+
 def relative(target: Path, start: Path) -> str:
     return Path(os.path.relpath(target, start)).as_posix()
 
@@ -51,7 +63,7 @@ def readme_block(result: Headline, report: str, chart: str, arms: Sequence[Arm] 
     lines = [BLOCK_START, "## Final comparison", ""]
     if result.bars:
         lines += [f"[![Right-answer rate where structure matters, by format]({chart})]({link})", ""]
-        lines += table(headline_header(arms), headline_rows(result, link, arms))
+        lines += table(readme_header(arms), headline_rows(result, link, arms))
     lines += [f"The full report is [here]({report}).", BLOCK_END]
     return "\n".join(lines) + "\n"
 
@@ -76,7 +88,7 @@ def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreeme
     """The experiment's page in the earlier pages' shape: question, design, result and what it changed."""
     end_to_end, retrieval = loss_counts
     lines = [
-        "# Final comparison: does jsonrag beat what you would build yourself?",
+        "# Final comparison: does jsonrag beat a standard pipeline tuned the same way?",
         "",
         f"Record and full report: [`{report}`]({report}).",
         "",
@@ -128,7 +140,7 @@ def summary_page(result: Headline, report: str, loss_counts: LossCounts, agreeme
 
 def add_index_row(index: str) -> str:
     """The experiments index with this experiment's row after the last row of its table, unchanged when it has one."""
-    row = "| [Final-comparison](final-comparison.md) | Does jsonrag beat the pipelines a user would build, in tokens and in right answers? |"
+    row = "| [Final-comparison](final-comparison.md) | Does jsonrag beat a standard text-splitting pipeline tuned the same way? |"
     if "(final-comparison.md)" in index:
         return index
     lines = index.splitlines()

@@ -304,7 +304,7 @@ readme_block = partial(report_pages.readme_block, arms=HEADLINE_ARMS)
 
 def summary_page(result: Headline, report: str) -> str:
     lines = [
-        "# Final comparison: does jsonrag beat what you would build yourself?",
+        "# Final comparison: does jsonrag beat a standard pipeline tuned the same way?",
         "",
         f"Record and full report: [`{report}`]({report}).",
         "",

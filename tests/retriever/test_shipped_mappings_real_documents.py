@@ -31,6 +31,7 @@ from shipped_fixtures import (
     read_definitions,
     read_json,
     read_stream,
+    skip_unless_present,
     workload_paths,
 )
 
@@ -95,14 +96,14 @@ def test_refused_collection_builds_with_shipped_mapping_once_its_fixes_are_appro
 
 @pytest.mark.parametrize("position", [pytest.param(0, id="keycloak"), pytest.param(1, id="juice-shop")])
 def test_bundled_cyclonedx_class_builds_a_real_sbom_with_one_unit_per_component(build, main_checkout, position):
-    path = main_checkout / SBOMS[position]
+    path = skip_unless_present(main_checkout / SBOMS[position])
     retriever = build(CycloneDX15Retriever, path)
     assert retriever.aggregate(jsonpath="$.components[*]").units == len(read_json(path)["components"])
 
 
 @pytest.mark.parametrize("position", [pytest.param(0, id="tslint"), pytest.param(1, id="cwe")])
 def test_caller_sarif_class_builds_a_real_log_with_one_unit_per_result(build, caller_classes, main_checkout, position):
-    path = main_checkout / SARIF_LOGS[position]
+    path = skip_unless_present(main_checkout / SARIF_LOGS[position])
     retriever = build(caller_classes.sarif, path)
     results = sum(len(run.get("results") or []) for run in read_json(path)["runs"])
     assert retriever.aggregate(jsonpath="$.runs[*].results[*]").units == results
@@ -138,7 +139,7 @@ def test_crd_set_lists_every_other_document_of_the_three_files_as_skipped(crd_se
 def first_with_results(main_checkout):
     """The first of the two SARIF logs whose first run has a result, with that log."""
     for relative in SARIF_LOGS:
-        path = main_checkout / relative
+        path = skip_unless_present(main_checkout / relative)
         log = read_json(path)
         if log["runs"][0].get("results"):
             return path, log
@@ -150,7 +151,7 @@ def representatives(build, caller_classes, main_checkout, crd_set):
     """One built retriever per format, with a place the test searches, the hits expected there, the aggregation it asks
     and the count expected, read from the raw files or written as a literal."""
     collection = next(path for path in list_collections(main_checkout) if path.name not in REFUSED_COLLECTIONS)
-    sbom = main_checkout / SBOMS[0]
+    sbom = skip_unless_present(main_checkout / SBOMS[0])
     sarif_path, sarif_log = first_with_results(main_checkout)
     items = read_json(collection)["item"]
     request_position = first_request_position(items)
@@ -229,7 +230,7 @@ def test_real_document_aggregate_counts_the_units_of_a_place(representatives, na
     "relative", [pytest.param(POSTMAN_METASCHEMA, id="postman-2.1"), pytest.param(SARIF_METASCHEMA, id="sarif-2.1.0")]
 )
 def test_metaschema_whose_licence_forbids_redistribution_is_not_bundled(main_checkout, relative):
-    caller_file = main_checkout / relative
+    caller_file = skip_unless_present(main_checkout / relative)
     content = caller_file.read_bytes()
     identifier = {json.loads(content).get(key) for key in ("$id", "id")} - {None}
     bundled = [path for path in BUNDLED_METASCHEMAS.rglob("*") if path.is_file()]

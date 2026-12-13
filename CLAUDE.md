@@ -1,5 +1,8 @@
 ## Agent workflow
 
+This file is for the AI coding agents that work on this repo. The epf3 skills it names are the author's own tooling: they are
+not public, and using, building or testing jsonrag does not need them. A person can ignore everything below.
+
 This repo uses the epf3 skills. Install them once per clone: clone epf3-skills
 next to this repo and run `python3 skills/setup-skills/setup.py` there. The session brief
 lists the lanes; start work through them.

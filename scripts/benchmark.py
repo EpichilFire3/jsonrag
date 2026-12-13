@@ -557,7 +557,7 @@ def write_load_table(results: Sequence[Measured | Failed]) -> list[str]:
         + " |",
         "| Build with cached vectors, measured again | | " + cells(lambda r: f"{r.warm.seconds:.1f} s") + " |",
         "| Save | | " + cells(lambda r: f"{r.save_seconds:.1f} s") + " |",
-        "| File | | " + cells(lambda r: f"{r.saved_bytes / 1024**2:.1f} MB") + " |",
+        "| File | | " + cells(lambda r: f"{r.saved_bytes / 1024**2:.1f} MiB") + " |",
         "",
         (
             "Load is the time `Class.load(path)` takes in the document's process after its warm build, with bge-base "

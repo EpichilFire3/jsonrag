@@ -21,7 +21,7 @@ const duels = [];
 const show = () => {
   const h = location.hash.slice(1);
   let v = views.includes(h) ? h : null;
-  const el = !v && h && document.getElementById(h);
+  const el = !v && h ? document.getElementById(h) : null;
   if (!v) v = el?.closest('.view')?.id.slice(2) || 'findings';
   for (const id of views) $('#v-' + id).hidden = id !== v;
   for (const a of $$('nav a')) a.setAttribute('aria-current', a.hash === '#' + v ? 'page' : 'false');
@@ -210,7 +210,7 @@ const render = ([F, X, W]) => {
   $('#limits').innerHTML = F.limits.map(l => `<details><summary>${esc(l.title)}</summary><div class="body"><p>${esc(l.body)}</p><p class="src">${esc(l.f)}, ${esc(l.source)}</p></div></details>`).join('');
   renderPhases($('#phases'), F.phases, F.phases_after, F.phases_source);
   for (const k of ['do', 'meh', 'dont']) $('#g-' + k).innerHTML = F.guide[k].map(g => `<li>${esc(g.t)}<small>${esc(g.f)}</small></li>`).join('');
-  $('#wl').innerHTML = F.workloads.map(w => `<tr><td data-l="Workload">${esc(w.id)}</td><td data-l="What it is">${esc(w.plain)}</td><td class="r" data-l="Operations">${esc(w.ops)}</td><td class="r" data-l="Questions">${esc(w.q)}</td></tr>`).join('');
+  $('#wl').innerHTML = F.workloads.map(w => `<tr><td data-l="Set">${esc(w.id)}</td><td data-l="What it is">${esc(w.plain)}</td><td class="r" data-l="Operations">${esc(w.ops)}</td><td class="r" data-l="Questions">${esc(w.q)}</td></tr>`).join('');
   for (const el of $$('.duel')) if (X[el.dataset.set]) duels.push(setUpDuel(el, X[el.dataset.set]));
   show();
 };
