@@ -67,21 +67,27 @@ are the resources, each resource type its own unit type, a reference `<Type>/<id
 entry's `fullUrl` is context of its resource. A Bundle over the units cap needs `max_units`. A class for another format is made from its
 metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPTERS.md).
 
-**Building.** `Class(document, ...)` takes a `Path`, the document's text as a `str`, or a list of those (a document set, ranked together,
-whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
-`DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
-`strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`), `fusion_weight` (0.75, the default, or 0.5: the share of
-the fused score that the dense order takes under `"hybrid"`), the settings of what a Context holds (`result_cap`: 10, 20, 40 or
-`"until_full"`, the default; `division`: `"rank-greedy"` or `"equal-split"`, by default the size rule; `whole_document`: a
-document that fits beside its card is the Context, on by default; `rest_unit`: everything outside every primary unit is one
-more ranked unit, on by default; `query_card`: counts and value lists for the keys and values the query names, off by
-default) and the limits `max_bytes`, `max_depth`,
-`max_aliases` and `max_units`. `ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no
-embedding model (an `embedder` given with it is refused), and a query that shares no word with any unit's view text or lexical text returns no results. A build that must embed more than
-256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing below WARNING by
-default and a long build looks like a hang. A document over `max_units` (13,524 by default) is refused, and the refusal states its unit count, the cap
-and how to raise it.
+**Building.** `Class(document, ...)` takes a `Path`, the document's text as a `str`, or a list of those (a document set, ranked
+together, whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is
+refused with `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. The
+other arguments:
+
+- `strict`.
+- `embedder`: bge-base at a pinned revision by default, run locally. `cache_directory`: the shared embedding cache by default.
+- `budget`: a token cap on every Context.
+- `ranking`: `"hybrid"` (the default), `"dense"` or `"lexical"`. `fusion_weight`: 0.75 (the default) or 0.5, the share of the
+  fused score that the dense order takes under `"hybrid"`.
+- What a Context holds: `result_cap` (10, 20, 40 or `"until_full"`, the default); `division` (`"rank-greedy"` or
+  `"equal-split"`, by default the size rule); `whole_document` (a document that fits beside its card is the Context, on by
+  default); `rest_unit` (everything outside every primary unit is one more ranked unit, on by default); `query_card` (counts
+  and value lists for the keys and values the query names, off by default).
+- The limits `max_bytes`, `max_depth`, `max_aliases` and `max_units`.
+
+`ranking="lexical"` orders units by bm25-ident alone: a build embeds nothing and loads no embedding model (an `embedder` given
+with it is refused), and a query that shares no word with any unit's view text or lexical text returns no results. A build that
+must embed more than 256 texts logs one WARNING with the count, which names `ranking="lexical"`, because Python shows nothing
+below WARNING by default and a long build looks like a hang. A document over `max_units` (13,524 by default) is refused, and the
+refusal states its unit count, the cap and how to raise it.
 
 **Asking.** `retrieve(query, budget=None, types=None)` returns a `Context`: `text` (what goes into a prompt), `tokens`, and
 `results`, one `Match` per unit with its pointers, display name, score, text and `is_stub` and `is_pruned` flags (a document

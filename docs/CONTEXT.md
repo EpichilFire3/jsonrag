@@ -300,7 +300,7 @@ stub does not fit or the result cap is reached; equal split: each of k results g
 **Plan.** An agent's final answer to an agent task: a list of planned requests, each graded against its own gold operation.
 A task succeeds when every gold operation is covered by one valid request.
 
-**Standard pipeline.** A schema-blind way of retrieving over a JSON document that someone without jsonrag would build: a chunker
+**Standard pipeline.** A schema-blind, text-splitting way of retrieving over a JSON document: a chunker
 (fixed windows, LangChain's recursive JSON splitter, flattened `path: value` lines, LlamaIndex's JSON node parser) feeding a keyword,
 embedding or hybrid ranker. The bottom rung of the final comparison.
 
