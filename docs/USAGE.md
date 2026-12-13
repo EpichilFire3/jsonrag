@@ -42,6 +42,13 @@ It fetches the third-party metaschemas the shipped classes use, each from a fixe
 sha256 is the pinned one, and writes them to `~/.cache/jsonrag/metaschemas`. A second run makes no request. A shipped
 class whose metaschema is missing or changed fails with an error that names this command.
 
+## The embedding model
+
+The first build downloads the embedding model, `BAAI/bge-base-en-v1.5` at a pinned revision, from Hugging Face into the Hugging
+Face cache (`~/.cache/huggingface`). Of its files the library reads the ONNX model (`onnx/model.onnx`, 435,811,539 bytes, about 416 MiB), the
+tokenizer and the config. The model is under the MIT licence. Later builds, and loading a saved build, use the cached
+copy, and the model runs on your CPU: no text leaves the machine.
+
 ## The Python surface
 
 ```python
@@ -103,6 +110,8 @@ as written in the value's own offset. A value coarser than the group is in no gr
 only through `retrieve`, `tool_specs`, `call_tool` and the card, so it serves every retriever class alike.
 
 ```python
+from pathlib import Path
+
 from langchain.agents import create_agent
 from jsonrag import OpenAPI30Retriever
 from jsonrag.integrations.langchain import RetrieverMiddleware
@@ -222,3 +231,15 @@ it for you.
   the answer.
 
 The integration is the same in both.
+
+## Running the tests
+
+```
+uv run pytest -n auto
+```
+
+This runs the whole suite, in at most two worker processes (the root pytest config caps them, because a worker can take
+about 4.5 GB). Plain `uv run pytest` runs it in one process, and `uv run pytest tests/docs` runs one folder. The suite
+needs no network and does not read the evaluation corpus or download the embedding model. The tests that do are marked
+`realdata` and are opt-in: they are left out of every run unless it passes `--realdata`, for example
+`uv run pytest --realdata -m realdata`. That tier needs the corpus fetched into `eval/corpus/data` and the model above in the cache.
