@@ -104,19 +104,19 @@
    "source": "docs/research/jsonrag/experiments.md, section 1.2: crossing every factor and every level gives tens of thousands of cells"
   },
   "final_tools": {
-   "v": "68%",
+   "v": "68.1%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: jsonrag tuned with tools, 68.1"
   },
   "final_standard": {
-   "v": "58%",
+   "v": "57.9%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard tuned, 57.9"
   },
   "final_gain": {
-   "v": "10 points",
+   "v": "10.1 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval by document +3.8 to +15.1"
   },
   "final_interval": {
-   "v": "4 to 15",
+   "v": "3.8 to 15.1",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 95% interval by document +3.8 to +15.1"
   },
   "final_questions": {
@@ -164,23 +164,23 @@
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
   },
   "final_default": {
-   "v": "58%",
+   "v": "58.1%",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: jsonrag default 58.1"
   },
   "final_standard_default": {
-   "v": "47%",
+   "v": "46.7%",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: standard default 46.7"
   },
   "final_default_gain": {
-   "v": "11 points",
+   "v": "11.4 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 points, interval +3.0 to +19.2"
   },
   "final_tuned_gain": {
-   "v": "6 points",
+   "v": "5.9 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats both sides were tuned on: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   },
   "final_fhir_loss": {
-   "v": "15 points",
+   "v": "15.3 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Where jsonrag loses: FHIR without tools, 25.3 against 40.7"
   }
  },
