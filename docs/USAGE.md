@@ -12,7 +12,7 @@ cached vectors (measured 2026-12-04) and 753.9 and 306.7 seconds without, 5 to 1
 
 Neither the LangChain integration nor the MCP server builds inside a request. The integration takes a retriever you built.
 The server builds once at its start or loads a saved build. For a large document, save the build after the first and load it
-on later starts ([Saved build](#saved-build)).
+on later starts ([Saved build](#saved-build)): an MCP client may give up on a server that takes minutes to start.
 
 ## Install
 
@@ -36,9 +36,9 @@ After installing and before importing a shipped class, run once:
 python -m jsonrag.download_metaschemas
 ```
 
-It fetches the third-party metaschemas the shipped classes use, each from a fixed HTTPS address. It keeps a file only when its
-sha256 is the pinned one, and writes the files to `~/.cache/jsonrag/metaschemas`. A second run makes no request. A shipped
-class fails with an error that names this command when its metaschema is missing or changed.
+It fetches the third-party metaschemas the shipped classes use into `~/.cache/jsonrag/metaschemas`, each kept only at its
+pinned sha256. A shipped class fails with an error that names this command when its metaschema is missing or changed. The
+addresses, the licences and the rest of the command's behaviour are in [ADAPTERS.md](ADAPTERS.md#the-shipped-mappings).
 
 ## The embedding model
 
@@ -61,10 +61,9 @@ print(context.text)
 
 **Classes.** A class is bound to one metaschema. `jsonrag` exports `OpenAPI30Retriever`, `OpenAPI31Retriever` and
 `Swagger20Retriever`. Five more are bundled in `jsonrag.known_retrievers`: `CycloneDX15Retriever`, `FHIRR4Retriever`,
-`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. `FHIRR4Retriever` reads a FHIR R4 Bundle. Each
-resource is a unit and each resource type a unit type. A reference `<Type>/<id>` is an edge to that `<Type>` resource, and an
-entry's `fullUrl` is context of its resource. A Bundle over the units cap needs `max_units`. [ADAPTERS.md](ADAPTERS.md)
-describes how to make a class for another format from its metaschema with the derive command and codegen.
+`KubernetesCRDV1Retriever`, `Postman21Retriever` and `SARIF210Retriever`. `FHIRR4Retriever` reads a FHIR R4 Bundle, one unit per resource; a Bundle over the units cap needs
+`max_units`. [ADAPTERS.md](ADAPTERS.md) describes the links of each shipped class and how to make a class for another format
+from its metaschema with the derive command and codegen.
 
 **Building.** `Class(document, ...)` takes a `Path`, the document's text as a `str`, or a list of those (a document set, ranked
 together; its results are named `<document>#<pointer>`). `DocumentRefused` refuses a document that is not an instance of the
@@ -133,8 +132,8 @@ earlier human messages are sent bare. [P3](experiments/p3-agent.md) measured thi
 
 | argument | default | meaning |
 |---|---|---|
-| `preset` | `"hybrid"` | `"hybrid"` gives the Context and seven tools (the four measured tools and aggregate, search and list_values); `"implicit"` gives the Context only |
-| `schema` | `False` | adds the whole schema set of tools: get, expand and search_options besides the preset's three. Refused with `"implicit"`, which has no tools |
+| `preset` | `"hybrid"` | `"hybrid"` gives the Context and the seven tools of the preset; `"implicit"` gives the Context only |
+| `schema` | `False` | adds the schema set of tools. Refused with `"implicit"`, which has no tools |
 | `tool_call_limit` | `15` | the tools answer at most this many calls per user turn. Later calls get "No more tool calls will be answered. Reply with your answer now." and the tools are withdrawn for the rest of the turn |
 | `reply_key` | none | read the final reply with the repair parser under this key |
 | `budget` | none | the token budget of each Context |
@@ -171,8 +170,8 @@ validates and embeds no document, and runs no code from the file, which holds no
 `cache_directory`, `budget` and `ranking` arguments as the constructor, and answers every call as the saved retriever did.
 
 A build made with `ranking="lexical"` holds no vectors. A `load` that names no ranking ranks as the build did, so it loads as
-lexical with no embedding model. Any other ranking named is refused before an embedding model is loaded. A hybrid or dense
-build loaded with `ranking="lexical"` loads no model and leaves its saved vectors unused.
+lexical with no embedding model, and any other ranking named is refused before a model is loaded. A hybrid or dense build
+loaded with `ranking="lexical"` loads no model and leaves its saved vectors unused.
 
 `load` never builds. When the file is stale it raises `SavedBuildRefused` (from `jsonrag.saved_build`) and names what differs:
 the file format version, the `jsonrag` version (compared exactly while it is below 1.0), the class's mapping or metaschema
@@ -184,8 +183,7 @@ account needs the build saved by that account, or the file's mode widened by han
 and its directory open to that account.
 
 Measured 2026-12-04 ([core-benchmark.md](research/jsonrag/core-benchmark.md)), a load, the embedder's load included, took 3.0
-seconds for the GitHub API description and 1.7 for Stripe's, against 28.8 and 84.1 for a build with cached vectors in the same
-run. The files were 203.8 MiB and 131.2 MiB. Since 2026-12-05 a leaf table is saved without its four secondary indexes, and
+seconds for the GitHub API description and 1.7 for Stripe's, against the cached-vector builds at the top of this guide. The files were 203.8 MiB and 131.2 MiB. Since 2026-12-05 a leaf table is saved without its four secondary indexes, and
 `load` builds them. That made the files 191.7 MiB and 123.4 MiB in a measurement that day. [ARCHITECTURE.md](ARCHITECTURE.md)
 gives the layout inside the zip.
 
@@ -200,14 +198,13 @@ python -m jsonrag.integrations.mcp <Class> <document or saved build> [--schema-t
 `<Class>` is a bare name, looked up among the classes `jsonrag` exports and the five bundled ones, or `module:Class`, which is
 imported. Use the second form for a class you generated. You always name the class; the server never guesses it from the
 document. The server tells the second argument by its content, not its extension. A zip that holds a manifest is a saved
-build and is loaded. Anything else is a document and is built, after one line on stderr that says so. Save first for a large
-document, because a client may give up on a server that takes minutes to start. Two documents are two server entries in the
-client's configuration.
+build and is loaded. Anything else is a document and is built, after one line on stderr that says so; save a large one first. Two documents are
+two server entries in the client's configuration.
 
 The server offers a `retrieve` tool, which takes a query and nothing else and returns the Context's text, and the preset's
-seven tools (the four measured tools, search, aggregate and list_values). `--schema-tools` adds get, expand and
-search_options. `--budget` sets the budget of every Context. The server's instructions say to call `retrieve` first, then give the document card. A failed tool call comes back with the retriever's own error text and the protocol's error flag
-set. If the load, the build or the class name is refused, the server does not start, and the error it ends with is the
+seven tools. `--schema-tools` adds the schema set. `--budget` sets the budget of every Context. The server's instructions
+say to call `retrieve` first, then give the document card. A failed tool call comes back with the retriever's own error text
+and the protocol's error flag set. If the load, the build or the class name is refused, the server does not start, and the error it ends with is the
 refusal's.
 
 For a client that reads a JSON configuration:
