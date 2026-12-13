@@ -1,10 +1,12 @@
 """Where the real documents of the four shipped mappings live, and the caller's classes for the two formats whose
 metaschema is not bundled.
 
-Everything real is read by absolute path from the main checkout, eval/corpus/data's root (the `corpus_root` fixture of
-tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. A file the fetch has not
-filled makes the test skip, naming it. The Postman 2.1 metaschema is the file the download command leaves. The SARIF 2.1.0 metaschema is the file the download command leaves in the metaschema directory, so the SARIF
-mapping is tested on the file a caller gets: a manifest in a temporary project names a copy of each with the mapping
+Every fetched document is read by absolute path from the main checkout, eval/corpus/data's root (the `corpus_root`
+fixture of tests/conftest.py, `parents[2]`); nothing is copied into the repository or written there. A file that is
+absent makes the test skip, with `skip_unless_present` of tests/missing_file_skip.py, naming it and the command that
+fills it. The annotations committed under eval/corpus/annotations are read from the checkout under test, CHECKOUT. The
+Postman 2.1 and SARIF 2.1.0 metaschemas are the files the download command leaves in the metaschema directory, so the
+SARIF mapping is tested on the file a caller gets: a manifest in a temporary project names a copy of each with the mapping
 file the package ships, and codegen writes the two classes. CycloneDX 1.5 and Kubernetes CRD v1 are the shipped classes.
 """
 
@@ -13,14 +15,17 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 import yaml
+from missing_file_skip import skip_unless_present
 
 from jsonrag import mapping as mapping_contracts
 from jsonrag.codegen import write_retrievers
 from jsonrag.metaschema_files import metaschema_directory
 
 MAPPINGS = Path(mapping_contracts.__file__).parent / "mappings"
+# The checkout the tests run in: the committed files of eval/corpus/annotations are read from it, not from the main
+# checkout.
+CHECKOUT = Path(__file__).resolve().parents[2]
 # No fetch lock fills the SARIF logs: a test that reads one skips, naming it.
 PROBE = Path("eval/corpus/data/downloads/probe")
 # Absolute paths, the files `python -m jsonrag.download_metaschemas` leaves: joined to the main checkout they stay as
@@ -45,11 +50,7 @@ WORKLOAD_FILES = ("argocd_install.yaml", "certmanager_install.yaml", "prometheus
 
 
 def read_file(path):
-    if not path.is_file():
-        pytest.skip(
-            f"no file at {path}: the fetch has not filled it (ticket #199, Repeatability: skip naming the file)"
-        )
-    return path.read_text(encoding="utf-8")
+    return skip_unless_present(path).read_text(encoding="utf-8")
 
 
 def read_json(path):
@@ -90,7 +91,8 @@ def first_request_position(items, prefix=()):
 
 
 def workload_paths(main_checkout):
-    return [main_checkout / WORKLOAD / name for name in WORKLOAD_FILES]
+    """The three CRD files, each checked present: a missing one skips, naming it, before any path reaches a class."""
+    return [skip_unless_present(main_checkout / WORKLOAD / name) for name in WORKLOAD_FILES]
 
 
 def read_definitions(main_checkout):

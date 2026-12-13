@@ -1,18 +1,13 @@
-"""Readings of a Markdown page shared by the tests of the public documents: its paragraphs outside fenced code, the
-paragraphs that hold a set of markers, and its fenced code blocks. Headings, links and the collapsing of text onto one
-line are tests/docs/documentation_files.py's and tests/docs/test_repository_licences.py's."""
+"""The paragraphs of a Markdown page that hold a set of markers, shared by the tests of the public documents. The reading
+of paragraphs outside fenced code and of fenced code blocks is tests/docs/documentation_files.py's, re-exported here for
+the tests that import it from this module; headings, links and the collapsing of text onto one line are
+tests/docs/documentation_files.py's and tests/docs/test_repository_licences.py's."""
 
 import re
 
-from documentation_files import blank_code_blocks
-from test_repository_licences import collapse
+from documentation_files import read_code_blocks, read_paragraphs
 
-CODE_BLOCK = re.compile(r"^[ \t]*(```|~~~)([^\n]*)\n(.*?)^[ \t]*\1", re.MULTILINE | re.DOTALL)
-
-
-def read_paragraphs(text):
-    """Each paragraph outside fenced code, on one line; a list without blank lines between its items is one."""
-    return [collapse(part).strip() for part in re.split(r"\n[ \t]*\n", blank_code_blocks(text)) if part.strip()]
+__all__ = ["find_paragraphs", "read_code_blocks", "read_paragraphs"]
 
 
 def find_paragraphs(text, *markers):
@@ -22,8 +17,3 @@ def find_paragraphs(text, *markers):
         for paragraph in read_paragraphs(text)
         if all(re.search(marker, paragraph, re.IGNORECASE) for marker in markers)
     ]
-
-
-def read_code_blocks(text):
-    """Each fenced code block, as (language, code)."""
-    return [(language.strip().lower(), code) for _, language, code in CODE_BLOCK.findall(text)]

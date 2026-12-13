@@ -11,6 +11,7 @@ import json
 
 import pytest
 from failing_books import ALLOWED_TYPES, list_mappings, read_applications
+from missing_file_skip import skip_unless_present
 from proposed_fixes import list_proposed_fixes
 
 from jsonrag.codegen import write_retrievers
@@ -36,11 +37,7 @@ def collections_directory(corpus_root):
 def postman_class(project, import_file, kitchen_mapping):
     """The class codegen writes for the Postman metaschema the download command leaves; without that file the test
     skips, naming it."""
-    if not POSTMAN_METASCHEMA.is_file():
-        pytest.skip(
-            f"no Postman metaschema at {POSTMAN_METASCHEMA}: run `python -m jsonrag.download_metaschemas` "
-            "(ticket #199, Repeatability: real-data tests skip naming the missing file)"
-        )
+    skip_unless_present(POSTMAN_METASCHEMA)
     project.write_text("postman.schema.json", POSTMAN_METASCHEMA.read_text(encoding="utf-8"))
     del kitchen_mapping["version"]
     kitchen_mapping["unit_types"]["recipe"]["path"] = "$.item.*"

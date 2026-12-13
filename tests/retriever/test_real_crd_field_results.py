@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import yaml
+from shipped_fixtures import skip_unless_present
 
 from jsonrag import mapping as mapping_contracts
 from jsonrag.adapter import Adapter
@@ -46,15 +47,12 @@ WORKLOAD_DOCUMENTS = Path("eval") / "corpus" / "data" / "downloads" / "crd"
 @pytest.fixture(scope="module")
 def workload_documents(pytestconfig):
     """The three CRD documents the fetch leaves under the main checkout. The `corpus_directory` ini value of
-    tests/conftest.py is eval/corpus/data under that checkout, empty when git could not say where it is; a test that
-    reads them skips without the directory, saying where it looked (ticket #199, Repeatability)."""
+    tests/conftest.py is eval/corpus/data under that checkout, empty when git could not say where it is; each file a
+    test reads is checked with `skip_unless_present`."""
     corpus = pytestconfig.getini("corpus_directory")
     if not corpus:
         pytest.skip("git could not say where the main checkout is; the CRD documents are read from it")
-    documents = Path(corpus).parents[2] / WORKLOAD_DOCUMENTS
-    if not documents.is_dir():
-        pytest.skip(f"no CRD documents at {documents}: the fetch has not filled them (ticket #199, Repeatability)")
-    return documents
+    return Path(corpus).parents[2] / WORKLOAD_DOCUMENTS
 
 
 def open_fragment(description):
@@ -94,9 +92,7 @@ class NeedleEmbedder(Embedder):
 def prometheus(tmp_path_factory, workload_documents):
     """The Prometheus CRD built alone, the field results of one ranked list by unit pointer, and the descriptions read
     from the CRD as written."""
-    path = workload_documents / "prometheuses_crd.yaml"
-    if not path.is_file():
-        pytest.skip(f"no Prometheus CRD at {path}: the fetch has not filled it (ticket #199, Repeatability)")
+    path = skip_unless_present(workload_documents / "prometheuses_crd.yaml")
     written = yaml.safe_load(path.read_text(encoding="utf-8"))
     spec = written["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]
     replicas = spec["properties"]["replicas"]
@@ -148,9 +144,7 @@ def read_definitions(documents):
     """The CustomResourceDefinition documents of the three files, in file order; a stream's other kinds are left out."""
     definitions = []
     for name in WORKLOAD_FILES:
-        path = documents / name
-        if not path.is_file():
-            pytest.skip(f"no CRD file at {path}: the fetch has not filled it (ticket #199, Repeatability)")
+        path = skip_unless_present(documents / name)
         stream = yaml.safe_load_all(path.read_text(encoding="utf-8"))
         definitions += [
             item for item in stream if isinstance(item, dict) and item.get("kind") == "CustomResourceDefinition"

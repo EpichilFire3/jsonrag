@@ -70,9 +70,22 @@ def test_page_points_to_the_source_list(page):
     assert SOURCE_LIST in (ROOT / page).read_text(encoding="utf-8")
 
 
-def test_crd_unit_annotations_hold_200_questions():
-    lines = (CRD_UNITS / "questions.jsonl").read_text(encoding="utf-8").splitlines()
-    assert len([json.loads(line) for line in lines if line.strip()]) == 200
+@pytest.mark.parametrize(
+    ("name", "keys"),
+    [
+        pytest.param("questions.jsonl", {"id", "question"}, id="questions"),
+        pytest.param("fields.jsonl", {"id", "kind", "gold"}, id="fields"),
+    ],
+)
+def test_crd_unit_annotations_are_committed_as_json_lines_with_the_keys_the_tests_read(name, keys):
+    """Held as a file, not as a count: the artifact holds the data fact (docs/CONTEXT.md), the test that it is there and
+    reads."""
+    path = CRD_UNITS / name
+    assert path.is_file()
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert lines != []
+    records = [json.loads(line) for line in lines]
+    assert [sorted(keys - set(record)) for record in records if not keys <= set(record)] == []
 
 
 @pytest.mark.parametrize("marker", [r"\bArgo", r"\bcert-manager\b", r"\bprometheus", r"\bApache-2\.0\b"])

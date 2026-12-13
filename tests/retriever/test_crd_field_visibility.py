@@ -3,9 +3,9 @@ cert-manager and Prometheus files built as one set by the bundled CRD class: at 
 questions.
 
 The questions (questions.jsonl) and their gold (fields.jsonl, same ids and order) are the experiment's, committed under
-eval/corpus/annotations/crd-units/ and read by absolute path from the main checkout. The three documents are the files
-the fetch leaves under eval/corpus/data/downloads/crd/, and a test whose file is absent skips, naming it; nothing is
-written there. Each question is asked through
+eval/corpus/annotations/crd-units/ and read from the checkout under test. The three documents are the files the fetch
+leaves under eval/corpus/data/downloads/crd/ in the main checkout, and a test whose file is absent skips, naming it and
+the command that fills it; nothing is written there. Each question is asked through
 `retrieve` with no budget, so the list is the default 8,000 tokens. A question is visible when a result that is not a
 stub belongs to the gold's CRD (its kind) and its tree, read at a pointer of the question's `gold` list, shows the type
 and the description the CRD itself has at that pointer (each compared only where the CRD's field has one). The CRD of
@@ -19,7 +19,7 @@ was measured with it. The module runs only with --realdata.
 import json
 
 import pytest
-from shipped_fixtures import is_definition, read_file, read_stream, workload_paths
+from shipped_fixtures import CHECKOUT, is_definition, read_stream, workload_paths
 
 from jsonrag.known_retrievers import KubernetesCRDV1Retriever
 
@@ -37,13 +37,14 @@ def main_checkout(corpus_root):
 
 
 def read_lines(path):
-    return [json.loads(line) for line in read_file(path).splitlines() if line.strip()]
+    """The records of a committed annotation file: it is in the checkout under test, so it is read, not skipped for."""
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 @pytest.fixture(scope="module")
-def asked(main_checkout, raw_definitions):
+def asked(raw_definitions):
     """The 200 questions, each with its gold record, in file order."""
-    annotations = main_checkout.joinpath(*ANNOTATIONS)
+    annotations = CHECKOUT.joinpath(*ANNOTATIONS)
     questions = read_lines(annotations / "questions.jsonl")
     gold = read_lines(annotations / "fields.jsonl")
     if [record["id"] for record in questions] != [record["id"] for record in gold] or len(questions) != QUESTION_COUNT:

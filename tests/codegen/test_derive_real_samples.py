@@ -16,6 +16,7 @@ FHIR is held out and never read. These tests run only with --realdata.
 from pathlib import Path
 
 import pytest
+from missing_file_skip import skip_unless_present
 
 from jsonrag.codegen import write_retrievers
 from jsonrag.derive import derive_mapping, write_mapping
@@ -71,13 +72,6 @@ FORMATS = [
 @pytest.fixture
 def main_checkout(corpus_root):
     return corpus_root.parents[2]
-
-
-def skip_unless_present(path):
-    """Skip, naming the file, when a file the test reads is absent (ticket #199, Repeatability: real-data tests
-    that read probe documents skip with a reason that names the missing file)."""
-    if not path.is_file():
-        pytest.skip(f"no file at {path}: no fetch lock fills it, or the fetch has not run (ticket #199, Repeatability)")
 
 
 def name_metaschema(main_checkout, metaschema):

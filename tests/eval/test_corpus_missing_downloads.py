@@ -34,6 +34,9 @@ def copy_corpus(directory, targets):
     shutil.copytree(CORPUS, corpus, ignore=shutil.ignore_patterns("data", "__pycache__"))
     (corpus / "data" / ".cache").mkdir(parents=True)
 
+    if targets is None:
+        return corpus
+
     lock_path = corpus / "sources.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     lock["entries"] = [entry for entry in lock["entries"] if entry["target"] in targets]
@@ -49,8 +52,13 @@ def copy_corpus(directory, targets):
 
 
 def run_without(directory, script, targets):
-    """What the script prints, on both streams, in a corpus whose cache lacks the targets."""
+    """What the script prints, on both streams, in a corpus whose cache lacks the targets.
+
+    With targets None the lists are kept whole: the state of a fresh clone, where nothing is built or cached and every
+    line of SHA256SUMS names a missing file.
+    """
     corpus = copy_corpus(directory, targets)
+    assert list((corpus / "data").iterdir()) == [corpus / "data" / ".cache"]
     assert list((corpus / "data" / ".cache").iterdir()) == []
     completed = subprocess.run(
         [sys.executable, str(corpus / script)],
@@ -88,6 +96,23 @@ def test_deleted_downloads_are_named_as_gone_without_advice_to_fetch_them(tmp_pa
     assert "gone" in output.lower(), output
     assert find_advice_to_fetch(output) == [], output
     assert "Traceback" not in output
+
+
+@each_script
+def test_a_fresh_clone_names_the_deleted_downloads_as_gone_with_no_advice_to_fetch_them(tmp_path, script):
+    sums = (CORPUS / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    assert len(sums) > len(GONE)
+    assert all(any(line.endswith(target) for line in sums) for target in GONE)
+
+    output = run_without(tmp_path, script, None)
+
+    assert find_unnamed(GONE, output) == [], output
+    assert "upstream" in output.lower(), output
+    assert "gone" in output.lower(), output
+    assert "Traceback" not in output
+    for line in output.splitlines():
+        if any(PurePosixPath(target).name in line for target in GONE):
+            assert ADVICE.search(line) is None, line
 
 
 @each_script
