@@ -38,9 +38,11 @@ tuned by the same rule as jsonrag; "standard default" is the same kind of pipeli
 
 - **With its tools, jsonrag was right more often than the tuned pipeline on all six formats**, narrowly on small OpenAPI and FHIR.
   A judge model, grading the same replies, marked 68.1% of its answers right against 57.9%: 10.1 points, 95% interval 3.8 to 15.1.
-- **Out of the box, it beats an untuned pipeline**: with no tuning and no tools, 58.1% right against 46.7%, 11.4 points (3.0 to 19.2).
-- **Tuned against tuned, without tools, it depends on the format.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, the four
-  both sides were tuned on, jsonrag leads by 5.9 points (1.4 to 10.5). On FHIR it loses by 15.3, and over all six formats the two tie.
+- **With default settings and no tools, it beats an untuned pipeline**: 58.1% right against 46.7%, 11.4 points (3.0 to 19.2), ahead on
+  every format but FHIR.
+- **Against the tuned pipeline, without tools, it depends on the format.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, the
+  four both sides were tuned on, jsonrag leads by 5.9 points (1.4 to 10.5), a split reported after the results were seen. On FHIR it
+  loses by 15.3, and over all six formats the two tie.
 - **The tools cost tokens**: about four times as many per answer, because the model looks things up.
 
 The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where the gain comes from, where jsonrag loses and what the run
@@ -84,17 +86,19 @@ server either.
 ## A short example
 
 ```python
+from pathlib import Path
+
 from langchain.agents import create_agent
 from jsonrag import OpenAPI30Retriever
 from jsonrag.integrations.langchain import RetrieverMiddleware
 
-retriever = OpenAPI30Retriever("stripe.json")      # build once, at start-up
+retriever = OpenAPI30Retriever(Path("stripe.json"))      # build once, at start-up
 agent = create_agent("groq:openai/gpt-oss-20b", middleware=[RetrieverMiddleware(retriever)])
 agent.invoke({"messages": [{"role": "user", "content": "How do I refund a charge?"}]})
 ```
 
 Without LangChain, `retriever.retrieve("refund a charge").text` is the prompt text. Installation from the Git address, the
-saved build and the MCP server are in the [usage documentation](docs/USAGE.md).
+one-time download of the format schemas, the saved build and the MCP server are in the [usage documentation](docs/USAGE.md).
 
 The LangChain integration is part of this package and is written against LangChain's public interfaces; the distribution has
 no `langchain-` prefix on purpose. Not affiliated with or endorsed by LangChain,

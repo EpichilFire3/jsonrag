@@ -45,9 +45,11 @@ class whose metaschema is missing or changed fails with an error that names this
 ## The Python surface
 
 ```python
+from pathlib import Path
+
 from jsonrag import OpenAPI30Retriever
 
-retriever = OpenAPI30Retriever("stripe.json")        # a path, the document's text, or a list of either
+retriever = OpenAPI30Retriever(Path("stripe.json"))  # a Path, the document's text as a str, or a list of either
 context = retriever.retrieve("refund a charge")      # the card, a blank line, the ranked units until the budget is full
 print(context.text)
 ```
@@ -59,11 +61,11 @@ are the resources, each resource type its own unit type, a reference `<Type>/<id
 entry's `fullUrl` is context of its resource. A Bundle over the units cap needs `max_units`. A class for another format is made from its
 metaschema with the derive command and codegen, described in [ADAPTERS.md](ADAPTERS.md).
 
-**Building.** `Class(document, ...)` takes a path, the document's text, or a list of those (a document set, ranked together,
+**Building.** `Class(document, ...)` takes a `Path`, the document's text as a `str`, or a list of those (a document set, ranked together,
 whose results are named `<document>#<pointer>`). A document that is not an instance of the class's metaschema is refused with
 `DocumentRefused`, which lists every fault with the fix it proposes; pass the fixes you approve as `fixes=`. Other arguments:
 `strict`, `embedder` (bge-base at a pinned revision by default, run locally), `cache_directory` (the shared embedding cache by
-default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`), `fusion_weight` (0.5, the default, or 0.75: the share of
+default), `budget` (a token cap on every Context), `ranking` (`"hybrid"`, the default, `"dense"` or `"lexical"`), `fusion_weight` (0.75, the default, or 0.5: the share of
 the fused score that the dense order takes under `"hybrid"`), the settings of what a Context holds (`result_cap`: 10, 20, 40 or
 `"until_full"`, the default; `division`: `"rank-greedy"` or `"equal-split"`, by default the size rule; `whole_document`: a
 document that fits beside its card is the Context, on by default; `rest_unit`: everything outside every primary unit is one
@@ -105,7 +107,7 @@ from langchain.agents import create_agent
 from jsonrag import OpenAPI30Retriever
 from jsonrag.integrations.langchain import RetrieverMiddleware
 
-retriever = OpenAPI30Retriever("stripe.json")                       # build once, at start-up
+retriever = OpenAPI30Retriever(Path("stripe.json"))                 # build once, at start-up
 agent = create_agent("groq:openai/gpt-oss-20b", middleware=[RetrieverMiddleware(retriever)])
 result = agent.invoke({"messages": [{"role": "user", "content": "How do I refund a charge?"}]})
 ```
@@ -142,7 +144,7 @@ Not affiliated with or endorsed by LangChain, Inc.
 ## Saved build
 
 ```python
-retriever = OpenAPI30Retriever("stripe.json")       # slow: once
+retriever = OpenAPI30Retriever(Path("stripe.json"))  # slow: once
 retriever.save("stripe.build.zip")                  # refuses a path that exists
 
 retriever = OpenAPI30Retriever.load("stripe.build.zip")   # starts in seconds, builds nothing
