@@ -6,12 +6,14 @@ LICENSE is the MIT text.
 
 Code: MIT
   The product package (src/), the evaluation package (eval/src/), the scripts, the tests and the experiments' code are
-  under the MIT licence of LICENSE. The archive of the tests of the three finished experiments
+  under the MIT licence of LICENSE, and so are the explainer site's code and icon (site/app.js, site/style.css and
+  site/favicon.svg). The archive of the tests of the three finished experiments
   (docs/experiments/experiment-tests.zip), although it sits under docs/, holds test code and is under the MIT licence.
 
 Annotations, committed results and documentation: CC BY 4.0
   The annotations of the evaluation corpus (eval/corpus/annotations/), the committed results (the experiments' result
-  files and docs/research/generalization/results/) and the documentation (docs/) are under the Creative Commons
+  files and docs/research/generalization/results/), the documentation (docs/) and the explainer site's page, text and
+  JSON data (site/index.html and site/*.json) are under the Creative Commons
   Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt), except the paper drafts and the three cards below.
   The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag.
 

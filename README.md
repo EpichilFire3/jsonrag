@@ -161,8 +161,8 @@ checksums and the figures of the reports) is what keeps that speed from becoming
 
 | what | licence | where |
 |---|---|---|
-| The code: the `jsonrag` package, the evaluation package, scripts, tests and experiment code | MIT | [`LICENSE`](LICENSE) |
-| The annotations of the evaluation corpus, the committed results, this README, and the documentation under `docs/` | CC BY 4.0 | [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) |
+| The code: the `jsonrag` package, the evaluation package, scripts, tests and experiment code, and the site's `app.js`, `style.css` and `favicon.svg` | MIT | [`LICENSE`](LICENSE) |
+| The annotations of the evaluation corpus, the committed results, this README, the documentation under `docs/`, and the site's page, text and JSON data | CC BY 4.0 | [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) |
 | The paper drafts and the cards of the three phase 0 experiments | all rights reserved, for now | [`LICENSES/LicenseRef-Paper-Drafts.txt`](LICENSES/LicenseRef-Paper-Drafts.txt) |
 
 Which licence covers which directory is assigned in [`REUSE.toml`](REUSE.toml), and [`NOTICE`](NOTICE) says the rest, including
