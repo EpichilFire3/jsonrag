@@ -141,7 +141,7 @@ The scale benchmark builds and queries the two largest descriptions of W-BIG by 
 | ranking p95 | at most 250 ms | 169 ms | 161 ms |
 | `retrieve` p95, cold memo | at most 1 s | 216 ms | 298 ms |
 | peak memory | at most 3 GB | 2.82 GB | 2.66 GB |
-| saved build load | 5 s target | 2.2 s (file 191.7 MB) | 1.7 s (file 123.4 MB) |
+| saved build load | 5 s target | 2.2 s (file 191.7 MiB) | 1.7 s (file 123.4 MiB) |
 
 Each figure is one run, and the usage documentation therefore says to build once and save [USAGE]. The earlier report of 2026-12-02 (code head a05d578) keeps its own run [Bench]. The recall parity file, which holds default matching to recall@10 within 0.5 points of twelve recorded figures, passed all 12 cases in the same re-measurement, and the SBOM, SARIF and CRD real-data tests passed all 41 [Measurements, "Recall parity"; "SBOM, SARIF and CRD real-data tests"].
 
