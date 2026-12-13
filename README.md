@@ -25,8 +25,8 @@ from pathlib import Path
 
 from jsonrag import OpenAPI30Retriever
 
-retriever = OpenAPI30Retriever(Path("stripe.json"))   # build once, at start-up
-print(retriever.retrieve("refund a charge").text)      # the prompt text
+retriever = OpenAPI30Retriever(Path("stripe.json"))  # build once, at start-up
+print(retriever.retrieve("refund a charge").text)  # the prompt text
 ```
 
 The first build downloads the embedding model (`BAAI/bge-base-en-v1.5`, MIT licence, about 416 MiB) and embeds the units on your

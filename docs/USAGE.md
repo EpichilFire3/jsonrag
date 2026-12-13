@@ -57,7 +57,7 @@ from pathlib import Path
 from jsonrag import OpenAPI30Retriever
 
 retriever = OpenAPI30Retriever(Path("stripe.json"))  # a Path, the document's text as a str, or a list of either
-context = retriever.retrieve("refund a charge")      # the card, a blank line, the ranked units until the budget is full
+context = retriever.retrieve("refund a charge")  # the card, a blank line, the ranked units until the budget is full
 print(context.text)
 ```
 
@@ -116,7 +116,7 @@ from langchain.agents import create_agent
 from jsonrag import OpenAPI30Retriever
 from jsonrag.integrations.langchain import RetrieverMiddleware
 
-retriever = OpenAPI30Retriever(Path("stripe.json"))                 # build once, at start-up
+retriever = OpenAPI30Retriever(Path("stripe.json"))  # build once, at start-up
 agent = create_agent("groq:openai/gpt-oss-20b", middleware=[RetrieverMiddleware(retriever)])
 result = agent.invoke({"messages": [{"role": "user", "content": "How do I refund a charge?"}]})
 ```
@@ -154,9 +154,9 @@ Not affiliated with or endorsed by LangChain, Inc.
 
 ```python
 retriever = OpenAPI30Retriever(Path("stripe.json"))  # slow: once
-retriever.save("stripe.build.zip")                  # refuses a path that exists
+retriever.save("stripe.build.zip")  # refuses a path that exists
 
-retriever = OpenAPI30Retriever.load("stripe.build.zip")   # starts in seconds, builds nothing
+retriever = OpenAPI30Retriever.load("stripe.build.zip")  # starts in seconds, builds nothing
 ```
 
 A saved build is one zip of plain parts (JSON, text, NumPy arrays and SQLite bytes) that holds what the build filled: the
