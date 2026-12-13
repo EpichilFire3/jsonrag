@@ -4,6 +4,8 @@ Phase 2, November 2026. Record: [`experiments/phase_2/P2-assembly/`](../../exper
 verdict and the Gate 2 ruling are in `results/VERDICT.md`; the committed plans and task files sit beside the
 results).
 
+W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+
 ## Question
 
 Once units are retrieved, they have to be written into the prompt. A unit holds references (`$ref`) to other parts of the

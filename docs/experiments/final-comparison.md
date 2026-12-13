@@ -1,4 +1,4 @@
-# Final comparison: does jsonrag beat what you would build yourself?
+# Final comparison: does jsonrag beat a standard pipeline tuned the same way?
 
 Phase 4, December 2026. Record: [`experiments/phase_4/final-comparison/`](../../experiments/phase_4/final-comparison/) (the verdict is
 [`VERDICT.md`](../../experiments/phase_4/final-comparison/VERDICT.md), every table is in
@@ -6,7 +6,7 @@ Phase 4, December 2026. Record: [`experiments/phase_4/final-comparison/`](../../
 
 ## Question
 
-Does jsonrag, tuned by the same rule as a standard retrieval pipeline, let a model answer more questions about a JSON document correctly than that pipeline does?
+Does jsonrag, tuned by the same rule as a standard text-splitting retrieval pipeline, let a model answer more questions about a JSON document correctly than that pipeline does?
 
 ## Design
 
@@ -32,7 +32,7 @@ Without tools the two tuned sides tie over the six formats, 59.2 percent against
 formats both sides were tuned on, OpenAPI small and large, CRD and CycloneDX, jsonrag tuned leads by 5.9 points (1.4 to 10.5); they were reported
 apart after the results were seen. On FHIR it loses, 25.3 percent against 40.7, for a reason not yet traced.
 
-The tools take about four times the tokens and 2.6 times the cost per answer. 198 of the questions had been used by an earlier pilot
+The tools take about four times the tokens and 2.6 times the cost per answer: two to three times the tokens on five formats and about ten times on FHIR. The tokens are a cost, not a win. 198 of the questions had been used by an earlier pilot
 run; on the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). All the GeoJSON questions are on one file, CycloneDX's on two
 and OpenAPI large's on three. The jq agent, a reference point that needs a terminal-style setup with the whole document on the
 machine, scored 67.5 percent.

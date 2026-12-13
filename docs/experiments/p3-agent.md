@@ -4,6 +4,8 @@ Phase 3, November to December 2026. Record: [`experiments/phase_3/P3-agent/`](..
 verdict is `results/VERDICT.md`; the frozen task sets are `task_sets.json`; two later follow-ups sit in
 `results_hybrid_converge/` and `results_reruns/`).
 
+W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+
 ## Question
 
 Two ways to give a model an API description it cannot read whole: retrieve once and put the result in the prompt, or give
@@ -44,8 +46,10 @@ W-REST queries were eligible as agent tasks.
 
 ## What it changed
 
-In the product, P3 settled the default agent preset as hybrid (`preset="hybrid"` in `tools.py`: the Context plus the
-measured tools), gave the measured tools their specifications there, and supplied the repair parser,
+The pre-registered rule chose implicit. The default agent preset, hybrid (`preset="hybrid"` in `tools.py`: the Context plus the
+measured tools), was set by the Gate 2 ruling, the dual verdict recorded on 2026-11-30 (implicit for a deployment that reads the
+reply strictly, hybrid for one that repairs it), not by the pre-registered verdict. P3 also gave the measured tools their
+specifications in the product and supplied the repair parser,
 `jsonrag.repair.read_reply`, a copy of the experiment's reader. The layout P3 measured, for the LangChain integration
 to carry, is the Context placed before the task in the user message and a limit on tool calls (15 per task in the
 experiment, 8 in its analysis). The reply is read with the repair parser only when the caller names a

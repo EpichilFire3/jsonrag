@@ -32,8 +32,12 @@ models), so the rule calls it stable.
 | jina-code | 0.956 / 0.965 / 0.899 | 0.540 / 0.546 / 0.468 |
 | text-embedding-3-large | 0.974 / 0.992 / 0.957 | 0.613 / 0.734 / 0.484 |
 
-One caveat is in the record: ordered by MRR instead of recall@10, window-512 and leaf swap places on W-REST, but
-operation is first under every model, both metrics and both workloads. bge-small truncates 67 percent of W-GURU
+One caveat is in the record: the order of window-512 and leaf depends on the metric. The card names no key, and the harness fixed recall@10
+before any data existed. Ordered by MRR, the order changes on both workloads. On W-GURU the long-context and frontier models rank leaf above window-512, and the
+control and the code-aware model do not. On W-REST the code-aware and frontier models rank window-512 above leaf, and the control
+and the long-context model do not (the control's gap is 0.001). Beyond the 3-point margin, window-512 and leaf flip on W-REST
+(long-context by -7.1 MRR points, frontier by +5.6), and under that reading the rule would call the result unstable and carry
+text-embedding-3-large as well. Operation is first under every model, both metrics and both workloads. bge-small truncates 67 percent of W-GURU
 operation units at 512 tokens yet matches the long-context model on them. W-GURU recall@10 sits near its ceiling
 (0.90 to 0.99), which can hide a difference. Cost: USD 0.63 and 0.3 hours of Kaggle GPU.
 

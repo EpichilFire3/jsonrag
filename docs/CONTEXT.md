@@ -107,6 +107,13 @@ name: `w-rest` (the Spotify and TMDB specs, with queries from RestBench), `w-soc
 SOCBench-D), `w-big` (the Stripe, GitHub and Kubernetes specs), `w-guru` (70 specs from the APIs.guru directory) and `w-pm`
 (20 Postman collections). The research pages write the codes in capitals, W-BIG for `w-big`.
 
+**Phase.** One stage of the research plan, each with its experiments: phase 0 (the screens P0-embed-screen, P0-llm-screen and
+P0-llm-frontier), phase 1 (P1-retrieval and P1-embed-followup), phase 2 (P2-assembly), phase 3 (P3-agent) and phase 4 (the
+final comparison). A short name such as P1 means that phase's experiment.
+
+**Gate.** The author's review of an experiment. Gate 1 approves the card before the run. Gate 2 reads the verdict and rules on
+what the product carries, which can differ from what the pre-registered rule chose.
+
 **Data class.** A workload's routing label: `restricted` (may go only to local models, Groq, or
 OpenRouter with data collection denied) or `open` (may go to any endpoint).
 

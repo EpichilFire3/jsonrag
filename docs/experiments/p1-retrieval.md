@@ -4,6 +4,8 @@ Phase 1, November 2026. Record: [`experiments/phase_1/P1-retrieval/`](../../expe
 verdict is `VERDICT.md`, the Gate 2 ruling is in `VERDICT-SUPPLEMENT.md`, the run's settings in `card.toml`). The
 follow-up it triggered is [P1-embed-followup](p1-embed-followup.md).
 
+W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+
 ## Question
 
 A retriever over an OpenAPI description makes five choices: what a retrievable unit is (a leaf value, an operation,

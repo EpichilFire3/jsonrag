@@ -5,6 +5,8 @@ Phase 1 follow-up, November 2026. Record:
 the consolidated write-up `RECORD.md`, the decision `DECISION.md`; `PROVENANCE.md` lists a sha256 for 33 files: those
 under `harness/` and `arms/` and the top-level files, not the per-query and log files under `results/`). It follows [P1-retrieval](p1-retrieval.md).
 
+W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+
 ## Question
 
 Two questions kept open at P1's Gate 2. First, under text-embedding-3-large the carried lead
