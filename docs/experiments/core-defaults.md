@@ -1,20 +1,20 @@
 # Core defaults: the embedding model and the hybrid weight
 
-Four experiments on 2026-12-02, run on the author's laptop (6 cores, 12 GB, no GPU for the timings). They have no record under
-`experiments/`; their working notes are not published, so this page is their record. Each figure comes from the experiment's
-verdict.
+Four experiments on 2026-12-02, run on the author's laptop (6 cores, 12 GB, no GPU for the timings). They have no record
+under `experiments/` and their working notes are not published, so this page is their record. Each figure comes from the
+experiment's verdict.
 
 ## Question
 
-Which embedding model should a retriever run by default on the local CPU, and how should the `hybrid` ranking weigh its two
-halves: the dense ranking, which orders units by embedding similarity (by meaning), and the bm25-ident ranking, which orders
-them by shared keywords and identifiers? The [glossary](../CONTEXT.md) defines the terms.
+Which embedding model should a retriever run by default on the local CPU? How should the `hybrid` ranking weigh its two
+halves, the dense ranking (units ordered by embedding similarity, that is by meaning) and the bm25-ident ranking (units
+ordered by shared keywords and identifiers)? The [glossary](../CONTEXT.md) defines the terms.
 
-The measure is recall@10: the share of a query's gold units found in the top 10. The document sets are W-GURU (70 public API
+The measure is recall@10, the share of a query's gold units found in the top 10. The document sets are W-GURU (70 public API
 descriptions, 600 queries), W-BIG (Stripe, GitHub and Kubernetes, 300 queries), W-SOC (275 small service descriptions, 550
 queries) and W-REST (Spotify and TMDB, 157 queries). W-REST is restricted data: it is scored only locally and never decides.
-Intervals are 95 percent, paired bootstrap over queries. The scores are deterministic, so the only uncertainty is the sample
-of queries.
+Intervals are 95 percent, paired bootstrap over queries. Scores are deterministic, so the sample of queries is the only
+uncertainty.
 
 ## The embedding model
 
@@ -30,16 +30,16 @@ points lower; and a projected cold build of the GitHub description of at most 10
 | gte-modernbert-base | 0.723 (+7.2) | 0.941 | 0.762 | 1,626 s | 596 MB |
 | snowflake-arctic-embed-m-v2.0 | 0.758 (+10.7, +6.5 to +15.0) | 0.955 | 0.692 | 1,884 s | 1,226 MB |
 
-All three candidates met the three quality tests and all three missed the 10 minute limit. So did bge-small, at 765 s, so the
-limit separated nothing. The verdict was inconclusive, and the rule as written left bge-small in place. Two cautions come
-with the numbers. Bge-base ran with its model card's query instruction and bge-small without a prefix, so the gain mixes the
-model's size with the instruction. The timings are three runs per arm on one specification at 4 threads on a shared machine, so
-the ratios (1.21, 2.12 and 2.46 times the control's build) are the part to trust, not the seconds.
+All three candidates met the three quality tests and missed the 10 minute limit. So did bge-small, at 765 s, so the limit
+separated nothing. The verdict was inconclusive, and the rule as written left bge-small in place. Two cautions apply.
+Bge-base ran with its model card's query instruction and bge-small without a prefix, so the gain mixes the model's size with
+the instruction. The timings are three runs per arm on one specification at 4 threads on a shared machine, so trust the
+ratios (1.21, 2.12 and 2.46 times the control's build), not the seconds.
 
 The owner chose bge-base on 2026-12-02, at the ruling after the verdict ([Gate 2](../CONTEXT.md)). The arctic model was too
 large and slow for its extra 3.6 points of W-BIG over bge-base, and gte-modernbert matched bge-base on W-BIG at 2.12 times the build.
-This was the first departure from the rule. The owner also raised the build limit from 10 to 15 minutes. Bge-base's projection,
-924 s, is 15.4 minutes, 24 s over the new limit as measured; it was not rerun against it.
+This was the first departure from the rule. The owner also raised the build limit from 10 to 15 minutes. Bge-base's projected 924 s
+is 15.4 minutes, 24 s over the new limit as measured, and was not rerun against it.
 
 ## The hybrid ranking
 
@@ -56,18 +56,19 @@ The equal-weight hybrid passed, with W-BIG exactly on the guard: 3 queries of 30
 as inclusive. It ranked in 6.9 ms against 2.2 ms. A variant that built the two rankings from different texts failed both
 guards (W-GURU -2.1, W-BIG -8.5). The ruling after the verdict made the hybrid the default.
 
-Switching the model to bge-base called for the same test again. The owner had already ruled that the hybrid stays, so the rerun
-was for the record only, and it failed: against dense-only on bge-base (W-SOC 0.708, W-GURU 0.929, W-BIG 0.722), the equal-weight
+Switching to bge-base called for the same test again. The owner had ruled already that the hybrid stays, so the rerun
+was for the record only. It failed. Against dense-only on bge-base (W-SOC 0.708, W-GURU 0.929, W-BIG 0.722), the equal-weight
 hybrid scored W-SOC 0.812 (+10.4), W-GURU 0.908 (-2.2, interval -4.3 to -0.2) and W-BIG 0.668 (-5.3, -9.3 to -1.3). Both
-guards failed, with intervals wholly below 0, and the rule's outcome was dense-only. This was the second departure from the rule: the
-owner kept the hybrid. A fourth experiment then looked for a weight that kept its gain without the losses.
+guards failed, with intervals wholly below 0, and the rule's outcome was dense-only. The
+owner kept the hybrid, the second departure from the rule. A fourth experiment then looked for a weight that kept its gain without the losses.
 
 ## The weight
 
 The fourth experiment swept the weight on the dense ranking from 0 to 1 in 30 points, for weighted reciprocal rank fusion and
 for a convex mix of normalised scores, and tried 60 rules that pick the weight per query from features such as query length.
-The rule: acceptable when W-SOC is at least 3 points above dense-only with the interval above 0 and W-GURU and W-BIG are each no more than 1 point below dense-only; among the acceptable, the best W-SOC wins; convex mixing and a per-query rule need a lead of more
-than 1 point to be preferred. W-REST was held back to confirm.
+The rule: a weight is acceptable when W-SOC is at least 3 points above dense-only with the interval above 0 and W-GURU and
+W-BIG are each no more than 1 point below dense-only. Among the acceptable, the best W-SOC wins. Convex mixing and a
+per-query rule need a lead of more than 1 point to be preferred. W-REST was held back to confirm.
 
 | dense weight | W-SOC | W-GURU | W-BIG | acceptable |
 |---|---|---|---|---|
@@ -80,8 +81,8 @@ than 1 point to be preferred. W-REST was held back to confirm.
 | 0.85 | 0.736 (+2.8) | 0.932 (+0.3) | 0.740 (+1.8) | no, W-SOC |
 
 Weights 0.70 to 0.80 were acceptable, as were convex mixes at 0.80 to 0.90. The best convex mix was 0.0003 below the best
-weighted fusion, short of the 1 point needed. No per-query rule beat the fixed weight by 1 point when tested on workloads it
-was not fitted on: the best was 0.07 points above it. Weight 0.70 had the best W-SOC, but the next step down fails on W-BIG, so
+weighted fusion, short of the 1 point needed. No per-query rule beat the fixed weight by 1 point on workloads it
+was not fitted on. The best was 0.07 points above it. Weight 0.70 had the best W-SOC, but the next step down fails on W-BIG, so
 it sits on an edge. The experiment recommended 0.75, the middle of the acceptable run, and the owner chose it. On W-REST it
 gains 4.1 points over dense-only (+1.6 to +6.8). It costs about 7 ms more per query to rank (9.8 ms against 2.8 ms) and
 needs the bm25s package.
