@@ -1,10 +1,7 @@
 # Adapters: what they are, and how to write one
 
-Status: built are the manifest, the mapping file, codegen (a local metaschema may be split over files; draft 3 is refused),
-the retriever core with direct search and the tool specs, the derive command and the five shipped mappings. A manifest
-that says `generate` is refused, and the refusal names the derive command. Sets of documents, aggregation and links belong
-to the generalization phase too; this guide names them only where a field depends on them. Terms are the glossary's
-([CONTEXT.md](CONTEXT.md)).
+How to write the mapping and manifest that make a retriever class for one metaschema, and how to judge a derived one. Terms
+are the glossary's ([CONTEXT.md](CONTEXT.md)). For using a class, see the [usage guide](USAGE.md).
 
 ## The idea
 
@@ -16,9 +13,8 @@ document.
 Three rules follow.
 
 - **Validate, never guess.** A retriever class is bound to exactly one metaschema. It refuses a document that is not an
-  instance of it. A document whose only faults are coercible (a string "false" where a boolean belongs, a key the
-  metaschema does not allow) is built, and each coercion is recorded. jsonrag does not tell which metaschema a document
-  follows from its contents; it checks a document against a named one.
+  instance of it, after coercing what can be coerced and recording each coercion ([Fix](#the-known-handling-by-stage)).
+  jsonrag does not tell which metaschema a document follows from its contents; it checks a document against a named one.
 - **Data first, code last.** Everything the mapping can say goes in the mapping file. A subclass that overrides a method
   is the escape hatch, and dumping the adapter names every override, so nothing hides in code.
 - **Pointers into the original.** Every unit and every hit is an RFC 6901 pointer into the document as given. Nothing is
@@ -69,8 +65,8 @@ pattern that accepts nothing but a time) is not listed: its values are no dates,
 
 The command stops, writes nothing and names the cause when:
 
-- the metaschema is not a valid JSON Schema of draft 4 or later, or references something that is neither a known `$id`
-  nor a local file;
+- the metaschema fails the checks codegen makes of a local one (below, in "How the structure helps"): it is not a valid JSON
+  Schema of draft 4 or later, or it references something that is neither a known `$id` nor a local file;
 - a sample does not validate after coercion (give it a sample that does, or fix it as a retriever's caller would, with an
   approved fix);
 - no candidate type occurs twice within any one sample (write the mapping by hand, from this guide);
@@ -119,8 +115,7 @@ write instead and what that costs. A derived mapping builds without a hand edit;
 **`unit_types`, `primary_unit_type`, `further_primary_unit_types` (the paths).**
 - Picks: the types of the unit rule, each as one RFC 9535 path that the command checked selects exactly its nodes in every
   sample. A type is named after the metaschema definition its forms share (`reporting_descriptor`), else the key of the
-  list or name map that holds it (`jobs`), in snake case; two of one name get the key in front. The types of a list told
-  apart by a constant are named after their definitions (`observation`).
+  list or name map that holds it (`jobs`), in snake case; two of one name get the key in front.
 - Wrong when: the samples lack a place the real documents have, so the path misses units, or the type is the holder of
   what the questions are about.
 - Tell: count the units the class finds in a real document against what you know is there; ask the class `get` on a
@@ -195,8 +190,8 @@ write instead and what that costs. A derived mapping builds without a hand edit;
 
 **`filter_keys`.**
 - Picks: the keys the metaschema declares with an enum, a constant or the boolean type. Metaschema only.
-- Wrong when: a key is closed in one place and open in another (`type` of a component and of an external reference). Search
-  keeps the values of the places apart (`component.type`) whatever the list says. Tell: `list_values` of the key shows too
+- Wrong when: a key is closed in one place and open in another (`type` of a component and of an external reference); search
+  keeps the places apart whatever the list says (see "How the structure helps"). Tell: `list_values` of the key shows too
   many values. Instead: nothing to write for the places; remove the key to make it a plain value. dbt: `resource_type` is
   a constant that tells forms apart, which is what a filter is for.
 
@@ -208,10 +203,10 @@ write instead and what that costs. A derived mapping builds without a hand edit;
 
 **`datetime_places`.**
 - Lists the places whose strings are ISO 8601 dates and date-times, each a place `<owner>.<key>` or a long name. A
-  hand-written mapping declares its own. A value at one is read as an instant or, at less than full precision, a period. A
+  hand-written mapping declares its own. How a value there is read is in the [usage guide](USAGE.md#the-python-surface). A
   value that is no date is kept as text with a `datetime.not_a_date` diagnostic.
-- Wrong when: a place whose strings only look like dates, or are times of day, is listed (a time of day is no date, so it
-  is kept as text and warns). Instead: remove it; its values are text again.
+- Wrong when: a place whose strings only look like dates, or are times of day, is listed. Instead: remove it; its values are
+  text again.
 
 **`document_card`.**
 - Picks: the strings at most one object deep outside any unit, the number of units of each primary type, and a tally of
@@ -257,8 +252,9 @@ write instead and what that costs. A derived mapping builds without a hand edit;
 
 What the product does at each stage, and what to write when that is not enough.
 
-- **Load.** JSON, or YAML 1.2 with the author's number and boolean text kept. Caps of bytes, depth and aliases (arguments
-  with today's defaults). A file or stream that cannot be parsed is refused, naming it, never skipped.
+- **Load.** JSON, or YAML 1.2 with the author's number and boolean text kept. Caps of bytes, depth and aliases (arguments of
+  the class, see the [usage guide](USAGE.md#the-python-surface)). A file or stream that cannot be parsed is refused, naming it,
+  never skipped.
 - **Recognise.** A mapping with a `recognition` says how its documents are told apart. In a set the others are skipped and
   listed with the value found. Without one, every document is the mapping's.
 - **Validate.** A document that is not an instance of its metaschema is refused, with every failure grouped by place, value
@@ -273,8 +269,8 @@ What the product does at each stage, and what to write when that is not enough.
   (`1.10`, `500m`) are strings and compare as text. ISO 8601 dates in one offset compare correctly as text.
 - **Units.** The mapping's paths select the units, and the first type that selects a node names it. Units of every primary
   type are ranked together, and `retrieve` takes the types it ranks.
-- **Inherit.** `inherited_context` copies a list of an enclosing unit into the units below it (merge). A value that the
-  nearest ancestor holds is the generalization phase's second mode.
+- **Inherit.** `inherited_context` copies a list of an enclosing unit into the units below it (`merge`), or gives a unit
+  with no value of its own the one its nearest ancestor holds (`nearest`).
 - **Links.** `$ref` is followed as its target. Any other link is declared in the mapping by hand; the command writes none.
 - **Component schemas.** `component_schemas` names where schemas live in the document, their dialect, and whether the
   fields of schemas that nothing else uses are units (`field_units`). Say it once per metaschema; the build never decides
@@ -299,7 +295,7 @@ Read the metaschema with these questions, by hand or to judge a derived mapping.
 
 Two warnings from experience. Shared, cyclic definitions (Stripe's spec has 120 schemas on reference cycles) turn any walk
 that is not once-per-target into an exponential one. The core's revisit rule keeps one visit per target per unit, so do not
-work around it in an override. And a field that looks closed may not be: count its distinct values on real documents before
+work around it in an override (the rule is under "How the structure helps"). And a field that looks closed may not be: count its distinct values on real documents before
 you declare it a filter key.
 
 ## How the structure helps
@@ -310,17 +306,15 @@ you declare it a filter key.
 - **The revisit rule** (phase 2's; see Phase in the [glossary](CONTEXT.md)) marks a cycle `$circular`, a repeat `$seen` and
   anything past a depth limit `$omitted`, so every expansion terminates, whatever the metaschema allows.
 - **Direct search and tool specs come free.** The leaf table types every value from the metaschema by its place, the schema
-  that declares it (`component.type`, not every `type`). A key that several definitions declare differently keeps its
-  values apart. An argument that takes a key also takes a place, and search options list the places of a key that has
-  several. The filter keys you declare become search options and inlined enums (for fields with at most 20 distinct
+  that declares it (`component.type`, not every `type`), so a key that several definitions declare differently keeps its
+  values apart. Places and long names are in the [usage guide](USAGE.md#the-python-surface). The filter keys you declare become search options and inlined enums (for fields with at most 20 distinct
   values); the rest are discoverable through `list_values`. A declared key belongs to the unit, so a value filter on it
   (equals, in, range, prefix, exists) meets the unit's root. A datatype filter on the same key reads the value's own node
   and meets that node. A declared key with no node of its own (a token of the unit's pointer, such as a method) meets
   nothing under a datatype filter.
 - **Codegen checks your mapping** against the mapping's schema and parses every JSONPath before any class exists. It also
-  checks a local metaschema file: the file must parse, be a valid JSON Schema under the dialect it declares, and every
-  `$ref` in it must resolve to a known `$id` or a readable local file. A metaschema may be split over local files, and
-  every file it references is checked too. A file that declares no dialect is read under the dialect of the file that
+  checks a local metaschema file, and every local file it references: the file must parse, be a valid JSON Schema under the
+  dialect it declares, and every `$ref` in it must resolve to a known `$id` or a readable local file. A file that declares no dialect is read under the dialect of the file that
   references it. A relative reference inside a nested `id` (`$id` from draft 6) resolves against that id, and a `urn:`
   `$id` is a base like any other. The class reads the same files when it validates a document, so what codegen accepts the
   build can use. JSON Schema draft 3, declared anywhere in the metaschema or a file it references, is refused, naming the
@@ -375,10 +369,9 @@ The package's own licence field is `MIT`. None of the Apache-2.0 files is in the
 notice. The SARIF file is stricter than the copy the first tests used; the shipped mapping and its tests run under it.
 
 The known `$id`s are the ones in the table above, and no others. A manifest or the derive command that names one whose
-files are not downloaded is refused with the command to run. The package ships classes over five of them in
-`src/jsonrag/known_retrievers.json`: `CycloneDX15Retriever`, `FHIRR4Retriever`, `KubernetesCRDV1Retriever`,
-`Postman21Retriever` and `SARIF210Retriever`. `known_retrievers.py` is what codegen writes from it (`--check` holds it to
-the manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
+files are not downloaded is refused with the command to run. The package ships a class over each of the five non-OpenAPI
+ones (named in the [usage guide](USAGE.md#the-python-surface)) in `src/jsonrag/known_retrievers.json`.
+`known_retrievers.py` is what codegen writes from it (`--check` holds it to the manifest). A caller can bind a metaschema of their own with a manifest of their own, the paths relative to it.
 
 **Postman 2.1.** Derived with `python -m jsonrag.derive <the schema file> postman_2_1.json <the 18 collections that validate>`
 (two of the 20 are refused as written and need an approved fix: 27 variables of the type `default` in one, an `oauth2`
