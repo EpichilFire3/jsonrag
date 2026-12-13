@@ -4,11 +4,10 @@ Terms used across the jsonrag code, research documents and tickets. One meaning 
 
 **Family.** A fixed-schema document format the system understands, such as Swagger 2.0, OpenAPI 3.x or Postman
 Collection v2.1. Swagger 2.0 and OpenAPI 3.x are separate families. Each version of a family (OpenAPI 3.0, 3.1) has its
-own metaschema, mapping and retriever class; no code is shared by family.
+own metaschema, mapping and retriever class. No code is shared by family.
 
-**Metaschema.** The JSON Schema of every valid document shape of one family version: a document is an instance of its
-metaschema (the OAS 3.1 schema for an OpenAPI 3.1 document). Metaschemas have versions (OpenAPI 3.0, 3.1) and are written
-in a JSON Schema draft. Not a component schema.
+**Metaschema.** The JSON Schema of every valid document shape of one family version. A document is an instance of its
+metaschema (the OAS 3.1 schema for an OpenAPI 3.1 document). It has versions (OpenAPI 3.0, 3.1) and is written in a JSON Schema draft. Not a component schema.
 
 **Place.** Where the metaschema declares a value: the subschemas that a node of a valid document is checked against. Two
 values under the same key can have different places (an SBOM component's `type` and an external reference's `type`). A
@@ -22,10 +21,10 @@ positions, and a path that re-enters a definition restarting from it. Not a poin
 **Sample document.** A valid document given to codegen with a metaschema so that it can derive a mapping. It shows which
 declared types fill real documents; it never declares a datatype.
 
-**Datetime place.** A place whose values are dates or date-times: the metaschema declares `format: date` or `date-time`
-there, or its pattern accepts ISO 8601 dates and refuses other text. A place of times of day only is not one. The mapping lists them. A value written to less than full
-precision (`2020`, `2020-05`) is a period, not an instant: it matches a range it overlaps, sorts by its start, and is left out
-of a group finer than itself. Not a datatype the value declares itself.
+**Datetime place.** A place whose values are dates or date-times. The metaschema declares `format: date` or `date-time`
+there, or its pattern accepts ISO 8601 dates and refuses other text. A place of times of day only is not one. The mapping
+lists them. A value written to less than full precision (`2020`, `2020-05`) is a period, not an instant. It matches a range it
+overlaps, sorts by its start, and is left out of a group finer than itself. Not a datatype the value declares itself.
 
 **Document set.** Several documents of one metaschema that one retriever indexes together: a list of files or the
 documents of a YAML stream. A result names its document and its pointer.
@@ -44,7 +43,8 @@ a node of a declared unit type (an operation, a component schema, a Postman requ
 document URI plus RFC 6901 JSON Pointer into the original document, never into a converted copy.
 
 **Primary unit type.** A unit type an adapter names as what retrieval ranks by default: the operation for OpenAPI, the
-request for Postman. A mapping can name several, ranked together. Size-dependent rules (such as the list's division rule) count units of this type.
+request for Postman. A mapping can name several, ranked together. Size-dependent rules, such as the list's division rule, count units of this
+type.
 
 **Unit record.** The structured description of one unit: id, type, display name, version, parent and
 children, filterable values, text values and other values (each keyed by path relative to the unit
@@ -63,8 +63,8 @@ index. Several builders can produce several embedded texts for one segment. Also
 embedded text. Not stored in the unit record.
 
 **Hit.** What the scorer reads: a document, the set of JSON Pointers its content covers, and the retrieved text.
-Segments project to hits; baseline chunkers that do not produce units (fixed windows, recursive
-JSON splitting) produce hits directly.
+Segments project to hits. Baseline chunkers that produce no units (fixed windows, recursive JSON splitting) produce hits
+directly.
 
 **Chunk.** A piece of a document cut by a schema-blind baseline (window-512, recursive-json). A chunk
 is not a unit: it may cross unit boundaries and has no unit record.
@@ -76,7 +76,7 @@ is complete even where a partition strategy ignores parts of it.
 from a unit graph into segments. Operation, operation+component and leaf are partition strategies.
 
 **Segment.** What a partition strategy emits and an index stores: one or more units, or one leaf of
-a unit. A segment is what gets embedded text and is what retrieval ranks. Not a unit (a graph node)
+a unit. A segment gets embedded text, and retrieval ranks segments. Not a unit (a graph node)
 and not a chunk (a schema-blind baseline piece).
 
 **Leaf class.** The role an adapter assigns each scalar leaf of a unit: F (filterable: enums,
@@ -96,7 +96,7 @@ commit reachable from `development`, and its manifest names that commit.
 seed), as opposed to a claim about what the code does. A data fact is held by the committed artifact and the commit its
 recorded run names, never asserted by a test.
 
-**Real-data tier.** The tests marked `realdata`: the only tests that read the real corpus. They run only when called
+**Real-data tier.** The tests marked `realdata`, the only tests that read the real corpus. They run only when called
 explicitly (`-m realdata`), never in the merge gate or in main's full suite.
 
 **Equivalence partition.** A set of inputs the spec says the code treats alike. A test table carries one case per
@@ -107,18 +107,18 @@ name: `w-rest` (the Spotify and TMDB specs, with queries from RestBench), `w-soc
 SOCBench-D), `w-big` (the Stripe, GitHub and Kubernetes specs), `w-guru` (70 specs from the APIs.guru directory) and `w-pm`
 (20 Postman collections). The research pages write the codes in capitals, W-BIG for `w-big`.
 
-**Phase.** One stage of the research plan, each with its experiments: phase 0 (the screens P0-embed-screen, P0-llm-screen and
+**Phase.** One stage of the research plan, with its experiments: phase 0 (the screens P0-embed-screen, P0-llm-screen and
 P0-llm-frontier), phase 1 (P1-retrieval and P1-embed-followup), phase 2 (P2-assembly), phase 3 (P3-agent) and phase 4 (the
 final comparison). A short name such as P1 means that phase's experiment.
 
 **Gate.** The author's review of an experiment. Gate 1 approves the card before the run. Gate 2 reads the verdict and rules on
 what the product carries, which can differ from what the pre-registered rule chose.
 
-**Data class.** A workload's routing label: `restricted` (may go only to local models, Groq, or
-OpenRouter with data collection denied) or `open` (may go to any endpoint).
+**Data class.** A workload's routing label. `restricted` may go only to local models, Groq, or
+OpenRouter with data collection denied, and `open` may go to any endpoint.
 
-**Retriever.** The public object a caller queries. A retriever class is generated by codegen, bound to one metaschema
-and one adapter; an instance of it is built from one document, which it indexes; a query returns a context. Not the ranking
+**Retriever.** The public object a caller queries. Codegen generates a retriever class, bound to one metaschema
+and one adapter. An instance is built from one document, which it indexes, and a query returns a context. Not the ranking
 backend inside it.
 
 **Default matching.** How a retriever answers a query with no tools: hybrid ranking of primary units (dense multi-view
@@ -133,11 +133,13 @@ gives a unit.
 and score), which matching gives and the Context reads.
 
 **Best view.** A unit's score under one ranker: the highest score over its view texts, so a unit is as close to a query as
-its closest view. Dense takes the best cosine, bm25-ident the best bm25 score. A unit that no view writes in full also has a lexical text, its whole text, which only bm25-ident reads.
+its closest view. Dense takes the best cosine, bm25-ident the best bm25 score. A unit that no view writes in full also has a
+lexical text, its whole text, which only bm25-ident reads.
 
-**Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders: a unit gets 0.75 / (60 + its dense rank) plus
+**Weighted reciprocal rank fusion.** How `hybrid` ranking joins two orders. A unit gets 0.75 / (60 + its dense rank) plus
 0.25 / (60 + its bm25-ident rank), ranks from 1, and a list gives a unit a term only when it scores it (bm25-ident scores
-only the units that share a token with the query). The dense weight is the retriever setting `fusion_weight`, 0.75 as shipped; at 0.5 it is P1's equal-weight reciprocal rank fusion.
+only the units that share a token with the query). The dense weight is the retriever setting `fusion_weight`, 0.75 as
+shipped. At 0.5 it is P1's equal-weight reciprocal rank fusion.
 
 **Direct search.** The structured search a caller or agent uses when default matching is off or the need is unrelated to
 the query: keyword, path and typed-value search over the keys and values of the document at any depth, and reference
@@ -172,25 +174,28 @@ validated as JSON Schemas under the same rule.
 **Link.** A reference a document makes without `$ref`: by an id, a name-map key or a position in a list. The mapping declares
 it, and it becomes an edge.
 
-**Fix.** A change the product proposes for a failure that is not coercible: the omission of an optional key or of a list item whose
-value is not allowed. The caller approves it for one build. Not a coercion, which runs without approval.
+**Fix.** A change the product proposes for a failure that is not coercible: the omission of an optional key or of a list
+item whose value is not allowed. The caller approves it for one build. Not a coercion, which runs without approval.
 
-**Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) that a
-retriever emits from its adapter and document, values inlined as enums only for fields with few distinct values, the rest discoverable through list_values. Two sets: measured (P3's
-four tools: find, get, expand_ref and search_text, under the mapping's names) and schema (the precise tools: search, aggregate, get, expand, list_values and search_options). Each description says when to use the tool. The preset offers seven: the measured four, aggregate, search and list_values. Surfaces such as LangChain and MCP wrap them.
+**Tool spec.** A framework-neutral definition of one direct-search tool (name, description, JSON Schema arguments) emitted by a
+retriever from its adapter and document. Values are inlined as enums only for fields with few distinct values; list_values
+finds the rest. The measured set is P3's four tools (find, get, expand_ref, search_text) under the mapping's names. The
+schema set is the precise tools: search, aggregate, get, expand, list_values and search_options. Each description says when
+to use the tool. The preset offers seven: the measured four, aggregate, search and list_values. Surfaces such as LangChain and MCP wrap them.
 
 **Preset.** A named agent configuration a surface offers: implicit (the context, no tools) or hybrid (the context plus
 seven tool specs: the four measured tools and the schema set's aggregate, search and list_values). Hybrid is the default, under the repair parser. A
-tool resolves an id loosely on pointers only: a pointer without its document names the one document of a set that has a node there, a pointer to a node that is no
-unit names the unit that holds it (the rest-of-document unit, whose id is `#` or `<document>#`, when no primary unit does), and a miss of a unit's id lists the ids the text
-search returns for the id as sent. The find and search_text tools list the rest-of-document unit too.
+tool resolves an id loosely, on pointers only. A pointer without its document names the one document of a set that has a node
+there. A pointer to a node that is no unit names the unit that holds it, which is the rest-of-document unit (id `#` or
+`<document>#`) when no primary unit does. A miss of a unit's id lists the ids the text search returns for the id as sent. The
+find and search_text tools list the rest-of-document unit too.
 
 **Surface.** Any way a caller reaches a retriever: the Python API or an integration.
 
 **Integration.** A surface for one framework or protocol, shipped under `jsonrag.integrations` (LangChain, MCP). It wraps
 `retrieve`, `tool_specs` and `call_tool` and names no tool, argument or unit type itself.
 
-**Repair parser.** The reader of a model's reply (`read_reply`): it finds the JSON object the reply holds in five steps, each
+**Repair parser.** The reader of a model's reply (`read_reply`). It finds the JSON object the reply holds in five steps, each
 tried only when the one before fails, and says how it read it. It never raises.
 
 **Retrieval gate.** The check an integration runs on a user message before it retrieves: whether the message needs the
@@ -236,7 +241,7 @@ render's `closed_references` list them; `Stub` is only the one-line stand-in of 
 
 **Share.** The tokens one result may use when the list budget is divided equally among the results (equal split, for a
 document of more than 100 primary units): the budget over the number of results. A result whose unexpanded render is over
-its share is a stub; from the cap up, the share is the default render.
+its share is a stub. From the cap up, the share is the default render.
 
 **Reference policy.** How assembly treats a `$ref` when it renders an operation: left as a pointer, inlined,
 or inlined up to a token budget.
@@ -250,7 +255,7 @@ comment (N its full length, a pruned tree's elided items counted) and a newline,
 reads as a `# N items` comment is quoted.
 
 **Revisit.** A later occurrence of a component already inlined in the same rendered operation. A revisit on a
-reference cycle renders as `$circular`; any other revisit renders as `$seen`.
+reference cycle renders as `$circular`, and any other revisit as `$seen`.
 
 **Reference depth.** The number of `$ref` hops between an operation and the schema node that holds a fact.
 
@@ -270,7 +275,7 @@ gives p below 0.05.
 
 **Equivalent.** A cell whose whole 95 percent paired bootstrap interval against the anchor lies within the margin.
 
-**Unresolved.** A cell that is not clearly worse, clearly better or equivalent: the data cannot separate it from the anchor.
+**Unresolved.** A cell that is not clearly worse, clearly better or equivalent. The data cannot separate it from the anchor.
 
 **Field reachability.** Whether a gold field's content is visible in the render of its gold operation under a given reference
 policy and budget. It has three outcomes: visible, not visible, and over the line, when the render is not a sendable render.
@@ -279,7 +284,7 @@ policy and budget. It has three outcomes: visible, not visible, and over the lin
 
 **Sendable render.** A rendered operation whose o200k_base token count is at most 131,072, the smallest context window among the
 carried LLMs, so every carried model could receive it. A render above that is over the line: its size is recorded and nothing
-else is measured on it. Not the same as over the cap, which is a render past 2,000,000 nodes that has no text at all.
+else is measured on it. Not the same as over the cap, a render past 2,000,000 nodes that has no text at all.
 
 **Injection mode.** How an agent receives specification text: pushed into the prompt before the model runs (implicit),
 pulled by the model through tool calls (explicit), both (hybrid), through one free-text retriever tool, or as the whole
@@ -291,21 +296,23 @@ It names no unit in full and holds no component schema.
 **Spec card.** The OpenAPI adapter's document card: title, version, servers, auth schemes, operation count and tags with
 their operation counts.
 
-**List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule
-(rank-greedy: results in rank order, whole while they fit, a result that does not fit as its one-line stub, until the next
-stub does not fit or the result cap is reached; equal split: each of k results gets an equal share). Not the per-result budget, which caps one operation.
+**List budget.** The token budget for a whole result list put in a prompt, divided across its results by a division rule.
+Rank-greedy takes results in rank order, whole while they fit and as a one-line stub when one does not, until the next stub
+does not fit or the result cap is reached. Equal split gives each of k results an equal share. Not the per-result budget,
+which caps one operation.
 
 **Agent task.** A task given to an agent in P3: a query needing 1 to 3 operations, answered with a plan, graded on the plan.
 
 **Plan.** An agent's final answer to an agent task: a list of planned requests, each graded against its own gold operation.
 A task succeeds when every gold operation is covered by one valid request.
 
-**Standard pipeline.** A schema-blind, text-splitting way of retrieving over a JSON document: a chunker
-(fixed windows, LangChain's recursive JSON splitter, flattened `path: value` lines, LlamaIndex's JSON node parser) feeding a keyword,
+**Standard pipeline.** A schema-blind, text-splitting way of retrieving over a JSON document. A chunker (fixed windows,
+LangChain's recursive JSON splitter, flattened `path: value` lines, LlamaIndex's JSON node parser) feeds a keyword,
 embedding or hybrid ranker. The bottom rung of the final comparison.
 
-**Recipe pipeline.** jsonrag's units and view texts placed in an ordinary vector store and ranked there, without the rest of the library
-(budgeted rendering, reference resolution, tools). The middle rung of the final comparison, between the standard pipeline and full jsonrag.
+**Recipe pipeline.** jsonrag's units and view texts placed in an ordinary vector store and ranked there, without the rest of
+the library (budgeted rendering, reference resolution, tools). The middle rung of the final comparison, between the standard
+pipeline and full jsonrag.
 
 **Tuning set.** The questions every choice of an experiment is made on: which standard pipeline is best, which prompt shape to use.
 Not a validation set in the ML sense of a set held back.
