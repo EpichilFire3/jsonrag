@@ -136,11 +136,19 @@ class Shortfall(Frozen):
 
 
 class QuestionRecords(Frozen):
-    """What the final runs read: every question with its set, what was dropped, and the seed the split ranked by."""
+    """What the final runs read: every question with its set, what was dropped, and the seed the split ranked by. An id
+    names one question: the runs look a question up by it."""
 
     seed: int
     questions: tuple[SplitQuestion, ...]
     dropped: tuple[Dropped, ...]
+
+    @model_validator(mode="after")
+    def _has_unique_ids(self) -> "QuestionRecords":
+        repeated = sorted(i for i, count in Counter(q.id for q in self.questions).items() if count > 1)
+        if repeated:
+            raise ValueError(f"{len(repeated)} question ids name more than one question: {', '.join(repeated)}")
+        return self
 
 
 class ScriptedRecord(Frozen):

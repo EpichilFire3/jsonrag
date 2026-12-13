@@ -1,0 +1,108 @@
+{
+ "choices": [
+  {
+   "format": "openapi-small",
+   "setting": {
+    "ranking": "dense",
+    "fusion_weight": null,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "tuned",
+   "every_field": 0.9498117942283564,
+   "wins": null
+  },
+  {
+   "format": "openapi-large",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "tuned",
+   "every_field": 0.6624605678233438,
+   "wins": null
+  },
+  {
+   "format": "crd",
+   "setting": {
+    "ranking": "lexical",
+    "fusion_weight": null,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "tuned",
+   "every_field": 0.9528301886792453,
+   "wins": null
+  },
+  {
+   "format": "cyclonedx",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "tuned",
+   "every_field": 0.847457627118644,
+   "wins": null
+  },
+  {
+   "format": "postman",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 2
+  },
+  {
+   "format": "sarif",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 2
+  },
+  {
+   "format": "fhir",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 2
+  },
+  {
+   "format": "geojson",
+   "setting": {
+    "ranking": "hybrid",
+    "fusion_weight": 0.75,
+    "result_cap": "until_full",
+    "whole_document": true,
+    "rest_unit": true
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 2
+  }
+ ]
+}

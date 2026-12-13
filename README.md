@@ -12,10 +12,42 @@ the original, and ranks them by meaning and by words. It then fits the best unit
 parts most likely to matter for a question, with a short description of the whole document first. An agent framework can use
 it through a LangChain integration, a saved build that starts in seconds, or an MCP server.
 
-If you are deciding whether this work is careful, the rest of this page is arranged for that: one result, a short example, what
+If you are deciding whether this work is careful, the rest of this page is arranged for that: two results, a short example, what
 it covers and where it does not, how it was built, and what it is licensed under.
 
-## One measured result
+<!-- final-comparison:start -->
+## Final comparison
+
+[![Right-answer rate where structure matters, by format](experiments/phase_4/final-comparison/headline.svg)](experiments/phase_4/final-comparison/report.md#headline)
+
+| format | jsonrag tuned with tools right | jsonrag tuned with tools tokens per answer | standard tuned right | standard tuned tokens per answer | standard default right | standard default tokens per answer |
+|---|---|---|---|---|---|---|
+| openapi-small | [60.3%](experiments/phase_4/final-comparison/report.md#headline) | 15.9k | [58.7%](experiments/phase_4/final-comparison/report.md#headline) | 7.8k | [52.4%](experiments/phase_4/final-comparison/report.md#headline) | 7.8k |
+| openapi-large | [53.8%](experiments/phase_4/final-comparison/report.md#headline) | 24.5k | [31.8%](experiments/phase_4/final-comparison/report.md#headline) | 8.3k | [29.5%](experiments/phase_4/final-comparison/report.md#headline) | 8.3k |
+| crd | [69.8%](experiments/phase_4/final-comparison/report.md#headline) | 15.9k | [61.3%](experiments/phase_4/final-comparison/report.md#headline) | 7.3k | [54.7%](experiments/phase_4/final-comparison/report.md#headline) | 7.4k |
+| cyclonedx | [72.3%](experiments/phase_4/final-comparison/report.md#headline) | 22.8k | [67.0%](experiments/phase_4/final-comparison/report.md#headline) | 8.4k | [28.6%](experiments/phase_4/final-comparison/report.md#headline) | 8.4k |
+| fhir | [32.7%](experiments/phase_4/final-comparison/report.md#headline) | 82.2k | [29.3%](experiments/phase_4/final-comparison/report.md#headline) | 8.2k | [31.3%](experiments/phase_4/final-comparison/report.md#headline) | 8.1k |
+| geojson | [76.9%](experiments/phase_4/final-comparison/report.md#headline) | 16.5k | [58.7%](experiments/phase_4/final-comparison/report.md#headline) | 8.2k | [52.9%](experiments/phase_4/final-comparison/report.md#headline) | 8.1k |
+
+The full report is [here](experiments/phase_4/final-comparison/report.md).
+<!-- final-comparison:end -->
+
+The chart is run 1 of the [final comparison](docs/experiments/final-comparison.md), December 2026: 365 questions over six formats,
+each answered by DeepSeek V4.1 Flash and gpt-oss-20b and graded by a script. "Standard tuned" is a text-splitting retrieval pipeline
+tuned by the same rule as jsonrag; "standard default" is the same kind of pipeline as most people would first set it up.
+
+- **With its tools, jsonrag was right more often than the tuned pipeline on all six formats**, narrowly on small OpenAPI and FHIR.
+  A judge model, grading the same replies, marked 68.1% of its answers right against 57.9%: 10.1 points, 95% interval 3.8 to 15.1.
+- **On the formats that ship, it also wins without its tools.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, with no
+  tuning, it was right on 66.8% of 238 questions, against 49.6% for the untuned pipeline and 62.6% for the tuned one. With both
+  tuned it leads by 5.9 points (1.4 to 10.5). This split was made after the run; over all six formats, retrieval without tools ties
+  with the tuned pipeline.
+- **The tools cost tokens**: about four times as many per answer, because the model looks things up.
+
+The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where the gain comes from, where jsonrag loses and what the run
+does not show.
+
+## One measured result from the research phase
 
 The retriever was designed through recorded experiments, each kept untouched under [`experiments/`](experiments/) and
 summarised on a page of its own ([index](docs/experiments/README.md)). The agent experiment,
@@ -46,8 +78,9 @@ These are P3's scores, and they are not scores of what ships here:
 - P3 measured OpenAPI descriptions only.
 - P3's scores are for request plans read with the reply key `requests`.
 
-The end-to-end run of what ships, through the LangChain integration, has not been made, so this page quotes no score of the
-integration. It quotes none for the MCP server either.
+The final comparison above measured the product's retriever and tools, in the evaluation package's own loop. An end-to-end run
+through the LangChain integration has not been made, so this page quotes no score of the integration. It quotes none for the MCP
+server either.
 
 ## A short example
 
@@ -74,11 +107,11 @@ A retriever class is bound to one metaschema, and a document that is not an inst
 
 | format | class | what was measured |
 |---|---|---|
-| OpenAPI 3.0, 3.1 and Swagger 2.0 | `OpenAPI30Retriever`, `OpenAPI31Retriever`, `Swagger20Retriever` | the format the experiments above ran on |
+| OpenAPI 3.0, 3.1 and Swagger 2.0 | `OpenAPI30Retriever`, `OpenAPI31Retriever`, `Swagger20Retriever` | the research experiments, and the final comparison (above) |
 | Postman Collection 2.1 | `Postman21Retriever` | passed (below) |
-| CycloneDX 1.5 | `CycloneDX15Retriever` | passed (below) |
+| CycloneDX 1.5 | `CycloneDX15Retriever` | passed (below), and the final comparison |
 | SARIF 2.1.0 | `SARIF210Retriever` | passed (below) |
-| Kubernetes CRD v1 | `KubernetesCRDV1Retriever` | passed (below) |
+| Kubernetes CRD v1 | `KubernetesCRDV1Retriever` | passed (below), and the final comparison |
 
 A class for another format needs a mapping, which the derive command writes a first version of from the metaschema and some
 sample documents ([adapter guide](docs/ADAPTERS.md)). How far that carries was tested in the
@@ -94,7 +127,7 @@ The 50% mark is read on the run with the default limit, so FHIR failed. The scri
 known, which is why three figures stand for the same 2,931 questions. FHIR was held out of the tuning entirely; the report
 says, bucket by bucket, why each question was not answered right.
 
-Four formats passing and one failing is the evidence there is. It does not support saying the retriever works on any JSON
+Four formats passing this test and one failing, with the final comparison above, is the evidence there is. It does not support saying the retriever works on any JSON
 Schema format, and this page does not say it.
 
 ## How this was built
@@ -144,4 +177,5 @@ not on PyPI and installs from the Git address ([usage](docs/USAGE.md)). There is
 The project takes no outside contributions for now. The experiments are summarised one page each: [P0-embed-screen](docs/experiments/p0-embed-screen.md),
 [P0-llm-screen](docs/experiments/p0-llm-screen.md), [P0-llm-frontier](docs/experiments/p0-llm-frontier.md),
 [P1-retrieval](docs/experiments/p1-retrieval.md), [P1-embed-followup](docs/experiments/p1-embed-followup.md),
-[P2-assembly](docs/experiments/p2-assembly.md) and [P3-agent](docs/experiments/p3-agent.md).
+[P2-assembly](docs/experiments/p2-assembly.md), [P3-agent](docs/experiments/p3-agent.md) and the
+[final comparison](docs/experiments/final-comparison.md).

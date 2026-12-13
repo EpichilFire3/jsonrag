@@ -30,8 +30,9 @@ INDEX = (
 )
 
 
-def report_run(directory, wins):
-    """main over inputs with `wins` winning formats; the README and the summary directory it was given."""
+def report_run(directory, wins, finished=None):
+    """main over inputs with `wins` winning formats; the README and the summary directory it was given, which holds the
+    summary page `finished` when one is given."""
     rows = rows_with_wins(wins)
     tune = directory / "tune"
     tune.mkdir()
@@ -59,6 +60,8 @@ def report_run(directory, wins):
     summary_dir = directory / "docs" / "experiments"
     summary_dir.mkdir(parents=True)
     (summary_dir / "README.md").write_text(INDEX, encoding="utf-8")
+    if finished is not None:
+        (summary_dir / "final-comparison.md").write_text(finished, encoding="utf-8")
     main(
         [
             str(tune),
@@ -89,6 +92,11 @@ def lost(tmp_path):
 def test_report_command_on_a_win_writes_the_summary_page(won):
     _, summary_dir = won
     assert (summary_dir / "final-comparison.md").is_file()
+
+
+def test_report_command_keeps_a_summary_page_finished_by_hand(tmp_path):
+    _, summary_dir = report_run(tmp_path, 3, finished="# Finished by hand\n")
+    assert (summary_dir / "final-comparison.md").read_text(encoding="utf-8") == "# Finished by hand\n"
 
 
 def test_report_command_on_a_win_links_the_readme_to_the_report(won):
