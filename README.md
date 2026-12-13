@@ -71,7 +71,7 @@ The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where jsonra
 
 ## One measured result from the research phase
 
-The agent experiment, [P3](docs/experiments/p3-agent.md) (see the [experiments index](docs/experiments/README.md)), asked
+The agent experiment, [P3](docs/experiments/p3-agent.md) ([experiments index](docs/experiments/README.md)), asked
 whether a model with tools beats one given the best retrieved parts once. It ran in
 November and December 2026 on 200 tasks frozen beforehand, 100 on 70 public API descriptions and 100 on Stripe's, GitHub's and
 Kubernetes's, with 8 tool calls at most. A strict reading of the final reply, a plan of requests, and a reading after a parser
@@ -108,8 +108,8 @@ format, and this page does not say it.
 
 AI coding agents wrote the code as a productivity tool, inside a process that does not let their output in unchecked. Commits carry
 a `Co-Authored-By` trailer naming the model and a `Refs: #N` or `Closes: #N` trailer naming the issue: at commit `8665824`
-(2026-12-13), `git log` shows 1,675 commits, 1,423 with a `Co-Authored-By: Claude` trailer and 1,535 with `Refs: #`. An issue states what to build, its acceptance criteria and scope, and names its agent author. Each ticket is built on its own branch, reviewed separately, and merged into `development` with its criteria, the command that showed each and the findings.  Experiment records are never edited, and results that went against
-expectation are in [FINDINGS.md](docs/FINDINGS.md). What to build, which results to believe and what is public stay human. [Architecture](docs/ARCHITECTURE.md) maps the code.
+(2026-12-13), `git log` shows 1,675 commits, 1,423 with a `Co-Authored-By: Claude` trailer and 1,535 with `Refs: #`. An issue states what to build, its acceptance criteria and scope, and names its agent author. Each ticket is built on its own branch, reviewed separately, and merged into `development` with its criteria, the command that showed each and the findings. Experiment records are never edited; [FINDINGS.md](docs/FINDINGS.md) lists results that went against
+expectation. What to build, which results to believe and what is public stay human. [One job followed from audit to merge](docs/process-example.md). [Architecture](docs/ARCHITECTURE.md) maps the code.
 
 ## Licences
 
