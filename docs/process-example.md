@@ -1,13 +1,13 @@
 # One piece of work, from audit to merge: the test-suite cleanup
 
-The README says that agents write the code inside a process that checks their output. This page follows one job through it:
-shrinking the test suite without losing what it guards, which is epic [#91](https://github.com/EpichilFire3/jsonrag/issues/91)
-with three tickets (#92 to #94) and a follow-up (#95). Figures come from those issues and from the repository.
+The README says that agents write the code inside a process that checks their output. This page follows one job through it,
+shrinking the test suite without losing what it guards: epic [#91](https://github.com/EpichilFire3/jsonrag/issues/91),
+with three tickets (#92 to #94) and a follow-up (#95). The figures come from those issues and the repository.
 
 ## What was measured
 
-On 2026-11-25 an audit ran the suite with per-test coverage. The suite held about 5,200 cases. The wide run, which is the
-merge gate, took about 11 minutes, and the tier of tests on the real corpus about 64 minutes. Of 3,877 cases that carried
+On 2026-11-25 an audit ran the suite with per-test coverage. The suite held about 5,200 cases. The wide run, the
+merge gate, took about 11 minutes, and the tests on the real corpus about 64 minutes. Of 3,877 cases that carried
 coverage data, 2,048 walked a code path that a sibling case already walked. The 50 slowest tests held 73 percent of the wide run's time.
 The audit traced six causes to the rules the test-writing agents followed: tests are only ever added, never merged; every edge
 case gets its own table; the author never sees what a test costs; whole shapes are pinned; constants are asserted by echo;
@@ -26,14 +26,14 @@ The brainstorm recorded each choice with the options it dropped. These six show 
 | guard rails | notes for the agents only | they reach one agent, and prose does not change what a test-writing agent does |
 | suite time | enforced time limits | the machine is often busy, so an enforced limit fails for the wrong reason |
 
-The earlier attempt, ticket #78, had printed durations and marked slow tests. The slow tier grew anyway, which is why the new
-plan put mechanisms in the test configuration and not in a report.
+The earlier attempt, ticket #78, printed durations and marked slow tests. The slow tier grew anyway, so the new plan put
+mechanisms in the test configuration, not in a report.
 
 ## The plan
 
 A specification fixed what counts as done: every line the baseline suite executed is still executed, except lines the
 survivor table names. That table has one row for every removed, merged or moved test, with its surviving test or the reason none
-is needed. The tickets then ran in order. The first replaced the slow tier with two tiers that run only on request: tests on
+is needed. The tickets ran in order. The first replaced the slow tier with two tiers that run only on request: tests on
 the real corpus (the [real-data tier](CONTEXT.md)) and the finished phase 1 experiment's tests. The second trimmed tables to
 one case per [equivalence partition](CONTEXT.md) plus its boundaries, merged duplicate files, and deleted tests that assert a
 [data fact](CONTEXT.md). The third added three checks and a final measurement.
@@ -47,7 +47,7 @@ one case per [equivalence partition](CONTEXT.md) plus its boundaries, merged dup
   test that requests it.
 
 [`docs/MISTAKES.md`](MISTAKES.md) records the three as encoded, each naming its check. The other five recurring mistakes of
-that file stay recurring: no check can see them.
+that file stay recurring, because no check can see them.
 
 ## What review caught
 
@@ -72,9 +72,9 @@ minutes. No application code was deleted.
 
 ## What has changed since
 
-- The coverage run itself tripped the new 10-second CPU limit, because tracing multiplies CPU time: 62 errors and one failure,
-  whose tests did not run until a second pass. Ticket #95, the next day, raised the limit to 30 s and switched it off while a run
-  measures coverage. The wide run, which is the merge gate, never runs under coverage, so the limit still guards every merge.
+- The coverage run tripped the new 10-second CPU limit, because tracing multiplies CPU time. It gave 62 errors and one failure,
+  and those tests did not run until a second pass. Ticket #95, the next day, raised the limit to 30 s and switched it off while a
+  run measures coverage. The wide run, the merge gate, never runs under coverage, so the limit still guards every merge.
 - On 2026-12-04 the tests of the three finished retrieval experiments (174 files) left the test tree for an
   [archive](experiments/README.md), which ended the phase 1 tier.
 - The suite selects 4,442 tests today, with 810 more in the real-data tier. The product gained formats since, and the wide run
