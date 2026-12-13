@@ -22,6 +22,7 @@ import jsonpointer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from corpuslib import (
+    ANN,
     DATA,
     EQUIV_MIN_OPS,
     EQUIV_WORKLOADS,
@@ -63,6 +64,16 @@ class SumsReport:
     changed: list[str]
 
 
+def missing_note(path):
+    """What to do about a listed file that is absent: nothing, when its upstream is deleted; build.py, when it
+    copies the file from annotations/; else fetch.py and then build.py."""
+    if path in UPSTREAM_GONE:
+        return " (its upstream is gone, so it cannot be downloaded again)"
+    if os.path.exists(os.path.join(ANN, *path.split("/"))):
+        return " (run build.py)"
+    return " (run fetch.py, then build.py)"
+
+
 def check_sums() -> SumsReport:
     expected = {}
     for line in read_lines(SUMS):
@@ -80,8 +91,7 @@ def check_sums() -> SumsReport:
     extra = sorted(actual - set(expected))
     for k, paths in (("missing", missing), ("extra", extra), ("changed", changed)):
         for p in paths:
-            gone = k == "missing" and p in UPSTREAM_GONE
-            fail("SHA256SUMS", f"{k}: {p}" + (" (its upstream is gone; fetch.py cannot restore it)" if gone else ""))
+            fail("SHA256SUMS", f"{k}: {p}" + (missing_note(p) if k == "missing" else ""))
     return SumsReport(
         listed=len(expected), present=len(actual), matched=matched, missing=missing, extra=extra, changed=changed
     )
@@ -140,6 +150,51 @@ def check_equiv(w, wd, gold_of, ops_of, rep):
                     fail(w, f"{e['id']}: equivalent {op} is not another op of {doc}")
     for i in sorted(need - seen):
         fail(w, f"{i}: no gold_equiv row, though its doc has more than 10 operations")
+
+
+def absent(rel, sums):
+    """True when data/<rel> is not there; a file the SHA256SUMS check has not named is named here."""
+    if os.path.exists(os.path.join(DATA, rel)):
+        return False
+    if rel not in sums.missing:
+        fail(rel.split("/")[0], f"missing: {rel}{missing_note(rel)}")
+    return True
+
+
+def check_auth_fixtures(pm_docs, sums):
+    if absent("w-pm/auth_fixtures.json", sums):
+        return
+    fx = load_json(os.path.join(DATA, "w-pm", "auth_fixtures.json"))
+    n = 0
+    for doc, rows in fx["collections"].items():
+        if doc not in pm_docs:
+            if f"w-pm/{doc}" not in UPSTREAM_GONE:
+                fail("w-pm", f"auth_fixtures name {doc}, which is not in data/")
+            continue
+        c = pm_docs[doc]
+        reqs = list(walk(c.get("item")))
+        keys = [derive_gold_key(it, p) for it, p, _ in reqs]
+        dup = {k for k in keys if keys.count(k) > 1}
+        want = []
+        for (it, p, chain), k in zip(reqs, keys):
+            t, src = resolve_auth(it, chain, c)
+            want.append({"request": k, "ambiguous_key": k in dup, "effective_auth": t, "from": src})
+        if rows != want:
+            fail("w-pm", f"auth_fixtures for {doc} differ from the rule")
+        n += len(rows)
+    report["w-pm"]["auth_fixture_collections"] = len(fx["collections"])
+    report["w-pm"]["auth_fixture_requests"] = n
+
+
+def check_licences(sums):
+    if absent("w-guru/licences.json", sums):
+        return
+    lic = load_json(os.path.join(DATA, "w-guru", "licences.json"))
+    guru_docs = {os.path.basename(f) for f in list_docs("w-guru", os.path.join(DATA, "w-guru"))}
+    if set(lic) != guru_docs:
+        fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
+    report["w-guru"]["licence_records"] = len(lic)
+    report["w-guru"]["licence_unverified"] = sorted(k for k, v in lic.items() if not v["verified"])
 
 
 def main():
@@ -228,33 +283,8 @@ def main():
         check_equiv(w, wd, gold_of, ops_of, rep)
         report[w] = rep
 
-    fx = load_json(os.path.join(DATA, "w-pm", "auth_fixtures.json"))
-    n = 0
-    for doc, rows in fx["collections"].items():
-        if doc not in pm_docs:
-            if f"w-pm/{doc}" not in UPSTREAM_GONE:
-                fail("w-pm", f"auth_fixtures name {doc}, which is not in data/")
-            continue
-        c = pm_docs[doc]
-        reqs = list(walk(c.get("item")))
-        keys = [derive_gold_key(it, p) for it, p, _ in reqs]
-        dup = {k for k in keys if keys.count(k) > 1}
-        want = []
-        for (it, p, chain), k in zip(reqs, keys):
-            t, src = resolve_auth(it, chain, c)
-            want.append({"request": k, "ambiguous_key": k in dup, "effective_auth": t, "from": src})
-        if rows != want:
-            fail("w-pm", f"auth_fixtures for {doc} differ from the rule")
-        n += len(rows)
-    report["w-pm"]["auth_fixture_collections"] = len(fx["collections"])
-    report["w-pm"]["auth_fixture_requests"] = n
-
-    lic = load_json(os.path.join(DATA, "w-guru", "licences.json"))
-    guru_docs = {os.path.basename(f) for f in list_docs("w-guru", os.path.join(DATA, "w-guru"))}
-    if set(lic) != guru_docs:
-        fail("w-guru", f"licence records do not match docs: {sorted(set(lic) ^ guru_docs)}")
-    report["w-guru"]["licence_records"] = len(lic)
-    report["w-guru"]["licence_unverified"] = sorted(k for k, v in lic.items() if not v["verified"])
+    check_auth_fixtures(pm_docs, sums)
+    check_licences(sums)
 
     report["failures"] = failures
     dump_json(report, os.path.join(DATA, "VALIDATION.json"))
