@@ -1,18 +1,19 @@
 {
  "as_of": "13 December 2026",
- "status": "Draft. The paper is being revised; figures may move when it is re-measured.",
+ "version": "0.1.1",
+ "status": "These figures are as of 13 December 2026 and belong to jsonrag version 0.1.1.",
  "facts": {
   "big_ops": {
    "v": "over 600",
-   "source": "eval/corpus/data/VALIDATION.json: W-BIG holds 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
+   "source": "eval/corpus/data/VALIDATION.json: the three big specs hold 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
   },
   "cut_gain": {
    "v": "10 to 15 points",
-   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "cut_gain_workloads": {
    "v": "three of four",
-   "source": "units.pairs: the gain is 10 points or more on W-GURU, W-BIG and W-REST, and 4.2 on W-SOC"
+   "source": "units.pairs: the gain is 10 points or more on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "grid_setups": {
    "v": "157",
@@ -20,7 +21,7 @@
   },
   "grid_questions": {
    "v": "600",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: W-GURU decision set, 600 questions"
+   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the APIs.guru decision set, 600 questions"
   },
   "grid_margin": {
    "v": "3",
@@ -131,8 +132,8 @@
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: counting and listing, standard tuned, 22.1"
   },
   "final_tokens": {
-   "v": "four times",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: 31.9k tokens per answer against 8.1k"
+   "v": "two to three times the tokens per answer on five kinds of document and about ten times on health records",
+   "source": "experiments/phase_4/final-comparison/report.md, headline table: 15.9k to 24.5k tokens per answer against 7.3k to 8.4k on five formats, 82.2k against 8.2k on FHIR"
   },
   "final_crd_tools": {
    "v": "69.8%",
@@ -221,27 +222,27 @@
  "units": {
   "pairs": [
    {
-    "l": "W-GURU, 70 public APIs",
+    "l": "70 public APIs (APIs.guru)",
     "a": 75.7,
     "b": 90.4
    },
    {
-    "l": "W-BIG, Stripe, GitHub, Kubernetes",
+    "l": "Stripe, GitHub, Kubernetes",
     "a": 54.8,
     "b": 65.2
    },
    {
-    "l": "W-REST, Spotify and TMDB",
+    "l": "Spotify and TMDB",
     "a": 49.6,
     "b": 64.3
    },
    {
-    "l": "W-SOC, 275 small services",
+    "l": "275 small services",
     "a": 64.9,
     "b": 69.1
    }
   ],
-  "pairs_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule (W-GURU decision set), Not decisive (W-BIG, own index), Confirmation on W-REST and W-SOC. Splitter = recursive-json dense; operation = operation.multi-view.none.dense; bge-small embeddings.",
+  "pairs_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule (APIs.guru decision set), Not decisive (big specs, own index), Confirmation on Spotify and TMDB and on the small services. Splitter = recursive-json dense; operation = operation.multi-view.none.dense; bge-small embeddings.",
   "effects": [
    {
     "l": "One piece per field",
@@ -261,7 +262,7 @@
     "v": 13.4
    }
   ],
-  "effects_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Analysis, Level effects against the reference (model A). W-GURU, 600 questions, averaged over 157 setups; operation 95% interval 11.1 to 15.5."
+  "effects_source": "experiments/phase_1/P1-retrieval/VERDICT.md: Analysis, Level effects against the reference (model A). APIs.guru set, 600 questions, averaged over 157 setups; operation 95% interval 11.1 to 15.5."
  },
  "agent": {
   "rows": [
@@ -287,13 +288,13 @@
    }
   ],
   "big_strict": "On the three biggest specs alone the strict gap is 40 points for DeepSeek (57.3% vs 17.3%) and 9 points for gpt-oss-20b (44.0% vs 34.7%).",
-  "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (w-big all). 150 tasks over W-GURU and W-BIG, at most 8 tool calls."
+  "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (all big specs). 150 tasks over the APIs.guru set and the big specs, at most 8 tool calls."
  },
  "myths": [
   {
    "practice": "Mixing keyword search with meaning search",
    "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
-   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The exception is W-SOC, many tiny specs, where plain keyword search won; the shipped retriever keeps a quarter keyword weight for that case.",
+   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The exception is the 275 small service specs, where plain keyword search won; the shipped retriever keeps a quarter keyword weight for that case.",
    "big": "+0.3 pts",
    "bigl": "hybrid over meaning-only, recall@10",
    "f": "F3"
@@ -301,7 +302,7 @@
   {
    "practice": "Prefixing each piece with where it sits",
    "expected": "Adding the path to each piece (contextual chunking) helps the search find it.",
-   "observed": "No effect on the grid (-0.52 points). On W-REST the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
+   "observed": "No effect on the grid (-0.52 points). On the Spotify and TMDB specs the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
    "big": "-0.5 pts",
    "bigl": "long breadcrumb against none",
    "f": "F4"
@@ -334,7 +335,7 @@
  "limits": [
   {
    "title": "The win needs the tools, and the tools cost tokens",
-   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses about four times the tokens per answer. On small API specs and health records the lead is 1 to 2 points, too small to lean on, and without tools it loses on health records, 25.3% against 40.7%.",
+   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses two to three times the tokens per answer on five kinds of document and about ten times on health records. On small API specs and health records the lead is 1 to 2 points, too small to lean on, and without tools it loses on health records, 25.3% against 40.7%.",
    "f": "F14",
    "source": "final comparison verdict, Decision and Where jsonrag loses"
   },
@@ -358,7 +359,7 @@
   },
   {
    "title": "On many tiny specs, keyword search won",
-   "body": "On W-SOC, 550 questions over 275 small specs, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
+   "body": "On the 275 small service specs, 550 questions, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
    "f": "F3",
    "source": "P1 embed follow-up, DECISION.md (limit to state)"
   },
@@ -382,7 +383,7 @@
   },
   {
    "title": "Other formats: promising, not proven",
-   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark.",
+   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark, and 58.0% with the unit limit raised.",
    "f": "Generalization",
    "source": "docs/research/generalization/transfer-report.md; final comparison verdict, Limits"
   },
@@ -463,25 +464,25 @@
  },
  "workloads": [
   {
-   "id": "W-BIG",
+   "id": "Big specs",
    "plain": "Three of the largest public API specs: Stripe, GitHub, Kubernetes. 4 to 14 MB each; none fits in a prompt.",
    "ops": "3,056",
    "q": "300"
   },
   {
-   "id": "W-GURU",
+   "id": "APIs.guru",
    "plain": "70 public API specs from the APIs.guru directory, tiny to large.",
    "ops": "3,823",
    "q": "900"
   },
   {
-   "id": "W-REST",
+   "id": "Spotify and TMDB",
    "plain": "Spotify and TMDB, with questions from the RestBench benchmark.",
    "ops": "94",
    "q": "157"
   },
   {
-   "id": "W-SOC",
+   "id": "Small services",
    "plain": "275 small service specs in 55 domains, questions from SOCBench.",
    "ops": "2,750",
    "q": "550"
@@ -763,7 +764,7 @@
   },
   {
    "n": "4",
-   "title": "The product: does it beat what you would build yourself?",
+   "title": "The product: does it beat a standard text-splitting pipeline tuned the same way?",
    "question": "The earlier phases tested parts. This one tested the finished tool, on six kinds of JSON document, against a standard text-splitting pipeline that had been tuned by the same rule.",
    "why": "After everything else, because it needs the finished product. Two automatic checks had to pass before the main paid run could start.",
    "dims": [

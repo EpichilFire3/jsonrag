@@ -144,7 +144,7 @@
      "clock": "about 11 ms"
     }
    ],
-   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, so the lines print at one steady pace."
   },
   {
    "short": "Roll back a warehouse",
@@ -290,7 +290,7 @@
      "clock": "about 11 ms"
     }
    ],
-   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, so the lines print at one steady pace."
   },
   {
    "short": "Delete a call log",
@@ -436,7 +436,7 @@
      "clock": "about 11 ms"
     }
    ],
-   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, so the lines print at one steady pace."
   }
  ],
  "agent": [
@@ -564,7 +564,7 @@
      "ok": true
     }
    ],
-   "note": "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
+   "note": "Recorded runs of DeepSeek V4.1 Flash on the Stripe, GitHub and Kubernetes specs. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
   },
   {
    "short": "Stripe: cancel a top-up",
@@ -676,7 +676,7 @@
      "ok": true
     }
    ],
-   "note": "Recorded runs of DeepSeek V4.1 Flash on W-BIG. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
+   "note": "Recorded runs of DeepSeek V4.1 Flash on the Stripe, GitHub and Kubernetes specs. Model-call times are recorded; tool and context-building times are split from the recorded task total. Tool outputs are regenerated from the same index."
   }
  ],
  "filter": [
@@ -824,7 +824,7 @@
      "clock": "about 12 ms"
     }
    ],
-   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, so the lines print at one steady pace."
   },
   {
    "short": "What a role may do",
@@ -922,7 +922,7 @@
      "clock": "about 12 ms"
     }
    ],
-   "note": "Real results, re-ranked offline from the experiment's saved embeddings (W-GURU, top results shown). Search takes milliseconds on every side, so the lines print at one steady pace."
+   "note": "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, so the lines print at one steady pace."
   }
  ]
 }

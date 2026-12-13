@@ -48,9 +48,9 @@
   <section class="folds wrap">
     <div class="fold-ctl"><button type="button" class="all">Open all</button></div>
 
-    <details class="fold" id="final" open><summary><h2>The finished tool beats a tuned standard pipeline</h2></summary><div class="fold-body two">
+    <details class="fold" id="final" open><summary><h2>With its tools, jsonrag beats a tuned standard pipeline</h2></summary><div class="fold-body two">
       <div>
-        <p>Both sides were tuned by the same rule, then two AI models answered <span data-f="facts.final_questions.v"></span> other questions on <span data-f="facts.final_documents.v"></span> documents. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>), and ahead on all six kinds of document, though some of those rest on one to three files. A pilot run had used some of the questions before; on the <span data-f="facts.final_new_questions.v"></span> new ones the lead is <span data-f="facts.final_new_gain.v"></span>.</p>
+        <p>Both sides were tuned by the same rule, then two AI models answered <span data-f="facts.final_questions.v"></span> other questions on <span data-f="facts.final_documents.v"></span> documents. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>), and ahead on all six kinds of document. On small API specs and health records the lead is too small to tell from a tie, and some kinds rest on one to three files. A pilot run had used some of the questions before; on the <span data-f="facts.final_new_questions.v"></span> new ones the lead is <span data-f="facts.final_new_gain.v"></span>.</p>
         <div class="chart">
           <h3>Questions answered right, %</h3>
           <div class="legend"><span><i class="ring"></i>Standard pipeline, tuned</span><span><i class="dot"></i>jsonrag with its tools</span></div>
@@ -66,13 +66,13 @@
         <h3>Without its tools</h3>
         <p>Against the tuned pipeline, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials, the kinds both sides were tuned on (a split we reported after seeing the results). It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie.</p>
         <h3>What it costs</h3>
-        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
+        <p>The tools use <span data-f="facts.final_tokens.v"></span>. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
       </div>
     </div></details>
 
     <details class="fold" id="units" open><summary><h2>Cut by operation, not by size</h2></summary><div class="fold-body finding">
       <div>
-        <p>An operation is one thing the API does, such as "refund a charge": its address, its inputs and what it returns. Keeping each one whole put the right operation in the top 10 results more often on all four workloads. Cutting finer, one piece per field, did worse than cutting by size.</p>
+        <p>An operation is one thing the API does, such as "refund a charge": its address, its inputs and what it returns. Keeping each one whole put the right operation in the top 10 results more often on all four sets. Cutting finer, one piece per field, did worse than cutting by size.</p>
         <div class="chart">
           <h3>Right operation in the top 10, %</h3>
           <div class="legend"><span><i class="ring"></i>Cut by size</span><span><i class="dot"></i>Whole operations</span></div>
@@ -246,7 +246,7 @@ agent.invoke({"messages": [{"role": "user",
         <tr><td>CycloneDX 1.5, software bills of materials</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.final_cyclonedx_tools.v"></span> in the final test, against <span data-f="facts.final_cyclonedx_standard.v"></span> for the tuned pipeline</td></tr>
         <tr><td>SARIF 2.1.0, code scan results</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
         <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget; <span data-f="facts.final_crd_tools.v"></span> in the final test, against <span data-f="facts.final_crd_standard.v"></span></td></tr>
-        <tr><td>FHIR R4, health records</td><td>Failed an earlier scripted test, 43.7% against a 50% mark; in the final test it led only with its tools, and narrowly</td></tr>
+        <tr><td>FHIR R4, health records</td><td>Failed an earlier scripted test, 43.7% against a 50% mark (58.0% with the unit limit raised); in the final test it led only with its tools, and narrowly</td></tr>
       </tbody></table></div>
       <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing that test and FHIR failing it, with the final test, is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
     </div></details>
@@ -269,7 +269,7 @@ agent.invoke({"messages": [{"role": "user",
     </div></details>
 
     <details class="fold" id="guide"><summary><h2>Guide: searching big JSON files</h2></summary><div class="fold-body">
-      <p>The findings as a checklist. Each line names the finding behind it; the Findings tab has the numbers and the limits.</p>
+      <p>The findings as a checklist. Each line names the finding behind it (F numbers are entries of <a href="https://github.com/EpichilFire3/jsonrag/blob/main/docs/FINDINGS.md">FINDINGS.md</a>); the Findings tab has the numbers and the limits.</p>
       <div class="guide">
         <section class="yes"><h3>Do</h3><ul id="g-do"></ul></section>
         <section><h3>Doesn't matter</h3><ul id="g-meh"></ul></section>
@@ -311,8 +311,8 @@ agent.invoke({"messages": [{"role": "user",
 
     <div id="phases"></div>
 
-    <details class="fold" id="workloads"><summary><h2>The four workloads</h2></summary><div class="fold-body">
-      <div class="scroll"><table class="stack"><thead><tr><th>Workload</th><th>What it is</th><th class="r">Operations</th><th class="r">Questions</th></tr></thead><tbody id="wl"></tbody></table></div>
+    <details class="fold" id="workloads"><summary><h2>The four document sets</h2></summary><div class="fold-body">
+      <div class="scroll"><table class="stack"><thead><tr><th>Set</th><th>What it is</th><th class="r">Operations</th><th class="r">Questions</th></tr></thead><tbody id="wl"></tbody></table></div>
       <p class="src" data-f="workloads_source"></p>
       <p class="quiet">Questions written by an AI model and questions written in a person's style were always reported apart, because writers who see the answer tend to reuse its words.</p>
     </div></details>
@@ -323,7 +323,7 @@ agent.invoke({"messages": [{"role": "user",
         <details><summary>Points</summary><div class="body"><p>Percentage points: going from 60% to 70% is 10 points.</p></div></details>
         <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that it names the right operation and builds a valid request, within <span data-f="facts.tool_cap_grading.v"></span> tool calls.</p></div></details>
         <details><summary>Strict and forgiving grading</summary><div class="body"><p>Strict reads the model's final reply exactly as written: extra prose or a missing bracket fails. Forgiving first pulls the JSON out of the surrounding text and closes or quotes what is missing. Only strict was set before the run.</p></div></details>
-        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. Search results arrive in about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
+        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording, and the whole replay is slowed by one factor, shown under it, so the gap between the sides stays to scale. In the research setup the median search took about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
         <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large. The final test used DeepSeek V4.1 Flash and gpt-oss-20b, with the search model the product ships, bge-base; Qwen3.7 Flash graded the answers.</p></div></details>
       </div>
     </div></details>
@@ -332,8 +332,8 @@ agent.invoke({"messages": [{"role": "user",
 </main>
 
 <footer class="site"><div class="wrap">
-  <span>jsonrag, figures as of <span data-f="as_of">13 December 2026</span>, in <a href="figures.json">figures.json</a>. Code: <a href="https://github.com/EpichilFire3/jsonrag">github.com/EpichilFire3/jsonrag</a></span>
-  <span>Text and figures CC BY 4.0</span>
+  <span>jsonrag <span data-f="version">0.1.1</span>, figures as of <span data-f="as_of">13 December 2026</span>, in <a href="figures.json">figures.json</a>. Code: <a href="https://github.com/EpichilFire3/jsonrag">github.com/EpichilFire3/jsonrag</a></span>
+  <span>Text and figures CC BY 4.0. The code, <code>app.js</code>, <code>style.css</code> and the icon, MIT.</span>
 </div></footer>
 <script src="app.js"></script>
 </body>
