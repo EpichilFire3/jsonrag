@@ -443,8 +443,8 @@ resource definitions of the metaschema (`Patient` to `VisionPrescription`), and 
   `reference` is `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`). The holder's path
   selects only the references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to another type gives
   no diagnostic from this link. The command writes no link; the metaschema types `reference` as a string. Each link walks the
-  whole document once, and that walk is most of a build: with a link for each of the 146 types, a Bundle of 1,701 resources
-  built in 34 seconds of one core with `ranking="lexical"`; with the five, in 8 (2026-12-06, idle machine). A reference to any
+  whole document once, and that walk is most of a build, so five types keep the build short where one for each of the 146 types
+  would not. A reference to any
   other type (`Specimen/<id>`, `MedicationRequest/<id>`) is no edge and stays text that search finds, as does a reference by
   absolute URL or by `fullUrl` (`urn:uuid:...`), since the mechanism names units by `id` and the `fullUrl` sits on the entry
   outside the unit. A person can add a link for another type in the same form. A `<Type>/<id>` whose target is not in the
