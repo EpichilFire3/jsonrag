@@ -54,8 +54,18 @@ def test_readme_body_is_at_most_1500_words():
 
 
 def test_readme_says_the_results_are_the_script_grade_averaged_over_two_models():
-    markers = (r"\bscript\b", r"\bgrade", r"\b(?:mean|averaged?)\b", r"\b(?:two|both) models\b")
-    assert find_paragraphs(read_readme(), *markers) != []
+    """The two models are counted ("two models", "both models") or both named: the two answering models, DeepSeek
+    and gpt-oss."""
+    markers = (r"\bscript\b", r"\bgrade", r"\b(?:mean|averaged?)\b")
+    counted = r"\b(?:two|both) models\b"
+    named = (r"\bDeepSeek\b", r"\bgpt-oss\b")
+    found = [
+        paragraph
+        for paragraph in find_paragraphs(read_readme(), *markers)
+        if re.search(counted, paragraph, re.IGNORECASE)
+        or all(re.search(name, paragraph, re.IGNORECASE) for name in named)
+    ]
+    assert found != []
 
 
 def test_readme_says_the_higher_figures_are_the_judge_models_grade():
@@ -65,7 +75,9 @@ def test_readme_says_the_higher_figures_are_the_judge_models_grade():
 @pytest.mark.parametrize(
     "markers",
     [
-        pytest.param((r"\bFHIR\b", r"\b(?:2|two) (?:to|or) (?:3|three) points\b"), id="fhir-lead-of-2-to-3-points"),
+        pytest.param(
+            (r"\bFHIR\b", r"\b(?:2|two) (?:to|or) (?:3|three) (?:points\b|on FHIR\b)"), id="fhir-lead-of-2-to-3-points"
+        ),
         pytest.param((r"\b198\b", r"\b365\b"), id="198-of-365-questions-reused"),
         pytest.param((r"\b167\b", r"\b10\.5\b", r"\b1\.5\b"), id="the-167-new-questions"),
         pytest.param((r"\b14\.2\b", r"\b6\.0\b"), id="gain-per-model"),

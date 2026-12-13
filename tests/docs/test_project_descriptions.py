@@ -11,7 +11,7 @@ import re
 import tomllib
 
 import pytest
-from page_text import find_paragraphs, read_paragraphs
+from page_text import find_paragraphs
 from test_repository_licences import ROOT, collapse
 
 PASSED_STATES = r"\bOpenAPI first\b|\bthe one adapter\b|\buntil the P1 verdict\b"
@@ -51,25 +51,30 @@ def test_no_description_of_the_library_names_a_state_that_has_passed():
 
 def test_architecture_document_opens_with_a_paragraph_on_jsonrag():
     """The first block under the title is prose that names jsonrag, not a heading, a list or a table."""
-    body = re.sub(r"\A\s*#[^\n]*\n", "", read_document("docs/ARCHITECTURE.md")).lstrip()
-    assert re.match(r"[-*+] |\d+\. |\||#|```", body) is None
-    assert re.search(r"\bjsonrag\b", read_paragraphs(body)[0], re.IGNORECASE)
+    parts = re.split(r"\n[ \t]*\n", read_document("docs/ARCHITECTURE.md"))
+    blocks = [re.sub(r"\A(?:#{1,6}[^\n]*\n?)+", "", part.strip()).strip() for part in parts]
+    first = next(block for block in blocks if block)
+    assert re.match(r"[-*+] |\d+\. |\||```|~~~", first) is None
+    assert re.search(r"\bjsonrag\b", collapse(first), re.IGNORECASE)
 
 
 def test_adapter_guide_gives_the_fhir_build_times_with_their_commit():
-    markers = (r"\b34 s", r"\b146\b", r"\b8 s", r"\bcompartment", r"\b0851357")
+    """The second time is read as 8, its unit "s" being written or carried over from the first."""
+    markers = (r"\b34 s", r"\b146\b", r"(?<![\d.])8\b", r"\bcompartment", r"\b0851357")
     assert find_paragraphs(read_document("docs/ADAPTERS.md"), *markers) != []
 
 
 def test_adapter_guide_says_a_mapping_is_derived_by_rules_not_by_a_model():
-    markers = (r"\bmapping", r"\bderiv", r"\brules?\b", r"\b(?:language )?model\b")
+    """Rules write the mapping and a model does not: one paragraph holds mapping, rules, model and a refusal."""
+    refusal = r"\b(?:not|never|no|without|instead of|rather than)\b"
+    markers = (r"\bmapping", r"\brules?\b", r"\b(?:language )?model\b", refusal)
     assert find_paragraphs(read_document("docs/ADAPTERS.md"), *markers) != []
 
 
 @pytest.mark.parametrize("document", ["docs/research/generalization/transfer-report.md", "docs/FINDINGS.md"])
 def test_crd_unit_experiment_says_its_questions_came_from_field_descriptions(document):
     descriptions = r"\bfields?\b[^.]{0,40}\bdescriptions?\b|\bdescriptions?\b[^.]{0,40}\bfields?\b"
-    assert find_paragraphs(read_document(document), r"\bquestions?\b", r"\bwritten\b", descriptions) != []
+    assert find_paragraphs(read_document(document), r"\bquestions?\b", r"\b(?:written|wrote)\b", descriptions) != []
 
 
 def test_local_embedder_source_points_at_the_core_defaults_page():

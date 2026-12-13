@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 
 import pytest
 from page_text import find_paragraphs
-from test_repository_licences import ROOT, list_tracked_files, read_collapsed
+from test_repository_licences import ROOT, list_tracked_files
 
 CORPUS = ROOT / "eval" / "corpus"
 SOURCE_LIST = "crd_cyclonedx_sources.lock.json"
@@ -77,7 +77,10 @@ def test_crd_unit_annotations_hold_200_questions():
 
 @pytest.mark.parametrize("marker", [r"\bArgo", r"\bcert-manager\b", r"\bprometheus", r"\bApache-2\.0\b"])
 def test_crd_unit_annotations_credit_each_source(marker):
-    assert re.search(marker, read_collapsed(CRD_UNITS / "README.md"), re.IGNORECASE)
+    """The credit is the annotations' NOTICE, in the paragraph that speaks of the crd-units files; the other
+    paragraphs, which credit the Postman collections, are not read."""
+    notice = (CORPUS / "annotations" / "NOTICE").read_text(encoding="utf-8")
+    assert find_paragraphs(notice, r"\bcrd[- ]units\b", marker) != []
 
 
 def test_crd_documents_are_not_committed():

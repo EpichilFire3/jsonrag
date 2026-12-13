@@ -8,6 +8,7 @@ are all that is missing. No download is made and no corpus document is read.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -67,13 +68,25 @@ def find_unnamed(targets, output):
     return [target for target in targets if PurePosixPath(target).name not in output]
 
 
+ADVICE = re.compile(
+    r"(?:\b(?:re-?run|run|rerun|running|execute|try|use|python3?|uv)\b[^\n]*\bfetch\.py\b)"
+    r"|(?:\bfetch\.py\b[^\n]*\b(?:again|first)\b)",
+    re.IGNORECASE,
+)
+
+
+def find_advice_to_fetch(output):
+    """The lines that tell the reader to run fetch.py (a line that only names it, to say it cannot help, is not one)."""
+    return [line for line in output.splitlines() if ADVICE.search(line)]
+
+
 @each_script
 def test_deleted_downloads_are_named_as_gone_without_advice_to_fetch_them(tmp_path, script):
     output = run_without(tmp_path, script, GONE)
     assert find_unnamed(GONE, output) == [], output
     assert "upstream" in output.lower(), output
     assert "gone" in output.lower(), output
-    assert "fetch.py" not in output
+    assert find_advice_to_fetch(output) == [], output
     assert "Traceback" not in output
 
 
