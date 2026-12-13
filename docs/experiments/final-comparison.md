@@ -14,14 +14,12 @@ Six formats, two answering models (DeepSeek V4.1 Flash and gpt-oss-20b) and seve
 
 ## Pilot run
 
-A pilot run on 2026-12-07 and 08 came first, and the comparison was redesigned after it. In the pilot only the standard pipeline
-had been tuned. The tools given to the model left out the one built for counting. The script grade asked for whole JSON objects
-on some OpenAPI questions, so it and the judge often disagreed. The pilot also showed faults in jsonrag itself: a context did not
-say where each part sits and stopped at 10 results, and the tools refused ids that models sent. Those were fixed. Run 1 tuned both
-sides by one rule, measured each at its default and tuned settings and jsonrag also with its tools, added FHIR, and used 167 questions
-the pilot had not. Every jsonrag answer in run 1 is new. 856 answers of three comparison columns (the jq agent, the whole document
-and the tuned standard pipeline) were carried over from the pilot and graded again. The findings are in
-[#181](https://github.com/EpichilFire3/jsonrag/issues/181).
+The pilot run of 2026-12-07 and 08 led to a redesign. Only the standard pipeline had been tuned, the model's tools left out the
+one built for counting, and the script grade asked for whole JSON objects on some OpenAPI questions, so it and the judge often
+disagreed. The pilot also showed faults in jsonrag, since fixed: a context did not say where each part sits and stopped at 10
+results, and the tools refused ids that models sent. Run 1 tuned both sides by one rule, measured each at default and tuned
+settings (jsonrag also with its tools), added FHIR and used 167 new questions. Every jsonrag answer in it is new; 856 answers of
+three comparison columns were carried over and regraded ([#181](https://github.com/EpichilFire3/jsonrag/issues/181)).
 
 ## Result
 
