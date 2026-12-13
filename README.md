@@ -100,7 +100,7 @@ Classes ship for OpenAPI 3.0, 3.1, Swagger 2.0, Postman, CycloneDX, SARIF, Kuber
 | CycloneDX 1.5, SARIF 2.1.0, Kubernetes CRD v1 | 100 questions each, through `search`, `aggregate` and `list_values`; passes when all are right. **Passed** |
 | FHIR R4 | the 2,931 questions of FHIR-AgentBench, answered by a script and checked against the benchmark; passes at 50% right. **Failed:** 18.4% (539) on the first scripted result; 43.7% (1,280) after the script was extended, with the default units limit; 58.0% (1,701) with that limit raised to 60,000 |
 
-In the final comparison FHIR wins only with its tools. The 50% mark is read on the run with the default limit, so FHIR failed. The script was extended after the first result, so three figures stand for the same 2,931 questions. Four formats passing and one
+In the final comparison jsonrag lost on FHIR without its tools (25.3% against 40.7%, judge grade) and, with them, led the tuned pipeline by too little to tell from a tie. The 50% mark is read on the run with the default limit, so FHIR failed. The script was extended after the first result, so three figures stand for the same 2,931 questions. Four formats passing and one
 failing, with the final comparison, is the evidence there is. It does not support saying the retriever works on any JSON Schema
 format, and this page does not say it.
 
