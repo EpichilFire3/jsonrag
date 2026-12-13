@@ -38,10 +38,11 @@ tuned by the same rule as jsonrag; "standard default" is the same kind of pipeli
 
 - **With its tools, jsonrag was right more often than the tuned pipeline on all six formats**, narrowly on small OpenAPI and FHIR.
   A judge model, grading the same replies, marked 68.1% of its answers right against 57.9%: 10.1 points, 95% interval 3.8 to 15.1.
-- **On the formats that ship, it also wins without its tools.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, with no
-  tuning, it was right on 66.8% of 238 questions, against 49.6% for the untuned pipeline and 62.6% for the tuned one. With both
-  tuned it leads by 5.9 points (1.4 to 10.5). This split was made after the run; over all six formats, retrieval without tools ties
-  with the tuned pipeline.
+- **With default settings and no tools, it beats an untuned pipeline**: 58.1% right against 46.7%, 11.4 points (3.0 to 19.2), ahead on
+  every format but FHIR.
+- **Against the tuned pipeline, without tools, it depends on the format.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, the
+  four both sides were tuned on, jsonrag leads by 5.9 points (1.4 to 10.5), a split reported after the results were seen. On FHIR it
+  loses by 15.3, and over all six formats the two tie.
 - **The tools cost tokens**: about four times as many per answer, because the model looks things up.
 
 The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where the gain comes from, where jsonrag loses and what the run
@@ -85,17 +86,19 @@ server either.
 ## A short example
 
 ```python
+from pathlib import Path
+
 from langchain.agents import create_agent
 from jsonrag import OpenAPI30Retriever
 from jsonrag.integrations.langchain import RetrieverMiddleware
 
-retriever = OpenAPI30Retriever("stripe.json")      # build once, at start-up
+retriever = OpenAPI30Retriever(Path("stripe.json"))      # build once, at start-up
 agent = create_agent("groq:openai/gpt-oss-20b", middleware=[RetrieverMiddleware(retriever)])
 agent.invoke({"messages": [{"role": "user", "content": "How do I refund a charge?"}]})
 ```
 
 Without LangChain, `retriever.retrieve("refund a charge").text` is the prompt text. Installation from the Git address, the
-saved build and the MCP server are in the [usage documentation](docs/USAGE.md).
+one-time download of the format schemas, the saved build and the MCP server are in the [usage documentation](docs/USAGE.md).
 
 The LangChain integration is part of this package and is written against LangChain's public interfaces; the distribution has
 no `langchain-` prefix on purpose. Not affiliated with or endorsed by LangChain,
@@ -112,6 +115,7 @@ A retriever class is bound to one metaschema, and a document that is not an inst
 | CycloneDX 1.5 | `CycloneDX15Retriever` | passed (below), and the final comparison |
 | SARIF 2.1.0 | `SARIF210Retriever` | passed (below) |
 | Kubernetes CRD v1 | `KubernetesCRDV1Retriever` | passed (below), and the final comparison |
+| FHIR R4 | `FHIRR4Retriever` | failed (below); in the final comparison it wins only with its tools |
 
 A class for another format needs a mapping, which the derive command writes a first version of from the metaschema and some
 sample documents ([adapter guide](docs/ADAPTERS.md)). How far that carries was tested in the
@@ -171,7 +175,7 @@ quotations are allowed without asking, with the credit above.
 
 ## Status and contributions
 
-`jsonrag` is at version 0.1.0, a first public release: the interfaces are not stable and a later version may change them. It is
+`jsonrag` is at version 0.1.1, a first public release: the interfaces are not stable and a later version may change them. It is
 not on PyPI and installs from the Git address ([usage](docs/USAGE.md)). There is no official LangChain listing.
 
 The project takes no outside contributions for now. The experiments are summarised one page each: [P0-embed-screen](docs/experiments/p0-embed-screen.md),

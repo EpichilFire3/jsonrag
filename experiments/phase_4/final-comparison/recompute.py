@@ -27,7 +27,13 @@ CONTRASTS = (
     ("jsonrag-tuned-tools", "standard-tuned"),
     ("jsonrag-tuned-tools", "jq-agent"),
 )
-NO_SHIPPED_CLASS = ("fhir", "geojson")  # read through a derived mapping
+TUNED = (
+    "openapi-small",
+    "openapi-large",
+    "crd",
+    "cyclonedx",
+)  # the formats with a tuning score, so both sides were tuned on them
+WITH_A_CLASS = (*TUNED, "fhir")  # GeoJSON was read through a mapping derived from its schema
 
 
 def read_json(name):
@@ -57,7 +63,8 @@ def main():
         "all": rows,
         "pilot's questions": [r for r in rows if r["question"] in pilot],
         "new questions": [r for r in rows if r["question"] not in pilot],
-        "the four shipped formats": [r for r in rows if r["format"] not in NO_SHIPPED_CLASS],
+        "the four tuned formats": [r for r in rows if r["format"] in TUNED],
+        "the five formats with a class": [r for r in rows if r["format"] in WITH_A_CLASS],
         "fhir without the refused patients": [
             r for r in rows if r["format"] == "fhir" and r["question"] not in refused
         ],

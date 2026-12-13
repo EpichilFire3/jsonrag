@@ -150,6 +150,13 @@ def test_how_this_was_built_presents_the_agent_workflow_under_a_rigorous_process
     assert re.search(marker, section, re.IGNORECASE)
 
 
+@pytest.mark.parametrize("page", [pytest.param(README, id="readme"), pytest.param(USAGE, id="usage")])
+def test_examples_pass_a_file_as_a_path_since_a_str_is_the_documents_text(page):
+    text = page.read_text(encoding="utf-8")
+    assert re.findall(r"Retriever\(Path\(\"[^\"]+\"\)\)", text) != []
+    assert re.findall(r"Retriever\(\"[^\"]+\.(?:json|ya?ml)\"", text) == []
+
+
 def test_readme_calls_it_a_langchain_integration():
     assert "LangChain integration" in read_collapsed(README)
 
