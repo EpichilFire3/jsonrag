@@ -46,8 +46,9 @@ one case per [equivalence partition](CONTEXT.md) plus its boundaries, merged dup
 - `heavy-setup`: a setup or call phase over the CPU limit fails, children counted. A shared fixture's build counts against every
   test that requests it.
 
-[`docs/MISTAKES.md`](MISTAKES.md) records the three as encoded, each naming its check. The other five recurring mistakes of
-that file stay recurring, because no check can see them.
+[`docs/MISTAKES.md`](MISTAKES.md) records the three as encoded, each naming its check. Four of the other five recurring
+mistakes of that file stay recurring, because no check can see them. The fifth, start-path work that runs unbounded on the
+largest specs, awaits a mechanism in [#110](https://github.com/EpichilFire3/jsonrag/issues/110).
 
 ## What review caught
 
@@ -77,5 +78,5 @@ minutes. No application code was deleted.
   run measures coverage. The wide run, the merge gate, never runs under coverage, so the limit still guards every merge.
 - On 2026-12-04 the tests of the three finished retrieval experiments (174 files) left the test tree for an
   [archive](experiments/README.md), which ended the phase 1 tier.
-- The suite selects 4,442 tests today, with 810 more in the real-data tier. The product gained formats since, and the wide run
-  takes about two minutes at four workers.
+- At commit c84c5a5 (2026-12-14) the suite selects 4,547 tests, with 810 more in the real-data tier. The product gained
+  formats since, and the wide run took 127.64 s there, with at most two worker processes (the cap in `pyproject.toml`).
