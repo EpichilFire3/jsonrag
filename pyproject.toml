@@ -1,7 +1,7 @@
 [project]
 name = "jsonrag"
 version = "0.1.1"
-description = "Schema-aware retrieval over fixed-schema JSON documents: unit graphs, embedders and their versioned contracts."
+description = "Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions: it cuts a document into the units its format names and returns the best ones that fit a token budget."
 license = "MIT"
 license-files = ["LICENSE", "LICENSES/MIT.txt"]
 requires-python = ">=3.12,<3.13"
