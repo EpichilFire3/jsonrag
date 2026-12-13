@@ -18,11 +18,11 @@ formats.**
 - Retrieval alone ties: jsonrag tuned is 1.2 points above standard tuned, interval -3.9 to +4.9.
 - Untuned against untuned, with no tools, jsonrag is 11.4 points ahead (58.1% against 46.7%), interval +3.0 to +19.2.
 
-## The four formats that ship a class
+## The four formats both sides were tuned on
 
-OpenAPI small and large, Kubernetes CRDs and CycloneDX have a retriever class in the package. GeoJSON and FHIR do not: jsonrag read
-them through a mapping derived from their schema. This split was made after the results were seen. It covers 238 questions on 41
-documents.
+OpenAPI small and large, Kubernetes CRDs and CycloneDX had a tuning score, so each side was tuned on them; which formats those are was
+fixed before the run. On FHIR and GeoJSON each side used a setting chosen elsewhere. Reporting the four apart was decided after the
+results were seen. They are 238 questions on 41 documents.
 
 | against | gap, points | interval |
 |---|---|---|
@@ -31,7 +31,9 @@ documents.
 | jsonrag default, over standard default (66.8% against 49.6%) | +17.2 | +7.7 to +27.0 |
 | jsonrag tuned with tools, over the jq agent (73.3% against 67.9%) | +5.5 | +1.0 to +10.7 |
 
-So the tie over six formats is a lead on the shipped four and a loss on FHIR.
+So the tie over six formats is a lead on these four and a loss on FHIR. The lead does not hold for every format the package ships a class
+for: FHIR has one (`FHIRR4Retriever`), and over the five formats with a class (all but GeoJSON, which was read through a mapping derived
+from its schema) jsonrag tuned is 0.8 points ahead, interval -4.8 to +5.0, a tie. With tools it is 8.6 ahead there, +2.3 to +14.3.
 
 ## Figures
 
@@ -102,5 +104,6 @@ paid call. Spend: USD 7.54 (`results/cost_log.tsv`), of which 0.09 is the two la
 
 ## What follows
 
-The agent preset stays the retrieved Context plus tools. Two claims are supported: "jsonrag with tools beats a tuned pipeline", and, on
-the formats that ship, "so does its retrieval alone". "Its retrieval beats a tuned pipeline on any JSON format" is not.
+The agent preset stays the retrieved Context plus tools. One claim is supported over all six
+formats: "jsonrag with tools beats a tuned pipeline". "So does its retrieval alone" is supported only on OpenAPI, Kubernetes CRDs and
+CycloneDX, not on FHIR.

@@ -161,7 +161,7 @@ analysis term: the effect sits inside the 3-point margin.
   the same token budget.
 - Observed: jsonrag tuned 59.2% right, standard tuned 57.9%, +1.2 points, 95% interval -3.9 to +4.9 (judge grade, 365 questions, 82
   documents, two models). Untuned, jsonrag leads by 11.4 points (+3.0 to +19.2).
-- Scope: on the four that ship a class (OpenAPI small and large, CRD, CycloneDX) it does win, by 5.9 points (+1.4 to +10.5), a split made after the results were seen. The
-  tie comes from a loss of 15 points on one format without a class; the verdict names it, and its cause has not been traced. With
+- Scope: on the four both sides were tuned on (OpenAPI small and large, CRD, CycloneDX) it does win, by 5.9 points (+1.4 to +10.5), reported apart after the results were seen. The
+  tie comes from a loss of 15 points on another shipped format; the verdict names it, and its cause has not been traced. With
   tools the lead over all six is 10.1 points (+3.8 to +15.1), most of all on counting and listing.
 - Source: experiments/phase_4/final-comparison/VERDICT.md.

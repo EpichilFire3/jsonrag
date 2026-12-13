@@ -162,21 +162,25 @@
    "v": "10.5 points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
   },
-  "final_shipped_default": {
-   "v": "67%",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag default 66.8"
+  "final_default": {
+   "v": "58%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: jsonrag default 58.1"
   },
-  "final_shipped_standard_default": {
-   "v": "50%",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard default 49.6"
+  "final_standard_default": {
+   "v": "47%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: standard default 46.7"
   },
-  "final_shipped_standard": {
-   "v": "63%",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard tuned 62.6"
+  "final_default_gain": {
+   "v": "11 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 points, interval +3.0 to +19.2"
   },
-  "final_shipped_gain": {
+  "final_tuned_gain": {
    "v": "6 points",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats both sides were tuned on: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
+  },
+  "final_fhir_loss": {
+   "v": "15 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Where jsonrag loses: FHIR without tools, 25.3 against 40.7"
   }
  },
  "final": {
@@ -805,7 +809,7 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied over all six kinds, and jsonrag led on the four whose formats ship.",
+   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied over all six kinds: jsonrag led on the four both sides were tuned on and lost on health records.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ],

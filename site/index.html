@@ -62,9 +62,11 @@
         <h3>Where it helps most</h3>
         <p>Questions that need counting or listing: <span data-f="facts.final_count_tools.v"></span> right against <span data-f="facts.final_count_standard.v"></span>. Search hands over pieces; a tool can count the whole file.</p>
         <h3>Out of the box</h3>
-        <p>On the formats that ship ready-made (API specs, Kubernetes resources, bills of materials), with no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_shipped_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_shipped_standard_default.v"></span>, and a tuned one <span data-f="facts.final_shipped_standard.v"></span>. With both tuned, jsonrag's search alone leads by <span data-f="facts.final_shipped_gain.v"></span>.</p>
+        <p>With no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less.</p>
+        <h3>Without its tools</h3>
+        <p>With both sides tuned, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials. It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie.</p>
         <h3>What it costs</h3>
-        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. Over all six kinds, jsonrag without them ties with the tuned pipeline. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
+        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
       </div>
     </div></details>
 
@@ -242,6 +244,7 @@ agent.invoke({"messages": [{"role": "user",
         <tr><td>CycloneDX 1.5, software bills of materials</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.final_cyclonedx_tools.v"></span> in the final test, against <span data-f="facts.final_cyclonedx_standard.v"></span> for the tuned pipeline</td></tr>
         <tr><td>SARIF 2.1.0, code scan results</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right</td></tr>
         <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget; <span data-f="facts.final_crd_tools.v"></span> in the final test, against <span data-f="facts.final_crd_standard.v"></span></td></tr>
+        <tr><td>FHIR R4, health records</td><td>Failed an earlier scripted test, 43.7% against a 50% mark; in the final test it led only with its tools, and narrowly</td></tr>
       </tbody></table></div>
       <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
     </div></details>
