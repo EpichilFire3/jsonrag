@@ -4,7 +4,7 @@ Phase 0, November 2026. Record: [`experiments/phase_0/P0-llm-screen/`](../../exp
 (verdict in `verdict.md`, decision in `DECISION.md`; `PROVENANCE.md` lists a sha256 for each of the other 41 files, not
 for `DECISION.md`).
 
-W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+W-GURU is a document set of the evaluation corpus, 70 public API descriptions (Workload in the [glossary](../CONTEXT.md)).
 
 ## Question
 

@@ -4,7 +4,7 @@ Phase 3, November to December 2026. Record: [`experiments/phase_3/P3-agent/`](..
 verdict is `results/VERDICT.md`; the frozen task sets are `task_sets.json`; two later follow-ups sit in
 `results_hybrid_converge/` and `results_reruns/`).
 
-W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), defined under Workload in the [glossary](../CONTEXT.md).
+W-GURU (70 public API descriptions), W-BIG (Stripe, GitHub and Kubernetes) and W-REST (Spotify and TMDB) are document sets of the evaluation corpus (Workload in the [glossary](../CONTEXT.md)).
 
 ## Question
 
