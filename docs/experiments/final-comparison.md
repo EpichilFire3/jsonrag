@@ -44,7 +44,7 @@ formats both sides were tuned on, OpenAPI small and large, CRD and CycloneDX, js
 apart after the results were seen. On FHIR it loses, 25.3 percent against 40.7, for a reason not yet traced.
 
 The tools take about four times the tokens and 2.6 times the cost per answer: two to three times the tokens on five formats and about ten times on FHIR. The tokens are a cost, not a win. 198 of the questions came from the pilot
-run. On the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). The documents of the 109 CRD and CycloneDX questions are pinned, with their sources and sha256, in [the corpus README](../../eval/corpus/README.md#the-crd-and-cyclonedx-documents-of-the-final-comparison). All the GeoJSON questions are on one file, CycloneDX's on two
+run. On the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). The documents of the 109 CRD and CycloneDX questions are listed, with their source URLs, versions, licences and sha256, in [the source list](../../eval/corpus/crd_cyclonedx_sources.lock.json) and described in [the corpus README](../../eval/corpus/README.md#the-crd-and-cyclonedx-documents-of-the-final-comparison). All the GeoJSON questions are on one file, CycloneDX's on two
 and OpenAPI large's on three. The jq agent, a reference point that needs a terminal-style setup with the whole document on the
 machine, scored 67.5 percent.
 
