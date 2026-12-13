@@ -52,6 +52,11 @@ RIVALS: tuple[Arm, ...] = ("standard-tuned", "standard-default", "jq-agent", "wh
 WINS_NEEDED = 3
 TITLE = "Right-answer rate by format (script grade, mean of two models)"
 REFUSED = "refused build"
+JQ_NOTE = (
+    "The jq agent is a reference point, not a like-for-like rival. It works in a terminal-style setup: a copy of the whole "
+    "document sits on the machine, and the model runs jq and grep over it and reads its lines. Many deployed agents, a chat "
+    "assistant or an MCP client among them, have neither a shell nor the file. Its figures stay in every table below."
+)
 
 
 def split_three(rows: Sequence[Row], run_zero: set[str]) -> list[tuple[Subset, list[Row]]]:
@@ -250,6 +255,7 @@ def write_report(
         if card
         else ["No card check result was given.", ""]
     )
+    lines += ["## What the jq agent is", "", JQ_NOTE, ""]
     lines += ["## Full tables", ""]
     lines += ["### By format, column", ""]
     lines += _three_way(
