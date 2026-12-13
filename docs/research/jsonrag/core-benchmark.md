@@ -107,6 +107,6 @@ Context was equal.
 | Load, the embedder's load included | at most 5 s | 3.0 s (within) | 1.7 s (within) |
 | Build with cached vectors, measured again | | 28.8 s | 84.1 s |
 | Save | | 1.2 s | 0.6 s |
-| File | | 203.8 MB | 131.2 MB |
+| File | | 203.8 MiB | 131.2 MiB |
 
 Both loads include the embedder's own load (1.1 s and 1.0 s, with the model file in the system's cache). The rest is reading the file (github_api 1.1 s, stripe 0.5 s) and indexing the view texts in bm25-ident (github_api 0.8 s, stripe 0.1 s). Most of each file is the leaf table's database image. An earlier run of the same load, before bm25-ident was tokenised with `split_words` and the leaf table's pointer lookup was made lazy, took 5.8 s for github_api and 3.7 s for stripe, with the model file not yet in the system's cache.

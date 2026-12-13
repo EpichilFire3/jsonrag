@@ -67,7 +67,7 @@ Saved build, measured in this run after the warm build, against the 2026-12-04 m
 | load, embedder's load included | at most 5 s | 2.2 s (within) | 3.0 s | 1.7 s (within) | 1.7 s |
 | build with cached vectors | | 22.1 s | 28.8 s | 75.9 s | 84.1 s |
 | save | | 1.7 s | 1.2 s | 1.1 s | 0.6 s |
-| file | | 191.7 MB | 203.8 MB | 123.4 MB | 131.2 MB |
+| file | | 191.7 MiB | 203.8 MiB | 123.4 MiB | 131.2 MiB |
 
 Results pruned to their cap, lists of the top 10 over cached bge-base vectors with no budget: W-GURU (600 queries) dense 5 of 6,000
 results pruned and hybrid 6 of 6,000; W-BIG (300) 0 of 3,000 for both; W-SOC (550) 0 of 5,500 for both. These equal the 2026-12-02
