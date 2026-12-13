@@ -14,6 +14,8 @@ gate, the ignore rules and the agent workflow pointers), the jsonrag research pa
 survey) and experiment plan under `docs/research/jsonrag/`, the tooling that rebuilds the evaluation corpus under
 `eval/corpus/`, the experiments that have run, under `experiments/`, and the static explainer site under `site/`.
 
+Codes used below: P0 to P4 are the research phases (see the [experiments index](experiments/README.md)); W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (see Workload in the [glossary](CONTEXT.md)); Gate 2 is the author's review of a verdict.
+
 ## Codemap
 
 Modules are listed at module level, not file level.
