@@ -239,7 +239,6 @@ uv run pytest -n auto
 ```
 
 This runs the whole suite, in at most two worker processes (the root pytest config caps them, because a worker can take
-about 4.5 GB). Plain `uv run pytest` runs it in one process, and `uv run pytest tests/docs` runs one folder. The suite
-needs no network and does not read the evaluation corpus or download the embedding model. The tests that do are marked
-`realdata` and are opt-in: they are left out of every run unless it passes `--realdata`, for example
+about 4.5 GB). Plain `uv run pytest` runs it in one process, and `uv run pytest tests/docs` runs one folder. The tests that
+read the evaluation corpus or the real embedding model are marked `realdata` and are opt-in: they are left out of every run unless it passes `--realdata`, for example
 `uv run pytest --realdata -m realdata`. That tier needs the corpus fetched into `eval/corpus/data` and the model above in the cache.
