@@ -40,16 +40,16 @@ tuned with tools was right on 68.1 percent, standard tuned on 57.9 and standard 
 22.1) and on large OpenAPI descriptions (72.7 against 47.0).
 
 Without tools the two tuned sides tie over the six formats, 59.2 percent against 57.9 (interval of the gap -3.9 to +4.9). On the four
-formats both sides were tuned on, OpenAPI small and large, CRD and CycloneDX, jsonrag tuned leads by 5.9 points (1.4 to 10.5); they were reported
+formats both sides were tuned on, OpenAPI small and large, CRD and CycloneDX, jsonrag tuned leads by 5.9 points (1.4 to 10.5). That subset was reported
 apart after the results were seen. On FHIR it loses, 25.3 percent against 40.7, for a reason not yet traced.
 
-The tools take about four times the tokens and 2.6 times the cost per answer: two to three times the tokens on five formats and about ten times on FHIR. The tokens are a cost, not a win. 198 of the questions had been used by an earlier pilot
-run; on the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). The documents of the 109 CRD and CycloneDX questions are pinned, with their sources and sha256, in [the corpus README](../../eval/corpus/README.md#the-crd-and-cyclonedx-documents-of-the-final-comparison). All the GeoJSON questions are on one file, CycloneDX's on two
+The tools take about four times the tokens and 2.6 times the cost per answer: two to three times the tokens on five formats and about ten times on FHIR. The tokens are a cost, not a win. 198 of the questions came from the pilot
+run. On the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). The documents of the 109 CRD and CycloneDX questions are pinned, with their sources and sha256, in [the corpus README](../../eval/corpus/README.md#the-crd-and-cyclonedx-documents-of-the-final-comparison). All the GeoJSON questions are on one file, CycloneDX's on two
 and OpenAPI large's on three. The jq agent, a reference point that needs a terminal-style setup with the whole document on the
 machine, scored 67.5 percent.
 
 ## What it changed
 
-Nothing in the product's defaults: the agent preset stays the retrieved context plus tools, which this run is the first to measure on the
-product's own retriever and beyond OpenAPI. It sets the claim: with tools jsonrag beats a tuned pipeline, and on OpenAPI, CRD and
-CycloneDX, though not on FHIR, so does its retrieval alone. The run used the evaluation package's own tool loop, not the LangChain or MCP integration.
+It changed nothing in the product's defaults. The agent preset stays the retrieved context plus tools, which this run is the
+first to measure on the product's own retriever and beyond OpenAPI. It sets the claim: with tools jsonrag beats a tuned
+pipeline. Its retrieval alone does too on OpenAPI, CRD and CycloneDX, though not on FHIR. The run used the evaluation package's own tool loop, not the LangChain or MCP integration.
