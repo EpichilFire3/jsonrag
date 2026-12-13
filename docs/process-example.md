@@ -78,4 +78,4 @@ minutes. No application code was deleted.
 - On 2026-12-04 the tests of the three finished retrieval experiments (174 files) left the test tree for an
   [archive](experiments/README.md), which ended the phase 1 tier.
 - The suite selects 4,442 tests today, with 810 more in the real-data tier. The product gained formats since, and the wide run
-  passed in 126.20 s on 2026-12-14.
+  takes about two minutes at four workers.
