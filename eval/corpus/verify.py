@@ -26,6 +26,7 @@ from corpuslib import (
     EQUIV_MIN_OPS,
     EQUIV_WORKLOADS,
     SUMS,
+    UPSTREAM_GONE,
     WORKLOADS,
     GoldEquiv,
     Query,
@@ -79,7 +80,8 @@ def check_sums() -> SumsReport:
     extra = sorted(actual - set(expected))
     for k, paths in (("missing", missing), ("extra", extra), ("changed", changed)):
         for p in paths:
-            fail("SHA256SUMS", f"{k}: {p}")
+            gone = k == "missing" and p in UPSTREAM_GONE
+            fail("SHA256SUMS", f"{k}: {p}" + (" (its upstream is gone; fetch.py cannot restore it)" if gone else ""))
     return SumsReport(
         listed=len(expected), present=len(actual), matched=matched, missing=missing, extra=extra, changed=changed
     )
@@ -229,6 +231,10 @@ def main():
     fx = load_json(os.path.join(DATA, "w-pm", "auth_fixtures.json"))
     n = 0
     for doc, rows in fx["collections"].items():
+        if doc not in pm_docs:
+            if f"w-pm/{doc}" not in UPSTREAM_GONE:
+                fail("w-pm", f"auth_fixtures name {doc}, which is not in data/")
+            continue
         c = pm_docs[doc]
         reqs = list(walk(c.get("item")))
         keys = [derive_gold_key(it, p) for it, p, _ in reqs]
