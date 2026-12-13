@@ -4,6 +4,18 @@ Pinned, read-only corpus for the shared workloads in `docs/research/jsonrag/expe
 This directory holds only tooling and material we authored. Every third-party file is fetched from a pinned commit
 into `data/` (gitignored) and checked against a recorded sha256; nothing third-party lives outside `data/`.
 
+A workload is one set of documents with its queries, and its code is its directory name under `data/`:
+`w-rest` (Spotify and TMDB, queries from RestBench), `w-soc` (275 small service specs, queries from SOCBench-D),
+`w-big` (Stripe, GitHub and Kubernetes), `w-guru` (70 specs from the APIs.guru directory) and `w-pm` (20 Postman
+collections). The terms are in [the glossary](../../docs/CONTEXT.md).
+
+**Three downloads can no longer be repeated.** The upstream of three `w-pm` collections, the
+`Brightspace/Postman-Collections` repository, has been deleted (checked 2026-12-13). The files are
+`Brightspace__Test-Data-Setup.postman_collection.json`, `Brightspace__Data-Hub.postman_collection.json` and
+`Brightspace__Notification-Settings.postman_collection.json`. A cache that still holds them builds as before. On a
+fresh clone `fetch.py` fails for them, `build.py` stops and names them, and `verify.py` reports them as missing with
+the same reason. Their sha256 and licence stay in `sources.lock.json`, and the other 424 downloads are unaffected.
+
 ## Reproduce
 
 ```sh
@@ -20,7 +32,8 @@ import only `corpuslib.py` from this directory. To rebuild after an intended cha
 
 Verified on 2026-11-09 from an empty `data/`: 407/407 downloads matched their locked sha256, 421/421 built files
 matched `SHA256SUMS`, and verify reported 0 failures. Re-verified on 2026-11-11 after the expansion below: 427/427
-downloads, 447/447 built files, 0 failures.
+downloads, 447/447 built files, 0 failures. Those runs predate the deletion above; a fresh download today gets 424 of
+the 427.
 
 ## Restrictions (read before using the data)
 
@@ -155,7 +168,7 @@ namespaced, non-watch, non-status operations only, and a query on a non-v1 group
 the pool was shuffled and paired within a tag or path family. Claude wrote the texts, with no API call, before
 checking them. The authoring agent checked them first: a token-Jaccard near-duplicate check (pairs of 0.5 or more
 with different gold kept and logged in `validation.jsonl`) and a read for answerability. Then one independent
-subagent review (Explore) checked all 80: 70 clean, 10 flagged (9 answerability, 1 wording), none a near-duplicate,
+subagent review checked all 80: 70 clean, 10 flagged (9 answerability, 1 wording), none a near-duplicate,
 missing operation or count mismatch. Of the 10, 7 were reworded (big-stripe-102, 104, 119, 125; big-k8s-110, 112,
 126), 2 gained an equivalent (big-stripe-110 `GET /v1/balance/history`, big-stripe-119 `POST
 /v1/customers/{customer}/bank_accounts/{id}/verify`; 119 was also reworded), and 2 (big-github-113, 121) kept
@@ -331,9 +344,9 @@ all verified; 0 failures.
 | Adyen__ManagementService-v3.postman_collection.json | https://github.com/Adyen/adyen-postman `postman/ManagementService-v3.json` | `139774945bd7` (2026-11-04) | MIT | Copyright (c) 2023 Adyen | 190 | 2 | 4 | apikey | 0 |
 | Adyen__CheckoutService-v72.postman_collection.json | https://github.com/Adyen/adyen-postman `postman/CheckoutService-v72.json` | `139774945bd7` (2026-11-04) | MIT | Copyright (c) 2023 Adyen | 60 | 2 | 3 | apikey | 0 |
 | privateai__Limina-API-Cookbook.postman_collection.json | https://github.com/privateai/deid-examples `postman/Limina API Cookbook.postman_collection.json` | `d9c08b9d26ea` (2026-10-02) | MIT | Copyright (c) 2023 Private AI inc | 11 | 0 | 2 | apikey | 0 |
-| Brightspace__Test-Data-Setup.postman_collection.json | https://github.com/Brightspace/Postman-Collections `Test Data Setup/Test Data Setup.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 47 | 2 | 28 | bearer | 0 |
-| Brightspace__Data-Hub.postman_collection.json | https://github.com/Brightspace/Postman-Collections `Data Hub/Data Hub.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 13 | 2 | 12 | bearer | 0 |
-| Brightspace__Notification-Settings.postman_collection.json | https://github.com/Brightspace/Postman-Collections `NotificationSettings/Notification Settings.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 18 | 1 | 13 | bearer | 0 |
+| Brightspace__Test-Data-Setup.postman_collection.json (upstream deleted) | https://github.com/Brightspace/Postman-Collections `Test Data Setup/Test Data Setup.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 47 | 2 | 28 | bearer | 0 |
+| Brightspace__Data-Hub.postman_collection.json (upstream deleted) | https://github.com/Brightspace/Postman-Collections `Data Hub/Data Hub.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 13 | 2 | 12 | bearer | 0 |
+| Brightspace__Notification-Settings.postman_collection.json (upstream deleted) | https://github.com/Brightspace/Postman-Collections `NotificationSettings/Notification Settings.postman_collection.json` | `57a6b4b6f70d` (2026-11-03) | Apache-2.0 | Brightspace (repository owner; LICENSE has no copyright line) | 18 | 1 | 13 | bearer | 0 |
 | Krusty84__Teamcenter_REST_API.postman_collection.json | https://github.com/Krusty84/Teamcenter_REST_API `Teamcenter_REST_API.postman_collection.json` | `fa0e9b89eb0d` (2024-10-04) | MIT | Copyright (c) 2024 Krusty84 LeChat | 34 | 3 | 30 | - | 0 |
 | SAP-samples__Master-Data.postman_collection.json | https://github.com/SAP-samples/byd-api-samples `Postman/Master Data.postman_collection.json` | `48a3e18b2af4` (2026-06-02) | Apache-2.0 | SAP-samples (repository owner; LICENSE has no copyright line) | 177 | 2 | 0 | basic | 0 |
 | SAP-samples__Sales-and-Commerce-Scenarios.postman_collection.json | https://github.com/SAP-samples/byd-api-samples `Postman/Sales and Commerce Scenarios.postman_collection.json` | `48a3e18b2af4` (2026-06-02) | Apache-2.0 | SAP-samples (repository owner; LICENSE has no copyright line) | 160 | 2 | 0 | basic | 0 |

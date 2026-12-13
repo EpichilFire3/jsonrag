@@ -102,6 +102,11 @@ explicitly (`-m realdata`), never in the merge gate or in main's full suite.
 **Equivalence partition.** A set of inputs the spec says the code treats alike. A test table carries one case per
 partition plus the boundary values at its edges, and crosses factors only in combinations the spec names.
 
+**Workload.** One set of documents with its queries, in the evaluation corpus (`eval/corpus/`). Its code is its directory
+name: `w-rest` (the Spotify and TMDB specs, with queries from RestBench), `w-soc` (275 small service specs, queries from
+SOCBench-D), `w-big` (the Stripe, GitHub and Kubernetes specs), `w-guru` (70 specs from the APIs.guru directory) and `w-pm`
+(20 Postman collections). The research pages write the codes in capitals, W-BIG for `w-big`.
+
 **Data class.** A workload's routing label: `restricted` (may go only to local models, Groq, or
 OpenRouter with data collection denied) or `open` (may go to any endpoint).
 
