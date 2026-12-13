@@ -2,17 +2,17 @@
 
 ## What this repo is
 
-Schema-aware retrieval over fixed-schema JSON documents (OpenAPI first).
-The repository holds a uv workspace of two Python 3.12 packages: the
-product base package `jsonrag` (versioned contracts, and from P1 on the
-loader, adapter and embedders) and the evaluation package `jsonrag-eval`
-(scoring, data routing, spend control and run records), which depends on
-the product and is never shipped inside it. Beside them: its agent tooling
-(the commit gate, the ignore rules and the agent workflow pointers), the
-jsonrag research papers (the technical report and the 2026-11-07 survey) and experiment plan under `docs/research/jsonrag/`,
-the tooling that rebuilds the evaluation corpus under `eval/corpus/`, and
-the experiments that have run, under `experiments/`, and the static
-explainer site for readers of the paper, under `site/`.
+`jsonrag` is a Python library that retrieves from large JSON and YAML documents with a fixed schema, such as OpenAPI
+descriptions, software bills of materials, Kubernetes resource definitions and FHIR bundles. It validates a document against
+its format's metaschema, cuts it into the units the format names, ranks the units by meaning and by words, and returns the
+best ones that fit a token budget. Callers reach it from Python, through a LangChain integration or through an MCP server.
+
+The repository holds a uv workspace of two Python 3.12 packages: the product package `jsonrag` (versioned contracts, the
+loader, adapters, embedders and retrievers) and the evaluation package `jsonrag-eval` (scoring, data routing, spend control
+and run records), which depends on the product and is never shipped inside it. Beside them: its agent tooling (the commit
+gate, the ignore rules and the agent workflow pointers), the jsonrag research papers (the technical report and the 2026-11-07
+survey) and experiment plan under `docs/research/jsonrag/`, the tooling that rebuilds the evaluation corpus under
+`eval/corpus/`, the experiments that have run, under `experiments/`, and the static explainer site under `site/`.
 
 ## Codemap
 
@@ -22,13 +22,13 @@ Modules are listed at module level, not file level.
   contract (unit record, edge, diagnostic, unit graph, segment, hit,
   embedding cache entry) as a frozen pydantic v2 model with its own
   `schema_version`; `protocols` the frozen-tier behaviour contracts
-  (adapter, embedder, embedding cache); `provisional` the P1 factor
+  (adapter, embedder, embedding cache); `provisional` the factor
   contracts (partition strategy, text builder, retriever, filter), public
-  but provisional until the P1 verdict; `loader` parses JSON and YAML 1.2
+  but unversioned and free to change; `loader` parses JSON and YAML 1.2
   (ruamel round-trip, positions kept) under byte, depth, unit-count and
   alias caps and re-attaches a graph to its source under a root, checked
   by sha256; `openapi`
-  is the one adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
+  is the hand-written adapter: OpenAPI 2.0, 3.0 and 3.1 read natively into a unit
   graph (operations, path items, components, reusable parameters and
   responses, a spec card; leaf classes F, T, V, R; inherited path-level
   values; typed reference edges with Tarjan cycle flags; diagnostics);
