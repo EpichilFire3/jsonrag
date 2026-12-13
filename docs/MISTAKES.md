@@ -1,17 +1,18 @@
 # Mistakes
 
 Recurring classes of bug in this repo, one entry per class. Each bug's own root cause is in its
-fix commit (`git log --grep '^Root cause:'`). Maintained by `diagnose`. Correct an entry's
-`Instead` line by hand when it is wrong; leave `Seen` alone.
+fix commit (`git log --grep '^Root cause:'`). The author's agent tooling maintains this file (see `CLAUDE.md`). Correct an
+entry's `Instead` line by hand when it is wrong; leave `Seen` alone. In a `Seen` line, `#N` is an issue number in this
+repository's tracker. W-GURU and W-BIG are document sets of the evaluation corpus (see Workload in the [glossary](CONTEXT.md)).
 
 Status: `candidate` (seen once), `recurring` (seen twice or more, mechanism pending), `encoded`
 (a type, lint rule, helper, check or test now fails on it).
 
 This file also records classes of test mistake: tests that were wrong, slow or bloated rather than code
-that was. Their `Seen` lines cite the tickets whose run-tests rounds hit them, or the test-suite audit of
+that was. Their `Seen` lines cite the issues whose test rounds hit them, or the test-suite audit of
 2026-11-25 (a working file, not in the repository) where the class was found by reading rather than by a
-failure. Where an `implement-tests` profile rule caused the class, `Origin` names the rule; that profile
-lives in the epf3-skills repo and changes there.
+failure. Where a rule of the author's test-writing guidelines caused the class, `Origin` names the rule; those guidelines
+are in the author's own tooling and change there.
 
 ## real-data-in-gate: a merge-gate test reads the real corpus
 

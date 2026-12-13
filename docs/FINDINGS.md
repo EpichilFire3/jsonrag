@@ -11,6 +11,11 @@ does not), Source.
 Numbers are percentage points (pts) of recall@10 or task success unless stated. "Inert" is P1's
 analysis term: the effect sits inside the 3-point margin.
 
+Codes: F1 and the rest number the entries below. P0 to P4 are the research phases, summarised in the [experiments
+index](experiments/README.md). W-GURU, W-BIG, W-REST and W-SOC are document sets of the evaluation corpus (see Workload in the
+[glossary](CONTEXT.md)): 70 public API descriptions, Stripe, GitHub and Kubernetes, Spotify and TMDB, and 275 small service
+descriptions.
+
 ---
 
 ## F1. Truncating operation units to 512 tokens did not hurt retrieval
