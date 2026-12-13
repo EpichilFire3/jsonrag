@@ -28,7 +28,10 @@ DOCUMENTS = (
     "docs/research/generalization/results/postman-transfer.md",
     "eval/corpus/README.md",
 )
-TARGET = re.compile(r"""\]\(\s*<?([^)\s>]+)|^[ ]{0,3}\[[^\]]+\]:\s*<?([^\s>]+)|\b(?:href|src)="([^"]+)\"""", re.MULTILINE)
+TARGET = re.compile(
+    r"""\]\(\s*<?([^)\s>]+)|^[ ]{0,3}\[[^\]]+\]:\s*<?([^\s>]+)|\b(?:href|src)="([^"]+)\"""",
+    re.MULTILINE,
+)
 ELSEWHERE = re.compile(r"[a-z][a-z0-9+.-]*:|//", re.IGNORECASE)
 
 
