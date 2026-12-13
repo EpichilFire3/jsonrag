@@ -1,0 +1,17 @@
+[
+ {
+  "when": "2026-12-13, after tuning and check 1, before the first paid call",
+  "change": "run 1's spend cap is USD 8.00, not the spec's USD 6.00",
+  "reason": "the user's ruling: budgets are per run"
+ },
+ {
+  "when": "2026-12-13, after tuning and check 1, before the first paid call",
+  "change": "the query-aware card check was not finished, and the card is off in every column; it stays in the product as an opt-in setting",
+  "reason": "the user's ruling: skip the check. Unfinished, without FHIR, its block held the answer on 40 of 163 counting and listing questions (24.5%, the bar is 30%)"
+ },
+ {
+  "when": "2026-12-13, after the run, when the report refused a tuning row",
+  "change": "28 rows replaced. Two held-out FHIR questions had never been answered: one id (fhir-written-absent_null-027) had been answered as a tuning question of the same id, another (fhir-written-absent_null-025) twice as one of its two questions. Those 28 rows were left out, and the two questions were answered at the run's commit, by its columns, models and cap, under ids ending in 158f3a39",
+  "reason": "the question writer gave different questions the same id, and the run looks a question up by id; ids now name the document and repeated ids are refused (#195)"
+ }
+]

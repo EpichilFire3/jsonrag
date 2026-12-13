@@ -1,0 +1,116 @@
+{
+ "choices": [
+  {
+   "format": "openapi-small",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "tuned",
+   "every_field": 0.9624252775405636,
+   "wins": null
+  },
+  {
+   "format": "openapi-large",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "tuned",
+   "every_field": 0.6624605678233438,
+   "wins": null
+  },
+  {
+   "format": "crd",
+   "setting": {
+    "pipeline": {
+     "chunker": "llamaindex-json",
+     "size": 512,
+     "ranking": "keyword"
+    },
+    "k": 20
+   },
+   "basis": "tuned",
+   "every_field": 0.9716981132075472,
+   "wins": null
+  },
+  {
+   "format": "cyclonedx",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "tuned",
+   "every_field": 0.8220338983050848,
+   "wins": null
+  },
+  {
+   "format": "postman",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 3
+  },
+  {
+   "format": "sarif",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 3
+  },
+  {
+   "format": "fhir",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 3
+  },
+  {
+   "format": "geojson",
+   "setting": {
+    "pipeline": {
+     "chunker": "recursive-json",
+     "size": 256,
+     "ranking": "hybrid"
+    },
+    "k": "until_full"
+   },
+   "basis": "most shipped formats",
+   "every_field": null,
+   "wins": 3
+  }
+ ]
+}
