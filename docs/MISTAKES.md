@@ -2,17 +2,16 @@
 
 Recurring classes of bug in this repo, one entry per class. Each bug's own root cause is in its
 fix commit (`git log --grep '^Root cause:'`). The author's agent tooling maintains this file (see `CLAUDE.md`). Correct an
-entry's `Instead` line by hand when it is wrong; leave `Seen` alone. In a `Seen` line, `#N` is an issue number in this
-repository's tracker. W-GURU and W-BIG are document sets of the evaluation corpus (see Workload in the [glossary](CONTEXT.md)).
+entry's `Instead` line by hand when it is wrong; leave `Seen` alone. In `Seen`, `#N` is an issue of this
+repository. W-GURU and W-BIG are document sets of the evaluation corpus (Workload in the [glossary](CONTEXT.md)).
 
 Status: `candidate` (seen once), `recurring` (seen twice or more, mechanism pending), `encoded`
 (a type, lint rule, helper, check or test now fails on it).
 
-This file also records classes of test mistake: tests that were wrong, slow or bloated rather than code
-that was. Their `Seen` lines cite the issues whose test rounds hit them, or the test-suite audit of
-2026-11-25 (a working file, not in the repository) where the class was found by reading rather than by a
-failure. Where a rule of the author's test-writing guidelines caused the class, `Origin` names the rule; those guidelines
-are in the author's own tooling and change there.
+This file also records classes of test mistake: tests that were wrong, slow or bloated, not code. Their `Seen` lines cite the
+issues whose test rounds hit them, or the test-suite audit of 2026-11-25 (a working file, not in the repository) where
+reading found the class and no failure did. Where a rule of the author's test-writing guidelines caused the class, `Origin`
+names it. Those guidelines are in the author's tooling and change there.
 
 ## real-data-in-gate: a merge-gate test reads the real corpus
 
@@ -52,7 +51,7 @@ Status:   recurring
 
 ## arrangement-misses-condition: the arrangement never reaches the case under test
 
-Pattern:  the test steers a clock, cache key or hand corpus through the wrong seam, so the condition it claims to test never happens and the assertion checks something else
+Pattern:  the test steers a clock, cache key or hand corpus through the wrong seam, so the condition under test never happens and the assertion checks something else
 Where:    tests/
 Origin:   guideline (black-box authoring: the failing-change column is reasoned, never observed)
 Instead:  see .claude/rules/tests.md
@@ -61,7 +60,7 @@ Status:   encoded: path-scoped rule .claude/rules/tests.md (rung 6; reaching the
 
 ## wall-clock-bound: a test asserts a real-time limit
 
-Pattern:  a test fails when real elapsed time passes a bound, so it fails under load and cannot see the regression it was written for
+Pattern:  a test fails when real elapsed time passes a bound, so it fails under load and misses the regression it was written for
 Where:    tests/
 Origin:   implementation
 Instead:  observe a deterministic count through a seam (passes written, calls made), as #87's D2 ruling did; leave elapsed time to the recorded run
@@ -70,7 +69,7 @@ Status:   recurring
 
 ## live-git-state: a test reads the real HEAD or working tree
 
-Pattern:  a test calls current_commit() or git directly, so its result depends on the checkout it runs in and flips on a dirty or rebased tree
+Pattern:  a test calls current_commit() or git directly, so its result depends on its checkout and flips on a dirty or rebased tree
 Where:    tests/
 Origin:   implementation
 Instead:  run against a toy repo built from a template, or pass the commit in through the seam
@@ -79,7 +78,7 @@ Status:   recurring (no clean hook point for a mechanism; see the debloat ledger
 
 ## constant-echo: a test asserts a constant equals its own literal
 
-Pattern:  a test asserts BUDGETS, NODE_CAP, LINE or a seed equals the value the spec states, which fails only when someone edits both and proves no behaviour
+Pattern:  a test asserts that BUDGETS, NODE_CAP, LINE or a seed equals the value the spec states. It fails only when someone edits both, and proves no behaviour
 Where:    tests/ (first seen in the archived experiment tests, docs/experiments/experiment-tests.zip)
 Origin:   guideline (test-author invariant 1, "A bound in the spec is a literal in the test", read as asserting the constant itself)
 Instead:  observe the bound through behaviour: the input at the bound passes and one over it stops
@@ -88,7 +87,7 @@ Status:   recurring
 
 ## import-frozen-env: a test sets an environment variable a library read at import
 
-Pattern:  a guard takes a library offline (or reconfigures it) by setting an environment variable, but the library froze that variable into a module constant when it was first imported, so the setting changes nothing
+Pattern:  a guard takes a library offline (or reconfigures it) by setting an environment variable, but the library froze that variable into a module constant at first import, so the setting changes nothing
 Where:    tests/, experiments/
 Origin:   implementation (huggingface_hub reads HF_HUB_OFFLINE once, at import; p2's preflight already patched the constant, the p1 guards did not)
 Instead:  set the variable and patch the frozen constant together, through one helper (tests/hub_offline.py for Hugging Face)
@@ -97,7 +96,7 @@ Status:   candidate
 
 ## stripe-scale-start-work: start-path work sized on small documents runs unbounded on the largest specs
 
-Pattern:  work on a recorded run's start path (a preflight estimate, a worst-case pick search) runs outside the preflight's step bounds and the stall rule and prints nothing, so a cost that only shows on W-BIG's stripe (large, densely shared, cyclic components) looks like a hang; the costly step differs per sighting (#80 slow finite renders, #109 an exponential walk), the shared cause is the unbounded, silent placement
+Pattern:  work on a recorded run's start path (a preflight estimate, a worst-case pick search) runs outside the preflight's step bounds and the stall rule and prints nothing, so a cost that only shows on W-BIG's stripe (large, densely shared, cyclic components) looks like a hang. The costly step differs per sighting (#80 slow finite renders, #109 an exponential walk). The shared cause is the unbounded, silent placement
 Where:    experiments/phase_2/P2-assembly/src/p2_assembly/, experiments/phase_3/P3-agent/src/p3_agent/ (recorded_run, worst_case)
 Origin:   implementation (P2: the stage 2a estimator outside run_bounded; P3: a longest-simple-path $ref search copied from a helper that had only run on W-GURU)
 Instead:  size start-path work against stripe before a paid run; keep graph walks to one visit per node; run anything before the first paid call under a step bound with progress (the mechanism is #110)
