@@ -16,9 +16,9 @@ retrieves the right operations best, and which choices do not matter?
 
 ## Design
 
-A recorded run of a grid of 157 cells on the W-GURU decision set (600 queries), scored by recall@10 with a margin of 3
-points, with the embedding model bge-small-en-v1.5. A decision rule fixed in advance carried the leading cells, which
-were then confirmed on W-REST and W-SOC (workloads written by other authors) and re-checked under text-embedding-3-large.
+A recorded run of a grid of 157 cells on the W-GURU decision set (600 queries), with the embedding model bge-small-en-v1.5,
+scored by recall@10 with a margin of 3 points. A decision rule fixed in advance carried the leading cells. Those were
+confirmed on W-REST and W-SOC (workloads written by other authors) and re-checked under text-embedding-3-large.
 Two fitted analysis models, A and B, put an effect and an interval on each factor. Cells whose filter lost a gold
 operation in more than 2 percent of decision-set queries were disqualified. Logged spend: USD 0.67.
 
@@ -37,11 +37,11 @@ Effects against the reference, in recall points, from model A:
 
 Both carried cells beat or tied the baseline and the plain operation cell on W-REST and W-SOC. Under
 text-embedding-3-large the lead lost to `operation.full.none.dense.off` on W-GURU (0.917 against 0.962) while the second
-cell held (0.965): the best text depends on the embedding model.
+cell held (0.965). The best text depends on the embedding model.
 
 ## What it changed
 
 The product's retrievable unit for OpenAPI is the operation, not a chunk, and the embedded text of an operation follows
 the experiment's multi-view builder (the product's `views.py` copies its strings so that cached vectors keep matching).
 The filter was dropped from the MVP by the Gate 2 ruling of 2026-11-19. The same ruling sent the embedded-text
-factor to a second embedding model, which is the follow-up.
+factor to a second embedding model, the follow-up.
