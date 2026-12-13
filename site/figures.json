@@ -97,7 +97,7 @@
   },
   "crd_fit": {
    "v": "78.5%",
-   "source": "docs/research/generalization/transfer-report.md, Verdict per format: CRD, 157 of 200 pieces visible at 8,000 tokens"
+   "source": "docs/research/generalization/transfer-report.md, Verdict per format: CRD, 157 of 200 questions with the field visible at 8,000 tokens"
   },
   "full_cross": {
    "v": "tens of thousands",
