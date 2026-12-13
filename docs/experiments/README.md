@@ -7,6 +7,8 @@ says which files that is. Each page here says what the experiment asked, how it 
 product, and links to the record. The [glossary](../CONTEXT.md) defines the terms the pages use: phase, Gate 2 and the document
 sets W-GURU, W-BIG, W-REST and W-SOC (see Workload).
 
+Core-defaults has no record directory: its experiments ran in working notes that are not published, and its page is the record.
+
 The harnesses of the phase 0 and phase 1 experiments are records. They hold the author's machine paths and are not runnable
 elsewhere as they are.
 
@@ -20,6 +22,7 @@ elsewhere as they are.
 | [P2-assembly](p2-assembly.md) | How should retrieved units be rendered into a prompt: reference handling and serialisation? |
 | [P3-agent](p3-agent.md) | Does an agent with tools beat a context handed over once? |
 | [Final-comparison](final-comparison.md) | Does jsonrag beat a standard text-splitting pipeline tuned the same way? |
+| [Core-defaults](core-defaults.md) | Which embedding model and which hybrid weight should the product use by default? Four experiments with no record directory. |
 
 Results that went against expectation are collected in [`../FINDINGS.md`](../FINDINGS.md).
 
