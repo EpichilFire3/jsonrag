@@ -31,6 +31,7 @@ each_experiment = pytest.mark.parametrize(
         pytest.param("p1-retrieval.md", "phase_1/P1-retrieval", id="P1-retrieval"),
         pytest.param("p2-assembly.md", "phase_2/P2-assembly", id="P2-assembly"),
         pytest.param("p3-agent.md", "phase_3/P3-agent", id="P3-agent"),
+        pytest.param("final-comparison.md", "phase_4/final-comparison", id="final-comparison"),
     ],
 )
 

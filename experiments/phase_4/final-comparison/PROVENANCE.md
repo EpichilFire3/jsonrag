@@ -8,6 +8,7 @@ ids described in the report's table of changes.
 
 - `results/held-out/`: the 5,110 answers the report reads, the draw, and the questions dropped before the run. 856 answers are the
   pilot's, graded again, and say so in `note`. 28 are of the two questions answered afterwards (ids ending in 158f3a39).
+  `documents.json` names each question's document, a FHIR patient by a number.
 - `results/dry-run/`, `results/bonus/`, `results/check-2.json`: the other paid stages.
 - `results/tune/`: what tuning chose, check 1, recall and the table of every setting.
 - `results/held-out-sweep/`: the retrieval scores on the held-out questions.

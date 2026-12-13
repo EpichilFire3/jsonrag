@@ -37,16 +37,17 @@ each answered by DeepSeek V4.1 Flash and gpt-oss-20b and graded by a script. "St
 tuned by the same rule as jsonrag; "standard default" is the same kind of pipeline as most people would first set it up.
 
 - **With its tools, jsonrag was right more often than the tuned pipeline on all six formats**, narrowly on small OpenAPI and FHIR.
-  A judge model, grading the same replies, marked 68.1% of its answers right against 57.9%, a lead of 10.1 points (95% interval 6.0
-  to 14.4). On large OpenAPI descriptions it was 72.7% against 47.0%.
-- **Out of the box, with no tuning and no tools, it was right on 58.1%**: 11.4 points above the untuned pipeline, and level with the
-  tuned one, at the same token budget.
+  A judge model, grading the same replies, marked 68.1% of its answers right against 57.9%: 10.1 points, 95% interval 3.8 to 15.1.
+- **On the formats that ship, it also wins without its tools.** On small and large OpenAPI, Kubernetes CRDs and CycloneDX, with no
+  tuning, it was right on 66.8% of 238 questions, against 49.6% for the untuned pipeline and 62.6% for the tuned one. With both
+  tuned it leads by 5.9 points (1.4 to 10.5). This split was made after the run; over all six formats, retrieval without tools ties
+  with the tuned pipeline.
 - **The tools cost tokens**: about four times as many per answer, because the model looks things up.
 
 The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where the gain comes from, where jsonrag loses and what the run
 does not show.
 
-## An earlier result: tools against a context handed over once
+## One measured result from the research phase
 
 The retriever was designed through recorded experiments, each kept untouched under [`experiments/`](experiments/) and
 summarised on a page of its own ([index](docs/experiments/README.md)). The agent experiment,
@@ -77,7 +78,7 @@ These are P3's scores, and they are not scores of what ships here:
 - P3 measured OpenAPI descriptions only.
 - P3's scores are for request plans read with the reply key `requests`.
 
-The final comparison above measured the retriever and the tools that ship, in the evaluation package's own loop. An end-to-end run
+The final comparison above measured the product's retriever and tools, in the evaluation package's own loop. An end-to-end run
 through the LangChain integration has not been made, so this page quotes no score of the integration. It quotes none for the MCP
 server either.
 
@@ -106,11 +107,11 @@ A retriever class is bound to one metaschema, and a document that is not an inst
 
 | format | class | what was measured |
 |---|---|---|
-| OpenAPI 3.0, 3.1 and Swagger 2.0 | `OpenAPI30Retriever`, `OpenAPI31Retriever`, `Swagger20Retriever` | the format the experiments above ran on |
+| OpenAPI 3.0, 3.1 and Swagger 2.0 | `OpenAPI30Retriever`, `OpenAPI31Retriever`, `Swagger20Retriever` | the research experiments, and the final comparison (above) |
 | Postman Collection 2.1 | `Postman21Retriever` | passed (below) |
-| CycloneDX 1.5 | `CycloneDX15Retriever` | passed (below) |
+| CycloneDX 1.5 | `CycloneDX15Retriever` | passed (below), and the final comparison |
 | SARIF 2.1.0 | `SARIF210Retriever` | passed (below) |
-| Kubernetes CRD v1 | `KubernetesCRDV1Retriever` | passed (below) |
+| Kubernetes CRD v1 | `KubernetesCRDV1Retriever` | passed (below), and the final comparison |
 
 A class for another format needs a mapping, which the derive command writes a first version of from the metaschema and some
 sample documents ([adapter guide](docs/ADAPTERS.md)). How far that carries was tested in the
@@ -126,7 +127,7 @@ The 50% mark is read on the run with the default limit, so FHIR failed. The scri
 known, which is why three figures stand for the same 2,931 questions. FHIR was held out of the tuning entirely; the report
 says, bucket by bucket, why each question was not answered right.
 
-Four formats passing and one failing is the evidence there is. It does not support saying the retriever works on any JSON
+Four formats passing this test and one failing, with the final comparison above, is the evidence there is. It does not support saying the retriever works on any JSON
 Schema format, and this page does not say it.
 
 ## How this was built

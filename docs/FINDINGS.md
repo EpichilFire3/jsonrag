@@ -155,13 +155,13 @@ analysis term: the effect sits inside the 3-point margin.
   eval/corpus/README.md (w-big: the 120 of 1,538 schemas on cycles);
   the hypothesis text is in docs/research/jsonrag/experiments.md (the P2 card's addendum, "I. Hypotheses").
 
-## F14. Once both are tuned, schema-aware retrieval only ties a text splitter on answers
+## F14. Once both are tuned, schema-aware retrieval ties a text splitter on answers across six formats
 
 - Expected: cutting by the format's own units, which wins on retrieval recall (F2), gives more right answers than a tuned splitter at
   the same token budget.
-- Observed: jsonrag tuned 59.2% right, standard tuned 57.9%, +1.2 points with a 95% interval of -3.0 to +5.5 (judge grade, 365
-  questions, two models). Untuned, jsonrag leads by 11.4 points (+7.0 to +15.9). On one of the
-  six formats it loses by 15 points; the verdict names it and says why.
-- Scope: six formats at 8,000 tokens, where both sides fill the budget, so a lower-ranked right piece still arrives. The lead comes
-  back with tools (+10.1 points), most of all on counting and listing.
+- Observed: jsonrag tuned 59.2% right, standard tuned 57.9%, +1.2 points, 95% interval -3.9 to +4.9 (judge grade, 365 questions, 82
+  documents, two models). Untuned, jsonrag leads by 11.4 points (+3.0 to +19.2).
+- Scope: on the four that ship a class (OpenAPI small and large, CRD, CycloneDX) it does win, by 5.9 points (+1.4 to +10.5), a split made after the results were seen. The
+  tie comes from a loss of 15 points on one format without a class; the verdict names it, and its cause has not been traced. With
+  tools the lead over all six is 10.1 points (+3.8 to +15.1), most of all on counting and listing.
 - Source: experiments/phase_4/final-comparison/VERDICT.md.

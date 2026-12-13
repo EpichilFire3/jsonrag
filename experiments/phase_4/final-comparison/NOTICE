@@ -1,0 +1,15 @@
+Record of the final comparison, run 1.
+
+The files in this directory hold numbers, questions, answers and identifiers that the jsonrag project produced, under CC BY 4.0, credit
+"Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag (see the root NOTICE); recompute.py is under the MIT licence. This
+file lists the third-party sources some of them refer to or quote, whose terms apply to that material.
+
+MIMIC-IV on FHIR demo, version 2.1.0 (PhysioNet, https://physionet.org/content/mimic-iv-fhir-demo/), under the Open Database License 1.0
+(ODbL-1.0). The rows of the 75 FHIR questions hold grades, tokens and costs. No question, reply, tool argument or patient record is
+here; the refusal messages name two patient files by their identifier in the demo.
+
+FHIR-AgentBench (arXiv:2509.19319), under CC BY 4.0. Some FHIR questions are the benchmark's; the rows hold its question ids only.
+
+The documents of the evaluation corpus. results/questions.jsonl and the replies in the rows quote short parts of them: API descriptions,
+Kubernetes resource definitions, software bills of materials and a GeoJSON file. Each keeps its own licence, recorded in
+eval/corpus/sources.lock.json and eval/corpus/unseen_sources.lock.json.

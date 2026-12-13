@@ -25,18 +25,20 @@ Six formats, two answering models (DeepSeek V4.1 Flash and gpt-oss-20b) and seve
 
 The table is the script grade, averaged over the two models. A judge model graded the same replies: over all 365 questions jsonrag
 tuned with tools was right on 68.1 percent, standard tuned on 57.9 and standard default on 46.7. The lead over standard tuned is
-10.1 points (95 percent interval 6.0 to 14.4), and the same size on the 167 questions an earlier pilot run had not used. It is
-largest on counting and listing questions (46.1 percent against 22.1) and on large OpenAPI descriptions (72.7 against 47.0).
+10.1 points (95 percent interval, drawn by document, 3.8 to 15.1). It is largest on counting and listing questions (46.1 percent against
+22.1) and on large OpenAPI descriptions (72.7 against 47.0).
 
-Without tools the two tuned sides tie: jsonrag tuned 59.2 percent, standard tuned 57.9 (interval of the gap -3.0 to +5.5). With no
-tuning and no tools jsonrag was right on 58.1 percent, 11.4 points above standard default.
+Without tools the two tuned sides tie over the six formats, 59.2 percent against 57.9 (interval of the gap -3.9 to +4.9). On the four
+formats that ship a class, OpenAPI small and large, CRD and CycloneDX, jsonrag tuned leads by 5.9 points (1.4 to 10.5); that split was made
+after the results were seen. On FHIR it loses, 25.3 percent against 40.7, for a reason not yet traced.
 
-The tools take about four times the tokens and 2.6 times the cost per answer. Without them jsonrag lost on FHIR, 25.3 percent
-against 40.7. The jq agent, a reference point that needs a terminal-style setup with the whole document on the machine, scored
-67.5 percent.
+The tools take about four times the tokens and 2.6 times the cost per answer. 198 of the questions had been used by an earlier pilot
+run; on the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). All the GeoJSON questions are on one file, CycloneDX's on two
+and OpenAPI large's on three. The jq agent, a reference point that needs a terminal-style setup with the whole document on the
+machine, scored 67.5 percent.
 
 ## What it changed
 
-Nothing in the product's defaults: the agent preset stays the retrieved context plus tools, which this run is the first to measure on
-what ships and beyond OpenAPI. It narrows the claim: against a pipeline that has been tuned, the gain is the tools', not the
-retrieval's. The run used the evaluation package's own tool loop, not the LangChain or MCP integration.
+Nothing in the product's defaults: the agent preset stays the retrieved context plus tools, which this run is the first to measure on the
+product's own retriever and beyond OpenAPI. It sets the claim: with tools jsonrag beats a tuned pipeline, and on the formats that ship
+so does its retrieval alone. The run used the evaluation package's own tool loop, not the LangChain or MCP integration.

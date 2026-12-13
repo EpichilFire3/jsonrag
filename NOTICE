@@ -29,5 +29,7 @@ Third-party material
     the transfer test, stay under CC BY 4.0, with the benchmark credited.
   - The notices beside the recorded results of the transfer test (docs/research/generalization/results/NOTICE) and
     those of the annotations derived from MIT-licensed sources (eval/corpus/annotations/NOTICE) stay with their files.
+  - The notice beside the record of the final comparison (experiments/phase_4/final-comparison/NOTICE) covers the
+    MIMIC-IV on FHIR demo (ODbL 1.0), FHIR-AgentBench and the corpus documents its rows refer to or quote.
   - The documents of the evaluation corpus are fetched from their pinned sources into a directory that is not committed
     (eval/corpus/README.md, Restrictions). Each keeps its own licence, recorded in eval/corpus/sources.lock.json.
