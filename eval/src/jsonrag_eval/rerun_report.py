@@ -7,7 +7,8 @@ TUNE is `rerun_run tune`'s directory, HELD_OUT_SWEEP the directory `sweep-held-o
 (its `held-out`, `dry-run` and `bonus` stages and `check-2.json`). Every figure is given on all questions, on run 0's drawn
 questions and on the questions run 0 never drew; a document the product refused to build is its own segment. Run 1 wins
 when jsonrag tuned with tools beats standard tuned, by the script grade averaged over the two models, on at least 3 of the
-6 formats; only then are the README block and the summary page written, charting exactly those formats.
+6 formats; only then are the README block and the summary page written, charting exactly those formats. A summary page that
+is already there is kept, since it is finished by hand.
 """
 
 import argparse
@@ -391,7 +392,11 @@ def main(argv: list[str] | None = None) -> None:
             )
         if arguments.summary_dir:
             page = summary_page(result, relative(report_path, arguments.summary_dir))
-            (arguments.summary_dir / SUMMARY).write_text(page, encoding="utf-8")
+            summary = arguments.summary_dir / SUMMARY
+            if summary.exists():
+                print(f"kept {summary}: it is finished by hand, so compare its table with the report's")
+            else:
+                summary.write_text(page, encoding="utf-8")
             index = arguments.summary_dir / "README.md"
             index.write_text(add_index_row(index.read_text(encoding="utf-8")), encoding="utf-8")
     print(
