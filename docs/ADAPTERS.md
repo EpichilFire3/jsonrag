@@ -400,7 +400,7 @@ sarif_cwe.json`. Hand edits:
 edit before the command can avoid). It was derived with `python -m jsonrag.derive urn:kubernetes:crd:v1
 kubernetes_crd_v1.json docs/derive-samples/kubernetes-crd-two-versions.yaml`: a CRD written for the purpose, with the two
 versions no real CRD of the three files has. What the command wrote, then, is the CRD version as the only unit, and the
-edits make it what Behaviour 11 states:
+edits turn it into the shipped mapping:
 - `unit_types`: the version is renamed `crd_version` (the command names it after the metaschema definition,
   `io_k8s_apiextensions_...`), its display name is the CRD's kind and the version's name, and `field` is new: the type with no
   path whose units the field rule selects. `primary_unit_type` is `field`. The command writes no component schema, so it
