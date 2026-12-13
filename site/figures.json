@@ -110,29 +110,17 @@
    "v": "58%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard tuned, 57.9"
   },
-  "final_default": {
-   "v": "58%",
-   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: jsonrag default, 58.1"
-  },
-  "final_standard_default": {
-   "v": "47%",
-   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard default, 46.7"
-  },
   "final_gain": {
    "v": "10 points",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval +6.0 to +14.4"
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval by document +3.8 to +15.1"
   },
   "final_interval": {
-   "v": "6 to 14",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 95% interval +6.0 to +14.4"
-  },
-  "final_default_gain": {
-   "v": "11 points",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 points, 95% interval +7.0 to +15.9"
+   "v": "4 to 15",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 95% interval by document +3.8 to +15.1"
   },
   "final_questions": {
    "v": "365",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 365 held-out questions"
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 365 questions"
   },
   "final_count_tools": {
    "v": "46%",
@@ -161,6 +149,34 @@
   "final_cyclonedx_standard": {
    "v": "69.6%",
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: cyclonedx, standard tuned"
+  },
+  "final_documents": {
+   "v": "82",
+   "source": "experiments/phase_4/final-comparison/recompute.py, judge grade: all, 82 documents"
+  },
+  "final_new_questions": {
+   "v": "167",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: 198 of the 365 had been used by the pilot run"
+  },
+  "final_new_gain": {
+   "v": "10.5 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
+  },
+  "final_shipped_default": {
+   "v": "67%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag default 66.8"
+  },
+  "final_shipped_standard_default": {
+   "v": "50%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard default 49.6"
+  },
+  "final_shipped_standard": {
+   "v": "63%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard tuned 62.6"
+  },
+  "final_shipped_gain": {
+   "v": "6 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   }
  },
  "final": {
@@ -196,7 +212,7 @@
     "b": 75.4
    }
   ],
-  "source": "experiments/phase_4/final-comparison/VERDICT.md and its recompute.py: judge grade, mean of DeepSeek V4.1 Flash and gpt-oss-20b, 365 held-out questions. The script grade puts jsonrag ahead on the same six."
+  "source": "experiments/phase_4/final-comparison/VERDICT.md and its recompute.py: judge grade, mean of DeepSeek V4.1 Flash and gpt-oss-20b, 365 questions on 82 documents. The script grade puts jsonrag ahead on the same six."
  },
  "units": {
   "pairs": [
@@ -314,9 +330,15 @@
  "limits": [
   {
    "title": "The win needs the tools, and the tools cost tokens",
-   "body": "Without tools, jsonrag and a tuned text splitter tie: 59.2% against 57.9%, interval -3.0 to +5.5. With tools it uses about four times the tokens per answer. On small API specs and health records the lead is 1 to 2 points, too small to lean on.",
+   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses about four times the tokens per answer. On small API specs and health records the lead is 1 to 2 points, too small to lean on, and without tools it loses on health records, 25.3% against 40.7%.",
    "f": "F14",
    "source": "final comparison verdict, Decision and Where jsonrag loses"
+  },
+  {
+   "title": "Some kinds of document rest on one to three files",
+   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. 198 of the 365 questions had also been used by an earlier pilot run that led to fixes; on the 167 new ones the lead with tools is the same, 10.5 points.",
+   "f": "F14",
+   "source": "final comparison verdict, Limits"
   },
   {
    "title": "On small specs, pasting the whole thing works as well",
@@ -356,13 +378,13 @@
   },
   {
    "title": "Other formats: promising, not proven",
-   "body": "Every finding comes from OpenAPI. The retriever also reads Postman, CycloneDX, SARIF and Kubernetes CRDs, but on FHIR health records it answered 43.7% against a 50% mark. Generalising needs more work.",
+   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark.",
    "f": "Generalization",
-   "source": "docs/research/generalization/transfer-report.md"
+   "source": "docs/research/generalization/transfer-report.md; final comparison verdict, Limits"
   },
   {
-   "title": "No score yet for the shipped product",
-   "body": "The agent results come from the research harness, not the shipped LangChain or MCP integrations, which differ in embedder, call limit and wording. No end-to-end score of the product has been measured.",
+   "title": "No score yet through LangChain or MCP",
+   "body": "The final test ran the product's own search and tools, in the research harness's loop. The LangChain and MCP integrations have not been scored end to end.",
    "f": "README",
    "source": "README.md, docs/USAGE.md"
   }
@@ -687,7 +709,7 @@
    "n": "3",
    "title": "Agents: hand over the pieces, or let the agent search?",
    "question": "An agent can be given the best pieces with its task, or given tools to search the spec itself, or both. This is the decision a product built on the method has to make.",
-   "why": "Last, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
+   "why": "Fourth, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
    "dims": [
     {
      "name": "How the agent gets the spec",
@@ -739,7 +761,7 @@
    "n": "4",
    "title": "The product: does it beat what you would build yourself?",
    "question": "The earlier phases tested parts. This one tested the finished tool, on six kinds of JSON document, against a standard text-splitting pipeline that had been tuned by the same rule.",
-   "why": "Last, because it needs the finished product. Two automatic checks had to pass before the main paid run could start.",
+   "why": "After everything else, because it needs the finished product. Two automatic checks had to pass before the main paid run could start.",
    "dims": [
     {
      "name": "What answers the question",
@@ -783,7 +805,7 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied.",
+   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied over all six kinds, and jsonrag led on the four whose formats ship.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ],

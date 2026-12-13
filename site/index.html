@@ -50,7 +50,7 @@
 
     <details class="fold" id="final" open><summary><h2>The finished tool beats a tuned standard pipeline</h2></summary><div class="fold-body two">
       <div>
-        <p>Both sides were tuned by the same rule, then two AI models answered <span data-f="facts.final_questions.v"></span> questions kept out of the tuning. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>), and ahead on all six kinds of document.</p>
+        <p>Both sides were tuned by the same rule, then two AI models answered <span data-f="facts.final_questions.v"></span> other questions on <span data-f="facts.final_documents.v"></span> documents. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>), and ahead on all six kinds of document, though some of those rest on one to three files. A pilot run had used some of the questions before; on the <span data-f="facts.final_new_questions.v"></span> new ones the lead is <span data-f="facts.final_new_gain.v"></span>.</p>
         <div class="chart">
           <h3>Questions answered right, %</h3>
           <div class="legend"><span><i class="ring"></i>Standard pipeline, tuned</span><span><i class="dot"></i>jsonrag with its tools</span></div>
@@ -61,10 +61,10 @@
       <div>
         <h3>Where it helps most</h3>
         <p>Questions that need counting or listing: <span data-f="facts.final_count_tools.v"></span> right against <span data-f="facts.final_count_standard.v"></span>. Search hands over pieces; a tool can count the whole file.</p>
-        <h3>With no setup at all</h3>
-        <p>Straight out of the box, with no tuning and no tools, jsonrag was right on <span data-f="facts.final_default.v"></span>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less.</p>
+        <h3>Out of the box</h3>
+        <p>On the formats that ship ready-made (API specs, Kubernetes resources, bills of materials), with no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_shipped_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_shipped_standard_default.v"></span>, and a tuned one <span data-f="facts.final_shipped_standard.v"></span>. With both tuned, jsonrag's search alone leads by <span data-f="facts.final_shipped_gain.v"></span>.</p>
         <h3>What it costs</h3>
-        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. Without them, jsonrag ties with the tuned pipeline. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
+        <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. Over all six kinds, jsonrag without them ties with the tuned pipeline. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
       </div>
     </div></details>
 
