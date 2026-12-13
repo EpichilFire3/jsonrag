@@ -35,6 +35,30 @@ matched `SHA256SUMS`, and verify reported 0 failures. Re-verified on 2026-11-11 
 downloads, 447/447 built files, 0 failures. Those runs predate the deletion above; a fresh download today gets 424 of
 the 427.
 
+## The CRD and CycloneDX documents of the final comparison
+
+109 of the final comparison's 365 questions are about Kubernetes CRDs (53) and CycloneDX SBOMs (56). Their documents are not in
+`sources.lock.json`. [`crd_cyclonedx_sources.lock.json`](crd_cyclonedx_sources.lock.json) pins them: for each, the URL read at a
+commit or release, the version, the licence and the sha256 of the downloaded file. They are the Argo CD v2.12.0
+`manifests/install.yaml` and the cert-manager v1.15.0 `cert-manager.yaml` (both Apache-2.0), the Prometheus operator's CRD file
+for Prometheus (Apache-2.0) and the CycloneDX `bom-examples` SBOMs of juice-shop v11.1.2 and Keycloak 10.0.2 (CC0-1.0).
+`fetch_unseen.py` fetches them into `data/downloads/` and checks each sha256:
+
+```sh
+uv run eval/corpus/fetch_unseen.py crd_cyclonedx_sources.lock.json
+```
+
+The question documents `crd/<file>--<plural>.json` are one CustomResourceDefinition each of these install files, and
+`cyclonedx/<file>` is the SBOM as `json.dumps` writes it; `jsonrag_eval.scripted_export` writes both. Checked on 2026-12-14: all
+ten CRD documents equal the matching documents of the downloaded files, and `json.dumps` of the two SBOMs gives the
+sha256 of the files the questions were built on.
+
+The Prometheus file is labelled 0.95.2 in its annotations but is not the v0.95.2 release's file: the lock pins the commit of
+2026-11-17 whose bytes match, and records the sha256 of the release's file, which differs by one field.
+
+The 200 questions and the field list of the CRD unit experiment are in
+[`annotations/crd-units/`](annotations/crd-units/README.md).
+
 ## Restrictions (read before using the data)
 
 - **Spotify and TMDB specs are fetch-only.** `w-rest/spotify_oas.json` is owned by Spotify (Spotify Developer
