@@ -2,13 +2,15 @@
 
 Codes: `#N` is an issue of this repository's tracker. GEN-nn and "Requirement n" are items of the generalization spec, a working file that is not in the repository. F1 and the rest are entries of [FINDINGS.md](../../FINDINGS.md), and W-GURU, W-BIG, W-REST and W-SOC are the evaluation corpus's document sets (see Workload in the [glossary](../../CONTEXT.md)).
 
-Written 2026-12-04, at the end of ticket #140 (GEN-08). It answers one question, the one the generalization spec asks (a working file, not in the repository): does the derive command, tuned on seven
-formats, carry to Postman (scored against a hand-made mapping; one of the seven formats it was tuned on, see the correction below) and to one that was held out
-completely (FHIR, never seen by any rule or number)? Every number below is quoted from a results file, from the ticket's
-ledger or (the three lines of #139) from #139's done comment and ledger; the files are listed at the end. Nothing was tuned or re-derived to write this document, and the only run of a harness for it is the second, confirming run of the scripted FHIR test (see the FHIR section); no paid call
-was made (USD 0.00).
+Written 2026-12-04, at the end of issue #140 (spec item GEN-08). It answers the question the generalization spec asks: does the
+derive command, tuned on seven formats, carry to Postman (scored against a hand-made mapping; one of the seven formats it was
+tuned on, see the correction below) and to a format held out completely (FHIR, never seen by any rule or number)? Every number is
+quoted from a results file or from the build issues' records (the ledger of #140 and, for the three lines of #139, its done
+comment and ledger), which are not in the repository. The files are listed at the end. Nothing was tuned or re-derived for this
+document. Its only harness run is the second, confirming run of the scripted FHIR test (see the FHIR section). No paid call was
+made (USD 0.00).
 
-Updated 2026-12-04 by ticket #153: the FHIR scripted test was extended and run twice more (section "FHIR, run again"), and three
+Updated 2026-12-04 under issue #153: the FHIR scripted test was extended and run twice more (section "FHIR, run again"), and four
 statements of this report are corrected there and where they stand (who names a place, the reason of the not-expressed questions,
 the breadcrumb result, and the drug questions). The first scripted result, 18.4%, stays below as it was.
 
