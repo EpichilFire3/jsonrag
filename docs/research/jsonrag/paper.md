@@ -6,11 +6,11 @@ Technical report, jsonrag repository. Written 2026-12-06. Status: results of sev
 
 An agent that must act on a large API description cannot read it whole. The OpenAPI descriptions of Stripe, GitHub and Kubernetes run to 612 to 1,272 operations and 4 to 14 MB [Lock; Corpus]. We report seven recorded experiments, each with its rules written before its results, on which design choices of a schema-aware retriever change what an agent can do with such a document. Two choices decide it: what counts as one unit of retrieval, and the reference policy.
 
-Retrieving whole operations beats schema-blind chunking by 10 to 13 points of recall@10 (+13.3 on the W-GURU decision set, +10.4 on W-BIG) [P1 verdict]. Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on W-BIG when replies are read strictly. In the P3 screen DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b 44.0% against 34.7% [P3 verdict]. A repair parser, written after the results were seen, narrows the gap, and under both readings tools alone are clearly worse than the best cell on both models (section 6.7). Hybrid ranking with BM25, breadcrumbs, filtering first and the choice of serialisation add nothing or lower accuracy [F3; F4; F5; F7]. The claim holds for OpenAPI descriptions, open models (two in the screen that compared tools alone, three in the converge stage) and LLM-written queries. It is not shown for other formats.
+Retrieving whole operations beats schema-blind chunking by 10 to 13 points of recall@10 (+13.3 on the W-GURU decision set, +10.4 on W-BIG) [P1 verdict]. Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on W-BIG when replies are read strictly. In the P3 screen DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b 44.0% against 34.7% [P3 verdict]. A repair parser, written after the results were seen, narrows the gap. Under the repaired reading as under the strict one, tools alone are clearly worse than the best cell on both models (section 6.7). Hybrid ranking with BM25, breadcrumbs, filtering first and the choice of serialisation add nothing or lower accuracy [F3; F4; F5; F7]. The claim holds for OpenAPI descriptions, open models and LLM-written queries. It is not shown for other formats.
 
-Three results went against expectation, a pre-registered hypothesis or our own prior. Tools alone did not help the agent [F8]. Schema units finer than the operation retrieved worse than a generic splitter [F2]. Filtering on structured fields before ranking lowered recall, which contradicts the query planner of our own 2026-11-07 design [F5].
+Three results went against expectation: tools alone did not help the agent [F8], schema units finer than the operation retrieved worse than a generic splitter [F2], and filtering on structured fields before ranking lowered recall, which contradicts the query planner of our own 2026-11-07 design [F5].
 
-Generality is a secondary result with its limits stated. A derived mapping matched a hand mapping on a format the derivation was tuned on, question answering passed on three more formats with hand-edited mappings, and one held-out format fell short of its mark. Every number cites the committed file it comes from; the bracketed names are listed in Appendix A.
+Generality is a secondary result with its limits stated. A derived mapping matched a hand mapping on a format the derivation was tuned on, question answering passed on three more formats with hand-edited mappings, and one held-out format fell short of its mark. Every number cites the committed file it comes from; Appendix A lists the bracketed names.
 
 Keywords: retrieval for agents; semi-structured documents; OpenAPI; JSON Schema; pre-registered experiments; negative results.
 
@@ -32,11 +32,11 @@ On large API descriptions (612 to 1,272 operations, 4 to 14 MB), two choices dec
 
 The findings log records thirteen results that went against an expectation written down before the run, a pre-registered hypothesis or the authors' prior [FINDINGS]. These three are the largest, by the distance between what the design expected and what was measured.
 
-- **Tools alone did not help, and read strictly made the agent worse [F8].** The expectation was that an agent that can search, fetch and expand references on demand beats one handed a retrieved Context once. In the P3 screen, read strictly, tools alone succeeded on 26.0% of tasks against 53.3% for the Context with no tools (section 6.7).
+- **Tools alone did not help, and read strictly made the agent worse [F8].** The expectation was that an agent that can search, fetch and expand references on demand beats one handed a retrieved Context once. In the P3 screen, read strictly, tools alone succeeded on 26.0% of tasks against 53.3% for the Context with no tools.
 - **Finer units retrieved worse than a generic splitter [F2].** The expectation was that smaller, schema-aligned units, one per leaf value, would be more precise. Leaf units scored 9.8 points below the recursive JSON splitter, while operation units scored 13.3 above it (section 6.4). The gain came from choosing the right unit, not from following the schema as such.
 - **Filtering first lowered recall [F5].** The survey design planned a filter-first query planner [Survey §11.4] and expected structured filters to be a free precision gain. Switching the filter on cost 5.9 points of recall@10 in model A and 4.4 in model B, and 7.3 to 8.8% of decision-set queries on the filtered cells lost a gold operation to the filter, against a 2% disqualification line (section 6.4).
 
-A fourth result is about measurement rather than design. Reading an agent's reply strictly or through a repair parser gave different winners, and the parser was written after the results were seen [F9]. Section 6.7 and limitation 2 say what that means for every agent figure.
+A fourth result is about measurement: reading an agent's reply strictly or through a repair parser gave different winners, and the parser was written after the results were seen [F9] (section 6.7, limitation 2).
 
 ### 1.3 The problem
 
@@ -52,278 +52,128 @@ Vocabulary follows the project glossary [Glossary]. A unit is a subtree of a sou
 
 ## 2. Background
 
-This section is a summary. The survey document holds the detail, and this report cites it by section number and the claim ledger
-by claim id rather than reproducing either [Survey; Claims].
+This section is a summary. The survey holds the detail, and this report cites it by section number and the claim ledger by claim id [Survey; Claims].
 
 ### 2.1 What an API description is
 
-OpenAPI describes an HTTP API as one JSON or YAML document. Versions 2.0 (Swagger), 3.0, 3.1 and 3.2 differ in how they use JSON
-Schema: 3.0 uses a variant of an early draft, in which an object with a `$ref` is a pure reference and its other members are
-ignored, while 3.1 adopts the 2020-12 draft, in which a `$ref` is an ordinary keyword that sits beside others [Survey §3.1, §3.2].
-The shape that matters for retrieval is the same in all of them. Under `paths`, each path holds operations keyed by method. An
-operation has a summary, a description, parameters, an optional request body and responses. Most of the bytes of a large description
-are not in the operations but in the component schemas they reach, and the same component is reached from many operations.
+OpenAPI describes an HTTP API as one JSON or YAML document. Versions 2.0 (Swagger), 3.0, 3.1 and 3.2 differ in how they use JSON Schema. In 3.0, which uses a variant of an early draft, an object with a `$ref` is a pure reference and its other members are ignored. In 3.1, which adopts the 2020-12 draft, a `$ref` is an ordinary keyword that sits beside others [Survey §3.1, §3.2]. The shape that matters for retrieval is the same in all of them. Under `paths`, each path holds operations keyed by method. An operation has a summary, a description, parameters, an optional request body and responses. Most of the bytes of a large description are in the component schemas the operations reach, not in the operations, and the same component is reached from many operations.
 
-A Postman collection is a different shape of document for a similar purpose: a tree of folders and requests with no `$ref`, whose
-context (authentication, variables) is inherited from the enclosing folder or collection rather than referenced [Survey §3.3].
-Both are documents with a fixed schema, which is what lets a retriever know what a unit is before it sees the first document.
+A Postman collection is a different shape for a similar purpose: a tree of folders and requests with no `$ref`, whose context (authentication, variables) is inherited from the enclosing folder or collection [Survey §3.3]. Both are documents with a fixed schema, so a retriever can know what a unit is before it sees the first document.
 
 ### 2.2 References, cycles and size
 
-A `$ref` is a pointer to another part of the document. A reader that wants the operation complete must follow it, and following
-every pointer to its end has two costs. First, references form cycles: in the three W-BIG descriptions, 120 of Stripe's 1,538
-component schemas lie on cycles, against none of GitHub's and 5 of Kubernetes's 829 [Corpus, "w-big"; Survey §6.2]. A reader that
-inlines naively never stops, so it must mark a revisit. Second, even without cycles the copies multiply: inlining a shared
-component at every use grows with the depth of reuse [Survey §6.3]. Section 6.6 reports the size of the result on the largest
-descriptions.
+A `$ref` points to another part of the document. A reader that wants the operation complete must follow it, and following every pointer to its end has two costs. First, references form cycles: in the three W-BIG descriptions, 120 of Stripe's 1,538 component schemas lie on cycles, against none of GitHub's and 5 of Kubernetes's 829 [Corpus, "w-big"; Survey §6.2]. A reader that inlines naively never stops, so it must mark a revisit. Second, even without cycles the copies multiply: inlining a shared component at every use grows with the depth of reuse [Survey §6.3]. Section 6.6 reports the size of the result on the largest descriptions.
 
-The design question is therefore a reference policy: leave a reference as a bare pointer, write its target in place up to some
-bound, or write it in full and mark each revisit with a stub. A reference stub is the marker written in place of a reference that
-is not inlined (`$circular`, `$seen` or `$omitted`) [Glossary, "Reference stub"; "Revisit"].
+The design question is a reference policy: leave a reference as a bare pointer, write its target in place up to some bound, or write it in full and mark each revisit with a stub. A reference stub is the marker written in place of a reference that is not inlined (`$circular`, `$seen` or `$omitted`) [Glossary, "Reference stub"; "Revisit"].
 
 ### 2.3 Retrieval and agents
 
-Retrieval over such a document ranks units for a query. Dense ranking embeds the text of each unit and the query and orders units
-by cosine similarity. BM25 ranks by shared words and rewards rare ones; an identifier-aware tokenizer splits `camelCase`,
-`snake_case` and path segments so that identifiers match. Hybrid ranking joins two orders, here by reciprocal rank fusion, which
-gives a unit a score from its rank in each list [Glossary, "Weighted reciprocal rank fusion"; Survey §4]. A unit can have several
-embedded texts, called views, and then it is as close to a query as its closest view [Glossary, "Best view"].
+Retrieval over such a document ranks units for a query. Dense ranking embeds the text of each unit and the query and orders units by cosine similarity. BM25 ranks by shared words and rewards rare ones, and an identifier-aware tokenizer splits `camelCase`, `snake_case` and path segments so that identifiers match. Hybrid ranking joins the two orders, here by reciprocal rank fusion, which scores a unit from its rank in each list [Glossary, "Weighted reciprocal rank fusion"; Survey §4]. A unit can have several embedded texts, called views, and is then as close to a query as its closest view [Glossary, "Best view"].
 
-An agent is a language model that can call tools in a loop. Two ways exist to put specification text in front of one. The text
-can be pushed into the prompt before the model runs (implicit injection) or pulled by the model through tool calls (explicit
-injection); both together are hybrid [Glossary, "Injection mode"; Survey §9.3]. Which of these an agent performs best with is an
-empirical question, and the P3 experiment asks it (section 6.7).
+An agent is a language model that can call tools in a loop. Specification text reaches it in two ways: pushed into the prompt before the model runs (implicit injection) or pulled by the model through tool calls (explicit injection). Both together are hybrid [Glossary, "Injection mode"; Survey §9.3]. Which an agent performs best with is an empirical question, and the P3 experiment asks it (section 6.7).
 
 ### 2.4 How retrieval is measured here
 
-Recall@10 is computed against gold operations written for each query, and a unit counts for the operations its source span
-overlaps; component content credits no operation from P1 on [Plan, section 3]. An agent is graded on a plan, a list of planned
-requests, each validated against its own gold operation; a task succeeds when every gold operation is covered by one valid request
-[Glossary, "Plan"; "Agent task"]. The statistics are in section 5.2.
+Recall@10 is computed against gold operations written for each query. A unit counts for the operations its source span overlaps, and component content credits no operation from P1 on [Plan, section 3]. An agent is graded on a plan, a list of planned requests, each validated against its own gold operation. A task succeeds when every gold operation is covered by one valid request [Glossary, "Plan"; "Agent task"]. The statistics are in section 5.2.
 
 ## 3. Related work and the re-checked gap
 
-The survey of 2026-11-07 reviewed 36 papers, 74 libraries and repositories and about 50 products, in a claim ledger of 756 rows
-[Claims, "Verification summary"; Survey abstract]. We summarise only what bears on the primary claim, and we say what the re-check of
-2026-12-06 did to the survey's statement of the gap.
+The survey of 2026-11-07 reviewed 36 papers, 74 libraries and repositories and about 50 products, in a claim ledger of 756 rows [Claims, "Verification summary"; Survey abstract]. This section summarises what bears on the primary claim and says what the re-check of 2026-12-06 did to the survey's statement of the gap.
 
 ### 3.1 Chunking and units for API descriptions
 
-The published evaluations of OpenAPI retrieval are two papers by Pesl, Mathew, Mecella and Aiello [Claims, T2-001; T2-020]. The
-first compares seven strategies and the second extends to nine, among them splitting by endpoint, removing examples, a summary or
-a generated question as the embedded text, and a multi-view strategy that keeps endpoints found in at least two of three result
-sets. They report that endpoint-based splitting beats naive token chunking and that an agent that fetches full endpoints on demand
-raised precision but lowered recall [Claims, T1-055]. Table 7 of the survey extracts their figures; for example, on TMDB the
-recall at k=10 of endpoint units with examples removed is 75 and of naive 1,024-token windows is 1 [Survey §7.1, Table 7]. Their
-corpus is small: Spotify and TMDB hold 94 operations in all and 157 queries, and the extension adds SOCBench-D's 550 generated queries
-[Corpus, "w-rest"; Survey §7.1]. It does not reach the size at which the choices of this report matter.
+The published evaluations of OpenAPI retrieval are two papers by Pesl, Mathew, Mecella and Aiello [Claims, T2-001; T2-020]. The first compares seven strategies and the second extends to nine, among them splitting by endpoint, removing examples, a summary or a generated question as the embedded text, and a multi-view strategy that keeps endpoints found in at least two of three result sets. They report that endpoint-based splitting beats naive token chunking, and that an agent that fetches full endpoints on demand raised precision but lowered recall [Claims, T1-055]. Table 7 of the survey extracts their figures. On TMDB, for example, the recall at k=10 of endpoint units with examples removed is 75 and of naive 1,024-token windows is 1 [Survey §7.1, Table 7]. Their corpus is small: Spotify and TMDB hold 94 operations in all and 157 queries, and the extension adds SOCBench-D's 550 generated queries [Corpus, "w-rest"; Survey §7.1]. It does not reach the size at which the choices of this report matter.
 
-A second study splits one endpoint per unit after inlining all references and copying path-level parameters into each, retrieves
-with several embeddings per unit, and reports 75.7% top-1 and 95.2% top-5 accuracy; it finds JSON and YAML rendering
-token-inefficient and uses a TypeScript-like type declaration instead [Claims, T2-036; T2-037; T2-038; T2-039]. The survey found no
-paper on schema-guided chunking of JSON in general as of 2026-11-07 [Claims, T1-062]. LangChain's recursive JSON splitter, the
-schema-blind baseline of this report, fills a chunk up to a size with whole subtrees and recurses into oversize ones [Claims,
-T1-038].
+A second study splits one endpoint per unit after inlining all references and copying path-level parameters into each, retrieves with several embeddings per unit, and reports 75.7% top-1 and 95.2% top-5 accuracy. It finds JSON and YAML rendering token-inefficient and uses a TypeScript-like type declaration instead [Claims, T2-036; T2-037; T2-038; T2-039]. As of 2026-11-07 the survey found no paper on schema-guided chunking of JSON in general [Claims, T1-062]. LangChain's recursive JSON splitter, the schema-blind baseline of this report, fills a chunk up to a size with whole subtrees and recurses into oversize ones [Claims, T1-038].
 
-What this report adds is a controlled comparison with several embedding models, fitted analysis models and a stated margin, on a
-decision set of 600 queries on the W-GURU descriptions with more than 10 operations, confirmed on two workloads written by
-other authors and carried to a scale stratum of three descriptions that hold 612 to 1,272 operations each, against the 40 and 54
-of Spotify and TMDB (11 to 32 times as many; computed from the counts in [Corpus, "w-rest" and "w-big"; Plan, section 4]). The
-same factors are carried through assembly and an agent loop.
+This report adds a controlled comparison with several embedding models, fitted analysis models and a stated margin. It uses a decision set of 600 queries on the W-GURU descriptions with more than 10 operations, confirms the result on two workloads written by other authors, and carries it to a scale stratum of three descriptions with 612 to 1,272 operations each, against the 40 and 54 of Spotify and TMDB (11 to 32 times as many [Corpus, "w-rest" and "w-big"; Plan, section 4]). The same factors are carried through assembly and an agent loop.
 
 ### 3.2 Tool retrieval and agents
 
-A second literature selects among tools rather than inside one document. RAG-MCP selects tools by semantic retrieval before the
-model call and reports a rise in selection accuracy from 13.62% to 43.13% [Claims, T1-058]. MCP-Zero reports 95.19 accuracy at 111.0
-tokens against 69.23 at 6,308.2 tokens for the standard approach [Claims, C09]. Anthropic's tool search tool
-searches tool names, descriptions and argument text with regex or BM25 and returns up to five tool references by default [Claims,
-T1-059]. These systems treat an operation as a tool, which is the first of the four product patterns found in 2026-11-07 (one tool
-per operation, flat tool search, code written over the specification, and documentation search) [Survey §7.3]. They do not address
-the content inside an operation, such as its schemas and how references are shown. A large study of the format of structured text
-in prompts finds no significant aggregate effect of YAML, Markdown, JSON or TOON on accuracy, against a model-tier gap of 21 points
-[Claims, T2-112]; section 6.6 reports the same for the serialisation of an operation, and a different result for references.
+A second literature selects among tools rather than inside one document. RAG-MCP selects tools by semantic retrieval before the model call and reports a rise in selection accuracy from 13.62% to 43.13% [Claims, T1-058]. MCP-Zero reports 95.19 accuracy at 111.0 tokens against 69.23 at 6,308.2 tokens for the standard approach [Claims, C09]. Anthropic's tool search tool searches tool names, descriptions and argument text with regex or BM25 and returns up to five tool references by default [Claims, T1-059]. These systems treat an operation as a tool, the first of the four product patterns found on 2026-11-07 (one tool per operation, flat tool search, code written over the specification, and documentation search) [Survey §7.3]. They do not address the content inside an operation, such as its schemas and how references are shown. A large study of the format of structured text in prompts finds no significant aggregate effect of YAML, Markdown, JSON or TOON on accuracy, against a model-tier gap of 21 points [Claims, T2-112]. Section 6.6 reports the same for the serialisation of an operation, and a different result for references.
 
-On agents with tools versus retrieved text, the survey recommended a hybrid default built on a document card plus explicit tools
-[Survey §9.5; §11.6]. Whether tools help or hurt was open; section 6.7 measures it.
+On agents with tools versus retrieved text, the survey recommended a hybrid default built on a document card plus explicit tools [Survey §9.5; §11.6]. Whether tools help or hurt was open, and section 6.7 measures it.
 
 ### 3.3 The gap, re-checked on 2026-12-06
 
-The survey stated a gap: that no library or product combines retrieval by path, by enum value and by natural language with bounded
-reference expansion [Survey abstract; §7.3]. A claim of that form dates fast, and a design paper that rests on it would rest on a
-month-old search. On 2026-12-06 we re-checked 15 of the closest systems, listed with their sources and access dates in the matrix and
-the claim ledger [Matrix, section 7; Claims, "Re-check, 2026-12-06", RC-001 to RC-015]. For nine, the capabilities were re-read from
-a README, a documentation page or release notes: min-mcp, apifable, mcp-openapi-server, FastMCP, openapi-spec-rag, API Ingest,
-LlamaIndex's JSONNodeParser, LangChain's recursive JSON splitter (release notes only, which name no change to it) and the Cloudflare
-API MCP. For the other six only a release record or package-index entry was read, and the capabilities are those of the
-2026-11-07 rows: awslabs.openapi-mcp-server, libopenapi, dataknobs-xization, LlamaIndex's OpenAPIToolSpec, openapi-haystack and
-Speakeasy Gram, whose documentation page returned 404 and whose README says nothing about OpenAPI.
+The survey stated a gap: no library or product combines retrieval by path, by enum value and by natural language with bounded reference expansion [Survey abstract; §7.3]. A claim of that form dates fast. On 2026-12-06 we re-checked 15 of the closest systems, listed with their sources and access dates in the matrix and the claim ledger [Matrix, section 7; Claims, "Re-check, 2026-12-06", RC-001 to RC-015]. For nine, the capabilities were re-read from a README, a documentation page or release notes: min-mcp, apifable, mcp-openapi-server, FastMCP, openapi-spec-rag, API Ingest, LlamaIndex's JSONNodeParser, LangChain's recursive JSON splitter (release notes only, which name no change to it) and the Cloudflare API MCP. For the other six only a release record or package-index entry was read, and the capabilities are those of the 2026-11-07 rows: awslabs.openapi-mcp-server, libopenapi, dataknobs-xization, LlamaIndex's OpenAPIToolSpec, openapi-haystack and Speakeasy Gram, whose documentation page returned 404 and whose README says nothing about OpenAPI.
 
-The result is that none of the 15 is stated, in the pages read, to combine the four. The nearest are apifable, which offers a lookup
-by method and path, keyword search and internal reference resolution but no enum filter and no stated bound, and min-mcp, which
-offers BM25 search, projection of a response by path and, in the 2026-11-07 code read, budgeted reference expansion, with no enum
-filter [Matrix, section 7; Claims, RC-002; RC-003]. The reads were README-level, made through a page-summary tool, and "not
-stated" is not "absent"; no system was run and no baseline of any of them is made, because the primary claim is empirical and does
-not depend on one. The gap claim is therefore not withdrawn, and it is dated 2026-11-07 as a search result and 2026-12-06 as a
-re-check. If a later search finds a system that does combine the four, this report names it, and the primary claim stands.
+None of the 15 is stated, in the pages read, to combine the four. The nearest are apifable, which offers a lookup by method and path, keyword search and internal reference resolution but no enum filter and no stated bound, and min-mcp, which offers BM25 search, projection of a response by path and, in the 2026-11-07 code read, budgeted reference expansion, with no enum filter [Matrix, section 7; Claims, RC-002; RC-003]. The reads were README-level, made through a page-summary tool, and "not stated" is not "absent". No system was run, and no baseline of any of them is made, because the primary claim is empirical and does not depend on one. The gap claim is therefore not withdrawn. It is dated 2026-11-07 as a search result and 2026-12-06 as a re-check. If a later search finds a system that does combine the four, this report names it, and the primary claim stands.
 
 ## 4. The system as built
 
-The product is the `jsonrag` package, version 0.1.0, a first public release whose interfaces may still change [README, "Status and
-contributions"]. This section says what the experiments' outcomes carried into it and what they did not; the limitations of
-section 9 are mostly about how the shipped defaults differ from what was measured.
+The product is the `jsonrag` package, version 0.1.0 at the time of writing, a first public release whose interfaces may still change [README, "Status and contributions"]. This section says what the experiments' outcomes carried into it and what they did not. The limitations of section 9 are mostly about how the shipped defaults differ from what was measured. [USAGE](../../USAGE.md) and [ARCHITECTURE](../../ARCHITECTURE.md) hold the interfaces and the module map.
 
 ### 4.1 One retriever class per format
 
-A retriever class is bound to one metaschema and one adapter at codegen, and a document that is not an instance of its metaschema
-is refused. Three OpenAPI classes ship (3.0, 3.1 and Swagger 2.0), and four more for Postman 2.1, CycloneDX 1.5, SARIF 2.1.0 and
-Kubernetes CRD v1 [README, "What it reads"; USAGE, "The Python surface"]. An adapter is a mapping, a data file that names the unit
-types and the primary unit type (the operation for OpenAPI), the view recipes, the inherited context, the card, the filter keys
-and the leaf classes, plus the methods that read it. Nothing outside an adapter holds family-specific rules [Glossary, "Adapter";
-"Mapping"]. The product holds no chat-model client, and its remote embedder is private to it: the evaluation package, which depends on the
-product and is never shipped inside it, owns the client factory that constructs every remote client, and the spend control
-[USAGE, "Install"; ARCHITECTURE, "What this repo is"; "Codemap"].
+A retriever class is bound to one metaschema and one adapter at codegen, and a document that is not an instance of its metaschema is refused. Three OpenAPI classes ship (3.0, 3.1 and Swagger 2.0), and four more for Postman 2.1, CycloneDX 1.5, SARIF 2.1.0 and Kubernetes CRD v1 [README, "What it reads"; USAGE, "The Python surface"]. An adapter is a mapping, a data file that names the unit types and the primary unit type (the operation for OpenAPI), the view recipes, the inherited context, the card, the filter keys and the leaf classes, plus the methods that read it. Nothing outside an adapter holds family-specific rules [Glossary, "Adapter"; "Mapping"]. The product holds no chat-model client, and its remote embedder is private to it. The evaluation package depends on the product and is never shipped inside it. It owns the client factory that constructs every remote client, and the spend control [USAGE, "Install"; ARCHITECTURE, "What this repo is"; "Codemap"].
 
 ### 4.2 The build
 
-A retriever is built once, at start-up. The document is parsed (YAML 1.2 with positions kept, under byte, depth, alias and unit
-caps), validated against the metaschema, and coerced: a coercible error, such as the string "false" where a boolean belongs, is
-repaired and recorded as a diagnostic, and any other error refuses the document and lists each fault with the fix it proposes
-[USAGE, "The Python surface"; Glossary, "Coercible error"; "Fix"]. The adapter then forms the unit graph: unit records, each
-identified by the document and an RFC 6901 pointer into the original document (never into a converted copy), each scalar leaf
-classed as filterable, natural-language text, other value or reference, and typed edges for references. A reference cycle
-is flagged on its edges as `required_only`, `array` or `polymorphic` [Glossary, "Unit"; "Leaf class"; ARCHITECTURE, "Codemap";
-src/jsonrag/contracts.py, `CycleFlag`].
+A retriever is built once, at start-up. The document is parsed (YAML 1.2 with positions kept, under byte, depth, alias and unit caps), validated against the metaschema, and coerced. A coercible error, such as the string "false" where a boolean belongs, is repaired and recorded as a diagnostic. Any other error refuses the document and lists each fault with the fix it proposes [USAGE, "The Python surface"; Glossary, "Coercible error"; "Fix"]. The adapter then forms the unit graph: unit records, each identified by the document and an RFC 6901 pointer into the original document (never into a converted copy), each scalar leaf classed as filterable, natural-language text, other value or reference, and typed edges for references. A reference cycle is flagged on its edges as `required_only`, `array` or `polymorphic` [Glossary, "Unit"; "Leaf class"; ARCHITECTURE, "Codemap"; src/jsonrag/contracts.py, `CycleFlag`].
 
-The build writes a document card (title, version, servers, authentication schemes, the operation count and the tags with their
-counts, at most 800 tokens), renders every primary unit by default, writes each primary unit's view texts from the mapping's
-recipes, embeds them and indexes them in a BM25 index with an identifier-aware tokenizer [ARCHITECTURE, "Codemap"; Glossary, "Spec
-card"]. The view strings are those P1 embedded, so cached vectors keep matching [P1 page]. A saved build keeps all of this in one
-zip of plain parts, with no pickle, so a load runs no code from the file [USAGE, "Saved build"].
+The build writes a document card (title, version, servers, authentication schemes, the operation count and the tags with their counts, at most 800 tokens), renders every primary unit by default, writes each primary unit's view texts from the mapping's recipes, embeds them and indexes them in a BM25 index with an identifier-aware tokenizer [ARCHITECTURE, "Codemap"; Glossary, "Spec card"]. The view strings are those P1 embedded, so cached vectors keep matching [P1 page]. A saved build keeps all of this in one zip of plain parts, with no pickle, so a load runs no code from the file [USAGE, "Saved build"].
 
 ### 4.3 Default matching
 
-A query with no tools is answered by default matching. The embedding model is BAAI/bge-base-en-v1.5, run locally on the CPU at a
-pinned revision. A unit's dense score is its best view's cosine, and the default ranking is hybrid: weighted reciprocal rank
-fusion of the dense order and the BM25 order, 0.75 over (60 plus the dense rank) plus 0.25 over (60 plus the BM25 rank), where a
-list gives a unit a term only when it scores it [Glossary, "Weighted reciprocal rank fusion"; ARCHITECTURE, "Codemap"; Bench]. A
-`ranking="dense"` argument selects dense ranking alone [USAGE, "The Python surface"]. `retrieve` takes a query, a budget and the
-unit types to rank, and nothing else, so there is no query planner and no filter applied before ranking: the filter was measured
-as a factor in P1 and dropped from the MVP by the Gate 2 ruling of 2026-11-19 (section 6.4; [P1 page; USAGE]).
+A query with no tools is answered by default matching. The embedding model is BAAI/bge-base-en-v1.5, run locally on the CPU at a pinned revision. A unit's dense score is its best view's cosine. The default ranking is hybrid: weighted reciprocal rank fusion of the dense order and the BM25 order, 0.75 over (60 plus the dense rank) plus 0.25 over (60 plus the BM25 rank), where a list gives a unit a term only when it scores it [Glossary, "Weighted reciprocal rank fusion"; ARCHITECTURE, "Codemap"; Bench]. A `ranking="dense"` argument selects dense ranking alone [USAGE, "The Python surface"]. `retrieve` takes a query, a budget and the unit types to rank, and nothing else. There is no query planner and no filter applied before ranking: the filter was measured as a factor in P1 and dropped from the MVP by the Gate 2 ruling of 2026-11-19 (section 6.4; [P1 page; USAGE]).
 
-The Context assembles the top 10 units under a token budget. Up to 100 primary units the list is divided rank-greedy (results in
-rank order, each up to the per-result budget, until the budget is spent, the rest as one-line stubs); above 100 it is divided
-equally; a unit larger than a per-result cap of 4,000 tokens is written as a pruned tree [ARCHITECTURE, "Codemap"; Glossary, "List
-budget"; "Share"]. A unit is written in unquoted notation with each reference inlined in full and a revisit marked `$seen`, or
-`$circular` on a cycle, which is the policy and the serialisation P2's Gate 2 ruling chose [P2 page]. Section 6.6 gives the
-evidence for it, and it also says what that ruling left untested.
+The Context assembles the top 10 units under a token budget. Up to 100 primary units the list is divided rank-greedy (results in rank order, each up to the per-result budget, until the budget is spent, the rest as one-line stubs), and above 100 it is divided equally. A unit larger than a per-result cap of 4,000 tokens is written as a pruned tree [ARCHITECTURE, "Codemap"; Glossary, "List budget"; "Share"]. A unit is written in unquoted notation with each reference inlined in full and a revisit marked `$seen`, or `$circular` on a cycle. That is the policy and the serialisation P2's Gate 2 ruling chose [P2 page]. Section 6.6 gives the evidence and says what that ruling left untested.
 
 ### 4.4 Direct search and tools
 
-When default matching is off, or the need is unrelated to the query, a caller or an agent uses direct search: keyword, JSONPath and
-typed-value search over the keys and values of the document at any depth, with `aggregate` (counts, sums, averages and percentiles
-by group), `list_values`, `search_options` and the links a mapping declares. A hit is a pruned tree: the enclosing unit's root down
-to each match, siblings elided with a count and references as inline stubs. JSONPath runs over a lazy view that is transparent to
-references, under a 2,000,000-node limit [ARCHITECTURE, "Codemap"; Glossary, "Direct search"; "Pruned tree"].
+When default matching is off, or the need is unrelated to the query, a caller or an agent uses direct search: keyword, JSONPath and typed-value search over the keys and values of the document at any depth, with `aggregate` (counts, sums, averages and percentiles by group), `list_values`, `search_options` and the links a mapping declares. A hit is a pruned tree: the enclosing unit's root down to each match, siblings elided with a count and references as inline stubs. JSONPath runs over a lazy view that is transparent to references, under a 2,000,000-node limit [ARCHITECTURE, "Codemap"; Glossary, "Direct search"; "Pruned tree"].
 
-The tools a model sees are tool specs, which are framework-neutral. Two sets exist. The measured set is the four tools P3 ran;
-the schema set (search, aggregate, get, expand, list_values and search_options) inlines an enum into its JSON Schema only for a
-field with at most 20 distinct values and leaves the rest to `list_values` [Glossary, "Tool spec"; ARCHITECTURE, "Codemap"]. The
-agent experiment measured the measured set only, and the generalization tests ask their questions through `search`, `aggregate`
-and `list_values` (section 7) [Glossary, "Tool spec"; P3 page; README, "What it reads"].
+The tools a model sees are tool specs, which are framework-neutral. Two sets exist. The measured set is the four tools P3 ran. The schema set (search, aggregate, get, expand, list_values and search_options) inlines an enum into its JSON Schema only for a field with at most 20 distinct values, and leaves the rest to `list_values` [Glossary, "Tool spec"; ARCHITECTURE, "Codemap"]. The agent experiment measured the measured set only, and the generalization tests ask their questions through `search`, `aggregate` and `list_values` (section 7) [Glossary, "Tool spec"; P3 page; README, "What it reads"].
 
 ### 4.5 Surfaces
 
-The Python API returns a `Context` from `retrieve`. The LangChain integration, `RetrieverMiddleware`, replaces the latest human
-message for each model call with the Context, a blank line and the task, adds a short hint to the system prompt, answers at most
-15 tool calls per user turn, and reads a final reply with the repair parser when the caller names a reply key. Its default preset
-is `hybrid` (the Context plus the measured tools); `implicit` gives the Context only [USAGE, "The LangChain integration"]. An MCP
-server serves one retriever to an MCP client over stdio, offering `retrieve` and the measured tools [USAGE, "The MCP server"]. An
-integration reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and the card, and names no tool, argument or
-unit type itself [ARCHITECTURE, "Invariants"].
+The Python API returns a `Context` from `retrieve`. The LangChain integration, `RetrieverMiddleware`, replaces the latest human message for each model call with the Context, a blank line and the task, adds a short hint to the system prompt, answers at most 15 tool calls per user turn, and reads a final reply with the repair parser when the caller names a reply key. Its default preset is `hybrid` (the Context plus the measured tools), and `implicit` gives the Context only [USAGE, "The LangChain integration"]. An MCP server serves one retriever to an MCP client over stdio, offering `retrieve` and the measured tools [USAGE, "The MCP server"]. An integration reaches a retriever only through `retrieve`, `tool_specs`, `call_tool` and the card, and names no tool, argument or unit type itself [ARCHITECTURE, "Invariants"].
 
 ### 4.6 Scale
 
-The scale benchmark builds and queries the two largest descriptions of W-BIG by file size, github_api (14,206,638 bytes, 1,272
-operations) and stripe (8,317,513 bytes, 612 operations) [Lock, `bytes`; Corpus, "w-big"], each in a process of its own with
-bge-base on the CPU. The figures below were re-measured on 2026-12-06 at code head 5c69ee226ef18ac5636c79f86cc6869ec5a57787; the
-run took 1,633 s and every budget passed [Measurements, "The runs"; "Scale benchmark"]. A cold build, which embeds every view, took
-798.2 s for github_api (3,816 view texts) and 330.5 s for stripe (1,836 view texts), against budgets of at most 15 minutes. A warm
-build, with the vectors cached, took 22.1 s and 75.9 s, against at most 3 minutes. The p95 of ranking alone was 169 ms and 161 ms,
-against at most 250 ms; the p95 of `retrieve` with a cold memo was 216 ms and 298 ms, against at most 1 s. Peak memory was 2.82 GB
-and 2.66 GB, against at most 3 GB. A saved build, measured in the same run, loaded in 2.2 s and 1.7 s against a 5 s target, from
-files of 191.7 MB and 123.4 MB [Measurements, "Scale benchmark"]. Each figure is one run. The usage documentation therefore says to
-build once and save [USAGE]. The earlier report of 2026-12-02 (code head a05d578) keeps its own run [Bench].
+The scale benchmark builds and queries the two largest descriptions of W-BIG by file size, github_api (14,206,638 bytes, 1,272 operations) and stripe (8,317,513 bytes, 612 operations) [Lock, `bytes`; Corpus, "w-big"]. Each runs in a process of its own with bge-base on the CPU. The figures were re-measured on 2026-12-06 at code head 5c69ee226ef18ac5636c79f86cc6869ec5a57787. The run took 1,633 s and every budget passed [Measurements, "The runs"; "Scale benchmark"]:
 
-The recall parity file, which holds default matching to recall@10 within 0.5 points of twelve recorded figures, passed all 12 cases
-in the same re-measurement, and the SBOM, SARIF and CRD real-data tests passed all 41 [Measurements, "Recall parity"; "SBOM, SARIF
-and CRD real-data tests"].
+| budget | limit | github_api | stripe |
+|---|---|---|---|
+| cold build, which embeds every view (3,816 and 1,836 view texts) | at most 15 minutes | 798.2 s | 330.5 s |
+| warm build, vectors cached | at most 3 minutes | 22.1 s | 75.9 s |
+| ranking p95 | at most 250 ms | 169 ms | 161 ms |
+| `retrieve` p95, cold memo | at most 1 s | 216 ms | 298 ms |
+| peak memory | at most 3 GB | 2.82 GB | 2.66 GB |
+| saved build load | 5 s target | 2.2 s (file 191.7 MB) | 1.7 s (file 123.4 MB) |
 
-The benchmark is the only measurement of the system here that is not an experiment. It measures cost, and its only quality figures
-are six W-SOC recalls set beside their recorded values, which the re-measurement reproduced [Measurements, "Scale benchmark"], so
-nothing in it bears on the primary claim.
+Each figure is one run, and the usage documentation therefore says to build once and save [USAGE]. The earlier report of 2026-12-02 (code head a05d578) keeps its own run [Bench]. The recall parity file, which holds default matching to recall@10 within 0.5 points of twelve recorded figures, passed all 12 cases in the same re-measurement, and the SBOM, SARIF and CRD real-data tests passed all 41 [Measurements, "Recall parity"; "SBOM, SARIF and CRD real-data tests"].
+
+The benchmark is the only measurement of the system here that is not an experiment. It measures cost, and its only quality figures are six W-SOC recalls set beside their recorded values, which the re-measurement reproduced [Measurements, "Scale benchmark"]. Nothing in it bears on the primary claim.
 
 ### 4.7 What the system is, against what was measured
 
-The shipped default differs from every configuration an agent experiment ran: P3 used text-embedding-3-large vectors, its own
-tool-call loop and an analysis limit of 8 calls; the product runs bge-base locally with hybrid ranking and a limit of 15 calls, in
-LangChain [README, "One measured result"]. No end-to-end score of what ships is quoted (limitation 1), which is why section 6.7
-reports P3's scores as P3's.
+The shipped default differs from every configuration an agent experiment ran. P3 used text-embedding-3-large vectors, its own tool-call loop, an analysis limit of 8 calls and a hint worded for "the API" and "operations". The product runs bge-base locally with hybrid ranking and a limit of 15 calls, in LangChain, with a hint that says "the document" and "parts" [README, "One measured result"]. No end-to-end score of what ships is quoted (limitation 1), which is why section 6.7 reports P3's scores as P3's.
 
 ## 5. Method: the workloads, pre-registered rules and gates, and screen-then-converge
 
 ### 5.1 Pre-registration and the two gates
 
-Each experiment began as a card: a written question, the arms, what is held fixed, what is measured, the hypothesis, the decision
-rule, the spend cap and the out-of-bounds list [Plan, section 6]. The card was approved by the user before anything ran (Gate 1).
-The run that followed was a recorded run: it starts from a clean tree at a commit reachable from the integration branch, and its
-manifest names that commit [Glossary, "Recorded run"]. A scratch run, which may start from any tree, writes no results and no
-verdict. The run then wrote a verdict that reports what the rule chose, and the user decided what to carry (Gate 2) [P3 verdict,
-header; Plan, intro]. The experiment record is never edited afterwards, and the three phase 0 records and the P1 follow-up carry
-a sha256 list of the files they name [Experiments page index].
+Each experiment began as a card: a written question, the arms, what is held fixed, what is measured, the hypothesis, the decision rule, the spend cap and the out-of-bounds list [Plan, section 6]. The user approved the card before anything ran (Gate 1). The run that followed was a recorded run: it starts from a clean tree at a commit reachable from the integration branch, and its manifest names that commit [Glossary, "Recorded run"]. A scratch run, which may start from any tree, writes no results and no verdict. The run then wrote a verdict that reports what the rule chose, and the user decided what to carry (Gate 2) [P3 verdict, header; Plan, intro]. The experiment record is never edited afterwards, and the three phase 0 records and the P1 follow-up carry a sha256 list of the files they name [Experiments page index].
 
-This is the discipline that makes a negative result worth reporting: a rule written before the data cannot be tuned to the data.
-The plan that holds the cards is frozen
-as the pre-registered plan, with a status header and one status line per card and no other change [Plan, status header].
+A rule written before the data cannot be tuned to the data, which is what makes a negative result worth reporting. The plan that holds the cards is frozen as the pre-registered plan, with a status header and one status line per card and no other change [Plan, status header].
 
-Pre-registration was not perfect, and two departures matter to what follows. P3's repair parser and two grader fixes were written
-after its results were seen, so only the strict reading of a reply was the pre-registered rule [F9; README, "One measured
-result"]. And P1's analysis could not estimate the pre-registered formula as written, because the grid never runs the default BM25
-tokenizer with the filter on; each contrast is computed where it is estimable, and the verdict says so [P1 verdict, "Fit
-procedure"]. Both are limitations in section 9.
+Pre-registration was not perfect, and two departures matter to what follows. P3's repair parser and two grader fixes were written after its results were seen, so only the strict reading of a reply was the pre-registered rule [F9; README, "One measured result"]. And P1's analysis could not estimate the pre-registered formula as written, because the grid never runs the default BM25 tokenizer with the filter on. Each contrast is computed where it is estimable, and the verdict says so [P1 verdict, "Fit procedure"]. Both are limitations in section 9.
 
 ### 5.2 Statistics
 
-Retrieval is deterministic, so its only noise is the sampling of queries. Effects are paired differences with 95% bootstrap
-intervals over queries, on recall@10; where a model fits several factors at once (P1), average marginal effects come from two
-mixed-effects models, A and B, with a stated seed and margin of 0.03 [Plan, section 3; P1 verdict, "Analysis"]. A margin of 3
-points of recall or task success defines an inert effect: one that sits inside it [FINDINGS, preamble; Plan, section 3]. For the
-LLM-bound experiments, a cell is compared with an anchor, paired by task; a difference is clearly worse or clearly better when it
-exceeds the margin and its Holm-corrected sign-flip test gives p below 0.05, equivalent when its whole 95% interval lies within the
-margin, and otherwise unresolved [Glossary, "Anchor"; "Clearly worse"; "Clearly better"; "Equivalent"; "Unresolved"]. An A/A floor,
-the anchor sent twice, measures the noise of the model calls [P2 page; P3 verdict, "A/A floor"]. Results are reported per query
-style and per workload, never only pooled [Plan, section 4].
+Retrieval is deterministic, so its only noise is the sampling of queries. Effects are paired differences with 95% bootstrap intervals over queries, on recall@10. Where a model fits several factors at once (P1), average marginal effects come from two mixed-effects models, A and B, with a stated seed and margin of 0.03 [Plan, section 3; P1 verdict, "Analysis"]. A margin of 3 points of recall or task success defines an inert effect, one that sits inside it [FINDINGS, preamble; Plan, section 3]. For the LLM-bound experiments, a cell is compared with an anchor, paired by task. A difference is clearly worse or clearly better when it exceeds the margin and its Holm-corrected sign-flip test gives p below 0.05, equivalent when its whole 95% interval lies within the margin, and otherwise unresolved [Glossary, "Anchor"; "Clearly worse"; "Clearly better"; "Equivalent"; "Unresolved"]. An A/A floor, the anchor sent twice, measures the noise of the model calls [P2 page; P3 verdict, "A/A floor"]. Results are reported per query style and per workload, never only pooled [Plan, section 4].
 
 ### 5.3 Screen, then converge
 
-The first plan ran each question alone and passed its winner to the next, a one-factor-at-a-time chain. That finds the best design
-only if the factors do not interact, and four interactions were plausible at first order: unit by embedding model, embedded text by
-retriever, reference policy by serialisation by model, and injection mode by model [Plan, section 1.1]. Crossing everything gives
-tens of thousands of cells, most of them bound to paid model calls [Plan, section 1.2]. The plan became divergent-then-convergent
-under one rule: run a measurement only when its outcome could change a decision, and stop widening a dimension when its next level
-could not [Plan, section 1.3].
+The first plan ran each question alone and passed its winner to the next, a one-factor-at-a-time chain. That finds the best design only if the factors do not interact, and four interactions were plausible at first order: unit by embedding model, embedded text by retriever, reference policy by serialisation by model, and injection mode by model [Plan, section 1.1]. Crossing everything gives tens of thousands of cells, most of them bound to paid model calls [Plan, section 1.2]. The plan became divergent-then-convergent under one rule: run a measurement only when its outcome could change a decision, and stop widening a dimension when its next level could not [Plan, section 1.3].
 
-In practice: environment factors that the design does not choose (the embedding model, the language model) were screened first, in
-phase 0, by asking whether they change the ranking of contrasting design choices, not whether they change absolute scores. Where
-cells are cheap and need no model call (phase 1, retrieval) the design factors were crossed and their main effects and two-way
-interactions estimated. Where cells are expensive (phases 2 and 3) the cells were pruned first on free token measurements and the
-model calls were spent on the survivors. At most two configurations were carried out of each phase, and a decision was confirmed on
-workloads written by other authors [Plan, section 1.3]. Questions that cannot plausibly interact with quality were left to last.
+In practice, environment factors that the design does not choose (the embedding model, the language model) were screened first, in phase 0. The screen asked whether they change the ranking of contrasting design choices, not whether they change absolute scores. Where cells are cheap and need no model call (phase 1, retrieval), the design factors were crossed and their main effects and two-way interactions estimated. Where cells are expensive (phases 2 and 3), the cells were pruned first on free token measurements and the model calls were spent on the survivors. At most two configurations were carried out of each phase, and a decision was confirmed on workloads written by other authors [Plan, section 1.3]. Questions that cannot plausibly interact with quality were left to last.
 
 ### 5.4 The workloads
 
-The corpus is not stored in git: the repository holds its tooling, a lock file with the URL and hash of every source file, and the
-annotations written for this work (queries, gold labels, fixtures) [Corpus, "Reproduce"; "Layout"]. Five workloads were used
-[Corpus, "Summary"]:
+The corpus is not stored in git. The repository holds its tooling, a lock file with the URL and hash of every source file, and the annotations written for this work (queries, gold labels, fixtures) [Corpus, "Reproduce"; "Layout"]. Five workloads were used [Corpus, "Summary"]:
 
 | workload | what it is | documents | operations | queries |
 |---|---|---|---|---|
@@ -333,26 +183,13 @@ annotations written for this work (queries, gold labels, fixtures) [Corpus, "Rep
 | W-BIG | Stripe, GitHub and Kubernetes | 3 | 3,056 | 380 (198 llm, 182 human) |
 | W-PM | Postman collections | 20 | 1,762 requests | 200 (100 llm, 100 human) |
 
-W-GURU tunes: its 600 queries on documents of more than 10 operations form the P1 decision set. W-REST and W-SOC, written by other
-authors, confirm. W-BIG is a scale stratum and was never decisive for retrieval; its 300 first queries are three sets of 100 and
-its 80 later queries are the agent tasks [Plan, section 4; Corpus, "w-big"].
+W-GURU tunes: its 600 queries on documents of more than 10 operations form the P1 decision set. W-REST and W-SOC, written by other authors, confirm. W-BIG is a scale stratum and was never decisive for retrieval. Its 300 first queries are three sets of 100, and its 80 later queries are the agent tasks [Plan, section 4; Corpus, "w-big"]. Appendix B gives the pins and licences.
 
-Three properties of the queries bear on every number. First, the queries of W-GURU, W-BIG and W-PM were written by a language model
-(Claude) with the targets drawn by a seeded random choice before any text was written; in W-GURU half of the 2026-11-11 expansion
-went to a second author (Qwen3 235B); no query was validated by a person [Corpus, "How the queries were authored"]. Second, the
-`human` style is LLM-authored in a persona that avoids the specification's vocabulary, and it must not be described as written by
-people: the mean share of a query's content words found in the gold operation's path, operationId or summary is 0.11 for it, 0.45 for
-llm-style, and 0.35 and 0.39 for the externally written W-REST and W-SOC [Plan, section 4, "Notes that bear on validity";
-Corpus, "Query schema"]. Third, retrieval is reported per style because the two styles bracket the external benchmarks.
+Three properties of the queries bear on every number. First, a language model (Claude) wrote the queries of W-GURU, W-BIG and W-PM, with the targets drawn by a seeded random choice before any text was written. In W-GURU half of the 2026-11-11 expansion went to a second author (Qwen3 235B). No person validated a query [Corpus, "How the queries were authored"]. Second, the `human` style is LLM-authored in a persona that avoids the specification's vocabulary, and it must not be described as written by people. The mean share of a query's content words found in the gold operation's path, operationId or summary is 0.11 for it, 0.45 for llm-style, and 0.35 and 0.39 for the externally written W-REST and W-SOC [Plan, section 4, "Notes that bear on validity"; Corpus, "Query schema"]. Third, retrieval is reported per style because the two styles bracket the external benchmarks.
 
 ### 5.5 Invariants held across cards
 
-Tokens are counted in o200k_base, with each model's own counter reported as well. Vector search is exact (brute force), so no
-approximate-search noise enters a quality result. Language-model calls use temperature 0, pinned model versions and a response cache
-keyed by model version and input hash. Deterministic graders only: a schema validator for requests, exact match for identifiers and
-pointers. Every paid call's cost is logged, and each card states a hard cap at which the run stops [Plan, section 3]. Data that may
-not leave the machine (Spotify, TMDB and the Twitter API v2 collection) goes only to this machine, to Groq, or to OpenRouter with
-data collection denied [Plan, section 3; ARCHITECTURE, "Invariants"].
+Tokens are counted in o200k_base, with each model's own counter reported as well. Vector search is exact (brute force), so no approximate-search noise enters a quality result. Language-model calls use temperature 0, pinned model versions and a response cache keyed by model version and input hash. Only deterministic graders are used: a schema validator for requests, exact match for identifiers and pointers. Every paid call's cost is logged, and each card states a hard cap at which the run stops [Plan, section 3]. Data that may not leave the machine (Spotify, TMDB and the Twitter API v2 collection) goes only to this machine, to Groq, or to OpenRouter with data collection denied [Plan, section 3; ARCHITECTURE, "Invariants"].
 
 ## 6. Experiments
 
@@ -410,9 +247,9 @@ The rule carried `operation.terse.long.hybrid.off` (0.877) and `operation.multi-
 | breadcrumb | long against none | -0.0052 | [-0.0092, -0.0012] | yes |
 | filter | on against off | -0.0592 | [-0.0725, -0.0458] | no |
 
-In model B the filter's effect is -0.0435, hybrid against dense -0.0015 and the breadcrumb +0.0002 [P1 verdict, same table]. The operation unit matters. BM25 alone loses to dense, by less with the identifier-aware tokenizer, and fusing the two adds nothing over dense. The breadcrumb is inert and the filter costs recall. The unit effect of +13.3 points (the table's +0.1328) is the W-GURU figure of the claim; leaf units are 9.8 points below the baseline.
+In model B the filter's effect is -0.0435, hybrid against dense -0.0015 and the breadcrumb +0.02 points [P1 verdict, same table]. The operation unit matters. BM25 alone loses to dense, by less with the identifier-aware tokenizer, and fusing the two adds nothing over dense. The breadcrumb is inert and the filter costs recall. The unit effect of +13.3 points (the table's +0.1328) is the W-GURU figure of the claim; leaf units are 9.8 points below the baseline.
 
-Both carried cells beat or tied the baseline and the plain operation cell on W-REST and W-SOC [P1 page]. On W-REST the lead with a long breadcrumb scores 0.594 against 0.661 without one, so the breadcrumb is kept only in the BM25 text [P1 verdict, "Breadcrumb fallback"; F4]. The filtered cells lost a gold operation in 7.3 to 8.8% of queries against the 2% line [P1 page; F5]. On W-BIG, reported and never decisive, the multi-view cell scores 0.652 and recursive-json 0.548, the +10.4 points of the claim [P1 verdict, "Not decisive"]. The W-GURU and W-BIG figures come from different cells and query sets and are not pooled.
+Both carried cells beat or tied the baseline and the plain operation cell on W-REST and W-SOC [P1 page]. On W-REST the lead with a long breadcrumb scores 0.594 against 0.661 without one, so the breadcrumb is kept only in the BM25 text [P1 verdict, "Breadcrumb fallback"; F4]. The filtered cells lost a gold operation in 7.3 to 8.8% of queries against the 2% line [P1 page; F5]. On W-BIG, reported and never decisive, the multi-view cell scores 0.652 and recursive-json 0.548, a difference of 0.104, the +10.4 points of the claim [P1 verdict, "Not decisive"]. The W-GURU and W-BIG figures come from different cells and query sets and are not pooled.
 
 Under text-embedding-3-large the lead lost to `operation.full.none.dense.off` on W-GURU, 0.917 against 0.962, while the second cell held at 0.965 [P1 verdict, "Embedding re-check"]. The best embedded text depends on the embedding model [F6]. The Gate 2 ruling of 2026-11-19 kept the decision rule's order, dropped the filter from the MVP and sent the embedded-text factor to a second model [P1 verdict supplement, "Gate 2 ruling"]. The operation became the unit of the product for OpenAPI [P1 page].
 
@@ -495,7 +332,7 @@ A retriever class for a new format needs a mapping. The derive command writes a 
 
 The test took the 200 queries of W-PM over its 20 collections, each ranked over its own collection, and scored recall@10 with the local embedder bge-base-en-v1.5 at no cost. The reference was a hand-made mapping. The other arm was the mapping derived from the 18 collections the metaschema accepts, scored as written, with no hand edit. The rule was fixed in the harness before any arm ran: the derived mapping passes when its recall@10 is no more than 3 points below the reference [Transfer, "Postman"].
 
-On hybrid ranking the derived mapping scored 0.9125 against the reference's 0.9175, a difference of -0.50 points with a paired bootstrap interval of -3.00 to +1.50. On dense ranking it scored 0.9175 against 0.9275, -1.00 point [Transfer, "Postman"]. It passes on the point difference. The low end of the hybrid interval sits on the margin, so the interval does not clear it, and the transfer report says that a reader who wants it to would not call this a clear pass. The transfer report's screens ran on 2026-12-04 on source byte-identical to its frozen rule head, 8d5320d. The screen was run again on 2026-12-06 at code head 5c69ee226ef18ac5636c79f86cc6869ec5a57787, from an empty vector cache. Every figure above, the dense figures and the breadcrumb and short-view comparisons equal the earlier figures [Measurements, "Postman transfer screen"].
+On hybrid ranking the derived mapping scored 0.9125 against the reference's 0.9175, a difference of -0.50 points with a paired bootstrap interval of -3.00 to +1.50. On dense ranking it scored 0.9175 against 0.9275, -1.00 point [Transfer, "Postman"]. It passes on the point difference. The low end of the hybrid interval sits on the margin, so the interval does not clear it, and the transfer report says that a reader who wants it to would not call this a clear pass. The transfer report's screens ran on 2026-12-04 on source byte-identical to its frozen rule head, 8d5320d. The screen was run again on 2026-12-06 at code head 5c69ee226ef18ac5636c79f86cc6869ec5a57787, from an empty vector cache, and every figure above and the breadcrumb and short-view comparisons equal the earlier ones [Measurements, "Postman transfer screen"].
 
 The label matters. This is a result on a format derive was tuned on [ADAPTERS, "The unit rule, in short"]. The transfer report's own wording calls Postman a format derive "was not tuned on" [Transfer, introduction]. The adapter guide is the more specific source and this report follows it. A derived mapping that matches a hand mapping on the format it was tuned on shows that the derivation does not lose much against careful hand work there. It does not show transfer.
 
@@ -531,20 +368,18 @@ Two qualifications apply. Each entry has a stated scope, and the scopes are narr
 
 ### 8.2 The 2026-11-07 design against the outcome
 
-The survey's reference design [Survey §11] had a list of elements. Each is listed below with what measurement or the build did to
-it: kept, changed, dropped, or never measured. "Never measured" means no experiment of the plan tested it, whether or not the
-product has it; the plan's questions are the check [Plan, section 1.4], and three of its cards never ran [Plan, status lines].
+The survey's reference design [Survey §11] had a list of elements. Each is listed below with what measurement or the build did to it: kept, changed, dropped, or never measured. "Never measured" means no experiment of the plan tested it, whether or not the product has it. The plan's questions are the check [Plan, section 1.4], and three of its cards never ran [Plan, status lines].
 
 | element of the 2026-11-07 design | outcome | what happened, and the source |
 |---|---|---|
-| Endpoint-level units, not token windows (§11, Table 13) | kept | The operation is the primary unit of the product; +13.3 over recursive-json, windows inert [F2; P1 page] |
+| Endpoint-level units, not token windows (§11, Table 13) | kept | The operation is the product's primary unit; +13.3 over recursive-json, windows inert [F2; P1 page] |
 | Several embedding views per unit; unit score is the best view (§11.3) | kept | The multi-view dense cell took the lead under a second embedding model [P1f page; F6] |
 | Summaries first, bodies on demand (Table 13) | changed | The card still opens the Context [ARCHITECTURE, "Codemap"]; bodies on demand as the agent's only access lost [F8] |
 | Declared field roles: filter, text, vector, nested (Table 13) | kept | Leaf classes F, T, V and R in each unit record [Glossary, "Leaf class"] |
 | Per-element units for arrays of objects (Table 13) | kept | Derive's unit rule picks objects that are members of a list or a map [ADAPTERS, "The unit rule, in short"] |
 | Split large nodes, merge small siblings (Table 13) | dropped | A unit over its cap is written as a pruned tree; never measured [ARCHITECTURE, "Codemap"] |
 | Typed one-pass extraction index with locations (Table 13) | kept | Unit graph with source positions and typed edges; never measured on its own [Glossary, "Unit graph"] |
-| Cycle classification: required, array, polymorphic (Table 13) | kept | Every cyclic edge carries `required_only`, `array` or `polymorphic` [src/jsonrag/contracts.py, `CycleFlag`] |
+| Cycle classification: required, array, polymorphic (Table 13) | kept | Every cyclic edge carries a cycle flag [src/jsonrag/contracts.py, `CycleFlag`] |
 | Budgeted reference expansion with `$circular` and `$omitted` (Table 13, §11.5) | changed | Inline in full with `$seen` and `$circular`; a 1,000-token budget lost accuracy at depth [P2 page] |
 | Resolver policy surface: circular modes, depth, callbacks (Table 13) | dropped | One fixed policy; the constructor has no reference-policy argument [USAGE, "The Python surface"] |
 | 2020-12 identifier semantics, no network (Table 13) | kept | Metaschemas load by `$id` or from a local file, never from the network [ARCHITECTURE, "Codemap"] |
@@ -560,11 +395,11 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | LLM-facing description extensions and Overlays (Table 13) | never measured | No card of the plan names it [Plan, section 1.4] |
 | OpenAPI Reference Object sibling rules by version (§11.2) | never measured | No card of the plan names it [Plan, section 1.4] |
 | Name-based connections: discriminator mapping, tags, security scheme names, Link `operationId` (§11.2) | dropped | A mapping's `links` write `name` edges, and the shipped OpenAPI mappings declare none [src/jsonrag/contracts.py, `Edge`; src/jsonrag/mappings/openapi_3_1.json] |
-| Path-level parameters and servers copied into each operation's effective context (§11.2) | kept | An operation carries the path item's parameters and servers, unless it overrides them [src/jsonrag/openapi.py, `list_inherited`; ADAPTERS, "The reference adapters"] |
+| Path-level parameters and servers copied into each operation's effective context (§11.2) | kept | An operation carries the path item's parameters and servers unless it overrides them [src/jsonrag/openapi.py, `list_inherited`; ADAPTERS, "The reference adapters"] |
 | 3.0 `nullable` and 3.1 type arrays mapped to one nullability flag (§11.2) | dropped | Nothing is converted between versions; each class is bound to one metaschema and keeps the document as given [ADAPTERS, "The idea"] |
 | Postman effective auth, per request, never secret values (§11.2) | kept | The mapping's `inherited_context` takes the nearest `auth` from the request, a folder or the collection [ADAPTERS, "The shipped mappings", Postman 2.1] |
 | Postman variable names with scopes, script chain as text and folder breadcrumb per request (§11.2) | never measured | The mapping writes none of them, and P4-postman-normalise never ran [ADAPTERS, "The shipped mappings", Postman 2.1; Plan, status line] |
-| Drop the duplicated `originalRequest` inside saved Postman responses (§11.2) | dropped | The shipped mapping lists places under `response.originalRequest` as it does for any other path [src/jsonrag/mappings/postman_2_1.json] |
+| Drop the duplicated `originalRequest` inside saved Postman responses (§11.2) | dropped | The shipped mapping lists places under `response.originalRequest` as for any other path [src/jsonrag/mappings/postman_2_1.json] |
 | Unit store (§11.3) | kept | Unit records and graph in memory, or in a saved build [USAGE, "Saved build"] |
 | Path index over pointers and path tokens (§11.3) | changed | A leaf table with pointer and Normalized Path, searched by JSONPath [ARCHITECTURE, "Codemap"] |
 | Value and enum index (§11.3) | changed | Filter keys with closed values in `search_options` and `list_values` [Glossary, "Search options"] |
@@ -615,12 +450,7 @@ product has it; the plan's questions are the check [Plan, section 1.4], and thre
 | Generic adapter that derives unit roots and leaf classes from a JSON Schema (§11.11) | changed | The derive command writes a mapping file from a metaschema and samples by fixed rules; tuned on seven formats, held out on one that failed [ADAPTERS, "The unit rule, in short"; Transfer, "Verdict per format"] |
 | Schema-less fallback: recursive splitter, path index and BM25 (§11.11) | dropped | A class is bound to one metaschema and refuses a document that is not its instance; the splitter exists only as the P1 baseline [ADAPTERS, "The idea"; P1 verdict] |
 
-The 77 rows count as kept 30, changed 18, dropped 17 and never measured 12 (computed by counting the outcome column of this table;
-no other file holds the count). The survey's statements that the records contradict are in the rows above: the filter-first planner, and stripping examples with a
-compact format. Its remark about its own method, that the run itself measured no design choice, described that run correctly [Survey §1.4]; the
-experiments of section 6 are what came after. What measurement did is easiest to see in the rows
-for the unit, the filter, the reference policy, the serialisation and the injection mode: each was settled by a recorded experiment
-(sections 6.4 to 6.7), and the table shows which of the design's other elements no experiment reached.
+The 77 rows count as kept 30, changed 18, dropped 17 and never measured 12 (computed by counting the outcome column of this table; no other file holds the count). The records contradict two of the survey's statements: the filter-first planner, and stripping examples with a compact format. Its remark about its own method, that the run itself measured no design choice, described that run correctly [Survey §1.4]. The experiments of section 6 came after. Each of the unit, the filter, the reference policy, the serialisation and the injection mode was settled by a recorded experiment (sections 6.4 to 6.7), and the table shows which of the design's other elements no experiment reached.
 
 ## 9. Limitations
 
@@ -687,59 +517,35 @@ Every number in this report comes from a committed file, named in brackets where
 | Corpus, Lock | `eval/corpus/README.md`, `eval/corpus/sources.lock.json` |
 | Measurements | `docs/research/jsonrag/measurements.md` (the re-measurement of 2026-12-06 at code head 5c69ee2) |
 
-The code heads of the dated reports quoted here: P0-embed-screen and P0-llm-screen ran against main-repository commit e3c9f60;
-P0-llm-frontier against 9c3106a; P1-retrieval is the recorded run at de4f17d; P1-embed-followup ran against b3c0a45; P2-assembly is
-the run at 43e994b; P3-agent is the run at e998bc1; the transfer report was written on 2026-12-04 and its Postman screens ran on source identical to 8d5320d; every
-re-measured figure (the scale benchmark, recall parity, the SBOM, SARIF and CRD real-data tests and the Postman screen) was made on
-2026-12-06 at 5c69ee226ef18ac5636c79f86cc6869ec5a57787, with the commands in the measurements document; the scale benchmark report
-of 2026-12-02 at a05d578 keeps its own earlier run [the verdicts and provenance files named above; Measurements; Bench; Transfer].
+The code head of each recorded run is in the section that reports it. Every re-measured figure (the scale benchmark, recall parity, the SBOM, SARIF and CRD real-data tests and the Postman screen) was made on 2026-12-06 at 5c69ee226ef18ac5636c79f86cc6869ec5a57787, with the commands in the measurements document. The scale benchmark report of 2026-12-02 at a05d578 keeps its own earlier run. The transfer report was written on 2026-12-04, and its Postman screens ran on source identical to 8d5320d [the verdicts and provenance files named above; Measurements; Bench; Transfer].
 
 Computed figures, each with its inputs and files:
 
 | figure | computed from |
 |---|---|
-| +10.4 points, multi-view against recursive-json on W-BIG | 0.652 minus 0.548, recall@10, both over 300 W-BIG queries [P1 verdict, "Not decisive"] |
-| +40.0 and +9.3 points, `implicit` against `explicit` on W-BIG | 57.3 minus 17.3 (DeepSeek) and 44.0 minus 34.7 (gpt-oss-20b) [P3 verdict, "Results: screen"] |
-| +31.3 and +23.3 points (strict), +2.0 and +27.4 points (repaired), `implicit` against `explicit`, both workloads | 61.3 minus 30.0 and 45.3 minus 22.0 (strict); 66.0 minus 64.0 and 54.7 minus 27.3 (repaired); DeepSeek then gpt-oss-20b [P3 verdict, "Second reading", `screen` rows] |
 | 4 to 14 MB | 4,343,786 bytes (Kubernetes `swagger.json`) to 14,206,638 bytes (GitHub `api.github.com.json`) [Lock, `bytes`] |
 | 11 to 32 times as many operations | 612 / 54 and 1,272 / 40 [Corpus, "w-big"; "w-rest"] |
+| +10.4, +40.0, +9.3, +31.3, +23.3, +2.0 and +27.4 points | the cells subtracted, as sections 6.4 and 6.7 show |
 | 8.03 USD total spend | the sum of the figures of Appendix C [the pages named there] |
 | 77 rows: kept 30, changed 18, dropped 17, never measured 12 | a count of the outcome column of section 8.2 |
 
 ## Appendix B. The corpus
 
-The corpus is rebuilt by `eval/corpus/fetch.py`, `build.py` and `verify.py` into a directory that is not committed, and verified
-against pinned hashes; no third-party corpus file is committed or redistributed [Corpus, "Reproduce"; ARCHITECTURE, "Invariants"].
-The workloads, with their pins [Plan, section 4]:
+The corpus is rebuilt by `eval/corpus/fetch.py`, `build.py` and `verify.py` into a directory that is not committed, and verified against pinned hashes. No third-party corpus file is committed or redistributed [Corpus, "Reproduce"; ARCHITECTURE, "Invariants"]. Section 5.4 gives the sizes of the five workloads. Their pins [Plan, section 4]:
 
-- **W-REST.** RestBench via RestGPT at commit d9901286: Spotify (40 operations, 57 queries) and TMDB (54 operations, 100 queries).
-  Six upstream gold calls did not match the specification and were corrected and logged [Corpus, "w-rest"]. The Spotify and TMDB
-  descriptions and the Postman collection of the Twitter API v2 never go to a hosted service that may train on inputs [Plan, section 3].
-- **W-SOC.** SOCBench-D from the authors' repository at commit 88ad5a94: 55 domain directories of 5 service specifications, 275
-  specifications, 2,750 operations, 550 benchmark queries; a query spans the five services of its domain [Corpus, "w-soc"].
-- **W-GURU.** 70 OpenAPI descriptions from APIs.guru at commit f04b8d0b, 50 drawn by operation-count quartile and 20 with 21 to 400
-  operations added on 2026-11-11, open licences only; 900 queries, 450 llm-style and 450 human-persona; 176 written by a second
-  author [Plan, section 4; Corpus, "Expansion 2026-11-11"].
-- **W-BIG.** Stripe `spec3.json` (612 operations, 1,538 component schemas, 120 of them on reference cycles), GitHub
-  `api.github.com.json` (1,272 operations, 1,010 schemas, none on cycles) and Kubernetes `swagger.json` (1,172 operations, 829
-  schemas, 5 on cycles); 380 queries including 80 agent tasks [Corpus, "w-big"].
-- **W-PM.** 20 Postman Collection v2.1 files with nested folders, collection variables and inherited authentication: 1,762 requests,
-  200 queries, and effective-authentication fixtures for every request [Corpus, "w-pm"].
+- **W-REST.** RestBench via RestGPT at commit d9901286: Spotify (40 operations, 57 queries) and TMDB (54 operations, 100 queries). Six upstream gold calls did not match the specification and were corrected and logged [Corpus, "w-rest"]. The Spotify and TMDB descriptions and the Postman collection of the Twitter API v2 never go to a hosted service that may train on inputs [Plan, section 3].
+- **W-SOC.** SOCBench-D from the authors' repository at commit 88ad5a94: 55 domain directories of 5 service specifications each. A query spans the five services of its domain [Corpus, "w-soc"].
+- **W-GURU.** APIs.guru at commit f04b8d0b: 50 descriptions drawn by operation-count quartile and 20 with 21 to 400 operations added on 2026-11-11, open licences only. 176 of the 900 queries were written by a second author [Plan, section 4; Corpus, "Expansion 2026-11-11"].
+- **W-BIG.** Stripe `spec3.json` (612 operations, 1,538 component schemas, 120 of them on reference cycles), GitHub `api.github.com.json` (1,272 operations, 1,010 schemas, none on cycles) and Kubernetes `swagger.json` (1,172 operations, 829 schemas, 5 on cycles). Of the 380 queries, 80 are agent tasks [Corpus, "w-big"].
+- **W-PM.** 20 Postman Collection v2.1 files with nested folders, collection variables and inherited authentication, and effective-authentication fixtures for every request [Corpus, "w-pm"].
 
-The licences of the source documents are recorded per document in `sources.lock.json`, and the annotations written for this work
-(queries, gold labels, fixtures) are under CC BY 4.0 [Corpus, "Licence of the annotations"].
+The licences of the source documents are recorded per document in `sources.lock.json`. The annotations written for this work (queries, gold labels, fixtures) are under CC BY 4.0 [Corpus, "Licence of the annotations"].
 
 ## Appendix C. The models, and the spend
 
-**Embedding models.** BAAI/bge-small-en-v1.5, the control of P0 and P1, at revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a
-[P1 verdict, header]; nomic-embed-text-v1.5 (long context); jina-embeddings-v2-base-code (code aware); text-embedding-3-large
-through OpenRouter with data collection denied, which has no immutable revision [P0e page; P1f page]. The product's default is
-BAAI/bge-base-en-v1.5 at revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, run on the CPU [Bench].
+**Embedding models.** BAAI/bge-small-en-v1.5, the control of P0 and P1, at revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a [P1 verdict, header]; nomic-embed-text-v1.5 (long context); jina-embeddings-v2-base-code (code aware); and text-embedding-3-large through OpenRouter with data collection denied, which has no immutable revision [P0e page; P1f page]. The product's default is BAAI/bge-base-en-v1.5 at revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a, run on the CPU [Bench].
 
-**Language models.** DeepSeek V4.1 Flash (the control, and a screen and converge model), Kimi K2.6 (phase 0 only), Gemma 4 31B and
-gpt-oss-20b (the latter on Groq's free tier in P0), all open-weight; Claude Sonnet 5 as the one frontier model, in P0-llm-frontier only [P0s
-page; P0f page; P3 page]. The queries of the second author of W-GURU were written by Qwen3 235B, and the others by Claude [Corpus,
-"Expansion 2026-11-11"]. Paid calls under data collection denied were routed to quantised deployments in P0-llm-screen [P0s verdict].
+**Language models.** DeepSeek V4.1 Flash (the control, and a screen and converge model), Kimi K2.6 (phase 0 only), Gemma 4 31B and gpt-oss-20b (the latter on Groq's free tier in P0), all open-weight. Claude Sonnet 5 is the one frontier model, in P0-llm-frontier only [P0s page; P0f page; P3 page]. Qwen3 235B wrote the queries of the second author of W-GURU, and Claude wrote the others [Corpus, "Expansion 2026-11-11"]. The paid calls of P0-llm-screen went to quantised deployments (limitation 11) [P0s verdict].
 
 **Spend.** The figures are those of the summary pages and the verdicts, in US dollars [the pages named]:
 
@@ -754,32 +560,14 @@ page; P0f page; P3 page]. The queries of the second author of W-GURU were writte
 | P3-agent | 2.40 logged (cap 8.50), 0.67 for the Gemma calls on a separate key, 0.39 logged and 0.66 on that key for the hybrid follow-up: 4.12 | P3 page |
 | total | 8.03 | the sum of the rows, with the P3 row as the sum of its four figures |
 
-Each experiment's own cost log (`costs.tsv`) sits in its record. The summary pages round to the cent; P3's Gemma and hybrid
-figures were billed outside the logged cost [P3 page].
+Each experiment's own cost log (`costs.tsv`) sits in its record. The summary pages round to the cent. P3's Gemma and hybrid figures were billed outside the logged cost [P3 page].
 
 ## Appendix D. The agent-driven workflow, and a statement of AI use
 
-**Statement of AI use.** The code, the evaluation corpus's queries, the experiment harnesses and the drafts of this report were
-written with AI coding agents (Claude models) as a productivity tool, inside a process that does not let their output in unchecked
-[README, "How this was built"]. The queries of three workloads were written by a language model and checked by other models, never
-by a person [Corpus, "How the queries were authored"]. What to build, which results to believe, what is public and under which
-licence stayed with the human author [README, "How this was built"]. The agents did not decide a Gate 1 or a Gate 2: the user did
-[P3 verdict, header; Plan, intro].
+**Statement of AI use.** The code, the evaluation corpus's queries, the experiment harnesses and the drafts of this report were written with AI coding agents (Claude models) as a productivity tool, inside a process that does not let their output in unchecked [README, "How this was built"]. The queries of three workloads were written by a language model and checked by other models, never by a person [Corpus, "How the queries were authored"]. What to build, which results to believe, what is public and under which licence stayed with the human author [README, "How this was built"]. The agents did not decide a Gate 1 or a Gate 2: the user did [P3 verdict, header; Plan, intro].
 
-**What the process leaves in the repository.** Each experiment's rules are written in a card before it runs, and the approved card
-and the harness are tagged in the record's provenance file [P0s PROVENANCE]. Each experiment has two gates, the user's approval of
-the card with its spend cap, and the user's decision on the verdict [Plan, intro]. Every paid call is logged to a cost log, and the
-run stops when the logged total reaches the card's cap [Plan, section 3]. The record is never edited afterwards, and its checksums
-are kept for the three phase 0 records and the P1 follow-up [Experiments page index]. A result that went against expectation is
-logged in the findings log, including the ones that went against the author's own prior [README, "How this was built"].
+**What the process leaves in the repository.** Section 5.1 describes the cards, the two gates (the user's approval of a card with its spend cap, and the user's decision on the verdict), the cost log and the unedited record. The approved card and the harness are tagged in the record's provenance file [P0s PROVENANCE]. A result that went against expectation is logged in the findings log, including the ones that went against the author's own prior [README, "How this was built"].
 
-**Counts.** On 2026-12-05, at commit 0e7d24c, `git log` showed 1,309 commits, of which 1,108 carry a `Co-Authored-By: Claude`
-trailer and 1,203 a `Refs: #` trailer [README, "How this was built"]. Work is cut into tickets that state what to build, the
-acceptance criteria and what is out of scope, each opens with a line naming the agent that wrote it, each is built on its own branch,
-reviewed against the specification and the coding standards by separate reviewers, and merged by a commit whose message lists the
-criteria and what the reviewers found [README, "How this was built"].
+**Counts.** On 2026-12-05, at commit 0e7d24c, `git log` showed 1,309 commits, of which 1,108 carry a `Co-Authored-By: Claude` trailer and 1,203 a `Refs: #` trailer [README, "How this was built"]. Work is cut into tickets that state what to build, the acceptance criteria and what is out of scope. Each ticket opens with a line naming the agent that wrote it and is built on its own branch. Separate reviewers review it against the specification and the coding standards, and a merge commit lists the criteria and what the reviewers found [README, "How this was built"].
 
-**This report.** It is the second of two documents about the same work: the survey document of 2026-11-07, written before any code
-or measurement, and this one. This report is checked by two read-only reviewer passes, one after each of its two commits; each pass
-opens the file every number cites and posts its findings on the ticket for this work, and findings are fixed before the next step.
-The survey and the other three frozen documents were changed only by the additions the status headers list.
+**This report.** It is the second of two documents about the same work: the survey document of 2026-11-07, written before any code or measurement, and this one. Two read-only reviewer passes checked this report, one after each of its two commits. Each pass opened the file every number cites and posted its findings on the ticket for this work, and findings were fixed before the next step. The survey and the other three frozen documents were changed only by the additions the status headers list.
