@@ -16,7 +16,8 @@ formats.**
 - Over all 365 questions 68.1% of its answers were right, against 57.9% for standard tuned: +10.1 points, interval +3.8 to +15.1. The
   script grade gives +9.6, +4.1 to +14.4.
 - Retrieval alone ties: jsonrag tuned is 1.2 points above standard tuned, interval -3.9 to +4.9.
-- Untuned against untuned, with no tools, jsonrag is 11.4 points ahead (58.1% against 46.7%), interval +3.0 to +19.2.
+- Untuned against untuned, with no tools, jsonrag is 11.4 points ahead (58.1% against 46.7%), interval +3.0 to +19.2. It is ahead
+  on every format but FHIR, where it loses, 25.3% against 33.3%.
 
 ## The four formats both sides were tuned on
 

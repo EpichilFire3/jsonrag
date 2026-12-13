@@ -61,10 +61,10 @@
       <div>
         <h3>Where it helps most</h3>
         <p>Questions that need counting or listing: <span data-f="facts.final_count_tools.v"></span> right against <span data-f="facts.final_count_standard.v"></span>. Search hands over pieces; a tool can count the whole file.</p>
-        <h3>Out of the box</h3>
-        <p>With no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less.</p>
+        <h3>With default settings</h3>
+        <p>With no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less. jsonrag was ahead on every kind but health records.</p>
         <h3>Without its tools</h3>
-        <p>With both sides tuned, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials. It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie.</p>
+        <p>Against the tuned pipeline, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials, the kinds both sides were tuned on (a split we reported after seeing the results). It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie.</p>
         <h3>What it costs</h3>
         <p>The tools use about <span data-f="facts.final_tokens.v"></span> the tokens per answer. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
       </div>
@@ -158,7 +158,7 @@
 
     <details class="fold" id="how" open><summary><h2>How it works</h2></summary><div class="fold-body">
       <ol class="flow">
-        <li><b>Check</b><span>The file is validated against its format's schema. Faults are listed with a proposed fix, never guessed past.</span></li>
+        <li><b>Check</b><span>The file is validated against its format's schema. Small type slips are corrected and recorded; anything else stops the build, with a proposed fix where there is one. Strict mode corrects nothing.</span></li>
         <li><b>Cut</b><span>Into whole operations, each with the schemas it refers to written in place.</span></li>
         <li><b>Rank</b><span>Meaning search plus a quarter-weight keyword match, on a small local model. No paid calls.</span></li>
         <li><b>Hand back</b><span>A short summary of the file, then the best pieces in order until <span data-f="facts.list_budget.v"></span> tokens are full. A file that fits goes in whole.</span></li>
@@ -175,17 +175,19 @@ from jsonrag import OpenAPI30Retriever
 retriever = OpenAPI30Retriever(Path("stripe.json"))
 context = retriever.retrieve("refund a charge")
 print(context.text)</pre></div>
-        <p class="quiet">What comes back, from a run on a three-operation test spec: a summary, then ranked operations headed by method and path, with references written in place.</p>
+        <p class="quiet">What comes back: a summary, then ranked operations, each headed by its method, path and place in the file, with references written in place. This is a run on a three-operation test spec, told not to hand over the whole file, which is what it does with one this small.</p>
         <div class="code"><pre>Title: Shop API
 Version: 1.0
+Servers:
+Auth:
 Operations: 3
+Tags:
 
-POST /charges/{id}/refunds
-{operationId:createRefund,summary:Refund a charge,parameters:[{name:id,in:path,required:true,schema:{type:string}}],responses:{"200":{description:The refund}}}
-POST /charges
-{operationId:createCharge,summary:Create a charge,requestBody:{content:{application/json:{schema:{type:object,properties:{amount:{type:integer,description:Amount in cents},currency:{type:string}}}}}}, ...}
-GET /customers
-{operationId:listCustomers,summary:List customers, ...}</pre></div>
+POST /charges/{id}/refunds /paths/~1charges~1{id}~1refunds/post
+{operationId:createRefund,summary:Refund a charge,responses:{"200":{description:The refund}},parameters:[{name:id,in:path,required:true,schema:{type:string}}]}
+POST /charges /paths/~1charges/post
+{operationId:createCharge,summary:Create a charge,responses:{"200":{description:ok}},requestBody:{content:{application/json:{schema:{type:object,properties:{amount:{type:integer,description:Amount in cents},currency:{type:string}}}}}}}
+...</pre></div>
         <div class="acc">
           <details><summary>Build once, start in seconds</summary><div class="body">
             <div class="code"><button class="copy" type="button">Copy</button><pre>retriever.save(Path("stripe.build.zip"))
@@ -220,7 +222,7 @@ agent.invoke({"messages": [{"role": "user",
             <tr><td><code>aggregate</code></td><td>Count parts, or count them by group</td></tr>
             <tr><td><code>list_values</code></td><td>The values a field takes across the file</td></tr>
           </tbody></table></div>
-          <p class="quiet">After <span data-f="facts.tool_cap_shipped.v"></span> tool calls the tools stop answering and ask for the reply, which is read with the forgiving parser from the second finding.</p>
+          <p class="quiet">After <span data-f="facts.tool_cap_shipped.v"></span> tool calls in one turn, the LangChain integration stops answering them and asks for the reply; give it the name of the reply's key and it reads the reply with the forgiving parser above. These are the names for API specs; other formats have their own, such as <code>find_component</code>.</p>
         </div></details></div>
       </div>
     </div></details>
@@ -246,7 +248,7 @@ agent.invoke({"messages": [{"role": "user",
         <tr><td>Kubernetes CRD v1</td><td><span data-f="facts.scripted_questions.v"></span> scripted questions, all right; <span data-f="facts.crd_fit.v"></span> of pieces fit the budget; <span data-f="facts.final_crd_tools.v"></span> in the final test, against <span data-f="facts.final_crd_standard.v"></span></td></tr>
         <tr><td>FHIR R4, health records</td><td>Failed an earlier scripted test, 43.7% against a 50% mark; in the final test it led only with its tools, and narrowly</td></tr>
       </tbody></table></div>
-      <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
+      <p class="quiet">A new format is a data file, not code: a command drafts the mapping from the format's schema and a few samples, a person checks it, and a class is generated from it. Four formats passing that test and FHIR failing it, with the final test, is the evidence there is; it doesn't show the retriever works on any JSON format.</p>
     </div></details>
 
     <details class="fold" id="history"><summary><h2>From question to product</h2></summary><div class="fold-body two">
