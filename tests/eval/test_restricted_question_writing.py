@@ -135,7 +135,7 @@ def test_reply_lines_become_candidates_and_unreadable_drafts_are_counted(guarded
 
     expected = [
         Candidate(
-            id="fhir-written-absent_null-001",
+            id="fhir-written-absent_null-fhir-fixture-json-001",
             format="fhir",
             kind="absent_null",
             text=absent["text"],
@@ -144,7 +144,7 @@ def test_reply_lines_become_candidates_and_unreadable_drafts_are_counted(guarded
             recipe=Recipe(op="absent", paths=(), key="deceasedDateTime"),
         ),
         Candidate(
-            id="fhir-written-absent_null-002",
+            id="fhir-written-absent_null-fhir-fixture-json-002",
             format="fhir",
             kind="absent_null",
             text=null["text"],
@@ -154,6 +154,19 @@ def test_reply_lines_become_candidates_and_unreadable_drafts_are_counted(guarded
         ),
     ]
     assert written == (expected, 4)
+
+
+def test_two_documents_questions_of_one_kind_share_no_id(guarded):
+    ids = [
+        each.id
+        for name in (NAME, "fhir/other.json")
+        for each in write_restricted(
+            StubClient(reply("join", 3)), DEEPSEEK_FLASH, "fhir", "fhir", "join", name, TEXT, 3
+        )[0]
+    ]
+
+    assert len(ids) == 6
+    assert len(set(ids)) == 6
 
 
 @pytest.mark.parametrize(("source", "fmt"), RESTRICTED)
