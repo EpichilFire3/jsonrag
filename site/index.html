@@ -50,7 +50,7 @@
 
     <details class="fold" id="final" open><summary><h2>With its tools, jsonrag beats a tuned standard pipeline</h2></summary><div class="fold-body two">
       <div>
-        <p>Both sides were tuned by the same rule. Two AI models then answered <span data-f="facts.final_questions.v"></span> other questions on <span data-f="facts.final_documents.v"></span> documents, and a judge model graded the replies. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>) and ahead on all six kinds of document. On small API specs and health records the lead is too small to tell from a tie, and some kinds rest on one to three files. A pilot run had used some of the questions; on the <span data-f="facts.final_new_questions.v"></span> new ones the lead is <span data-f="facts.final_new_gain.v"></span>.</p>
+        <p>Both sides were tuned by the same rule. Two AI models then answered <span data-f="facts.final_questions.v"></span> other questions on <span data-f="facts.final_documents.v"></span> documents, and a judge model graded the replies. With its tools, jsonrag was right <mark><span data-f="facts.final_gain.v"></span></mark> more often (95% interval <span data-f="facts.final_interval.v"></span>) and ahead on all six kinds of document. On small API specs and health records the lead is 1 to 2 points, too small to tell from a tie, and some kinds rest on one to three files. A pilot run had used some of the questions; on the <span data-f="facts.final_new_questions.v"></span> new ones the lead is <span data-f="facts.final_new_gain.v"></span>.</p>
         <div class="chart">
           <h3>Questions answered right, %</h3>
           <div class="legend"><span><i class="ring"></i>Standard pipeline, tuned</span><span><i class="dot"></i>jsonrag with its tools</span></div>
@@ -64,7 +64,7 @@
         <h3>With default settings</h3>
         <p>With no tuning and no tools, jsonrag was right on <mark><span data-f="facts.final_default.v"></span></mark>. A standard pipeline as most people first set it up got <span data-f="facts.final_standard_default.v"></span>, <span data-f="facts.final_default_gain.v"></span> less. jsonrag was ahead on every kind but health records.</p>
         <h3>Without its tools</h3>
-        <p>Against the tuned pipeline, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials, the kinds both sides were tuned on (we reported that split after seeing the results). It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie.</p>
+        <p>Against the tuned pipeline, jsonrag's search alone leads by <span data-f="facts.final_tuned_gain.v"></span> on API specs, Kubernetes resources and bills of materials, the kinds both sides were tuned on (we reported that split after seeing the results). It loses by <span data-f="facts.final_fhir_loss.v"></span> on health records, and over all six kinds the two tie (see <a href="#limits-sec">what this does not show</a>).</p>
         <h3>What it costs</h3>
         <p>The tools use <span data-f="facts.final_tokens.v"></span>. The <a href="https://github.com/EpichilFire3/jsonrag/blob/main/experiments/phase_4/final-comparison/VERDICT.md">verdict</a> lists where it loses.</p>
       </div>
@@ -119,7 +119,7 @@
     <details class="fold" id="tricks"><summary><h2>Popular tricks that did nothing here</h2></summary><div class="fold-body">
       <div class="finding">
         <div>
-          <p>Retrieval guides recommend all of these. On API specs none helped. Filtering first made things worse: it threw away the right answer before the search began.</p>
+          <p>Retrieval guides recommend all of these. On API specs none helped, and filtering first made things worse.</p>
         </div>
         <div class="duel" data-set="filter" data-target="12">
           <p class="q">Question: <b></b></p>
@@ -136,7 +136,7 @@
 
     <details class="fold" id="limits-sec"><summary><h2>What this does not show</h2></summary><div class="fold-body finding">
       <div>
-        <p>Each result holds where it was measured. These are the edges we found or could not test. F numbers name entries of <a href="https://github.com/EpichilFire3/jsonrag/blob/main/docs/FINDINGS.md">FINDINGS.md</a>.</p>
+        <p>Each result holds where it was measured. These are the edges we found or could not test (F numbers are entries of <a href="https://github.com/EpichilFire3/jsonrag/blob/main/docs/FINDINGS.md">FINDINGS.md</a>).</p>
       </div>
       <div class="acc" id="limits"></div>
     </div></details>
@@ -232,7 +232,7 @@ agent.invoke({"messages": [{"role": "user",
         <tr><td>Whole operations</td><td><span data-f="units.effects.2.v"></span> points over cutting by size; one piece per field lost <span data-f="facts.leaf_loss.v"></span></td><td>F2</td></tr>
         <tr><td>References written in place</td><td>Bare pointers cost a model that only reads <span data-f="facts.pointer_cost.v"></span></td><td>F7</td></tr>
         <tr><td>No location prefix, no filter first</td><td>No effect, and a <span data-f="facts.filter_loss.v"></span>-point loss</td><td>F4, F5</td></tr>
-        <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone; in the final test, right on <span data-f="facts.final_tools.v"></span> against <span data-f="facts.final_standard.v"></span> for the tuned pipeline</td><td>F8, F9, F14</td></tr>
+        <tr><td>Pieces handed over, tools on top</td><td>Beat tools alone, and with tools on top beat the tuned pipeline in the final test</td><td>F8, F9, F14</td></tr>
         <tr><td>A tool to follow a reference</td><td>Pointers hurt a reader but help an agent that can follow them</td><td>F11</td></tr>
         <tr><td>Quarter-weight keyword match</td><td>No effect on most specs; keyword search won on many tiny ones</td><td>F3</td></tr>
         <tr><td>Compact notation</td><td>The format barely matters, so the shortest readable one</td><td>F7</td></tr>
@@ -254,22 +254,22 @@ agent.invoke({"messages": [{"role": "user",
     <details class="fold" id="history"><summary><h2>From question to product</h2></summary><div class="fold-body two">
       <div>
         <ul class="time">
-          <li><b>Early November</b><span>Screens: does the embedding model change which way of cutting wins? No, the order held under all four.</span></li>
-          <li><b>Retrieval</b><span><span data-f="facts.grid_setups.v"></span> setups on <span data-f="facts.grid_questions.v"></span> questions: whole operations, no location prefix, no filter.</span></li>
-          <li><b>Prompt writing</b><span>References written in place; the format barely matters.</span></li>
-          <li><b>To 30 November</b><span>Agents: pieces up front beat tools alone, and the grader decided the rest.</span></li>
+          <li><b>Early November</b><span>Screens of the embedding and AI models (phase 0).</span></li>
+          <li><b>Retrieval</b><span><span data-f="facts.grid_setups.v"></span> setups on <span data-f="facts.grid_questions.v"></span> questions (phase 1).</span></li>
+          <li><b>Prompt writing</b><span>How references and formats are written (phase 2).</span></li>
+          <li><b>To 30 November</b><span>Agents: pieces up front or tools alone (phase 3).</span></li>
           <li><b>2 to 5 December</b><span>The product: retriever, local embedder, four more formats, LangChain and MCP, version 0.1.0.</span></li>
-          <li><b>6 to 13 December</b><span>The final test: a pilot run showed what to fix, and after the fixes jsonrag with its tools beat the tuned pipeline.</span></li>
+          <li><b>6 to 13 December</b><span>The final test (phase 4): a pilot run showed what to fix, and after the fixes jsonrag with its tools beat the tuned pipeline.</span></li>
         </ul>
       </div>
       <div>
         <h3>Not measured yet</h3>
-        <p>The final test ran the shipped search and tools in the research harness's own loop. The LangChain and MCP integrations have not been scored end to end, and their interfaces may change.</p>
+        <p>The LangChain and MCP integrations have not been scored end to end, and their interfaces may change (see <a href="#limits-sec">what this does not show</a>).</p>
       </div>
     </div></details>
 
     <details class="fold" id="guide"><summary><h2>Guide: searching big JSON files</h2></summary><div class="fold-body">
-      <p>The findings as a checklist. Each line names the finding behind it (F numbers are entries of <a href="https://github.com/EpichilFire3/jsonrag/blob/main/docs/FINDINGS.md">FINDINGS.md</a>). The Findings tab has the numbers and the limits.</p>
+      <p>The findings as a checklist, each with the entry of <a href="https://github.com/EpichilFire3/jsonrag/blob/main/docs/FINDINGS.md">FINDINGS.md</a> behind it. The Findings tab has the numbers and the limits.</p>
       <div class="guide">
         <section class="yes"><h3>Do</h3><ul id="g-do"></ul></section>
         <section><h3>Doesn't matter</h3><ul id="g-meh"></ul></section>
@@ -323,7 +323,7 @@ agent.invoke({"messages": [{"role": "user",
         <details><summary>Points</summary><div class="body"><p>Percentage points: going from 60% to 70% is 10 points.</p></div></details>
         <details><summary>Tasks done</summary><div class="body"><p>An AI model plans the API calls for a task. A grader checks that the plan names the right operation and builds a valid request, within <span data-f="facts.tool_cap_grading.v"></span> tool calls.</p></div></details>
         <details><summary>Strict and forgiving grading</summary><div class="body"><p>Strict reads the model's final reply exactly as written: extra prose or a missing bracket fails. Forgiving first pulls the JSON out of the surrounding text and closes or quotes what is missing. Only strict was set before the run.</p></div></details>
-        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording. One factor, shown under the replay, slows the whole replay, so the gap between the sides stays to scale. In the research setup the median search took about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
+        <details><summary>The replays</summary><div class="body"><p>The side-by-side streams replay recorded runs. Each step starts and lasts as long as it did in the recording. In the research setup the median search took about <span data-f="facts.search_ms.v"></span> ms in every setup, so those streams print at one steady pace. The examples were picked to be typical, not the most dramatic.</p></div></details>
         <details><summary>Models</summary><div class="body"><p>Search used bge-small and text-embedding-3-large. The agents were DeepSeek V4.1 Flash, gpt-oss-20b and Gemma 4 31B, with search from text-embedding-3-large. The final test used DeepSeek V4.1 Flash and gpt-oss-20b, with the search model the product ships, bge-base; Qwen3.7 Flash graded the answers.</p></div></details>
       </div>
     </div></details>
