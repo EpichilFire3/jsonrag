@@ -1,5 +1,7 @@
 # Measurements: the free re-measurement of 2026-12-06
 
+Codes: W-GURU, W-BIG and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; 275 small service descriptions; see Workload in the [glossary](../../CONTEXT.md)). `epf3-slot` is the author's own run lock: leave it out to rerun a command elsewhere.
+
 Written 2026-12-06 for the technical report ([paper.md](paper.md)). Four runs were made, each at one code head, the head of the
 integration branch `development`: `5c69ee226ef18ac5636c79f86cc6869ec5a57787`. They were made one after another on one machine, in a
 scratch worktree of that head, with the commands below, by the user's approval of 2026-12-06 ("do the free runs"). No paid call was

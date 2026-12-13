@@ -14,24 +14,30 @@ re-measurement).
 An agent that must act on a large API description cannot read it whole: the OpenAPI descriptions of Stripe, GitHub and
 Kubernetes run to 612 to 1,272 operations and 4 to 14 MB [Lock; Corpus]. We report seven recorded experiments, each with its rules
 written before its results, that asked which design choices of a schema-aware retriever change what an agent can do with such a
-document. Two choices decide it: what counts as one unit of retrieval, and the reference policy. Retrieving whole operations
-beats schema-blind chunking by 10 to 13 points of recall@10 (+13.3 on the W-GURU decision set, +10.4 on W-BIG) [P1 verdict].
-Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on W-BIG, read
-strictly: in the P3 screen, DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b scored 44.0% against 34.7% [P3
-verdict]. Read through a repair parser written after the results were seen, and pooled over both workloads because the table has
-no split, the same comparison is 66.0% against 64.0% for DeepSeek and 54.7% against 27.3% for gpt-oss-20b, and tools alone are
-clearly worse than the lead of each reading on both models under both readings [P3 verdict, "Second reading"]. Hybrid ranking with
-BM25, breadcrumbs, filtering first and the choice of serialisation add nothing or lower accuracy [F3; F4; F5; F7]. The claim holds
-for OpenAPI descriptions, open models (two in the screen that compared tools alone, three in the converge stage) and LLM-written
-queries; it is not shown for other formats. Three
-results went against expectation, a pre-registered hypothesis or our own prior: tools alone did not help the agent: read strictly they made it much worse than a Context handed over once, and under the repaired reading they lost to the lead on both models [F8];
-schema units finer than the operation retrieved worse than a generic splitter [F2]; and filtering on structured fields before
-ranking lowered recall, which contradicts the query planner of our own 2026-11-07 design [F5]. Generality is a secondary result with
-its limits stated: a derived mapping matched a hand mapping on a format the derivation was tuned on, question answering passed on
-three more formats with hand-edited mappings, and one held-out format fell short of its mark. Every number cites the committed
-file it comes from; the bracketed names are listed in Appendix A.
+document. Two choices decide it: what counts as one unit of retrieval, and the reference policy.
+
+Retrieving whole operations beats schema-blind chunking by 10 to 13 points of recall@10 (+13.3 on the W-GURU decision set, +10.4 on
+W-BIG) [P1 verdict]. Handing the agent a retrieved Context once beats giving it tools alone by 9 to 40 points of task success on
+W-BIG when replies are read strictly: in the P3 screen, DeepSeek V4.1 Flash scored 57.3% against 17.3%, and gpt-oss-20b 44.0%
+against 34.7% [P3 verdict]. A repair parser, written after the results were seen, narrows the gap. Read through it, and pooled over
+both workloads because the table has no split, the comparison is 66.0% against 64.0% for DeepSeek and 54.7% against 27.3% for
+gpt-oss-20b. Under both readings, tools alone are clearly worse than the best cell of that reading on both models [P3 verdict,
+"Second reading"]. Hybrid ranking with BM25, breadcrumbs, filtering first and the choice of serialisation add nothing or lower
+accuracy [F3; F4; F5; F7]. The claim holds for OpenAPI descriptions, open models (two in the screen that compared tools alone,
+three in the converge stage) and LLM-written queries. It is not shown for other formats.
+
+Three results went against expectation, a pre-registered hypothesis or our own prior. Tools alone did not help the agent: read
+strictly they made it much worse than a Context handed over once, and under the repaired reading they lost to the lead on both
+models [F8]. Schema units finer than the operation retrieved worse than a generic splitter [F2]. Filtering on structured fields
+before ranking lowered recall, which contradicts the query planner of our own 2026-11-07 design [F5].
+
+Generality is a secondary result with its limits stated. A derived mapping matched a hand mapping on a format the derivation was
+tuned on, question answering passed on three more formats with hand-edited mappings, and one held-out format fell short of its
+mark. Every number cites the committed file it comes from; the bracketed names are listed in Appendix A.
 
 Keywords: retrieval for agents; semi-structured documents; OpenAPI; JSON Schema; pre-registered experiments; negative results.
+
+Codes: P0 to P4 are the research phases and W-GURU, W-BIG, W-REST and W-SOC the evaluation corpus's document sets (70 public API descriptions; Stripe, GitHub and Kubernetes; Spotify and TMDB; 275 small service descriptions), both defined in the [glossary](../../CONTEXT.md) and the [experiments index](../../experiments/README.md). F1 and the rest are entries of [FINDINGS.md](../../FINDINGS.md). Gate 1 and Gate 2 are the author's reviews of an experiment before and after its run.
 
 ## 1. Introduction and claim
 

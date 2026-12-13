@@ -1,5 +1,7 @@
 # Realdata benchmark: scale budgets, pruned results and direct search on W-SOC
 
+Codes: W-GURU, W-BIG and W-SOC are document sets of the evaluation corpus (70 public API descriptions; Stripe, GitHub and Kubernetes; 275 small service descriptions; see Workload in the [glossary](../../CONTEXT.md)). `epf3-slot` is the author's own run lock: leave it out to rerun a command elsewhere. CORE-nn is an item of the product spec, a working file that is not in the repository.
+
 Provenance: measured at code head a05d578 (branch perf/127-embed-batches-by-length, development at 531eeda), by
 `HF_HUB_OFFLINE=1 epf3-slot --slots 4 -- uv run --frozen scripts/benchmark.py <report.md> --corpus eval/corpus/data`, alone on
 the machine (WSL2, 12 cores, 12 GB), 2026-12-02 23:04 to 23:29 UTC. The run took 25 minutes and its exit status was 0: no budget was
