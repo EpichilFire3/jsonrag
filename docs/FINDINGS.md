@@ -99,6 +99,7 @@ analysis term: the effect sits inside the 3-point margin.
   and card+tools are out under both readings.
 - Source: experiments/phase_3/P3-agent/results/VERDICT.md (Decision).
 - Later (2026-12-06): under the repaired reading explicit is still eliminated on both screen models, but card+tools is not (DeepSeek -6.0 points against the repaired lead, interval -13.3 to +1.3, unresolved; gpt-oss-20b -36.0, clearly worse), and the pre-registered hypotheses that retriever-tool is the weakest tool cell on multi-operation tasks and that gpt-oss-20b gains less from tools than DeepSeek were not supported. Source: experiments/phase_3/P3-agent/results/VERDICT.md (Second reading; Pre-registered hypotheses 5 and 6).
+- Later (2026-12-13): on questions about a document, rather than request plans, the context plus tools beat the context alone: 68.1% against 59.2% right by the judge grade, over 365 questions in six formats. The gain is mostly DeepSeek's (+16.1 points; gpt-oss-20b +1.6). Source: experiments/phase_4/final-comparison/VERDICT.md.
 
 ## F9. The reply parser decides which agent design wins
 
@@ -153,3 +154,14 @@ analysis term: the effect sits inside the 3-point margin.
 - Source: experiments/phase_2/P2-assembly/results/VERDICT.md (hypothesis 1, the per-document size table, "Baseline defect");
   eval/corpus/README.md (w-big: the 120 of 1,538 schemas on cycles);
   the hypothesis text is in docs/research/jsonrag/experiments.md (the P2 card's addendum, "I. Hypotheses").
+
+## F14. Once both are tuned, schema-aware retrieval ties a text splitter on answers across six formats
+
+- Expected: cutting by the format's own units, which wins on retrieval recall (F2), gives more right answers than a tuned splitter at
+  the same token budget.
+- Observed: jsonrag tuned 59.2% right, standard tuned 57.9%, +1.2 points, 95% interval -3.9 to +4.9 (judge grade, 365 questions, 82
+  documents, two models). Untuned, jsonrag leads by 11.4 points (+3.0 to +19.2).
+- Scope: on the four that ship a class (OpenAPI small and large, CRD, CycloneDX) it does win, by 5.9 points (+1.4 to +10.5), a split made after the results were seen. The
+  tie comes from a loss of 15 points on one format without a class; the verdict names it, and its cause has not been traced. With
+  tools the lead over all six is 10.1 points (+3.8 to +15.1), most of all on counting and listing.
+- Source: experiments/phase_4/final-comparison/VERDICT.md.

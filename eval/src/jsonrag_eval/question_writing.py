@@ -12,6 +12,7 @@ runs at the attended run only.
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import tiktoken
@@ -110,7 +111,9 @@ def write_restricted(
         raise ValueError(f"restricted data goes only to {MODEL}, not {model}")
     messages = [ChatMessage(role="user", content=brief(fmt, kind, excerpt(text), count))]
     reply = client.call(messages, tag=f"write-{source}-{kind}")
-    return read_drafts(reply.content, fmt, kind, name, source, f"{source}-written-{kind}")
+    # each document's drafts are numbered from 1, so the id names the document
+    document = re.sub(r"[^A-Za-z0-9]+", "-", name)
+    return read_drafts(reply.content, fmt, kind, name, source, f"{source}-written-{kind}-{document}")
 
 
 def main() -> None:

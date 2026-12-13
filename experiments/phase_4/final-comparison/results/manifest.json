@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "commit": "e3f8c1b3478d26d11c48cb3ec5271cdbe3de9d27",
+  "schema_versions": {
+    "Diagnostic": "1.0.0",
+    "Edge": "1.0.0",
+    "UnitRecord": "1.0.0",
+    "UnitGraph": "1.0.0",
+    "Segment": "1.0.0",
+    "Hit": "1.0.0",
+    "EmbeddingCacheEntry": "1.0.0",
+    "RunManifest": "1.0.0",
+    "Adapter": "1.0.0",
+    "Embedder": "1.0.0",
+    "EmbeddingCache": "1.0.0"
+  },
+  "corpus_digest": "4055fa1b44df9a54d709481f9d84a464b97c8f87bbf78ae939fac068ee2fb157",
+  "model_revisions": {},
+  "config": "eval/src/jsonrag_eval/rerun_run.py run .epf3/attended/records.json eval/corpus/data .epf3/attended/run1/tune .epf3/attended/run1/run --cache ~/.cache/jsonrag/embeddings --cost-log .epf3/attended/run1/run/cost.tsv --judge-provider Alibaba --cap 8.00 --run-zero-rows .epf3/attended/runs/slice/00de6b93335153c5c54fcf2186320dbd9cbe28a0/held-out/rows.jsonl --run-zero-choices .epf3/attended/runs/tune/choices.json",
+  "cost_usd": 7.448922053999953,
+  "credit_before": 10.452457711,
+  "credit_after": 3.0066744760000006,
+  "diagnostics": {},
+  "status": "complete",
+  "failed_cells": []
+}

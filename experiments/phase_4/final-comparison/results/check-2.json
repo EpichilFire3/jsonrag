@@ -1,0 +1,37 @@
+{
+ "name": "check 2",
+ "figures": [
+  {
+   "format": "openapi-small",
+   "jsonrag": 0.9642857142857143,
+   "standard": 0.7857142857142857,
+   "holds": true
+  },
+  {
+   "format": "openapi-large",
+   "jsonrag": 0.6666666666666666,
+   "standard": 0.6,
+   "holds": true
+  },
+  {
+   "format": "crd",
+   "jsonrag": 0.6333333333333333,
+   "standard": 0.7333333333333333,
+   "holds": false
+  },
+  {
+   "format": "cyclonedx",
+   "jsonrag": 0.8,
+   "standard": 0.7333333333333333,
+   "holds": true
+  },
+  {
+   "format": "fhir",
+   "jsonrag": 0.4666666666666667,
+   "standard": 0.36666666666666664,
+   "holds": true
+  }
+ ],
+ "needed": 3,
+ "passed": true
+}

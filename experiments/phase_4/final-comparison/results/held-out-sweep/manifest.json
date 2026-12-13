@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "commit": "e3f8c1b3478d26d11c48cb3ec5271cdbe3de9d27",
+  "schema_versions": {
+    "Diagnostic": "1.0.0",
+    "Edge": "1.0.0",
+    "UnitRecord": "1.0.0",
+    "UnitGraph": "1.0.0",
+    "Segment": "1.0.0",
+    "Hit": "1.0.0",
+    "EmbeddingCacheEntry": "1.0.0",
+    "RunManifest": "1.0.0",
+    "Adapter": "1.0.0",
+    "Embedder": "1.0.0",
+    "EmbeddingCache": "1.0.0"
+  },
+  "corpus_digest": "4055fa1b44df9a54d709481f9d84a464b97c8f87bbf78ae939fac068ee2fb157",
+  "model_revisions": {},
+  "config": "eval/src/jsonrag_eval/rerun_run.py sweep-held-out .epf3/attended/records.json eval/corpus/data .epf3/attended/run1/tune .epf3/attended/run1/sweep --cache ~/.cache/jsonrag/embeddings",
+  "cost_usd": 0.0,
+  "credit_before": 0.0,
+  "credit_after": 0.0,
+  "diagnostics": {},
+  "status": "complete",
+  "failed_cells": []
+}

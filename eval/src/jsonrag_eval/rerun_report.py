@@ -7,7 +7,8 @@ TUNE is `rerun_run tune`'s directory, HELD_OUT_SWEEP the directory `sweep-held-o
 (its `held-out`, `dry-run` and `bonus` stages and `check-2.json`). Every figure is given on all questions, on run 0's drawn
 questions and on the questions run 0 never drew; a document the product refused to build is its own segment. Run 1 wins
 when jsonrag tuned with tools beats standard tuned, by the script grade averaged over the two models, on at least 3 of the
-6 formats; only then are the README block and the summary page written, charting exactly those formats.
+6 formats; only then are the README block and the summary page written, charting exactly those formats. A summary page that
+is already there is kept, since it is finished by hand.
 """
 
 import argparse
@@ -52,6 +53,11 @@ RIVALS: tuple[Arm, ...] = ("standard-tuned", "standard-default", "jq-agent", "wh
 WINS_NEEDED = 3
 TITLE = "Right-answer rate by format (script grade, mean of two models)"
 REFUSED = "refused build"
+JQ_NOTE = (
+    "The jq agent is a reference point, not a like-for-like rival. It works in a terminal-style setup: a copy of the whole "
+    "document sits on the machine, and the model runs jq and grep over it and reads its lines. Many deployed agents, a chat "
+    "assistant or an MCP client among them, have neither a shell nor the file. Its figures stay in every table below."
+)
 
 
 def split_three(rows: Sequence[Row], run_zero: set[str]) -> list[tuple[Subset, list[Row]]]:
@@ -250,6 +256,7 @@ def write_report(
         if card
         else ["No card check result was given.", ""]
     )
+    lines += ["## What the jq agent is", "", JQ_NOTE, ""]
     lines += ["## Full tables", ""]
     lines += ["### By format, column", ""]
     lines += _three_way(
@@ -385,7 +392,11 @@ def main(argv: list[str] | None = None) -> None:
             )
         if arguments.summary_dir:
             page = summary_page(result, relative(report_path, arguments.summary_dir))
-            (arguments.summary_dir / SUMMARY).write_text(page, encoding="utf-8")
+            summary = arguments.summary_dir / SUMMARY
+            if summary.exists():
+                print(f"kept {summary}: it is finished by hand, so compare its table with the report's")
+            else:
+                summary.write_text(page, encoding="utf-8")
             index = arguments.summary_dir / "README.md"
             index.write_text(add_index_row(index.read_text(encoding="utf-8")), encoding="utf-8")
     print(

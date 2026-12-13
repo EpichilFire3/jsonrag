@@ -116,6 +116,10 @@ def test_report_points_to_the_pilot_findings(report):
     assert FINDINGS in report
 
 
+def test_report_says_the_jq_agent_works_in_a_terminal_setup_many_agents_lack(report):
+    assert "terminal-style setup" in report
+
+
 def test_report_states_how_many_fhir_patients_were_left_out(report):
     assert str(LEFT_OUT) in report
 

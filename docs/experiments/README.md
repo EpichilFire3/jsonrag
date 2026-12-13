@@ -1,7 +1,8 @@
 # The experiments
 
 The work behind the design choices was run as recorded experiments. Each record lives in its own directory under
-`experiments/` exactly as it ran, and is never edited. The `PROVENANCE.md` of the three phase 0 records and of P1-embed-followup
+`experiments/` exactly as it ran, and is never edited; the final comparison's leaves out and replaces some rows, which its
+`PROVENANCE.md` lists. The `PROVENANCE.md` of the three phase 0 records and of P1-embed-followup
 carries a sha256 list of the files it names; each page says which files that is. The pages here say what each
 experiment asked, how it was run, what it found and what it changed in the product, in a page's length, and link to the
 untouched record.
@@ -15,6 +16,7 @@ untouched record.
 | [P1-embed-followup](p1-embed-followup.md) | Does the P1 lead survive a second embedding model, and should large specifications use another? |
 | [P2-assembly](p2-assembly.md) | How should retrieved units be rendered into a prompt: reference handling and serialisation? |
 | [P3-agent](p3-agent.md) | Does an agent with tools beat a context handed over once? |
+| [Final-comparison](final-comparison.md) | Does jsonrag beat the pipelines a user would build, in tokens and in right answers? |
 
 Results that went against expectation are collected in [`../FINDINGS.md`](../FINDINGS.md).
 

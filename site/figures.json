@@ -1,5 +1,5 @@
 {
- "as_of": "6 December 2026",
+ "as_of": "13 December 2026",
  "status": "Draft. The paper is being revised; figures may move when it is re-measured.",
  "facts": {
   "big_ops": {
@@ -101,7 +101,118 @@
   "full_cross": {
    "v": "tens of thousands",
    "source": "docs/research/jsonrag/experiments.md, section 1.2: crossing every factor and every level gives tens of thousands of cells"
+  },
+  "final_tools": {
+   "v": "68%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: jsonrag tuned with tools, 68.1"
+  },
+  "final_standard": {
+   "v": "58%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard tuned, 57.9"
+  },
+  "final_gain": {
+   "v": "10 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval by document +3.8 to +15.1"
+  },
+  "final_interval": {
+   "v": "4 to 15",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 95% interval by document +3.8 to +15.1"
+  },
+  "final_questions": {
+   "v": "365",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: 365 questions"
+  },
+  "final_count_tools": {
+   "v": "46%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: counting and listing, jsonrag tuned with tools, 46.1"
+  },
+  "final_count_standard": {
+   "v": "22%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: counting and listing, standard tuned, 22.1"
+  },
+  "final_tokens": {
+   "v": "four times",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: 31.9k tokens per answer against 8.1k"
+  },
+  "final_crd_tools": {
+   "v": "69.8%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: crd, jsonrag tuned with tools"
+  },
+  "final_crd_standard": {
+   "v": "60.4%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: crd, standard tuned"
+  },
+  "final_cyclonedx_tools": {
+   "v": "75.0%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: cyclonedx, jsonrag tuned with tools"
+  },
+  "final_cyclonedx_standard": {
+   "v": "69.6%",
+   "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: cyclonedx, standard tuned"
+  },
+  "final_documents": {
+   "v": "82",
+   "source": "experiments/phase_4/final-comparison/recompute.py, judge grade: all, 82 documents"
+  },
+  "final_new_questions": {
+   "v": "167",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: 198 of the 365 had been used by the pilot run"
+  },
+  "final_new_gain": {
+   "v": "10.5 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
+  },
+  "final_shipped_default": {
+   "v": "67%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag default 66.8"
+  },
+  "final_shipped_standard_default": {
+   "v": "50%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard default 49.6"
+  },
+  "final_shipped_standard": {
+   "v": "63%",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: standard tuned 62.6"
+  },
+  "final_shipped_gain": {
+   "v": "6 points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats that ship a class: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   }
+ },
+ "final": {
+  "rows": [
+   {
+    "l": "Large API specs",
+    "a": 47.0,
+    "b": 72.7
+   },
+   {
+    "l": "Map data (GeoJSON)",
+    "a": 61.5,
+    "b": 80.8
+   },
+   {
+    "l": "Kubernetes resources",
+    "a": 60.4,
+    "b": 69.8
+   },
+   {
+    "l": "Software bills of materials",
+    "a": 69.6,
+    "b": 75.0
+   },
+   {
+    "l": "Health records (FHIR)",
+    "a": 40.7,
+    "b": 42.7
+   },
+   {
+    "l": "Small API specs",
+    "a": 74.6,
+    "b": 75.4
+   }
+  ],
+  "source": "experiments/phase_4/final-comparison/VERDICT.md and its recompute.py: judge grade, mean of DeepSeek V4.1 Flash and gpt-oss-20b, 365 questions on 82 documents. The script grade puts jsonrag ahead on the same six."
  },
  "units": {
   "pairs": [
@@ -218,6 +329,18 @@
  ],
  "limits": [
   {
+   "title": "The win needs the tools, and the tools cost tokens",
+   "body": "Over all six kinds of document, jsonrag without its tools ties with the tuned pipeline: 59.2% against 57.9%, interval -3.9 to +4.9. With them it uses about four times the tokens per answer. On small API specs and health records the lead is 1 to 2 points, too small to lean on, and without tools it loses on health records, 25.3% against 40.7%.",
+   "f": "F14",
+   "source": "final comparison verdict, Decision and Where jsonrag loses"
+  },
+  {
+   "title": "Some kinds of document rest on one to three files",
+   "body": "All the map-data questions are on one file, the bills of materials on two and the large API specs on three, so those figures are about the files more than the format. 198 of the 365 questions had also been used by an earlier pilot run that led to fixes; on the 167 new ones the lead with tools is the same, 10.5 points.",
+   "f": "F14",
+   "source": "final comparison verdict, Limits"
+  },
+  {
    "title": "On small specs, pasting the whole thing works as well",
    "body": "When the spec fits in the prompt (under 30,000 tokens), retrieval did no better than pasting it all: +0.0 points for DeepSeek, interval -11.3 to +11.3, over 62 tasks. The case for retrieval is specs too big to paste.",
    "f": "F10",
@@ -255,13 +378,13 @@
   },
   {
    "title": "Other formats: promising, not proven",
-   "body": "Every finding comes from OpenAPI. The retriever also reads Postman, CycloneDX, SARIF and Kubernetes CRDs, but on FHIR health records it answered 43.7% against a 50% mark. Generalising needs more work.",
+   "body": "The search findings come from OpenAPI only. The final test covered six kinds of document, but few files of some. In an earlier scripted test on FHIR health records the retriever answered 43.7% against a 50% mark.",
    "f": "Generalization",
-   "source": "docs/research/generalization/transfer-report.md"
+   "source": "docs/research/generalization/transfer-report.md; final comparison verdict, Limits"
   },
   {
-   "title": "No score yet for the shipped product",
-   "body": "The agent results come from the research harness, not the shipped LangChain or MCP integrations, which differ in embedder, call limit and wording. No end-to-end score of the product has been measured.",
+   "title": "No score yet through LangChain or MCP",
+   "body": "The final test ran the product's own search and tools, in the research harness's loop. The LangChain and MCP integrations have not been scored end to end.",
    "f": "README",
    "source": "README.md, docs/USAGE.md"
   }
@@ -586,7 +709,7 @@
    "n": "3",
    "title": "Agents: hand over the pieces, or let the agent search?",
    "question": "An agent can be given the best pieces with its task, or given tools to search the spec itself, or both. This is the decision a product built on the method has to make.",
-   "why": "Last, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
+   "why": "Fourth, because it is the most expensive, each task is a conversation of many calls, and because it builds on the cut, the ranking and the format chosen before it.",
    "dims": [
     {
      "name": "How the agent gets the spec",
@@ -633,6 +756,57 @@
    ],
    "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
    "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
+  },
+  {
+   "n": "4",
+   "title": "The product: does it beat what you would build yourself?",
+   "question": "The earlier phases tested parts. This one tested the finished tool, on six kinds of JSON document, against a standard text-splitting pipeline that had been tuned by the same rule.",
+   "why": "After everything else, because it needs the finished product. Two automatic checks had to pass before the main paid run could start.",
+   "dims": [
+    {
+     "name": "What answers the question",
+     "levels": [
+      {
+       "l": "jsonrag with its tools",
+       "k": true
+      },
+      {
+       "l": "jsonrag, no tools"
+      },
+      {
+       "l": "standard pipeline, tuned"
+      },
+      {
+       "l": "standard pipeline, as first set up"
+      }
+     ]
+    },
+    {
+     "name": "Kind of document",
+     "levels": [
+      {
+       "l": "Large API specs"
+      },
+      {
+       "l": "Map data (GeoJSON)"
+      },
+      {
+       "l": "Kubernetes resources"
+      },
+      {
+       "l": "Software bills of materials"
+      },
+      {
+       "l": "Health records (FHIR)"
+      },
+      {
+       "l": "Small API specs"
+      }
+     ]
+    }
+   ],
+   "result": "With its tools jsonrag was right on 68% of 365 questions, against 58% for the tuned pipeline. Without them the two tied over all six kinds, and jsonrag led on the four whose formats ship.",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ],
  "phases_after": "Three smaller decisions were planned for last, one at a time, because they cannot change search quality: where the index is stored, how Postman collections are read, and strict tool schemas. None of them ran as an experiment; the product made those choices directly, and the paper lists them as unmeasured."

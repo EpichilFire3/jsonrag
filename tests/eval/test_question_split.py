@@ -15,7 +15,15 @@ from collections import Counter
 import pytest
 
 from jsonrag_eval.question_gold import FieldGold, Place, Recipe
-from jsonrag_eval.question_sets import Candidate, Question, build_questions, reader_under, shortfalls, split_questions
+from jsonrag_eval.question_sets import (
+    Candidate,
+    Question,
+    QuestionRecords,
+    build_questions,
+    reader_under,
+    shortfalls,
+    split_questions,
+)
 
 FIVE_KINDS = ("find_unit", "deep_fact", "count_list", "join", "absent_null")
 GOLD = FieldGold(places=(Place(document="fixture/doc.json", pointer="/a"),), answer=1)
@@ -139,3 +147,12 @@ def test_split_of_built_questions_holds_no_dropped_candidate(tmp_path):
     ]
     questions, _ = build_questions(candidates, reader_under(tmp_path))
     assert [question.id for question in split_questions(questions)] == ["kept"]
+
+
+def test_records_in_which_one_id_names_two_questions_are_refused_naming_the_id():
+    first, second = split_questions(make("fhir", {"join": 2}))
+    renamed = second.model_copy(update={"id": first.id})
+    stored = {"seed": 7, "questions": [first.model_dump(), renamed.model_dump()], "dropped": []}
+
+    with pytest.raises(ValueError, match=first.id):
+        QuestionRecords.model_validate_json(json.dumps(stored))

@@ -419,7 +419,8 @@ against their JSON Schema, and `search_view` runs a JSONPath over a lazy referen
 - `experiments/phase_<n>/<card>/`: one directory per experiment card,
   exactly as it ran: the approved card, the harness, the arm
   specifications, run ledgers without response text, the cost log, the
-  analysis output, the verdict and the user's decision. `PROVENANCE.md`
+  analysis output, the verdict and the user's decision. Phase 4's record has no card or harness of its own: its harness is
+  `eval/src/jsonrag_eval/rerun_run.py` at the commit it names. `PROVENANCE.md`
   gives the source commit and, for the three phase 0 records and P1-embed-followup, a sha256 list of the files it names.
   `experiments/phase_0/README.md` indexes phase 0.
 - `docs/experiments/`: one summary page per experiment, outside the experiment directories, and the zip archive of
