@@ -1,6 +1,6 @@
 [project]
 name = "jsonrag"
-version = "0.1.1"
+version = "0.1.2"
 description = "Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions: it cuts a document into the units its format names and returns the best ones that fit a token budget."
 license = "MIT"
 license-files = ["LICENSE", "LICENSES/MIT.txt"]
