@@ -114,14 +114,20 @@ def bind_real(project, import_file, main_checkout):
 
 @pytest.fixture
 def build(hash_embedder, tmp_path):
-    """Build a sample with the hash embedder and a temporary cache."""
+    """Build a sample with the hash embedder and a temporary cache, with whatever options a test passes."""
     cache = tmp_path / "embedding-cache"
     cache.mkdir()
 
-    def construct(retriever_class, path):
-        return retriever_class(path, embedder=hash_embedder, cache_directory=cache)
+    def construct(retriever_class, path, **options):
+        return retriever_class(path, embedder=hash_embedder, cache_directory=cache, **options)
 
     return construct
+
+
+# A Context that ranks the primary units and stops at 10. The defaults fill the list budget, rank the rest-of-document
+# unit too and give a small document whole. Ten large units pass the default list budget, so the test asks for more.
+RANKED_LIST = {"result_cap": 10, "whole_document": False, "rest_unit": False}
+ROOM_FOR_TEN = 200_000
 
 
 def list_unit_pointers(retriever, mapping):
@@ -157,9 +163,9 @@ def test_codegen_builds_every_real_sample_with_the_derived_mapping(bind_real, bu
 @pytest.mark.parametrize(("metaschema", "samples", "primary"), FORMATS)
 def test_retrieve_ranks_primary_units_of_a_real_sample(bind_real, build, metaschema, samples, primary):
     retriever_class, paths, mapping = bind_real(metaschema, samples)
-    retriever = build(retriever_class, paths[0])
+    retriever = build(retriever_class, paths[0], **RANKED_LIST)
     units = list_unit_pointers(retriever, mapping)
-    ranked = {result.pointers[0] for result in retriever.retrieve("how do I list them").results}
+    ranked = {result.pointers[0] for result in retriever.retrieve("how do I list them", ROOM_FOR_TEN).results}
     # The top 10 primary units, or every one when there are fewer.
     assert (ranked <= units, len(ranked)) == (True, min(10, len(units)))
 

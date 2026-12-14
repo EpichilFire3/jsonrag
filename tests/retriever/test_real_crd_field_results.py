@@ -11,8 +11,9 @@ text that holds the start of spec.replicas's own description gets the query's ve
 the dense ranking puts that field in the top 10 without the real model. The counts use the hash embedder.
 
 A field unit is counted through the measured get tool: each field (a schema reached from the component schema's root,
-the root left out, through properties, items and additionalProperties) is asked for by its pointer, and the tool
-answers a unit and refuses any other id.
+the root left out, through properties, items and additionalProperties) is asked for by its pointer. The tool answers a
+unit with the unit's own pointer at the end of the first line, and a place inside a unit with the unit that holds it, so a
+field counts only when the answer names the pointer asked for.
 """
 
 import hashlib
@@ -189,8 +190,8 @@ def read_get_call(retriever, mapping):
 
 @pytest.fixture(scope="module")
 def definition_fields(tmp_path_factory, make_hash_embedder, workload_documents, json_pointers):
-    """Each CRD of the three files built alone, by its name: its fields, and those of them the measured get answers as
-    field units."""
+    """Each CRD of the three files built alone, by its name: its fields, and those of them the measured get answers with
+    the field itself, the field units."""
     mapping = load_mapping(MAPPINGS / "kubernetes_crd_v1.json")
     attributes = {"metaschema": CRD_METASCHEMA, "adapter": Adapter(mapping)}
     retriever_class = type("DefinitionRetriever", (Retriever,), attributes)
@@ -205,7 +206,12 @@ def definition_fields(tmp_path_factory, make_hash_embedder, workload_documents, 
         )
         tool, type_arguments = read_get_call(retriever, mapping)
         fields = list_definition_fields(definition, json_pointers.escape)
-        units = [field for field in fields if not retriever.call_tool(tool, {"id": field, **type_arguments}).is_error]
+        answers = {field: retriever.call_tool(tool, {"id": field, **type_arguments}) for field in fields}
+        units = [
+            field
+            for field, answer in answers.items()
+            if not answer.is_error and answer.text.splitlines()[0].endswith(f" {field}")
+        ]
         found[name] = SimpleNamespace(fields=fields, units=units)
     return found
 
