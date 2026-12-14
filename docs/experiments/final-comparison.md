@@ -46,6 +46,10 @@ run. On the 167 new ones the lead with tools is 10.5 points (2.3 to 17.7). The d
 and OpenAPI large's on three. The jq agent, a reference point that needs a terminal-style setup with the whole document on the
 machine, scored 67.5 percent.
 
+Three of these results went against expectation and have entries in the [findings log](../FINDINGS.md): the jq agent's tie (F16), a
+lead over an untuned pipeline that tuning mostly removes (F17), and a retrieval score that did not say which side would answer better
+(F18).
+
 ## What it changed
 
 It changed nothing in the product's defaults. The agent preset stays the retrieved context plus tools, which this run is the

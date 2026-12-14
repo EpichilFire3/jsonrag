@@ -73,6 +73,8 @@ point, not part of jsonrag.
 
 The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where jsonrag loses and what the run does not show.
 
+The [findings log](docs/FINDINGS.md) lists the 20 results that went against expectation, this run's and the research phases'.
+
 ## One measured result from the research phase
 
 The agent experiment, [P3](docs/experiments/p3-agent.md) ([experiments index](docs/experiments/README.md)), asked
