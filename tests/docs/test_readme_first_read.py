@@ -12,7 +12,6 @@ import pytest
 from documentation_files import README, blank_code_blocks, read_link_targets
 from page_text import find_paragraphs, read_code_blocks
 from test_readme import read_heading_section, read_tables
-from test_repository_licences import collapse
 
 SITE = "https://epichilfire3.github.io/jsonrag/"
 DURATION = r"\b(?:\d+|an?|one|two|three|four|five|ten|few)\s*(?:s|sec|seconds?|min|minutes?)\b"
@@ -93,8 +92,12 @@ def test_readme_says_geojson_was_read_through_a_mapping_derived_from_its_schema(
     assert find_paragraphs(read_readme(), r"\bGeoJSON\b", r"\bmapping\b", r"\bderived\b", r"\bschema\b") != []
 
 
-def test_readme_leaves_out_the_comparator_that_runs_jq():
-    assert re.findall(r"\bjq\b", collapse(read_readme()), re.IGNORECASE) == []
+def test_readme_gives_the_jq_agents_tie_and_says_what_that_agent_is():
+    # The owner's ruling of 2026-12-14: the README may name the comparator, with a note that it works in a terminal.
+    text = read_readme()
+    tie = find_paragraphs(text, r"\bjq\b", r"\bties\b", r"67\.5%", r"68\.1%")
+    note = find_paragraphs(text, r"\bjq\b", r"\bterminal\b", r"\bnot part of jsonrag\b")
+    assert (tie != [], note != []) == (True, True)
 
 
 def test_how_this_was_built_links_to_the_process_example():
