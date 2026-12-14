@@ -9,14 +9,16 @@ from collections.abc import Iterator, Mapping, Sequence
 from jsonpath_rfc9535 import JSONPathEnvironment, JSONPathError, JSONPathNode, JSONPathRecursionError, _ast
 from pydantic import JsonValue
 
+from jsonrag.mapping import EXPRESSION_LIMIT
 from jsonrag.pointers import escape, follow_references, read_reference, resolve
 from jsonrag.render import NODE_CAP
 from jsonrag.search_arguments import SearchRefused
 
 # A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
 # the nesting of the schemas it passes through adds to it). The abstract resolver reads the view's Mapping and Sequence.
-# The expression limit counts every expression of a path, not its nesting: the library's 30 ends a filter at 9 conditions.
-ENVIRONMENT = JSONPathEnvironment(max_recursion_depth=900, max_expression_depth=900, composite_types="abstract")
+ENVIRONMENT = JSONPathEnvironment(
+    max_recursion_depth=900, max_expression_depth=EXPRESSION_LIMIT, composite_types="abstract"
+)
 
 
 class _OverLimit(Exception):
@@ -262,7 +264,8 @@ def find_pointers(
         compiled = ENVIRONMENT.compile(path)
     except JSONPathRecursionError as error:
         raise SearchRefused(
-            f"jsonpath: {path!r} has too many filter conditions, or nests them too deeply; split it into several paths"
+            f"jsonpath: {path!r} has too many filter conditions (the limit is about 100) or nests them too deeply; "
+            "use a shorter filter"
         ) from error
     except JSONPathError as error:
         token = getattr(error, "token", None)

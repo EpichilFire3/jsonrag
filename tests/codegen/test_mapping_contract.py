@@ -29,6 +29,13 @@ def test_declared_version_is_accepted_when_the_whole_of_it_matches(project, decl
     assert adapter.accepts_version(declared) is is_accepted
 
 
+def test_mapping_path_with_a_ten_condition_filter_is_accepted(project, kitchen_mapping):
+    conditions = " || ".join(f"@.name == 'recipe{number}'" for number in range(10))
+    kitchen_mapping["version"]["path"] = path = f"$.recipes[?{conditions}].version"
+    mapping = load_mapping(project.write("long-path.mapping.json", kitchen_mapping))
+    assert mapping.version.path == path
+
+
 def test_mapping_without_a_version_accepts_any_version(project, kitchen_mapping):
     del kitchen_mapping["version"]
     adapter = Adapter(load_mapping(project.write("unversioned.mapping.json", kitchen_mapping)))
