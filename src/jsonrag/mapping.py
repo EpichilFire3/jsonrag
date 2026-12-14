@@ -18,6 +18,10 @@ from pydantic.config import JsonDict
 
 from jsonrag.contracts import Contract, Frozen
 
+# The library counts every expression of a path against this limit, three for a comparison with a literal, so 300 takes
+# a filter of 99 such conditions. Its default of 30 takes 9. The time of a filter grows with its conditions.
+EXPRESSION_LIMIT = 300
+
 
 class _Environment(JSONPathEnvironment):
     """The library's limit on a descent is an error of its own, and the code that refuses a document nested too deep
@@ -36,7 +40,7 @@ class _Environment(JSONPathEnvironment):
             raise RecursionError(*error.args) from error
 
 
-JSONPATH = _Environment()
+JSONPATH = _Environment(max_expression_depth=EXPRESSION_LIMIT)
 
 
 def _check_jsonpath(path: str) -> str:
