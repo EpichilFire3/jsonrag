@@ -15,7 +15,8 @@ from jsonrag.search_arguments import SearchRefused
 
 # A reference chain of the revisit rule can run past the library's default depth of 100 (Stripe's deepest is 77, and
 # the nesting of the schemas it passes through adds to it). The abstract resolver reads the view's Mapping and Sequence.
-ENVIRONMENT = JSONPathEnvironment(max_recursion_depth=900, composite_types="abstract")
+# The expression limit counts every expression of a path, not its nesting: the library's 30 ends a filter at 9 conditions.
+ENVIRONMENT = JSONPathEnvironment(max_recursion_depth=900, max_expression_depth=900, composite_types="abstract")
 
 
 class _OverLimit(Exception):
@@ -255,9 +256,14 @@ def find_pointers(
     found and without repeats. A reference whose target is on the way down, or was followed already in the unit this
     evaluation is in, ends the walk there. A path of the form `$..name` is the exception: it has no revisit rule and no
     node limit, and answers in the document order of the pointers. Raises SearchRefused for a path that does not parse,
-    an evaluation over the node limit and a descent too deep for the path library to follow (never for that form)."""
+    one whose filters are too long or too deeply nested for the path library, an evaluation over the node limit and a
+    descent too deep for the path library to follow (never for that form)."""
     try:
         compiled = ENVIRONMENT.compile(path)
+    except JSONPathRecursionError as error:
+        raise SearchRefused(
+            f"jsonpath: {path!r} has too many filter conditions, or nests them too deeply; split it into several paths"
+        ) from error
     except JSONPathError as error:
         token = getattr(error, "token", None)
         position = len(path) if token is None else token[1]

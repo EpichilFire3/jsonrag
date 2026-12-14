@@ -84,6 +84,30 @@ def test_jsonpath_that_does_not_parse_is_refused_with_its_position(depot):
     assert re.findall(r"\d+", str(refusal.value)) != []
 
 
+def write_long_filter(conditions):
+    """A path over the one parameter that only the last of its conditions selects."""
+    absent = [f"@.name == 'absent{number}'" for number in range(conditions - 1)]
+    return f"$.paths..parameters[?{' || '.join([*absent, "@.name == 'limit'"])}]"
+
+
+@pytest.mark.parametrize("conditions", [10, 200])
+def test_jsonpath_filter_with_many_conditions_is_answered(depot, conditions):
+    assert depot.find_pointers(write_long_filter(conditions)) == ["/paths/~1parcels/get/parameters/0"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(write_long_filter(1000), id="too-many-conditions"),
+        pytest.param(f"$.paths[?{'(' * 1000}@.name == 'limit'{')' * 1000}]", id="nested-too-deeply"),
+    ],
+)
+def test_jsonpath_filter_past_the_limit_is_refused_for_its_length_not_its_syntax(depot, path):
+    with pytest.raises(SearchRefused, match="too many filter conditions") as refusal:
+        depot.search(jsonpath=path)
+    assert "does not parse" not in str(refusal.value)
+
+
 @pytest.mark.parametrize(
     ("arguments", "name"),
     [
