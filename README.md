@@ -66,6 +66,10 @@ pipeline set up as most people would first do it.
   four both sides were tuned on (a split reported after the results were seen), loses by 15.3 on FHIR, and ties over all six.
 - **The tools cost tokens**: two to three times as many per answer on five formats, about ten times on FHIR. **GeoJSON has no
   shipped class**, so it was read through a mapping derived from its schema.
+- **A jq agent\* ties with it** over all six, 67.5% against 68.1%, at under a third of the cost.
+
+\* An agent in a terminal, not one embedded in an application: it runs jq and grep over the whole file on disk. It is a reference
+point, not part of jsonrag.
 
 The [verdict](experiments/phase_4/final-comparison/VERDICT.md) says where jsonrag loses and what the run does not show.
 
@@ -100,7 +104,7 @@ Classes ship for OpenAPI 3.0, 3.1, Swagger 2.0, Postman, CycloneDX, SARIF, Kuber
 | CycloneDX 1.5, SARIF 2.1.0, Kubernetes CRD v1 | 100 questions each, through `search`, `aggregate` and `list_values`; passes when all are right. **Passed** |
 | FHIR R4 | the 2,931 questions of FHIR-AgentBench, answered by a script and checked against the benchmark; passes at 50% right. **Failed:** 18.4% (539) when first checked against the benchmark; 43.7% (1,280) after the script was extended, with the default units limit; 58.0% (1,701) with that limit raised to 60,000 |
 
-In the final comparison jsonrag lost on FHIR without its tools (25.3% against 40.7%, judge grade) and, with them, led the tuned pipeline by too little to tell from a tie. The 50% mark is read on the run with the default limit, so FHIR failed. The script was extended after the first result, so three figures stand for the same 2,931 questions. Four formats passing and one
+The 50% mark is read on the run with the default limit, so FHIR failed. The script was extended after the first result, so three figures stand for the same 2,931 questions. Four formats passing and one
 failing, with the final comparison, is the evidence there is. It does not support saying the retriever works on any JSON Schema
 format, and this page does not say it.
 
