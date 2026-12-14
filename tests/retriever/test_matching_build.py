@@ -128,7 +128,10 @@ def test_default_embedder_is_bge_base_at_its_pinned_revision():
 
 @pytest.mark.realdata
 def test_retriever_without_an_embedder_scores_with_bge_base_and_its_query_instruction(tmp_path, build_original_graph):
-    retriever = OpenAPI30Retriever(json.dumps(PETS), cache_directory=tmp_path, ranking="dense")
+    # The scores of ranked operations: by default so small a document is given whole, with no score.
+    retriever = OpenAPI30Retriever(
+        json.dumps(PETS), cache_directory=tmp_path, ranking="dense", whole_document=False, rest_unit=False
+    )
     scores = {result.pointers[0]: result.score for result in retriever.retrieve("find my pet").results}
     pinned_prefixes = {"document": "", "query": QUERY_INSTRUCTION}
     bge_base = LocalEmbedder(BGE_BASE, BGE_BASE_REVISION, provider="cpu", prefixes=pinned_prefixes)

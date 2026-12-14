@@ -199,10 +199,11 @@ FORMATS = ["postman", "cyclonedx", "sarif", "crd"]
 
 
 @pytest.mark.parametrize("name", FORMATS)
-def test_real_document_ranks_the_top_10_primary_units_in_retrieve(representatives, name):
+def test_real_document_gives_at_least_the_top_10_units_in_retrieve(representatives, name):
     retriever = representatives[name].retriever
-    context = retriever.retrieve("which fields are required")
-    assert len(context.results) == min(10, retriever.aggregate().units)
+    # Results are added until the list budget is full. In each of these documents at least 10 units fit the default one.
+    results = retriever.retrieve("which fields are required").results
+    assert len(results) >= min(10, retriever.aggregate().units)
 
 
 @pytest.mark.parametrize("name", FORMATS)
