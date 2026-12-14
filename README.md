@@ -30,7 +30,7 @@ print(retriever.retrieve("refund a charge").text)  # the prompt text
 ```
 
 The first build downloads the embedding model (`BAAI/bge-base-en-v1.5`, MIT licence, about 416 MiB) and embeds the units on your
-CPU: 306.7 s for Stripe's description (measured 2026-12-02), 84.1 s with cached vectors.
+CPU: 306.7 s for Stripe's description (measured 2026-12-02), 84.1 s with cached vectors (2026-12-04).
 
 [Usage](docs/USAGE.md) covers the LangChain integration, the MCP server and the tests (`uv run pytest -n auto`; the real-data tier is opt-in). Not affiliated with or endorsed by LangChain, Inc.
 
@@ -98,7 +98,7 @@ Classes ship for OpenAPI 3.0, 3.1, Swagger 2.0, Postman, CycloneDX, SARIF, Kuber
 |---|---|
 | Postman Collection 2.1 | 200 queries, recall@10, derived mapping against a hand-made one; passes within 3 points. **Passed:** 0.9125 against 0.9175 on hybrid, -0.50 points |
 | CycloneDX 1.5, SARIF 2.1.0, Kubernetes CRD v1 | 100 questions each, through `search`, `aggregate` and `list_values`; passes when all are right. **Passed** |
-| FHIR R4 | the 2,931 questions of FHIR-AgentBench, answered by a script and checked against the benchmark; passes at 50% right. **Failed:** 18.4% (539) on the first scripted result; 43.7% (1,280) after the script was extended, with the default units limit; 58.0% (1,701) with that limit raised to 60,000 |
+| FHIR R4 | the 2,931 questions of FHIR-AgentBench, answered by a script and checked against the benchmark; passes at 50% right. **Failed:** 18.4% (539) when first checked against the benchmark; 43.7% (1,280) after the script was extended, with the default units limit; 58.0% (1,701) with that limit raised to 60,000 |
 
 In the final comparison jsonrag lost on FHIR without its tools (25.3% against 40.7%, judge grade) and, with them, led the tuned pipeline by too little to tell from a tie. The 50% mark is read on the run with the default limit, so FHIR failed. The script was extended after the first result, so three figures stand for the same 2,931 questions. Four formats passing and one
 failing, with the final comparison, is the evidence there is. It does not support saying the retriever works on any JSON Schema
@@ -107,9 +107,9 @@ format, and this page does not say it.
 ## How this was built
 
 AI coding agents wrote the code as a productivity tool, inside a process that does not let their output in unchecked. Commits carry
-a `Co-Authored-By` trailer naming the model and a `Refs: #N` or `Closes: #N` trailer naming the issue: at commit `8665824`
-(2026-12-13), `git log` shows 1,675 commits, 1,423 with a `Co-Authored-By: Claude` trailer and 1,535 with `Refs: #`. An issue states what to build, its acceptance criteria and scope, and names its agent author. Each ticket is built on its own branch, reviewed separately, and merged into `development` with its criteria, the command that showed each and the findings. Experiment records are never edited; [FINDINGS.md](docs/FINDINGS.md) lists results that went against
-expectation. What to build, which results to believe and what is public stay human. [One job followed from audit to merge](docs/process-example.md). [Architecture](docs/ARCHITECTURE.md) maps the code.
+a `Co-Authored-By` trailer naming the model and a `Refs: #N` or `Closes: #N` naming the issue: at commit `8665824`
+(2026-12-13), `git log` shows 1,675 commits, 1,423 with a `Co-Authored-By: Claude` trailer and 1,535 with `Refs: #`. An issue states what to build, its acceptance criteria and its agent author. Each ticket gets its own branch and review, and is merged into `development` with its criteria, the command that showed each and the findings. Recorded answers are never edited, and git shows each correction to a verdict; [FINDINGS.md](docs/FINDINGS.md) lists results that went against
+expectation. What to build, which results to believe and what is public stay human. [One job followed from audit to merge](docs/process-example.md). [Architecture](docs/ARCHITECTURE.md) maps the code. To check all this, [give an AI assistant this prompt](https://epichilfire3.github.io/jsonrag/#review).
 
 ## Licences
 

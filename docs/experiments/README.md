@@ -1,7 +1,8 @@
 # The experiments
 
 The design choices were tested in recorded experiments. Each record sits in its own directory under `experiments/` exactly as
-it ran and is never edited. The final comparison's record leaves out and replaces some rows, which its `PROVENANCE.md` lists.
+it ran, and its recorded answers are never edited. The final comparison's record leaves out and replaces some rows, which its
+`PROVENANCE.md` lists, and its verdict was corrected after it was first recorded; git shows each correction.
 The `PROVENANCE.md` of the three phase 0 records and of P1-embed-followup carries a sha256 list of the files it names, and
 each page says which files. Each page here says what the experiment asked, how it ran, what it found and what it changed in the
 product, and links to the record. The [glossary](../CONTEXT.md) defines the terms the pages use: phase, Gate 2 and the document
