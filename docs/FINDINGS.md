@@ -82,6 +82,9 @@ descriptions.
   Screening on a cheap model needs a re-check on the shipping model.
 - Source: experiments/phase_1/P1-retrieval/VERDICT.md ("Embedding re-check");
   experiments/phase_1/P1-embed-followup/DECISION.md.
+- Later (2026-12-14): the ranking default moved the same way. An equal mix of keyword and meaning search passed its rule on bge-small
+  (W-BIG -1.0 points against meaning search alone) and failed the same rule on bge-base (W-BIG -5.3, interval -9.3 to -1.3). The mix was
+  kept at a quarter weight for keywords, which is level on W-BIG (+0.7). Source: docs/experiments/core-defaults.md.
 
 ## F7. Serialization format does not matter; how references are handled does
 
@@ -127,6 +130,9 @@ descriptions.
 - Scope: specs under 30k tokens only, where whole-spec fits. The case for retrieval rests on large
   specs, where whole-spec does not fit at all. The write-up has to show that regime.
 - Source: experiments/phase_3/P3-agent/results/VERDICT.md (Decision table; Pre-registered hypotheses, 8).
+- Later (2026-12-14): on one GeoJSON file that fits the prompt, pasting it whole gave 89.4% right answers, against 80.8% for jsonrag
+  with its tools, at about the same tokens (52 questions, two models, judge grade). Source: experiments/phase_4/final-comparison/VERDICT.md
+  (Where jsonrag loses).
 
 ## F11. Pointers hurt a reader but help an agent
 
@@ -184,3 +190,64 @@ descriptions.
   model wrote the questions from each field's description, which favours units that embed it. One embedder, three projects'
   CRDs. F2's units were OpenAPI leaves; here the unit is a described field with its children's names.
 - Source: docs/research/generalization/transfer-report.md, "Kubernetes CRDs: which unit shows the right field".
+
+## F16. An agent with jq and the raw file ties with the purpose-built retriever and its tools
+
+- Expected: an agent given schema-aware retrieval and tools made for the document answers more questions than one that runs jq and grep
+  over the raw file.
+- Observed: 68.1% right for jsonrag with its tools and 67.5% for the jq agent, +0.5 points, 95% interval -4.8 to +6.1. The jq agent used
+  11.4k tokens per answer against 31.9k and cost under a third as much. It was also ahead on counting and listing, the kind of question
+  jsonrag's tools help most: 54.5% against 46.1%.
+- Scope: it depends on the model. The jq agent leads by 9.0 points on DeepSeek V4.1 Flash and trails by 10.1 on gpt-oss-20b. On the
+  four formats jsonrag was tuned on, jsonrag with its tools leads it by 5.5 points (+1.0 to +10.7). The jq agent needs a shell and a copy
+  of the file, which a chat assistant or an MCP client often lacks. Judge grade, 365 questions, one run.
+- Source: experiments/phase_4/final-comparison/VERDICT.md (Figures; Where jsonrag loses; What the jq agent is);
+  experiments/phase_4/final-comparison/recompute.py (the counting and listing rows).
+
+## F17. Most of the lead over a standard pipeline disappears once that pipeline is tuned
+
+- Expected: a lead over a standard pipeline at its default settings comes mostly from the method.
+- Observed: without tools, jsonrag leads by 11.4 points when both sides run at their defaults and by 1.2 when both are tuned. The same
+  tuning rule raised the standard pipeline from 46.7% to 57.9% and jsonrag from 58.1% to 59.2%. Against an untuned
+  baseline we would have reported an 11 point lead where a fair comparison finds a tie (interval -3.9 to +4.9).
+- Scope: one format carries most of it. The standard pipeline gains 40.2 points on CycloneDX and nothing on large OpenAPI descriptions.
+  jsonrag's tuned setting differs from its default on two formats only. Its defaults had been set by earlier experiments, some on OpenAPI
+  descriptions, so "untuned" describes the two sides differently. The lead with tools, 10.1 points, is over the tuned pipeline (F14).
+- Source: experiments/phase_4/final-comparison/VERDICT.md (Decision; Figures); experiments/phase_4/final-comparison/report.md (By format,
+  column).
+
+## F18. The retrieval score did not say which side would answer better
+
+- Expected: the side whose context holds everything an answer needs more often also gives more right answers. Both sides were tuned on
+  that score.
+- Observed: on held-out GeoJSON questions jsonrag's context held everything needed 65.3% of the time against 87.8% for the tuned
+  standard pipeline, yet jsonrag without tools answered 65.4% right against 61.5%. On Kubernetes CRDs the tuning score was 95.3%
+  against 97.2%, and the answers were 69.8% right against 60.4%. On large OpenAPI descriptions the tuning scores were equal, 66.2%, and
+  jsonrag was ahead on answers, 56.8% against 47.0%.
+- Scope: of the five formats with a score, only CycloneDX puts the two sides in the same order on both. Most of these gaps are small,
+  and all the GeoJSON questions are on one file. The score and the answers are taken over different numbers of questions. The cause was
+  not traced. The score says whether the needed fields are present, not how easy the context is to read.
+- Source: experiments/phase_4/final-comparison/VERDICT.md (Where jsonrag loses); experiments/phase_4/final-comparison/report.md (Check 1;
+  By format, column; Rank of the first gold piece).
+
+## F19. For a question about one field, the generic splitter beats whole operations
+
+- Expected: the unit that wins overall (F2) wins on each kind of question.
+- Observed: on field-level questions the recursive-json splitter's top 10 held the gold field, or text just around or inside it, for
+  63.3% of queries, against 37.5% for multi-view operation units and 35.8% for full operation units. On questions that need several
+  operations the order is the usual one, 56.7% against 71.7%.
+- Scope: W-GURU, bge-small, recall of a pointer into the document, on the field-level questions only. The cause was not traced. F15 is
+  the same direction on CRDs, where a unit per described field wins.
+- Source: experiments/phase_1/P1-retrieval/VERDICT.md (Full-set measure and pointer recall; ruling on pointer recall).
+
+## F20. Questions in a person's style are much harder to retrieve for than questions in a model's
+
+- Expected: the two styles of generated question, over the same documents, score about alike.
+- Observed: recall@10 is 98.7% on the 300 questions in an LLM's usual style and 82.2% on the 300 in a person's style, on the same
+  configuration. The generic splitter drops further, from 91.8% to 59.7%. The gap between the two methods is therefore 22.5 points on
+  the person's style and 6.9 on the model's: an easy test set hides most of the difference.
+- Scope: W-GURU, bge-small. A language model wrote both styles, the second from invented personas, and no person checked them. Real
+  users' questions were not tested. Word overlap with the gold operation is part of it: recall is 86.4% where the overlap is under 0.2
+  and 98.3% or more above that.
+- Source: experiments/phase_1/P1-retrieval/VERDICT.md (Results per query style and per overlap bin); eval/corpus/README.md (the human
+  style).

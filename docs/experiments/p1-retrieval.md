@@ -35,6 +35,10 @@ Effects against the reference, in recall points, from model A:
 - Filter: -5.9 points when on (model B: -4.4); the filtered cells lost a gold operation in 7.3 to 8.8 percent of queries
   against the 2 percent line.
 
+Two breakdowns cut against the main result. On questions about a single field, recursive-json finds the gold field for 63.3 percent of
+queries and the multi-view cell for 37.5 ([F19](../FINDINGS.md)). And the multi-view cell scores 0.987 on questions in an LLM's usual
+style and 0.822 on those in a person's style, both written by a model ([F20](../FINDINGS.md)).
+
 Both carried cells beat or tied the baseline and the plain operation cell on W-REST and W-SOC. Under
 text-embedding-3-large the lead lost to `operation.full.none.dense.off` on W-GURU (0.917 against 0.962) while the second
 cell held (0.965). The best text depends on the embedding model.
