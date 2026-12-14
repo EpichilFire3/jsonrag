@@ -176,7 +176,7 @@ function renderEffects(el, rows) {
 }
 function renderMyths(el, cards) {
   const tr = $('.myths', el), pos = $('.car-nav span', el);
-  tr.innerHTML = cards.map(c => `<article class="myth"><h3>${esc(c.practice)}</h3><p><s>${esc(c.expected)}</s></p><p>${esc(c.observed)}</p><p class="fig"><mark>${esc(c.big)}</mark><small>${esc(c.bigl)} (${esc(c.f)})</small></p></article>`).join('');
+  tr.innerHTML = cards.map(c => `<article class="myth"><h3>${esc(c.practice)}</h3><p class="was">Expected: ${esc(c.expected)}</p><p>Found: ${esc(c.observed)}</p><p class="fig"><mark>${esc(c.big)}</mark><small>${esc(c.bigl)} (${esc(c.f)})</small></p></article>`).join('');
   const items = $$('.myth', tr);
   const getNearest = () => items.reduce((b, c, k) => Math.abs(c.offsetLeft - tr.offsetLeft - tr.scrollLeft) < Math.abs(items[b].offsetLeft - tr.offsetLeft - tr.scrollLeft) ? k : b, 0);
   const scrollToItem = n => { n = Math.max(0, Math.min(items.length - 1, n)); tr.scrollTo({left: items[n].offsetLeft - tr.offsetLeft, behavior: isReducedMotion ? 'auto' : 'smooth'}); };

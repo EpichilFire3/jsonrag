@@ -1,7 +1,7 @@
 {
  "as_of": "13 December 2026",
- "version": "0.1.1",
- "status": "These figures are as of 13 December 2026 and belong to jsonrag version 0.1.1.",
+ "version": "0.1.2",
+ "status": "Figures measured up to 13 December 2026. Version 0.1.2 retrieves the same way; it only adds a fix for long filters.",
  "facts": {
   "big_ops": {
    "v": "over 600",
@@ -346,6 +346,24 @@
    "source": "final comparison verdict, Limits"
   },
   {
+   "title": "An agent with a terminal and the raw file does as well",
+   "body": "Given jq, grep and a copy of the file, an agent got 67.5% right against 68.1% for jsonrag with its tools, at under a third of the cost. It was ahead with DeepSeek and behind with gpt-oss-20b. Many agents have neither a terminal nor the file; one that has both should try jq first.",
+   "f": "F16",
+   "source": "final comparison verdict, Where jsonrag loses and What the jq agent is"
+  },
+  {
+   "title": "The lead over an untuned pipeline is mostly tuning",
+   "body": "Without its tools, jsonrag leads by 11.4 points when neither side is tuned and by 1.2, a tie, when both are. Compare against a baseline tuned by the same rule as your own method.",
+   "f": "F17",
+   "source": "final comparison verdict, Decision"
+  },
+  {
+   "title": "A better search score did not mean better answers",
+   "body": "On map data the standard pipeline's context held everything needed 87.8% of the time and jsonrag's 65.3%, yet jsonrag answered as many questions right: 65.4% against 61.5%. Test the answers, not only the search.",
+   "f": "F18",
+   "source": "final comparison verdict, Where jsonrag loses; report.md, By format, column"
+  },
+  {
    "title": "On small specs, pasting the whole thing works as well",
    "body": "When the spec fits in the prompt (under 30,000 tokens), retrieval did no better than pasting it all: +0.0 points for DeepSeek, interval -11.3 to +11.3, over 62 tasks. The case for retrieval is specs too big to paste.",
    "f": "F10",
@@ -366,7 +384,7 @@
   {
    "title": "Questions about a single field go the other way",
    "body": "For questions aimed at one field inside a schema, generic pieces found it 63.3% of the time and whole operations 37.5%.",
-   "f": "P1",
+   "f": "F19",
    "source": "P1 verdict, Full-set measure and pointer recall"
   },
   {
@@ -376,9 +394,9 @@
    "source": "P1 verdict, Embedding re-check"
   },
   {
-   "title": "Questions written by people are harder",
-   "body": "Retrieval found 98.7% on questions in an LLM's style and 82.2% on questions written as a person would ask. Most question sets here had an LLM's help.",
-   "f": "P1",
+   "title": "Questions phrased the way people ask are harder",
+   "body": "Retrieval found 98.7% on questions in an AI model's usual style and 82.2% on questions in a person's style. A model wrote both, and no person checked them. Real users' questions were not tested.",
+   "f": "F20",
    "source": "P1 verdict, Results per query style"
   },
   {
@@ -417,8 +435,20 @@
     "f": "F6"
    },
    {
-    "t": "Test with questions people write, not only LLM-written ones.",
-    "f": "P1"
+    "t": "Test with questions phrased the way people ask, not only in an AI model's style.",
+    "f": "F20"
+   },
+   {
+    "t": "Tune the baseline by the same rule as your own method.",
+    "f": "F17"
+   },
+   {
+    "t": "Score the answers, not only the search.",
+    "f": "F18"
+   },
+   {
+    "t": "Try jq first when the agent has a terminal and the file.",
+    "f": "F16"
    }
   ],
   "meh": [
