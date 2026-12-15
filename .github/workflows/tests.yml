@@ -41,6 +41,11 @@ jobs:
         with:
           path: ~/.cache/jsonrag/metaschemas
           key: metaschemas-${{ hashFiles('src/jsonrag/metaschema_files.py') }}
+      # A few tests load a small embedding model (about 130 MB) at a pinned revision from the Hugging Face hub.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: huggingface-${{ hashFiles('src/jsonrag/local_embedder.py') }}
       - name: Fetch metaschemas
         run: uv run --frozen python -m jsonrag.download_metaschemas
       - name: Test
