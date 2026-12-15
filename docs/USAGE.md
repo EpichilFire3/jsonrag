@@ -16,7 +16,7 @@ on later starts ([Saved build](#saved-build)): an MCP client may give up on a se
 
 ## Install
 
-`jsonrag` needs Python 3.12, 3.13 or 3.14 and is not on PyPI (developing it, with the experiments and tests, needs 3.12). Install it from the Git address:
+`jsonrag` needs Python 3.12, 3.13 or 3.14 and is not on PyPI. Install it from the Git address:
 
 ```
 pip install "jsonrag @ git+https://github.com/EpichilFire3/jsonrag.git"

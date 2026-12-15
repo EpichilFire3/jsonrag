@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12"]
+        python: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10
@@ -50,25 +50,3 @@ jobs:
         run: uv run --frozen python -m jsonrag.download_metaschemas
       - name: Test
         run: uv run --frozen pytest -n auto -q -p no:cacheprovider -ra
-
-  # The package installs on 3.12 to 3.14, but the workspace (the eval package and the finished, sha-pinned experiments)
-  # develops on 3.12 only, so the suite runs above. Here a clean install with both extras has to import.
-  install:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.13", "3.14"]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
-        with:
-          version: "0.13.7"
-          python-version: ${{ matrix.python }}
-      - name: Install
-        run: uv venv && uv pip install ".[langchain,mcp]"
-      - name: Import
-        run: >-
-          .venv/bin/python -c "import jsonrag, jsonrag.known_retrievers, jsonrag.integrations.mcp,
-          jsonrag.integrations.langchain; print('jsonrag imports on', __import__('sys').version)"

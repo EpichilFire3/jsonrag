@@ -7,8 +7,8 @@ descriptions, software bills of materials, Kubernetes resource definitions and F
 its format's metaschema, cuts it into the units the format names, ranks the units by meaning and by words, and returns the
 best ones that fit a token budget. Callers reach it from Python, through a LangChain integration or through an MCP server.
 
-The repository is a uv workspace, developed on Python 3.12, of two packages: the product package `jsonrag` (which installs
-on 3.12 to 3.14; versioned contracts, the loader, adapters, embedders and retrievers) and the evaluation package
+The repository is a uv workspace, whose packages run on Python 3.12 to 3.14, of two packages: the product package
+`jsonrag` (versioned contracts, the loader, adapters, embedders and retrievers) and the evaluation package
 `jsonrag-eval` (scoring, data routing, spend control and run records). The evaluation package depends on the product and
 is never shipped inside it. Beside them:
 
@@ -372,6 +372,5 @@ experiment's harness, whose commands are in its `harness/README.md`. The GPU cac
 - After changing a data contract: `uv run scripts/export_schemas.py` and commit the schemas with the change.
 - CI: two GitHub Actions workflows. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages, as it is and with no
   build step, on a push to `main` that touches `site/` or the workflow, or by hand. `.github/workflows/tests.yml` runs ruff
-  and the default suite on Python 3.12 on a push to `main` or `development` and on a pull request, and checks that a clean
-  install with both extras imports on 3.13 and 3.14. Ticket branches are never pushed, so for them the commit gate and
-  `ship` are still the only checks before a merge.
+  and the default suite on Python 3.12, 3.13 and 3.14 on a push to `main` or `development` and on a pull request. Ticket
+  branches are never pushed, so for them the commit gate and `ship` are still the only checks before a merge.
