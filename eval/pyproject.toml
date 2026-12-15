@@ -2,7 +2,7 @@
 name = "jsonrag-eval"
 version = "0.1.0"
 description = "Evaluation harness for jsonrag: scoring, data routing, spend control and run records. Never shipped inside jsonrag."
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "bm25s>=0.3.16",
     "jsonrag",
