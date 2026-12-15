@@ -1,5 +1,7 @@
 # jsonrag
 
+[![Tests](https://github.com/EpichilFire3/jsonrag/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/EpichilFire3/jsonrag/actions/workflows/tests.yml)
+
 Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions and software bills of materials. The figures are also on the [site](https://epichilfire3.github.io/jsonrag/).
 
 ## What it does

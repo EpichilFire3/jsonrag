@@ -1,0 +1,47 @@
+# Runs ruff and the test suite on every push to main or development and on every pull request. The suite is the
+# default selection: tests marked realdata (the real corpus, the real embedding model) need --realdata and are
+# left out, as they are locally. The worker cap and dist mode come from the root pytest config.
+name: Tests
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.13.7"
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run --frozen ruff check .
+      # The shipped classes validate against third-party metaschemas kept in ~/.cache/jsonrag/metaschemas. They are
+      # pinned by sha256, so the cache key only has to change when the list of files does.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/jsonrag/metaschemas
+          key: metaschemas-${{ hashFiles('src/jsonrag/metaschema_files.py') }}
+      - name: Fetch metaschemas
+        run: uv run --frozen python -m jsonrag.download_metaschemas
+      - name: Test
+        run: uv run --frozen pytest -n auto -q -p no:cacheprovider -ra
