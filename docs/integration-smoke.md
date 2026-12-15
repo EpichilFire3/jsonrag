@@ -1,11 +1,11 @@
 # Integration smoke run
 
 On 2026-12-15 the LangChain integration and the MCP server each answered five questions about one API description, through a
-free OpenRouter model. This is a smoke check that the plumbing works, not a score: five questions on one document say nothing
-about how well either integration retrieves.
+free OpenRouter model. This is a smoke check that the plumbing works: five questions on one document are no measure of
+how accurate either integration is.
 
-- model: `nvidia/nemotron-3-ultra-550b-a55b:free`, through OpenRouter's OpenAI-compatible endpoint with `langchain-openai`
-  (not in the lock, added with `uv run --with`)
+- model: `nvidia/nemotron-3-ultra-550b-a55b:free`, through OpenRouter as `init_chat_model("openrouter:<id>")` with
+  `langchain-openrouter` (not in the lock, added with `uv run --with`)
 - document: Apache Airflow 2.5.3 stable REST API, OpenAPI 3.0.3, 145 KB of YAML, 50 paths
   (`eval/corpus/data/w-guru/apache.org__airflow__2.5.3__openapi.yaml`), built with `OpenAPI30Retriever`
 - script: `scripts/smoke_integrations.py`; full transcript: [integration-smoke-transcript.md](integration-smoke-transcript.md)
@@ -18,20 +18,22 @@ The five questions have answers read off the document by hand: the method, path 
 the status code of a successful pool deletion; the read-only fields of `Pool`; the security schemes the document defines; and the
 query parameter that filters DAG runs by state, with whether it repeats.
 
-| integration | the model called jsonrag's tools | answers right |
-|---|---|---|
-| LangChain `RetrieverMiddleware` (default `hybrid` preset) | 1 of 5 questions (5 calls: `expand_ref`, `search`, `search_text`) | 5 of 5 |
-| MCP server over stdio, tools handed to the same model | 5 of 5 questions (2 calls each: `retrieve`, then `get_operation`, `find_operations` or `search`) | 5 of 5 |
+| integration | the model called jsonrag's tools |
+|---|---|
+| LangChain `RetrieverMiddleware` (default `hybrid` preset) | 1 of 5 questions (5 calls: `expand_ref`, `search`, `search_text`) |
+| MCP server over stdio, tools handed to the same model | 5 of 5 questions (2 calls each: `retrieve`, then `get_operation`, `find_operations` or `search`) |
+
+The transcript puts a keyword hint beside each answer; it is for the reader and is no grade.
 
 In the LangChain run the middleware runs `retrieve` itself for each question and puts the Context before the model, so all five
 questions went through the retriever; four were answered from that Context with no tool call of the model's own. In the MCP run the model
-had to call the tools, and every call came back with text and no error flag. The MCP client was the `mcp` Python client; the
+had to call the tools, and every call came back with text and no error flag (the transcript counts the calls returned as an error under each question). The MCP client was the `mcp` Python client; the
 tool loop was a plain one written for the script, not an agent framework.
 
-The MCP server loaded a saved build of the document (built once by the LangChain half of the run), so the run built the
+The MCP server loaded a saved build of the document (built once, before either half ran), so the run built the
 embeddings once, which took a few minutes on CPU.
 
 ## Outcome
 
-Both integrations worked: the model called the tools, got answers back through them, and used those answers. The run gives no
-score.
+Both integrations worked: the model called the tools, got answers back through them, and used those answers. Five questions on one
+document check that the plumbing works and are no measure of accuracy.
