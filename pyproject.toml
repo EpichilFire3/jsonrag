@@ -4,7 +4,7 @@ version = "0.1.2"
 description = "Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions: it cuts a document into the units its format names and returns the best ones that fit a token budget."
 license = "MIT"
 license-files = ["LICENSE", "LICENSES/MIT.txt"]
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "bm25s>=0.3.16",
     "huggingface-hub>=2.4.0",
