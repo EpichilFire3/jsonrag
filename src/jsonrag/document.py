@@ -245,7 +245,6 @@ def parse(
     except (ValueError, YAMLError) as error:
         raise LoadError(name, f"cannot be parsed: {error}") from error
     except RecursionError as error:
-        # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(name, "depth", caps.depth) from error
     sha256 = hashlib.sha256(raw).hexdigest()
     # An empty part of a stream (a lone `---`, a part of comments) holds no document.
