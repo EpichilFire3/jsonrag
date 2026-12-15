@@ -10,7 +10,9 @@ how accurate either integration is.
   (`eval/corpus/data/w-guru/apache.org__airflow__2.5.3__openapi.yaml`), built with `OpenAPI30Retriever`
 - script: `scripts/smoke_integrations.py`; full transcript: [integration-smoke-transcript.md](integration-smoke-transcript.md)
 - an earlier try with `z-ai/glm-5.3:free` stopped on the provider's 429 (rate limit) before its first answer; the model was
-  swapped, nothing else changed. No paid model was used, and the key's usage figure was the same before and after the run.
+  swapped, nothing else changed. A first rerun through `langchain-openrouter` hung because the script gave the request
+  timeout in seconds where that client takes milliseconds; the script was fixed and run again. No paid model was used, and
+  the key's usage figure was the same before and after the run.
 
 ## What was checked
 
@@ -20,14 +22,17 @@ query parameter that filters DAG runs by state, with whether it repeats.
 
 | integration | the model called jsonrag's tools |
 |---|---|
-| LangChain `RetrieverMiddleware` (default `hybrid` preset) | 1 of 5 questions (5 calls: `expand_ref`, `search`, `search_text`) |
-| MCP server over stdio, tools handed to the same model | 5 of 5 questions (2 calls each: `retrieve`, then `get_operation`, `find_operations` or `search`) |
+| LangChain `RetrieverMiddleware` (default `hybrid` preset) | 2 of 5 questions (3 calls: `expand_ref` twice, `search` once) |
+| MCP server over stdio, tools handed to the same model | 5 of 5 questions (2 or 3 calls each: `retrieve`, `find_operations` or `search_text`, then `get_operation`, `search` or `expand_ref`) |
 
 The transcript puts a keyword hint beside each answer; it is for the reader and is no grade.
 
 In the LangChain run the middleware runs `retrieve` itself for each question and puts the Context before the model, so all five
-questions went through the retriever; four were answered from that Context with no tool call of the model's own. In the MCP run the model
-had to call the tools, and every call came back with text and no error flag (the transcript counts the calls returned as an error under each question). The MCP client was the `mcp` Python client; the
+questions went through the retriever; three were answered from that Context with no tool call of the model's own. In the MCP run the model
+had to call the tools. Each run had one call returned as an error, on the security schemes question: `expand_ref` on
+`#/components/securitySchemes` is refused, because the tool expands components that operations refer to by `$ref` and
+security schemes are named in `security` lists instead. The refusal lists the nearest ids, and the model went on with
+`search` and answered from its result. The transcript counts the calls returned as an error under each question. The MCP client was the `mcp` Python client; the
 tool loop was a plain one written for the script, not an agent framework.
 
 The MCP server loaded a saved build of the document (built once, before either half ran), so the run built the
