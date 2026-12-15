@@ -5,7 +5,7 @@
 site/wall.json, the trimmed Stripe excerpt of the hero, is written by hand and not built here.
 Nothing is embedded and nothing leaves the machine: a text the local embedding cache lacks stops the run.
 
-- retrieval and filter: P1's own retrieval run over the W-GURU decision queries below, from the bge-small vectors in
+- retrieval: P1's own retrieval run over the W-GURU decision queries below, from the bge-small vectors in
   ~/.cache/jsonrag/embeddings. P1 recorded recall@10 per query but not the ranked lists, so the lists are recomputed;
   the experiment's recall@10 (0.757 and 0.904) and the cell latencies, which the clocks show, are in
   experiments/phase_1/P1-retrieval/VERDICT.md.
@@ -65,16 +65,11 @@ SIZE_VS_OPERATION = [
     ArmSpec("Cut by size", "Generic JSON splitter", "recursive-json..none.dense.off", 11.5),
     ArmSpec("Whole operations", "Same small embedding model", "operation.multi-view.none.dense.off", 11.4),
 ]
-FILTER_OFF_ON = [
-    ArmSpec("Filter off", "Rank every operation", "operation.full.none.dense.off", 11.6),
-    ArmSpec("Filter first", "", "operation.full.none.dense.on", 11.7),
-]
 RETRIEVAL_QUERIES = {
     "guru-67-18": "Payroll staff list",
     "guru-42-02": "Roll back a warehouse",
     "guru-84-05": "Delete a call log",
 }
-FILTER_QUERIES = {"guru-32-09": "Issue a new key", "guru-68-10": "What a role may do"}
 RETRIEVAL_NOTE = (
     "Real results, re-ranked offline from the experiment's saved embeddings (70 public API specs, top results shown). "
     "Search takes milliseconds on every side, and the clocks show each setup's median in the research experiment, "
@@ -290,13 +285,9 @@ def build_retrieval_arm(arm: ArmSpec, query: Query, graphs: dict[str, UnitGraph]
         verdict = f"Right answer at rank {shown_rank}"
     else:
         verdict = "Right answer below rank 5" if top10_rank else "Right answer not in the top 10"
-    extracted = ""
-    if filtering == "on":
-        selection = scope.filter().select(query.text)
-        extracted = ", ".join(f"{x.key}={x.value}" for x in selection.extracted)
     return {
         "label": arm.label,
-        "sub": arm.sub_label or f"Filter: {extracted}",
+        "sub": arm.sub_label,
         "steps": steps,
         "verdict": verdict,
         "ok": shown_rank == 1,
@@ -521,7 +512,6 @@ def main() -> None:
     examples = {
         "retrieval": build_retrieval_sets(args.corpus, RETRIEVAL_QUERIES, SIZE_VS_OPERATION),
         "agent": build_agent_sets(args.corpus),
-        "filter": build_retrieval_sets(args.corpus, FILTER_QUERIES, FILTER_OFF_ON),
     }
     args.out.write_text(json.dumps(examples, ensure_ascii=False, indent=1) + "\n")
 
