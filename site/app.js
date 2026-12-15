@@ -197,8 +197,8 @@ function renderPhases(el, P) {
 }
 const REPO = 'https://github.com/EpichilFire3/jsonrag/';
 const REPO_PATH = /\b(?:(?:docs|experiments|src|scripts|tests)\/[\w.\/-]*[\w\/]|README\.md)/g;
-const linkPaths = root => {
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('a, pre, code, button, script') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+const linkPaths = scope => {
+  const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('a, pre, code, button, script') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
   const hits = [];
   for (let n; (n = w.nextNode());) if (n.textContent.search(REPO_PATH) >= 0) hits.push(n);
   for (const n of hits) {

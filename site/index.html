@@ -36,7 +36,7 @@
       <div>
         <p>API specs, Kubernetes resources, software bills of materials and health records are structured data: JSON or YAML that follows a published schema. The big ones are far larger than a model's context window. Stripe's, GitHub's and Kubernetes's API specs each list <span data-f="facts.big_ops.v"></span> operations.</p>
         <p>So a <span class="tip" tabindex="0" data-tip="Finding the few parts of a document that answer a question, so only those go to the model.">retrieval</span> step sits in front of the model: the document is cut into chunks, and only the chunks that match the question are retrieved and passed in. The usual recipe cuts every so many characters, whatever the text is. That splits objects across chunk boundaries and hands the model half a definition, like the refund in the excerpt whose inputs land in the next chunk.</p>
-        <p>jsonrag reads the document through its schema instead and cuts it into the units the format defines: an operation in an API spec, a resource in a Kubernetes file, a component in a bill of materials. Against a <span class="tip" tabindex="0" data-tip="The usual approach: split the file as plain text, ignoring its structure, and rank the chunks by keywords, meaning or both.">standard pipeline</span> <span class="tip" tabindex="0" data-tip="Each side’s settings were chosen on a separate set of questions, by the same rule, before the test questions were scored.">tuned</span> the same way, on <span data-f="facts.final_questions.v"></span> questions over six kinds of document, a model using jsonrag and its <span class="tip" tabindex="0" data-tip="Functions the model can call to look up more of the file itself: find, read, count, follow a reference.">tools</span> answered <mark><span data-f="facts.final_tools.v"></span> right, against <span data-f="facts.final_standard.v"></span></mark>. More in the <a href="#findings">findings</a>.</p>
+        <p>jsonrag reads the document through its schema instead and cuts it into the units the format defines: an operation in an API spec, a resource in a Kubernetes file, a component in a bill of materials. Against a <span class="tip" tabindex="0" data-tip="The usual approach: split the file as plain text, ignoring its structure, and rank the chunks by keywords, meaning or both.">standard pipeline</span> <span class="tip" tabindex="0" data-tip="Each side&#39;s settings were chosen on a separate set of questions, by the same rule, before the test questions were scored.">tuned</span> the same way, on <span data-f="facts.final_questions.v"></span> questions over six kinds of document, a model using jsonrag and its <span class="tip" tabindex="0" data-tip="Functions the model can call to look up more of the file itself: find, read, count, follow a reference.">tools</span> answered <mark><span data-f="facts.final_tools.v"></span> right, against <span data-f="facts.final_standard.v"></span></mark>. More in the <a href="#findings">findings</a>.</p>
       </div>
       <div>
         <div class="toggle" role="group" aria-label="How to cut the spec"><button type="button" data-m="size" aria-pressed="true">Cut by size</button><button type="button" data-m="op" aria-pressed="false">Cut by operation</button></div>
@@ -85,7 +85,7 @@ print(context.text)</pre></div>
 <div class="view" id="v-findings" hidden>
   <section class="sec head"><div class="wrap">
     <h1>What we found</h1>
-    <p class="lede" style="max-width:60ch">Four results, each with its numbers and a replayed example, then where they stop holding and a checklist to take away.</p>
+    <p class="lede" style="max-width:60ch">Four results with their numbers, then where they stop holding and a checklist to take away.</p>
   </div></section>
 
   <section class="folds wrap">
@@ -120,6 +120,7 @@ print(context.text)</pre></div>
           <h3>Right operation in the top 10, %</h3>
           <div class="legend"><span><i class="ring"></i>Cut by size</span><span><i class="dot"></i>Whole operations</span></div>
           <div class="db" id="units-db"></div>
+          <p class="src" data-f="units.pairs_source"></p>
         </div>
         <div class="chart">
           <h3>Each way of cutting, in percentage points against the size cut</h3>
@@ -183,7 +184,7 @@ print(context.text)</pre></div>
 <div class="view" id="v-library" hidden>
   <section class="sec head"><div class="wrap">
     <h1>A retriever built on those results</h1>
-    <p class="lede" style="max-width:60ch">jsonrag reads a large JSON or YAML file through its schema, cuts it into the pieces the format names, and hands back the few that matter for each question, sized to fit a prompt. Developers call it from Python. Agents reach it through LangChain or an MCP server.</p>
+    <p class="lede" style="max-width:60ch">The four steps below run on every file, sized to fit a prompt. Developers call it from Python. Agents reach it through LangChain or an MCP server.</p>
   </div></section>
 
   <section class="folds wrap">

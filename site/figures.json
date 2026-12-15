@@ -14,30 +14,6 @@
    "v": "three of four",
    "source": "units.pairs: the gain is 10 percentage points or more on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
-  "grid_setups": {
-   "v": "157",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule on the grid, 157 cells"
-  },
-  "grid_questions": {
-   "v": "600",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the APIs.guru decision set, 600 questions"
-  },
-  "grid_margin": {
-   "v": "3",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the margin is 3 percentage points of recall@10"
-  },
-  "leaf_loss": {
-   "v": "9.8",
-   "source": "units.effects_source: one piece per field against the size cut, -9.8 percentage points"
-  },
-  "filter_loss": {
-   "v": "5.9",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Level effects against the reference, filter on against off, -0.0592"
-  },
-  "pointer_cost": {
-   "v": "24 to 53 percentage points",
-   "source": "experiments/phase_2/P2-assembly/results/VERDICT.md: factual accuracy of pointers + minified, -24.0 for DeepSeek and -53.3 for Gemma"
-  },
   "forgiving_gap_deepseek": {
    "v": "2",
    "source": "agent.rows, forgiving reading: DeepSeek 66.0 with the pieces handed over against 64.0 with tools only"
@@ -46,10 +22,6 @@
    "v": "27",
    "source": "agent.rows, forgiving reading: gpt-oss-20b 54.7 with the pieces handed over against 27.3 with tools only"
   },
-  "tool_cap_grading": {
-   "v": "8",
-   "source": "experiments/phase_3/P3-agent/results/VERDICT.md: eight tool calls is the analysis limit"
-  },
   "tool_cap_shipped": {
    "v": "15",
    "source": "src/jsonrag/integrations/langchain.py: tool_call_limit defaults to 15; the research run stops an agent at 15 too"
@@ -57,10 +29,6 @@
   "list_budget": {
    "v": "8,000",
    "source": "src/jsonrag/context.py: LIST_BUDGET, in o200k_base tokens"
-  },
-  "search_ms": {
-   "v": "11",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: operation.multi-view.none.dense.off p50 11.4 ms, recursive-json.none.dense.off 11.5 ms"
   },
   "build_github": {
    "v": "28.8 s",
@@ -294,7 +262,7 @@
    "practice": "Mixing keyword search with meaning search",
    "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
    "observed": "No difference on API specs: +0.34 percentage points in one analysis, -0.15 in the other. The shipped retriever keeps a quarter keyword weight because plain keyword search won on tiny specs.",
-   "big": "+0.3 pts",
+   "big": "+0.3 %pts",
    "bigl": "hybrid over meaning-only, recall@10",
    "f": "F3"
   },
@@ -302,7 +270,7 @@
    "practice": "Prefixing each piece with where it sits",
    "expected": "Adding the path to each piece (contextual chunking) helps the search find it.",
    "observed": "No effect on the grid (-0.52 percentage points). On the Spotify and TMDB specs the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
-   "big": "-0.5 pts",
+   "big": "-0.5 %pts",
    "bigl": "long breadcrumb against none",
    "f": "F4"
   },
@@ -310,7 +278,7 @@
    "practice": "Filtering first, then ranking",
    "expected": "Narrow by method or tag before ranking: a free precision gain.",
    "observed": "The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
-   "big": "-5.9 pts",
+   "big": "-5.9 %pts",
    "bigl": "filter on against off",
    "f": "F5"
   },
@@ -318,7 +286,7 @@
    "practice": "Picking the right format: JSON, YAML, compact",
    "expected": "Models read YAML or pretty JSON better than compact JSON.",
    "observed": "Within about 2 percentage points on factual questions for all three models. What mattered was how references were written.",
-   "big": "≤2 pts",
+   "big": "≤2 %pts",
    "bigl": "between formats",
    "f": "F7"
   },
@@ -708,7 +676,7 @@
      ]
     }
    ],
-   "result": "The format barely matters: the survivors land within about 2 percentage points of each other. References matter a lot: bare pointers cost a model that can only read 24 to 53 percentage points. Written in place went forward in two formats: unquoted compact, the winner on how the text is written, and minified JSON, the winner on policy, which phase 3 ran again.",
+   "result": "The format barely matters. References matter a lot: bare pointers cost a model that can only read 24 to 53 percentage points. Written in place went forward in two formats: unquoted compact, the winner on how the text is written, and minified JSON, the winner on policy, which phase 3 ran again.",
    "source": "experiments/phase_2/P2-assembly/results/VERDICT.md; USD 1.04"
   },
   {
@@ -760,7 +728,7 @@
      ]
     }
    ],
-   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
+   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way.",
    "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
   },
   {
@@ -811,7 +779,7 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag won, 68.1% against 57.9% for the tuned pipeline. Without them the two tied over all six kinds.",
+   "result": "With its tools jsonrag beat the tuned pipeline, and went forward as the product's default. The numbers are the first finding.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
  ]
