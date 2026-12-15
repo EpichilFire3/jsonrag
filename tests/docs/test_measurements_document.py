@@ -18,7 +18,7 @@ COMMIT_NAME = re.compile(r"\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 def read_code_heads():
     """The commit names on the document's lines that say head or commit, in order."""
     document = MEASUREMENTS.read_text(encoding="utf-8")
-    lines = [line for line in document.splitlines() if re.search(r"\b(head|commit)\b", line, re.I)]
+    lines = [line for line in document.splitlines() if re.search(r"\b(head|commit)\b", line, re.IGNORECASE)]
     return [name for line in lines for name in COMMIT_NAME.findall(line)]
 
 
