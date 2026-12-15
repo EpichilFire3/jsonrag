@@ -93,7 +93,8 @@ def describe_call(name: str, arguments: Any) -> str:
 
 def make_model(model_id: str) -> BaseChatModel:
     # The retries are for a free tier's 429s, which stopped an earlier run before its first answer.
-    return init_chat_model(f"openrouter:{model_id}", temperature=0, max_retries=6, request_timeout=180)
+    # langchain-openrouter takes `request_timeout` in milliseconds (langchain-openai takes seconds): 180 s here.
+    return init_chat_model(f"openrouter:{model_id}", temperature=0, max_retries=6, request_timeout=180_000)
 
 
 def run_langchain(model_id: str, retriever: OpenAPI30Retriever) -> list[Result]:
