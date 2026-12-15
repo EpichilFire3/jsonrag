@@ -9,13 +9,17 @@ document is PETS of tests/retriever/saved_build_fixtures.py: its default list is
 
 import re
 import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
 import pytest
 from mcp_fixtures import (
     DESK_CLASS,
+    MODULE,
     RETRIEVER_TESTS,
+    SECONDS,
+    build_environment,
     call,
     count,
     describe_server,
@@ -349,6 +353,22 @@ def test_server_does_not_start_with_a_name_that_does_not_resolve(desk):
     )
 
 
+@pytest.fixture(scope="module")
+def import_lines(tmp_path_factory):
+    """How many lines a child writes to stderr when it only imports the server's module: a dependency may write one as
+    it loads (onnxruntime warns of a graphics device that is not on PCI, as on a GitHub runner)."""
+    completed = subprocess.run(
+        [sys.executable, "-c", f"import {MODULE}"],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=tmp_path_factory.mktemp("import"),
+        env=build_environment(),
+        timeout=SECONDS,
+    )
+    return len(completed.stderr.splitlines())
+
+
 @pytest.mark.parametrize(
     ("name", "places"),
     [
@@ -360,11 +380,13 @@ def test_server_does_not_start_with_a_name_that_does_not_resolve(desk):
         pytest.param("no_such_reef_module:ReefRetriever", ["no_such_reef_module"], id="module-and-class"),
     ],
 )
-def test_name_that_does_not_resolve_ends_the_run_with_one_line_that_says_where_it_was_looked_for(desk, name, places):
+def test_name_that_does_not_resolve_ends_the_run_with_one_line_that_says_where_it_was_looked_for(
+    desk, name, places, import_lines
+):
     completed = run_server(name, "pets.json", cwd=desk.directory)
     lines = completed.stderr.splitlines()
     missing = [place for place in ["ReefRetriever", *places] if re.search(place, lines[-1], re.IGNORECASE) is None]
-    assert (completed.returncode != 0, len(lines), missing) == (True, 1, []), completed.stderr
+    assert (completed.returncode != 0, len(lines) - import_lines, missing) == (True, 1, []), completed.stderr
 
 
 def test_server_does_not_start_on_a_refused_saved_build(desk, tmp_path, monkeypatch, import_file):

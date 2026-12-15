@@ -111,3 +111,12 @@ Origin:   implementation (phase 0's single-operation tasks gave every value; P3'
 Instead:  before a paid run, grade a hand-written plausible request per gold operation (bare path and query, placeholders for identifiers the task does not give), not only the selftest's request built from the gold; a gold no plausible request meets is a task-set defect
 Seen:     P3 by-eye check 2026-11-30 (5 Flickr tasks, 56 rows, 0 successes; 72 placeholder failures)
 Status:   candidate
+
+## whole-stderr-count: a test counts or equates a child process's whole stderr
+
+Pattern:  a subprocess test asserts the number of stderr lines, or the whole stderr, as the program's own output, but a dependency also writes there (onnxruntime logs a device warning at import on hosts whose GPU is not on PCI), so the test fails only on a host unlike the author's
+Where:    tests/integrations/, tests/codegen/, tests/retriever/ (subprocess tests of the MCP server and the CLIs)
+Origin:   implementation
+Instead:  assert on the program's line with `in`, or subtract what a bare import of the same module writes in the same environment (tests/integrations/test_mcp_start.py, import_lines)
+Seen:     #206 2026-12-15
+Status:   candidate
