@@ -93,8 +93,7 @@ Read strictly, injecting the context won. With the repair parser the tool-using 
 on Gemma: the reading of the reply, not the retrieval, decided the winner. Hybrid's rows come from a follow-up run ([record](experiments/phase_3/P3-agent/)).
 
 These are not scores of what ships. P3 used its own tool-call loop, another hint wording, text-embedding-3-large vectors instead of
-the local bge-base, OpenAPI only, and the reply key `requests`; the middleware's default limit is 15 tool calls, not 8. No
-end-to-end run through the LangChain integration or the MCP server has been made, so no score is quoted for either.
+the local bge-base, OpenAPI only, and the reply key `requests`; the middleware's default limit is 15 tool calls, not 8. A smoke run on 2026-12-15 with the free model `nvidia/nemotron-3-ultra-550b-a55b:free` on the Apache Airflow API description worked through both the LangChain integration and the MCP server: the model called the tools and used their answers ([note](docs/integration-smoke.md)). It was five questions and gives no score.
 
 ## Other formats
 
