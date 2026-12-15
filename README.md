@@ -14,7 +14,7 @@ tuned the same way ([results](#final-comparison)).
 
 ## A short example
 
-Download Stripe's OpenAPI description (a pinned commit), install `jsonrag` and fetch the format schemas once:
+Download Stripe's OpenAPI description (a pinned commit), install `jsonrag` (Python 3.12 to 3.14) and fetch the format schemas once:
 
 ```
 curl -L -o stripe.json https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json
