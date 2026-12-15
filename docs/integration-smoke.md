@@ -14,7 +14,7 @@ about how well either integration retrieves.
 
 ## What was checked
 
-The five questions have answers I read off the document by hand: the method, path and body of the clear-a-DAG-run operation;
+The five questions have answers read off the document by hand: the method, path and body of the clear-a-DAG-run operation;
 the status code of a successful pool deletion; the read-only fields of `Pool`; the security schemes the document defines; and the
 query parameter that filters DAG runs by state, with whether it repeats.
 
