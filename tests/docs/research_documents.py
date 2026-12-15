@@ -70,7 +70,7 @@ def read_headings(text):
 def read_section(text, offset):
     """The block, code blanked, from the heading at offset up to the next heading of its level or higher."""
     headings = read_headings(text)
-    level = [heading_level for start, heading_level, _ in headings if start == offset][0]
+    level = next(heading_level for start, heading_level, _ in headings if start == offset)
     ends = [start for start, heading_level, _ in headings if start > offset and heading_level <= level]
     blanked = blank_code_blocks(text)
     return blanked[offset : ends[0] if ends else len(blanked)]
