@@ -69,7 +69,9 @@ module is for, what it owns and the rules that cross modules.
       applies the fixes the caller approves and no others. A document too deep to walk is refused like an invalid one.
     - `metaschema_validator`: jsonschema's validator, with a oneOf or anyOf told apart by a constant checked against one branch.
     - `unit_graph`: forms the unit graph through the adapter: the units the mapping's types select (an x- member never one),
-      the fields of component schemas that nothing else uses (`schema_fields`) and the mapping's links as edges.
+      the fields of component schemas that nothing else uses (`schema_fields`) and the mapping's links as edges. `link_walk`
+      finds the holders of the links of the form `$..[?match(@.k, 'R')]` in one walk of the document, not one walk per link. A
+      rule's `ancestor_path` lets inherited context come from an enclosing object that is no unit.
     - `card`: writes the document card (at most 800 tokens).
     - `render`: renders every primary unit by default: the revisit-rule expander, a pruned tree under the 4,000-token cap and
       the one-line stub. `get` and `expand` return these renders. `serialise` has the six writers, `tokens` counts.
@@ -87,7 +89,8 @@ module is for, what it owns and the rules that cross modules.
       - `search_view`: runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most).
       - `search_pruner`: writes the pruned tree of one unit, with `render.find_fitting`, which the renderer's pruned tree uses
         too.
-      - `search`: groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap.
+      - `search`: groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap. A
+        match outside every unit goes to the one unit its node holds, or to the units that inherit it.
     - `aggregate`: counts, sums, averages and ranks the values of a key over the units `search` would return, by group.
   - `tools`: the tool specs a surface wraps, and the answers to their calls: the measured set (P3's four tools) and the schema
     set (direct search at a fixed size, inlining an enum only for at most 20 values). The preset a surface offers is the
