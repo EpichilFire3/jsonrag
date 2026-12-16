@@ -478,34 +478,30 @@ class _Build:
         while pointer:
             pointer = pointer.rpartition("/")[0]
             if pointer in givers:
-                key = escape(rule.key)
-                given = resolve(self.document, f"{pointer}/{key}")
                 return [
                     InheritedValue(
                         source=f"{self.name}#{pointer}", path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
                     )
-                    for leaf in self.read_leaves(given, rule.key, f"/{key}")
+                    for leaf in self.list_given_leaves(pointer, rule.key)
                 ]
         return []
 
-    def read_leaves(self, node: JsonValue, key: str, path: str) -> list[_Leaf]:
-        """The leaves of a value outside every unit, as visit would class them inside one."""
-        if isinstance(node, dict) and node:
-            return [
-                leaf for name, item in node.items() for leaf in self.read_leaves(item, name, f"{path}/{escape(name)}")
-            ]
-        if isinstance(node, list) and node:
-            return [leaf for index, item in enumerate(node) for leaf in self.read_leaves(item, key, f"{path}/{index}")]
-        value: Leaf = (
-            str(node)
-            if isinstance(node, NonJsonText)
-            else ()
-            if isinstance(node, list)
-            else {}
-            if isinstance(node, dict)
-            else node
+    def list_given_leaves(self, pointer: str, key: str) -> list[_Leaf]:
+        """The leaves of the value at pointer/key outside every unit, classed by visit as it would inside one. What
+        visit records besides the leaves (units, references, diagnostics) belongs to no unit here and is dropped."""
+        kept = len(self.units), len(self.refs), len(self.diagnostics)
+        scratch = _Unit(pointer, "", "", None)
+        node = resolve(self.document, f"{pointer}/{escape(key)}")
+        self.visit(
+            node,
+            scratch,
+            f"{pointer}/{escape(key)}",
+            key,
+            is_opaque=key.startswith("x-"),
+            is_name_map=key in self.name_maps,
         )
-        return [_Leaf(path, self.classify(key, value), value)]
+        del self.units[kept[0] :], self.refs[kept[1] :], self.diagnostics[kept[2] :]
+        return scratch.leaves
 
     def inherit(self, rule: InheritedContext, unit: _Unit, ancestor: _Unit) -> list[InheritedValue]:
         """The ancestor's list that applies to the unit. A unit overrides an ancestor's item by declaring one with
