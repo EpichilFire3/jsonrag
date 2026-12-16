@@ -271,7 +271,10 @@ What the product does at each stage, and what to write when that is not enough.
 - **Units.** The mapping's paths select the units, and the first type that selects a node names it. Units of every primary
   type are ranked together, and `retrieve` takes the types it ranks.
 - **Inherit.** `inherited_context` copies a list of an enclosing unit into the units below it (`merge`), or gives a unit
-  with no value of its own the one its nearest ancestor holds (`nearest`).
+  with no value of its own the one its nearest ancestor holds (`nearest`). In `nearest` mode, `ancestor_path` (instead of
+  `ancestor`) is a JSONPath that selects the enclosing objects that may give the value, units or not: FHIR's `$.entry[*]`.
+  The nearest one that holds `key` gives it, and the value's source is that object. A rule with both `ancestor` and
+  `ancestor_path`, or `ancestor_path` in `merge` mode, is refused, naming the rule.
 - **Links.** `$ref` is followed as its target. Any other link is declared in the mapping by hand; the command writes none.
 - **Component schemas.** `component_schemas` names where schemas live in the document, their dialect, and whether the
   fields of schemas that nothing else uses are units (`field_units`). Say it once per metaschema; the build never decides
@@ -441,24 +444,26 @@ them. Hand edits:
 - `unit_types`: the 133 resource definitions no sample holds, each the unit type the command writes for the others: the
   definition's name in snake case, the path `$.entry[?@.resource.resourceType=='<Type>'].resource`, the display name `$.id`
   and primary (named in `further_primary_unit_types`, `patient` being the first). 146 resource unit types in all.
-- `unit_types.bundle_entry` (path `$.entry[*]`, display name its `fullUrl`, not primary, never ranked as an answer):
-  `inherited_context` copies from an enclosing unit, so the entry that carries `fullUrl` is a unit of its own. It counts
-  toward `max_units`: a Bundle of 1,771 resources has 3,542 units.
-- `inherited_context`: one for each of the 146 resource types, `fullUrl` in `nearest` mode from `bundle_entry`. The
-  metaschema declares `fullUrl` on the entry, outside the unit, and says nothing of what it governs.
-- `links`: one for each of FHIR's five compartment types (`Patient`, `Encounter`, `RelatedPerson`, `Practitioner`,
-  `Device`, the resources FHIR itself groups others around). Each is an edge from the resource that holds a Reference whose
-  `reference` is `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`). The holder's path
-  selects only the references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to another type
-  gives no diagnostic from this link. The metaschema types `reference` as a string.
-  - Each link walks the whole document once, and that walk is most of a build. With a link for each of the 146 types, a
-    Bundle of 1,701 resources built in 34 seconds of one core with `ranking="lexical"`. With the five, it built in 8
-    (2026-12-06, idle machine; commit `0851357` records both times in its message).
-  - A reference to any other type (`Specimen/<id>`, `MedicationRequest/<id>`) is no edge and stays text that search finds.
-    So does a reference by absolute URL or by `fullUrl` (`urn:uuid:...`), since the mechanism names units by `id` and the
-    `fullUrl` sits on the entry outside the unit. A person can add a link for another type in the same form.
+- `inherited_context`: one for each of the 146 resource types, `fullUrl` in `nearest` mode with `ancestor_path`
+  `$.entry[*]`. The metaschema declares `fullUrl` on the entry, outside the unit, and says nothing of what it governs. The
+  entry is no unit, so a Bundle of N resources builds N units and each counts once against `max_units`. The value's source
+  is the entry, which is not a unit.
+- `links`: one for each of the 146 resource types, in one form (`Patient` shown). Each is an edge from the resource that holds a
+  Reference whose `reference` is `<Type>/<id>` to the `<Type>` unit whose `id` it is, the `<Type>/` cut first (`prefix`).
+  The holder's path selects only the references of that type (`$..[?match(@.reference, 'Patient/.*')]`), so a reference to
+  another type gives no diagnostic from this link. The metaschema types `reference` as a string.
+  - The links share one walk of the document. A link of the form `$..[?match(@.k, '<regex>')]` (or `search`) can hold only an
+    object with a string at `k`, and a `match` whose regex has no `|` and starts with literal characters only a string that
+    starts with them; the walk collects the objects once, keeps those for each link, and the library's own filter decides on
+    each. A link of any other form walks the document itself. A Bundle of 1,701 resources built in 34 seconds of one core
+    with `ranking="lexical"` when each of 146 links walked the document, in 8 with links for only the five compartment types (commit `0851357`), and
+    in 9.7 with the 146 links in one walk (2026-12-16, one core).
+  - A reference by absolute URL or by `fullUrl` (`urn:uuid:...`) is no edge and stays text that search finds, since the
+    mechanism names units by `id` and the `fullUrl` sits on the entry outside the unit. A search for a `fullUrl` answers with
+    the resource that inherits it.
   - A `<Type>/<id>` whose target is not in the document gives one `link.unresolved` diagnostic, and the build goes on.
-    Raise `max_units` to hold the entries as well as the resources.
+- A JSONPath that selects an entry (`$.entry[?@.resource.resourceType=='Observation']`) is answered by the resource it
+  holds, shown at the resource's root: a node outside every unit that holds exactly one outermost unit belongs to that unit.
 
 A string the metaschema's pattern refuses, such as `Mitral<NBSP>stenosis` where FHIR's `string` is `^[ \r\n\t\S]+$`, stops
 the build as any invalid document does. The refusal names the pointer, the pattern and the character (`U+00A0 NO-BREAK
