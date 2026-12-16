@@ -1,0 +1,42 @@
+# Keeps the "jsonrag roadmap" board (github.com/users/EpichilFire3/projects/1) in step with this repository's issues:
+# each issue is on the board, with its Status, Start and End (scripts/project_sync.py says how each is read). An issue
+# event syncs that issue; the nightly run syncs every issue, so an event that was missed is caught up a day later.
+#
+# The workflow's own token cannot write a project that a user owns, so the job runs with the PROJECT_TOKEN secret: a
+# fine-grained token of EpichilFire3 with read and write access to projects. Without the secret the job warns and
+# does nothing.
+name: Project sync
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-sync-${{ github.event.issue.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync the board
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::The PROJECT_TOKEN secret is not set, so the board was not synced."
+            exit 0
+          fi
+          if [ -n "$ISSUE" ]; then
+            python3 scripts/project_sync.py --issue "$ISSUE"
+          else
+            python3 scripts/project_sync.py --all
+          fi
