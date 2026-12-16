@@ -27,6 +27,7 @@ from jsonrag.contracts import (
     UnitRecord,
 )
 from jsonrag.document import ParsedDocument
+from jsonrag.link_walk import find_holders
 from jsonrag.loader import NonJsonText
 from jsonrag.mapping import (
     JSONPATH,
@@ -300,8 +301,9 @@ class _Build:
         """Each link of the mapping as edges: for every holder node, from the linking unit to each unit a value names."""
         owners = {unit.pointer: unit for unit in self.units}
         indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]] = {}
-        for link in self.mapping.links:
-            for holder in JSONPATH.finditer(link.path, self.document):
+        holders = find_holders([link.path for link in self.mapping.links], self.document)
+        for link, found in zip(self.mapping.links, holders, strict=True):
+            for holder in found:
                 holder_pointer = _join(holder.location)
                 if link.source is None:
                     pointer = holder_pointer
