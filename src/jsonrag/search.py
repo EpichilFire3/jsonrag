@@ -75,6 +75,21 @@ def list_prefixes(pointer: str) -> list[str]:
     return [pointer[:position] for position, char in enumerate(pointer) if char == "/"] + [pointer]
 
 
+def map_inheriting(
+    units: Mapping[str, UnitRecord], primary: Sequence[str], *, outside_units: bool = False
+) -> dict[str, list[str]]:
+    """The primary units that inherit each item, by the item's pointer: the source of an inherited value plus the first
+    two segments of its path (the key and the item's index, which is what a unit overrides or inherits whole).
+    With outside_units, only the items held outside every unit."""
+    inheriting: dict[str, list[str]] = {}
+    for pointer in primary:
+        for value in units[pointer].inherited:
+            source = value.source.partition("#")[2]
+            if not outside_units or source not in units:
+                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), []).append(pointer)
+    return inheriting
+
+
 def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Callable[[Sequence[str]], tuple[str, ...]]:
     """The function that gives, for the pointers a hit matched, the primary units that reach any of them through
     reference edges, directly or through other nodes, in document order.
@@ -87,7 +102,7 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
     owners = frozenset(primary)
     landings: list[tuple[str, str]] = []
     inherited: dict[str, list[str]] = {}
-    inheriting: dict[str, set[str]] = {}
+    inheriting = map_inheriting(units, primary)
     for pointer, unit in units.items():
         landings += [
             (edge.target.partition("#")[2], pointer + (edge.path or ""))
@@ -98,7 +113,6 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
             for value in unit.inherited:
                 source = value.source.partition("#")[2]
                 inherited.setdefault(source + value.path, []).append(pointer)
-                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), set()).add(pointer)
     landings.sort()
     targets = [target for target, _ in landings]
     by_target: dict[str, list[str]] = {}
@@ -156,12 +170,7 @@ class Searcher:
         # What a match outside every unit may belong to: the units no other unit encloses, sorted so that those under a
         # node are a slice, and the primary units that inherit an item held outside every unit, by the item's pointer.
         self.outermost = sorted(pointer for pointer, unit in source.units.items() if unit.parent is None)
-        self.inheriting: dict[str, list[str]] = {}
-        for pointer in source.primary:
-            for value in source.units[pointer].inherited:
-                given = value.source.partition("#")[2]
-                if given not in source.units:
-                    self.inheriting.setdefault(given + "/".join(value.path.split("/")[:3]), []).append(pointer)
+        self.inheriting = map_inheriting(source.units, source.primary, outside_units=True)
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
         self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
