@@ -75,6 +75,21 @@ def list_prefixes(pointer: str) -> list[str]:
     return [pointer[:position] for position, char in enumerate(pointer) if char == "/"] + [pointer]
 
 
+def map_inheriting(
+    units: Mapping[str, UnitRecord], primary: Sequence[str], *, outside_units: bool = False
+) -> dict[str, list[str]]:
+    """The primary units that inherit each item, by the item's pointer: the source of an inherited value plus the first
+    two segments of its path (the key and the item's index, which is what a unit overrides or inherits whole).
+    With outside_units, only the items held outside every unit."""
+    inheriting: dict[str, list[str]] = {}
+    for pointer in primary:
+        for value in units[pointer].inherited:
+            source = value.source.partition("#")[2]
+            if not outside_units or source not in units:
+                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), []).append(pointer)
+    return inheriting
+
+
 def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Callable[[Sequence[str]], tuple[str, ...]]:
     """The function that gives, for the pointers a hit matched, the primary units that reach any of them through
     reference edges, directly or through other nodes, in document order.
@@ -87,7 +102,7 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
     owners = frozenset(primary)
     landings: list[tuple[str, str]] = []
     inherited: dict[str, list[str]] = {}
-    inheriting: dict[str, set[str]] = {}
+    inheriting = map_inheriting(units, primary)
     for pointer, unit in units.items():
         landings += [
             (edge.target.partition("#")[2], pointer + (edge.path or ""))
@@ -98,7 +113,6 @@ def make_reach(units: Mapping[str, UnitRecord], primary: Sequence[str]) -> Calla
             for value in unit.inherited:
                 source = value.source.partition("#")[2]
                 inherited.setdefault(source + value.path, []).append(pointer)
-                inheriting.setdefault(source + "/".join(value.path.split("/")[:3]), set()).add(pointer)
     landings.sort()
     targets = [target for target, _ in landings]
     by_target: dict[str, list[str]] = {}
@@ -153,6 +167,10 @@ class Searcher:
                 self.holds.setdefault(parent.partition("#")[2], []).append(pointer)
                 parent = source.units[parent.partition("#")[2]].parent
         self.primary = frozenset(source.primary)
+        # What a match outside every unit may belong to: the units no other unit encloses, sorted so that those under a
+        # node are a slice, and the primary units that inherit an item held outside every unit, by the item's pointer.
+        self.outermost = sorted(pointer for pointer, unit in source.units.items() if unit.parent is None)
+        self.inheriting = map_inheriting(source.units, source.primary, outside_units=True)
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
         self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
@@ -331,6 +349,8 @@ class Searcher:
         for argument, matches in enumerate(found):
             for match in matches:
                 units = self.holds.get(match.pointer) if match.pointer and argument < exact else None
+                if units is None and match.pointer and argument < exact and match.unit not in self.source.units:
+                    match, units = self._claim(match)
                 for unit in units or [match.unit]:
                     by_unit.setdefault(unit, {}).setdefault(argument, {}).setdefault(match.pointer, match)
         return [
@@ -342,6 +362,19 @@ class Searcher:
             for unit, arguments in by_unit.items()
             if len(arguments) == len(found)
         ]
+
+    def _claim(self, match: Match) -> tuple[Match, list[str]]:
+        """The units a match outside every unit belongs to. A node that holds exactly one outermost unit belongs to it,
+        the match reported at its root, only when that unit is primary; a node at or in an item that primary units
+        inherit belongs to them. Any other, and the document's root, stays outside every unit and is shown at the
+        document's root."""
+        held = self.outermost[
+            bisect_left(self.outermost, f"{match.pointer}/") : bisect_left(self.outermost, f"{match.pointer}0")
+        ]
+        if len(held) == 1 and held[0] in self.primary:
+            return Match(self.table.rows[held[0]][0], held[0], held[0], match.score), held
+        owners = [unit for above in list_prefixes(match.pointer) for unit in self.inheriting.get(above, ())]
+        return match, list(dict.fromkeys(owners))
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if is_within(match.pointer, unit) else unit for match in matches]

@@ -172,12 +172,17 @@ class UnitType(_Written):
 class InheritedContext(_Written):
     """What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,
     copied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes
-    from its nearest ancestor that has one."""
+    from its nearest ancestor that has one: an enclosing unit, or an enclosing object that `ancestor_path` selects."""
 
     unit_type: str
     ancestor: str | None = Field(
         default=None,
         description="The enclosing unit's type. Required in merge mode; in nearest mode, null lets an ancestor of any type give the value.",
+    )
+    ancestor_path: JsonPath | None = Field(
+        default=None,
+        description="Nearest mode, instead of `ancestor`: selects the enclosing objects, units or not, that may give the "
+        "value. The nearest one that holds `key` gives it.",
     )
     key: str = Field(description="The ancestor's key, which in merge mode is the unit's key as well.")
     identity: tuple[str, ...] = Field(
@@ -192,10 +197,13 @@ class InheritedContext(_Written):
 
     @model_validator(mode="after")
     def _check_mode(self) -> Self:
-        if self.mode == "merge" and (self.ancestor is None or self.unit_path):
-            raise ValueError("merge mode needs an ancestor and takes no unit_path")
+        rule = f"the rule for {self.unit_type} {self.key}"
+        if self.mode == "merge" and (self.ancestor is None or self.unit_path or self.ancestor_path):
+            raise ValueError(f"{rule}: merge mode needs an ancestor and takes no unit_path or ancestor_path")
+        if self.ancestor_path and self.ancestor is not None:
+            raise ValueError(f"{rule}: takes an ancestor or an ancestor_path, not both")
         if self.mode == "nearest" and self.identity:
-            raise ValueError("nearest mode takes no identity")
+            raise ValueError(f"{rule}: nearest mode takes no identity")
         return self
 
 

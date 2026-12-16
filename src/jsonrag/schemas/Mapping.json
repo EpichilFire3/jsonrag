@@ -316,7 +316,7 @@
     },
     "InheritedContext": {
       "additionalProperties": false,
-      "description": "What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,\ncopied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes\nfrom its nearest ancestor that has one.",
+      "description": "What a unit takes from an enclosing unit. In `merge` mode, the items of a list that the ancestor declares,\ncopied ahead of the unit's own. In `nearest` mode, the value of `key`, which a unit with no value of its own takes\nfrom its nearest ancestor that has one: an enclosing unit, or an enclosing object that `ancestor_path` selects.",
       "properties": {
         "unit_type": {
           "title": "Unit Type",
@@ -334,6 +334,20 @@
           "default": null,
           "description": "The enclosing unit's type. Required in merge mode; in nearest mode, null lets an ancestor of any type give the value.",
           "title": "Ancestor"
+        },
+        "ancestor_path": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nearest mode, instead of `ancestor`: selects the enclosing objects, units or not, that may give the value. The nearest one that holds `key` gives it.",
+          "title": "Ancestor Path"
         },
         "key": {
           "description": "The ancestor's key, which in merge mode is the unit's key as well.",

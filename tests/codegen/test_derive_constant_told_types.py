@@ -255,7 +255,11 @@ SHARED_NODES = Case(
                     "name": "not_null_orders_id",
                     "column_name": "id",
                 },
-                "test.shop.unique_orders_id": {"resource_type": "test", "name": "unique_orders_id", "column_name": "id"},
+                "test.shop.unique_orders_id": {
+                    "resource_type": "test",
+                    "name": "unique_orders_id",
+                    "column_name": "id",
+                },
             }
         }
     },

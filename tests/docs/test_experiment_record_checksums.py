@@ -5,9 +5,11 @@ a path relative to the directory. The number of files each lists is written here
 not read, fails too.
 
 Every finished record is also compared with the commit before its tests were archived, which shows a file added to it and a
-file no checksum covers. One edit is allowed since: the name json-rag written jsonrag, with a trace line
+file no checksum covers. Two edits are allowed since: the name json-rag written jsonrag, with a trace line
 "Edit: `json-rag -> jsonrag for consistency`" in the file or, for a file that takes no comment, in a markdown file of its
-record; a checksum list changes with the files it lists. Git compares, so the commit must be in the clone: a shallow clone
+record; and, in a record's pyproject.toml only, the pin `requires-python = ">=3.12,<3.13"` widened to
+`">=3.12,<3.15"`, with a trace line "Edit: `requires-python <3.13 -> <3.15 ...`" above it. A checksum list changes with
+the files it lists. Git compares, so the commit must be in the clone: a shallow clone
 without it, or a source download without a git checkout, skips that comparison with a reason that names what is
 missing."""
 
@@ -23,6 +25,9 @@ EXPERIMENTS = Path(__file__).resolve().parents[2] / "experiments"
 BEFORE_THE_ARCHIVE = "63c4d901d53d880708969d27ad111cb4c8675295"
 HEADING = "File checksums (sha256, paths relative to this directory)"
 TRACE = "Edit: `json-rag -> jsonrag for consistency`"
+PIN_TRACE = "Edit: `requires-python <3.13 -> <3.15 "
+OLD_PIN = 'requires-python = ">=3.12,<3.13"'
+NEW_PIN = 'requires-python = ">=3.12,<3.15"'
 SHA256 = re.compile(r"\b[0-9a-f]{64}\b")
 LISTED_FILE = re.compile(r"^[ \t|`]*([0-9a-f]{64})[ \t|`*]+([^\s|`]+)", re.MULTILINE)
 
@@ -55,9 +60,13 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=EXPERIMENTS, capture_output=True, text=True, check=True).stdout
 
 
-def without_the_rename(text, is_checksum_list):
-    """The text with the rename's trace lines dropped and, in a checksum list, every sha256 blanked."""
-    kept = "\n".join(line for line in text.splitlines() if TRACE not in line).rstrip()
+def without_the_edits(text, is_checksum_list, is_pyproject):
+    """The text with the allowed edits' trace lines dropped, the widened pin as it was and, in a checksum list, every
+    sha256 blanked."""
+    lines = [line for line in text.splitlines() if TRACE not in line and PIN_TRACE not in line]
+    if is_pyproject:
+        lines = [NEW_PIN if line == OLD_PIN else line for line in lines]
+    kept = "\n".join(lines).rstrip()
     return SHA256.sub("<sha256>", kept) if is_checksum_list else kept
 
 
@@ -102,6 +111,9 @@ def test_finished_record_is_as_it_was_before_the_archive(record):
         is_checksum_list = path.endswith("/PROVENANCE.md")
         before = git("show", f"{BEFORE_THE_ARCHIVE}:{path}").replace("json-rag", "jsonrag")
         after = (EXPERIMENTS.parent / path).read_text(encoding="utf-8")
-        if without_the_rename(after, is_checksum_list) != without_the_rename(before, is_checksum_list):
+        is_pyproject = path.endswith("/pyproject.toml")
+        if without_the_edits(after, is_checksum_list, is_pyproject) != without_the_edits(
+            before, is_checksum_list, is_pyproject
+        ):
             differs.append(path)
     assert differs == []

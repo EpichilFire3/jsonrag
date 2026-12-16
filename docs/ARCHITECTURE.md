@@ -7,9 +7,10 @@ descriptions, software bills of materials, Kubernetes resource definitions and F
 its format's metaschema, cuts it into the units the format names, ranks the units by meaning and by words, and returns the
 best ones that fit a token budget. Callers reach it from Python, through a LangChain integration or through an MCP server.
 
-The repository is a uv workspace of two Python 3.12 packages: the product package `jsonrag` (versioned contracts, the
-loader, adapters, embedders and retrievers) and the evaluation package `jsonrag-eval` (scoring, data routing, spend control
-and run records). The evaluation package depends on the product and is never shipped inside it. Beside them:
+The repository is a uv workspace, whose packages run on Python 3.12 to 3.14, of two packages: the product package
+`jsonrag` (versioned contracts, the loader, adapters, embedders and retrievers) and the evaluation package
+`jsonrag-eval` (scoring, data routing, spend control and run records). The evaluation package depends on the product and
+is never shipped inside it. Beside them:
 
 - the agent tooling (the commit gate, the ignore rules and the agent workflow pointers);
 - the research papers (the technical report and the 2026-11-07 survey) and the experiment plan, under
@@ -68,7 +69,9 @@ module is for, what it owns and the rules that cross modules.
       applies the fixes the caller approves and no others. A document too deep to walk is refused like an invalid one.
     - `metaschema_validator`: jsonschema's validator, with a oneOf or anyOf told apart by a constant checked against one branch.
     - `unit_graph`: forms the unit graph through the adapter: the units the mapping's types select (an x- member never one),
-      the fields of component schemas that nothing else uses (`schema_fields`) and the mapping's links as edges.
+      the fields of component schemas that nothing else uses (`schema_fields`) and the mapping's links as edges. `link_walk`
+      finds the holders of the links of the form `$..[?match(@.k, 'R')]` in one walk of the document, not one walk per link. A
+      rule's `ancestor_path` lets inherited context come from an enclosing object that is no unit.
     - `card`: writes the document card (at most 800 tokens).
     - `render`: renders every primary unit by default: the revisit-rule expander, a pruned tree under the 4,000-token cap and
       the one-line stub. `get` and `expand` return these renders. `serialise` has the six writers, `tokens` counts.
@@ -86,7 +89,8 @@ module is for, what it owns and the rules that cross modules.
       - `search_view`: runs a JSONPath over a lazy reference-transparent view (the revisit rule, 2,000,000 nodes at most).
       - `search_pruner`: writes the pruned tree of one unit, with `render.find_fitting`, which the renderer's pruned tree uses
         too.
-      - `search`: groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap.
+      - `search`: groups the matches of every argument by unit and writes each hit as a pruned tree under the 4,000-token cap. A
+        match outside every unit goes to the one unit its node holds, or to the units that inherit it.
     - `aggregate`: counts, sums, averages and ranks the values of a key over the units `search` would return, by group.
   - `tools`: the tool specs a surface wraps, and the answers to their calls: the measured set (P3's four tools) and the schema
     set (direct search at a fixed size, inlining an enum only for at most 20 values). The preset a surface offers is the
@@ -268,6 +272,8 @@ module is for, what it owns and the rules that cross modules.
   LangChain model string (the [usage guide](USAGE.md#demo-scripts) describes both).
 - `scripts/check_tool_schemas.py`: sends the tool sets of a Stripe-built retriever to Groq's free tier and to
   `google/gemini-2.5-flash-lite` on OpenRouter, pinned to Google AI Studio, and prints what each accepted.
+- `scripts/smoke_integrations.py`: the smoke run of the LangChain integration and the MCP server through a free OpenRouter
+  model (`docs/integration-smoke.md` records the run of 2026-12-15).
 - `tests/`: the pytest suite for both packages.
 - `docs/research/jsonrag/`: the technical report (`paper.md`), the survey and reference design of 2026-11-07
   (`survey-2026-11-07.md`), the library matrix, the claim ledger and the experiment plan (`experiments.md`), `core-benchmark.md`
@@ -367,6 +373,7 @@ experiment's harness, whose commands are in its `harness/README.md`. The GPU cac
     `--max-worker-restart=0` (so a crashed worker fails the run instead of stalling the scheduler). The cap, not the slot
     count, bounds the workers.
 - After changing a data contract: `uv run scripts/export_schemas.py` and commit the schemas with the change.
-- CI: one GitHub Actions workflow, `.github/workflows/pages.yml`, which publishes `site/` to GitHub Pages, as it is and with
-  no build step, on a push to `main` that touches `site/` or the workflow, or by hand. It runs no tests; the commit gate and
-  `ship` are the only checks before a merge.
+- CI: two GitHub Actions workflows. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages, as it is and with no
+  build step, on a push to `main` that touches `site/` or the workflow, or by hand. `.github/workflows/tests.yml` runs ruff
+  and the default suite on Python 3.12, 3.13 and 3.14 on a push to `main` or `development` and on a pull request. Ticket
+  branches are never pushed, so for them the commit gate and `ship` are still the only checks before a merge.

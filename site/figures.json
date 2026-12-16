@@ -1,43 +1,18 @@
 {
  "as_of": "13 December 2026",
- "version": "0.1.2",
- "status": "Figures measured up to 13 December 2026. Version 0.1.2 retrieves the same way; it only adds a fix for long filters.",
+ "version": "0.1.3",
  "facts": {
   "big_ops": {
    "v": "over 600",
    "source": "eval/corpus/data/VALIDATION.json: the three big specs hold 3,056 operations; docs/research/jsonrag/paper.md: GitHub 1,272 and Kubernetes 1,172, which leaves 612 for Stripe"
   },
   "cut_gain": {
-   "v": "10 to 15 points",
-   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 points on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
+   "v": "10 to 15 percentage points",
+   "source": "units.pairs: whole operations against the size cut gain 14.7, 10.4 and 14.7 percentage points on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "cut_gain_workloads": {
    "v": "three of four",
-   "source": "units.pairs: the gain is 10 points or more on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
-  },
-  "grid_setups": {
-   "v": "157",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Decision rule on the grid, 157 cells"
-  },
-  "grid_questions": {
-   "v": "600",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the APIs.guru decision set, 600 questions"
-  },
-  "grid_margin": {
-   "v": "3",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: the margin is 3 points of recall@10"
-  },
-  "leaf_loss": {
-   "v": "9.8",
-   "source": "units.effects_source: one piece per field against the size cut, -9.8 points"
-  },
-  "filter_loss": {
-   "v": "5.9",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: Level effects against the reference, filter on against off, -0.0592"
-  },
-  "pointer_cost": {
-   "v": "24 to 53 points",
-   "source": "experiments/phase_2/P2-assembly/results/VERDICT.md: factual accuracy of pointers + minified, -24.0 for DeepSeek and -53.3 for Gemma"
+   "source": "units.pairs: the gain is 10 percentage points or more on the APIs.guru, big-spec and Spotify and TMDB sets, and 4.2 on the small-service set"
   },
   "forgiving_gap_deepseek": {
    "v": "2",
@@ -47,10 +22,6 @@
    "v": "27",
    "source": "agent.rows, forgiving reading: gpt-oss-20b 54.7 with the pieces handed over against 27.3 with tools only"
   },
-  "tool_cap_grading": {
-   "v": "8",
-   "source": "experiments/phase_3/P3-agent/results/VERDICT.md: eight tool calls is the analysis limit"
-  },
   "tool_cap_shipped": {
    "v": "15",
    "source": "src/jsonrag/integrations/langchain.py: tool_call_limit defaults to 15; the research run stops an agent at 15 too"
@@ -58,10 +29,6 @@
   "list_budget": {
    "v": "8,000",
    "source": "src/jsonrag/context.py: LIST_BUDGET, in o200k_base tokens"
-  },
-  "search_ms": {
-   "v": "11",
-   "source": "experiments/phase_1/P1-retrieval/VERDICT.md: operation.multi-view.none.dense.off p50 11.4 ms, recursive-json.none.dense.off 11.5 ms"
   },
   "build_github": {
    "v": "28.8 s",
@@ -112,8 +79,8 @@
    "source": "experiments/phase_4/final-comparison/recompute.py over results/held-out/rows.jsonl, judge grade: standard tuned, 57.9"
   },
   "final_gain": {
-   "v": "10.1 points",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 points, 95% interval by document +3.8 to +15.1"
+   "v": "10.1 percentage points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +10.1 percentage points, 95% interval by document +3.8 to +15.1"
   },
   "final_interval": {
    "v": "3.8 to 15.1",
@@ -160,7 +127,7 @@
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: 198 of the 365 had been used by the pilot run"
   },
   "final_new_gain": {
-   "v": "10.5 points",
+   "v": "10.5 percentage points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Limits: on the 167 new questions +10.5, interval +2.3 to +17.7"
   },
   "final_default": {
@@ -172,15 +139,15 @@
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Figures: standard default 46.7"
   },
   "final_default_gain": {
-   "v": "11.4 points",
-   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 points, interval +3.0 to +19.2"
+   "v": "11.4 percentage points",
+   "source": "experiments/phase_4/final-comparison/VERDICT.md, Decision: +11.4 percentage points, interval +3.0 to +19.2"
   },
   "final_tuned_gain": {
-   "v": "5.9 points",
+   "v": "5.9 percentage points",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, The four formats both sides were tuned on: jsonrag tuned over standard tuned +5.9, interval +1.4 to +10.5"
   },
   "final_fhir_loss": {
-   "v": "15.3 points (25.3% against 40.7%)",
+   "v": "15.3 percentage points (25.3% against 40.7%)",
    "source": "experiments/phase_4/final-comparison/VERDICT.md, Where jsonrag loses: FHIR without tools, 25.3 against 40.7"
   }
  },
@@ -217,7 +184,7 @@
     "b": 75.4
    }
   ],
-  "source": "experiments/phase_4/final-comparison/VERDICT.md and its recompute.py: judge grade, mean of DeepSeek V4.1 Flash and gpt-oss-20b, 365 questions on 82 documents. The script grade puts jsonrag ahead on the same six."
+  "source": "experiments/phase_4/final-comparison/VERDICT.md and experiments/phase_4/final-comparison/recompute.py: judge grade, mean of DeepSeek V4.1 Flash and gpt-oss-20b, 365 questions on 82 documents. The script grade puts jsonrag ahead on the same six."
  },
  "units": {
   "pairs": [
@@ -287,23 +254,23 @@
     "b": 54.7
    }
   ],
-  "big_strict": "On the three biggest specs alone the strict gap is 40 points for DeepSeek (57.3% vs 17.3%) and 9 points for gpt-oss-20b (44.0% vs 34.7%).",
+  "big_strict": "On the three biggest specs alone the strict gap is 40 percentage points for DeepSeek (57.3% vs 17.3%) and 9 percentage points for gpt-oss-20b (44.0% vs 34.7%).",
   "source": "experiments/phase_3/P3-agent/results/VERDICT.md: Decision (explicit vs implicit, all), Second reading (screen rows), Results: screen (all big specs). 150 tasks over the APIs.guru set and the big specs, at most 8 tool calls."
  },
  "myths": [
   {
    "practice": "Mixing keyword search with meaning search",
    "expected": "Hybrid search beats meaning-only search, as in most published benchmarks, and API text is full of exact names.",
-   "observed": "No difference on API specs: +0.34 points in one analysis, -0.15 in the other. The shipped retriever keeps a quarter keyword weight because plain keyword search won on tiny specs.",
-   "big": "+0.3 pts",
+   "observed": "No difference on API specs: +0.34 percentage points in one analysis, -0.15 in the other. The shipped retriever keeps a quarter keyword weight because plain keyword search won on tiny specs.",
+   "big": "+0.3 %pts",
    "bigl": "hybrid over meaning-only, recall@10",
    "f": "F3"
   },
   {
    "practice": "Prefixing each piece with where it sits",
    "expected": "Adding the path to each piece (contextual chunking) helps the search find it.",
-   "observed": "No effect on the grid (-0.52 points). On the Spotify and TMDB specs the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
-   "big": "-0.5 pts",
+   "observed": "No effect on the grid (-0.52 percentage points). On the Spotify and TMDB specs the best setup lost with it: 59.4% against 66.1% without. An operation already names its method and path.",
+   "big": "-0.5 %pts",
    "bigl": "long breadcrumb against none",
    "f": "F4"
   },
@@ -311,15 +278,15 @@
    "practice": "Filtering first, then ranking",
    "expected": "Narrow by method or tag before ranking: a free precision gain.",
    "observed": "The filter threw away the right operation for 8.8% of questions, against a 2% line set in advance.",
-   "big": "-5.9 pts",
+   "big": "-5.9 %pts",
    "bigl": "filter on against off",
    "f": "F5"
   },
   {
    "practice": "Picking the right format: JSON, YAML, compact",
    "expected": "Models read YAML or pretty JSON better than compact JSON.",
-   "observed": "Within about 2 points on factual questions for all three models. What mattered was how references were written.",
-   "big": "≤2 pts",
+   "observed": "Within about 2 percentage points on factual questions for all three models. What mattered was how references were written.",
+   "big": "≤2 %pts",
    "bigl": "between formats",
    "f": "F7"
   },
@@ -353,7 +320,7 @@
   },
   {
    "title": "The lead over an untuned pipeline is mostly tuning",
-   "body": "Without its tools, jsonrag leads by 11.4 points when neither side is tuned and by 1.2, a tie, when both are. Compare against a baseline tuned by the same rule as your own method.",
+   "body": "Without its tools, jsonrag leads by 11.4 percentage points when neither side is tuned and by 1.2, a tie, when both are. Compare against a baseline tuned by the same rule as your own method.",
    "f": "F17",
    "source": "final comparison verdict, Decision"
   },
@@ -361,11 +328,11 @@
    "title": "A better search score did not mean better answers",
    "body": "On map data the standard pipeline's context held everything needed 87.8% of the time and jsonrag's 65.3%, yet jsonrag answered as many questions right: 65.4% against 61.5%. Test the answers, not only the search.",
    "f": "F18",
-   "source": "final comparison verdict, Where jsonrag loses; report.md, By format, column"
+   "source": "final comparison verdict, Where jsonrag loses; experiments/phase_4/final-comparison/report.md, By format, column"
   },
   {
    "title": "On small specs, pasting the whole thing works as well",
-   "body": "When the spec fits in the prompt (under 30,000 tokens), retrieval did no better than pasting it all: +0.0 points for DeepSeek, interval -11.3 to +11.3, over 62 tasks. The case for retrieval is specs too big to paste.",
+   "body": "When the spec fits in the prompt (under 30,000 tokens), retrieval did no better than pasting it all: +0.0 percentage points for DeepSeek, interval -11.3 to +11.3, over 62 tasks. The case for retrieval is specs too big to paste.",
    "f": "F10",
    "source": "P3 verdict, Decision (whole-spec vs implicit)"
   },
@@ -379,7 +346,7 @@
    "title": "On many tiny specs, keyword search won",
    "body": "On the 275 small service specs, 550 questions, keyword search alone found the right operation 83.1% of the time, against 69.1% for meaning search.",
    "f": "F3",
-   "source": "P1 embed follow-up, DECISION.md (limit to state)"
+   "source": "experiments/phase_1/P1-embed-followup/DECISION.md (limit to state)"
   },
   {
    "title": "Questions about a single field go the other way",
@@ -492,34 +459,6 @@
    }
   ]
  },
- "workloads": [
-  {
-   "id": "Big specs",
-   "plain": "Three of the largest public API specs: Stripe, GitHub, Kubernetes. 4 to 14 MB each; none fits in a prompt.",
-   "ops": "3,056",
-   "q": "300"
-  },
-  {
-   "id": "APIs.guru",
-   "plain": "70 public API specs from the APIs.guru directory, tiny to large.",
-   "ops": "3,823",
-   "q": "900"
-  },
-  {
-   "id": "Spotify and TMDB",
-   "plain": "Spotify and TMDB, with questions from the RestBench benchmark.",
-   "ops": "94",
-   "q": "157"
-  },
-  {
-   "id": "Small services",
-   "plain": "275 small service specs in 55 domains, questions from SOCBench.",
-   "ops": "2,750",
-   "q": "550"
-  }
- ],
- "workloads_source": "docs/research/jsonrag/experiments.md, section 4 Workloads; eval/corpus/data/VALIDATION.json",
- "phases_source": "docs/research/jsonrag/experiments.md, sections 1 and 2 (the plan and its dimensions); each phase names its own record.",
  "phases": [
   {
    "n": "0",
@@ -737,7 +676,7 @@
      ]
     }
    ],
-   "result": "The format barely matters: the survivors land within about 2 points of each other. References matter a lot: bare pointers cost a model that can only read 24 to 53 points. Written in place went forward in two formats: unquoted compact, the winner on how the text is written, and minified JSON, the winner on policy, which phase 3 ran again.",
+   "result": "The format barely matters. References matter a lot: bare pointers cost a model that can only read 24 to 53 percentage points. Written in place went forward in two formats: unquoted compact, the winner on how the text is written, and minified JSON, the winner on policy, which phase 3 ran again.",
    "source": "experiments/phase_2/P2-assembly/results/VERDICT.md; USD 1.04"
   },
   {
@@ -789,7 +728,7 @@
      ]
     }
    ],
-   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way. On small specs, pasting the whole spec tied retrieval.",
+   "result": "Read strictly, handing over the pieces won. Read forgivingly, handing them over with tools on top won on two of three models. Search tools alone lost either way.",
    "source": "experiments/phase_3/P3-agent/results/VERDICT.md"
   },
   {
@@ -840,9 +779,8 @@
      ]
     }
    ],
-   "result": "With its tools jsonrag won, 68.1% against 57.9% for the tuned pipeline. Without them the two tied over all six kinds.",
+   "result": "With its tools jsonrag beat the tuned pipeline, and went forward as the product's default. The numbers are the first finding.",
    "source": "experiments/phase_4/final-comparison/VERDICT.md"
   }
- ],
- "phases_after": "Three smaller decisions were planned for last because they cannot change search quality: where the index is stored, how Postman collections are read, and strict tool schemas. None ran as an experiment. The product made those choices directly, and the paper lists them as unmeasured."
+ ]
 }

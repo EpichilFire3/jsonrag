@@ -27,6 +27,7 @@ from jsonrag.contracts import (
     UnitRecord,
 )
 from jsonrag.document import ParsedDocument
+from jsonrag.link_walk import find_holders
 from jsonrag.loader import NonJsonText
 from jsonrag.mapping import (
     JSONPATH,
@@ -155,6 +156,7 @@ class _Build:
                 for other in mapping.unit_types.values()
             )
         }
+        self.givers: dict[tuple[str, str], set[str]] = {}
         self.units: list[_Unit] = []
         self.refs: list[_Ref] = []
         self.diagnostics: list[Diagnostic] = []
@@ -300,8 +302,9 @@ class _Build:
         """Each link of the mapping as edges: for every holder node, from the linking unit to each unit a value names."""
         owners = {unit.pointer: unit for unit in self.units}
         indexes: dict[tuple[str, Naming], dict[str, list[_Unit]]] = {}
-        for link in self.mapping.links:
-            for holder in JSONPATH.finditer(link.path, self.document):
+        holders = find_holders([link.path for link in self.mapping.links], self.document)
+        for link, found in zip(self.mapping.links, holders, strict=True):
+            for holder in found:
                 holder_pointer = _join(holder.location)
                 if link.source is None:
                     pointer = holder_pointer
@@ -443,6 +446,8 @@ class _Build:
             node = node.get(name) if isinstance(node, dict) else None
         if node is not None:
             return []
+        if rule.ancestor_path:
+            return self.inherit_from_object(rule, unit)
         ancestor = unit.parent
         while ancestor and not (
             rule.ancestor in (None, ancestor.kind)
@@ -457,6 +462,46 @@ class _Build:
             for leaf in ancestor.leaves
             if leaf.path.partition("/")[2].partition("/")[0] == escape(rule.key)
         ]
+
+    def inherit_from_object(self, rule: InheritedContext, unit: _Unit) -> list[InheritedValue]:
+        """The value of the nearest enclosing object that the rule's ancestor_path selects and that holds the key, its
+        leaves classed as a unit's own would be."""
+        assert rule.ancestor_path
+        if (rule.ancestor_path, rule.key) not in self.givers:
+            self.givers[rule.ancestor_path, rule.key] = {
+                _join(match.location)
+                for match in JSONPATH.finditer(rule.ancestor_path, self.document)
+                if isinstance(match.value, dict) and match.value.get(rule.key) is not None
+            }
+        givers = self.givers[rule.ancestor_path, rule.key]
+        pointer = unit.pointer
+        while pointer:
+            pointer = pointer.rpartition("/")[0]
+            if pointer in givers:
+                return [
+                    InheritedValue(
+                        source=f"{self.name}#{pointer}", path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
+                    )
+                    for leaf in self.list_given_leaves(pointer, rule.key)
+                ]
+        return []
+
+    def list_given_leaves(self, pointer: str, key: str) -> list[_Leaf]:
+        """The leaves of the value at pointer/key outside every unit, classed by visit as it would inside one. What
+        visit records besides the leaves (units, references, diagnostics) belongs to no unit here and is dropped."""
+        kept = len(self.units), len(self.refs), len(self.diagnostics)
+        scratch = _Unit(pointer, "", "", None)
+        node = resolve(self.document, f"{pointer}/{escape(key)}")
+        self.visit(
+            node,
+            scratch,
+            f"{pointer}/{escape(key)}",
+            key,
+            is_opaque=key.startswith("x-"),
+            is_name_map=key in self.name_maps,
+        )
+        del self.units[kept[0] :], self.refs[kept[1] :], self.diagnostics[kept[2] :]
+        return scratch.leaves
 
     def inherit(self, rule: InheritedContext, unit: _Unit, ancestor: _Unit) -> list[InheritedValue]:
         """The ancestor's list that applies to the unit. A unit overrides an ancestor's item by declaring one with

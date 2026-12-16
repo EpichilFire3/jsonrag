@@ -58,9 +58,10 @@ def check_adapter(adapter: Adapter, document: JsonValue, uri: str) -> None:
             _require(_resolves(document, root + path), f"{unit.id}: value at {path} is not in the document")
             leaves.append(root + path)
         for value in unit.inherited:
-            source_root = value.source.partition("#")[2]
+            source_uri, _, source_root = value.source.partition("#")
+            # The source is a unit, or an enclosing object that the mapping's ancestor_path selected.
             _require(
-                value.source in units and _resolves(document, source_root + value.path),
+                source_uri == uri and _resolves(document, source_root + value.path),
                 f"{unit.id}: inherited value {value.source} {value.path} is not in the document",
             )
         for edge in unit.edges:

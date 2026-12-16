@@ -92,7 +92,6 @@ def load(root: Path, document: str, caps: Caps = DEFAULT_CAPS) -> Source:
     except (ValueError, YAMLError) as error:
         raise LoadError(uri, f"cannot be parsed: {error}") from error
     except RecursionError as error:
-        # The parsers recurse once per nesting level, so input this deep never reaches the depth walk.
         raise CapError(uri, "depth", caps.depth) from error
     return Source(uri, hashlib.sha256(raw).hexdigest(), _settle(parsed, uri, caps))
 

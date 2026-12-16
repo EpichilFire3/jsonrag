@@ -8,6 +8,7 @@ which is the integration's own. Install it with the extra `jsonrag[mcp]`.
 """
 
 import argparse
+import os
 import sys
 import threading
 import zipfile
@@ -87,9 +88,21 @@ def resolve_class(name: str) -> type[Retriever]:
     )
 
 
+def _has_end_record(path: str) -> bool:
+    """What zipfile.is_zipfile checked before Python 3.14 made it read the central directory too: the end-of-archive
+    record, within the last 64 KiB and 22 bytes (a comment may follow it)."""
+    try:
+        with open(path, "rb") as file:
+            file.seek(0, os.SEEK_END)
+            file.seek(max(0, file.tell() - (1 << 16) - 22))
+            return b"PK\x05\x06" in file.read()
+    except OSError:
+        return False
+
+
 def is_saved_build(path: str) -> bool:
     """By content, never by extension: a zip that holds a manifest."""
-    if not zipfile.is_zipfile(path):
+    if not _has_end_record(path):
         return False
     try:
         with zipfile.ZipFile(path) as archive:

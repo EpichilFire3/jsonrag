@@ -307,6 +307,8 @@ def read_references(name: str, schema: dict[str, JsonValue], directory: Path) ->
                 ) from failure
             except ValueError as failure:
                 raise MetaschemaError(f"{file!r} is not a valid JSON Schema: {failure}") from failure
+            except RecursionError as failure:
+                raise MetaschemaError(f"{file!r} is nested deeper than the recursion limit") from failure
             registry = registry.with_resource(uri, read_resource(reached, frame.dialect))
             files[file] = reached
             paths[uri] = file

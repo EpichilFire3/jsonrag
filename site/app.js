@@ -16,13 +16,13 @@ syncMode();
 sysDark.addEventListener('change', syncMode);
 $('.theme').addEventListener('click', () => { const next = getMode() === 'dark' ? 'light' : 'dark'; root.dataset.theme = next; syncMode(); store.set('jr-theme', next); });
 
-const views = ['findings', 'solution', 'method'];
+const views = ['overview', 'findings', 'library', 'method'];
 const duels = [];
 const show = () => {
   const h = location.hash.slice(1);
   let v = views.includes(h) ? h : null;
   const el = !v && h ? document.getElementById(h) : null;
-  if (!v) v = el?.closest('.view')?.id.slice(2) || 'findings';
+  if (!v) v = el?.closest('.view')?.id.slice(2) || 'overview';
   for (const id of views) $('#v-' + id).hidden = id !== v;
   for (const a of $$('nav a')) a.setAttribute('aria-current', a.hash === '#' + v ? 'page' : 'false');
   if (el) {
@@ -108,7 +108,7 @@ function setUpDuel(el, sets) {
     box.innerHTML = arms.map(a => `<div class="term"><header><b>${esc(a.label)}</b><span class="clk">${esc(a.clock || '0.0 s')}</span></header><div class="sub">${esc(a.sub || '')}</div><pre aria-hidden="true"></pre><div class="verdict ${a.ok ? 'ok' : 'bad'}">${esc(a.verdict)}</div></div>`).join('');
     $$('.term', box).forEach((t, j) => Object.assign(arms[j], {pre: $('pre', t), clk: $('.clk', t), ver: $('.verdict', t)}));
     const pace = arms.some(a => a.clock) ? '' : speed < .95 ? ` Slowed to ${speed.toFixed(2)}× so it can be read; the clocks show recorded time and both sides keep their true proportions.` : ' Shown in real time.';
-    note.textContent = (set.note || '') + pace + ' Hover or tap to replay.';
+    note.textContent = (set.note || '') + pace + ' A recorded run, picked as typical rather than dramatic. Hover or tap to replay.';
     reset();
   }
   function reset() {
@@ -174,10 +174,9 @@ function renderEffects(el, rows) {
     return `<div class="row ${r.hi ? 'hi' : ''}"><span class="l"><span>${esc(r.l)}</span></span><span class="t"><i style="left:${r.v < 0 ? 50 - w : 50}%;width:${w}%"></i></span><span class="v">${r.v > 0 ? '+' : ''}${esc(r.v.toFixed(1))}</span></div>`;
   }).join('');
 }
-function renderMyths(el, cards) {
-  const tr = $('.myths', el), pos = $('.car-nav span', el);
-  tr.innerHTML = cards.map(c => `<article class="myth"><h3>${esc(c.practice)}</h3><p class="was">Expected: ${esc(c.expected)}</p><p>Found: ${esc(c.observed)}</p><p class="fig"><mark>${esc(c.big)}</mark><small>${esc(c.bigl)} (${esc(c.f)})</small></p></article>`).join('');
-  const items = $$('.myth', tr);
+function setUpCarousel(el) {
+  const tr = $('.cards', el), pos = $('.car-nav span', el);
+  const items = $$('.card', tr);
   const getNearest = () => items.reduce((b, c, k) => Math.abs(c.offsetLeft - tr.offsetLeft - tr.scrollLeft) < Math.abs(items[b].offsetLeft - tr.offsetLeft - tr.scrollLeft) ? k : b, 0);
   const scrollToItem = n => { n = Math.max(0, Math.min(items.length - 1, n)); tr.scrollTo({left: items[n].offsetLeft - tr.offsetLeft, behavior: isReducedMotion ? 'auto' : 'smooth'}); };
   const updatePosition = () => { pos.textContent = `${getNearest() + 1} of ${items.length}`; };
@@ -188,14 +187,32 @@ function renderMyths(el, cards) {
   tr.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); scrollToItem(getNearest() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); scrollToItem(getNearest() - 1); } });
   updatePosition();
 }
-function renderPhases(el, P, after, src) {
+function renderPhases(el, P) {
   const getMarkClass = k => k === true ? ' class="kept"' : k === false ? ' class="dropped"' : '';
   el.innerHTML = P.map(p => `<details class="fold" id="phase-${esc(p.n)}"><summary><h2><span class="pn">${esc(p.n)}</span>${esc(p.title)}</h2></summary><div class="fold-body phase">
     <div><h3>The question</h3><p>${esc(p.question)}</p><h3>Why it comes here</h3><p>${esc(p.why)}</p></div>
     <div><h3>What varied</h3>${p.dims.map(d => `<div class="dim"><b>${esc(d.name)}</b><ul class="lv">${d.levels.map(l => `<li${getMarkClass(l.k)}>${esc(l.l)}</li>`).join('')}</ul></div>`).join('')}
       <div class="outcome"><p>${esc(p.result)}</p></div><p class="src">${esc(p.source)}</p></div>
-  </div></details>`).join('') + `<details class="fold" id="phase-after"><summary><h2>Planned for last, never run</h2></summary><div class="fold-body"><p>${esc(after)}</p><p class="src">${esc(src)}</p></div></details>`;
+  </div></details>`).join('');
 }
+const REPO = 'https://github.com/EpichilFire3/jsonrag/';
+const REPO_PATH = /\b(?:(?:docs|experiments|src|scripts|tests)\/[\w.\/-]*[\w\/]|README\.md)/g;
+const linkPaths = scope => {
+  const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('a, pre, code, button, script') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+  const hits = [];
+  for (let n; (n = w.nextNode());) if (n.textContent.search(REPO_PATH) >= 0) hits.push(n);
+  for (const n of hits) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    n.textContent.replace(REPO_PATH, (m, i) => {
+      frag.append(n.textContent.slice(last, i));
+      const a = Object.assign(document.createElement('a'), {href: REPO + (m.endsWith('/') ? 'tree' : 'blob') + '/main/' + m, target: '_blank', rel: 'noopener', textContent: m});
+      frag.append(a); last = i + m.length; return m;
+    });
+    frag.append(n.textContent.slice(last));
+    n.replaceWith(frag);
+  }
+};
 const fill = F => { for (const el of $$('[data-f]')) { const v = el.dataset.f.split('.').reduce((o, k) => o?.[k], F); if (v !== undefined) el.textContent = v; } };
 
 const loadJson = url => fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });
@@ -206,12 +223,13 @@ const render = ([F, X, W]) => {
   renderDumbbells($('#units-db'), F.units.pairs);
   renderEffects($('#units-eff'), F.units.effects);
   renderDumbbells($('#agent-db'), F.agent.rows);
-  renderMyths($('#myths'), F.myths);
-  $('#limits').innerHTML = F.limits.map(l => `<details><summary>${esc(l.title)}</summary><div class="body"><p>${esc(l.body)}</p><p class="src">${esc(l.f)}, ${esc(l.source)}</p></div></details>`).join('');
-  renderPhases($('#phases'), F.phases, F.phases_after, F.phases_source);
+  $('#myths .cards').innerHTML = F.myths.map(c => `<article class="card"><h3>${esc(c.practice)}</h3><p class="was">Expected: ${esc(c.expected)}</p><p>Found: ${esc(c.observed)}</p><p class="fig"><mark>${esc(c.big)}</mark><small>${esc(c.bigl)} (${esc(c.f)})</small></p></article>`).join('');
+  $('#limits .cards').innerHTML = F.limits.map(l => `<article class="card"><h3>${esc(l.title)}</h3><p>${esc(l.body)}</p><p class="src">${esc(l.f)}, ${esc(l.source)}</p></article>`).join('');
+  for (const el of $$('.carousel')) setUpCarousel(el);
+  renderPhases($('#phases'), F.phases);
   for (const k of ['do', 'meh', 'dont']) $('#g-' + k).innerHTML = F.guide[k].map(g => `<li>${esc(g.t)}<small>${esc(g.f)}</small></li>`).join('');
-  $('#wl').innerHTML = F.workloads.map(w => `<tr><td data-l="Set">${esc(w.id)}</td><td data-l="What it is">${esc(w.plain)}</td><td class="r" data-l="Operations">${esc(w.ops)}</td><td class="r" data-l="Questions">${esc(w.q)}</td></tr>`).join('');
   for (const el of $$('.duel')) if (X[el.dataset.set]) duels.push(setUpDuel(el, X[el.dataset.set]));
+  linkPaths($('main'));
   show();
 };
 const showLoadError = err => $('main').insertAdjacentHTML('afterbegin', `<p class="wrap quiet" style="padding-top:16px">The figures did not load (${esc(err.message)}). Open the page through a web server rather than as a file.</p>`);

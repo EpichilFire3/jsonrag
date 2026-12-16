@@ -1,0 +1,16 @@
+questions 2931
+not expressed 274
+not translated 164
+refused 1104
+right 287
+wrong 1102
+not expressed, a record that is not in the patient's document: 198
+not expressed, a function the product does not have: 76
+share expressed (not 'not expressed') 0.9065
+share expressed and answered right, against the benchmark's own answer 0.0979
+right of the 1389 asked, against the benchmark's own answer 0.2066
+ceiling if every not-translated question were right 0.5299
+wrong answers right when the same call takes one path only 14 (of 230 asked again, 0 raised)
+right answers that needed the script to order, choose, compare or subtract 7 of 287
+beside it: of the 115 asked with a gold from the raw resources, the product gives it in 106
+script gold agrees with the benchmark's own answer in 81 of 115 asked with a gold

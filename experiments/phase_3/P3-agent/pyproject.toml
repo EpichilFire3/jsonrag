@@ -2,7 +2,8 @@
 name = "p3-agent"
 version = "0.1.0"
 description = "The P3-agent experiment's variant code: injection cells, explicit tools, plan grading and the run. Promoted into jsonrag only after Gate 2."
-requires-python = ">=3.12,<3.13"
+# Edit: `requires-python <3.13 -> <3.15 so the workspace installs on 3.13 and 3.14; the results were recorded on 3.12`
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "bm25s>=0.3.16",
     "jsonrag",

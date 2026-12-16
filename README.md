@@ -1,5 +1,7 @@
 # jsonrag
 
+[![Tests](https://github.com/EpichilFire3/jsonrag/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/EpichilFire3/jsonrag/actions/workflows/tests.yml)
+
 Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions and software bills of materials. The figures are also on the [site](https://epichilfire3.github.io/jsonrag/).
 
 ## What it does
@@ -12,7 +14,7 @@ tuned the same way ([results](#final-comparison)).
 
 ## A short example
 
-Download Stripe's OpenAPI description (a pinned commit), install `jsonrag` and fetch the format schemas once:
+Download Stripe's OpenAPI description (a pinned commit), install `jsonrag` (Python 3.12 to 3.14) and fetch the format schemas once:
 
 ```
 curl -L -o stripe.json https://raw.githubusercontent.com/stripe/openapi/6360907ca278d6aecff118df90167e94aaba1437/openapi/spec3.json
@@ -93,8 +95,7 @@ Read strictly, injecting the context won. With the repair parser the tool-using 
 on Gemma: the reading of the reply, not the retrieval, decided the winner. Hybrid's rows come from a follow-up run ([record](experiments/phase_3/P3-agent/)).
 
 These are not scores of what ships. P3 used its own tool-call loop, another hint wording, text-embedding-3-large vectors instead of
-the local bge-base, OpenAPI only, and the reply key `requests`; the middleware's default limit is 15 tool calls, not 8. No
-end-to-end run through the LangChain integration or the MCP server has been made, so no score is quoted for either.
+the local bge-base, OpenAPI only, and the reply key `requests`; the middleware's default limit is 15 tool calls, not 8. A smoke run on 2026-12-15 with the free model `nvidia/nemotron-3-ultra-550b-a55b:free` on the Apache Airflow API description worked through both the LangChain integration and the MCP server: the model called the tools and used their answers ([note](docs/integration-smoke.md)). Five questions on one document check that the plumbing works and are no measure of accuracy.
 
 ## Other formats
 
@@ -134,5 +135,5 @@ without asking, with the credit above.
 
 ## Status and contributions
 
-`jsonrag` is at version 0.1.2, an early public release; interfaces may change. It is not on PyPI and installs from the Git address. There is no official LangChain listing. The project takes no outside contributions for
+`jsonrag` is at version 0.1.3, an early public release; interfaces may change. It is not on PyPI and installs from the Git address. There is no official LangChain listing. The project takes no outside contributions for
 now. [Experiment summaries](docs/experiments/README.md) are one page each.
