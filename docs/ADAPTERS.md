@@ -456,7 +456,7 @@ them. Hand edits:
     object with a string at `k`, and a `match` whose regex has no `|` and starts with literal characters only a string that
     starts with them; the walk collects the objects once, keeps those for each link, and the library's own filter decides on
     each. A link of any other form walks the document itself. A Bundle of 1,701 resources built in 34 seconds of one core
-    with `ranking="lexical"` when each of 146 links walked the document, in 8 with five such links (commit `0851357`), and
+    with `ranking="lexical"` when each of 146 links walked the document, in 8 with links for only the five compartment types (commit `0851357`), and
     in 9.7 with the 146 links in one walk (2026-12-16, one core).
   - A reference by absolute URL or by `fullUrl` (`urn:uuid:...`) is no edge and stays text that search finds, since the
     mechanism names units by `id` and the `fullUrl` sits on the entry outside the unit. A search for a `fullUrl` answers with
