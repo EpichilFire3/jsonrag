@@ -135,5 +135,5 @@ without asking, with the credit above.
 
 ## Status and contributions
 
-`jsonrag` is at version 0.1.2, an early public release; interfaces may change. It is not on PyPI and installs from the Git address. There is no official LangChain listing. The project takes no outside contributions for
+`jsonrag` is at version 0.1.3, an early public release; interfaces may change. It is not on PyPI and installs from the Git address. There is no official LangChain listing. The project takes no outside contributions for
 now. [Experiment summaries](docs/experiments/README.md) are one page each.
