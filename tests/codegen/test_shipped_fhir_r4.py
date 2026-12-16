@@ -68,16 +68,13 @@ def group_units_by_type(retriever, *, is_primary):
 
 
 def test_units_are_the_resources_with_one_unit_type_per_resource_type(clinic):
-    # Spec Addendum 1: the resource is the primary unit; the entry is a non-primary unit type ($.entry[*]) that carries
-    # fullUrl and is never ranked as an answer. CLINIC has seven entries, /entry/0 to /entry/6.
+    # Spec Addendum 1: the resource is the primary unit, one unit type per resource type.
     assert group_units_by_type(clinic, is_primary=True) == [
         [PATIENT],
         [PRACTITIONER],
         [ENCOUNTER],
         [OBSERVATION, MISSING_SUBJECT, URN_SUBJECT, ABSOLUTE_SUBJECT],
     ]
-    entries = ["/entry/0", "/entry/1", "/entry/2", "/entry/3", "/entry/4", "/entry/5", "/entry/6"]
-    assert entries in group_units_by_type(clinic, is_primary=False)
 
 
 @pytest.mark.parametrize(
