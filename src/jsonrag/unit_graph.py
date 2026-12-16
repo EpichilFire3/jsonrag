@@ -156,6 +156,7 @@ class _Build:
                 for other in mapping.unit_types.values()
             )
         }
+        self.givers: dict[tuple[str, str], set[str]] = {}
         self.units: list[_Unit] = []
         self.refs: list[_Ref] = []
         self.diagnostics: list[Diagnostic] = []
@@ -445,6 +446,8 @@ class _Build:
             node = node.get(name) if isinstance(node, dict) else None
         if node is not None:
             return []
+        if rule.ancestor_path:
+            return self.inherit_from_object(rule, unit)
         ancestor = unit.parent
         while ancestor and not (
             rule.ancestor in (None, ancestor.kind)
@@ -459,6 +462,50 @@ class _Build:
             for leaf in ancestor.leaves
             if leaf.path.partition("/")[2].partition("/")[0] == escape(rule.key)
         ]
+
+    def inherit_from_object(self, rule: InheritedContext, unit: _Unit) -> list[InheritedValue]:
+        """The value of the nearest enclosing object that the rule's ancestor_path selects and that holds the key, its
+        leaves classed as a unit's own would be."""
+        assert rule.ancestor_path
+        if (rule.ancestor_path, rule.key) not in self.givers:
+            self.givers[rule.ancestor_path, rule.key] = {
+                _join(match.location)
+                for match in JSONPATH.finditer(rule.ancestor_path, self.document)
+                if isinstance(match.value, dict) and match.value.get(rule.key) is not None
+            }
+        givers = self.givers[rule.ancestor_path, rule.key]
+        pointer = unit.pointer
+        while pointer:
+            pointer = pointer.rpartition("/")[0]
+            if pointer in givers:
+                key = escape(rule.key)
+                given = resolve(self.document, f"{pointer}/{key}")
+                return [
+                    InheritedValue(
+                        source=f"{self.name}#{pointer}", path=leaf.path, leaf_class=leaf.leaf_class, value=leaf.value
+                    )
+                    for leaf in self.read_leaves(given, rule.key, f"/{key}")
+                ]
+        return []
+
+    def read_leaves(self, node: JsonValue, key: str, path: str) -> list[_Leaf]:
+        """The leaves of a value outside every unit, as visit would class them inside one."""
+        if isinstance(node, dict) and node:
+            return [
+                leaf for name, item in node.items() for leaf in self.read_leaves(item, name, f"{path}/{escape(name)}")
+            ]
+        if isinstance(node, list) and node:
+            return [leaf for index, item in enumerate(node) for leaf in self.read_leaves(item, key, f"{path}/{index}")]
+        value: Leaf = (
+            str(node)
+            if isinstance(node, NonJsonText)
+            else ()
+            if isinstance(node, list)
+            else {}
+            if isinstance(node, dict)
+            else node
+        )
+        return [_Leaf(path, self.classify(key, value), value)]
 
     def inherit(self, rule: InheritedContext, unit: _Unit, ancestor: _Unit) -> list[InheritedValue]:
         """The ancestor's list that applies to the unit. A unit overrides an ancestor's item by declaring one with
