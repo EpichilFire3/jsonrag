@@ -9,6 +9,7 @@ Later changes:
 - 2026-12-04, issue #153: the scripted FHIR test was extended and run twice more ("FHIR, run again"), and four statements of this report were corrected there and where they stand. The first scripted result, 18.4%, stays as it was.
 - 2026-12-06, epic #156: this report said that Postman was a format derive was not tuned on. That is wrong. Postman is one of the seven formats derive was tuned on (`docs/ADAPTERS.md` names the seven; the picks are in "Requirement 47" below). The Postman line checks the derived mapping against the hand-made reference on a tuned format and is not a transfer to an untuned one.
 - 2026-12-06, epic #156: FHIR was the one held-out format when the first scripted result was taken. It is held out no longer, because the product now ships a FHIR R4 class developed against it. "FHIR, shipped class" gives the scripted test run again after that work.
+- 2026-12-16, ticket #172: "FHIR, after #172" reports the scripted test before and after the one-walk links and the removal of the entry units.
 
 ## Verdict per format
 
@@ -139,6 +140,45 @@ The scripted FHIR test after the FHIR work, at the product's default units cap (
 The untuned check repeats the default-limit run of "FHIR, run again" (1,280 right) within one question, which fails the same way on the code before the FHIR work, so nothing regressed on the derived path. The shipped class answers more of the questions it is asked, but refuses nearly twice as many, because it counts each resource twice: once as the resource and once as its Bundle entry, a unit that carries the entry's `fullUrl`. Removing the entry units lowers the refusals but loses more answers than it gains: a JSONPath that selects an entry (`$.entry[?@.resource...]`) then finds no resource unit, and the search answers with the document's root. The shipped class keeps its entry units, and a large patient needs `max_units`.
 
 The shipped-class script was written while reading this dataset's wrong answers, so its figures are results after development on FHIR, not a held-out transfer. The summaries are `fhir-final-shipped-class-summary.txt`, `fhir-final-derived-mapping-summary.txt` and `fhir-final-no-entry-units-summary.txt`.
+
+## FHIR, after #172 (2026-12-16)
+
+The scripted FHIR test before and after ticket #172, which resolves every mapping link in one walk of the document, links all 146 resource types in the shipped FHIR R4 mapping, lets a resource inherit its entry's `fullUrl` without an entry unit (`ancestor_path`), and answers a JSONPath that selects an entry with the resource it holds. These are results after development on FHIR, not a held-out transfer: the core and the shipped mapping were developed against this dataset. No model was called and nothing was spent (USD 0.00); no key was read.
+
+Method. The script (`fhir_transfer.py` and `scripted_questions.py` as they were on `development` at 0b3375c) was frozen before any code change and checked byte for byte before each run. Each run is one process, `--shard 0/1`, at the product's default units cap (13,524), on a detached checkout of the code it measures (before: 0b3375c; after: 3c04a4c, the merge of #172), one run at a time with no other heavy job beside it. No benchmark answer was read except by the grader; only the summary counts and the per-question groups were compared.
+
+| run | mapping | right | wrong | refused | right of all 2,931 | right of those asked |
+|---|---|---|---|---|---|---|
+| before | shipped class (`src/jsonrag/mappings/fhir_r4.json`) | 287 | 1,102 | 1,104 | 9.8% | 20.7% of 1,389 |
+| after | shipped class | 375 | 1,470 | 648 | 12.8% | 20.3% of 1,845 |
+| before | `results/fhir-derived.mapping.json` | 1,280 | 565 | 648 | 43.7% | 69.4% of 1,845 |
+| after | `results/fhir-derived.mapping.json` | 1,280 | 565 | 648 | 43.7% | 69.4% of 1,845 |
+
+Both runs of each mapping leave 274 questions not expressed and 164 not translated.
+
+- *Shipped class.* With one unit per resource, the shipped class refuses the same 648 questions as the derived mapping, against 1,104 before. All 456 questions that moved were refused before: 88 are now right and 368 wrong. No question that was asked in both runs changed group.
+- *Derived mapping.* It has no links and no entry units, and its figures and its per-question groups are identical before and after, so the core change took nothing from it.
+- *Not comparable with "FHIR, shipped class".* That section's 37.0% was read with the script of ae3bd6e, written for the shipped class. That script left `development` with 5c69ee2 (2026-12-06), and the script on `development` is the one written for the derived mapping, which is why the shipped class scores 9.8% on it before #172. Its 37.0% and 35.5% stand as recorded and are not compared with this section's figures.
+
+Build times, FHIRR4Retriever with `ranking="lexical"`, one core (`taskset`), the median of three builds. Each entry carries `fullUrl` `urn:uuid:<id>`. The core was shared with other work, so the three builds spread widely, and the 8 s of commit `0851357` was read on an idle machine:
+
+| Bundle | before (5 links, entry units) | after (146 links in one walk, no entry units) |
+|---|---|---|
+| 1,701 resources (patient cd462e42) | 3,402 units, 15.5 s (18.6, 10.8, 15.5) | 1,701 units, 12.0 s (18.7, 12.0, 9.1) |
+| 52,601 resources, the largest (patient 77e10fd0, `max_units` 120,000) | 105,202 units, 273.8 s (273.7, 273.8, 303.0) | 52,601 units, 286.4 s (one build, in a fresh process) |
+
+The after figure for the largest Bundle is one build in a fresh process. The three-build measurement in the same process as the 1,701-resource builds did not finish its first build of it in 18 minutes, at 5.7 GB resident with swap in use, and was stopped; it is not used. One build each of the first N resources of that Bundle, in a fresh process:
+
+| first N resources | before | after, 146 links | after, the five compartment links only |
+|---|---|---|---|
+| 5,000 | 34.3 s | 30.8 s | 31.2 s |
+| 10,000 | 68.2 s | 58.0 s | 55.6 s |
+| 20,000 | 139.6 s | 122.6 s | 94.1 s |
+| 35,000 | not run | 174.4 s | not run |
+
+The builds grow linearly. Linking all 146 types costs about a third more than linking five on a Bundle of 20,000 resources, and the one unit per resource saves more than that, so the shipped class builds in about the time it took before #172.
+
+The summaries are `results/fhir-172-before-shipped-summary.txt`, `fhir-172-after-shipped-summary.txt`, `fhir-172-before-derived-summary.txt` and `fhir-172-after-derived-summary.txt`.
 
 ## The agent run of requirement 32: not made
 
@@ -284,6 +324,7 @@ The CPU was strained and shared: the header line of `screen2.log` reads "load 18
 - The same, corrected after the review (head 113e8b1; the figures of the table are these): the default units limit in four shards, `fhir_transfer --shard I/4` side by side, then `--summarise`, 15:14Z to 15:35Z. Then `--max-units 60000` over the questions of the 17 patients the default run refused for the units cap, in four shards, 15:35Z to 16:12Z. Its rows replace the 606 refused rows of the default run, every other row is copied from it, and `--summarise` runs over the 2,931 rows. Before the runs, the grader ran over the 2,931 benchmark answers with ten forms of reply (no exception) and the script over the 10 smallest patients (211 rows, no traceback). No benchmark answer was printed.
 - Agent harness, no cost: the 2-question stub run and the cost-limit check above.
 - Static and scoped checks of the three rounds: `ruff format --check eval/src/jsonrag_eval` (16 files already formatted), `ruff check` (all checks passed), and a serial scoped pytest run of the files the radius selector named and the always-run tests (round B: 44 passed in 1.86 s). No wide run.
+- Scripted FHIR test before and after #172 (2026-12-16): `uv run --frozen python -I -m jsonrag_eval.fhir_transfer --zip <probes>/fhir/data/demo.zip --questions <probes>/fhir/q/qa.csv --metaschema <probes>/fhir/schema/fhir.schema.json --mapping <checkout>/src/jsonrag/mappings/fhir_r4.json (or <checkout>/docs/research/generalization/results/fhir-derived.mapping.json) --work <scratch> --output <scratch> --shard 0/1`, then `--summarise`, each through `epf3-slot --slots 4` on a detached checkout. Before, at 0b3375c: shipped class 13:14Z to 13:50Z, derived mapping 14:06Z to 14:41Z (a first derived run was killed at 1,189 rows by a restart and none of its rows is used). After, at 3c04a4c: shipped class 15:36Z to 16:14Z, derived mapping 16:14Z to 16:56Z. Build times: a one-file script that builds each Bundle three times with `FHIRR4Retriever(path, ranking="lexical")` under `taskset -c 2`.
 
 ## Files
 
