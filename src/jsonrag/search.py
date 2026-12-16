@@ -153,6 +153,15 @@ class Searcher:
                 self.holds.setdefault(parent.partition("#")[2], []).append(pointer)
                 parent = source.units[parent.partition("#")[2]].parent
         self.primary = frozenset(source.primary)
+        # What a match outside every unit may belong to: the units no other unit encloses, sorted so that those under a
+        # node are a slice, and the primary units that inherit an item held outside every unit, by the item's pointer.
+        self.outermost = sorted(pointer for pointer, unit in source.units.items() if unit.parent is None)
+        self.inheriting: dict[str, list[str]] = {}
+        for pointer in source.primary:
+            for value in source.units[pointer].inherited:
+                given = value.source.partition("#")[2]
+                if given not in source.units:
+                    self.inheriting.setdefault(given + "/".join(value.path.split("/")[:3]), []).append(pointer)
         self.is_value = not source.units
         self.options = self.vocabulary.read_options()
         self.keys = {*self.options.declared, *self.options.keys, *self.vocabulary.addresses, *self.vocabulary.names}
@@ -331,6 +340,8 @@ class Searcher:
         for argument, matches in enumerate(found):
             for match in matches:
                 units = self.holds.get(match.pointer) if match.pointer and argument < exact else None
+                if units is None and match.pointer and argument < exact and match.unit not in self.source.units:
+                    match, units = self._claim(match)
                 for unit in units or [match.unit]:
                     by_unit.setdefault(unit, {}).setdefault(argument, {}).setdefault(match.pointer, match)
         return [
@@ -342,6 +353,18 @@ class Searcher:
             for unit, arguments in by_unit.items()
             if len(arguments) == len(found)
         ]
+
+    def _claim(self, match: Match) -> tuple[Match, list[str]]:
+        """The units a match outside every unit belongs to. A node that holds exactly one outermost unit belongs to it, the
+        match reported at its root; a node at or in an item that primary units inherit belongs to them. Any other
+        stays outside every unit, and is shown at the document's root."""
+        held = self.outermost[
+            bisect_left(self.outermost, f"{match.pointer}/") : bisect_left(self.outermost, f"{match.pointer}0")
+        ]
+        if len(held) == 1:
+            return Match(self.table.rows[held[0]][0], held[0], held[0], match.score), held
+        owners = [unit for above in list_prefixes(match.pointer) for unit in self.inheriting.get(above, ())]
+        return match, list(dict.fromkeys(owners))
 
     def _write_hit(self, unit: str, matches: list[Match], score: float | None) -> SearchHit:
         targets = [match.pointer if is_within(match.pointer, unit) else unit for match in matches]
