@@ -364,13 +364,14 @@ class Searcher:
         ]
 
     def _claim(self, match: Match) -> tuple[Match, list[str]]:
-        """The units a match outside every unit belongs to. A node that holds exactly one outermost unit belongs to it, the
-        match reported at its root; a node at or in an item that primary units inherit belongs to them. Any other
-        stays outside every unit, and is shown at the document's root."""
+        """The units a match outside every unit belongs to. A node that holds exactly one outermost unit belongs to it,
+        the match reported at its root, only when that unit is primary; a node at or in an item that primary units
+        inherit belongs to them. Any other, and the document's root, stays outside every unit and is shown at the
+        document's root."""
         held = self.outermost[
             bisect_left(self.outermost, f"{match.pointer}/") : bisect_left(self.outermost, f"{match.pointer}0")
         ]
-        if len(held) == 1:
+        if len(held) == 1 and held[0] in self.primary:
             return Match(self.table.rows[held[0]][0], held[0], held[0], match.score), held
         owners = [unit for above in list_prefixes(match.pointer) for unit in self.inheriting.get(above, ())]
         return match, list(dict.fromkeys(owners))
