@@ -457,13 +457,16 @@ them. Hand edits:
     starts with them; the walk collects the objects once, keeps those for each link, and the library's own filter decides on
     each. A link of any other form walks the document itself. A Bundle of 1,701 resources built in 34 seconds of one core
     with `ranking="lexical"` when each of 146 links walked the document, in 8 with links for only the five compartment types (commit `0851357`), and
-    in 9.7 with the 146 links in one walk (2026-12-16, one core).
+    in 12.0 with the 146 links in one walk and no entry units (2026-12-16, one shared core, the median of three builds;
+    9.1 the fastest). The largest patient Bundle, 52,601 resources, built in 286 seconds, against 274 with five links
+    and entry units (generalization transfer report, "FHIR, after #172").
   - A reference by absolute URL or by `fullUrl` (`urn:uuid:...`) is no edge and stays text that search finds, since the
     mechanism names units by `id` and the `fullUrl` sits on the entry outside the unit. A search for a `fullUrl` answers with
     the resource that inherits it.
   - A `<Type>/<id>` whose target is not in the document gives one `link.unresolved` diagnostic, and the build goes on.
 - A JSONPath that selects an entry (`$.entry[?@.resource.resourceType=='Observation']`) is answered by the resource it
-  holds, shown at the resource's root: a node outside every unit that holds exactly one outermost unit belongs to that unit.
+  holds, shown at the resource's root: a node outside every unit that holds exactly one outermost unit, a primary one,
+  belongs to that unit. The document's root is never claimed this way: a match there stays at the root.
 
 A string the metaschema's pattern refuses, such as `Mitral<NBSP>stenosis` where FHIR's `string` is `^[ \r\n\t\S]+$`, stops
 the build as any invalid document does. The refusal names the pointer, the pattern and the character (`U+00A0 NO-BREAK
