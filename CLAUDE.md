@@ -20,5 +20,6 @@ lists the lanes; start work through them.
 - Before each merge into main, run the recall parity file once: `epf3-slot --slots 4 -- uv run --frozen pytest -n auto -q -p no:cacheprovider -ra --realdata -m realdata tests/retriever/test_recall_parity.py`
   (12 cases, about 6 minutes). It holds recall@10 to the recorded figures, and no run without `--realdata` selects it. The rest of the real-data tier is no merge gate.
 - Always-run tests: tests/remote/test_client_factory_bypass.py
+- Preview command: python3 -m http.server 8765 -d site, then http://localhost:8765/
 - Integration branch: development. Only main is protected: nothing is committed on main directly.
 - When compacting, keep the run's slug, its ledger paths and the pending question; the ledgers hold the rest.
