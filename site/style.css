@@ -63,6 +63,7 @@ p{margin:.7em 0;max-width:62ch}
 .tip{position:relative;cursor:help;text-decoration:underline dotted;text-decoration-color:color-mix(in srgb,currentColor 30%,transparent);text-decoration-thickness:1px;text-underline-offset:3px}
 .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);z-index:10;width:max-content;max-width:min(300px,80vw);padding:8px 10px;border-radius:8px;background:var(--ink);color:var(--paper);font:400 13px/1.45 var(--font);letter-spacing:0;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .15s ease}
 .tip:hover::after,.tip:focus::after{opacity:1}
+@media(max-width:860px){:has(>.tip){position:relative}.tip{position:static}.tip::after{bottom:auto;margin-top:1.8em}}
 .start .quiet{margin:0 0 28px}
 .ctas{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 clamp(24px,3vw,40px);max-width:none}
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border:1px solid var(--rule);border-radius:10px;text-decoration:none;font-weight:600;font-size:15.5px}
