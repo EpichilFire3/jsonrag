@@ -12,8 +12,8 @@ Code: MIT
 
 Annotations, committed results and documentation: CC BY 4.0
   The annotations of the evaluation corpus (eval/corpus/annotations/), the committed results (the experiments' result
-  files and docs/research/generalization/results/), the documentation (docs/) and the explainer site's page, text and
-  JSON data (site/index.html and site/*.json) are under the Creative Commons
+  files and docs/research/generalization/results/), the documentation (docs/) and the explainer site's page, text,
+  film and JSON data (site/index.html, site/media/ and site/*.json) are under the Creative Commons
   Attribution 4.0 International licence (LICENSES/CC-BY-4.0.txt), except the paper drafts and the three cards below.
   The credit asked for is "Sahil Shah" with a link to https://github.com/EpichilFire3/jsonrag.
 

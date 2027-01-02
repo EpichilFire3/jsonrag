@@ -1,0 +1,79 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:05.360
+I asked an AI how many operations in GitHub's API use GET.
+
+00:00:05.380 --> 00:00:06.960
+It said thirty.
+
+00:00:06.980 --> 00:00:10.350
+The real answer is six hundred and sixty-four.
+
+00:00:11.030 --> 00:00:13.570
+The file is far too big for it to read,
+
+00:00:13.590 --> 00:00:16.477
+so a search step hands it a few pieces.
+
+00:00:16.497 --> 00:00:18.880
+It could only count what it was given.
+
+00:00:19.560 --> 00:00:25.007
+API specs, Kubernetes files and health records all follow a schema.
+
+00:00:25.027 --> 00:00:27.620
+So what if your retriever knew that schema?
+
+00:00:27.640 --> 00:00:30.447
+It could cut out chunks that each carry one meaning,
+
+00:00:30.467 --> 00:00:32.210
+and resolve the refs.
+
+00:00:32.890 --> 00:00:35.190
+Smaller pieces should have worked best,
+
+00:00:35.210 --> 00:00:37.670
+but they did worse than cutting by length.
+
+00:00:37.690 --> 00:00:43.033
+Whole operations won, and unresolved refs cost up to fifty-three points.
+
+00:00:43.687 --> 00:00:47.053
+I was eleven points ahead of an ordinary pipeline.
+
+00:00:47.073 --> 00:00:49.453
+Then I tuned it as carefully as my own,
+
+00:00:49.473 --> 00:00:51.830
+and the lead almost disappeared.
+
+00:00:52.590 --> 00:00:55.490
+So I let the model question the whole file.
+
+00:00:55.510 --> 00:00:57.583
+Now the GitHub count takes one call,
+
+00:00:57.603 --> 00:01:00.333
+and it gets six hundred and sixty-four.
+
+00:01:00.987 --> 00:01:04.060
+And the gap came back: sixty-eight percent right,
+
+00:01:04.080 --> 00:01:08.250
+against fifty-eight, and ahead on all six kinds of file.
+
+00:01:08.970 --> 00:01:10.990
+Sixty-eight isn't the ceiling, either.
+
+00:01:11.010 --> 00:01:14.883
+Changing one setting for Kubernetes files added about five points,
+
+00:01:14.903 --> 00:01:17.620
+and the guide shows you how to tune yours.
+
+00:01:18.260 --> 00:01:21.387
+If your AI has to read big structured files,
+
+00:01:21.407 --> 00:01:22.750
+try jsonrag.

@@ -71,6 +71,9 @@ p{margin:.7em 0;max-width:62ch}
 .btn.main{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .btn.main:hover{opacity:.88;background:var(--ink)}
 .hero h1{margin-bottom:clamp(18px,2vw,24px);font-size:clamp(28px,3.4vw,42px);max-width:30ch}
+.film{margin:0 0 clamp(28px,4vw,56px)}
+.film video{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
+.film figcaption{margin-top:10px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
 @media(max-width:860px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
 .toggle{display:inline-flex;border:1px solid var(--rule);border-radius:12px;padding:4px;gap:4px;margin:6px 0 4px;flex-wrap:wrap}
