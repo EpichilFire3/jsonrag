@@ -4,6 +4,10 @@
 
 Retrieval for large JSON and YAML documents with a fixed schema, such as OpenAPI descriptions and software bills of materials. The figures are also on the [site](https://epichilfire3.github.io/jsonrag/).
 
+[![Watch the film: jsonrag in 85 seconds](site/media/poster.jpg)](https://epichilfire3.github.io/jsonrag/#film)
+
+[Watch the film](https://epichilfire3.github.io/jsonrag/#film): the findings in 85 seconds, with captions.
+
 ## What it does
 
 Cut at fixed lengths, an OpenAPI description gives a model half an operation and none of the schema it refers to. `jsonrag`
@@ -123,7 +127,7 @@ expectation. What to build, which results to believe and what is public stay hum
 | what | licence | where |
 |---|---|---|
 | The code (packages, scripts, tests, experiments) and the site's `app.js`, `style.css` and `favicon.svg` | MIT | [`LICENSE`](LICENSE) |
-| The corpus annotations, the committed results, this README, `docs/`, and the site's page, text and JSON data | CC BY 4.0 | [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) |
+| The corpus annotations, the committed results, this README, `docs/`, and the site's page, text, film and JSON data | CC BY 4.0 | [`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt) |
 | The paper drafts and the cards of the three phase 0 experiments | all rights reserved, for now | [`LICENSES/LicenseRef-Paper-Drafts.txt`](LICENSES/LicenseRef-Paper-Drafts.txt) |
 
 [`REUSE.toml`](REUSE.toml) assigns the licences and [`NOTICE`](NOTICE) covers third-party material. The credit CC BY 4.0 asks for is
